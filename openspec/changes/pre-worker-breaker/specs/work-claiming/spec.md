@@ -418,19 +418,65 @@ key naming the permission, scoped to the role; until then it counts as a refused
 
 #### Scenario: A permission 403 that cannot be told counts as a refused call
 
-- **WHEN** the GitHub App lacks the permission to add the claim label, and a 403 for it cannot yet
-  be told from other 403s
+- **WHEN** the GitHub App's installation loses the permission to add the claim label while the
+  Igor serves, after its start-up check passed, and a 403 for it cannot yet be told from other
+  403s
 - **THEN** each refused claim counts toward its own item's breaker, as a refused call does: a
   tracker or code-host call outside the working tree answered and refused, as *Two identical
   failures before the worker on different items end the cycle* defines it
 
 #### Scenario: A missing App permission sets no item down
 
-- **WHEN** the GitHub App lacks the permission to add the claim label, a 403 for it can be told
-  from other 403s, and items' claims are refused with that 403 until the key's condition stops
+- **WHEN** the GitHub App's installation loses the permission to add the claim label while the
+  Igor serves, after its start-up check passed, a 403 for it can be told from other 403s, and
+  items' claims are refused with that 403 until `stuck-conditions`' condition for the cure key stops
   the role from taking new items
 - **THEN** each run records a cure key naming the permission, scoped to the role, none of the
   failures counts toward its item's breaker, and no item is set down
+
+### Requirement: A run that fails before the worker ends when it decides
+
+For both two-in-a-row rules, a run that fails before the worker SHALL count as ending at the moment
+it asks whether it is the second of a pair, before it counts toward its breaker, posts or releases
+its claim, and SHALL count toward the cycle running at that moment or, where none is, the next.
+That way a run's place in a pair is settled before it acts on it.
+
+#### Scenario: A run that decides first is first, whichever ends first
+
+- **WHEN** the run in slot 1 fails before the worker and decides, and the run in slot 2 then fails
+  before the worker identically on another item and ends before the run in slot 1 has released
+  its claim
+- **THEN** the run in slot 2 is the second of the pair: it ends the cycle and neither counts nor
+  sets its item down
+
+#### Scenario: A run that decides between cycles counts toward the next
+
+- **WHEN** a cycle ends while a run is still working, and that run then fails before the worker
+  and decides before the next cycle starts
+- **THEN** the run counts toward the next cycle in both two-in-a-row rules
+
+### Requirement: A failure that records a cure key writes a run row
+
+A run that fails before the worker and records a cure key SHALL write a run row carrying the key,
+marked as no worker start, besides its `pre-worker` row, because `stuck-conditions` rebuilds a
+condition only from run rows that carry its cure key.
+
+#### Scenario: A thrown failure that records a cure key writes a run row
+
+- **WHEN** a run throws before the worker, and the throw records a cure key
+- **THEN** a run row carrying the cure key and marked `workerless` is written, and the run's
+  `pre-worker` row says it recorded one
+
+### Requirement: A set-down's own label removal does not lift it
+
+A set-down's deferral record SHALL describe the item as the set-down leaves it, without the role's
+label the set-down removed, so that removal SHALL NOT lift the set-down.
+
+#### Scenario: A handed-over item stays set down after its label comes off
+
+- **WHEN** a person hands an item over by adding the role's label, and the role sets the item down,
+  removing the label
+- **THEN** at the next cycle the set-down still holds, and the item is not claimed
 
 ### Requirement: A set-down lifts on a person's change or another role's successful run
 
@@ -510,10 +556,11 @@ tracker or code-host call outside the working tree answered and refused, SHALL N
 - **AND** each failure counts toward its own item's breaker (*A failure before the worker that
   repeats sets the item down*)
 
-#### Scenario: Identical failures are paired in the order their runs end
+#### Scenario: Identical failures are paired in the order their runs decide
 
 - **WHEN** the runs in worker slots 1 and 2 fail before the worker identically on different items,
-  and the run in slot 2 ends first
+  and the run in slot 2 decides first, which orders it first as *A run that fails before the
+  worker ends when it decides* says
 - **THEN** the run in slot 1 is the second of the pair, ends the cycle and does not count
 
 #### Scenario: A refused call between two identical failures separates them
@@ -542,8 +589,8 @@ tracker or code-host call outside the working tree answered and refused, SHALL N
 Where a run ends because a tracker or code host did not answer, as *Only a tracker or code host
 failing counts as the surface failing* defines, that SHALL be distinguishable from a refusal about
 the item. Two such runs in a row SHALL stop the cycle from attempting its
-remaining items, counting runs in the order they end, each toward the cycle running when it ends
-or, where none is, the next; a run that records a cure key is neither one of the two nor between
+remaining items. Runs count in the order they end, each toward the cycle running when it ends
+or, where none is, the next; *A run that fails before the worker ends when it decides* says when such a run ends; a run that records a cure key is neither one of the two nor between
 them. A cycle that met one such run, then one ending otherwise without a cure key, SHALL NOT be
 recorded as failed.
 

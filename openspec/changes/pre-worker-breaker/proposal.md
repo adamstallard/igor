@@ -242,10 +242,10 @@ Builds on: read-seat-windows-from-the-stream (adamstallard/igor#143)
 - **#106 (`role-keyed-watermark`), for #106.** It archives after this change and modifies
   *Watermarks reduce reconsideration without governing it*, so its copy must keep what this change's copy adds: holding the watermark back below items a
   cycle never reached when either two-in-a-row rule ended it, holding it at a claim refused with
-  a cure key although a refused claim otherwise passes it, and three scenarios. #106
-  also creates `openspec/specs/work-discovery/decisions.md`; its copy must carry this change's
-  entry word for word inside its own Rationale entry for that requirement, and when #106 merges
-  `main` after this change, its version of the file replaces this one's.
+  a cure key although a refused claim otherwise passes it, and three scenarios. #106,
+  like this change, creates `openspec/specs/work-discovery/decisions.md`, which is not on
+  `main`. #106's copy of this change's entry predates this change's latest wording; once this
+  change merges to `main`, #106's task 1.7 brings its copy to that text at archive.
 
 ## Why
 

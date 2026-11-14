@@ -143,6 +143,9 @@
       an Igor's other posts lift nothing. Decide how a role tells another role's successful run
       from its other posts, and measure how to tell an edit's author, since the in-force
       fingerprint records none; until then any edit lifts a set-down. Record both in `design.md`
+- [ ] 3.8 Store a set-down's deferral fingerprint from the item as the set-down leaves it, without
+      the role's label it removed, so that removal does not lift the set-down (agents' decision
+      A14). Test *A handed-over item stays set down after its label comes off*
 
 ## 4. The record
 
@@ -188,7 +191,7 @@
       appends the `outage` row of 4.2; one that ends on two identical failures appends an
       `outage` row naming only those two items. Where the two identical failures are also
       surface failures, the cycle ends on the surface rule and writes 4.2's row. Runs are
-      compared in the order they end, as #242 counts them. A run that records a cure key leaves
+      compared in the order they end, as #242 counts them, except that a run that fails before the worker counts as ending when it asks whether it is the second of a pair (A13). A run that records a cure key leaves
       the previous run in place. A refused call, a tracker or code-host call outside the working
       tree that was answered and refused, is never one of a pair, but becomes the previous run.
       The previous run is cleared when a cycle ends; a run that ends between cycles counts toward
@@ -199,6 +202,11 @@
       two identical refused calls continue and both count), two tracker failures in a row with
       different messages ending the cycle, and an `igor run --claim` failure counting toward the
       breaker and ending nothing
+- [ ] 4.7 A run that fails before the worker asks the cycle's two-in-a-row function before it
+      counts, posts or releases, and its place in a pair is fixed then (A13); a failure that
+      records a cure key writes its run row, marked `workerless` (A15). Test *A run that decides
+      first is first, whichever ends first* and *A thrown failure that records a cure key writes a
+      run row*
 
 ## 5. The watermark
 

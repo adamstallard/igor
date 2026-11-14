@@ -37,7 +37,7 @@ records a cure key, the item SHALL NOT be suppressed. A refused run is not hande
 
 #### Scenario: A seat that could not be read is no more a decision about the item
 
-- **WHEN** an item was handed back because the worker could not start, its seat's token unset
+- **WHEN** an item's run ended because the worker could not start, its seat's token unset
 - **THEN** it is not suppressed, on the same grounds: the Igor's configuration produced that
   outcome, and the next item would meet it identically
 

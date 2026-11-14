@@ -23,10 +23,8 @@ can read the row.
   fault in the Igor's own setup, saying what would fix it, such as `seat:<id>:token` for a seat
   whose token is unset.
 - `fingerprint` is an unkeyed SHA-256 of the failure's masked message (*What "identical" means*,
-  below). It exists to match repeats. Being unkeyed, it does not hide a message: someone who
-  guesses a masked message can confirm the guess. A secret shorter than 8 characters, which
-  credential redaction does not register, stays in the masked text: an accepted limit, in
-  `work-claiming`'s decision record.
+  below). It exists to match repeats, and does not hide a message from anyone who can guess it:
+  the limit the proposal's decision 33 accepts, stated in `work-claiming`'s decision record.
 
 The failure's full message goes to the Igor process's own log on its server, which the server's
 journal keeps, after credential redaction. That rule is `task-execution`'s requirement
@@ -99,11 +97,11 @@ The walk runs before the failure in hand writes its own row, so that failure is 
 unless it records a cure key. At three or more, the item is set down, unless it is already
 deferred for the role (*Where the set-down is said*, below).
 
-**A read that fails sets nothing down, and so does a partial one** (the proposal's decision 16).
-In the in-force code `readLog` never throws: a day's file that fails to read reads as empty. A
-missing day would let the rows on either side of it join one count, as a late row does
-(*What the model shows*, below). So `readLog` reports any file it failed to read, and the breaker
-treats such a read as one that failed (task 4.3).
+**A read that fails sets nothing down, and so does a partial one** (the proposal's decision 16):
+a day's file left unread would let the rows on either side of it join one count. In the in-force
+code `readLog` reads a file that fails to read as empty and says nothing, so task 4.3 makes it
+report any file it failed to read, and the breaker treats such a read as one that failed.
+`work-claiming`'s decision record holds the evidence.
 
 Which rows a failure before the worker writes:
 
@@ -282,7 +280,7 @@ signature and whether it was a surface failure, and starts afresh when a cycle e
 ends between cycles counts toward the next, as #242 counts it, and is that cycle's first. A crash
 loses the state at no cost: the next cycle starts comparing afresh. A run that records a cure key leaves the previous
 run in place, neither joining a pair nor separating one (the proposal's decision 28). Runs are
-compared in the order they end, as #242 counts them. A refused call is never one of a pair
+compared in the order they end, as #242 counts them, except that a run that fails before the worker counts as ending when it asks whether it is the second of a pair (A13). A refused call is never one of a pair
 (decision 31), but it becomes the previous run, so it separates the runs on either side of it,
 as a failure that is not identical does.
 
@@ -293,9 +291,12 @@ decision 29). The item may be public. In the in-force code a failure handoff pos
 message; a set-down's post instead says in plain words where the run failed, from the row's
 `source`, and gives its HTTP status or exit code, such as "Setting up the working tree failed
 (exit code 128)". The full message is in the process's log. A *refused run* is one that gives
-the claim back for the item to be tried again next cycle, as the two failures before a set-down
-do. Its post, the *refusal post*, gives the same plain words in place of the raw message,
-followed by "It will try again next cycle" (the proposal's decision 29).
+its claim back and records no deferral, as the two failures before a set-down do, so the next
+cycle may claim the item if discovery offers it. A refused run's post, the *refusal post*, gives the same plain words in place of the raw message,
+followed by "It will try again next cycle" (the proposal's decision 29). For a claim the
+tracker refused, discovery offers the item again only once something updates it, since the
+watermark passes it (A9); the sentence still holds, as the run will try whenever the item is
+offered.
 
 **A failure after the claim** is given back through `handOffFrom`, as in the in-force code. On
 the third identical failure, its `failure` reason carries `next: 'set-down'`. An undirected
@@ -360,8 +361,10 @@ only when they land, which may be late, in any order, or never. Each set-down is
 ghost record of every failure, in the order the runs decided them.
 
 One run is modelled at a time. Under #242 a role's worker slots run at once, but each works an item
-of its own, the count is per item, and the two-in-a-row rules count runs in the order they end, so
-one run at a time, in that order, stands for them.
+of its own, the count is per item, and a run that fails before the worker takes its place in the
+two-in-a-row rules at the moment it decides, before it acts (A13), so one run at a time, in the
+order runs decide, stands for them. The model's failure actions, `WindowFail` and `HeldFail`, each
+decide and end in one step, which matches that rule.
 
 **What passes, and under what.** Each rule of the change is a constant, TRUE in the change as
 specified. One switch, `PromptRows`, is an assumption, not a rule: a row about an item lands before
@@ -435,7 +438,9 @@ ends a cycle nor separates the two runs of a pair. **A refused call** forms no p
 refused call's signatures are `RefusalSigs`.
 
 **Not modelled:** several roles, since an item's count is kept per role, so in this model roles
-share nothing; `Lift` and `OtherPost` stand for what another role does on the item. Also failures
+share nothing; `Lift` and `OtherPost` stand for what another role does on the item. Also a
+claim-window failure that records a cure key: the count treats a cured failure the same wherever
+it happens, so a cured failure after verification stands for it. Also failures
 after the worker; the masks, since a signature is a model value; a read of the count that fails,
 since the spec has it count nothing and post no set-down, which can only remove set-downs; the
 role's label; and the discovery watermark.
@@ -481,6 +486,29 @@ These settle what the proposal's decisions leave open. Each is cheap to reverse.
   item, still hold and are why the copy keeps both lifts and states a test.
 - **A12. The role's App-permission cure key is scoped to the role**, for the reason
   `work-claiming`'s decision record gives.
+- **A13. A run that fails before the worker takes its place in the two-in-a-row rules when it
+  asks whether it is the second of a pair, not when it ends.** Under #242's concurrent slots, a
+  run counts its failure toward its breaker, and may post, before it ends, so ordering runs by
+  their end alone could later make a run whose failure already counted the second of a pair,
+  whose failure must not count. The other fix, having the run count and post only after it
+  ends, would delay its post and release for no gain. *A run that fails before the worker ends
+  when it decides* states it.
+- **A14. A set-down's deferral record holds the item's fingerprint as the set-down leaves it**,
+  for the reason `work-claiming`'s decision record gives; task 3.8 builds it.
+- **A15. A failure that records a cure key writes a run row as well as its `pre-worker` row**, for
+  the reason `work-claiming`'s decision record gives. A claim-window refusal is not handed off,
+  so `stuck-conditions`' recurrence requirement, which speaks of a cure key recorded as the cause
+  of a handoff, does not by its words cover it; this change relies instead on `stuck-conditions`'
+  rebuild requirement, which counts run rows carrying the key.
+- **A16. The missing-permission scenarios start from a permission lost while serving.**
+  `surface-adapter` refuses to start without Issues write, so a claim label refused for a missing
+  permission can only follow a permission revoked after the start-up check.
+- **A17. Until a permission 403 can be told from others, a claim refused for one passes the
+  watermark**, as any refused claim does: without a cure key the item counts as a refused call.
+  If the permission is then granted, the item returns only when something updates it. Holding
+  the mark on every 403 to the claim label instead would hold it for refusals about the item
+  too. Task 0.1 measures how to tell the 403 apart, and `work-discovery`'s decision record states
+  the rule as it holds once the 403 can be told apart.
 
 ## Open Questions
 
