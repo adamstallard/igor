@@ -1,8 +1,7 @@
 ## Open Questions
 
-Of the three questions below, task 4.3 measures the lapse bound's margin. The midnight-gap and
-key-order questions stay open: no task in this change answers them, and task 4.5 files them as
-an issue for later work, such as a model with several conditions.
+Of the two questions below, task 4.3 measures the lapse bound's margin. No task in this change
+answers the midnight-gap question, and task 4.5 files it as an issue for later work.
 
 - **Whether the probe's lapse bound, `SWEEP_AFTER_MS`, still exceeds a live row's longest life
   by 5 minutes.** *Every Igor in a scope judges a probe row's lapse alike, from the log* requires
@@ -28,7 +27,3 @@ an issue for later work, such as a model with several conditions.
   landing and its void. In the second, the void's append fails, and no rule in force retries it.
   If neither path can happen, no second probe follows, and *Exactly one Igor takes a due probe,
   decided by the log after it writes* could promise exactly one taker at midnight too.
-- **Whether bidding for several keys in one order always lets some Igor win every key it bids
-  for.** Igors bidding in one key order should behave as processes taking locks in one fixed
-  order do, so that some Igor wins every key it bids for. The model has one condition, so a
-  model with several would be needed to check it.

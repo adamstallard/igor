@@ -21,7 +21,7 @@ is claimed and a worker spent against a fault that is probably still there.
 - A probe row's append gets a deadline, and the read that decides reads every partition from
   yesterday on fresh
   and fails where any partition read fails.
-- `model/` holds the TLA+ model and its configurations, and CI runs them.
+- `model/` holds the TLA+ models, one for the race on one key and one for bidding for several, with their configurations, and CI runs them.
 
 ## Capabilities
 

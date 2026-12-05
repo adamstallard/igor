@@ -94,3 +94,9 @@
   at least 5 minutes past the longest a live row can last, so a row near it is dead, and an Igor
   that still counts it as holding takes no item.
   Evidence: the lapse bound is the run ceiling plus an hour, counted from the row's own time, [`SWEEP_AFTER_MS` in src/sweep.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/sweep.ts#L24)
+- **Rationale: An item that would probe several conditions bids for them one at a time.**
+  Igors that bid for every key at once and judge their rows only once all have landed can each
+  win one key, void every row, and do the same at the next probe without end, so no probe is
+  ever taken. Bidding in key order, appending the next key's row only once its row for the previous key decides,
+  lets some Igor win every key it bids for, as processes taking locks in one fixed order do.
+  Evidence: TLC finds a violation of `DueProbed` in the change's model of several keys, `ProbeClaimKeys.tla`, with ordered bidding turned off, in `NoOrderedKeys.cfg`, and finds no violation of `DueProbed` or `OnePerKey` with it on, in `ProbeClaimKeys.cfg` and `ProbeClaimKeysWide.cfg`, which [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs

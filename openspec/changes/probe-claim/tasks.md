@@ -100,10 +100,8 @@
         interval; and its design decision 25, which leaves a probe keepalive and a 30-minute
         maximum poll interval to this change, drops them. This change needs neither: the
         worker's run ceiling ends a live run before `SWEEP_AFTER_MS` lapses its probe row
-- [ ] 4.5 Before archiving, file an issue for the two questions `design.md` argues rather than
-      measures: how the midnight gap gives a second probe, and whether bidding in key order always
-      lets some Igor win every key it bids for, which a model with several conditions could check;
-      tick this task with a pointer to it
+- [ ] 4.5 Before archiving, file an issue for the question `design.md` leaves open, by what path
+      the midnight gap can give a second probe; tick this task with a pointer to it
 - [ ] 4.6 At archive, move this change's `model/` directory to `openspec/specs/stuck-conditions/model/`, where spec-check
       keeps a capability's models, and point `.github/workflows/tla-probe-claim.yml` at it in
       place of the archived change's path it watches today
