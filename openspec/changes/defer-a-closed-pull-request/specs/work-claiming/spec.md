@@ -4,9 +4,9 @@
 
 Where the Igor's own pull request for an item was closed without being merged, a hand-over of the
 item SHALL start work only where a writer, as `work-triage`'s *Only a writer answers a deferral*
-counts one, made it after the close. This holds over *A person can direct an Igor through the holder
-field*, *A hand-over that waited for work in flight takes effect once it closes* and *Giving a claim
-back never takes back a person's hand-over*.
+counts one, made it after the close. This takes precedence over *A person can direct an Igor through
+the holder field*, *A hand-over that waited for work in flight takes effect once it closes*, *A stop
+cancels a hand-over* and *Giving a claim back never takes back a person's hand-over*.
 
 #### Scenario: A label that waited for the Igor's pull request does not restart the item
 
@@ -33,7 +33,8 @@ back never takes back a person's hand-over*.
 
 - **WHEN** after the question, someone without write access removes the Igor's label and adds it
   again
-- **THEN** the Igor does not start work, and the item stays deferred
+- **THEN** the Igor does not start work, and the item stays deferred, though *A stop cancels a
+  hand-over* calls a label re-added after a stop a go-ahead
 
 #### Scenario: A writer's reply under an old label makes the item an ordinary candidate
 

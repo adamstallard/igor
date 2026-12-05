@@ -22,7 +22,8 @@
       back to the first pull request updated more than 120 seconds before T. It keeps the
       unmerged ones closed after T minus 120 seconds that are not yet handled: not on the
       handled list, and with no question on their item (task 2.2). A close is handled once its
-      question is posted, or once triage found its item closed, held by someone else or with
+      question is posted, once a reply or edit that answers it follows the close, a
+      writer's hand-over included (sections 2 and 3), or once triage found its item closed, held by someone else or with
       somebody else's open pull request, or found its item gone, as when it was deleted or moved
       to another repository; its number then joins the handled list. Once every
       kept close is handled, T becomes L, and the handled list keeps only pull requests closed
@@ -35,7 +36,7 @@
       name, as in 1.1. With no time recorded, as on a first run or after the record is lost, the list
       looks back over the window discovery uses on a first run (*A first run does not face the
       whole backlog*).
-      A `--plan` preview writes no recorded time. Add each
+      A `--plan` preview writes no recorded time and adds nothing to the handled list. Add each
       kept pull request's item to the
       cycle's candidates whatever the watermark says. This is one request per repository per
       cycle, unless more pull requests changed than one page holds
@@ -54,24 +55,28 @@
 - [ ] 2.2 Read the deferral from the item's own comments, not from `deferred.json`: the item is
       deferred while nothing on the item answers after the close of the Igor's pull request (task
       2.1), and the question is posted only where the Igor has not yet asked about that pull
-      request and nothing has answered. A pruned or lost record then
-      changes nothing
+      request and nothing has answered. A pruned or lost record then changes nothing
 - [ ] 2.3 A hand-over made before the close does not start work: the Igor asks its
       question instead. A writer who, after the close, removes the Igor's `igor:<role>` label
       and adds it again answers the deferral, whether or not the question is posted yet, and
-      the question is then not posted. The removal is a stop and
-      answers nothing (task 3.2); the addition is a new hand-over made after the close, so it
-      starts work as *A hand-over
-      from before a close does not restart a closed pull request's item* allows
+      the question is then not posted. The removal is a stop and answers nothing (task 3.2); the
+      addition is a new hand-over made after the close, so it starts work as *A hand-over from
+      before a close does not restart a closed pull request's item* allows
 - [ ] 2.4 A restarted item opens its pull request on a branch the repository does not already
       hold, by adding `-2` to the name `branchFor` gives, or the lowest higher number free. Write
       that function here: the open change `follow-the-two-gate-workflow`, built after this one,
       names a taken branch the same way in *A branch name already taken gets a number* and reuses
       it
+- [ ] 2.5 Two processes of the role can each post the question in the same cycle, since no
+      claim separates them. When the Igor reads the item and finds more than one of its own
+      questions about the same pull request, it deletes every one but the earliest
 
 ## 3. Who answers a deferral
 
-- [ ] 3.1 A reply answers only where it is not a stop, its author is not a bot account, and the
+- [ ] 3.1 A reply answers only where it is not a stop (a reply telling the Igor to stand down,
+      `work-claiming`), its author is not a bot account (REST
+      `user.type` `Bot`, GraphQL `__typename` `Bot`, as `directed-interaction`'s task 2.7 reads
+      it), and the
       permission read that the change `directed-interaction`, built first, provides (`surface-adapter`'s *A tracker adapter reads
       whether a party may write to a repository*) reports write access. A failed read is no write access
 - [ ] 3.2 An edit answers only where a record names a writer as its editor: GraphQL's
@@ -86,7 +91,8 @@
       An App's installation token reads all of these, with the same results as the repository
       owner's reads (measured 2026-12-05,
       [igor-throwaway-tests#29](https://github.com/adamstallard/igor-throwaway-tests/issues/29)).
-      A null editor or actor is an edit no record attributes. An `UnlabeledEvent` removing the
+      A null editor or actor, which no record attributes, and a bot editor or actor, by 3.1's
+      test, answer nothing. An `UnlabeledEvent` removing the
       Igor's own label is a stop (`work-claiming`), which answers nothing
 - [ ] 3.3 Apply 3.1 and 3.2 to every deferral: the item's deferral after a close (section 2),
       and a deferral after a handoff, which `src/deferred.ts` records in `deferred.json`
@@ -131,7 +137,8 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
 - [ ] 5.6 Closing the item removes it from discovery, and nothing is asked
 - [ ] 5.7 A label added while the Igor's pull request was open does not restart the item once that
       pull request closes unmerged; the label removed and added again by a writer after the
-      question does
+      close does, before or after the question, and the close then joins the handled list
+- [ ] 5.8 Two of the Igor's questions about the same pull request leave one, the earliest
 
 ## 6. Docs
 
@@ -146,7 +153,8 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
         to *Triage's model call is made only where a seat can pay for it*. Change the citation
         in *The question about a closed pull request needs no claim* to the new name. #171 also
         drops the mode in which no seats are declared, so delete this change's scenario
-        *Without declared seats the question is posted*
+        *Without declared seats the question is posted*, and drop "Where seats are declared,"
+        from the requirement, which then always consults the gate
       - `one-process-per-role` (#242) copies the scenario "once that pull request closes, the
         label directs the Igor as for any hand-over" into *A claim that cannot be kept is given
         back, out loud*. Add that requirement to the list that *A hand-over from before a close

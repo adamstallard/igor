@@ -4,10 +4,9 @@
 
 Where a candidate item has a pull request this Igor opened from a run on it, closed without being
 merged, the Igor SHALL NOT work the item until a reply or edit that *Only a writer answers a
-deferral* accepts follows the close, and SHALL ask on the item what the close meant, once per such
-pull request, unless one already does. It SHALL read this from the item, never from the record of
-handed-back items. A close does not say why, and a retry would re-propose what the reviewer just
-closed.
+deferral* accepts follows the close, and until then SHALL ask on the item what the close meant, once
+per such pull request. It SHALL read both from the item, never from the record of handed-back items.
+A close does not say why, and a retry would re-propose what the reviewer just closed.
 
 #### Scenario: A closed pull request is not retried unanswered
 
@@ -28,6 +27,13 @@ closed.
   says that someone with write access can reply to have the item worked again, or close the item
   to drop it
 - **AND** it does not ask about that pull request again, on any later cycle
+
+#### Scenario: Two processes that both ask leave one question
+
+- **WHEN** two processes of the same role each find the close in the same cycle and each post
+  the question about that pull request
+- **THEN** whichever process next finds both questions deletes the later one, so one question
+  stays on the item
 
 #### Scenario: An answer restarts it
 
@@ -83,8 +89,9 @@ closed.
 Each cycle, the Igor SHALL find its own pull requests closed without merging and not yet handled,
 and SHALL consider as a candidate the item the adapter links each one to, whatever discovery's
 watermark says, because closing a pull request that does not say it closes the item leaves the
-item's `updatedAt` unchanged. A close is handled once its question is posted or its item is found
-not to be a candidate. A `--plan` preview SHALL NOT change what a later search for closes finds.
+item's `updatedAt` unchanged. A close is handled once its question is posted, a writer answers, or
+its item is found not to be a candidate. A `--plan` preview SHALL NOT change what later searches
+find.
 
 #### Scenario: A close of a pull request that only mentions its item is found
 
@@ -143,10 +150,11 @@ request's branch can still hold the name the Igor's branch naming would give it.
 ### Requirement: The question about a closed pull request needs no claim
 
 The Igor SHALL post the question that *A pull request closed without merging defers its item, and
-asks why* requires without claiming the item, because the question starts no work. Where seats are
-declared, it SHALL post the question only in a cycle in which the budget gate names a seat for the
-role, consulting the gate whatever *The model stage does not run where no seat can pay for it* says
-of a cycle in which no candidate survives.
+asks why* requires without claiming the item, whatever *An Igor claims before it starts* says. Where
+seats are declared, it SHALL post it only in a cycle whose budget gate names a seat for the role,
+even where no candidate reaches the model stage, which *The model stage does not run where no seat
+can pay for it* would skip, because a cycle that cannot pay to triage stays silent toward every
+item.
 
 #### Scenario: The question is posted without a claim
 
