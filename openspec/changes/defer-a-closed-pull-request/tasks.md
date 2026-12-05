@@ -28,8 +28,9 @@
       kept close is handled, T becomes L, and the handled list keeps only pull requests closed
       after L minus 120 seconds; otherwise T stays and the list keeps every number. The 120
       seconds of overlap are there because GitHub can show a change only seconds after the time
-      stamped on it: a review's `updated_at` appeared 10 to 12 seconds late (#252). A close's
-      delay has not been measured, and 120 seconds is ten times the review's; task 4.2 measures it.
+      stamped on it: a review's `updated_at` appeared 10 to 12 seconds late (#252). A close
+      lags less, at most about 2 seconds after its `closed_at` (task 4.2), so 120 seconds covers
+      both with room to spare, and costs only a re-read of pull requests already handled.
       On GitHub the adapter links a pull request to its item by the item number in its branch
       name, as in 1.1. With no time recorded, as on a first run or after the record is lost, the list
       looks back over the window discovery uses on a first run (*A first run does not face the
@@ -105,9 +106,12 @@ wording there, are recorded in #251 for the change that adds a Linear adapter.
       [#31](https://github.com/adamstallard/igor-throwaway-tests/issues/31)). Task 1.5 is the
       trigger this result calls for
 
-- [ ] 4.2 Close ten unmerged pull requests and poll the closed list, sorted by update time, to
-      measure how long after each `closed_at` the close appears there. If the largest delay is
-      over 12 seconds, set task 1.5's overlap to ten times it
+- [x] 4.2 Close ten unmerged pull requests and poll task 1.5's listing of closed pull requests,
+      sorted by update time, to measure how long after each `closed_at` the close appears in it.
+      Each appeared 0.69 to 2.07 seconds after, upper bounds given a poll every 2 seconds and a
+      `closed_at` truncated to the second, with `updated_at` equal to `closed_at`. GitHub's issue
+      search, which 1.5 does not use, trailed by up to 6.90 seconds (measured 2026-12-05,
+      igor-throwaway-tests #36 to #45). The 120-second overlap stays, as task 1.5 explains
 
 ## 5. Tests
 

@@ -10,11 +10,14 @@
   last recorded time, because GitHub can show a change only seconds after the time stamped on it,
   so a search that starts at the newest time it has seen can skip a change that shows up late.
   The delay was measured on a review, whose `updated_at` showed the earlier `submitted_at` but
-  appeared 10 to 12 seconds later; a close's delay has not been measured, and the 120 seconds
-  leave ten times the review's.
+  appeared 10 to 12 seconds later. A close lags less: ten closes each showed in the list of closed
+  pull requests at most about 2 seconds after its `closed_at`, and its `updated_at` was the close's
+  own time. The 120 seconds leave ten times the largest lag measured on any change, and cost only
+  a re-read of pull requests the handled list already skips.
   Evidence: closing an unmerged pull request saying `Closes #30` moved issue #30's `updatedAt` (measured 2026-12-05), [igor-throwaway-tests#30](https://github.com/adamstallard/igor-throwaway-tests/issues/30)
   Evidence: closing an unmerged pull request saying `Answers #31` left issue #31's `updatedAt` unchanged (measured 2026-12-05), [igor-throwaway-tests#31](https://github.com/adamstallard/igor-throwaway-tests/issues/31)
   Evidence: a review's `updated_at` became visible 10 to 12 seconds after the review, stamped with the earlier `submitted_at` (measured 2026-12-05), [igor-throwaway-tests#35](https://github.com/adamstallard/igor-throwaway-tests/pull/35), filed as [#252](https://github.com/adamstallard/igor/issues/252)
+  Evidence: ten unmerged closes each appeared in `pulls?state=closed&sort=updated` 0.69 to 2.07 seconds after their `closed_at`, with `updated_at` equal to `closed_at` every time, while GitHub's issue search, which the search for closes does not use, trailed by up to 6.90 seconds; ten trials in a quiet repository, polled about every 2 seconds against a `closed_at` truncated to the second, so each figure is an upper bound (measured 2026-12-05), [igor-throwaway-tests#36](https://github.com/adamstallard/igor-throwaway-tests/pull/36) to [#45](https://github.com/adamstallard/igor-throwaway-tests/pull/45)
 
 - **Rationale: A restarted item does not publish onto a closed pull request's branch.**
   The loop names an item's branch from the Igor's role and the item's number and title, so a
