@@ -68,8 +68,10 @@
 - [x] 3.8 Measure a real fine-grained `github_pat_` token's length and character set, and
       correct the pattern if it differs from 82 letters, digits or `_`. Not done here:
       moved to issue #218, which outlives this change.
-- [x] 3.9 Check that curl, git and npm, quoting a proxy URL's credential in an error, quote its
-      host with it, as *A proxy user name with no password is registered only with its host*
-      assumes. What each prints is Evidence in that requirement's Rationale entry in
-      `openspec/specs/task-execution/decisions.md`; `curl -v` prints the user name without its
-      host, which is question 6 in `design.md`.
+- [x] 3.9 Check what curl, git and npm print when an error of theirs quotes a proxy URL's
+      credential. *A proxy user name with no password is registered only with its host* assumes
+      each prints the proxy's host beside the credential. Result: git quotes the whole URL, and
+      the errors of curl and npm quote no part of it, so the assumption holds for errors.
+      `curl -v` prints the user name without the host, so a token used as the user name stays
+      in that output, an accepted limit. Each result is on an *Evidence* line of that
+      requirement's Rationale entry in `openspec/specs/task-execution/decisions.md`.
