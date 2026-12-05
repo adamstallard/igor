@@ -40,6 +40,14 @@ describe("a proxy URL's user name with no password is registered with its host",
   })
 })
 
+describe("a proxy URL's password shorter than 8 characters", () => {
+  it('is not matched apart from its user name', () => {
+    rememberUrlCredentials('http://proxyuser:abc1234@proxy-f.corp:3128')
+    expect(redact('password abc1234 rejected', {})).toBe('password abc1234 rejected')
+    expect(redact('auth proxyuser:abc1234 rejected', {})).toBe('auth [redacted] rejected')
+  })
+})
+
 describe("a proxy URL's user name with an empty password", () => {
   it('is registered with its host, as a user name with no password is', () => {
     rememberUrlCredentials('http://eIdzgfAshpjKnBZECmtr:@proxy-e.corp:3128')

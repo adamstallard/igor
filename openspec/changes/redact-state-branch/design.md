@@ -1,7 +1,7 @@
 ## Open Questions
 
-Questions 1 to 5 are for Adam. Each names a gap the requirements leave, and none blocks
-building the rule. Question 6 is a fact waiting on a measurement.
+Every question is for Adam. Each names a gap the requirements leave, and none blocks
+building credential redaction.
 
 1. **Should a lore proposal's entry files be redacted?** A lore proposal is the pull request
    the Igor opens to add what it learned to the team's lore. Under the requirement *Every
@@ -34,12 +34,15 @@ building the rule. Question 6 is a fact waiting on a measurement.
    Rationale entry for *Credential redaction also matches tokens by their exact shape* in
    `openspec/specs/task-execution/decisions.md` records.
 
-3. **Should branch names, state-branch file paths and the Igor's own log be redacted?** A
+3. **Should branch names, state-branch file paths, chat posts and the Igor's own log be
+   redacted?** Under the requirement question 1 names, the Igor sends chat posts, such as a
+   reply on Discord, as written. A
    branch whose name holds a token is pushed under that name, while only its merge commit's
    message is redacted. A transcript path holding a registered value is written as it is,
    while the pull request's link to it is redacted, which breaks the link. Nothing redacts
    the Igor process's log. *Recommendation:* accept the names and paths, since a redacted name
-   no longer names its branch or file; decide the log in the change that next touches logging.
+   no longer names its branch or file; redact chat posts in the change that next touches the
+   chat surface, and decide the log in the change that next touches logging.
 
 4. **Should a credential-named variable that holds no secret be exempt?**
    `GITHUB_APP_PRIVATE_KEY_FILE` holds a path, and `KEY` also matches inside a name such as
@@ -57,10 +60,27 @@ building the rule. Question 6 is a fact waiting on a measurement.
    whatever is in the parentheses. *Recommendation:* accept it: that target is text the Igor
    was already posting, and other changes' scenarios quote `[redacted]`.
 
-6. **Do curl, git and npm quote a proxy's host wherever they quote its credential?** Task 3.9
-   in `tasks.md` measures it. Under the requirement *A proxy user name with no password is
-   registered only with its host*, such a user name is matched only beside its host. If a tool
-   quotes the credential without the host, credential redaction leaves it in that tool's
-   output, and nothing tells the user. Whoever does task 3.9 then names the tool among the
-   limits in that requirement's Rationale entry in
-   `openspec/specs/task-execution/decisions.md`.
+6. **Is it acceptable that a proxy's user name stays unredacted in `curl -v` output?** Under the
+   requirement *A proxy user name with no password is registered only with its host*, such a
+   user name is matched only beside its host. curl's verbose output has the line
+   `Proxy auth using Basic with user '<user>'`, so a token used as the user name is left in
+   that output. The errors of curl, git and npm either quote the whole URL or no part of it.
+   *Recommendation:* accept it: only verbose output has the line, and registering the bare
+   name would redact a login wherever it appears.
+
+7. **Should this change modify the requirement in force on what a worker's environment
+   holds?** That requirement, *The worker is given an explicit environment holding no
+   credential but its seat's*, says the environment "SHALL carry no credential but the token
+   of the seat the work is charged to", and passes "the host's network settings". This change
+   registers as secrets a forwarded proxy URL's password, and its user name with its host. So
+   this change treats a network setting in the worker's environment as holding a credential,
+   which the requirement in force says the environment never holds. This change forwards
+   nothing new. `seat-files` (#171, an open pull request) rewrites the requirement in force.
+   *Recommendation:* no. Leave the rewrite to #171, and accept that the requirement in force
+   and this change's proxy requirement disagree until #171 archives.
+
+8. **Should the Igor say when a secret is too short to register?** A seat token, a variable's
+   value or a proxy password shorter than 8 characters is not registered, so it is written and
+   posted as it is, and nothing tells the operator. `worker-user` (#175) has the Igor fail the
+   run, or refuse to start, when a secret it hands a worker is that short. *Recommendation:*
+   accept it here and leave the refusal to #175.

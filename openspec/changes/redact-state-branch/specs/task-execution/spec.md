@@ -70,6 +70,12 @@ case-sensitively, anywhere.
   text quotes that value
 - **THEN** credential redaction replaces it with `[redacted]`
 
+#### Scenario: A credential handed to a worker is redacted
+
+- **WHEN** a seat names no token, so the worker's environment is given the Claude credential
+  stored on the machine the Igor runs on, and text quotes that credential
+- **THEN** credential redaction replaces it with `[redacted]`
+
 ### Requirement: A proxy user name with no password is registered only with its host
 
 A proxy URL the Igor forwards to a worker's environment: its password, its user info where that
@@ -103,14 +109,38 @@ the password is empty, also `<user>:@<host>`; and the whole URL.
 - **THEN** credential redaction replaces the first with `[redacted]` and leaves the second
   unchanged, since no host follows the name there
 
+#### Scenario: A proxy's whole URL and user info are redacted
+
+- **WHEN** `HTTPS_PROXY` is `http://user:<password>@proxy:3128`, and text quotes the whole URL,
+  or its user info, `user:<password>`
+- **THEN** credential redaction replaces each with `[redacted]`
+
+#### Scenario: A proxy password shorter than 8 characters is not matched alone
+
+- **WHEN** `HTTPS_PROXY` is `http://proxyuser:abc1234@proxy:3128`, and text quotes `abc1234`
+  on its own, not inside `proxyuser:abc1234`
+- **THEN** credential redaction leaves it unchanged, since a value shorter than 8 characters is
+  not registered
+
+#### Scenario: A proxy's user name is redacted in each spelling
+
+- **WHEN** `HTTPS_PROXY` is `http://CORP%5Cjane.doe@proxy:3128`, with no password, and text
+  quotes `CORP%5Cjane.doe@proxy` or `CORP\jane.doe@proxy`
+- **THEN** credential redaction replaces each with `[redacted]`
+
+#### Scenario: A proxy's user name with an empty password is redacted with its colon
+
+- **WHEN** `HTTPS_PROXY` is `http://build-agent.proxy-user01:@proxy:3128`, and text quotes
+  `build-agent.proxy-user01:@proxy`
+- **THEN** credential redaction replaces it with `[redacted]`
+
 ### Requirement: Credential redaction also matches tokens by their exact shape
 
 Credential redaction SHALL match by pattern only these shapes:
 
 - a GitHub token: `ghp_`, `gho_`, `ghu_`, `ghs_` or `ghr_`, 30 letters or digits, then the
   CRC32 of those 30 in base62 (`0`-`9`, `A`-`Z`, `a`-`z`), left-padded to 6 with `0`;
-- a fine-grained GitHub token: `github_pat_` and 82 letters, digits or `_`, a length unchecked
-  on a real token;
+- a fine-grained GitHub token: `github_pat_` and 82 letters, digits or `_`;
 - an Anthropic key: `sk-ant-`, a type of 1 to 16 lowercase letters, a two-digit version, `-`,
   and at least 40 letters, digits, `-` or `_`.
 
@@ -129,6 +159,18 @@ Credential redaction SHALL match by pattern only these shapes:
 - **WHEN** text holds `ghp_` and 36 letters and digits whose last 6 are not their checksum
 - **THEN** credential redaction leaves it unchanged
 
+#### Scenario: An Anthropic key with its type and version is redacted
+
+- **WHEN** text holds `sk-ant-api03-`, `sk-ant-oat01-` or `sk-ant-admin01-` followed by 40 or
+  more letters, digits, `-` or `_`
+- **THEN** credential redaction replaces the key with `[redacted]`
+
+#### Scenario: An Anthropic prefix with no version, or too short a body, is left alone
+
+- **WHEN** text holds `sk-ant-` followed by 48 letters and digits with no type and version, or
+  `sk-ant-api03-short`
+- **THEN** credential redaction leaves both unchanged
+
 ### Requirement: A token shape counts only where it stands apart from the text around it
 
 A token of a shape that *Credential redaction also matches tokens by their exact shape* lists SHALL
@@ -143,6 +185,17 @@ digit or `_` follows it.
 - **THEN** credential redaction leaves it unchanged; `ghs_and_lows#7` is too short to be a token,
   so this shows only that a prefix alone is not matched
 
+#### Scenario: A token straight after a JSON escape or a percent-encoded character is redacted
+
+- **WHEN** text holds a GitHub token straight after `\n` in a JSON string, or straight after
+  `%3A` in a percent-encoded URL
+- **THEN** credential redaction replaces the token with `[redacted]` and keeps the `\n` or `%3A`
+
+#### Scenario: A token run on into more letters or digits is left alone
+
+- **WHEN** text holds a GitHub token with a right checksum, followed straight by a letter
+- **THEN** credential redaction leaves it unchanged
+
 ### Requirement: Every write to the state branch, and every text the Igor posts, is redacted
 
 Credential redaction SHALL run, before writing or sending, over all the Igor writes to the state
@@ -155,7 +208,7 @@ other.
 #### Scenario: A token in a run's failure does not reach the branch
 
 - **WHEN** a run fails with a reason quoting a GitHub token
-- **THEN** the run's row in `executions.ndjson` holds `[redacted]` where the token was
+- **THEN** the run's row in the execution log holds `[redacted]` where the token was
 
 #### Scenario: A token in a record's object key does not reach the branch
 
