@@ -18,9 +18,6 @@ Each entry's task measures the fact before anything resting on it is built.
   7.10) If not, a directory can get two ids, one from each process. The flagged-hold entries the
   first process writes then name an id the second does not have, so the second finds those files
   named by no entry and opens the `hold mismatch` notice until creation is fixed.
-- **Can the App read who made an edit?** (task 7.7) A writer's edit releases a flagged-held
-  item, so igor must know the edit's author. If it cannot, only `igor release` releases one, as
-  the operator's runbook already says.
 - **Does a refused run, or any run, reliably end with the worker's completed report?** (tasks
   7.5 and 7.6) Each run that ends without that report counts as flagged: no transcript, no pull
   request summary, and a flagged-held item wherever the run stopped on a question.

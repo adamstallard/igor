@@ -202,6 +202,14 @@ under which a bot, the Igor's own included, has none. A reply, a review, or any 
 - **WHEN** the item's author, who has no write access to its repository, edits a flagged-held item
 - **THEN** it is not worked again
 
+#### Scenario: An item's original text is not an edit
+
+- **WHEN** a person with write access wrote a flagged-held item's body, and no one has edited it
+  since
+- **AND** the body's edit history holds one node, for the original text, naming that person as
+  its editor
+- **THEN** that node starts no release
+
 ### Requirement: A writer's edit requests a release of the earlier flagged holds
 
 A process of the role that sees an attributable edit by a writer SHALL append a ledger row whose

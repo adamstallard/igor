@@ -187,8 +187,18 @@
 - [ ] 7.6 Once 3.1 and 5.1 are built, how reliably a worker sends its whole-marked report on a
       run that met no question. If workers often omit it, file an issue: those runs lose their
       transcripts, pull request summaries and refusal replies
-- [ ] 7.7 Whether the Igor's App installation can read who made each kind of edit to an item, as
-      #141 reads it. If it cannot, only `igor release` releases a flagged-held item
+- [x] 7.7 Whether the Igor's App installation can read who made each kind of edit to an item, as
+      #141 reads it. It can, measured in adamstallard/igor-throwaway-tests#29 (2026-12-05): the
+      App's installation token reads the body and comment editor through GraphQL (`editor`,
+      `lastEditedAt`, `userContentEdits{editor editedAt}`), the `actor` of the title, label and
+      assignee events through REST, and the collaborator permission endpoint, exactly as a
+      person's token does. The code that reads an edit's author respects two facts the measurement
+      found. Body and comment edits are attributable only through GraphQL; REST records no event
+      for them. In each body's and comment's `userContentEdits`, the oldest node is the original
+      text, not an edit: its `editedAt` is the creation time and its editor the author, so the
+      code skips that node by position (*An item's original text is not an edit*). Not measured:
+      an editor without write access, and an App as editor. The code reads both as it reads any
+      editor, so neither starts a release, since one has no write access and the other is a bot
 - [ ] 7.8 Whether Claude Code keeps per-user state under `HOME` outside `~/.claude` and
       `~/.claude.json`, which `pinned-skills` resets. If it does, file an issue against
       `pinned-skills`
