@@ -140,6 +140,10 @@
 - [ ] 5.0 Mark each run that answered a mention in the execution log (every run a mention starts,
       except work on an open issue), and hold the mentions
       source's watermark below a mention left unanswered because the share was spent
+- [ ] 5.0a In the mentions source, reply once to each mention from someone with write access left
+      waiting because the share is spent, linking it and saying the answer waits until the share
+      allows, only if no such reply links it yet and the role's `allow` has `comment`; that reply
+      does not answer the mention, and posting it is not an answering run
 - [ ] 5.1 A `conversation_share` key in the role file, merged monotonically: the fraction of
       the role's budget, what its `budget_share` lets it spend from its seats in their current
       window, that answering mentions may spend

@@ -459,6 +459,38 @@ mention left unanswered because the share is spent SHALL be answered later.
 - **WHEN** a run answers a mention
 - **THEN** its entry in the execution log marks it as answering one
 
+### Requirement: A mention waiting for the conversation share is told so
+
+Where answering runs have spent the role's `conversation_share`, the mentions source, which posts
+the reply for a mention waiting for a seat, SHALL also reply once to each mention from someone
+with write access whose answer waits for the share, linking it and saying the answer waits for the
+share. It SHALL NOT post that reply where such a reply already links the mention or
+where the role's `allow` lacks `comment`. That reply does not answer the mention, and posting it
+is not an answering run.
+
+#### Scenario: The wait for the share is told
+
+- **WHEN** someone with write access mentions the Igor after answering has spent the role's
+  `conversation_share`
+- **THEN** the mentions source replies, linking the mention, that the answer waits until the
+  share allows
+
+#### Scenario: The wait for the share is told once
+
+- **WHEN** a mention waiting for the share already has that reply, and the share is still spent
+  on a later cycle
+- **THEN** nothing more is posted until the answer
+
+#### Scenario: The wait for the share is not an answer
+
+- **WHEN** the mentions source replied to a mention that the mention's answer waits for the share
+- **THEN** the mention is still unanswered, and is answered once the share allows
+
+#### Scenario: No comment, no wait reply
+
+- **WHEN** the share is spent and the role's `allow` lacks `comment`
+- **THEN** nothing is posted for the mention
+
 ### Requirement: Nothing limits the number of answers
 
 Nothing SHALL limit the number of answers an Igor gives to mentions, on one item or in all, by a

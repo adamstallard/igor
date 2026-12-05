@@ -16,6 +16,14 @@
   times the longest delay measured; the wide margin costs only re-reading two minutes of changes,
   of which the source drops by id what it already handed on.
   Evidence: on 2026-12-05 a comment-only review moved its pull request's `updated_at` in REST, GraphQL and search, but the new value showed 10 to 12 seconds after the review, stamped with the review's `submitted_at`, and `issues?since=` still left the pull request out 4 seconds after, [PR 35 in igor-throwaway-tests](https://github.com/adamstallard/igor-throwaway-tests/pull/35)
+- **Rationale: A mention waiting for the conversation share is told so.**
+  A mention waiting for the share gets one reply saying so, rather than nothing until its answer,
+  because silence is the worst response an Igor can give. The reply does not answer the mention,
+  so the real answer still comes once the share allows. The reply for a mention waiting for a
+  seat, which gives the hour a seat returns, works the same way. Only a mention from someone with
+  write access gets the reply, since no other mention is ever answered. The owner's coordinating
+  Claude session chose this on 2026-12-05, answering owner question 8 on #140.
+  Evidence: the architecture names silence the worst available response, [docs/architecture.md](../../../docs/architecture.md)
 - **Rationale: A mention narrows what an Igor may do.**
   An assignee counts as a holder because `work-claiming`'s *An item someone else holds is not
   claimed* forbids claiming an item assigned to a person, while on GitHub an Igor's claim is its

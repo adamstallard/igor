@@ -35,10 +35,3 @@ update showed 10 to 12 seconds late. Approvals, reviews by someone other than th
 author, line comments and comment edits were not measured; task 1.1 says to measure each once
 before its code is written. If one lags longer, the fallback is a larger margin, ten times its
 lag. *Recommended:* measure them before task 1.1 is built.
-
-### Whether a mention left waiting for the conversation share is told so
-
-A mention left unanswered because `conversation_share` is spent waits with nothing posted, while
-`docs/architecture.md` calls silence the worst response. *Recommended:* reply once, linking the
-mention, that the answer waits until the share allows, as the reply for a mention waiting for a
-seat does. Like that one, the new reply would not count as the mention's answer. The alternative is to post nothing until the answer.
