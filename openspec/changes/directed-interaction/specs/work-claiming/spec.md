@@ -3,8 +3,9 @@
 ### Requirement: An Igor claims before it starts
 
 Every pickup SHALL take a claim on the tracker before any work begins. An Igor MUST NOT produce
-an artifact for an item it has not claimed, except the reply of a run that only answers a mention.
-`directed-interaction` lets such a run go unclaimed, and it is not a pickup. This rule MUST NOT be
+an artifact for an item it has not claimed, except a reply to a mention, or an issue the Igor
+files at a mention's request, where `directed-interaction` lets it go unclaimed. Neither is a
+pickup. This rule MUST NOT be
 configurable.
 
 #### Scenario: Claim precedes work

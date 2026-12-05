@@ -20,7 +20,8 @@
 - [ ] 1.2d Read a comment that is a stop or a go-ahead under `work-claiming` as that, never as a
       request. A go-ahead naming a recorded option also chooses it; a stop naming one does not
 - [ ] 1.2e Read only GitHub, and there only the repositories the role's `sources` read and those
-      holding its artifacts, and read a mention in an item's body
+      holding an open artifact it authored, found from the artifacts the Igor's execution log records,
+      and read a mention in an item's body
       with the item's author as requester
 - [ ] 1.2f Hold back answers on a stopped item until it is eligible again, without losing the
       mention
@@ -66,7 +67,7 @@
 ## 3. What a mention may get
 
 - [ ] 3.1 A mention gets work done only where triage would work the item, the role takes its claims
-      on the item's own tracker, and nobody else holds or is assigned it: an open artifact the Igor
+      on the mentioned item's own tracker (so where the role claims on Linear, a mention on a GitHub item gets no work), and nobody else holds or is assigned it: an open artifact the Igor
       authored, or an open issue with no work in flight. Elsewhere it gets an answer only, or an
       issue filed (8.2) where the role claims on another tracker. A role without `comment` neither
       answers nor acts
@@ -78,10 +79,12 @@
       one that asks for none gets an answer only
 - [ ] 3.3 For an answer only, the worker is told it may not publish and that its answer should
       carry the change; reply on the item with no claim and no settle interval. When the run
-      starts, write an execution-log record naming the mention, as #150's task 13.29 records a
+      starts, write an execution-log record naming the mention, and another when it ends, as #150's task 13.29 records a
       mention whose run on a phase-one pull request waits for its consistency read. Have 1.2c
-      skip a mention whose record has no end record and was written by the process still
-      running, so that a run that crashed blocks nothing
+      skip a mention whose start record has no end record, unless the process that wrote it is no
+      longer running, so that a run that crashed blocks nothing. Give both records a kind, so that
+      readers counting runs, such as spend attribution, skip them, and hold the source's watermark below a mention whose run ended without its
+      reply
 - [ ] 3.4 An answer that opens an issue or acts on a chosen option takes a claim on the item
       first. On an artifact the Igor authored, the item is the one the artifact is for, found
       through the tracker adapter's link from the artifact; a push to the artifact claims it too, and
@@ -129,19 +132,19 @@
       and granted nowhere by default. Leave the chat path in `src/chat.ts` unchecked: the issue
       it opens for a chat request needs no `issue`
 - [ ] 8.2 Asked by someone with write access where a mention may get work done, claim the item;
-      where the role claims on another tracker, take no claim, as the chat path takes none. Then
+      where the role claims on another tracker, take no claim, since `work-claiming` lets no claim be taken on GitHub there. Then
       look for an issue that already links the mention, and file one only if none does: in the
       claiming tracker (on GitHub, the item's repository), naming what was asked, where, and by
-      whom. So that the issue notifies nobody the request names, write U+200B (zero-width space)
-      right after every copied `@`, including any inside code, so that one rule covers all of
-      it. Do not wrap the quote in a code span instead: a backtick or blank line in it would
+      whom. So that the issue notifies nobody, write U+200B (zero-width space)
+      right after every `@` in it, copied or not, including any inside code, so that one rule
+      covers all of it; do the same in every reply to a mention. Do not wrap the quote in a code span instead: a backtick or blank line in it would
       end the span early and leave the rest able to mention. Do not work the issue. Use the adapter's
       `findLinking` and `createIssue`, which the chat path already uses
 - [ ] 8.3 Decline where the role does not grant the action, and do nothing for a requester
       without write access
 - [ ] 8.4 Where an Igor posts numbered questions with lettered options, write the questions and
       options to the execution log on the state branch when it posts them, guarded as 6.1
-      guards a requester's words
+      guards a requester's words, in a record with a kind, so that readers counting runs, such as spend attribution, skip it
 - [ ] 8.5 Act on a reply that mentions the asking Igor and names a recorded option, such as
       `2b`, matched against that record and never against the artifact's text
 - [ ] 8.6 A reply naming a question or option that was not recorded, including one edited into
@@ -170,4 +173,5 @@
         candidate*, into `work-triage`'s *An item held by another party is never a candidate*.
 
       `openspec archive` refuses a copy only for a dropped scenario, so check every sentence and
-      key by eye. Keep each requirement's text under OpenSpec's limit of 500 characters
+      key by eye. Keep each requirement's text under OpenSpec's limit of 500 characters, rewording
+      a copy where an added key would pass it

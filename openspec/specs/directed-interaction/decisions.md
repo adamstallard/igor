@@ -14,7 +14,8 @@
 - **Rationale: A person with write access can have an Igor file an issue.**
   This entry covers the rule that no copied `@` notifies anybody, which keeps the people a
   request names from being pinged by an issue they did not ask for. Each copied `@` is followed
-  by U+200B, a zero-width space, which works inside code too and needs no markup. `&#64;name`
+  by U+200B, a zero-width space, rather than wrapped in a code span, which a backtick or blank
+  line in the copied words would end early. `&#64;name`
   still mentions, since GitHub decodes the entity first. The accepted cost is that the hidden
   character copies with the text, so a literal search for `@name` misses the issue.
   Evidence: on 2026-12-05 in adamstallard/igor-throwaway-tests, `&#64;name` rendered a mention link and recorded a `mentioned` event, [issue 23](https://github.com/adamstallard/igor-throwaway-tests/issues/23); `@`, U+200B and the name rendered as plain text with no `mentioned` event, [issue 27](https://github.com/adamstallard/igor-throwaway-tests/issues/27#issuecomment-7445984830); that form, posted by the igor-generalist App, notified nobody, whereas the App's plain `@` on issue 27 notified within about 20 seconds, [issue 28](https://github.com/adamstallard/igor-throwaway-tests/issues/28)
