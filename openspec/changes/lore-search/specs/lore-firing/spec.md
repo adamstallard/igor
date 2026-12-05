@@ -23,6 +23,26 @@ argue with.
 - **AND** neither is suppressed by a retrieval rule, because the contradiction is a store
   defect for review rather than a choice for retrieval
 
+### Requirement: Exceeding the budget is reported, never silently resolved
+
+Where the in-scope entries allowed to fire (*A project entry does not fire into a more visible
+item's run*) exceed the token budget, the run SHALL report the overage — the
+count, the size, and the budget — and MUST NOT drop entries to fit.
+
+A dropped lesson is invisible: the worker proceeds confidently without it and nothing looks
+wrong. Reporting hands the problem to someone who can decide, and is the signal that a
+relevance mechanism is now required.
+
+#### Scenario: Overage reported with its numbers
+
+- **WHEN** the in-scope entries allowed to fire exceed the budget
+- **THEN** the count, total size, and budget are reported
+
+#### Scenario: No silent truncation
+
+- **WHEN** the in-scope entries allowed to fire exceed the budget
+- **THEN** no subset is chosen and injected in place of the whole
+
 ## ADDED Requirements
 
 ### Requirement: Lore reaches the worker unbidden, beside a search it may run
@@ -260,17 +280,16 @@ branch-search the run's in-scope entries*), and return each hit as the script la
 
 ### Requirement: The Igor passes branch-search the run's in-scope entries
 
-The Igor SHALL pass `branch-search` `--in-scope <path>`, a file listing one id per line, one for each entry in the store as the run read it that meets two
-tests: its scope covers the run's role, and *A project entry does not fire into a more visible
-item's run* does not bar it, whatever its status, since the list bounds scope, not status. `branch-search` drops each hit that cites an entry the file
-does not list, out of scope or absent from the store as read (shared-skills #128).
+The Igor SHALL pass `branch-search` `--in-scope <path>`, a file of one id per line for each entry
+in the store as the run read it, whatever its status, whose scope covers the run's role and which
+*A project entry does not fire into a more visible item's run* does not bar. `branch-search` SHALL drop each hit whose file's YAML holds a top-level `entry` key naming an id the `--in-scope` file does not list, and filter on no other key (shared-skills #128).
 
 #### Scenario: A hit citing an out-of-scope entry is not shown
 
-- **WHEN** the lore repository's questions branch holds an answer citing `billing-retries`, an
-  entry scoped to another role, and a worker's search matches it
+- **WHEN** the lore repository's questions branch holds a file whose YAML has `entry:
+  "billing-retries"`, an entry scoped to another role, and a worker's search matches it
 - **THEN** the file the Igor passes as `--in-scope` does not list `billing-retries`, and the
-  worker receives no hit for that answer
+  worker receives no hit for that file
 
 ### Requirement: The Igor runs no skill script its worker could have written
 
@@ -296,7 +315,7 @@ search SHALL still return its hits.
 - **THEN** the results say that the item's repository's questions branch was not searched
 - **AND** they still hold the lore hits and the other branch's hits
 
-### Requirement: igor holds no copy of the questions-branch rules
+### Requirement: igor holds no copy of the questions-branch search rules
 
 igor SHALL NOT match, label, rank or filter questions-branch files itself: it SHALL pass on
 `branch-search`'s output unchanged, whatever `reason` the script gives a hit, `permission
@@ -309,11 +328,11 @@ unreadable` among them.
 
 ### Requirement: The Igor checks a reply's miss file for its worker
 
-An `Inquisitor: ` reply, the answer service's word that a filter settled a question, is acted on
-only when a *miss file* on a questions branch backs it. When a worker sends such a reply's surface
-(GitHub or Linear) and id as its own kind of request on `igor lore-search`'s channel, the Igor
-SHALL read the reply, run the skill's `miss-check` where *The Igor runs a miss check only where
-its handback named* allows, from the same script with its own credentials, and return the output.
+An `Inquisitor: ` reply, the *answer service*'s word that a filter settled a question, is acted on
+only when a *miss file*, the skill's record of a question settled without a person, backs it.
+When a worker sends such a reply's surface (GitHub or Linear) and id over `igor lore-search`'s
+channel, the Igor SHALL read the reply, run the skill's `miss-check` with its own credentials
+where *The Igor runs a miss check only where its handback named* allows, and return the output.
 
 #### Scenario: A worker acts on a reply its Igor found backed
 
@@ -388,6 +407,7 @@ record SHALL note the refusal without the line.
   private `o/api`, and its pull request body holds that line
 - **THEN** the Igor publishes no pull request, and hands the item back saying only that the output
   held text from a more private repository
+- **AND** the run's record notes the refusal and does not hold `Use the v2 endpoint.`
 
 ### Requirement: An Igor publishes the citations its worker reports
 

@@ -102,8 +102,8 @@ untagged handoff question to the assignee of its issue or pull request.
 
 A worker's report, and the handoff built from it, SHALL state a question only when everyone who
 can read the item can see its context, and never one about a person's way of working; otherwise it
-SHALL say only that a question waits for an answer or stops the work. The Igor SHALL push no
-questions-branch file for a question held back.
+SHALL say only that a question waits for an answer or stops the work. The Igor SHALL push no questions-branch file for a question held back, unless it concerns a more private repository (`lore-firing`'s *A question about a more private
+repository is asked on its own questions branch*).
 
 #### Scenario: A held-back question is not asked
 
@@ -120,8 +120,9 @@ questions-branch file for a question held back.
 
 The Igor SHALL hold back, as *A question whose context some readers cannot see is held back*
 does, a question whose text as the worker reported it holds either an `@` mention or a line
-shaped like one of these: a concerns line, a person-required line, a tag line, or
-`(not a question)`.
+shaped like a concerns line, a person-required line, a tag line or `(not a question)`, which igor
+gives meaning to, or like a list item, which would change the numbers the handback's questions are
+known by.
 
 #### Scenario: A mention in a question's text is not posted
 

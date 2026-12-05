@@ -1,3 +1,51 @@
+## MODIFIED Requirements
+
+### Requirement: Minting an id checks the default branch and says when the id moved
+
+Minting an id SHALL gate against the checkout and against the default branch's store, read when the
+id is made. Where that branch cannot be read, minting SHALL report that and gate against the
+checkout alone. Where minting hands out another id because the branch holds the name derived from
+the entry's claim, it SHALL say so and whether an entry or a rejection holds the name. It SHALL stay silent where the checkout holds that name in the same kind, entry or rejection, as
+the default branch, and speak where the kinds differ. During an Igor's run, *During a run, an id held out of scope is reported only as taken*
+sets what it says instead.
+
+#### Scenario: An id minted on a behind checkout
+
+- **WHEN** an id is created for a claim whose slug names an entry on the default branch, and the
+  checkout does not have it
+- **THEN** the id handed out is not that one
+- **AND** the entry is written under an id that was free on that branch when it was read
+- **AND** it is reported that an entry on that branch holds the name the claim derives, since the
+  draft may be a second entry for a claim already made there
+
+#### Scenario: A minted id whose name the default branch records as rejected
+
+- **WHEN** an id is created for a claim whose slug names a rejection on the default branch, and
+  the checkout does not have it
+- **THEN** the id handed out is not that one
+- **AND** it is reported that the name is rejected there and that such a claim is not proposed
+  again, a repeat proposing cannot refuse under the id that was handed out
+
+#### Scenario: A name the checkout already holds in the same kind
+
+- **WHEN** an id is created for a claim whose slug names an entry the checkout has, whether or
+  not the default branch has it as well
+- **THEN** the id handed out is not that one
+- **AND** nothing is reported about the default branch, that entry being in front of the person
+  already
+
+#### Scenario: A name the checkout holds as an entry and the default branch as a rejection
+
+- **WHEN** an id is created for a claim whose slug names an entry the checkout has and a
+  rejection on the default branch
+- **THEN** it is reported as a rejection, which is what the checkout cannot show
+
+#### Scenario: The branch cannot be read while minting
+
+- **WHEN** an id is created and the default branch cannot be read
+- **THEN** what could not be checked is reported
+- **AND** the id is gated against the checkout alone rather than against nothing
+
 ## ADDED Requirements
 
 ### Requirement: During a run, an id held out of scope is reported only as taken
@@ -5,9 +53,8 @@
 During an Igor's run, where an entry or rejected candidate outside the role's scope, or a
 rejection with no `scope`, holds an id, proposing's id check (*An entry already in the store is
 never overwritten by proposing*) and minting SHALL report only that the id is taken, naming
-neither the holder, its kind nor its claim. Minting SHALL say it only where *Minting an id checks
-the default branch and says when the id moved* would say that the default branch holds the name,
-and say it instead of that.
+neither the holder, its kind nor its claim. Minting SHALL say the id is taken only where it would otherwise say that the default branch holds
+the name.
 
 #### Scenario: An out-of-scope collision during a run is reported only as taken
 
@@ -55,10 +102,9 @@ its question concerns, the promoted log file, or the miss files it draws on.
 ### Requirement: The Igor proposes a run's lore entries as provisional
 
 Where its role's `allow` lists `propose-lore` (`lore-from-corrections`), the Igor SHALL propose
-each entry its run reports, of any kind, as a `provisional` entry at `entries/<id>.md`, grouped
-as proposing groups any candidate, where *A public destination refuses privately-sourced
-entries* allows it. An entry's source repositories are those it was drawn from: for a promoted log file, those its
-`repository` and `asked_from` name and its `asked_in` points into.
+each entry its run reports, of any kind, as a `provisional` entry at `entries/<id>.md`, each in
+its own pull request. It SHALL NOT propose one to a lore repository more visible than its most
+private source repository (*A run entry's source repositories are those it was drawn from*).
 
 #### Scenario: A run's entry is proposed as provisional
 
@@ -83,6 +129,18 @@ entries* allows it. An entry's source repositories are those it was drawn from: 
 
 - **WHEN** a role's `allow` does not list `propose-lore`, and its run reports an entry
 - **THEN** the Igor opens no pull request, and the run's record counts it as not proposed
+
+### Requirement: A run entry's source repositories are those it was drawn from
+
+The source repositories of an entry a run proposes SHALL be, for a promoted log file, those its
+`repository` and `asked_from` name and its `asked_in` points into; for a lesson from misses, those
+the miss files concern; and for any other entry, the item's repository.
+
+#### Scenario: A lesson from private miss files is not proposed to a public lore repository
+
+- **WHEN** a run reports a lesson drawn from miss files about the private `o/api`, and the lore
+  repository is public
+- **THEN** the Igor does not propose it
 
 ### Requirement: A run entry goes to whoever gave the answer it records
 

@@ -2,8 +2,8 @@
 
 ### Requirement: A notice is listed beside the conditions but stops nothing
 
-A *notice* SHALL be listed by `igor conditions` beside the stuck conditions without being one:
-no other requirement of `stuck-conditions` applies to it. It SHALL open on its first occurrence, stop nothing, and stay
+A *notice* SHALL be listed by `igor conditions` (#82) beside the stuck conditions without being one:
+none of the requirements for stuck conditions applies to it. It SHALL open on its first occurrence, stop nothing, and stay
 open while any item it was opened for is still affected, clearing only when none is.
 
 #### Scenario: A notice opens on its first occurrence
@@ -46,8 +46,9 @@ record, the ledger and a state directory's files disagree.
 
 A notice SHALL have no stored record. Each process SHALL rebuild it each cycle from the ledger,
 the flagged-hold records, its own state directory and its own log of refused deletes, and SHALL
-write nothing about it to a branch. A notice only one host can observe is listed only on that
-host.
+write nothing about it to a branch. `igor conditions` SHALL rebuild notices the same way when run, reading every state directory on
+its host and its host's log of refused deletes. A notice only one host can observe is listed only on
+that host.
 
 #### Scenario: A notice found on one host is listed there
 

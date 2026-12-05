@@ -168,12 +168,13 @@
 
 ## 7. Facts to check before anyone relies on them
 
-- [ ] 7.1 Once `pinned-skills`, `worker-user` and shared-skills #25 and #128 have landed,
-      whether a worker running the inquisitor skill reaches filter 1 through `igor lore-search`
-- [ ] 7.2 Whether a worker under `igor serve` can read the lore checkout's files directly. Under
-      `igor run` it can, since the worker runs as the Igor's own user (`worker-user`), so before
-      this change is archived file an issue: such a worker can see entries outside its role's
-      scope with no search at all
+- [ ] 7.1 Once `pinned-skills`, `worker-user` and shared-skills #25 and #128 have landed, whether
+      a worker running the inquisitor skill reaches filter 1 through `igor lore-search`. If not,
+      file an issue against shared-skills #128 before any worker relies on lore search
+- [ ] 7.2 Under `igor serve`, `worker-user`'s start check already keeps the lore checkout
+      unreadable to the worker. Under `igor run` the worker can read it, since the worker runs as
+      the Igor's own user (`worker-user`), so before this change is archived file an issue: such a
+      worker can see entries outside its role's scope with no search at all
 - [ ] 7.3 Whether a worker allowed only `Bash(igor lore-search)` can feed the command its
       standard input in a form that keeps the text out of shell expansion, such as a quoted
       heredoc. If not, give the command another way to take the text before any worker relies
@@ -219,10 +220,13 @@
 - [ ] 8.1 #204 archives several changes ahead of this one. Carry the text each adds into the
       requirement of this change that it touches:
       - `work-triage`'s *An item handed back is not re-worked until something answers*: #141's
-        write-access rule, #150's actionable-review rule and #173's set-downs and cure-key rule,
-        with their scenarios, the flagged-hold exception covering each.
+        write-access rule, with its scenarios, and the flagged-hold exception overriding it for a
+        flagged-held item.
+      - #150's `work-triage` requirement *An actionable review answers a handoff*: a MODIFIED
+        delta adding that it answers no flagged-held item.
       - `role-config`'s two requirements: #143's `reserve` field and merge rule, #140's
-        `conversation_share` and `issue`, #150's `workflow` and #153's `skills`.
+        `conversation_share` and `issue`, and #150's `workflow`. Carry nothing from #173 or
+        #153: they archive after this change and carry this change's text themselves (#204).
       - `task-execution`'s *The worker is given an explicit environment holding no credential but
         its seat's*: #175's environment, keeping `IGOR_RUN`. If #171 archives first and renames
         that requirement, modify #171's requirement instead.
@@ -231,7 +235,8 @@
       Then cite #140's write-access read in *The Igor sets an answer's authority from its author's
       access*, and #220's reading of a repository's visibility in place of this change's own, and
       run #204's archive check with this change at its place in #204's archive order
-- [ ] 8.2 Point `.github/workflows/tla-lore-search.yml`'s paths and working directory at the
-      model's archived place, so TLC keeps running on it
+- [ ] 8.2 Point `.github/workflows/tla-lore-search.yml`'s paths and working directory, and
+      `docs/architecture.md` §3.4.2's path to the model, at the model's archived place, so TLC
+      keeps running on it
 - [ ] 8.3 Archive only after shared-skills #25 and #128 merge, and point each mention of their
       requirements at shared-skills' `openspec/specs/inquisitor/spec.md`

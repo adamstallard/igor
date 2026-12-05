@@ -101,13 +101,19 @@ without it SHALL start no flagged hold, whatever its `reason` says.
 
 A flagged hold SHALL be open while its `needs a person` row has no `released` row naming it. The Igor SHALL read this from the execution ledger, and while any ledger file cannot be read it
 SHALL count every item as flagged-held. An item SHALL stay flagged-held whatever becomes of its
-flagged-hold record: missing, unreadable, or past the 30 days other handback records keep.
+flagged-hold record: missing, unreadable, or past the 30 days other handback records are kept
+(`src/deferred.ts`).
 
 #### Scenario: A flagged-held item's lost record leaves it flagged-held
 
 - **WHEN** the item's flagged-hold record is missing, unreadable, or past the 30-day expiry of
   other handback records
 - **THEN** the item stays flagged-held, since its `needs a person` row has no `released` row
+
+#### Scenario: An unreadable ledger file holds every item
+
+- **WHEN** one of the execution ledger's files cannot be read
+- **THEN** every item counts as flagged-held until it can, including items with no flagged row
 
 #### Scenario: A requested release is not a release
 
@@ -181,9 +187,10 @@ SHALL read `needs a person, question not kept` and name no id.
 
 ### Requirement: A flagged hold is released only by the operator or a writer's edit
 
-A flagged-held item's release SHALL start only from `igor release` on the host, naming the item, as `igor release github/acme/api/12`, or with `--batch` in place of an item, or from an attributable edit to the item, a
+A flagged-held item's release SHALL start only from `igor release` on the host, naming the item, or from `igor release --batch`, or from an attributable edit to the item, a
 relabel or a change of assignee or claim holder included, by someone with write access to its repository. Write access is read as `lore-firing` reads it,
-under which a bot, the Igor's own included, has none. A reply, a review, or any other edit SHALL start none.
+under which a bot, the Igor's own included, has none. A reply, a review, an actionable review that #150 counts as answering a handoff, or any other edit
+SHALL start none.
 
 #### Scenario: The operator releases a flagged-held item on the host
 
