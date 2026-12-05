@@ -6,11 +6,6 @@
   before the consistency read, and a role that allows only `draft-pr` can use the workflow. This entry is evidence for the
   draft half of the requirement only.
   Evidence: on 2026-10-04, in `adamstallard/igor-throwaway-tests`, the App `igor-generalist` opened draft pull request #10; a person's `POST /pulls/10/reviews` with `event=APPROVE` returned `state: APPROVED`, and read back as the App, REST gave one review by a `User` with state `APPROVED` while GraphQL gave `isDraft: true` and `reviewDecision: APPROVED`, [adamstallard/igor-throwaway-tests#10](https://github.com/adamstallard/igor-throwaway-tests/pull/10)
-- **Rationale: Authority is read from the code host and fails closed.**
-  Write access is read from the permission endpoint's `user.permissions.push` boolean, never from
-  its `permission` string, which reports `admin` for an admin, so comparing it to `"write"`
-  would exclude the people with the most authority.
-  Evidence: on 2026-12-05, `GET /repos/adamstallard/igor/collaborators/{login}/permission` for the repository's admin returned `permission: admin`, `user.role_name: admin` and a `user.permissions` map of `{admin, maintain, push, triage, pull}`, each `true`, [adamstallard/igor](https://github.com/adamstallard/igor)
 - **Rationale: A phase-one artifact says it is a specification and closes nothing.**
   A non-closing mention of an issue in an open pull request's body creates the
   `CROSS_REFERENCED_EVENT` that `inFlightFrom` reads (the adapter function that decides whether
@@ -20,12 +15,15 @@
   unmeasured, and this entry gives no evidence for it or for the specification marker.
   Evidence: on 2026-09-28, issue #139 carried a `CROSS_REFERENCED_EVENT` from open pull request #140, which mentions it and holds no closing keyword for it, [adamstallard/igor#139](https://github.com/adamstallard/igor/issues/139)
 - **Rationale: The archive is a second step, after the consistency read.**
-  An Igor does the author's part of the two-phase workflow that the people who build Igor
-  follow, which the spec-check skill defines. That workflow archives a change in the pull
-  request that completes its implementation. Without the archive, every implementation an Igor wrote would merge
-  with its change still open, for a person to archive afterwards. This repository's
-  rule for when to archive is that a change is archived when its requirements are met, not
-  when its tasks are ticked.
+  The archive comes after the read because spec-check reads an open change: once the change
+  is archived, a read finds no change to cover, and a fix round has no deltas to correct.
+  The worker archives, in a step of its own, because the loop runs nothing from a worker's
+  tree but its own checks. The change is archived at all because an Igor does the author's
+  part of the two-phase workflow that the people who build Igor follow, which the spec-check
+  skill defines. That workflow archives a change in the pull request that completes its
+  implementation. Without the archive, every implementation an Igor wrote would merge with
+  its change still open, for a person to archive afterwards. This repository's rule is that
+  a change is archived when its requirements are met, not when its tasks are ticked.
   Evidence: the spec-check skill's `SKILL.md` says, under *The two-phase workflow*, "The change is archived (`openspec archive`) in the pull request that completes the implementation", [shared-skills: spec-check/SKILL.md](https://github.com/adamstallard/shared-skills/blob/main/.agents/skills/spec-check/SKILL.md#the-two-phase-workflow)
   Evidence: `AGENTS.md` says "Archive when every *requirement* is met, not when every task is ticked", [AGENTS.md](../../../AGENTS.md)
 - **Rationale: A spec pull request merged with its approval is built unasked.**

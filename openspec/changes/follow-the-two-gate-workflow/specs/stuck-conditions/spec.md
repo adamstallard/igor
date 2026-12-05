@@ -2,10 +2,18 @@
 
 ### Requirement: A spec-check script that cannot run is an occurrence without a handoff
 
-Where `two-phase-workflow` has the loop record, under a cure key, that spec-check's script
-could not run, and post no handoff, each such record SHALL count as one occurrence of that key,
-as a handoff whose cause has that key counts. The key's scope SHALL be the Igor, so that the
-stuck condition those occurrences open stops that Igor and no other.
+`two-phase-workflow` has the loop record, with no handoff posted, that spec-check's script
+could not run, under one cure key, and that the Igor has no `openspec` installed, under
+another. Each such record SHALL count as one occurrence of its key, as a handoff whose cause
+has that key counts. Each key's scope SHALL be the Igor, so that the stuck condition its
+occurrences open stops that Igor and no other.
+
+#### Scenario: A missing openspec becomes its own condition
+
+- **WHEN** the Igor had no `openspec` installed on as many cycles as handoffs with one cure key
+  open a condition
+- **THEN** the condition for that key opens, and the stop names installing `openspec` as its
+  cure
 
 #### Scenario: A missing spec-check becomes a condition with no handoff posted
 

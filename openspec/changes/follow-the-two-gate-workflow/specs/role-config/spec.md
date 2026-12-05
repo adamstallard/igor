@@ -4,9 +4,8 @@
 
 A role file SHALL accept a `workflow` key whose value is one of a closed set, `one-phase` or
 `two-phase`. An unset `workflow` SHALL mean `one-phase`, where each item is worked in one run that
-publishes one artifact. `workflow` SHALL merge as a setting, with the most specific level winning. Any
-other value SHALL be refused, naming the key and the accepted values. `role explain` SHALL show
-the effective value and where it came from.
+publishes one artifact. A value that is neither of the two SHALL be refused, naming the key
+and the accepted values.
 
 #### Scenario: A role opts in
 
@@ -27,11 +26,6 @@ the effective value and where it came from.
 
 - **WHEN** a role sets `workflow: spec-first`, a value outside the set
 - **THEN** the role is refused, naming `workflow` and the accepted values
-
-#### Scenario: The effective workflow is explainable
-
-- **WHEN** a role inheriting `workflow` from its base is explained
-- **THEN** the effective value is shown, with the level it came from
 
 ## MODIFIED Requirements
 

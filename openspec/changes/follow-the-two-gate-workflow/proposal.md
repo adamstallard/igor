@@ -1,4 +1,5 @@
 Builds on: directed-interaction (adamstallard/igor#140)
+Builds on: defer-a-closed-pull-request (adamstallard/igor#141)
 
 ## Why
 
@@ -66,7 +67,10 @@ measured yet, each with a fallback.
 
 This change is stacked on #140's change `directed-interaction`, as the first line says. It uses
 the `issue` action and the read of write access that #140 adds, and it limits what #140's
-mention may get done on a phase-one pull request.
+mention may get done on a phase-one pull request. It is stacked on #141's change
+`defer-a-closed-pull-request` too. #141's rule defers the item of a pull request closed
+without merging and asks why. That rule covers a specification's pull request closed that
+way, and a phase-two pull request on a `-build` branch closed that way.
 
 The spec deltas also hold the two behaviours below, for a role that opts in. Each is a separate
 requirement, so that this change's reviewer can strike it alone:
