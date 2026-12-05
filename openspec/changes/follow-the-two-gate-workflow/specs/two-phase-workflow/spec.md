@@ -111,9 +111,9 @@ A phase-one artifact's title SHALL carry a marker saying it is a specification. 
 open by saying it is specification only. It SHALL refer to its item through the tracker adapter's
 non-closing reference.
 
-A phase-one artifact's title, body and commit messages SHALL hold no closing keyword the code
-host honours for the item, from any source: the adapter's linkage, the worker's output,
-a dropped path's name, or the item's title as a commit message.
+The loop SHALL remove each closing keyword the code host honours, for the item or any other
+issue, from every text it puts in a phase-one artifact's title, body or commit message, and
+SHALL keep the issue's number. A dropped path's name is shown as code.
 
 #### Scenario: The title and body say what the artifact is
 
@@ -131,6 +131,11 @@ a dropped path's name, or the item's title as a commit message.
 
 - **WHEN** a phase-one worker's final message says `Fixes #12` for the item it is working
 - **THEN** the artifact's body carries no closing keyword for that item
+
+#### Scenario: A closing keyword for another issue is not carried
+
+- **WHEN** a phase-one worker's final message says `Fixes #999`, and #999 is not the item
+- **THEN** the artifact's body shows `#999` without the keyword `Fixes`
 
 #### Scenario: A closing keyword in the item's title is not carried
 

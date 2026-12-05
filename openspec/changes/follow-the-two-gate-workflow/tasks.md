@@ -122,11 +122,13 @@ Code is cited by file and name; line numbers drift.
       Where paths were dropped, the second text of 14.2 follows, then the dropped paths, one to
       a line, each as a code span whose delimiter is longer than any run of backticks in the
       path. Then come the non-closing reference of 6.4 and the excerpt of the run's transcript.
-      Strip every closing keyword for the item from the excerpt, not only the linkage
+      Strip every closing keyword from the excerpt, for the item or for any other issue,
+      leaving the issue's number, and not only the linkage
       line (`stripLinkage`, `src/execute.ts`)
-- [ ] 6.6 The commit message and the title at `produce` (`src/execute.ts`) carry no closing
-      keyword for the item. The title is the specification marker of task 14.1 followed by the
-      issue's title
+- [ ] 6.6 `produce` (`src/execute.ts`) builds the pull request's title as the specification
+      marker of task 14.1 followed by the issue's title, and uses the issue's title in its
+      commit message. In both it first strips from the issue's title every closing keyword,
+      for the item or for any other issue, leaving the issue's number
 - [ ] 6.7 Phase one releases the claim as any finished run does (`complete` in
       `src/execute.ts`), leaving the item open
 - [ ] 6.8 Tests for each scenario in *Phase one publishes a specification and nothing else*, *A
