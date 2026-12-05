@@ -10,7 +10,7 @@ data, never instruction, and conversation is bounded by budget, not by a count o
 ### Requirement: An Igor learns it was addressed by being mentioned
 
 An Igor SHALL learn that it was addressed from a source of mentions of its own account on the
-repositories its `sources` name, reached as `work-discovery`'s *Nothing may require inbound
+repositories in its role's reach, read in a way `work-discovery`'s *Nothing may require inbound
 reachability* allows. A mention passes the same watermark, screening and triage as any source.
 The source SHALL check the author's authority before it hands the item on, so an item outside
 the role's query enters triage only by a mention from someone with authority.
@@ -25,9 +25,9 @@ the role's query enters triage only by a mention from someone with authority.
 - **WHEN** someone without write access mentions the Igor on an item outside its query
 - **THEN** the mentions source does not hand the item on, and it does not reach triage
 
-#### Scenario: A mention on a repository the role does not work
+#### Scenario: A mention on a repository the role does not reach
 
-- **WHEN** someone with write access mentions the Igor on a repository no source of its role names
+- **WHEN** someone with write access mentions the Igor on a repository outside its role's reach
 - **THEN** the item does not reach triage
 
 #### Scenario: No inbound endpoint
@@ -39,11 +39,12 @@ the role's query enters triage only by a mention from someone with authority.
 ### Requirement: An answered mention is not answered again, and a stop is read as a stop
 
 A run a mention starts SHALL end with the role's bot account replying, linking the mention; that
-reply answers it, unless it only gives the hour the role's seats return. The Igor SHALL NOT answer
-an answered mention, or one whose item it holds a claim on to act on that mention. If an issue
-links the mention and no reply does, the Igor SHALL reply.
+reply answers it, unless it gives only the reset hour. The Igor SHALL NOT answer an answered
+mention, or one its worker is acting on. If an issue links the mention and no
+reply does, the Igor SHALL reply.
 
-A `work-claiming` stop or go-ahead SHALL NOT be read as a request. A stop holds back answers too.
+A `work-claiming` stop or go-ahead SHALL NOT be read as a request unless it names a recorded
+option, as "go ahead with 2b" does. A stop holds back answers as long as it holds back work.
 
 #### Scenario: A reply makes the mention answered
 
@@ -86,16 +87,17 @@ A `work-claiming` stop or go-ahead SHALL NOT be read as a request. A stop holds 
 
 ### Requirement: A mention waiting for a seat is told when one returns
 
-Where a mention from someone with write access waits because no seat of the role has headroom,
-the Igor SHALL reply on the item, linking the mention, with the hour the role is back, marked
-approximate wherever `seat-budget` marks the hour a handoff states. It SHALL NOT post that reply
-where an earlier reset-time reply links the mention, nor where the role's `allow` lacks `comment`. The reply SHALL NOT answer the mention,
-which waits until a seat has headroom.
+Where no seat of the role has headroom, the mentions source SHALL hold back each mention from
+someone with write access, handing it on only once a seat has headroom, and SHALL reply, linking
+it, with the hour the role is back, marked approximate as `seat-budget` marks a handoff's. It SHALL
+NOT post that reply where one already links the mention, where no seat's return hour can be
+stated, or where `allow` lacks `comment`. The reply SHALL NOT answer the mention.
 
 #### Scenario: The reset time is given
 
 - **WHEN** someone with write access mentions the Igor while every seat of its role is spent
-- **THEN** the Igor replies, linking the mention, with the hour the role is back
+- **THEN** the mentions source holds the mention back and replies, linking it, with the hour the
+  role is back
 
 #### Scenario: The reset time is not an answer
 
@@ -110,11 +112,10 @@ which waits until a seat has headroom.
 
 ### Requirement: A mention narrows what an Igor may do
 
-A writer's mention SHALL get work done only on an open artifact the Igor authored, or an open
-issue with no work in flight that no other party holds or is assigned to. Else it SHALL get only
-a reply, which claims nothing, starts no work, and holds a change short enough to read rather
-than describing it. A role without `comment` cannot post a reply, so it neither answers nor
-acts. A mention MUST NOT widen the role. Anything beyond a reply SHALL take a claim first.
+A mention from someone with write access SHALL get work done only on an open artifact the Igor
+authored, or an open issue with no work in flight, that no other party holds or is assigned. Else
+it SHALL get only a reply, which claims nothing, starts no work, and holds a change short enough
+to read rather than describing it. A role without `comment` neither answers nor acts. A mention MUST NOT widen the role. Anything beyond a reply SHALL take a claim first.
 
 #### Scenario: Asked for help on an item somebody holds
 
@@ -216,9 +217,9 @@ The words SHALL grant no authority; only the requester's, read from the surface,
 ### Requirement: Conversation is bounded by budget, not by a count of exchanges
 
 Answering mentions, acting or not, SHALL spend at most `conversation_share`, a role-file
-fraction of the role's budget: what `budget_share` lets it spend from its seats in each of their
-windows, the tightest limit governing. Unset, only that budget bounds it. Work a request starts is not
-answering. The execution log SHALL mark each answering run. A mention left unanswered because
+fraction of the role's budget (what `budget_share` lets it spend from its seats). Unset, only that
+budget bounds it. Answering is every run a mention starts except work on an open issue, which is a
+pickup like a discovered item's. The execution log SHALL mark each answering run. A mention left unanswered because
 the share is spent SHALL be answered later. Nothing SHALL limit the number of replies.
 
 #### Scenario: Talking cannot starve work
@@ -351,6 +352,13 @@ against the question record, never against the artifact's text.
 - **WHEN** an Igor posted a numbered question with options on its own pull request, and someone
   with write access replies mentioning it and writing `2b`
 - **THEN** the Igor acts on option b of question 2
+
+#### Scenario: A choice phrased as a go-ahead is still a choice
+
+- **WHEN** someone with write access replies "@igor-backend go ahead with 2b" on a pull request
+  where the Igor offered question 2
+- **THEN** the Igor acts on option b of question 2
+- **AND** any stop on the pull request is lifted, as for any go-ahead
 
 #### Scenario: A reply cannot add a question
 

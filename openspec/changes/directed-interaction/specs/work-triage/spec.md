@@ -2,11 +2,11 @@
 
 ### Requirement: A requested candidate enters triage as an ordinary candidate
 
-A candidate arriving because somebody asked SHALL pass the same universal skips, the same lane
+A candidate from `directed-interaction`'s mentions source SHALL pass the same universal skips, the same lane
 and the same triage as a discovered one, differing only in its provenance, except where the skips of held, closed and in-flight items
 let a mention through, as those requirements say.
 
-Requests SHALL be their own source, which Igor places ahead of every discovery source.
+The mentions source SHALL be a source of its own, which the loop places ahead of every discovery source.
 
 #### Scenario: A request is screened like anything else
 

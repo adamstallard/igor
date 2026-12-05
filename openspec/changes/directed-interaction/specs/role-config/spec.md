@@ -4,9 +4,7 @@
 
 A role's `allow` SHALL list only actions from a closed set: `comment`, `review-comment`, `draft-pr`,
 `pr`, `label`, `issue`. A role that lists any other word SHALL be refused at load, naming the valid
-actions. An Igor needs `issue` to file an issue a person asks for in a mention
-(`directed-interaction`), not to open one for a request made in chat (`work-claiming`). An org base is advised, not required, to
-ship with `[draft-pr, comment]`, whose actions are all reversible.
+actions. An org base is advised, not required, to ship with `[draft-pr, comment]`.
 
 #### Scenario: An action outside the vocabulary is refused
 
@@ -30,11 +28,10 @@ ship with `[draft-pr, comment]`, whose actions are all reversible.
 Inheritance SHALL apply three merge semantics, selected per field:
 
 - **Monotonic** for permission-shaped fields (`allow`, `commands`, `budget_share`,
-  `conversation_share` (the share of the role's budget answering may spend), repositories and
-  surfaces in reach): a role MAY restrict what it inherits and MUST NOT widen it.
+  `conversation_share`, repositories and surfaces in reach): a role MAY restrict what it inherits and MUST NOT widen it.
 - **Override** for settings (`seat`, poll interval, settle interval, cooldown): the most specific
   level wins.
-- **Append** for `instructions` and `lane`: levels accumulate.
+- **Append** for `instructions` and `lane`: levels accumulate, with lane constraints conjoined.
 
 #### Scenario: Role narrows a permission
 

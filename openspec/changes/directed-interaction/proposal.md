@@ -179,6 +179,7 @@ Explicitly out of scope:
   of an item with work in flight; only one that gets an answer only passes the skips of held and
   closed items.
 - `role-config`: `allow` gains `issue`, and a role file gains `conversation_share`.
+- `work-claiming`: a reply to a mention is posted without a claim.
 - `surface-adapter`: an adapter finds the comments that mention the Igor, with their author as
   the requester; reads whether a party may write to a repository; and opens an issue or finds
   one linking a comment.

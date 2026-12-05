@@ -17,13 +17,14 @@
       post the reply with the issue's link
 - [ ] 1.2d Read a comment that is a stop or a go-ahead under `work-claiming` as that, never as a
       request
-- [ ] 1.2e Search only the repositories the role's `sources` name, and read a mention in an
-      item's body with the item's author as requester
+- [ ] 1.2e Read only the repositories in the role's reach, and read a mention in an item's body
+      with the item's author as requester
 - [ ] 1.2f Hold back answers on a stopped item until it is eligible again, without losing the
       mention
-- [ ] 1.2g When a writer's mention waits because no seat of the role has headroom, reply with the
-      hour the role is back, as a handoff states it, only if that mention has no such reply yet
-      and the role's `allow` has `comment`; that reply does not answer the mention
+- [ ] 1.2g In the mentions source, when no seat of the role has headroom, hold back each writer's
+      mention and reply with the hour the role is back, as a handoff states it, only if that
+      mention has no such reply yet and the role's `allow` has `comment`; that reply does not
+      answer the mention
 - [ ] 1.3 Requests are their own source and are considered first
 - [ ] 1.4 Tests: mentioned outside the query reaches triage; a stranger's mention outside it
       does not; a request is screened like any other candidate; an answered mention is not
@@ -80,8 +81,9 @@
 
 ## 5. Budget
 
-- [ ] 5.0 Mark each run that answered a mention in the execution log, and hold the mentions
-      source's watermark back before a mention left unanswered because the share was spent
+- [ ] 5.0 Mark each run that answered a mention in the execution log (every run a mention starts,
+      except work on an open issue), and hold the mentions
+      source's watermark below a mention left unanswered because the share was spent
 - [ ] 5.1 A `conversation_share` key in the role file, merged monotonically: the fraction of
       the role's budget, what its `budget_share` lets it spend from its seats in their current
       window, that answering mentions may spend
@@ -91,7 +93,9 @@
 ## 6. The record
 
 - [ ] 6.1 The run's entry in the execution log carries the requester and their words for a
-      requested item
+      requested item. Write the words only as an item's own content may reach the state branch:
+      redacted as #217 redacts every state-branch write, and kept off a public lore store as
+      #220 guards an item's content, once #220 lands
 - [ ] 6.2 Test that discovered items are unchanged
 
 ## 7. Documentation
@@ -121,7 +125,9 @@
 - [ ] 8.6 A reply naming a question or option that was not recorded has no effect — including one
       edited into the description
 - [ ] 8.7 A reply mentioning a different Igor gets that Igor's answer only
-- [ ] 8.7a Measure against live GitHub that a copied `@` written as `&#64;` notifies nobody
+- [ ] 8.7a Before building 8.2, post `&#64;` followed by a test account's login in a comment on a
+      throwaway repository, and check that the account gets no notification. If it does, write
+      each copied `@` followed by a zero-width space instead, and measure that
 - [ ] 8.8 Tests for each, including an edited-in question, a reply from someone without write
       access, a second request for the same issue, a copied `@`, and a filed issue that a
       role's query finds
@@ -131,10 +137,10 @@
 - [ ] 9.1 Just before archiving, merge by hand into this change's `MODIFIED` copies the text of
       the two changes that archive before it in
       [#204](https://github.com/adamstallard/igor/issues/204)'s order and modify the same
-      requirements: #242's wording of the scenario *An item the Igor itself holds is still a
-      candidate*, in `work-triage`'s *An item held by another party is never a candidate*; and
-      #143's `reserve`, in `role-config`'s *Merge semantics differ by field kind* and *A role
-      declares its sources, lane, behaviour, permissions, and reviewers*. `openspec archive`
-      refuses a copy only for a dropped scenario, and these copies keep every scenario name, so
-      check every sentence and key by eye. Keep each requirement's text under OpenSpec's limit
-      of 500 characters
+      requirements: the `reserve` key #143 adds, in `role-config`'s *Merge semantics differ by
+      field kind* and *A role declares its sources, lane, behaviour, permissions, and
+      reviewers*; and #242's wording of the scenario *An item the Igor itself holds is still a
+      candidate*, in `work-triage`'s *An item held by another party is never a candidate*.
+      `openspec archive` refuses a copy only for a dropped scenario, and these copies keep every
+      scenario name, so check every sentence and key by eye. Keep each requirement's text under
+      OpenSpec's limit of 500 characters
