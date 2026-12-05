@@ -115,13 +115,15 @@ Code is cited by file and name; line numbers drift.
 - [ ] 6.4 A non-closing reference on `Tracker` beside `linkage` (`src/adapter.ts`). GitHub's
       is `Answers #n` (`src/github-adapter.ts`). `workerPrompt` (`src/execute.ts`) shows
       the worker the non-closing form at phase one
-- [ ] 6.5 `prBody` (`src/execute.ts`) at phase one opens with "Specification only: nothing
-      outside `openspec/changes/` but decision records", then the dropped paths, each as a code span with backticks
-      escaped, then the reference, then the
-      excerpt. Strip every closing keyword for the item from the excerpt, not only the linkage
+- [ ] 6.5 `prBody` (`src/execute.ts`) at phase one opens with the first text of task 14.2.
+      Where paths were dropped, the second text of 14.2 follows, then the dropped paths, one to
+      a line, each as a code span whose delimiter is longer than any run of backticks in the
+      path. Then come the non-closing reference of 6.4 and the excerpt of the run's transcript.
+      Strip every closing keyword for the item from the excerpt, not only the linkage
       line (`stripLinkage`, `src/execute.ts`)
 - [ ] 6.6 The commit message and the title at `produce` (`src/execute.ts`) carry no closing
-      keyword for the item. The title carries the specification marker (settled question 1)
+      keyword for the item. The title is the specification marker of task 14.1 followed by the
+      issue's title
 - [ ] 6.7 Phase one releases the claim as any finished run does (`complete` in
       `src/execute.ts`), leaving the item open
 - [ ] 6.8 Tests for each scenario in *Phase one publishes a specification and nothing else*, *A
@@ -172,8 +174,10 @@ Code is cited by file and name; line numbers drift.
 
 ## 9. Phase two
 
-- [ ] 9.1 The claim message names the artifact being resumed (`claimMessage`,
-      `src/claiming.ts`), and keeps the stop instruction unchanged
+- [ ] 9.1 The claim message of every resumed run, a revision's (8.1) as well as phase two's,
+      names the artifact being resumed with the sentence of task 14.3 (`claimMessage`,
+      `src/claiming.ts`). Its existing sentence telling a person how to stop the Igor is
+      unchanged
 - [ ] 9.2 The worker is asked to implement the tasks of the change on the branch. The approving
       review's comments are data. No path filter applies, and the role's action space does
 - [ ] 9.3 *Phase two archives the change it implemented*: where the worker changed a path
@@ -212,8 +216,8 @@ Code is cited by file and name; line numbers drift.
       the artifact carried an actionable approval, the next run is phase two on a fresh branch
       from the merged artifact's base branch, implementing the merged change's tasks, and nothing is asked
 - [ ] 10.3 *A spec pull request merged without an approval defers its item*: where the merged
-      artifact carried no actionable approval, defer the item and post the question that
-      requirement describes. If #141 has been built by then, reuse its code for deferring and
+      artifact carried no actionable approval, defer the item and post the question of task
+      14.4. If #141's code is on `main` when this task starts, reuse its code for deferring and
       asking; otherwise build both here. The loop writes a fixed, machine-readable line in the
       question. Before asking, look for that line among the item's comments, and where it is
       found, post nothing
@@ -287,3 +291,52 @@ Code is cited by file and name; line numbers drift.
       no review, and posts a handoff on the item saying that no signed read covers the change
 - [ ] 13.11 Tests for the scenario of the requirement 13.10 names, and for the scenario of *A run
       that leaves no signed read is published and handed off*, which the end of 13.10 builds
+
+## 14. The texts people read
+
+Each text below is the wording to build. A `<name>` in angle brackets is filled in by the loop.
+Each may be reworded in review of this change. Build the wording this file holds on the branch
+when phase two starts.
+
+- [ ] 14.1 The specification marker in a phase-one pull request's title (6.6). The marker is
+      this prefix, and phase two drops it (9.5). The issue's title follows it, with any closing
+      keyword for the item removed as 6.6 says:
+
+      ```text
+      SPEC: 
+      ```
+
+- [ ] 14.2 Two texts in a phase-one pull request's body (6.5). The first opens the body. It
+      simplifies whose review counts; tasks 4.0 to 4.3 hold the rule. The second introduces the
+      list of dropped paths, and is left out where no path was dropped:
+
+      ```text
+      Specification only: this pull request holds an OpenSpec change and no code. An approving review from a person with write access starts the implementation, which lands on this same pull request.
+      ```
+
+      ```text
+      The run also changed these paths, which are not published here:
+      ```
+
+- [ ] 14.3 The sentence a resumed run adds to its claim message (9.1). `<what>` is one of
+      `revising its specification, as a review asked`, `implementing its approved
+      specification`, or `revising its implementation, as a review asked`:
+
+      ```text
+      Continuing pull request #<number>: <what>.
+      ```
+
+- [ ] 14.4 The question asked on the item after a specification merged without an approval
+      (10.3). It simplifies who may reply; task 10.4 holds the rule. Beneath it the loop adds
+      the second block, an HTML comment that GitHub does not show, which is the fixed line
+      10.3 looks for and is not open to rewording:
+
+      ```text
+      The specification for this issue was merged in #<number> before any of it was built, and without an approving review. Should I build it?
+
+      Any reply here from a person with write access starts the build, whatever it says. To have nothing built, close this issue instead of replying.
+      ```
+
+      ```text
+      <!-- igor:merged-spec-question -->
+      ```

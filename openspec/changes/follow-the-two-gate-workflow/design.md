@@ -508,11 +508,6 @@ written.
 - **A closed spec pull request is never resumed.** Only open pull requests are in flight, so
   the requirement of that name states what already holds. *Recommend:* keep it. It costs one
   scenario and stops an implementation loosening the rule.
-- **The wording of what people read.** `tasks.md` describes four texts and does not carry them
-  word for word: the question asked after a merged spec, the title marker, the body's opening,
-  and the sentence a resumed run's claim message adds to name the artifact. *Recommend:* the
-  owner writes the question, the change's author writes the other three, and the tasks carry
-  all four in fenced blocks.
 
 ## Interactions with open work
 
