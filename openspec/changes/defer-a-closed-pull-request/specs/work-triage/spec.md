@@ -19,8 +19,6 @@ why, and a retry would re-propose what the reviewer just closed.
 - **WHEN** the Igor's only pull request for an item was closed without merging
 - **THEN** the in-flight skip does not apply to the item, which is deferred and asked about
   instead
-- **AND** a closed pull request stays linked to its item for good, so counting it as in flight
-  would skip every item the Igor ever attempted
 
 #### Scenario: The Igor asks what the close meant, once
 
@@ -81,11 +79,12 @@ why, and a retry would re-propose what the reviewer just closed.
 
 ### Requirement: A closed pull request brings its item back to triage
 
-Each cycle, the Igor SHALL find each of its own pull requests closed without merging, since its
-first such search, that it has not yet asked about, and SHALL consider as a candidate the item whose
-number that pull request's branch name carries, whatever discovery's watermark says, because closing
-a pull request that does not say it closes the item leaves the item's `updatedAt` unchanged. A
-`--plan` preview SHALL NOT change what a later search finds.
+Each cycle, the Igor SHALL find its own pull requests closed without merging and not yet handled,
+and SHALL consider as a candidate the item whose number that pull request's branch name carries,
+whatever the watermark says, because closing a pull request that does not say it closes the item
+leaves the item's `updatedAt` unchanged. A close is handled once its question is posted or its item
+is found not to be a candidate. A `--plan` preview SHALL NOT change what a later search for closes
+finds.
 
 #### Scenario: A close of a pull request that only mentions its item is found
 
@@ -109,6 +108,12 @@ a pull request that does not say it closes the item leaves the item's `updatedAt
 - **WHEN** a `--plan` preview runs after the Igor's pull request was closed without merging
 - **THEN** the next real cycle still finds that pull request
 
+#### Scenario: A close on an item that is not a candidate is not searched for again
+
+- **WHEN** the search finds the Igor's pull request closed without merging, and its item is
+  closed, held by someone else or has somebody else's open pull request
+- **THEN** no question is asked, and later searches do not find that close again
+
 #### Scenario: A close missed while the Igor was stopped is found
 
 - **WHEN** the Igor's pull request was closed without merging while the Igor was not running
@@ -130,10 +135,10 @@ request's branch can still hold the name the Igor's branch naming would give it.
 ### Requirement: The question about a closed pull request needs no claim
 
 The Igor SHALL post the question that *A pull request closed without merging defers its item, and
-asks why* requires without claiming the item, as it posts the comment *An item handed to an Igor
-waits for work already in flight* requires, because the question starts no work. Where seats are
-declared, it SHALL post the question only where the budget gate, consulted on the question's behalf
-even if no candidate reaches the model stage, names a seat for the role.
+asks why* requires without claiming the item, because the question starts no work. Where seats are
+declared, it SHALL post the question only in a cycle in which the budget gate names a seat for the
+role, consulting the gate whatever *The model stage does not run where no seat can pay for it* says
+of a cycle in which no candidate survives.
 
 #### Scenario: The question is posted without a claim
 
@@ -145,6 +150,8 @@ even if no candidate reaches the model stage, names a seat for the role.
 - **WHEN** an Igor's pull request for an item was closed without merging, and the budget gate
   names no seat for the role
 - **THEN** no question is posted that cycle, and the item is not worked
+- **AND** the cycle stays as silent toward the item as toward any candidate it cannot pay to
+  triage
 
 #### Scenario: The question is posted though no candidate reaches the model stage
 
@@ -160,11 +167,12 @@ even if no candidate reaches the model stage, names a seat for the role.
 
 ### Requirement: Only a writer answers a deferral
 
-A reply SHALL answer a deferred item only where its author has write access to the repository,
-as `surface-adapter`'s *A tracker adapter reads whether a party may write to a repository*
-reports it, and an edit only where a record of the edit names such a person as its editor. A
-reply or an edit from a bot account SHALL NOT answer a deferral, even where the bot's permission
-read shows write access. A stop, as `work-claiming` defines one, SHALL NOT answer a deferral.
+A reply SHALL answer a deferred item, whether handed back or deferred by a closed pull request, only
+where its author has write access to the repository, as `surface-adapter`'s *A tracker adapter reads
+whether a party may write to a repository* reports it, and an edit SHALL answer only where a record
+names such a writer as its editor. A reply or an edit from a bot account SHALL NOT answer a
+deferral, whatever its permission read shows, and neither SHALL a stop, as `work-claiming` defines
+one.
 
 #### Scenario: A reply from someone without write access does not
 

@@ -19,9 +19,12 @@
       the Igor's account opened on `igor/<role>/` branches, sorted by update time, newest first.
       The state branch holds one recorded time per role and repository. The list stops at the
       first pull request updated before that time, and keeps the unmerged ones closed after it
-      that have no question yet. Once every kept close has its question, the recorded time moves
-      to this list's start; otherwise it stays. With no time recorded, the first list records its
-      own start and keeps nothing, so a close from before the Igor's first search is never found.
+      that are not yet handled. A close is handled once its question is posted, or once triage
+      found its item closed, held by someone else or with somebody else's open pull request.
+      Once every kept close is handled, the recorded time moves to this list's start; otherwise
+      it stays. With no time recorded, as on a first run or after the record is lost, the list
+      looks back over the window discovery uses on a first run (*A first run does not face the
+      whole backlog*).
       A `--plan` preview writes no recorded time. Take each
       kept pull request's item number from its branch name, as in 1.1, and add the item to the
       cycle's candidates whatever the watermark says. This is one request per repository per
@@ -114,3 +117,6 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
 
 - [ ] 6.1 With the code, reword `docs/architecture.md`'s "until a reply or an edit answers it" to
       say a reply or an edit from someone with write access
+- [ ] 6.2 At archive, reword `work-triage`'s Purpose, which says an item handed back stays out
+      until "answered by anyone", to say a writer answers, and to name the deferral of an item whose
+      Igor pull request was closed unmerged
