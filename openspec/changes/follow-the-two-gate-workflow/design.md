@@ -13,9 +13,12 @@
 
 - **Unmeasured: the error for a repository without draft pull requests** (task 1.4). The
   design assumes GitHub refuses the creation with a validation error whose message names
-  draft pull requests. If the error cannot be told from other refusals, 13.39 creates the
-  pull request ready after any validation error on a draft, and treats a success as this
-  case.
+  draft pull requests. If the error cannot be told from other refusals, task 13.39 builds no
+  special handling: a refused draft then fails the run as any failed publish does. Every
+  first pull request of a two-phase role is a draft, so no two-phase role, whatever its
+  `allow` lists, can then work a repository without drafts. Opening the pull request ready
+  after a draft is refused for any reason is a choice pull request #189 puts to this
+  project's owner; this change does not make that retry.
 
 ## Measured
 

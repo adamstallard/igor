@@ -151,20 +151,30 @@ cycle that records the read SHALL post the reply, unless a person's stop ended t
 - **THEN** the read is still made once the stop gate lets the item through, and the cycle that
   records it posts no reply to the mention
 
-### Requirement: No handoff answers a mention whose reply waits for its read
+### Requirement: Only a handoff that defers the item answers a mention whose read is due
 
-While the read of a run that a mention started is still due, no handoff the Igor posts on the
-mention's item SHALL link the mention, whether the mention's run posts it or a cycle that
-tries the read again. This holds although `directed-interaction` counts a handoff that links a mention as the
-reply to it. Once the read is recorded, a handoff posted because the reply itself could not
-be posted may link the mention, and then counts as its reply.
+While the read of a run that a mention started is still due, a handoff the Igor posts on the
+mention's item SHALL link the mention only where `work-triage` defers the item for that
+handoff until a person answers. Such a handoff is the reply to the mention, as
+`directed-interaction` has it, and no reply follows the read. Any other SHALL NOT link it.
+Once the read is recorded, a handoff the Igor posts on the item in place of a reply it could
+not post SHALL link the mention, and is then its reply.
 
 #### Scenario: A handoff from such a run does not answer the mention
 
 - **WHEN** a mention's run pushed its edit, and the budget gate refused the read because
-  every seat serving the role is passed over for an open stuck condition, which *The wait is silent only where a budget window's reset ends it* answers with a handoff on the item
+  every seat serving the role is passed over for an open stuck condition, which *A refused read waits in silence only where the wait ends by itself* answers with a handoff on the item
 - **THEN** that handoff links no mention, and the reply to the mention is still posted once a
   later cycle has recorded the read
+
+#### Scenario: A handoff that defers the item tells the one who mentioned
+
+- **WHEN** a mention's run pushed its edit, spec-check's script reports an error in the
+    change, and the loop posts the handoff for it, for which `work-triage` defers the item,
+  unlike the handoff for seats under a condition in the scenario above
+- **THEN** that handoff links the mention and is the reply to it
+- **AND** once a person has answered and a later cycle has recorded the read, no second reply
+  to the mention is posted
 
 ### Requirement: A mention whose run waits for its read counts as being acted on
 
@@ -1575,7 +1585,7 @@ while a read is due. The cycle that requests review SHALL first remove that line
 Where the code host refuses a draft because the repository offers none, and the role's
 `allow` lists `draft-pr` and not `pr`, the loop SHALL open no pull request, and the Igor SHALL
 hand off on the item, saying that the repository offers no draft pull requests and naming the
-pushed branch.
+pushed branch. The loop SHALL record the handoff under the cure key `role:<role>:drafts@<repository>`.
 
 #### Scenario: A role that may open only drafts hands off where there are none
 
@@ -1583,6 +1593,7 @@ pushed branch.
   because the repository offers none
 - **THEN** no pull request is opened, and the Igor hands off on the item, saying that the
   repository offers no draft pull requests and naming the branch it pushed
+- **AND** the handoff is recorded under the cure key that names the role and the repository
 
 ### Requirement: A stop or a lost claim after the worker's push ends the run where it stands
 
@@ -1902,7 +1913,7 @@ SHALL start no second fix round.
 Where the budget gate refuses a read or the fix round, or a seat's limit cuts either off, the
 loop SHALL discard the attempt, with any edit the fix round made, leaving the branch as pushed
 after the worker's run. It SHALL request no review, SHALL post nothing and SHALL NOT defer
-the item, so that a later cycle can run the read. *The wait is silent only where a budget window's reset ends it* says where a handoff is posted all the same.
+the item, so that a later cycle can run the read. *A refused read waits in silence only where the wait ends by itself* says where a handoff is posted all the same.
 
 #### Scenario: A refused read posts nothing
 
@@ -1951,7 +1962,7 @@ have.
   the item
 - **THEN** no later cycle runs the read until someone answers the handoff
 
-### Requirement: The wait is silent only where a budget window's reset ends it
+### Requirement: A refused read waits in silence only where the wait ends by itself
 
 A run whose read, fix round or archive step the gate refuses SHALL post no handoff where at
 least one seat the role draws on is held back only by what ends without a person, spent

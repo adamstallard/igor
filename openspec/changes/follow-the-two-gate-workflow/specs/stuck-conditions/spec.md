@@ -62,3 +62,27 @@ for the resumed item.
 - **THEN** the execution-log entry under the cure key names that probe's run, so the probe
   counts as a recurrence of the fault, and the condition stays open
 
+### Requirement: A draft-only role on a repository without drafts is a condition on that pair
+
+A handoff recorded under the cure key `role:<role>:drafts@<repository>` (`two-phase-workflow`)
+SHALL count as one occurrence of that key. The stuck condition those occurrences open SHALL
+stop the role from taking new items from that repository, and from no other: the fault lies
+in that pair alone. The condition's report SHALL name two cures, either of which is enough:
+adding `pr` to the role's `allow`, or enabling draft pull requests on the repository.
+
+#### Scenario: The role stops for the one repository
+
+- **WHEN** a two-phase role whose `allow` lists `draft-pr` and not `pr` has handed off, for
+  want of drafts, on items of one repository, as many times as it takes handoffs with one
+  cure key to open a condition
+- **THEN** the role takes no new item from that repository, and goes on taking items from
+  its other repositories
+- **AND** the condition's report names adding `pr` to the role's `allow` and enabling drafts
+  on the repository
+
+#### Scenario: The probe is the next item from that repository
+
+- **WHEN** that condition is open, and its cooldown has passed
+- **THEN** the role takes one item from that repository as its probe
+- **AND** the condition clears if that item's pull request opens, as a draft or ready, and
+  stays open if the draft is refused again

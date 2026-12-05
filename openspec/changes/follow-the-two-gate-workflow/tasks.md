@@ -647,7 +647,7 @@ Code is cited by file and name; line numbers drift.
       request*: 8.1 and 9.1 claim the item through `takeClaim`. Tests for each scenario of
       these three requirements, and for the scenarios *Catching up a spec carries the base's
       own changes* and *An unreadable path outside the specification path is dropped*
-- [ ] 13.37 *The wait is silent only where a budget window's reset ends it*: where
+- [ ] 13.37 *A refused read waits in silence only where the wait ends by itself*: where
       `checkBudget` refuses the read, fix round or archive step of a run that holds its
       claim, the loop reads from the gate's result why each seat the role draws on was
       passed over. It posts nothing where at least one was passed over for a cause that
@@ -681,17 +681,28 @@ Code is cited by file and name; line numbers drift.
       unreviewed* and *A role that may open only drafts hands off where the host offers
       none*: where creating the draft fails with the error 1.4 records for a repository
       without draft pull requests, `openPullRequest` opens it ready where `allow` lists `pr`,
-      with 14.7's line first in the body, and the cycle that records the read rebuilds the
+      with 14.7's line first in the body, and the cycle that requests review rebuilds the
       body without it. Where `allow` lists only `draft-pr`, the loop opens nothing and posts
-      a handoff on the item that names the branch. Tests for both scenarios
+      a handoff on the item that names the branch, recorded under the cure key
+      `role:<role>:drafts@<repository>`. *A draft-only role on a repository without drafts
+      is a condition on that pair* (`stuck-conditions`): where conditions are rebuilt, that
+      key's scope is the role's items from the one repository, and the condition's report
+      names the two cures the requirement gives: adding `pr` to the role's `allow`, or
+      enabling drafts on the repository. Tests for every scenario of the three
+      requirements. Where 1.4 finds that the error cannot be told from other refusals, build
+      and test none of this task, and take the three requirements out of the change before
+      it is archived: a refused draft then fails as any failed publish does (`design.md`)
 - [ ] 13.40 *A script that lacks the `openspec` it needs counts as a script that cannot run*:
       before it calls spec-check's script the loop runs `openspec --version` and compares
       the result with the minimum version that 15.1 holds as a constant. Where there is
       no `openspec` or it is older, the loop does not call the script and takes 13.11's path
       for a script that cannot run, and this task makes the stop of 13.26 name both cures: installing spec-check, and installing an `openspec` new enough. The loop reads nothing in the script's output to decide
-      this, since that output can quote a worker's file. *No handoff answers a mention whose
-      reply waits for its read*: while a mention's read is due, every handoff on its item,
-      from the mention's run (13.34, 13.36) or from a later cycle, is composed without the mention's link. *A
+      this, since that output can quote a worker's file. *Only a handoff that defers the item answers a mention whose read is due*: while the read of a run that a mention started is due, a handoff on its item, from the mention's run (13.34, 13.36) or from a later cycle,
+      is composed with the mention's link only where the loop records a deferral for it:
+      13.11's handoff for an error in the change, the message that 13.2 leaves after a lost
+      claim, and 13.22's handoff for the follow-up file. Where it linked the mention, the
+      loop marks 13.29's record of that mention answered, and posts no reply after the
+      read. *A
       mention's run whose read waits ends before its reply*: no reply is posted after a stop ended the run (*A stop during the read leaves no reply owed*). Tests for the scenarios these three add
 - [ ] 13.30 Before archiving this change, edit the two requirements of `role-config` that its
       delta restates in full (the key list and the merge rules) so that they also hold whatever a change archived before this one has added to those
