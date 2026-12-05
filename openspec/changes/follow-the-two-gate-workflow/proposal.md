@@ -27,7 +27,8 @@ release. Each part of the workflow runs into something built for that shape.
 ## What Changes
 
 The behaviour in this section applies only to a role that opts in. `design.md`'s *Open
-Questions* lists what is open: facts to measure, and deltas this change lacks.
+Questions* lists four facts about GitHub's behaviour and Igor's own code that nobody has
+measured yet, each with a fallback.
 
 - **A role opts in with `workflow: two-phase`.** A role without it behaves exactly as today.
 - **Phase one publishes a specification and nothing else.** The worker is asked for an OpenSpec
@@ -90,9 +91,17 @@ Explicitly out of scope:
 
 - `work-triage`: the in-flight skip admits an Igor's own two-phase artifact carrying a review
   the Igor acts on, alongside its own artifact that cannot merge. At phase one that review is an
-  approval or a change request; past phase one, a change request.
+  approval or a change request; past phase one, a change request. The rule for when a
+  handed-back item may be worked again gains three two-phase exceptions.
 - `task-execution`: an artifact carries every change the worker made, except where phase one
-  confines it to the specification path.
+  confines it to the specification path. Where the Igor loses its claim on the item during a
+  revision or phase two, it commits the worker's work onto the open pull request instead of
+  publishing a draft.
+- `work-claiming`: where a person has handed an item to an Igor, a revision or phase two of
+  the Igor's own two-phase pull request is not blocked by the rule that the Igor waits while
+  work is in flight.
+- `graceful-handoff`: a revision or phase two with nothing to publish hands the item to a
+  person with a reply on its pull request, not a message on the item.
 - `role-config`: a role may declare `workflow: two-phase`, in the key list and as an overriding
   setting.
 - `surface-adapter`: each tracker adapter supplies a non-closing reference beside its linkage.

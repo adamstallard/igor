@@ -416,30 +416,6 @@ was to ask in every case.
   supersedes a review, and the reviewer approves again after each catch-up. That costs the
   reviewer time, and it never starts phase two on a spec nobody approved.
 
-### Deltas this change lacks
-
-- **Five requirements in force that this change contradicts without a delta,** in three places:
-  - `work-claiming`'s *An item handed to an Igor waits for work already in flight* and *Giving
-    a claim back never takes back a person's hand-over* exempt only a catch-up, where *Resuming
-    is not a claim of a hand-over* also exempts a revision and phase two.
-  - `task-execution`'s *Work finished before a claim is lost is offered, not discarded*
-    publishes a loss as a draft, where *A resumed run commits onto the artifact's head* leaves
-    the draft state alone.
-  - `graceful-handoff`'s *An Igor never goes silent on a claimed item* and `work-triage`'s *An
-    item handed back is not re-worked until something answers* put a handoff on the item and
-    defer it, where a revision or phase two that changes nothing replies on the artifact and
-    defers nothing.
-
-  Each exception takes a MODIFIED delta that copies the whole text of the requirement in force
-  and adds this change's exception to it. That the five deltas are to be added is settled.
-  Nobody has written them into this change, and they are needed before it is approved.
-
-  Four other open changes, in pull requests #242, #173, #216 and #141, each modify at least one
-  of the five. A MODIFIED delta replaces a requirement's whole text when its change is
-  archived, so whichever change is archived later has to carry the earlier one's text. Issue
-  #204 keeps the order in which the open changes are archived, and has to place this change
-  relative to each of the four.
-
 ## Interactions with open work
 
 - **#140 `directed-interaction`.** It is not needed for the go signal, which is a review and
