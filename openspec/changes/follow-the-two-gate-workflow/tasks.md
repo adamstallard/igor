@@ -384,7 +384,7 @@ Code is cited by file and name; line numbers drift.
       each thing a read must still cover, or says `no read due`. That is its output where
       something is staged. With nothing staged and no read due, as on a pushed branch, it
       prints no value and exits 1, saying `nothing waits for its consistency read` on
-      stderr; the loop takes that message to mean no read is due, and any other exit
+      stderr; the loop takes that message to mean no read is due, an exit with status 2, which the script gives where it could not start its checks at all, as 13.11's script that cannot run, and any other exit
       without a value as an error in the change. Where no read is due, the loop
       starts no read, adds no commit, and may request review; otherwise review is requested
       only after each read is recorded. Task 13.28 runs the reads due after the archive
@@ -465,8 +465,9 @@ Code is cited by file and name; line numbers drift.
       request's body, in a fenced block whose fence is longer than any run of backticks in the text, with each `@` written so that it notifies nobody. It starts no second fix round
 - [ ] 13.15 *A read the budget does not admit waits, with nothing posted* and *A pull request
       waiting for its read is resumed for the read*: the read's run and the fix round each
-      consult the budget gate as `runItem` does (`src/loop.ts`). Where the gate refuses one,
-      or a seat's limit ends one early, the loop resets its tree to the pushed head, requests
+      consult the budget gate as `runItem` does (`src/loop.ts`). The resume asks the gate before it takes its claim, and where the gate refuses it claims
+      nothing and posts nothing. Where the gate refuses the read or fix round of a run that
+      holds its claim, or a seat's limit ends one early, the loop resets its tree to the pushed head, requests
       no review and records no deferral. It posts nothing, unless 13.37 has it post a handoff. `planCycle`
       treats an own open two-phase artifact as resumable where a read is due by the test of
       13.3 and its item is not deferred. For such an artifact the cycle does not run the worker's work
@@ -477,7 +478,7 @@ Code is cited by file and name; line numbers drift.
 - [ ] 13.16 *The worker's work is pushed before its read* and *Review is requested only from
       those whose review counts*: for a two-phase role only, the call to
       `codeHost.produce` in `src/execute.ts`, which opens a run's pull request, passes
-      `draft: true` on every run whose push opens a pull request, the `-build` one of 10.2
+      `draft: true` on every run whose push opens a pull request (13.39 has the one exception, a repository without drafts), the `-build` one of 10.2
       included, whether `allow` lists `pr` or `draft-pr`, and passes
       no reviewers. Once the read is recorded (13.10), or at once where no read is due, the
       loop marks the pull request ready where `allow` lists `pr`, and requests review from each
@@ -530,15 +531,21 @@ Code is cited by file and name; line numbers drift.
 - [ ] 13.26 *A spec-check script that cannot run is an occurrence without a handoff*
       (`stuck-conditions`): where conditions are rebuilt from the execution log, count each
       record 13.11 writes under its cure key as one occurrence of that key, as a handoff's
-      cause is counted. *While a spec-check condition is open, a waiting read is tried only as its
-      probe*: while that condition is open, 13.15 resumes a waiting read only as the probe. Test every scenario of both requirements, and the scenarios of *A run that ends before its consistency read is recorded posts no handoff* (`graceful-handoff`)
+      cause is counted. *While a condition stops the role, a resume is tried only as its probe*: while any
+      condition stops the role or its instance, `planCycle` offers a resume of 5.1, 13.15 or
+      13.38 only as the probe's item, and a probe whose script still cannot run records that
+      as its run's outcome. *A cycle on which the script runs ends the spec-check key's
+      count*: on a cycle where an instance calls the script and it runs, and no condition is
+      open under the key, the loop writes an execution-log entry of the kind `stuck-conditions` already reads as ending a count, naming that key alone; it writes none where the key has no count running. Test every scenario of these three `stuck-conditions` requirements, and the scenarios of *A run that ends before its consistency read is recorded posts no handoff* (`graceful-handoff`)
 - [ ] 13.27 *A stop or a lost claim after the worker's push ends the run where it stands*:
       the read's run, the fix round and the archive step each check the claim and the stop as
       `runItem` does between steps (`src/loop.ts`); on either, the loop ends the step, resets
       the tree to the pushed head, commits nothing more and requests no review. *A resume for
       a read and a late request for review pass the item's gates*: the read-due resume of
-      13.15 and the late request of 13.25 go through the stop gate, the deferral gate and the
-      held-by-another skip, and through no lane predicate. *Each worker's commit under
+      13.15, the finishing resume of 13.38 and the late request of 13.25 go through the stop
+      gate and the deferral gate, start only where nobody holds a claim on the item, this
+      Igor included, and go through no lane predicate, no triage call and no watermark
+      hold. *Each worker's commit under
       `openspec/` carries a `Spec-check:` trailer*: where a worker's commit changes a path
       under `openspec/`, the loop runs the installed script's `sign --read deferred` on the
       staged tree, with 13.10's guards, and puts the value on the commit. *An item whose
@@ -582,9 +589,7 @@ Code is cited by file and name; line numbers drift.
       *A branch name already taken gets a number*: where `branchFor`'s name, or the `-build`
       name of 10.2, is already a ref in the repository, the loop tries the name with `-2`,
       `-3` and so on added. 3.7's pattern compares nothing after the hyphen that follows the item's number, so
-      it matches a numbered name as it stands. *An Igor without `openspec`
-      starts no archive step*: 9.3 checks for the `openspec` binary first; without it the
-      loop starts no step, and `prBody` gives the reason. *Each worker's commit under `openspec/` carries a `Spec-check:` trailer*: where
+      it matches a numbered name as it stands. *Each worker's commit under `openspec/` carries a `Spec-check:` trailer*: where
       the script cannot run at the worker's commit, the loop writes 13.11's execution-log
       entry then, without waiting for the read's step, and starts no read. *A path a run changed is shown as code*: 13.7's
       code span is used for each path a run changed, wherever a body, a reply or a handoff
@@ -643,30 +648,34 @@ Code is cited by file and name; line numbers drift.
       these three requirements, and for the scenarios *Catching up a spec carries the base's
       own changes* and *An unreadable path outside the specification path is dropped*
 - [ ] 13.37 *The wait is silent only where a budget window's reset ends it*: where
-      `checkBudget` refuses a read, a fix round or the archive step, the loop reads from the
-      gate's result why each seat serving the role was passed over. 13.15's silence applies
-      only where at least one was passed over for headroom alone, with a window still to
-      reset. Otherwise, and where a run of one of the three is ended because its seat was
-      removed, the step ends through the path `runItem` takes when the gate refuses a
-      worker's run or its seat is removed. That path posts the handoff and counts the
-      occurrence under its cure key, and this task adds no handoff code beside it. Whether
-      the step ended silently or with that handoff, the loop then resets the tree as 13.15
-      does, and after an archive step it requests review with the change unarchived (9.3).
-      No deferral record is written for such a handoff, by this task or by that path:
-      `work-triage` defers no item for a cause that lies in the Igor's seats. Tests for
-      each scenario of the requirement and for *The read is a new run for the gate*
-- [ ] 13.38 *A run that ended between its read and its review request is finished later*:
-      `planCycle` (5.1) treats an own open two-phase artifact as resumable where no read is
-      due (13.3), its head commit's author is the Igor's App, no entry of 13.25 names that
-      commit, and its item is neither deferred nor claimed. The resume takes a claim through
-      `takeClaim`, runs no worker, and enters the run's steps after the read: 9.3's archive
-      step where 13.32's trailer says every requirement is met and the OpenSpec change is not
-      yet archived; at phase two the new title and body (9.5); then marking ready (7.5) and
-      the review request (13.16), which writes 13.25's entry. Every run that reaches its
-      review request writes that entry, also where it asks nobody. Extend 5.2's
-      `universalSkip` to admit this resume, and 13.27's gates to it. Tests for each scenario
-      of the requirement, for *A run stopped during its archive step is not finished while
-      the stop stands* and for `work-triage`'s *A specification of one's own whose run ended
+      `checkBudget` refuses the read, fix round or archive step of a run that holds its
+      claim, the loop reads from the gate's result why each seat the role draws on was
+      passed over. It posts nothing where at least one was passed over for a cause that
+      ends without a person: spent headroom, the role's `budget_share` of the seat used up, a seat busy with another run,
+      or a reading the Igor has yet to make. Otherwise, and where the step's run fails on
+      its seat, the step ends through the path `runItem` takes for a worker's run so refused
+      or failed, which posts a handoff only where `seat-budget` or `stuck-conditions`
+      requires one; this task adds no handoff code beside it. Whether it posted a handoff or nothing, the loop then resets the tree as 13.15 does, and after an archive step it requests review with the change
+      unarchived (9.3). A later resume asks the gate before it claims (13.15), so the
+      handoff is not repeated. Tests for each scenario of the requirement and for *The read
+      is a new run for the gate*
+- [ ] 13.38 *A run records what it still owes when it pushes its work* and *A run that ended
+      between its read and its review request is finished later*:
+      when `runItem` pushes a worker's work on a two-phase artifact it appends an
+      execution-log record of what the run still owes: the kind of run, whom 13.25's entry would name, the reply it owes (the change requests a revision answers, or the mention), and
+      the worker's text that `prBody` uses. 13.25's review-request entry closes that record,
+      and every run that reaches its review request writes that entry, also where it asks
+      nobody. `planCycle` (5.1) treats an own open two-phase artifact as resumable where no
+      read is due (13.3) and its newest record is not closed. The resume passes 13.27's
+      gates, takes a claim through `takeClaim`, runs no worker, and does what the record
+      owes: 9.3's archive step where 13.32's trailer says every requirement is met and the
+      OpenSpec change is not yet archived; the title and body of 9.5, with the worker's text taken from the record, a sentence
+      saying that the run ended before it wrote here and any finding of its read is not
+      shown, and no line of 14.7; the reply; marking ready (7.5); and the review request. Extend 5.2's
+      `universalSkip` to admit this resume, and the exemption from the hand-over wait that `work-claiming`'s delta gives every resume to its claim. Tests for each scenario of the requirement, for *A run
+      stopped during its archive step is not finished while the stop stands*, *A run still
+      going is not resumed beside itself* and *A read that waits for budget holds no
+      watermark back*, and for `work-triage`'s *A specification of one's own whose run ended
       unfinished is a candidate*
 - [ ] 13.39 *Where the code host offers no draft, the pull request opens ready and
       unreviewed* and *A role that may open only drafts hands off where the host offers
@@ -676,16 +685,14 @@ Code is cited by file and name; line numbers drift.
       body without it. Where `allow` lists only `draft-pr`, the loop opens nothing and posts
       a handoff on the item that names the branch. Tests for both scenarios
 - [ ] 13.40 *A script that lacks the `openspec` it needs counts as a script that cannot run*:
-      the loop looks for `openspec` on its `PATH` first, and where there is none it does not
-      call spec-check's script. Where it calls the script, it searches the output for the
-      text `install OpenSpec`, which the script prints inside its `not run:` lines. In both
-      cases it takes 13.11's path for a script that cannot run, and 13.26's stop names
-      installing spec-check and a new enough `openspec` as the cure. *A mention's run whose read waits ends before its
-      reply*: a handoff posted by 13.34's run is composed without the mention's link. *A
-      spec-check script that cannot run is an occurrence without a handoff*: on a cycle
-      where an instance calls the script and it runs, the loop writes the execution-log
-      entry that ends the count under the spec-check key. Tests for
-      the scenarios these three add
+      before it calls spec-check's script the loop runs `openspec --version` and compares
+      the result with the minimum version that 15.1 holds as a constant. Where there is
+      no `openspec` or it is older, the loop does not call the script and takes 13.11's path
+      for a script that cannot run, and this task makes the stop of 13.26 name both cures: installing spec-check, and installing an `openspec` new enough. The loop reads nothing in the script's output to decide
+      this, since that output can quote a worker's file. *No handoff answers a mention whose
+      reply waits for its read*: while a mention's read is due, every handoff on its item,
+      from the mention's run (13.34, 13.36) or from a later cycle, is composed without the mention's link. *A
+      mention's run whose read waits ends before its reply*: no reply is posted after a stop ended the run (*A stop during the read leaves no reply owed*). Tests for the scenarios these three add
 - [ ] 13.30 Before archiving this change, edit the two requirements of `role-config` that its
       delta restates in full (the key list and the merge rules) so that they also hold whatever a change archived before this one has added to those
       requirements on `main` by then; #143, which adds the key `reserve`, is one. Issue #204
@@ -806,10 +813,13 @@ when phase two starts.
       `igor run` assembles, which is `<skills_dir>` for that run. Until #174's code is on
       `main`, `<skills_dir>` is `IGOR_SKILLS_DIR` from the server's environment, or
       `/opt/igor/skills` where that is unset: the variable and the default #174 uses.
-      The loop finds `openspec` on the `PATH` of the Igor's own process. 13.3, 13.10 and 9.3
+      The loop finds `openspec` on the `PATH` of the Igor's own process, and its code holds, as a
+      constant next to the script's path, the oldest `openspec` version the script accepts:
+      1.16.1 for the shared-skills commit that 15.2 pins. 13.3, 13.10 and 9.3
       run these two and no other copy
-- [ ] 15.2 *A read that could not be made is retried, with nothing posted* and *An Igor
-      without `openspec` starts no archive step* say what an Igor lacking either tool does.
+- [ ] 15.2 *A read that could not be made is retried, with nothing posted* and *A script
+      that lacks the `openspec` it needs counts as a script that cannot run* say what an Igor
+      lacking either tool does.
       Lacking the script, it records no read. Lacking `openspec`, it records none either,
       since the script needs `openspec` 1.16.1 or later (`design.md`, *Measured*), and it
       archives nothing. This task and 15.3 keep a deployed Igor from
@@ -821,17 +831,22 @@ when phase two starts.
       takes three steps for the skills it pins: it clones shared-skills to
       `/opt/igor/shared-skills` at a pinned commit, writes
       `/opt/igor/skills/.claude-plugin/plugin.json`, and runs `skills.py install --no-hook`
-      with `SHARED_SKILLS_TARGET=/opt/igor/skills/skills`. Where 5.1 is done, add
-      `spec-check` to its install command and keep no second clone or pin. Where it is not,
-      take the same three steps here for spec-check alone. Add to the end of the `runtime` stage a check that fails
+      with `SHARED_SKILLS_TARGET=/opt/igor/skills/skills`. That task of #174 writes
+      those steps into `docs/deployment.md` for an operator's host and puts nothing in the
+      image. So this task adds the three steps to the `runtime` stage, for spec-check and
+      for whichever of the skills #174 pins the `Dockerfile` then lacks, from the one clone
+      and pin; where the stage already has them, it adds `spec-check` to the install
+      command. It also adds `spec-check` to the command in the doc section that #174's task
+      writes, where that section exists. Add to the end of the `runtime` stage a check that fails
       the build where `openspec --version` or the skill's commit is not the pinned one
 - [ ] 15.3 `docs/deployment.md`, in three places (the section "What the machine needs",
       the table of pinned versions that #192 adds, and the section "Docker"): say that a
       two-phase role needs `openspec` and the
       spec-check skill, where 15.1 has the loop look for each, and how to install each on a
       host that does not run the image, in the same steps as any other skill's install.
-      #192's text says that four programs must be on the path; `openspec` makes five, so
-      correct that number. Say what a role does
+      The doc counts the programs that must be on the path. Add `openspec` to that list. spec-check's
+      script is Python, so add `python3` as well where the list does not yet hold it, for a
+      host that does not run the image. Correct the count to the list's new length. Say what a role does
       without them. Without spec-check's script no read is recorded and no review is requested, and
       after repeated cycles a stuck condition opens that names the cure; while it is open,
       the role's processes on that host keep running and take no new item. Without

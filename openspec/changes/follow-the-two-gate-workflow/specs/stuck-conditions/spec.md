@@ -27,9 +27,10 @@ host.
 
 ### Requirement: A cycle on which the script runs ends the spec-check key's count
 
-A cycle on which an instance calls spec-check's script and the script runs SHALL end that
-instance's count under the spec-check cure key, as a clean run ends an instance's count
-under its other keys.
+While no condition is open under the spec-check cure key, a cycle on which an instance calls spec-check's script, for whatever purpose, and the script
+runs SHALL end that instance's count under the key. No worker's clean run SHALL end it, and that cycle SHALL end no other key's count. An open
+condition under the key SHALL clear only as *A condition clears by not recurring, and a probe
+is what observes that* has any condition clear.
 
 #### Scenario: A cycle on which the script runs ends the count
 
@@ -37,19 +38,27 @@ under its other keys.
   later cycle and it runs, and on a cycle after that it cannot run again
 - **THEN** the count under the spec-check key starts again at one with that last failure, so
   the two failures open no condition
-- **AND** a cycle on which no read was due, so that the script was not called, leaves the
-  count as it was
+- **AND** a cycle on which the instance does not call the script leaves the count as it was
 
-### Requirement: While a spec-check condition is open, a waiting read is tried only as its probe
+### Requirement: While a condition stops the role, a resume is tried only as its probe
 
-While a stuck condition under the spec-check cure key is open, the instance it stops SHALL
-resume a pull request waiting for its consistency read only as the one item that *A condition
-clears by not recurring, and a probe is what observes that* has a stopped scope take as a
-probe. That resume is an item's run like any other, so whatever this capability says of a
-probe's item holds for the resume.
+While an open stuck condition stops a role, or the role's instance, from taking items, each
+resume `two-phase-workflow` gives that role's own artifacts, for a read, a revision, phase
+two or the finishing of a run, SHALL count as taking an item. A stopped role or instance therefore makes such a
+resume only as its probe, the one item that *A condition clears by not recurring, and a probe
+is what observes that* lets it take, and that requirement's rules for a probe's item hold
+for the resumed item.
 
 #### Scenario: Waiting reads are not all tried while the condition is open
 
-- **WHEN** the condition is open and three artifacts wait for their reads
+- **WHEN** the spec-check condition is open and three artifacts wait for their reads
 - **THEN** each cycle that takes a probe resumes one of the three, and no cycle resumes a
   second beside its probe while the condition is open
+
+#### Scenario: A probe whose script still cannot run has met the condition
+
+- **WHEN** the spec-check condition is open, a cycle resumes a waiting read as its probe, and
+  the script still cannot run
+- **THEN** the execution-log entry under the cure key names that probe's run, so the probe
+  counts as a recurrence of the fault, and the condition stays open
+

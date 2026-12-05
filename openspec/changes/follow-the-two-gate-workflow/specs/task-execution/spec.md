@@ -85,7 +85,8 @@ that the work waits for a person.
 
 *Only reversible artifacts are produced* confines execution to the artifact types a role's
 `allow` lists. `two-phase-workflow` has the loop open each pull request of a two-phase role as
-a draft, and has the loop mark that draft ready once no consistency read is due on it. Where
+a draft where the code host offers one, and, where `allow` lists `pr`, has the loop mark that draft ready once no consistency read
+is due on it. Where
 the role's effective `allow` lists `pr` and not `draft-pr`, that draft SHALL count as the
 pull request the list permits.
 

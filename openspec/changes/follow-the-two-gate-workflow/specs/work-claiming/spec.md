@@ -4,8 +4,8 @@
 
 Where a person hands an item to an Igor through its holder field while the Igor's own two-phase
 artifact (`two-phase-workflow`) for it is open, *An item handed to an Igor waits for work
-already in flight* SHALL NOT keep the Igor from claiming it for a revision, phase two or a due
-consistency read on that artifact, and the Igor SHALL NOT post that requirement's comment.
+already in flight* SHALL NOT keep the Igor from claiming it for any resume
+`two-phase-workflow` gives that artifact, and the Igor SHALL NOT post that requirement's comment.
 Releasing the claim SHALL leave the person's holder entry in place; only a stop takes it off (*A
 stop cancels a hand-over*).
 
