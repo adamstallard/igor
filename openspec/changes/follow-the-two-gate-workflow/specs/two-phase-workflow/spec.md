@@ -12,15 +12,15 @@ For a role whose effective `workflow` is `two-phase`, an item's first run SHALL 
 through the trusted instruction channel, for an OpenSpec change under `openspec/changes/`. The
 loop SHALL publish only changed paths under `openspec/changes/**`, measured from the
 repository's root. Every other change the worker made, each side of a rename counted alone,
-SHALL be dropped, recorded as a refusal, and named at the top of the artifact's body and in the
-Igor's report on the item.
+SHALL be dropped, recorded as `task-execution` records a refusal, and named in the artifact's
+body.
 
 #### Scenario: A code change at phase one is dropped and named
 
 - **WHEN** a phase-one worker writes a change under `openspec/changes/` and also edits a file
   under `src/`
 - **THEN** the artifact carries the specification and not the `src/` edit
-- **AND** the `src/` path is named as dropped at the top of the body and in the report
+- **AND** the `src/` path is named as dropped in the body
 
 #### Scenario: A removal outside the path is dropped, not carried
 
@@ -667,13 +667,13 @@ entry.
 
 ### Requirement: Phase two hands back to the role's reviewers
 
-Once phase two's read is recorded and phase two has replaced the artifact's title and body, the
-Igor SHALL request review once, as *Review is requested only from those whose review counts*
-says, and SHALL release the claim.
+Once any read that is due for phase two is recorded, and phase two has replaced the artifact's
+title and body, the Igor SHALL request review once, as *Review is requested only from those
+whose review counts* says, and SHALL release the claim.
 
 #### Scenario: Phase two hands back for review
 
-- **WHEN** phase two's read is recorded and the title and body are replaced
+- **WHEN** no read is due any longer for phase two, and the title and body are replaced
 - **THEN** review is requested once, from each of the role's `reviewers` who has authority, and
   the claim is released
 
@@ -1078,10 +1078,11 @@ gets no new read* defines it.
 ### Requirement: The worker's work is pushed before its read
 
 Before the read, the loop SHALL commit and push the worker's work, and SHALL request no review
-with that push. Where the push opens the pull request, the loop SHALL open it as a draft, if
-the role's `allow` lets its runs open one at all. Once that run's read is recorded, the loop
-SHALL mark it ready where `allow` lets the role's runs open ready pull requests, and SHALL
-request review (*Review is requested only from those whose review counts*).
+with that push. Where the push opens the pull request, the loop SHALL open it as a draft,
+whether the role's `allow` lists `pr` or `draft-pr`. Once no read is due for the run, because its
+read is recorded or its push made none due, the loop SHALL mark a draft it opened ready where
+`allow` lists `pr`, and review SHALL be requested (*Review is requested only from those whose
+review counts*).
 
 #### Scenario: The pull request exists before its first read
 
@@ -1101,7 +1102,7 @@ request review (*Review is requested only from those whose review counts*).
 
 ### Requirement: A change its last read still covers gets no new read
 
-A read is due where the branch records none, or where the change's files, or a decision record
+A read is due where the branch holds a change and records no read, or where the change's files, or a decision record
 (`openspec/specs/<capability>/decisions.md`), differ on the branch from what the last recorded
 read covered. The commit that phase two's archive step adds SHALL NOT make one due. Where no
 read is due after a worker's run, the loop SHALL start no read and SHALL add no commit for one,
@@ -1143,15 +1144,17 @@ say that no consistency read covers the edit.
 ### Requirement: A review is not acted on while a read is due
 
 While a read is due on an Igor's own two-phase artifact, the loop SHALL start neither a
-revision nor phase two on it, whatever review it carries. It SHALL run the read first. On a
-later cycle it SHALL act on a review of that artifact only where *A review stays current
-through merges of the base and is answered only by name* still counts the review as current.
+revision nor phase two on it, whatever review it carries. It SHALL run the read first. It SHALL
+NOT act on a review given before the read's commit: that commit is not a merge of the base, so
+the review is no longer current (*A review stays current through merges of the base and is
+answered only by name*), and review is requested again once the read is recorded.
 
-#### Scenario: A review given while a read is due starts nothing before the read
+#### Scenario: A review given while a read is due starts nothing
 
-- **WHEN** a person reviews an artifact while its read waits for budget
-- **THEN** the loop starts no revision and no phase two until the read is recorded
-- **AND** after the read's commit, the review starts a run only if it is still current
+- **WHEN** a person reviews an artifact while its read waits for budget, and the read is then
+  recorded
+- **THEN** the loop starts no revision and no phase two on that review
+- **AND** a review submitted after the read's commit is acted on as any review is
 
 ### Requirement: The loop starts a separate run for the consistency read
 

@@ -3,10 +3,11 @@
 ### Requirement: Resuming a two-phase artifact is not a claim of a hand-over
 
 Where a person hands an item to an Igor through its holder field while the Igor's own two-phase
-artifact (`two-phase-workflow`) for it is open, the rule that an Igor does not claim a
-handed-over item with work in flight SHALL NOT keep the Igor from claiming it for a revision or
-phase two on that artifact. That claim SHALL draw no comment about work in flight. Releasing it
-SHALL leave the person's holder entry in place; a stop removes the entry, as it does for any run.
+artifact (`two-phase-workflow`) for it is open, *An item handed to an Igor waits for work
+already in flight* SHALL NOT keep the Igor from claiming it for a revision, phase two or a due
+consistency read on that artifact, and the Igor SHALL NOT post that requirement's comment.
+Releasing the claim SHALL leave the person's holder entry in place; only a stop takes it off (*A
+stop cancels a hand-over*).
 
 #### Scenario: Resuming a two-phase artifact is not a claim of the hand-over
 

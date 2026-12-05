@@ -19,8 +19,8 @@ its handoff, posted before it releases the claim, and it SHALL post no handoff o
 Where the budget gate refuses a run's consistency read or the fix round (`two-phase-workflow`),
 or a seat's limit cuts either off, the Igor SHALL release its claim on the item and SHALL post
 no handoff, on the item or on the pull request, whatever *An Igor never goes silent on a claimed
-item* says. Nothing is lost and nobody need act: the worker's work is on the pull request, and
-the loop itself runs the read on a later cycle, under a new claim.
+item* and `seat-budget`'s *Exhausting every seat in a pool is a handoff* say. A later cycle
+SHALL take a new claim and run the read from its start, on the worker's commit as pushed.
 
 #### Scenario: A read refused by the budget ends the run without a handoff
 

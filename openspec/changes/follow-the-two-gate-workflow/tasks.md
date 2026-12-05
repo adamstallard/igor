@@ -132,9 +132,9 @@ Code is cited by file and name; line numbers drift.
       Strip every closing keyword from the excerpt, for the item or for any other issue,
       leaving the issue's number, and not only the linkage
       line (`stripLinkage`, `src/execute.ts`)
-- [ ] 6.6 `produce` (`src/execute.ts`) builds the pull request's title as the specification
-      marker of task 14.1 followed by the issue's title, and uses the issue's title in its
-      commit message. In both it first strips from the issue's title every closing keyword,
+- [ ] 6.6 The call to `codeHost.produce` in `src/execute.ts` builds the pull request's title as the specification
+      marker of task 14.1 followed by the issue's title, and writes the commit message from the
+      issue's title as it does for any role. In both it first strips from the issue's title every closing keyword,
       for the item or for any other issue, leaving the issue's number
 - [ ] 6.7 Phase one releases the claim as any finished run does (`complete` in
       `src/execute.ts`), leaving the item open
@@ -405,12 +405,12 @@ Code is cited by file and name; line numbers drift.
       review
 
 - [ ] 13.16 *The worker's work is pushed before its read* and *Review is requested only from
-      those whose review counts*: `produce` (`src/execute.ts`), the function that opens a
-      run's pull request, opens it as a draft on an item's first run where the role's `allow`
-      lists `pr` or `draft-pr`, and no longer requests reviewers there. Once the read is
-      recorded (13.10), the loop marks the pull request ready where `allow` lists `pr`, and
-      requests review from each person in the role's `reviewers` who has authority by tasks
-      4.0 to 4.3. Phase two's request (9.5) goes to the same people
+      those whose review counts*: for a two-phase role only, the call to
+      `codeHost.produce` in `src/execute.ts`, which opens a run's pull request, passes
+      `draft: true` on every first run, whether `allow` lists `pr` or `draft-pr`, and passes
+      no reviewers. Once the read is recorded (13.10), or at once where no read is due, the
+      loop marks the pull request ready where `allow` lists `pr`, and requests review from each
+      person in the role's `reviewers` whom the authority check of tasks 4.0 to 4.3 accepts. Phase two's request (9.5) goes to the same people
 - [ ] 13.17 *A review is not acted on while a read is due*: `planCycle` puts the read-due
       resume of 13.15 ahead of `actionableReview` (5.1), so that no revision and no phase two
       starts on an artifact while a read is due on it

@@ -5,8 +5,9 @@
 While an artifact is at phase one of the two-phase workflow, on its first run and on each
 revision, it SHALL carry only the changes `two-phase-workflow` has phase one publish, whatever
 *The artifact carries every change the worker made, including removals* requires of other
-artifacts. Each change not carried SHALL be named in the artifact's body, and by a revision in
-the Igor's reply as well. A run that lost its claim SHALL name it in its message on the item.
+artifacts. A first run SHALL name each change not carried in the artifact's body, a revision
+in the Igor's reply on the artifact, and a revision that lost its claim in its message on the
+item.
 
 #### Scenario: A phase-one revision is confined too
 
@@ -28,9 +29,10 @@ the Igor's reply as well. A run that lost its claim SHALL name it in its message
 
 Where a revision or phase two of the two-phase workflow loses its claim after its worker
 finished, execution SHALL commit what the worker produced onto the open artifact's branch; for
-a phase-one revision, only what phase one may publish. It SHALL NOT change the artifact's title,
-body or draft state. It SHALL request no reviewers, and SHALL leave a message on the item naming
-what was committed, as *Work finished before a claim is lost is offered, not discarded* requires.
+a phase-one revision, only what phase one may publish. It SHALL leave the artifact's title,
+body and draft state as they are, whatever *Work finished before a claim is lost is offered, not
+discarded* says of a draft. It SHALL request no reviewers, and SHALL leave a message on the item
+naming what was committed.
 
 #### Scenario: A loss on a resumed two-phase artifact does not make it a draft
 
