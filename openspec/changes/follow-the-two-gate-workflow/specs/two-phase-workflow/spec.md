@@ -725,6 +725,35 @@ without merging does not count.
 - **WHEN** a person pushes a change under `src/` onto a phase-one artifact's branch
 - **THEN** the artifact is past phase one
 
+### Requirement: The phase rules bind only while the role's workflow is two-phase
+
+When a cycle decides what to resume, the loop SHALL resume an Igor's own artifact for a revision
+or for phase two only where the effective `workflow` of the role the Igor holds, the value
+`role-config` gives after inheritance, is then `two-phase`. Where it is not, the loop SHALL
+treat the artifact as a one-phase role's: its item is skipped as work in flight, whatever
+reviews the artifact carries and whatever paths it changes, and the catch-up of an artifact
+that cannot merge still runs.
+
+#### Scenario: A spec is not resumed once its role is one-phase
+
+- **WHEN** the effective `workflow` of the Igor's role changes from `two-phase` to `one-phase`
+  while the Igor's phase-one artifact is open, and a person with authority then approves that
+  artifact
+- **THEN** phase two does not start, and the artifact's item is skipped as work in flight
+
+#### Scenario: A one-phase role's artifact that holds only a spec is never resumed
+
+- **WHEN** the open artifact of an Igor whose role is one-phase changes only paths under
+  `openspec/changes/`, and a person with authority approves it
+- **THEN** nothing is resumed, and the artifact's item is skipped as work in flight
+
+#### Scenario: Resuming starts again once the role is two-phase again
+
+- **WHEN** in a later cycle the effective `workflow` of the Igor's role is `two-phase` again, and
+  the Igor's artifact is still open, changes no path outside `openspec/changes/`, and carries an
+  actionable approval, whenever that approval was submitted
+- **THEN** the item is resumed for phase two in that cycle
+
 ### Requirement: Resuming is not a claim of a hand-over
 
 Where a person hands an item to the Igor while its own phase-one artifact is open, the ordinary

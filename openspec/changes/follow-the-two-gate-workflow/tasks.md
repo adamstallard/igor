@@ -94,6 +94,12 @@ Code is cited by file and name; line numbers drift.
       that deferred the item. Compare the `submittedAt` that task 3.1 reads for the review with
       the time of that handoff, and keep that time in the deferral record if it holds none
 - [ ] 5.8 Tests for both scenarios of *An actionable review lifts a deferral of its item*
+- [ ] 5.9 *The phase rules bind only while the role's workflow is two-phase*: `planCycle`
+      (`src/loop.ts`) passes the effective `workflow` of the Igor's role, as task 2.2 parses it
+      (`src/role.ts`), to `actionableReview` (5.1). Unless the value is `two-phase`,
+      `actionableReview` returns nothing. `universalSkip` (5.2) then lets no item through on
+      account of a review, and the deferral lift of 5.7 never applies. Do not change
+      `staleOwnArtifact` or the catch-up. Tests for each of that requirement's scenarios
 
 ## 6. Phase one
 

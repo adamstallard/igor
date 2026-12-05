@@ -505,11 +505,6 @@ written.
   Stating each exception takes a MODIFIED delta. #242, #173, #216 and #141 each modify at least
   one of the five, so issue #204's archive order would need a place for this change before or
   after each of them. *Recommend:* add the five deltas and place the change in #204.
-- **A role whose `workflow` changes while its artifact is open,** and a one-phase role's
-  artifact that happens to hold only `openspec/changes/`. Neither has a stated treatment.
-  *Recommend:* the phase rules apply to an artifact only while its role's `workflow`, after
-  inheritance, is `two-phase`. Otherwise it is treated as a one-phase role's artifact: skipped
-  as work in flight, and caught up when it cannot merge.
 - **Whether a phase-one revision rewrites the body.** This change leaves the body alone and
   names dropped paths in the reply. `signed-publishing` (#153) and `review-evidence` (#190)
   rewrite the description on every revision. *Recommend:* follow #153 and #190, and keep the
