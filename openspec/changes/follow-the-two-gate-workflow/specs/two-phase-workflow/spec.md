@@ -889,6 +889,25 @@ request no review while the change on the branch was edited after its last read 
 - **THEN** review is requested only once an empty commit carrying the read's `Spec-check:`
   trailer is on the branch
 
+### Requirement: A change its last read still covers gets no new read
+
+Where a worker's run leaves every file of the change on the branch as the last recorded
+consistency read left it, the loop SHALL start no read and SHALL add no commit for one. The
+last recorded read still covers the change, so a review MAY be requested without a new one.
+
+#### Scenario: A revision that changes no file adds no commit
+
+- **WHEN** a revision's worker run ends with no file changed, and an approval on the pull
+  request is current
+- **THEN** the loop starts no read and adds no commit to the branch
+- **AND** that approval stays current, where any new commit would have superseded it
+
+#### Scenario: A phase two that changes only code needs no new read
+
+- **WHEN** phase two's worker changes code and leaves every file of the change as the last
+  recorded read left it
+- **THEN** the loop starts no read, and review is requested on the worker's commit
+
 ### Requirement: The loop starts a separate run for the consistency read
 
 Before each hand-back, the loop SHALL start a separate run that only makes spec-check's
@@ -911,6 +930,19 @@ it on the commit that records the read.
 - **WHEN** a worker runs spec-check's script inside its own run, and the run's output holds a
   `Spec-check:` value
 - **THEN** the loop ignores that value, and still starts the read's run
+
+### Requirement: The read's changes are confined as the worker's are
+
+The loop SHALL publish what the read's run changes only under the path rule that binds a
+worker's changes in the phase the read follows. It SHALL drop every other path the read's run
+changed, and SHALL name it in the pull request's body as it names a path a worker's run dropped.
+
+#### Scenario: The read's edits are confined at phase one
+
+- **WHEN** the read's run at phase one changes a path outside the paths phase one publishes
+- **THEN** that path is dropped and named in the pull request's body
+- **AND** the pull request's diff holds only specification paths, so it is still read as being
+  at phase one
 
 ### Requirement: Work whose read did not finish is published without a review request
 

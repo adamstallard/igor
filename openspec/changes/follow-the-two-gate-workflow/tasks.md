@@ -291,10 +291,12 @@ Code is cited by file and name; line numbers drift.
 - [ ] 13.2 A claim lost before a revision or phase two publishes commits what exists onto the
       branch, requests no review, leaves a message on the item naming what exists, and leaves the
       title, body and draft state alone
-- [ ] 13.3 *Each hand-back follows a consistency read*: before each hand-back (phase one, each
-      revision, phase two), request review only where the commit that records the read, which
-      task 13.10 builds, is the branch's head. That is the test for a change not edited after
-      its last read
+- [ ] 13.3 *Each hand-back follows a consistency read* and *A change its last read still covers
+      gets no new read*: before each hand-back (phase one, each revision, phase two), compare
+      the change's files at the branch's head with those at the newest commit that carries a
+      read's `Spec-check:` trailer, which task 13.10 builds. Where they are the same, the loop
+      starts no read, adds no commit, and may request review. Where they differ, it requests
+      review only after a new read is recorded
 - [ ] 13.4 A non-closing reference on the `surface-adapter` side (6.4) for each tracker adapter
 - [ ] 13.5 Tests for each scenario of *An artifact's phase is read from its diff*, *Resuming is not
       a claim of a hand-over*, *A resumed run commits onto the artifact's head* and *Each
