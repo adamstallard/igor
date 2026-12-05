@@ -89,10 +89,57 @@ never where the value is shorter than 8 characters.
   environment each hold a path, and text quotes both paths
 - **THEN** credential redaction leaves the text unchanged
 
+### Requirement: A proxy URL in the Igor's environment is registered each time credential redaction runs
+
+Each time it runs, credential redaction SHALL read `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY` and
+`NO_PROXY` from the Igor's environment, under each name in capitals and in lower case, and register
+each value's password, user info and whole URL by the rules of *A proxy user name with no password
+is registered only with its host*. A proxy URL the Igor forwards to a worker's environment SHALL be
+registered the same way. `NO_PROXY` lists hosts, and is read in case a proxy URL was written into it.
+
+#### Scenario: A proxy URL in a git error is redacted before any worker runs
+
+- **WHEN** `HTTPS_PROXY` in the Igor's environment is `http://user:<password>@proxy:3128`, no
+  worker's environment has been built yet, and a failed merge's git error quoting that URL is
+  recorded as the reason the run failed
+- **THEN** the run's row on the state branch holds `[redacted]` where the URL was
+
+### Requirement: A proxy value that does not parse as a URL is still registered
+
+Credential redaction SHALL register a proxy variable's whole value if it holds an `@`, except a
+bare name: a value that ends at its first `@` with no `:` or `/` before it. From a value in which
+it finds no `@` before the first `/`, `?` or `#` after any `scheme://`, it SHALL register nothing
+else: no user info and no password taken from the value.
+The whole value SHALL also be registered with `?` for each control character but tab and newline,
+as git prints it in an error.
+
+#### Scenario: A proxy value git refuses as malformed is redacted whole
+
+- **WHEN** `HTTPS_PROXY` holds `http://svc:<pass/word>@proxy:3128`, whose password has a raw `/`,
+  and text quotes git's error `Invalid proxy URL '<the whole value>'`
+- **THEN** credential redaction replaces the whole value with `[redacted]`
+
+#### Scenario: A malformed proxy value that ends in a carriage return is redacted
+
+- **WHEN** `HTTPS_PROXY` holds `http://svc:<pass/word>@proxy:3128` followed by a carriage return,
+  and text quotes git's error, which prints the value with `?` in place of the carriage return
+- **THEN** credential redaction replaces the value as git prints it with `[redacted]`
+
+#### Scenario: A bare name that ends at its `@` is not registered
+
+- **WHEN** `HTTPS_PROXY` holds `<login>@` and text holds the address `<login>@users.noreply.github.com`
+- **THEN** credential redaction leaves the address as it is
+
+#### Scenario: No piece of a proxy value that does not parse is redacted on its own
+
+- **WHEN** `HTTPS_PROXY` holds `http:/<login>@proxy:3128`, with one slash after its scheme, so that the
+  text after its first `:` and before its `@` is `/<login>` and no password, and text holds a link to `https://github.com/<login>/igor`
+- **THEN** credential redaction leaves the link as it is
+
 ### Requirement: A proxy user name with no password is registered only with its host
 
-A proxy URL the Igor forwards to a worker's environment: its password, its user info where that
-password is not empty, and the whole URL SHALL be registered. A user name with no password, or with
+From a proxy URL, its password, its user info where that password is not empty, and the whole URL
+SHALL be registered. A user name with no password, or with
 an empty password (`user:`), SHALL be registered only in these forms, never bare: `<user>@<host>`,
 with the name as written, percent-decoded and percent-encoded and the host without its port; where
 the password is empty, also `<user>:@<host>`; and the whole URL.

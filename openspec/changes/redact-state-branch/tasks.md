@@ -17,6 +17,12 @@
 - [x] 1.6 A credential-named variable whose name ends in `_FILE` or `_PATH` is not matched by
       value.
 
+- [x] 1.7 `redact` reads the proxy variables from the Igor's environment on each call and
+      registers each URL's credentials, so a proxy URL is known before the first worker's
+      environment is built. A value that holds an `@`, and is no bare name ending at it, is
+      also registered whole, as written and with `?` for each control character, which is how
+      git prints it, for the case where it does not parse.
+
 ## 2. Every write
 
 - [x] 2.1 `writeState` and `appendRecord` serialize through `stringifyRedacted` and redact the

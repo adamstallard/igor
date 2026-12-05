@@ -9,6 +9,6 @@ carries such text as it comes (#213).
 
 ## What Changes
 
-- `task-execution` gains credential redaction: six requirements define the rule, a seventh
-  runs it over every state-branch write and every comment, title, body and commit message an Igor
-  posts to a tracker or code host, and an eighth lists what is left as written.
+- `task-execution` gains credential redaction: its requirements define the rule, require it
+  on every state-branch write and every comment, title, body and commit message an Igor
+  posts to a tracker or code host, and list the text credential redaction leaves as written, such as the contents of files.

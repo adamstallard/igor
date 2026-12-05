@@ -16,22 +16,26 @@ import { crc32 } from 'node:zlib'
  *
  * The rule matches **by value**: every secret the Igor holds or gives a worker becomes
  * `[redacted]` wherever it appears, as written, JSON-escaped or URL-encoded. Each value below is
- * registered as the Igor obtains it, except the last:
+ * registered as the Igor obtains it. The last two it reads from its environment each time `redact`
+ * runs:
  *
  * - the token of every seat the Igor has read, registered by `resolveToken` in `src/budget.ts`;
  * - the GitHub App's private key, registered whole and line by line by `readCredentials`;
  * - the App's signed JWT and each installation token it mints (`src/app.ts`), each until it
  *   expires;
- * - every credential `workerEnv` puts in a worker's environment, the credentials in a forwarded
- *   proxy URL included (`rememberUrlCredentials`), and a proxy's user name with no password,
- *   registered with its host as `<user>@<host>`;
+ * - every credential `workerEnv` puts in a worker's environment: its seat's token or, for a
+ *   seat that names none, the host's own login token;
+ * - the credentials in a proxy URL (`rememberUrlCredentials`), read from the Igor's environment
+ *   each time `redact` runs and again when `workerEnv` forwards the URL, and a proxy's user name
+ *   with no password, registered with its host as `<user>@<host>`. A proxy variable's whole
+ *   value is registered too (`rememberUnparsedProxy`), for a value git and curl cannot parse;
  * - the value of every variable in the Igor's environment whose name contains `TOKEN`, `KEY`,
  *   `SECRET`, `PASSWORD` or `CREDENTIAL` (case-sensitively, anywhere in the name), unless the
- *   name ends in `_FILE` or `_PATH`. Nothing registers these: `redact` reads the environment
- *   each time it runs.
+ *   name ends in `_FILE` or `_PATH`. These are matched without being
+ *   registered.
  *
- * A value shorter than 8 characters is not matched: a short placeholder such as `igor` would
- * rewrite every item id that holds it. Code that obtains a new kind of secret must register it,
+ * A value shorter than 8 characters is not matched: were a short placeholder such as `igor`
+ * matched, every item id that holds it would be rewritten. Code that obtains a new kind of secret must register it,
  * with `rememberSecret` or a function below that calls it, or it is not redacted.
  *
  * Patterns are only a backstop, for a real token the Igor never held, and they match exact
@@ -51,6 +55,22 @@ const CREDENTIAL_NAME = /TOKEN|KEY|SECRET|PASSWORD|CREDENTIAL/
 // would protect nothing, and would remove the path from every record and post that quotes it.
 const PATH_NAME = /_(?:FILE|PATH)$/
 const MIN_VALUE_LENGTH = 8
+/**
+ * The variables that set a proxy for the Igor's own `git`, `gh` and `curl`. A proxy's URL can
+ * carry the proxy's user name and password, and git quotes the whole URL in an error.
+ * `NO_PROXY` sets no proxy: it lists the hosts reached without one, and is read in case a proxy
+ * URL was written into it.
+ */
+const PROXY_VARIABLES = [
+  'HTTP_PROXY',
+  'HTTPS_PROXY',
+  'ALL_PROXY',
+  'NO_PROXY',
+  'http_proxy',
+  'https_proxy',
+  'all_proxy',
+  'no_proxy',
+] as const
 
 /**
  * Every registered value, in each form it is matched in, mapped to the time in milliseconds
@@ -143,6 +163,29 @@ export function rememberUrlCredentials(url: string): void {
   rememberSecret(decoded(password))
 }
 
+/** A control character other than tab and newline: git prints `?` in its place in an error. */
+const CONTROL = /[\x00-\x08\x0b-\x1f\x7f]/g
+
+/**
+ * Registers a proxy variable's whole value, for the case where git or curl cannot parse it: a
+ * raw `/` in the password, literal quotes around the value, a carriage return an env file left
+ * on its end. They refuse such a value and quote all of it, and `rememberUrlCredentials` finds
+ * no user info in it. The value is also registered as git prints it, with `?` for each control
+ * character.
+ *
+ * No piece is cut from the value: what does not parse has no part that is known to be a
+ * password. A value with no `@` registers nothing. Nor does a bare name that ends at its `@`,
+ * with no `:` or `/` before it (`login@`): it would be redacted from the start of every address
+ * that begins with it.
+ */
+function rememberUnparsedProxy(value: string): void {
+  const at = value.indexOf('@')
+  if (at === -1) return
+  if (at === value.length - 1 && !/[:/]/.test(value)) return
+  rememberSecret(value)
+  rememberSecret(value.replace(CONTROL, '?'))
+}
+
 /** The host of `host:port`, without its port; an IPv6 address keeps its brackets. */
 function hostOf(hostPort: string): string {
   if (hostPort.startsWith('[')) {
@@ -176,6 +219,14 @@ function decoded(text: string): string {
  * Read on every call: a variable set after start-up is a credential from then on.
  */
 function knownValues(env: NodeJS.ProcessEnv, now: number = Date.now()): string[] {
+  // Registered here, on every call, and not only when a worker's environment is built: the
+  // Igor's own git runs before its first worker, and its error can quote the proxy's URL.
+  for (const name of PROXY_VARIABLES) {
+    const url = env[name]
+    if (url === undefined) continue
+    rememberUrlCredentials(url)
+    rememberUnparsedProxy(url)
+  }
   const values = new Set<string>()
   for (const [form, until] of registry) {
     if (until <= now) registry.delete(form)

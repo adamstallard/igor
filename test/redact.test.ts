@@ -153,6 +153,73 @@ describe('credential redaction strips a registered secret by value', () => {
     }
   })
 
+  it("a proxy URL in the Igor's environment, with no worker's environment built", () => {
+    // Each variable gets its own password. A registered value stays registered, so one shared
+    // password, registered for the first variable, would hide a variable the code never reads.
+    for (const name of ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'NO_PROXY', 'http_proxy', 'https_proxy', 'all_proxy', 'no_proxy']) {
+      const password = `pr0xy-pass-${name}`
+      const url = `http://proxyuser:${password}@proxy-start.corp:3128`
+      const error = `fatal: unable to access 'https://github.com/o/r.git/': CONNECT tunnel failed via ${url}`
+      expect(redact(error, { [name]: url })).toBe(
+        "fatal: unable to access 'https://github.com/o/r.git/': CONNECT tunnel failed via [redacted]",
+      )
+      // The password on its own too, which a tool can quote without the rest of the URL.
+      expect(redact(`proxy refused ${password}`, { [name]: url })).toBe('proxy refused [redacted]')
+    }
+  })
+
+  it('a proxy value git and curl refuse as malformed, which they quote whole', () => {
+    for (const value of [
+      'http://svc:Pa/ssw0rd-9x@proxy-bad.corp:3128',
+      'http://svc:Pa#ssw0rd-9y@proxy-bad.corp:3128',
+      '"http://svc:Quoted-pw-77@proxy-bad.corp:3128"',
+      ' http://svc:Spaced-pw-77@proxy-bad.corp:3128',
+      'http://svc:Pa/ssw0rd-9z@proxy-bad.corp:3128@',
+      'http://svc:Pa/ssw0rd-9w@',
+      'svc:Pa#ssw0rd-9v@',
+      'http//svc/Pa55word-9u@',
+    ]) {
+      expect(redact(`fatal: Invalid proxy URL '${value}': unsupported`, { HTTPS_PROXY: value })).toBe(
+        "fatal: Invalid proxy URL '[redacted]': unsupported",
+      )
+    }
+  })
+
+  it('a malformed proxy value with a control character, which git prints as `?`', () => {
+    // A trailing carriage return, as an env file with CRLF line endings leaves on a value.
+    const value = 'http://svc:Pa/ssw0rd-cr7@proxy-cr.corp:3128\r'
+    const printed = "fatal: Invalid proxy URL 'http://svc:Pa/ssw0rd-cr7@proxy-cr.corp:3128?': only SOCKS proxies support paths"
+    const redacted = "fatal: Invalid proxy URL '[redacted]': only SOCKS proxies support paths"
+    expect(redact(printed, { HTTPS_PROXY: value })).toBe(redacted)
+    // curl prints the carriage return as it is.
+    expect(redact(printed.replace('3128?', '3128\r'), { HTTPS_PROXY: value })).toBe(redacted)
+  })
+
+  it('not a piece cut from a proxy value that does not parse', () => {
+    // One slash after the scheme: curl takes it as a proxy, git refuses it.
+    const env = { HTTPS_PROXY: 'http:/JaneDoeContractor2024@proxy-typo.corp:3128' }
+    const text = 'see https://github.com/JaneDoeContractor2024/igor/pull/3 and https://JaneDoeContractor2024.github.io/x'
+    expect(redact(text, env)).toBe(text)
+    expect(redact(`Invalid proxy URL '${env.HTTPS_PROXY}'`, env)).toBe("Invalid proxy URL '[redacted]'")
+  })
+
+  it('not a proxy value that ends at its `@`, or holds none', () => {
+    const mail = 'ask JaneDoeContractor2024@users.noreply.github.com'
+    expect(redact(mail, { HTTPS_PROXY: 'JaneDoeContractor2024@' })).toBe(mail)
+    const plain = 'via http://proxy-plain.corp:3128'
+    expect(redact(plain, { HTTPS_PROXY: 'http://proxy-plain.corp:3128' })).toBe(plain)
+  })
+
+  it("not a proxy's user name on its own, where the variable gives it an empty password", () => {
+    const env = { HTTPS_PROXY: 'http://build-agent.proxy-env01:@proxy-env.corp:3128' }
+    const text = '@build-agent.proxy-env01: approved, see github:build-agent.proxy-env01/igor#3'
+    expect(redact(text, env)).toBe(text)
+    expect(redact('via build-agent.proxy-env01:@proxy-env.corp', env)).toBe('via [redacted]')
+    const bare = { HTTPS_PROXY: 'http://JaneRoeContractor2025@proxy-env.corp:3128' }
+    const id = 'github:JaneRoeContractor2025/igor#3'
+    expect(redact(id, bare)).toBe(id)
+  })
+
   it('a longer value whole, where it holds a shorter one', () => {
     rememberSecret('inner-secret')
     rememberSecret('outer-inner-secret-x')
