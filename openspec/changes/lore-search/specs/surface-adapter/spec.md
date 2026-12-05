@@ -58,9 +58,9 @@ configuration key: igor takes nothing from it but the check at startup.
 
 At startup, before discovery, `igor run` and `igor serve` SHALL read `igors/<role>.yaml` from the
 lore repository's default branch and refuse to start where it is absent, unreadable, or not byte
-for byte what `igor identity <role>` would print, naming the file and, where only a key's value differs, that key, or else the first line that differs.
-It refuses because the answer service (shared-skills #128) recognises the Igor's handbacks from
-that file and accepts only that form.
+for byte what `igor identity <role>` would print, naming the file and the key, where only one
+key's value differs, or else the first line that differs. Otherwise the answer service would not
+recognise the Igor's handbacks, as it reads only that form (shared-skills #128).
 
 #### Scenario: A missing identity file stops the Igor
 

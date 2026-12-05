@@ -731,20 +731,28 @@ Linear file SHALL have none, since a Linear mention names no GitHub login.
 ### Requirement: A handback question's number is its place in the list
 
 A handback question's number SHALL be its place among the list items of the handback's
-open-questions section, counting from 1. A question asked on a more private repository's
-questions branch, which the handback does not list, SHALL be numbered after them, in the order
-the worker reported such questions.
+open-questions section, counting from 1. A question the handback does not list, such as one asked
+on a more private repository's questions branch, SHALL have no number, so no `question <n>: `
+reply can address it, since an answer given on the handback's more visible thread would expose it.
 
-#### Scenario: A question asked elsewhere is numbered after the listed ones
+#### Scenario: A question asked elsewhere has no number
 
-- **WHEN** a handback lists two questions, and the worker also reported one question about a more
-  private repository
-- **THEN** the listed questions are numbers 1 and 2, and the one asked elsewhere is number 3
+- **WHEN** a handback on an issue of the public `o/web` lists two questions, and the Igor also
+  asked one on the private `o/api`'s questions branch
+- **THEN** the listed questions are numbers 1 and 2, and the one asked on `o/api` has no number
+
+#### Scenario: A numbered reply cannot reach an unlisted question
+
+- **WHEN** a handback on the public `o/web` lists two questions, its record also holds one asked
+  on the private `o/api`'s questions branch, and an `Inquisitor: ` reply on the handback gives
+  `question 3: `
+- **THEN** the Igor runs no `miss-check` for that reply, which a worker may weigh only as input,
+  not as an answer (*The Igor runs a miss check only where its handback named*)
 
 ### Requirement: The Igor records each handback's questions without their text
 
 When it posts a handback, the Igor SHALL record on the state branch, under the item, the comment's
-id and time and, per question, its number (*A handback question's number is its place in the
+id and time and, per question, its number where it has one (*A handback question's number is its place in the
 list*), hash, concerns line or that it had none, the repository whose questions branch its file
 went to, and that file's date and suffix, but no question text. The repository, concerns line and
 hash move to the host as *A more private question's repository stays on the host* sets.
