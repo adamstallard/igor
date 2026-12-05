@@ -72,8 +72,8 @@ expires; and each credential put in a worker's environment.
 
 #### Scenario: A credential handed to a worker is redacted
 
-- **WHEN** a seat names no token, so the worker's environment is given the Claude credential
-  stored on the machine the Igor runs on, and text quotes that credential
+- **WHEN** a seat names no token, so the worker's environment is given the Igor's own
+  `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY`, and text quotes that credential
 - **THEN** credential redaction replaces it with `[redacted]`
 
 ### Requirement: A credential-named environment variable is matched by its value, unless its name marks a path
@@ -353,14 +353,6 @@ exactly the text posted.
 - **WHEN** the Igor signs a comment that quotes a GitHub token, and posts it
 - **THEN** the text signed holds `[redacted]` where the token was, and the comment sent is that
   text, which its signature verifies
-
-#### Scenario: A value registered after signing is still redacted when the comment is posted
-
-- **WHEN** the Igor signs a comment quoting a value that is not yet registered, and the value is
-  registered before the comment is posted
-- **THEN** the Igor still posts the comment, which holds `[redacted]` where the value was because
-  every text the Igor posts to a tracker or code host is redacted; the post leaks nothing, and
-  only its signature fails to verify
 
 ### Requirement: A deferral is looked up by its item's redacted id
 
