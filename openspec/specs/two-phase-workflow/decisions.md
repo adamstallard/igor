@@ -15,9 +15,10 @@
   A non-closing mention of an issue in an open pull request's body creates the
   `CROSS_REFERENCED_EVENT` that `inFlightFrom` reads (the adapter function that decides whether
   an issue has work in flight), so a phase-one pull request that refers to
-  its issue without closing it still keeps the issue in flight. That such a reference closes
-  nothing on merge is unmeasured (task 1.3), and this entry does not cover it.
-  Evidence: on 2026-09-28, issue #139 carried a `CROSS_REFERENCED_EVENT` from pull request #140, which only mentions it, [adamstallard/igor#139](https://github.com/adamstallard/igor/issues/139)
+  its issue without a closing keyword leaves the issue counted as in flight, and triage starts no
+  second run on it. Whether GitHub leaves the issue open when such a pull request merges is
+  unmeasured, and this entry gives no evidence for it or for the specification marker.
+  Evidence: on 2026-09-28, issue #139 carried a `CROSS_REFERENCED_EVENT` from open pull request #140, which mentions it and holds no closing keyword for it, [adamstallard/igor#139](https://github.com/adamstallard/igor/issues/139)
 - **Rationale: Phase two archives the change it implemented.**
   An Igor does the author's part of the two-phase workflow that the people who build Igor
   follow, which the spec-check skill defines. That workflow archives a change in the pull
