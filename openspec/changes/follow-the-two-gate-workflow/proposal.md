@@ -46,8 +46,7 @@ facts still to measure and the decisions still to make.
   amends the spec, commits onto the branch, replies to the review and asks its author to review again. The
   revision is confined as phase one is.
 - **Phase two implements on the same branch.** After approval: a fresh claim on the item, the
-  implementation of the change's tasks, `signed-publishing`'s (#153) bug-hunter step where the
-  role's `skills` list names it, then a new title and
+  implementation of the approved OpenSpec change's tasks, then a new title and
   body that describe the code as well as the spec and now carry the closing keyword. Then the
   pull request goes back for the second review.
 - **Every hand-back follows a consistency read.** Before each hand-back of the change to a
@@ -68,8 +67,8 @@ a question in `design.md` (questions 6 and 7):
 
 Explicitly out of scope:
 
-- **How bug-hunter runs.** #153 defines its step. Phase two only invokes it, where the role's
-  `skills` list names it.
+- **Bug-hunter.** Whether, when and how bug-hunter runs on phase two's work is for #153 to
+  say: #153 owns the steps that a role's `skills` list adds to a run.
 - **Merging.** A person merges after the phase-two review, as today.
 - **Any workflow other than two-phase.** The setting names a workflow so that another could be
   added, not because one is planned.

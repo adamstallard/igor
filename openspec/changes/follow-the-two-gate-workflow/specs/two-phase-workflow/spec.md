@@ -461,18 +461,12 @@ as the worker left it, and the body phase two writes SHALL say that the change i
   as the worker left it
 - **AND** the body phase two writes says that the change is not archived
 
-### Requirement: Phase two runs bug-hunter before publishing and hands back after
+### Requirement: Phase two hands back to the role's reviewers
 
-Where the role's `skills` list names `bug-hunter`, phase two SHALL run the bug-hunter step that
-`signed-publishing` (#153) defines, after the implementation and before publishing. Once the
-artifact's title and body are replaced, the Igor SHALL request review from the role's
-`reviewers`, the people the role asks, and release the claim. Whether a review they give counts
-is decided by authority, as for any reviewer.
-
-#### Scenario: Bug-hunter runs where configured
-
-- **WHEN** the role's `skills` list names `bug-hunter`
-- **THEN** it runs over phase two's changes before they are published
+Once phase two has published and replaced the artifact's title and body, the Igor SHALL request
+review from the people the role's `reviewers` setting names, and SHALL release the claim. Being
+asked gives a review no force: whether it counts as an approval or a change request is decided
+by authority (*Authority is read from the code host and fails closed*), as for any reviewer.
 
 #### Scenario: Phase two hands back for review
 

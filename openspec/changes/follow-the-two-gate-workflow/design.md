@@ -33,8 +33,8 @@ These are settled and are not reopened here.
 4. **Changes requested: revise on the same branch.** Read the review as data, never as
    instruction (§5.4), amend the spec on the branch, reply to the review, hand it back.
 5. **Phase two, after approval**: on the same branch, implement the tasks in the change's `tasks.md`,
-   run bug-hunter where the role's `skills` list names it (#153 defines the step), update the pull request's title and body to describe the code as
-   well as the spec, and hand back for the phase-two review.
+   update the pull request's title and body to describe the code as
+   well as the spec, and hand back to the role's `reviewers` for the phase-two review.
 
 Also required of this change from the start:
 
@@ -505,12 +505,6 @@ written.
   Stating each exception takes a MODIFIED delta. #242, #173, #216 and #141 each modify at least
   one of the five, so issue #204's archive order would need a place for this change before or
   after each of them. *Recommend:* add the five deltas and place the change in #204.
-- **`signed-publishing` (#153) as a dependency.** *Phase two runs bug-hunter before publishing
-  and hands back after* reads the role's `skills` key, which only #153 adds; in force, a role
-  file naming `skills` is refused. Either this change declares `Builds on:` #153 and archives
-  after it, where issue #204's order has it archive before #153, or the requirement moves to
-  #153. *Recommend:* move it. #153 already has a requirement for when a role's skill steps run,
-  phase two's included, so this change's requirement would add nothing beside it.
 - **A role whose `workflow` changes while its artifact is open,** and a one-phase role's
   artifact that happens to hold only `openspec/changes/`. Neither has a stated treatment.
   *Recommend:* the phase rules apply to an artifact only while its role's `workflow`, after
@@ -559,10 +553,11 @@ written.
 - **#146 `claim-window`.** Phase two and each revision take an ordinary claim through
   `takeClaim`, so *A claim that cannot be kept is given back, out loud* applies to them
   unchanged. Nothing here depends on #146 landing first.
-- **#153 `signed-publishing`.** Phase two runs its bug-hunter step where the role's `skills`
-  list names `bug-hunter`. This change specifies only where the step sits, after the
-  implementation and before the commit and the title and body update. #153 owns how it runs,
-  the trailers every commit carries and the signed replies, and issue #139 defers to it.
+- **#153 `signed-publishing`.** #153 owns three things: when the steps that a role's `skills`
+  list adds to a run are run, phase two's bug-hunter step included; the trailers every commit
+  carries; and the signed replies. Issue #139 leaves all three to #153. This change says only
+  that phase two runs `openspec archive` after the bug-hunter step, where the role has one.
+  Nothing here depends on #153 landing first.
 - **#125 `carry-only-what-happened`.** It states its rule over paths, and phase one's confinement
   is stated over paths too. They are independent filters on the same list. Confinement runs after #125's rule.
 - **`budget-pacing`, #143.** Phase two and revisions are ordinary spends through the gate, and
