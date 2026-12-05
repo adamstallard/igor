@@ -1,3 +1,4 @@
+Builds on: worker-user (adamstallard/igor#175)
 Builds on: directed-interaction (adamstallard/igor#140)
 Builds on: defer-a-closed-pull-request (adamstallard/igor#141)
 
@@ -65,7 +66,12 @@ measured yet, each with a fallback.
   current approval or change request is resumed rather than skipped, as an artifact of its own
   that stopped merging already is. So is one past phase one that carries a change request.
 
-This change is stacked on #140's change `directed-interaction`, as the first line says. It uses
+This change is stacked on three open changes, as its first lines say. Before the archive, phase two's worker
+lists in one file the issues to open for unfinished tasks, and the loop reads that file.
+#175's `worker-user` has the Igor refuse any file from a worker that is a link, so that a
+worker cannot make it read a file outside the tree. This change applies that rule to the
+file unchanged. From
+#140's `directed-interaction` it uses
 the `issue` action and the read of write access that #140 adds, and it limits what #140's
 mention may get done on a phase-one pull request. It is stacked on #141's change
 `defer-a-closed-pull-request` too. #141's rule defers the item of a pull request closed

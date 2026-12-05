@@ -48,9 +48,9 @@ body.
 
 A decision record is `openspec/specs/<capability>/decisions.md`, measured from the repository's
 root, with any one directory name for `<capability>`. It SHALL count as a path under
-`openspec/changes/` wherever the two-phase workflow's requirements draw that boundary: in what
-phase one and its revisions publish, in what they drop and name, in reading an artifact's phase
-from its diff, and in judging whether phase two implemented anything. No other path under
+`openspec/changes/` wherever this capability draws that boundary: in what phase one and its
+revisions publish and drop, in whether a path on a phase-one artifact is outside the
+specification, and in judging whether phase two implemented anything. No other path under
 `openspec/specs/` SHALL count so.
 
 #### Scenario: A decision record is published at phase one
@@ -59,11 +59,11 @@ from its diff, and in judging whether phase two implemented anything. No other p
   `openspec/specs/billing/decisions.md`
 - **THEN** the artifact carries both, and the decision record is not named as dropped
 
-#### Scenario: An edit to a decision record leaves the artifact at phase one
+#### Scenario: An edit to a decision record is not another path
 
 - **WHEN** a person pushes an edit to `openspec/specs/billing/decisions.md` onto a phase-one
-  artifact's branch
-- **THEN** the artifact is still at phase one
+  artifact's branch, and a person with authority then approves the artifact
+- **THEN** phase two starts, as it does on an artifact that changes nothing else
 
 #### Scenario: A phase one that leaves only a decision record publishes it
 
@@ -737,19 +737,27 @@ SHALL file no second one.
 - **THEN** the loop puts the link of the issue already filed on the entry's task, and files no
   other
 
-### Requirement: The follow-up file is read only as a regular file
+### Requirement: The follow-up file is a file read from the worker
 
-The loop SHALL read `follow-up-issues.md` only where the change's directory, wherever the
-archive step left it, holds that name as a regular file with no second hard link. It SHALL treat anything else of
-that name, a symbolic link or a hard-linked file included, as holding no entry.
+The loop takes `follow-up-issues.md` from the worker's tree, so `task-execution`'s *Every file
+read from the worker is a regular file with one link* SHALL apply to it. Where that
+requirement stops the run, the loop SHALL discard the archive step's changes, add no commit and
+request no review. The Igor SHALL post a handoff on the item that names the file, and release
+its claim. Commits already pushed stay on the pull request.
 
-#### Scenario: A symbolic link is not read as the follow-up file
+#### Scenario: A symbolic link as the follow-up file stops the run
 
 - **WHEN** the archive step leaves `follow-up-issues.md` as a symbolic link to a file outside the
   tree
-- **THEN** the loop reads nothing through the link and files no issue
-- **AND** where a task carries `(issue: <title>)`, the archive is discarded, as for any pointer
-  with no entry
+- **THEN** the loop opens nothing through the link, and the Igor hands off on the item, naming
+  `follow-up-issues.md`
+- **AND** no archive is committed, no review is requested, and the item is deferred as after
+  any handoff
+
+#### Scenario: A follow-up file with a second hard link stops the run the same way
+
+- **WHEN** the archive step leaves `follow-up-issues.md` with a hard-link count of 2
+- **THEN** the loop does not open it, and the Igor hands off on the item, naming the file
 
 ### Requirement: Text a run wrote is shown in a body as text
 
@@ -1151,24 +1159,25 @@ it is the hand-over that *A hand-over is the go for a spec merged unapproved* co
   replied
 - **THEN** the item is not worked, and the Igor posts nothing more
 
-### Requirement: An artifact's phase is read from its diff
+### Requirement: An artifact is at phase one until phase two has published on it
 
-An Igor's own two-phase artifact SHALL be at phase one while its diff against its base, taken from
-the merge base, holds no path outside `openspec/changes/**` and the decision records that *A
-decision record counts as a path under the specification path* names, and past phase one
-otherwise; a phase-two artifact is one past phase one. The phase SHALL NOT be read from the
-title or from the Igor's own records.
+Phase two has published on an artifact once a commit on its branch carries the answer that
+*The worker's answer is recorded on its commit, and the fix round answers again* has the loop
+write there. An Igor's own two-phase artifact SHALL be at phase one
+until then, whatever paths it changes, and past phase one from then; a phase-two artifact is
+one past phase one. The phase SHALL NOT be read from the title, from the artifact's changed
+paths, or from the Igor's own records.
 
 #### Scenario: A tidied title does not change the phase
 
 - **WHEN** a person removes the specification marker from a phase-one artifact's title
 - **THEN** the artifact is still at phase one
 
-#### Scenario: The diff sets the phase where the Igor's own record disagrees
+#### Scenario: The branch sets the phase where the Igor's own record disagrees
 
 - **WHEN** the Igor's record of an artifact, on the branch where it keeps its own state, says
-  the artifact is past phase one, and the artifact's diff holds only paths under
-  `openspec/changes/`
+  the artifact is past phase one, and no commit on the artifact's branch carries a recorded
+  answer
 - **THEN** the artifact is at phase one
 
 #### Scenario: An item whose only spec was closed counts as never run
@@ -1176,19 +1185,46 @@ title or from the Igor's own records.
 - **WHEN** the only two-phase artifact the Igor opened for an item was closed without merging
 - **THEN** the item's next run counts as its first, and so is phase one
 
-#### Scenario: A person's code push moves the artifact past phase one
+#### Scenario: A person's code push leaves the artifact at phase one
 
 - **WHEN** a person pushes a change under `src/` onto a phase-one artifact's branch
-- **THEN** the artifact is past phase one
+- **THEN** the artifact is still at phase one, and holds another path
+
+### Requirement: A specification that holds other paths is still a specification
+
+A phase-one artifact holds other paths where the changes on its branch since the branch left
+its base include a path outside the specification path. Every requirement for a phase-one artifact
+SHALL apply to it: a change request gets a revision confined to the specification, a mention
+gets work that changes only the specification, and its merge is the merge of a phase-one
+artifact, approved or not. Only an approval of it while it is open is treated differently, by
+the next requirement.
+
+#### Scenario: A change request on a specification with a README fix writes no code
+
+- **WHEN** a person has pushed a change to `README.md` onto the Igor's phase-one artifact, and
+  a person with authority requests changes
+- **THEN** the revision publishes only paths under the specification path
+
+#### Scenario: A merged specification with a README fix is a merged specification
+
+- **WHEN** a phase-one artifact that holds a change to `README.md` is merged carrying no
+  actionable approval
+- **THEN** the Igor asks on the item whether to build, as for any specification merged
+  unapproved
+
+#### Scenario: Merged with its approval, it is built
+
+- **WHEN** a phase-one artifact that holds a change to `README.md` is merged while it carries
+  an actionable approval the loop has not answered
+- **THEN** the item's next run is phase two, since a person merged the other path with it
 
 ### Requirement: An approval of a specification that holds other paths is answered, not built
 
-Phase two has published on an artifact once a commit on its branch carries the line the loop
-writes for phase two's worker's answer. Where an Igor's own open artifact is past phase one,
-phase two has not published on it, the loop has posted no such reply on it, and it carries an
-actionable approval, the loop SHALL start no phase two on that approval. It SHALL post one reply that answers
-the approval by name and lists every changed path outside the specification path, taking no
-claim.
+Where an Igor's own open phase-one artifact holds other paths and carries an actionable
+approval, the loop SHALL start no phase two on that approval, unless it has already made the
+reply this requirement describes. It SHALL post one reply that lists every changed path
+outside the specification path and names the review it answers, which marks that approval
+answered. It SHALL take no claim for it.
 
 #### Scenario: An approval after a person's README fix gets a reply, not silence
 
@@ -1206,9 +1242,9 @@ claim.
 
 Where the loop has posted that reply on an artifact, an actionable approval submitted after
 the reply SHALL start phase two on the artifact as it stands, with the other paths still on
-it. Where the other paths are removed instead, the artifact is at phase one again, and the
+it. Where the other paths are removed instead, the artifact holds none any more, and the
 commit that removed them supersedes every earlier approval, so there too a new approval is
-what starts phase two. The reply SHALL say both.
+what starts phase two. The reply SHALL say that either way forward ends with a new approval.
 
 #### Scenario: A second approval starts the build with the path still there
 

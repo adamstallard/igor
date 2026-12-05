@@ -109,11 +109,10 @@ starts.
 - **THEN** it is skipped: no review is actionable for that phase but a change request, because
   nothing is left for the Igor to do after phase two but merge, which a person does
 
-#### Scenario: An approval where phase two has not published is not skipped
+#### Scenario: An approval of a specification that holds other paths is not skipped
 
-- **WHEN** an item's in-flight artifact is this Igor's own and changes a path outside the
-  specification path, no phase two has published on it as `two-phase-workflow` defines that,
-  and it carries an actionable approval
+- **WHEN** an item's in-flight artifact is this Igor's own phase-one artifact, holds other
+  paths as `two-phase-workflow` defines that, and carries an actionable approval
 - **THEN** it is not skipped: the loop answers the approval or starts phase two, as
   `two-phase-workflow`'s *An approval of a specification that holds other paths is answered,
   not built* and the requirement after it say

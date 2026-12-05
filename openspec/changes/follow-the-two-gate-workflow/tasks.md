@@ -39,7 +39,9 @@ Code is cited by file and name; line numbers drift.
       3.1, on a real query. Record both figures in `design.md`, in this task's entry under
       *Open Questions*
 - [ ] 3.5 A code-host read, only for an own open artifact on a two-phase role with a decisive
-      review, of three things: the paths the pull request changes, which gives the phase; the
+      review, of three things: the paths the pull request changes, which tell whether a
+      specification holds other paths (the phase itself is read from 13.32's trailer on the
+      branch's commits); the
       commits since each review, which tell whether each review is still current (only a
       two-parent merge of the base with no resolved conflict leaves it current); and the Igor's own replies on the artifact, each
       naming the review ids it answers in a fixed, machine-readable line that the loop writes,
@@ -223,8 +225,7 @@ Code is cited by file and name; line numbers drift.
       ended with the change under `openspec/changes/archive/`. `openspec validate`, run on the
       tree with the `openspec` the Igor itself has installed, passes. And every `(issue:
       <title>)` the step wrote has a `## <title>` heading of the same title in the follow-up
-      file (9.10), and no two tasks carry the same title; a file that is absent, or is not a
-      regular file, has no heading. The loop
+      file (9.10), and no two tasks carry the same title; an absent file has no heading, so it fails this only where the step wrote a pointer. The loop
       checks all three before it files any issue, and puts the commit after the read's commit.
       Where one does not hold, the loop resets the tree to the branch's head as it was when the
       step began, and the pull request's body (9.5) gives the reason, and names each task whose
@@ -365,7 +366,9 @@ Code is cited by file and name; line numbers drift.
       starts no read, adds no commit, and may request review; otherwise review is requested
       only after each read is recorded. Task 13.28 runs the reads due after the archive
 - [ ] 13.4 A non-closing reference on the `surface-adapter` side (6.4) for each tracker adapter
-- [ ] 13.5 Tests for every scenario of *An artifact's phase is read from its diff*, *An item's
+- [ ] 13.5 Tests for every scenario of *An artifact is at phase one until phase two has published on
+      it* and *A specification that holds other paths is still a specification* (13.32's
+      trailer gives the phase, and 3.5's changed paths tell whether other paths are held), *An item's
       first run is one with no artifact of the Igor's open or merged*, *A resumed
       run commits onto the artifact's head* and *Each review request follows a consistency read*,
       and of the requirements this change adds to `work-claiming`, `task-execution` and
@@ -475,10 +478,12 @@ Code is cited by file and name; line numbers drift.
       the worker's reason for leaving a change open (9.3), the read's findings (13.14), the
       titles of unfiled follow-up entries (9.10), and the text of each task the body names
       where an archive is discarded (9.3)
-- [ ] 13.22 *The follow-up file is read only as a regular file*: the loop reads
-      `follow-up-issues.md` with a check that it is a regular file inside the change's
-      directory with no second hard link, and otherwise treats it as empty. Task 9.10 decides
-      what is filed
+- [ ] 13.22 *The follow-up file is a file read from the worker*: the loop reads
+      `follow-up-issues.md` through the check that #175's code makes on every file read from
+      the worker, before it tests 9.3's three conditions. Where the check stops the run,
+      the loop resets the tree to the pushed head, commits no archive, requests no review,
+      and posts a handoff on the item naming the file. Build this after #175's code is on
+      `main`. Tests for both scenarios
 - [ ] 13.23 Tests for each scenario of the requirements that 13.17, 13.18 and 13.20 to 13.22
       name, and of *Review is requested only from those whose review counts*. Tasks 13.12 and
       13.5 test the requirements that 13.16 and 13.19 name
@@ -533,8 +538,7 @@ Code is cited by file and name; line numbers drift.
       nothing*
 - [ ] 13.29 *A mention on a phase-one artifact gets work that changes only the
       specification*: where #140's code starts a run from a mention on the Igor's own
-      two-phase pull request at phase one (the phase that task 3.5 reads from the pull
-      request's changed paths), `runItem` publishes it through the phase-one path filter of
+      two-phase pull request at phase one (no commit on its branch carries 13.32's trailer), `runItem` publishes it through the phase-one path filter of
       6.2, runs the read of 13.10, then posts the reply to the mention, which names each
       dropped path. It requests no review and never starts phase two. *A mention whose run
       waits for its read counts as being acted on*: the run writes an execution-log record
@@ -562,9 +566,9 @@ Code is cited by file and name; line numbers drift.
       Tests for each scenario of the worker's-answer, branch-name and missing-`openspec`
       requirements; 13.27 tests the `Spec-check:` trailer requirement
 - [ ] 13.33 *An approval of a specification that holds other paths is answered, not built*
-      and *After that reply, the next approval starts phase two*: where 3.5 reads an own
-      open artifact as past phase one, no commit on the branch carries 13.32's
-      `Requirements-met` trailer, and `actionableReview` finds an approval, the loop looks
+      and *After that reply, the next approval starts phase two*: where no commit on an own
+      open artifact's branch carries 13.32's `Requirements-met` trailer, 3.5 finds a changed
+      path outside the specification path, and `actionableReview` finds an approval, the loop looks
       among its own replies on the artifact for the fixed line of task 14.6. Where there is
       none, the loop posts the reply of 14.6 itself, with no claim, no claim message and no
       worker run; the reply carries 3.5's line naming the approval it answers, and the
@@ -578,9 +582,9 @@ Code is cited by file and name; line numbers drift.
       text a worker wrote before posting it, as 3.5 and 10.3 strip theirs. *A reply that answers a review is posted whatever the role allows*:
       the three replies it names skip the `allow` check for `comment`. *A two-phase reply
       or review request the loop makes itself needs no claim* (`work-claiming`): this
-      reply and 13.25's request post no claim. Tests for each scenario of these four
-      requirements, and for the `work-triage` scenario *An approval where phase two has not
-      published is not skipped*
+      reply and 13.25's request post no claim. Tests for each scenario of the four
+      requirements this task names in italics, and for the `work-triage` scenario *An approval of a specification that
+      holds other paths is not skipped*
 - [ ] 13.30 Before archiving this change, edit its two `role-config` copies (the key list and
       the merge rules) so that they also hold what #143 added to those requirements on
       `main`: the key `reserve`, and the scenario *An action outside the vocabulary is
