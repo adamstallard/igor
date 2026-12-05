@@ -1,6 +1,7 @@
 ## Open Questions
 
-Tasks 4.2 to 4.4 measure the first three. The last two are argued, not measured, and task 4.6
+Of the four questions below, task 4.2 measures the contents API's reads and task 4.3 the lapse
+bound's margin. The midnight-gap and key-order questions are argued, not measured, and task 4.5
 files them as an issue.
 
 - **Whether GitHub's contents API returns every write another client had landed.** The probe
@@ -20,10 +21,9 @@ files them as an issue.
   margin holds only while two probe settle intervals plus the claim settle interval stay well
   under 55 minutes. Task 4.3 measures the parts and states the largest claim settle interval the
   bound allows, once task 4.1 has set the probe row's append deadline, from which the probe
-  settle interval follows.
-- **Whether hosts' clocks stay within 5 minutes of each other.** The lapse bound's margin and the
-  settle interval's midnight term assume it, from NTP, and nothing has measured it on the hosts
-  that run Igor. Task 4.4 measures it.
+  settle interval follows. Igor refuses a role whose claim settle interval exceeds that largest
+  value, and names the value in the refusal (*A role whose claim settle interval would break the
+  lapse margin is refused*).
 - **By what path the midnight gap can give a second probe.** The gap exists: a write the store
   accepts after its Igor gave up on it can land, at midnight, ahead of a row already read as
   deciding. That Igor voids the row, and a void ends the row it names once both have landed.

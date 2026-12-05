@@ -188,12 +188,6 @@ counts from, such as its append or a later row that renews it, by at least 5 min
   ahead of the first Igor's host
 - **THEN** that other Igor does not read the row as lapsed
 
-#### Scenario: Clocks further apart than the skew are not covered
-
-- **WHEN** two Igors' hosts' clocks differ by more than 5 minutes
-- **THEN** no requirement on taking a due probe promises its rule for them, including that neither
-  reads the other's live row as lapsed
-
 #### Scenario: Every Igor applies the same lapse rule
 
 - **WHEN** two Igors in a scope run roles whose configurations differ
@@ -228,3 +222,115 @@ another process's row for the same item.
   each appends a probe row
 - **THEN** only the process whose row comes first in storage order takes an item
 - **AND** the other takes no item and appends a void row naming its own row
+
+### Requirement: An Igor whose clock is more than 5 minutes off bids for no probe
+
+An Igor SHALL compare its clock with the `Date` header of the responses from the state branch's
+host. While the two differ by more than 5 minutes it SHALL bid for no probe, though it takes
+other items as usual, and SHALL log at each skipped probe that its clock is off and by how much,
+because every rule here for taking a due probe assumes hosts' clocks agree within 5 minutes.
+
+#### Scenario: An Igor whose clock is 7 minutes off bids for no probe
+
+- **WHEN** an Igor's clock is 7 minutes behind the `Date` header of the state branch host's
+  responses, and a probe is due in its scope
+- **THEN** it appends no probe row and takes no probe item
+- **AND** it logs that its clock is 7 minutes off
+
+#### Scenario: An Igor whose clock is 1 minute off bids as usual
+
+- **WHEN** an Igor's clock is 1 minute ahead of that header, and a probe is due in its scope
+- **THEN** it bids for the probe as these requirements say
+
+### Requirement: A role whose claim settle interval would break the lapse margin is refused
+
+Igor SHALL refuse to load a role whose claim settle interval exceeds a largest value fixed in its
+code, and SHALL name that value in the refusal. The value keeps a probe row's lapse bound at least
+5 minutes beyond the longest a live probe row can last, from its append to the run row that ends
+it, because a larger interval would let a live row lapse while its Igor still works it.
+
+#### Scenario: A claim settle interval over the largest is refused
+
+- **WHEN** a role sets a claim settle interval larger than the largest the lapse margin allows
+- **THEN** Igor refuses to load the role, and the refusal names the largest value allowed
+
+#### Scenario: A claim settle interval within the largest loads
+
+- **WHEN** a role sets a claim settle interval no larger than the largest the lapse margin allows
+- **THEN** Igor loads the role
+
+## MODIFIED Requirements
+
+### Requirement: A condition is rebuilt from the execution log alone
+
+A condition SHALL be rebuilt from the execution log on the state branch, with no condition state
+stored apart from that log. It is rebuilt from the run rows carrying its cure key and the condition
+rows the loop appends for what no run shows, such as a bid for a probe, the one item tried after a
+cooldown. Every Igor appends to the one log, so the same cure met by several Igors is one condition.
+Rows that are not runs carry a kind, so every reader counting runs, such as spend attribution, skips
+them.
+
+#### Scenario: One cure met by several Igors is one condition
+
+- **WHEN** five Igors each hand back on the same cure key, having observed it against the same
+  thing
+- **THEN** it is one condition, counted once toward its recurrence and cleared once
+
+#### Scenario: A probe is taken once
+
+- **WHEN** a condition's cooldown has passed and one Igor's probe row decides, under *Exactly one
+  Igor takes a due probe, decided by the log after it writes*
+- **THEN** no other Igor takes a probe item for that condition until the probe's outcome, the run
+  row or void row that ended that probe row, is in the log, save in the midnight gap the same
+  requirement allows
+
+#### Scenario: The count survives the process
+
+- **WHEN** a loop restarts while a condition is open
+- **THEN** the condition and its count are read back rather than starting again from zero
+
+### Requirement: A condition clears by not recurring, and a probe is what observes that
+
+A condition SHALL clear when it stops recurring, with no outside signal of the cure. After a
+cooldown the scope SHALL take exactly one item, the next it would take, not the item in work when
+the condition opened, save in the midnight gap that *Exactly one Igor takes a due probe, decided
+by the log after it writes* allows. The condition SHALL clear if that item does not meet it; otherwise
+the scope SHALL stop again for a longer cooldown.
+
+A condition carrying a discriminator SHALL also clear the moment its scope yields a different
+discriminator, as when a seat's credential hashes to a new value.
+
+#### Scenario: A cured condition clears itself
+
+- **WHEN** the cooldown passes and the probe item completes without meeting the condition
+- **THEN** the condition is closed and the scope resumes
+
+#### Scenario: A condition still present backs off further
+
+- **WHEN** the probe meets the same condition again
+- **THEN** the scope stops again and the next cooldown is longer
+
+#### Scenario: One item, not a resumption
+
+- **WHEN** a scope is probing
+- **THEN** it takes one item and stops again until that item's outcome is known
+
+#### Scenario: A changed discriminator clears without a probe
+
+- **WHEN** a seat resolves a credential other than the one an open condition on that seat was
+  observed against
+- **THEN** the condition closes at once, without waiting for the cooldown and without spending
+  an item
+
+#### Scenario: The same credential still clears by probe
+
+- **WHEN** the cooldown passes and the probe runs on the unchanged credential without meeting
+  the condition
+- **THEN** the condition closes, exactly as it would for a condition carrying no discriminator
+
+#### Scenario: The probe is not the item that tripped it
+
+- **WHEN** the item being worked when a condition opened is suppressed, closed, or claimed by
+  somebody else
+- **THEN** the probe is whichever item the scope would take next, and the condition can still
+  clear

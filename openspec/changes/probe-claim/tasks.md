@@ -42,6 +42,12 @@
       row naming the row it tried to write
 - [ ] 2.6 Apply 2.1 to 2.5 at every caller: both loops in `src/serve.ts`, and the claim, catch-up
       and cycle paths in `src/cli.ts`
+- [ ] 2.7 Compare the Igor's clock with the `Date` header of the state branch host's responses;
+      while they differ by more than 5 minutes, bid for no probe, and log at each skipped probe
+      that the clock is off and by how much
+- [ ] 2.8 Refuse to load a role whose claim settle interval exceeds the largest value task 4.3
+      records, fixed as a constant in the code, naming that value in the refusal. Do task 4.3
+      before this one
 
 ## 3. Tests
 
@@ -64,15 +70,13 @@
       claim, the tree's provisioning, the run up to its ceiling, publication and the run row's
       append. Record in `openspec/specs/stuck-conditions/decisions.md` the largest claim settle
       interval that keeps the margin, with the measurements as its Evidence, and
-      report to Adam where a shipped default does not
-- [ ] 4.4 Measure how far apart the clocks of the hosts that run Igor drift under NTP, which the
-      5 minutes of skew assume; report to Adam where it can exceed 5 minutes
-- [ ] 4.5 Before archiving, check that each of these needs is in the issue body of the change it
+      report to Adam where a shipped default claim settle interval exceeds that value. Task 2.8 refuses a role over that value
+- [ ] 4.4 Before archiving, check that each of these needs is in the issue body of the change it
       names. File an issue for any need not met by then, and tick this task with a pointer to
       that issue, or to the issue bodies where every need is met:
       - #175 and #171: their copies of *A condition clears by not recurring, and a probe is what
-        observes that* and of the scenario *A probe is taken once* name the midnight gap, and
-        call the probe row a bid that may lose
+        observes that* and *A condition is rebuilt from the execution log alone*, with its
+        scenario *A probe is taken once*, restate this change's MODIFIED text
       - #217 (`redact-state-branch`): an Igor matches its own probe row, and a void row to the
         probe row it names, by the identifier and item as the log holds them after redaction,
         the same way it looks up deferrals and watermarks by their redacted ids
@@ -85,9 +89,9 @@
         interval; and its design decision 25, which leaves a probe keepalive and a 30-minute
         maximum poll interval to this change, drops them. This change needs neither: the
         worker's run ceiling ends a live run before `SWEEP_AFTER_MS` lapses its probe row
-- [ ] 4.6 Before archiving, file an issue for the two questions `design.md` argues rather than
+- [ ] 4.5 Before archiving, file an issue for the two questions `design.md` argues rather than
       measures: how the midnight gap gives a second probe, and whether bidding in key order always
       lets some Igor win every key it bids for, which a model with several conditions could check;
       tick this task with a pointer to it
-- [ ] 4.7 At archive, move `model/` to `openspec/specs/stuck-conditions/model/`, where spec-check
+- [ ] 4.6 At archive, move this change's `model/` directory to `openspec/specs/stuck-conditions/model/`, where spec-check
       keeps a capability's models, and point `.github/workflows/tla-probe-claim.yml` at it
