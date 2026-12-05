@@ -1,15 +1,5 @@
 ## Open Questions
 
-### For the owner
-
-- **Who is the provenance author of a lesson drawn from miss files?** A run's lore entry that
-  records no person's answer has its pull request assigned to the assignee of the item whose run reported it, as decided.
-  `lore-store` makes provenance the sole source of authorship and of an entry's support, the count
-  of authors backing it, so naming that assignee as author would credit them with a lesson they never stated and count
-  it as their support. Until the owner answers, the author is the Igor's own `bot_login` (*A
-  lesson from misses names the Igor as its provenance author*). The alternatives: the item's
-  assignee; or the reviewer who merges the entry's pull request, written as its author when it merges.
-
 ### Facts a task measures
 
 Each entry's task measures the fact before anything resting on it is built.

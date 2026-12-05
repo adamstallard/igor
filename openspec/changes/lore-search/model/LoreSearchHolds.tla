@@ -56,10 +56,7 @@
 (* Each flagged-hold rule above is a TRUE/FALSE constant, TRUE in the      *)
 (* change as specified; the CONSTANTS list names each one's rule. Each     *)
 (* configuration under negative/ turns one rule off, and TLC run on it     *)
-(* finds the violation of the invariant or property it lists. EntryFirst,  *)
-(* which work-triage's *A run adds its entry before it writes a file*      *)
-(* requires, has no negative configuration: the model shows no violation   *)
-(* without it, so no invariant here proves that requirement.               *)
+(* finds the violation of the invariant or property it lists.             *)
 (*                                                                         *)
 (* Two further constants are assumptions, not rules. CopyBeforeFiles says  *)
 (* a copied directory holds no question file; DeletedSurvivesCrash says a  *)
@@ -588,5 +585,20 @@ MismatchNoticed ==
     \A d \in Dirs :
         (Mismatch(d) /\ \E p \in Procs : up[p] /\ DirOf(p) = d)
             ~> (d \in notice \/ ~Mismatch(d))
+
+\* Requirement: "A run adds its entry before it writes a file" (work-triage).
+\* Whenever a keeper, a serving process or an `igor run`, is gone before its
+\* `needs a person` row with files left on its home directory, the record is
+\* not lost, and a live process uses that directory, a live process
+\* eventually deletes those files. The clean-up of a gone run (CleanOrphans)
+\* finds a run's files only through its entry; otherwise only the operator's
+\* `igor release --delete-unnamed` deletes them, which the model leaves out.
+\* So without EntryFirst, a keeper gone between writing a file and adding its
+\* entry leaves files that are never deleted.
+PartWayFilesCleaned ==
+    \A h \in Holds :
+        (gone[h] /\ ~needs[h] /\ ~lost /\ (\E k \in Kinds : <<h, k, Home(h)>> \in present)
+           /\ \E p \in Procs : up[p] /\ DirOf(p) = Home(h))
+            ~> (\A k \in Kinds : <<h, k, Home(h)>> \notin present)
 
 =============================================================================
