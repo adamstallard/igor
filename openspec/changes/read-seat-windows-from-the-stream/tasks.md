@@ -349,7 +349,8 @@
 
 - [ ] 8.1 The post-reset probe: for each seat, schedule a seat probe ten minutes
       after each reset a reading has stated, once per window type until measured, then again about
-      weekly. It goes through 6.1's selection, so every limit and exclusion applies. Where one is
+      weekly. It goes through 6.1's limits and exclusions, but is made even where the seat holds
+      an unexpired reading of every window, where 6.1's ordinary probe would not be. Where one is
       excluded, its measurement waits for the next known reset, but the seat is still read: it
       falls to 6.1's ordinary probe as soon as no exclusion applies
 - [ ] 8.2 From the probe's reading: new reset less old reset, and new reset less the probe's
@@ -485,22 +486,16 @@ the stream reading, the probe, the line, a role's reserve, and no dollar bound, 
 PR #101 (`condition-backoff`) is merged, and its requirements are in force as the capability
 `stuck-conditions`, in `openspec/specs/stuck-conditions/spec.md`. Each task below can be done now:
 
-- [x] 15.1 Move the credential rules of *A probe checks the credential too*, and task 6.7 (a probe's
-      401 row), into a stuck-conditions delta written against #101's text: done, in
-      `specs/stuck-conditions/spec.md`. In it, a probe's 401 counts as one occurrence of `seat:<id>:credential`, as a
-      run's does, so one probe 401 no longer opens the condition alone: it opens once its occurrences
-      reach #101's recurrence threshold. A probe that succeeds clears the condition; how else
-      #101 clears it is unchanged. That clearing probe keeps this change's limit of once an hour,
-      and does not wait for #101's cooldown, which grows from 15 minutes to 6 hours. The delta modifies #101's *A seat's refused credential is a condition on that
-      seat*. #171 (`seat-files`) modifies the same requirement and archives after this change, so
-      #171's block would replace this delta's. #171's block therefore
-      carries this delta's rules too, in its scenario *A seat probe's refusal counts as a refused
-      run*. #171 also carries a
-      `MODIFIED` block on *A seat nothing has read is probed on the Igor server with its own
-      token*, so moving *A probe checks the credential too* out of that
-      requirement has to be matched in #171's block.
-      When writing that delta, also update the sentence in `docs/architecture.md` that says one
-      probe 401 opens `seat:<id>:credential`
+- [x] 15.1 State a seat probe's credential rules in a `stuck-conditions` delta: done, as the
+      added requirement *A seat probe counts toward its seat's credential condition, and clears
+      it when it succeeds*. A probe's 401 counts as one occurrence of `seat:<id>:credential`, as
+      a run's does, so the condition opens only at #101's recurrence threshold. A probe that
+      succeeds clears the condition at once, keeping the hourly probe limit rather than waiting
+      for #101's cooldown. The delta adds a requirement rather than modifying #101's *A seat's
+      refused credential is a condition on that seat*, so #171's block on that requirement need
+      not carry these rules
+- [ ] 15.4 Update the sentence in `docs/architecture.md` that says one probe 401 opens
+      `seat:<id>:credential`: it counts as one occurrence, as task 15.1 says
 - [ ] 15.2 `archive/2026-10-24-condition-backoff/design.md` (from #101) and
       `archive/2026-10-10-reset-by-comparison/design.md` link to `docs/architecture.md` §6.3.4 by
       the anchor `#634-…specified-on-143-not-built`. This change renames that heading to
@@ -529,8 +524,11 @@ PR #101 (`condition-backoff`) is merged, and its requirements are in force as th
       probe is one minimal call on the seat's own token alone*, *A seat is probed at most once an
       hour, and not for five hours after a probe got no event*, *A seat that could not be used is
       not probed*, *A role may hold back more of a seat
-      than the seat does*, *Seats are named…*, *`budget_share` is a ceiling…* and
-      `stuck-conditions`' *A seat's refused credential is a condition on that seat*
+      than the seat does*, *Seats are named…* and *`budget_share` is a ceiling…*. Also check that #171
+      adds `seat` to the commands that take no role in a block on `surface-adapter`'s *A command
+      that takes no role is a person's*, the requirement this change modifies. On main, *On
+      GitHub, every call an Igor makes acts as its App* lists no commands, so a block there would
+      state the list in two requirements
 - [ ] 16.2 spec-trace is in force on main (`.github/workflows/spec-trace.yml`), and its CI fails
       each scenario with neither a tagged test nor a line in `openspec/spec-trace-baseline.txt`.
       Tag a test for each scenario this change adds, and remove the baseline lines for scenarios

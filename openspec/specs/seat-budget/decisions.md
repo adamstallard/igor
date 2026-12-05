@@ -24,10 +24,11 @@
   The line is the fullness past which the gate, which decides before each work item whether a seat
   may take it, starts no new work. The requirement's scenario *Human capacity preserved* still
   allows each worker an overshoot, and this explains its size. Each process serving a role is an
-  Igor, and it does not see its own spend between readings. A run's one reading arrives right
-  after its first API call, so nearly all of the run's spend comes after its reading. A worker can
-  therefore pass the line by about two runs' spend: the item the gate admits, and the unseen
-  spend of the run before it.
+  Igor, and it does not see its own spend between readings. In each run measured, the run's one
+  reading arrived right after its first API call, so nearly all of the run's spend came after its
+  reading. A worker can therefore pass the line by about two runs' spend: the item the gate
+  admits, and the unseen spend of the run before it.
+  Evidence: a one-call run carried one event, captured on 2026-10-11, [the capture](https://github.com/adamstallard/igor/blob/87af19b2120fffc133e56780b58fbe4718faade2/openspec/changes/read-seat-windows-from-the-stream/captures/2026-10-11-one-call.jsonl)
   Evidence: a three-call run carried one event, right after the first call's response, captured on 2026-10-11, [the capture](https://github.com/adamstallard/igor/blob/87af19b2120fffc133e56780b58fbe4718faade2/openspec/changes/read-seat-windows-from-the-stream/captures/2026-10-11-three-call-run-its-one-event.jsonl)
 - **Rationale: A seat nothing has read is probed on the Igor server with its own token.**
   The gate does not draw on a seat with a non-zero reserve unless the seat has an unreset reading,
@@ -36,13 +37,13 @@
   because a seat reports the event at low fullness, not only once the provider starts warning, at
   75% of the week in the captured warning. A minimal call on the seat's token alone also gets the
   event, for about $0.0006 on the cheapest model.
+  Evidence: the provider's warning came at 75% of the week, in the event captured from a worker run, [docs/architecture.md §6.3.3](../../../docs/architecture.md#633-a-seat-token-is-measured-from-the-workers-own-stream)
   Evidence: a seat at 43% of its session and 11% of its week got an event, captured on 2026-10-11, [the capture](https://github.com/adamstallard/igor/blob/87af19b2120fffc133e56780b58fbe4718faade2/openspec/changes/read-seat-windows-from-the-stream/captures/2026-10-11-one-call.jsonl)
   Evidence: the probe as specified, from empty directories with only the seat's token, got an event and cost $0.00059 on haiku, measured on Claude Code 2.1.303 on 2026-10-18, [the measurement](https://github.com/adamstallard/igor/blob/6ce1c6e1a5bbe7434bcb7dcf4d84999471c34aa7/openspec/changes/read-seat-windows-from-the-stream/design.md)
 - **Rationale: Every directory above a seat probe is checked before it is spawned.**
-  A probe's process holds a seat token. Claude Code loads settings and memory files from every
-  directory above the one it runs in, so a file planted above the probe would load into the same
-  process as the token. The probe is given no tools, but a hook in such a file runs all the same.
-  The requirement therefore checks each directory above the probe for its owner and write
+  A probe's process holds a seat token. Claude Code loads memory files, and the skills under
+  `.claude`, from directories above the one it runs in, so a file planted above the probe would
+  load into the same process as the token. The requirement therefore checks each directory above the probe for its owner and write
   permissions as well as its contents. Where only root and the Igor's user can write every one of
   them, nobody else can plant a file between the check and the spawn.
   Evidence: the probe run from a directory under a user's home loaded that home's skills although its own `HOME` was empty, measured on Claude Code 2.1.303 on 2026-10-18, [the measurement](https://github.com/adamstallard/igor/blob/6ce1c6e1a5bbe7434bcb7dcf4d84999471c34aa7/openspec/changes/read-seat-windows-from-the-stream/design.md)

@@ -25,10 +25,12 @@ says.
 - **Whether a never-used seat, with no current instance, gets an event** (task 1.1c). If it does
   not, a never-used reserved seat stays unread and is not drawn on, and `igor budget` says that
   nothing has read it.
-- **The shape of a `rejected` event** (task 1.5), reported by contributors as `status:
-  "rejected"`, `utilization: 1` and a non-zero exit (#57, #15), and never captured. Until it is,
-  every refusal is recorded from the run's envelope, as *A refusal the stream reports is not
-  recorded twice* allows.
+- **The shape of a `rejected` event** (task 1.5), reported by contributors as an event with
+  `status: "rejected"` and `utilization: 1`, on a run that exits non-zero (#57, #15), and never
+  captured. The parser
+  reads the reported shape. Where a refusal's stream carries no event it can read, the refusal
+  is recorded from the run's envelope: *A refusal the stream reports is not recorded twice*
+  requires that wherever no stream observation of the refusal is recorded.
 - **Whether the probe still gets an event with #174's shared arguments**, `--plugin-dir` among
   them, and at what cost (task 6.0a). If it gets none, a reserved seat that no run reads stays
   unread and is not drawn on, and `igor budget` says that its probe returned nothing.

@@ -6,7 +6,6 @@ A role file MAY declare `reserve`, as seat-budget's *A role may hold back more o
 seat does* defines it. A role MAY declare a larger reserve than it inherits from its parent or
 from `roles/org.yaml`, and SHALL NOT declare a smaller one: such configuration SHALL be refused,
 naming both values and the role each came from. A role declaring none SHALL take its parent's.
-Its reserve merges as a monotonic field of *Merge semantics differ by field kind*.
 
 #### Scenario: A child role may raise its inherited reserve
 

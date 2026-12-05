@@ -3,9 +3,9 @@
 ### Requirement: A worker run's rate-limit event is recorded as a reading of the seat that paid
 
 Where a worker run's stream carries a `rate_limit_event`, the run's last one SHALL be recorded as a
-`stream` observation of the seat the gate chose, read with its own credential, with each window's
-fraction consumed and reset. The row of the window `rateLimitType` names SHALL be marked as named
-and carry the event's status; every row SHALL record whether extra usage is spent. A `rejected`
+`stream` observation of the seat the gate chose, with each window's fraction consumed and reset.
+The row of the window `rateLimitType` names SHALL be marked as that window and carry the event's
+status and `surpassedThreshold`; every row SHALL record whether extra usage is spent. A `rejected`
 event SHALL be a refusal, at 100% of the named window with its reset, only where the run ended in
 error.
 
@@ -193,8 +193,8 @@ exclusion applies, not at the next reset.
 #### Scenario: A seat with an unexpired reading of every window is not probed
 
 - **WHEN** a seat has an unexpired reading of both its windows
-- **THEN** no probe is made on it to read it, though a crossing or a check of its credential may
-  still probe it
+- **THEN** no probe is made on it to read it, though a crossing probe, a post-reset probe or a
+  check of its credential may still probe it
 
 #### Scenario: An excluded post-reset probe does not leave the seat unread
 
@@ -204,7 +204,8 @@ exclusion applies, not at the next reset.
 
 #### Scenario: An expiry at a known reset waits for the post-reset probe
 
-- **WHEN** a seat's session reading expires at its reset and no run is made on the seat
+- **WHEN** a seat's session reading expires at its reset, a post-reset probe is due after that
+  reset, and no run is made on the seat
 - **THEN** the seat is probed ten minutes after that reset, once, and that probe also measures the
   window
 
@@ -300,8 +301,8 @@ authentication failure. A failed probe SHALL NOT be retried at once, only when t
 No seat probe SHALL be made on a seat while an unexpired refusal, an observation at 100% of a
 window, holds it, until its stated reset; while its unexpired reading reports extra usage, until
 the window that reading's `rateLimitType` names resets; or while its most recent unreset reading of
-any window is at or past that window's line computed with the seat's own reserve, since a probe is
-made on no role's behalf. The crossing probe is the one exception to the last.
+any window is at or past that window's line computed with the seat's own reserve, not a role's,
+since a probe is made on no role's behalf.
 
 #### Scenario: A refused seat is not probed
 
@@ -353,11 +354,11 @@ is made the seat stays held, recorded as holding back at the line.
 
 A probe answered with an authentication failure (401) SHALL be recorded as an execution-log row with
 the key `seat:<id>:credential` and a full hash of the credential, and one that succeeds as a check
-of that key that found it not holding; `stuck-conditions`' *A seat's refused credential is a
-condition on that seat* says how each counts. A seat whose condition is open SHALL be probed hourly
+of that key finding the condition not holding; `stuck-conditions` says how each counts. A seat
+whose credential condition is open SHALL be probed hourly
 at most to check its credential, whatever its readings, unless another exclusion holds it.
 
-#### Scenario: A probe refused its credential opens the condition
+#### Scenario: A probe the provider refuses for its credential counts toward the condition
 
 - **WHEN** a seat probe is answered with an authentication failure
 - **THEN** it is recorded as a row carrying `seat:<id>:credential`, which `stuck-conditions`
@@ -431,7 +432,6 @@ errored: a spend row with no cost and no event, and no observation or check row.
   and the Igor's own, or has its group or other write bit set
 - **THEN** no probe is spawned, and no observation or check row is recorded
 - **AND** a spend row records the probe with no cost and no event
-- **AND** the Igor's log names that directory and the condition it failed
 - **AND** the next attempt waits for the hourly limit and the five-hour back-off
 
 #### Scenario: A refused crossing probe does not shut the seat out
@@ -745,11 +745,12 @@ whatever seats the role draws on, a seat no person uses included.
 
 ### Requirement: The line is checked against the newest unreset reading, a refusal included
 
-The reading the line is checked against SHALL be the newest unreset reading of the window, all
-models, whatever its source, such as a `stream` reading, a `usage` row, a refusal, or a live
-`/usage` read wherever one is made. A refusal counts as an observation at 100% of the window it names until its reset,
-from a refused worker run's envelope or a refused triage call, and needs no `rate_limit_event`. A
-reading whose reset cannot be resolved SHALL take `remaining` as 1, so its line is `1 − r`.
+The line SHALL be checked against the window's newest unreset reading carrying no model, of any source:
+a `stream` reading, a `usage` row, a live `/usage` read wherever one is made, or a refusal. A
+refusal, from a refused run's envelope or triage call, needs no `rate_limit_event`, and holds over
+newer, lower readings until its reset.
+A reading whose reset cannot be resolved SHALL take `remaining` as 1 in *The reserve is
+untouchable*'s line, so its line is `1 − r`.
 
 #### Scenario: A refusal is the reading until its reset
 
@@ -767,16 +768,21 @@ reading whose reset cannot be resolved SHALL take `remaining` as 1, so its line 
 
 ### Requirement: Usage is read from the seat, not supplied by a person
 
-**Reason**: It made a declared `capacity_estimate` what starts a reserved seat, and said the
-absence of a reading "must bound the seat" through recorded spend. Under the moving line a seat
-is admitted on its reading and no figure in dollars admits it. So its scenario *A declared
-capacity gets a reserved seat started* is false, and so is *An observation supersedes what was
-declared*, since nothing is declared any more. openspec will not archive a `MODIFIED` block that
-drops a scenario.
+**Reason**: It derives what a seat has left from recorded spend where no reading answers. Under
+the moving line a seat is admitted on its reading alone, and recorded spend decides nothing.
 
 **Migration**: Replaced by *A seat's fullness is read from the seat, not supplied by a person*,
 added by this change. It keeps every other rule and scenario, and removes `capacity_estimate`,
 which is no longer a seat key.
+
+### Requirement: A declared capacity is a starting figure for each window it names
+
+**Reason**: Under the moving line a reserved seat starts on a reading, which a seat probe
+supplies, so no declared capacity is needed, and `capacity_estimate` is no longer a seat key.
+
+**Migration**: A seat declaring `capacity_estimate` is refused, as any key nobody reads is (the
+scenario *A configured capacity is refused* of *A seat's fullness is read from the seat, not
+supplied by a person*).
 
 ### Requirement: Recorded spend attributes a seat between its roles
 
