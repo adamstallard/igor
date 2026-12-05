@@ -440,6 +440,70 @@ was to ask in every case.
   #204 keeps the order in which the open changes are archived, and has to place this change
   relative to each of the four.
 
+### Decisions for the repository's owner
+
+Until each is decided, the requirements stay as written.
+
+1. **Who runs the consistency read.** *The worker runs the consistency read and the loop checks
+   its trailer* has the worker run the read and sign it. Four things stand against that:
+   - The worker holds no code-host credential (`task-execution`'s *The worker is given an
+     explicit environment holding no credential but its seat's*). The read's brief tells its
+     reader to fetch open pull requests and issues with `gh`, which a worker cannot do.
+   - spec-check binds a signed value to one tree, and the loop changes the tree after the
+     worker's run: phase one drops paths, and phase two runs `openspec archive`. The commit's
+     tree is then not the tree the value names.
+   - Under `signed-publishing` (#153), bug-hunter and the prose pass edit the tree after the
+     worker's run. For a role whose `skills` list names either, no commit would carry a signed
+     read of its own tree.
+   - The two requirements on the read disagree about a run with no work. *Each hand-back
+     follows a consistency read* has a scenario in which an empty commit records the read. The
+     worker's requirement puts the value on the commit built from the run's work, and a run
+     with no work makes no commit.
+
+   The options:
+   - **Keep the worker's read.** The read covers only what the worker's tree holds. This
+     option needs a measurement first: whether spec-check's check of a commit's trailer accepts
+     a commit whose tree differs from the signed one. If it does not, the option fails. The
+     scenario *A read that amends nothing is still recorded* would be deleted. The point about
+     #153's steps stays unsolved.
+   - **The loop starts the read as a run of its own,** with read access to the code host. It
+     runs once, after the last step that edits the tree and before the commit. It would replace
+     *The worker runs the consistency read and the loop checks its trailer* and *A run that
+     leaves no signed read is published and handed off*, and each hand-back would cost one more
+     run.
+   - *Recommend:* the loop's own run. Only then is the signed tree the committed tree.
+2. **Archiving a change that is only part built.** *Phase two archives the change it
+   implemented* archives once the worker changed any path outside `openspec/changes/`. A worker
+   that built two of ten tasks gets its change archived. That does not match the two-phase
+   workflow people follow (the spec-check skill's `SKILL.md`), which archives in the pull
+   request that completes the implementation.
+   - **Keep:** archive whenever phase two publishes a path outside `openspec/changes/`.
+   - **Archive only where every task in the change's `tasks.md` is ticked** in the worker's
+     tree. Otherwise publish with the change open, and say so in the pull request's body. A
+     person then finishes the work and archives, or requests changes.
+   - *Recommend:* the second. The loop can count ticks, and a reviewer then sees an open change
+     beside unfinished work.
+3. **The name of the fresh branch after a merged spec.** The requirements that build a merged
+   spec say "a fresh branch" and give it no name. The loop names a branch after its item
+   (`igor/<role>/<n>-<slug>`), and the merged spec's branch may still hold that name. *An
+   Igor's own artifact is work in flight by its author and branch* counts a pull request only
+   on that name, so a build on a branch of another name would not count as work in flight, and
+   the Igor would start the build again.
+   - **A second fixed name:** the item's branch name with the suffix `-build`, which the
+     in-flight requirement would also count.
+   - **Delete the merged branch and use its name again.**
+   - *Recommend:* the suffix. Deleting a branch a person merged is not the Igor's to do.
+4. **Naming the bug-hunter step ahead of #153.** *Phase two archives the change it implemented*
+   says the archive follows "the bug-hunter step where the role has one". Only #153 defines
+   that step, and the order in issue #204 archives #153 after this change. Until #153
+   archives, `openspec/specs/` would name a step it does not hold. Issue #204 calls that citing
+   ahead, and allows it only by the owner's leave.
+   - **The owner gives that leave,** recorded in #204.
+   - **The clause moves to #153,** which would say that its steps run before phase two's
+     archive.
+   - *Recommend:* the leave. A reader looking for the order of bug-hunter and the archive looks
+     in the archive's requirement.
+
 ## Interactions with open work
 
 - **#140 `directed-interaction`.** It is not needed for the go signal, which is a review and

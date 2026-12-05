@@ -181,9 +181,11 @@ Code is cited by file and name; line numbers drift.
 - [ ] 9.2 The worker is asked to implement the tasks of the change on the branch. The approving
       review's comments are data. No path filter applies, and the role's action space does
 - [ ] 9.3 *Phase two archives the change it implemented*: where the worker changed a path
-      outside `openspec/changes/`, the Igor's own code runs `openspec archive` on the change in
-      the worker's tree. It runs after the bug-hunter step where the role has one, and before
-      the commit of 9.5 is built, so that commit carries the archive. Where the command fails,
+      outside `openspec/changes/`, the loop runs `openspec archive` on the change in the
+      worker's tree, with the `openspec` the Igor itself has installed and never one the tree
+      holds. Where #153's bug-hunter step is in the code, the archive runs after it, and
+      otherwise straight after the worker's run. It runs before phase two's commit is built,
+      the commit 9.5 follows, so that commit carries the archive. Where the command fails,
       put the change back as the worker left it, commit without the archive, and say in the pull
       request's body that the change is not archived
 - [ ] 9.4 Nothing outside `openspec/changes/` means no commit, an unchanged title and body, a
@@ -219,8 +221,11 @@ Code is cited by file and name; line numbers drift.
       artifact carried no actionable approval, defer the item and post the question of task
       14.4. If #141's code is on `main` when this task starts, reuse its code for deferring and
       asking; otherwise build both here. The loop writes a fixed, machine-readable line in the
-      question. Before asking, look for that line among the item's comments, and where it is
-      found, post nothing
+      question. Before asking, look for that line among the item's comments authored by this
+      Igor's own App account. Where it is found, post no second question; the item is still
+      deferred. So that text a worker wrote cannot carry the line, remove it from every other
+      text the Igor posts on an item or a pull request, as task 3.5 removes the line that
+      marks a review answered
 - [ ] 10.4 *Only a person with write access restarts an item whose spec merged unapproved*: a
       comment on the item after the question restarts the item only where its author is not a
       `Bot` account and has write access, read by the permission read of task 4.1. The next run
@@ -286,9 +291,13 @@ Code is cited by file and name; line numbers drift.
       spec-check skill's `scripts/spec_check.py sign`, which prints the `Spec-check:` value.
       The loop stages the worker's tree in its own index and runs the skill's
       `scripts/verify-staged.sh` on the value. Where the script accepts the value, the loop
-      puts it as a trailer on the commit that carries the run's work. With no value, or one
+      puts it as a trailer on the commit it builds from the run's work. With no value, or one
       the script refuses, the loop publishes the work with no `Spec-check:` trailer, requests
-      no review, and posts a handoff on the item saying that no signed read covers the change
+      no review, and posts a handoff on the item, which defers it, saying that no signed read
+      covers the change. The loop's copy of `verify-staged.sh` comes from the Igor's own
+      installation of the skill, never from the worker's tree. The git commands that stage the
+      tree, and those the script runs, use the Igor's own git directory and configuration. The
+      loop treats a value holding a line break as no value
 - [ ] 13.11 Tests for the scenario of the requirement 13.10 names, and for the scenario of *A run
       that leaves no signed read is published and handed off*, which the end of 13.10 builds
 
@@ -319,8 +328,10 @@ when phase two starts.
       ```
 
 - [ ] 14.3 The sentence a resumed run adds to its claim message (9.1). `<what>` is one of
-      `revising its specification, as a review asked`, `implementing its approved
-      specification`, or `revising its implementation, as a review asked`:
+      `revising its specification, as a review asked`, `implementing its specification`, or
+      `revising its implementation, as a review asked`, in that order for a phase-one
+      revision, phase two, and a revision past phase one. Phase two on a fresh branch after a
+      merged spec names the merged pull request:
 
       ```text
       Continuing pull request #<number>: <what>.

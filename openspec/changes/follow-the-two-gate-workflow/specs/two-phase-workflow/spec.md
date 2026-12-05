@@ -225,13 +225,6 @@ review, and no text in a review's body.
 - **WHEN** an approval lands on a phase-one-shaped artifact another party opened
 - **THEN** the Igor does not act on it
 
-#### Scenario: A reply after a spec merged unapproved starts phase two without an approval
-
-- **WHEN** the Igor's phase-one artifact was merged carrying no actionable approval, the Igor
-  asked on the item whether to build it, and a person with write access replied there
-- **THEN** the item's next run is phase two with no approval, on a fresh branch, in a new
-  artifact
-
 
 ### Requirement: Authority is read from the code host and fails closed
 
@@ -840,16 +833,16 @@ than its last read.
 ### Requirement: The worker runs the consistency read and the loop checks its trailer
 
 The worker SHALL run spec-check's consistency read inside its own run and sign it with
-spec-check's script, which prints a `Spec-check:` value. The loop SHALL check with spec-check's
-verifier that the value matches the worker's tree as the run left it and, where it does, put it
-as a trailer on the commit that carries the run's work.
+spec-check's script, which prints a `Spec-check:` value into the run's output, where the loop
+reads it. The loop SHALL check with spec-check's verifier that the value matches the worker's
+tree as the run left it and, where it does, put it as a trailer on the commit it builds from
+the run's work.
 
-#### Scenario: A signed read lets the hand-back go
+#### Scenario: A signed read is put on the run's commit
 
 - **WHEN** a phase-one worker runs the consistency read on the change it wrote and signs it, and
   spec-check's verifier accepts the `Spec-check:` value for the worker's tree as the run left it
-- **THEN** the commit that carries the run's work carries the value as its trailer, and review
-  is requested
+- **THEN** the commit the loop builds from the run's work carries the value as its trailer
 
 ### Requirement: A run that leaves no signed read is published and handed off
 
