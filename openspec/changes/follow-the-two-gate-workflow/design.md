@@ -11,6 +11,12 @@
   figures before and after, and the owner decides from them. The fallback reads reviews only for
   an Igor's own open artifacts, in a second request.
 
+- **Unmeasured: the error for a repository without draft pull requests** (task 1.4). The
+  design assumes GitHub refuses the creation with a validation error whose message names
+  draft pull requests. If the error cannot be told from other refusals, 13.39 creates the
+  pull request ready after any validation error on a draft, and treats a success as this
+  case.
+
 ## Measured
 
 - **An App's installation token may mark a draft pull request ready** (task 7.5). On
@@ -25,3 +31,14 @@
   after a comment-only review by the pull request's author, the field's `totalCount` was 0, but
   `latestReviews` was empty as well, so the review may be missing because it is the author's
   own and not because it is comment-only. Nothing was measured about one review per author or about dismissed reviews.
+- **Without `openspec`, spec-check's script records no read of a change that builds on
+  another** (tasks 15.1 to 15.3). Measured on 2026-12-05 with `openspec` taken off the
+  `PATH`, on this change, whose proposal has `Builds on:` lines. `spec_check.py check`, and
+  `spec_check.py sign` on a staged edit, each print
+  `error [stack] not run: install OpenSpec 1.16.1 or later (the openspec CLI is not on PATH)`;
+  `sign` exits 1 and prints no value. Two further cases were taken from the script's source
+  and not tried. Where the `openspec` it finds is older than 1.16.1, the message opens with the
+  same `install OpenSpec 1.16.1 or later` and then gives the version found. For a change
+  with no `Builds on:` line, `sign` prints a value that says
+  `show, validate and archive not run`. The spec does not depend on either case: the loop
+  treats a missing or too-old `openspec` as a script that cannot run, for every change.

@@ -10,6 +10,9 @@ Code is cited by file and name; line numbers drift.
       and dismissed reviews, and that `commit { oid }` names the commit each review was submitted
       against. The `commit { oid }` half was measured on 2026-12-05 (`design.md`, *Measured*);
       the rest needs an approval by someone other than the pull request's author
+- [ ] 1.4 Record the error GitHub returns when a draft pull request is created on a
+      repository that offers none, such as a private repository on a free plan, so that
+      13.39 can tell it from any other refusal. `design.md` holds what is assumed until then
 - [x] 1.3 Confirm that `Answers #n` in a pull request body closes nothing on merge, and still
       produces the `CROSS_REFERENCED_EVENT` that `inFlightFrom` reads. The event was measured on
       2026-09-28 (issue #139 ← PR #140), and the merge on 2026-12-05 (igor-throwaway-tests
@@ -652,6 +655,37 @@ Code is cited by file and name; line numbers drift.
       No deferral record is written for such a handoff, by this task or by that path:
       `work-triage` defers no item for a cause that lies in the Igor's seats. Tests for
       each scenario of the requirement and for *The read is a new run for the gate*
+- [ ] 13.38 *A run that ended between its read and its review request is finished later*:
+      `planCycle` (5.1) treats an own open two-phase artifact as resumable where no read is
+      due (13.3), its head commit's author is the Igor's App, no entry of 13.25 names that
+      commit, and its item is neither deferred nor claimed. The resume takes a claim through
+      `takeClaim`, runs no worker, and enters the run's steps after the read: 9.3's archive
+      step where 13.32's trailer says every requirement is met and the OpenSpec change is not
+      yet archived; at phase two the new title and body (9.5); then marking ready (7.5) and
+      the review request (13.16), which writes 13.25's entry. Every run that reaches its
+      review request writes that entry, also where it asks nobody. Extend 5.2's
+      `universalSkip` to admit this resume, and 13.27's gates to it. Tests for each scenario
+      of the requirement, for *A run stopped during its archive step is not finished while
+      the stop stands* and for `work-triage`'s *A specification of one's own whose run ended
+      unfinished is a candidate*
+- [ ] 13.39 *Where the code host offers no draft, the pull request opens ready and
+      unreviewed* and *A role that may open only drafts hands off where the host offers
+      none*: where creating the draft fails with the error 1.4 records for a repository
+      without draft pull requests, `openPullRequest` opens it ready where `allow` lists `pr`,
+      with 14.7's line first in the body, and the cycle that records the read rebuilds the
+      body without it. Where `allow` lists only `draft-pr`, the loop opens nothing and posts
+      a handoff on the item that names the branch. Tests for both scenarios
+- [ ] 13.40 *A script that lacks the `openspec` it needs counts as a script that cannot run*:
+      the loop looks for `openspec` on its `PATH` first, and where there is none it does not
+      call spec-check's script. Where it calls the script, it searches the output for the
+      text `install OpenSpec`, which the script prints inside its `not run:` lines. In both
+      cases it takes 13.11's path for a script that cannot run, and 13.26's stop names
+      installing spec-check and a new enough `openspec` as the cure. *A mention's run whose read waits ends before its
+      reply*: a handoff posted by 13.34's run is composed without the mention's link. *A
+      spec-check script that cannot run is an occurrence without a handoff*: on a cycle
+      where an instance calls the script and it runs, the loop writes the execution-log
+      entry that ends the count under the spec-check key. Tests for
+      the scenarios these three add
 - [ ] 13.30 Before archiving this change, edit the two requirements of `role-config` that its
       delta restates in full (the key list and the merge rules) so that they also hold whatever a change archived before this one has added to those
       requirements on `main` by then; #143, which adds the key `reserve`, is one. Issue #204
@@ -755,6 +789,13 @@ when phase two starts.
       ```text
       <!-- igor:spec-moved-on -->
       ```
+- [ ] 14.7 The first line of a body where the repository offers no draft pull requests
+      (13.39). The wording is a first version for the repository's owner to review, and may be
+      reworded:
+
+      ```text
+      Not ready for review yet: this pull request's consistency read has not run. I will ask for review once it has.
+      ```
 
 ## 15. What the loop's own checks run
 
@@ -768,8 +809,11 @@ when phase two starts.
       The loop finds `openspec` on the `PATH` of the Igor's own process. 13.3, 13.10 and 9.3
       run these two and no other copy
 - [ ] 15.2 *A read that could not be made is retried, with nothing posted* and *An Igor
-      without `openspec` starts no archive step* say what an Igor lacking either tool does;
-      this task and 15.3 keep a deployed Igor from lacking them. In the `runtime` stage of
+      without `openspec` starts no archive step* say what an Igor lacking either tool does.
+      Lacking the script, it records no read. Lacking `openspec`, it records none either,
+      since the script needs `openspec` 1.16.1 or later (`design.md`, *Measured*), and it
+      archives nothing. This task and 15.3 keep a deployed Igor from
+      lacking them. In the `runtime` stage of
       the `Dockerfile` that #192 adds, so once that file is on `main`: install
       `@fission-ai/openspec` globally, pinned at a version no older than the one spec-check's
       script requires, and install the spec-check skill into `/opt/igor/skills/skills` with
@@ -788,7 +832,8 @@ when phase two starts.
       host that does not run the image, in the same steps as any other skill's install.
       #192's text says that four programs must be on the path; `openspec` makes five, so
       correct that number. Say what a role does
-      without them. Without spec-check no read is recorded and no review is requested, and
+      without them. Without spec-check's script no read is recorded and no review is requested, and
       after repeated cycles a stuck condition opens that names the cure; while it is open,
       the role's processes on that host keep running and take no new item. Without
-      `openspec` each change is published unarchived
+      `openspec` the same happens, because spec-check's script cannot run without it. No
+      change is archived without `openspec` either

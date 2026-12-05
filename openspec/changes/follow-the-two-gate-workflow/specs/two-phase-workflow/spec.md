@@ -145,6 +145,21 @@ cycle that records the read SHALL post the reply.
 - **THEN** the run ends with no reply, and the reply is posted once a later cycle has recorded
   the read
 
+### Requirement: No handoff answers a mention whose reply waits for its read
+
+Until the reply that *A mention's run whose read waits ends before its reply* has a later
+cycle post, no handoff the Igor posts on the mention's item SHALL link the mention, whether
+the mention's run posts it or a cycle that tries the read again. This holds whatever
+`directed-interaction` says of a handoff that links a mention counting as the reply to it.
+
+#### Scenario: A handoff from such a run does not answer the mention
+
+- **WHEN** a mention's run pushed its edit, and the budget gate refused the read because
+  every seat serving the role is passed over for an open stuck condition, which *The wait is
+  silent only where a budget window's reset ends it* answers with a handoff on the item
+- **THEN** that handoff links no mention, and the reply to the mention is still posted once a
+  later cycle has recorded the read
+
 ### Requirement: A mention whose run waits for its read counts as being acted on
 
 From the start of a run that a mention started on the Igor's own two-phase artifact until the Igor's reply
@@ -878,8 +893,11 @@ entry names and who, since that commit, was not asked to review and submitted no
 
 #### Scenario: A run that never reached its review request gets no late one
 
-- **WHEN** phase two's run ended after its push and before it replaced the title and body
-- **THEN** no later cycle requests review under this requirement
+- **WHEN** phase two's run recorded its read, and ended before it replaced the title and
+  body, so that it wrote no entry
+- **THEN** no later cycle requests review under this requirement; the artifact is resumed
+  under a claim, as *A run that ended between its read and its review request is finished
+  later* has it
 
 #### Scenario: A reviewer already asked is not asked again
 
@@ -1446,6 +1464,47 @@ failed.
 - **WHEN** the change cites an issue of another repository
 - **THEN** the read's run is given no file for it, and the pull request's body names the issue
 
+### Requirement: A run that ended between its read and its review request is finished later
+
+On each cycle the loop SHALL resume an own open two-phase artifact on which no read is due
+and whose head commit is the Igor's own, where no entry that *A request for review that could
+not be made is made on a later cycle* has a run write names that commit. It SHALL claim the
+item as a worker's run does, SHALL run no worker's work again, and SHALL take the steps that
+*A pull request waiting for its read is resumed for the read* has follow the read.
+
+#### Scenario: A phase-one run killed after its read is finished by a later cycle
+
+- **WHEN** phase one's run recorded its read and its process was killed before it marked the
+  pull request ready
+- **THEN** a later cycle claims the item, marks the pull request ready where the role's `allow`
+  lists `pr`, requests review, and writes the review-request entry
+- **AND** it starts no worker run and no read
+
+#### Scenario: At phase two the archive step and the new body come first
+
+- **WHEN** phase two's run was killed after its read was recorded and before the archive
+  step, and the worker's recorded answer is that every requirement is met
+- **THEN** the later cycle runs the archive step, replaces the title and body, and then
+  requests review
+
+#### Scenario: A run whose push made no read due is finished the same way
+
+- **WHEN** a revision's worker changed only code, so that its push made no read due, and its
+  process was killed before the review request
+- **THEN** a later cycle claims the item and requests review, with no read between
+
+#### Scenario: A head commit a person pushed is not finished for them
+
+- **WHEN** a person pushed a commit that changes only code onto the artifact after the Igor's
+  review request, so that no read is due and no entry names the new head
+- **THEN** no cycle resumes the artifact under this requirement
+
+#### Scenario: A run that was to ask nobody is not resumed
+
+- **WHEN** a mention's run recorded its read and wrote an entry that names its head commit
+  and nobody to ask
+- **THEN** no later cycle resumes the artifact under this requirement
+
 ### Requirement: The worker's work is pushed before its read
 
 Before the read, the loop SHALL commit and push the worker's work, and SHALL request no review
@@ -1471,6 +1530,35 @@ review counts*).
 - **WHEN** a first run's read is recorded, and the role's `allow` lists `draft-pr` and not `pr`
 - **THEN** the pull request stays a draft, and review is requested on it
 
+### Requirement: Where the code host offers no draft, the pull request opens ready and unreviewed
+
+Where the code host refuses a draft because the repository offers none, and the role's
+`allow` lists `pr`, the loop SHALL open the pull request ready, with a first line in its body
+saying that its consistency read has not run, and SHALL request no review until the read is
+recorded. It SHALL then remove that line and request review.
+
+#### Scenario: A repository without drafts gets a ready pull request that nobody is asked to review yet
+
+- **WHEN** phase one's worker has finished, the role's `allow` lists `pr`, and the code host
+  refuses a draft because the repository offers none
+- **THEN** the loop opens the pull request ready, its body opening with the line that says its
+  consistency read has not run, and requests no review
+- **AND** once the read is recorded, the loop removes that line and requests review
+
+### Requirement: A role that may open only drafts hands off where the host offers none
+
+Where the code host refuses a draft because the repository offers none, and the role's
+`allow` lists `draft-pr` and not `pr`, the loop SHALL open no pull request, and the Igor SHALL
+hand off on the item, saying that the repository offers no draft pull requests and naming the
+pushed branch.
+
+#### Scenario: A role that may open only drafts hands off where there are none
+
+- **WHEN** the role's `allow` lists `draft-pr` and not `pr`, and the code host refuses a draft
+  because the repository offers none
+- **THEN** no pull request is opened, and the Igor hands off on the item, saying that the
+  repository offers no draft pull requests and naming the branch it pushed
+
 ### Requirement: A stop or a lost claim after the worker's push ends the run where it stands
 
 Where a stop is said, or the claim is lost, after the loop pushed a worker's work and before
@@ -1489,14 +1577,21 @@ on the item that `task-execution` has a lost claim leave, naming that commit.
 ### Requirement: A resume for a read and a late request for review pass the item's gates
 
 The loop SHALL resume an artifact for its read (*A pull request waiting for its read is resumed
-for the read*), and SHALL make a late request for review (*A request for review that could not
-be made is made on a later cycle*), only where the item passes the stop gate and the deferral
-gate and no other party holds it. The lane's predicates SHALL NOT apply to either.
+for the read*), SHALL finish a run (*A run that ended between its read and its review request
+is finished later*), and SHALL make a late request for review (*A request for review that
+could not be made is made on a later cycle*), only where the item passes the stop gate and
+the deferral gate and no other party holds it. The lane's predicates SHALL NOT apply to any
+of the three.
 
 #### Scenario: A stopped item's read waits
 
 - **WHEN** a read is due on an artifact whose item the stop gate still holds after a stop
 - **THEN** no cycle runs the read until the stop gate lets the item through
+
+#### Scenario: A run stopped during its archive step is not finished while the stop stands
+
+- **WHEN** a person's stop ended a run during its archive step, after its read was recorded
+- **THEN** no cycle finishes that run until the stop gate lets the item through
 
 #### Scenario: A deferred item's reviewers are not asked late
 
@@ -1914,6 +2009,27 @@ the execution log under the cure key `instance:<role>@<host>:spec-check`, except
 
 - **WHEN** the read's run ends without a report, and the budget did not end it
 - **THEN** the item is not deferred, and the next cycle runs the read again
+
+### Requirement: A script that lacks the `openspec` it needs counts as a script that cannot run
+
+Where no `openspec` is on the loop's `PATH`, the loop SHALL NOT call spec-check's script, and
+SHALL treat it as unable to run, as *A read that could not be made is retried, with nothing
+posted* has it. Where the script is called and says the `openspec` it found is older than it
+needs, the loop SHALL treat it the same way, and SHALL NOT treat what it printed as an error
+in the change. Both hold for every change.
+
+#### Scenario: A missing openspec is not reported as an error in the change
+
+- **WHEN** an Igor has spec-check's script and an `openspec` older than the script needs, a
+  read is due, and the script exits with an error that says its checks were not run
+- **THEN** the loop posts no handoff about an error in the change, records the failure under
+  the spec-check cure key, and tries the read again on a later cycle
+
+#### Scenario: With no openspec at all the script is not called
+
+- **WHEN** an Igor has spec-check's script and no `openspec` on its `PATH`, and a read is due
+- **THEN** the loop does not call the script, records the failure under the spec-check cure
+  key, and tries the read again on a later cycle
 
 ### Requirement: Work whose read found an error in the change waits for a person, unreviewed
 

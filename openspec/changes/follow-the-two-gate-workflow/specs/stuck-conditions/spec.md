@@ -15,7 +15,8 @@ host.
   open a condition, and no handoff was posted for it
 - **THEN** the condition for that key opens, and the role's processes on the host that lacks
   the script take no new item
-- **AND** the stop names installing spec-check as its cure
+- **AND** the stop names as its cure installing spec-check and an `openspec` no older than
+  the script needs
 
 #### Scenario: A loop under `igor run` counts nothing when the script is missing
 
@@ -23,6 +24,21 @@ host.
   run spec-check's script
 - **THEN** that loop writes no entry under the key, and each later cycle of it tries the read
   again
+
+### Requirement: A cycle on which the script runs ends the spec-check key's count
+
+A cycle on which an instance calls spec-check's script and the script runs SHALL end that
+instance's count under the spec-check cure key, as a clean run ends an instance's count
+under its other keys.
+
+#### Scenario: A cycle on which the script runs ends the count
+
+- **WHEN** the script could not run on one cycle of an instance, the instance calls it on a
+  later cycle and it runs, and on a cycle after that it cannot run again
+- **THEN** the count under the spec-check key starts again at one with that last failure, so
+  the two failures open no condition
+- **AND** a cycle on which no read was due, so that the script was not called, leaves the
+  count as it was
 
 ### Requirement: While a spec-check condition is open, a waiting read is tried only as its probe
 
