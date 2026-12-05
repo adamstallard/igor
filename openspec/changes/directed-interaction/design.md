@@ -26,13 +26,3 @@ fallback is to record each issue filed on Linear for a mention in the execution 
 on the state branch, and check that record; losing the state branch then loses the record, and a
 duplicate issue is accepted. *Recommended:* measure
 before any code files issues on Linear.
-
-### What a GitHub mention asking for work gets where the role claims on Linear
-
-`work-claiming` has a chat request for work become an issue on the claiming tracker, claimed and
-worked there. A GitHub mention asking for work, where the role claims on Linear, gets an answer
-only, and an issue only if it asks for one. *Recommended:* keep it so, since a mention may ask
-for an issue in the same comment and a filed issue reaches the role through discovery anyway.
-The alternative is to file an issue on Linear for any mention asking for work, as the chat path
-files one; unlike the chat path, the Igor would not claim or work it, and discovery would pick it
-up.

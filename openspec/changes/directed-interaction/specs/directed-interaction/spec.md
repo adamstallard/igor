@@ -229,8 +229,8 @@ reply, or, where the role claims on another tracker, a requested issue filed on 
 #### Scenario: Asked for work where the role claims elsewhere
 
 - **WHEN** the role claims on Linear and someone with write access asks the Igor for work on a
-  GitHub issue
-- **THEN** the Igor answers, and claims and works nothing
+  GitHub issue, without asking it to file an issue
+- **THEN** the Igor answers, and claims, files and works nothing
 
 #### Scenario: Asked for an issue where the role claims elsewhere
 
