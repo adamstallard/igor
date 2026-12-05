@@ -551,20 +551,23 @@ remove the file.
 
 - **WHEN** the worker does not archive the change
 - **THEN** no issue is filed from the file, and the file is removed from the tree
+- **AND** each task the worker ticked with `(issue: <title>)` is unticked and loses that pointer
 
 ### Requirement: A follow-up issue is filed for a task, after the archive is checked
 
 The loop SHALL file issues from `follow-up-issues.md` only once `openspec validate` has passed
 on the archive. It SHALL file an issue for an entry only where exactly one ticked task carries
-that entry's title. It SHALL name each entry it did not file in the pull request's body, and
-SHALL remove the tick and the `(issue: <title>)` from each task that carries its title.
+that entry's title. For each entry left unfiled, also where the change stays open, it SHALL remove the tick and
+the `(issue: <title>)` from each task that carries the entry's title. Where validation passed,
+it SHALL name that entry in the pull request's body.
 
 #### Scenario: A failed validation files no issue
 
 - **WHEN** the worker archives the change, `follow-up-issues.md` holds one entry, and
   `openspec validate` fails on the tree
 - **THEN** no issue is filed, and `follow-up-issues.md` is not in the commit
-- **AND** the change is published open
+- **AND** the change is published open, with the entry's task unticked and without its
+  `(issue: <title>)`
 
 #### Scenario: An entry no task names is not filed
 
@@ -580,9 +583,10 @@ SHALL remove the tick and the `(issue: <title>)` from each task that carries its
 ### Requirement: A follow-up issue notifies nobody and is filed once
 
 The loop SHALL write each `@` in an entry's title or body so that it notifies nobody. Each
-follow-up issue's body SHALL end with a link to the pull request. Where an open issue by the
-Igor's own App already has an entry's title and ends with that link, the loop SHALL put that
-issue's link on the entry's task and SHALL file no second issue for the entry.
+follow-up issue's body SHALL end with the tracker adapter's non-closing reference to the item
+being built. Where the Igor's own App already has an open issue whose title is the entry's and
+whose body ends with that reference, the loop SHALL use it as the issue filed for the entry and
+SHALL file no second one.
 
 #### Scenario: A mention in an entry notifies nobody
 
@@ -591,8 +595,8 @@ issue's link on the entry's task and SHALL file no second issue for the entry.
 
 #### Scenario: A phase two that runs again files no second issue
 
-- **WHEN** a phase two filed an issue for an entry and then lost its claim before publishing,
-  and a later phase two on the same pull request writes an entry with the same title
+- **WHEN** a phase two filed an issue for an entry and then failed before it committed, and a
+  later phase two on the same item writes an entry with the same title
 - **THEN** the loop puts the link of the issue already filed on the entry's task, and files no
   other
 
@@ -983,8 +987,8 @@ last recorded read still covers the change, so a review MAY be requested without
 
 ### Requirement: The loop starts a separate run for the consistency read
 
-Before each hand-back, the loop SHALL start a separate run that only makes spec-check's
-consistency read, through the budget gate as any worker run goes. It SHALL start that run
+Where a consistency read is required, the loop SHALL start a separate run that only makes
+it, through the budget gate as any worker run goes. It SHALL start that run
 after the worker's run and every other step that edits the tree, on the tree it is about to
 publish; what the read changes there is published too. When the run finishes, the loop SHALL
 have spec-check's script compute the `Spec-check:` value for the resulting tree, and SHALL put

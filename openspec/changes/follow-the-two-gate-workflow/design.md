@@ -314,7 +314,9 @@ be the silence `An Igor never goes silent on a claimed item` forbids, moved to t
 The approval was of the spec, so an edit to the item between the phases does not stop phase two.
 It is noted: phase two's body says the item changed after the approval, and links the item.
 The reviewer then knows to check the spec against the new text. A change is to the title, body or
-labels, read from the item's timeline, since `lastEditedAt` records body edits only. A comment is
+labels. Title and label changes are read from the item's timeline, and the time of the latest body edit
+from the issue's `lastEditedAt` field on GitHub, since the timeline records no body edit. Each
+time is compared with the time the approval was submitted. A comment is
 not a change.
 
 ## Settled questions
@@ -444,8 +446,8 @@ was to ask in every case.
   approve every Igor pull request. The go signal relies on both: the `Bot` account type is how
   an Igor's review is excluded.
 - **#146 `claim-window`.** Phase two and each revision take an ordinary claim through
-  `takeClaim`, so *A claim that cannot be kept is given back, out loud* applies to them
-  unchanged. Nothing here depends on #146 landing first.
+  `takeClaim`, so #146's requirement *A claim that cannot be kept is given back, out loud*
+  binds them as it binds any claim.
 - **#153 `signed-publishing`.** #153 owns three things: when the steps that a role's `skills`
   list adds to a run are run, phase two's bug-hunter step included; the trailers every commit
   carries; and the signed replies. Issue #139 leaves all three to #153. Phase two's worker

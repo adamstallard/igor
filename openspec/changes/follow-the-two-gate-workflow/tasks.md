@@ -207,7 +207,8 @@ Code is cited by file and name; line numbers drift.
       wants carried on, to tick each such task with `(issue: <title>)` appended, and to delete
       each unticked task it judges no longer needed. The loop removes the file from the
       tree in every case, so it is never committed. Where the worker did not archive, or
-      `openspec validate` failed (9.3), no issue is filed. Otherwise, before the commit is
+      `openspec validate` failed (9.3), no issue is filed, and each task ticked with
+      `(issue: <title>)` loses its tick and that pointer. Otherwise, before the commit is
       built, the loop files through the tracker adapter one issue for each heading whose title
       exactly one ticked task carries, and replaces that task's `(issue: <title>)` in the
       archived `tasks.md` with the issue's link. Every other heading is left unfiled and named
@@ -215,9 +216,10 @@ Code is cited by file and name; line numbers drift.
       `(issue: <title>)`. This serves *A follow-up issue is filed for a task, after the
       archive is checked*. For *A follow-up issue notifies nobody and is filed once*, the
       loop writes each `@` in a title or body so that it notifies nobody, and ends each
-      issue's body with a link to the pull request. Where an open issue by the Igor's own App
-      already has a heading's title and ends with that link, the loop puts that issue's link
-      on the task and files no second issue
+      issue's body with the non-closing reference to the item (6.4). Where the
+      Igor's own App already has an open issue whose title is the heading's and whose body
+      ends with that reference, the loop uses that issue's link for the heading's task and
+      files no second issue
 - [ ] 9.11 Tests for each scenario of the requirements that 9.3 and 9.10 name
 - [ ] 9.4 Nothing outside `openspec/changes/` means no commit, an unchanged title and body, a
       reply on the pull request naming the approval it answers, and a release that does not
@@ -245,7 +247,8 @@ Code is cited by file and name; line numbers drift.
       its own merged phase-one artifact on the timeline that `inFlightFrom` already walks, it
       starts no second phase one. Change that walk to read every page of the issue's
       timeline, for every item. The code now on the `main` branch reads only the first 20
-      entries, so an artifact further down is missed and a second phase one starts. The Igor
+      cross-reference and connected events, so, once this change is built, an artifact further down would be missed and a second
+      phase one would start. The Igor
       then reads the artifact's reviews as they stood at the merge,
       using the part of task 3.5's read that tells whether each review is current and whether
       it is unanswered. Where
@@ -352,11 +355,12 @@ Each may be reworded in review of this change. Build the wording this file holds
 when phase two starts.
 
 - [ ] 14.1 The specification marker in a phase-one pull request's title (6.6). The marker is
-      this prefix, and phase two drops it (9.5). The issue's title follows it, with any closing
-      keyword for the item removed as 6.6 says:
+      the prefix in the block below, which shows it with `<issue's title>` after it, one space
+      between them. Phase two drops the marker (9.5). Task 6.6 first strips from the issue's
+      title each closing keyword, such as the `Fixes` of `Fixes #12`:
 
       ```text
-      SPEC: 
+      SPEC: <issue's title>
       ```
 
 - [ ] 14.2 Two texts in a phase-one pull request's body (6.5). The first opens the body. It
