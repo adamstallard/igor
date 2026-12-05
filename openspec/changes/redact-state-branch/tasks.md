@@ -84,3 +84,11 @@
       `curl -v` prints the user name without the host, so a token used as the user name stays
       in that output, an accepted limit. Each result is on an *Evidence* line of that
       requirement's Rationale entry in `openspec/specs/task-execution/decisions.md`.
+- [x] 3.10 Measure whether git, gh, curl or npm print a Basic authorization header, which holds
+      a credential in base64, in output the Igor records or posts. Result: the Igor itself
+      runs git and gh, with no trace or verbose setting, and neither prints the header that
+      way. A worker or an operator can make it appear: git prints it with `GIT_TRACE_CURL=1`
+      and `GIT_TRACE_REDACT=0` set together, and `curl -v` prints it. A registered secret is
+      not matched in base64. That is an accepted limit, which the Rationale entry of
+      *Credential redaction replaces every credential the Igor knows* states with its
+      evidence.
