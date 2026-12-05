@@ -5,7 +5,9 @@
 Where a pull request this Igor opened from a run on a candidate item was closed without being
 merged, the Igor SHALL ask on the item what the close meant, once for each such pull request, and
 SHALL NOT work the item again until a reply or an edit that *Only a writer answers a deferral*
-accepts follows that question. The question on the item, not the record of handed-back items, SHALL keep the item deferred.
+accepts follows that question. The close and the question on the item SHALL keep it deferred,
+whatever becomes of the record that *An item handed back is not re-worked until something
+answers* keeps.
 
 #### Scenario: A closed pull request is not retried unanswered
 
@@ -23,13 +25,19 @@ accepts follows that question. The question on the item, not the record of hande
 #### Scenario: An answer restarts it
 
 - **WHEN** someone with write access replies on the item after the question, or edits the item
+  after it
 - **THEN** the item may be worked again, although the closed pull request is still linked to it
 
 #### Scenario: A lost record does not restart it
 
-- **WHEN** the record of handed-back items is missing or pruned, and nothing has answered the
+- **WHEN** the record of handed-back items, `deferred.json`, is missing or pruned, and nothing has answered the
   Igor's question
 - **THEN** the item is not worked again, and the question is not asked again
+
+#### Scenario: A question that could not be posted is posted later
+
+- **WHEN** posting the question fails
+- **THEN** the item is not worked again, and a later cycle posts the question
 
 #### Scenario: A restarted item does not publish onto the closed branch
 
@@ -58,10 +66,34 @@ accepts follows that question. The question on the item, not the record of hande
   taken the item as its holder
 - **THEN** the Igor asks nothing, since the item is not a candidate
 
+#### Scenario: An item with somebody else's open pull request is not asked about
+
+- **WHEN** an Igor's pull request for an item was closed without merging, and somebody else has
+  since opened a pull request for the item that is still open
+- **THEN** the Igor asks nothing, since the item has work in flight
+
 #### Scenario: Closing the item is still how to say no
 
 - **WHEN** the item itself is closed
 - **THEN** it leaves discovery, and nothing is asked
+
+### Requirement: The question about a closed pull request needs no claim
+
+The Igor SHALL post the question that *A pull request closed without merging defers its item, and
+asks why* requires without claiming the item, whatever *An Igor claims before it starts* says,
+because the question starts no work. It SHALL post it only in a cycle whose model stage runs, so
+that a cycle with no seat to pay for triage stays silent.
+
+#### Scenario: The question is posted without a claim
+
+- **WHEN** an Igor first finds that its pull request for an item was closed without merging
+- **THEN** it posts the question with no claim comment before it and no release after it
+
+#### Scenario: A cycle with no seat to pay for triage posts no question
+
+- **WHEN** an Igor's pull request for an item was closed without merging, and the model stage
+  does not run because no seat can pay for it
+- **THEN** no question is posted that cycle, and the item is not worked
 
 ### Requirement: Only a writer answers a deferral
 
@@ -69,7 +101,7 @@ A reply SHALL answer a deferred item only where its author has write access to t
 as `surface-adapter`'s *A tracker adapter reads whether a party may write to a repository*
 reports it, and an edit only where a record of the edit names such a person as its editor. A
 reply or an edit from a bot account SHALL NOT answer a deferral, even where the bot's permission
-read shows write access.
+read shows write access. A stop, as `work-claiming` defines one, SHALL NOT answer a deferral.
 
 #### Scenario: A reply from someone without write access does not
 
@@ -87,10 +119,10 @@ read shows write access.
 - **WHEN** a deferred item changed, and no record of the change names who made it
 - **THEN** it is not worked again
 
-#### Scenario: A bot's reply does not
+#### Scenario: A bot's reply or edit does not
 
-- **WHEN** a bot account comments on a deferred item, even one whose permission read shows write
-  access
+- **WHEN** a bot account comments on or edits a deferred item, even one whose permission read
+  shows write access
 - **THEN** it is not worked again
 
 #### Scenario: A permission read that fails answers nothing
@@ -98,15 +130,21 @@ read shows write access.
 - **WHEN** the read of a commenter's write access fails
 - **THEN** the comment does not answer the deferral
 
+#### Scenario: A stop does not
+
+- **WHEN** someone with write access stops the Igor on a deferred item
+- **THEN** the stop does not answer the deferral, so the item stays deferred once the stop's
+  cooldown ends
+
 ## MODIFIED Requirements
 
 ### Requirement: An item handed back is not re-worked until something answers
 
 An item an Igor handed back rather than producing something SHALL be recorded, and SHALL NOT be
 worked again until something answers it: a reply or an edit that *Only a writer answers a
-deferral* accepts. Where the cause was a fact about the Igor rather than the item, such as an
-unset seat token, a command its allowlist refuses, a seat whose usage allowance was never read or
-an exhausted budget, the item SHALL NOT be suppressed.
+deferral* accepts. The item SHALL NOT be suppressed where the cause was a fact about the Igor
+rather than the item, such as a seat whose token is unset, a command its allowlist refuses, a
+seat whose capacity was never observed, or an exhausted budget.
 
 #### Scenario: A handed-back item does not return unanswered
 
