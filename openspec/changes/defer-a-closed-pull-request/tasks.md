@@ -1,48 +1,63 @@
-## 1. The requirement
+## 1. Finding the close
 
-- [x] 1.1 One added `work-triage` requirement: a pull request an Igor opened, closed without
-      merging, defers its item and asks why
-- [x] 1.2 A modified *"An item handed back is not re-worked until something answers"*: only
-      someone with write access lifts a deferral
+- [ ] 1.1 From the timeline `inFlightFrom` already walks (`src/github-adapter.ts`), recognise a
+      pull request that is closed, unmerged, authored by the Igor's account, and on a branch
+      `branchFor` named for the item, with or without a `-build` or number suffix.
+      Read every cross-reference, paging past the first 20 the query reads today
+- [ ] 1.2 Do this only for a candidate, after the skips for a closed item and for an item another
+      party holds
+- [ ] 1.3 A merged pull request, or one opened by anybody else, is not a close
 
-## 2. Finding the close
+## 2. Asking, and deferring
 
-- [ ] 2.1 From the timeline `inFlightFrom` already walks, recognise a pull request that is closed,
-      unmerged, and authored by this Igor
-- [ ] 2.2 One opened by anybody else, or merged, is not this
-
-## 3. Asking, and deferring
-
-- [ ] 3.1 The first time a close is found, post the question on the item and record a deferral.
-      **Carried verbatim; may be reworded only with the reviewer's agreement:**
+- [ ] 2.1 The first time a close is found, post the question on the item. **Carried verbatim; may
+      be reworded only with the reviewer's agreement:**
 
       ```
       **<role>**'s pull request <ref> was closed without being merged, so it has stopped working
       on this. Should it try a different approach, or leave it? Reply here to restart it.
       ```
 
-- [ ] 3.2 Do not ask again while the item stays deferred
+- [ ] 2.2 Read the deferral from the item's own comments, not from `deferred.json`: the item is
+      deferred while the Igor's question naming that pull request has no answer after it, and
+      the question is posted only where no such question exists. A pruned or lost record then
+      changes nothing
+- [ ] 2.3 A restarted item opens its pull request on a branch the repository does not already
+      hold, by adding `-2` to the name `branchFor` gives, or the lowest higher number free. Write
+      that function here: the open change `follow-the-two-gate-workflow`, built after this one,
+      names a taken branch the same way in *A branch name already taken gets a number* and reuses
+      it
 
-## 4. Who can lift a deferral
+## 3. Who answers a deferral
 
-- [ ] 4.1 A reply lifts a deferral only where its author has write access to the repository,
-      read as `permissions.push`
-- [ ] 4.2 An edit lifts one only where the edit history names a writer as its author — from
-      GraphQL's `userContentEdits`, since REST records no editor
-- [ ] 4.3 Every deferral, not only one from a closed pull request
+- [ ] 3.1 A reply answers only where its author is not a bot account and the permission read
+      `directed-interaction` builds (`surface-adapter`'s *A tracker adapter reads whether a party
+      may write to a repository*) reports write access. A failed read is no write access
+- [ ] 3.2 An edit answers only where a record names a writer as its editor: `userContentEdits`'
+      `editor` for the body, and the `actor` of `RenamedTitleEvent`, `LabeledEvent`,
+      `UnlabeledEvent`, `AssignedEvent` and `UnassignedEvent` for the rest. Each carried its
+      editor or actor when read on this repository's issues on 2026-12-05. A null editor or actor
+      is an edit no record attributes
+- [ ] 3.3 Apply 3.1 and 3.2 to the handed-back deferrals `src/deferred.ts` keeps, as well as to a
+      close
 
-## 5. Tests
+## 4. Tests
 
-- [ ] 5.1 A closed, unmerged Igor pull request defers its item and posts the question once
-- [ ] 5.2 A merged one, and a closed one opened by somebody else, do neither
-- [ ] 5.3 A reply from someone without write access leaves any deferral in place; one from a
-      writer lifts it
-- [ ] 5.4 An edit by an item's own author without write access leaves it in place; one by a writer
-      lifts it
-- [ ] 5.5 Closing the item removes it from discovery, and nothing is asked
+Each test carries `@scenario work-triage: <Scenario name>` for each scenario it checks.
 
-## 6. Merging
+- [ ] 4.1 A closed, unmerged Igor pull request defers its item and posts the question once, and
+      a lost record neither restarts it nor asks again
+- [ ] 4.2 A writer's answer restarts it although the close is still linked, the restarted run
+      publishes on a new branch, and a second close asks again
+- [ ] 4.3 A merged one, one opened by somebody else, and one on an item another party holds, do
+      nothing
+- [ ] 4.4 A reply from someone without write access, from a bot, or whose permission read fails,
+      leaves any deferral in place; one from a writer lifts it
+- [ ] 4.5 An edit by an item's own author without write access, or one no record attributes,
+      leaves any deferral in place; one by a writer lifts it
+- [ ] 4.6 Closing the item removes it from discovery, and nothing is asked
 
-- [ ] 6.1 Before this change's pull request merges, check `docs/architecture.md` §5.0.2 on `main`.
-      If that section still says "until a reply or an edit answers it", reword the sentence to say
-      only someone with write access lifts a deferral
+## 5. Docs
+
+- [ ] 5.1 With the code, reword `docs/architecture.md`'s "until a reply or an edit answers it" to
+      say a reply or an edit from someone with write access
