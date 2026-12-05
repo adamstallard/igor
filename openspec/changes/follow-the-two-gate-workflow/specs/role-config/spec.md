@@ -27,6 +27,17 @@ and the accepted values.
 - **WHEN** a role sets `workflow: spec-first`, a value outside the set
 - **THEN** the role is refused, naming `workflow` and the accepted values
 
+### Requirement: A two-phase role allows a pull request or a draft
+
+A role whose effective `workflow` is `two-phase` SHALL NOT load unless its effective `allow`
+lists `pr` or `draft-pr`. The refusal SHALL name `allow` and both actions.
+
+#### Scenario: A two-phase role that may open no pull request is refused
+
+- **WHEN** a role sets `workflow: two-phase` and its effective `allow` lists neither `pr` nor
+  `draft-pr`
+- **THEN** the role is refused, naming `allow`, `pr` and `draft-pr`
+
 ## MODIFIED Requirements
 
 ### Requirement: A role declares its sources, lane, behaviour, permissions, and reviewers

@@ -80,3 +80,23 @@ that the work waits for a person.
   open artifact, and that party has since released the item
 - **THEN** no later cycle requests review of the artifact or starts a run on it, until the
   message on the item is answered as `work-triage` has a handoff answered
+
+### Requirement: `pr` in a two-phase role's `allow` covers the draft a run opens
+
+*Only reversible artifacts are produced* confines execution to the artifact types a role's
+`allow` lists. `two-phase-workflow` has the loop open each pull request of a two-phase role as
+a draft, and has the loop mark that draft ready once no consistency read is due on it. Where
+the role's effective `allow` lists `pr` and not `draft-pr`, that draft SHALL count as the
+pull request the list permits.
+
+#### Scenario: A role that lists only `pr` gets its draft, then a ready pull request
+
+- **WHEN** a two-phase role's effective `allow` lists `pr` and not `draft-pr`, and a first run
+  publishes
+- **THEN** the loop opens the pull request as a draft, and marks it ready once the run's
+  consistency read is recorded
+
+#### Scenario: A build on a fresh branch is covered too
+
+- **WHEN** the same role's phase two opens its pull request on a `-build` branch
+- **THEN** that pull request opens as a draft, and the loop marks it ready once no read is due

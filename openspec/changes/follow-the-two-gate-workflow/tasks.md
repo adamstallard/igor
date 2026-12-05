@@ -33,8 +33,11 @@ Code is cited by file and name; line numbers drift.
 - [ ] 3.3 `Candidate` carries one time: when the issue's title, body or labels last changed,
       whichever change is latest. Phase two's body uses it to say that the issue was edited
       after the approval (9.5, *Phase two rewrites the artifact's title and body*). Title and
-      label changes are read from the issue's timeline, and body edits from `lastEditedAt`,
-      since the timeline records no body edit
+      label changes are read from the issue's REST timeline, and body edits from GraphQL's
+      `lastEditedAt`. Measured on 2026-12-05 (igor-throwaway-tests issue #29): REST's
+      timeline and events record no edit of a body or a comment; only GraphQL's
+      `userContentEdits`, `editor` and `lastEditedAt` show one. Do not count `userContentEdits` nodes to
+      tell whether a body was edited: the oldest node is the original text
 - [ ] 3.4 Measure the GraphQL cost of the discovery query that 3.1 extends, before and after
       3.1, on a real query. Record both figures in `design.md`, in this task's entry under
       *Open Questions*
@@ -345,6 +348,11 @@ Code is cited by file and name; line numbers drift.
       store-level `reviewers`) to say: authority is write access alone, the store-level
       `reviewers` confer none, role-level `reviewers` say whom to ask, and a `Bot` account's review, another
       Igor's included, has no authority
+- [ ] 12.3 `docs/architecture.md`, the passage on how a tracker and a code host are linked
+      ("GitHub Issues reads `Closes #123` in a pull request body"): add that a two-phase
+      role's specification pull request refers to its issue with `Answers #123`, which
+      closes nothing, and that phase two's rewritten body of that pull request (or the body
+      of the `-build` pull request) carries `Closes #123`
 
 ## 13. Hand-over, lost claims and review requests
 
@@ -597,6 +605,17 @@ Code is cited by file and name; line numbers drift.
       body names each cited issue the read was not given*:
       `prBody` names each issue the change cites that 13.13 could not save for the read,
       in another repository or after a failed fetch, with a test
+- [ ] 13.35 *A two-phase role allows a pull request or a draft* (`role-config`): the role
+      loader refuses a two-phase role whose effective `allow` holds neither `pr` nor
+      `draft-pr`, in a message that names `allow`, `pr` and `draft-pr`. *`pr` in a two-phase role's `allow` covers the draft a run opens*
+      (`task-execution`): the code that checks an artifact type against `allow` before a
+      pull request is opened accepts a draft for a two-phase role that lists `pr`. *A read that no run caused is followed by a new review
+      request*: where 13.15 resumes an artifact for a read, an earlier read's commit is on the branch,
+      and every commit after it is a merge of the base, the cycle collects in memory, before
+      it makes the read's commit, each approval then current. After the commit it requests
+      review from those approvers and the role's reviewers through tasks 4.0 to 4.3, writes
+      13.25's execution-log entry naming them, and has `prBody` add one sentence saying
+      what made the read due and, where an approval ended, that the read's commit ended it. Tests for each scenario of the three requirements
 - [ ] 13.30 Before archiving this change, edit the two requirements of `role-config` that its
       delta restates in full (the key list and the merge rules) so that they also hold whatever a change archived before this one has added to those
       requirements on `main` by then; #143, which adds the key `reserve`, is one. Issue #204

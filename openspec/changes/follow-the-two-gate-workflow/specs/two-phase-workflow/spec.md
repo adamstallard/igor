@@ -1559,6 +1559,30 @@ review stays current through merges of the base and is answered only by name*).
 - **THEN** the loop starts no revision and no phase two on that review
 - **AND** a review submitted after the read's commit is acted on as any review is
 
+### Requirement: A read that no run caused is followed by a new review request
+
+Where a read falls due on an open two-phase artifact through a merge of the base and not
+through a run's push, the loop SHALL, in the cycle that records the read, request review from
+each of the role's reviewers with authority, and from each person with authority whose
+approval was current until the read's commit. In that cycle it SHALL add to the pull
+request's body what made the read due and, where the commit ended an approval, that it did.
+
+#### Scenario: An approver whose approval a read ended is asked again
+
+- **WHEN** a person merges the base into an approved phase-one artifact's branch with no
+  conflict, the merge carries an edit to a decision record that the artifact's change also
+  edits, and a later cycle records the read that falls due
+- **THEN** the loop requests review from the approver and from each of the role's reviewers,
+  where each has authority
+- **AND** the body says that the decision record's edit made a read due, and that the read's
+  commit ended the earlier approval
+
+#### Scenario: With no approval to end, the body says only why the read ran
+
+- **WHEN** such a merge makes a read due on an artifact that carries no current approval
+- **THEN** the loop requests review from the role's reviewers with authority, and the body
+  says what made the read due
+
 ### Requirement: A change request can start the revision that fixes an error the script found
 
 Where the loop's handoff about an error in the change (*Work whose read found an error in the
