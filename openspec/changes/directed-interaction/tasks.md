@@ -118,8 +118,10 @@
 - [ ] 8.2 Asked by someone with write access where a mention may get work done, claim the item,
       look for an issue that already links the mention, and file one only if none does: in the
       claiming tracker (on GitHub, the item's repository), naming what was asked, where, and by
-      whom. Neutralize every copied `@` on its own, such as `&#64;`, since a code span around the
-      quote ends at a backtick or blank line. Do not work the issue. Use the adapter's
+      whom. So that the issue notifies nobody the request names, write U+200B (zero-width space)
+      right after every copied `@`, including any inside code, so that one rule covers all of
+      it. Do not wrap the quote in a code span instead: a backtick or blank line in it would
+      end the span early and leave the rest able to mention. Do not work the issue. Use the adapter's
       `findLinking` and `createIssue`, which the chat path already uses
 - [ ] 8.3 Decline where the role does not grant the action, and do nothing for a requester
       without write access
@@ -131,12 +133,17 @@
 - [ ] 8.6 A reply naming a question or option that was not recorded, including one edited into
       the description, acts on nothing and gets a reply saying the Igor has no record of it
 - [ ] 8.7 A reply mentioning a different Igor gets that Igor's answer only
-- [ ] 8.7a Before building 8.2, post `&#64;` followed by a test account's login in a comment on a
-      throwaway repository, and check that the account gets no notification. If it does, write
-      each copied `@` followed by a zero-width space instead, and measure that
+- [x] 8.7a Measure how a copied `@` can notify nobody. `&#64;name` still mentions
+      ([issue 23](https://github.com/adamstallard/igor-throwaway-tests/issues/23)). `@`, U+200B,
+      then the name renders as plain text with no `mentioned` event
+      ([issue 27](https://github.com/adamstallard/igor-throwaway-tests/issues/27#issuecomment-7445984830)).
+      When the Igor's GitHub App, igor-generalist, posted that form on
+      [issue 28](https://github.com/adamstallard/igor-throwaway-tests/issues/28), nobody was
+      notified, whereas the App's control comment with a plain `@`, on issue 27, sent a
+      notification. Measured 2026-12-05; written into 8.2
 - [ ] 8.8 Tests for each, including an edited-in question, a reply from someone without write
-      access, a second request for the same issue, a copied `@`, and a filed issue that a
-      role's query finds
+      access, a second request for the same issue, a copied `@` (compare code points, since
+      U+200B is invisible), and a filed issue that a role's query finds
 
 ## 9. Archiving
 

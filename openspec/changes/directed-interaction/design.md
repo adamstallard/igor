@@ -9,10 +9,3 @@ it restrains neither such a person nor an Igor, which has write access too; bloc
 is drastic. `conversation_share` bounds what an exchange spends, and a stop ends one; nothing
 bounds its noise. *Recommended:* nothing for now, since no requirement of this change waits on
 the answer.
-
-### Unmeasured: a copied `@` written as `&#64;` notifies nobody
-
-*A person with write access can have an Igor file an issue* needs each `@` copied into the issue
-to notify nobody. Task 8.7a measures `&#64;` before filing is built. If it notifies, the Igor
-writes each copied `@` followed by a zero-width space instead, and 8.7a measures that.
-*Recommended:* nothing to decide; this is listed because filing waits on the measurement.
