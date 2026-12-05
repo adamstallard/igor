@@ -6,9 +6,7 @@ Where the in-scope entries allowed to fire (*A project entry does not fire into 
 item's run*) fit within the configured token budget, all of them SHALL be injected. No ranking,
 cap, index, or conflict resolution SHALL be applied.
 
-While every entry allowed to fire fits the budget there is nothing to select from: selecting requires a rule,
-and any rule authored before there is data to test it against is a guess nobody can later
-argue with.
+Selecting needs a rule, and any rule written before there is data to test it is a guess.
 
 #### Scenario: Everything in scope reaches the worker
 
@@ -29,9 +27,7 @@ Where the in-scope entries allowed to fire (*A project entry does not fire into 
 item's run*) exceed the token budget, the run SHALL report the overage — the
 count, the size, and the budget — and MUST NOT drop entries to fit.
 
-A dropped lesson is invisible: the worker proceeds confidently without it and nothing looks
-wrong. Reporting hands the problem to someone who can decide, and is the signal that a
-relevance mechanism is now required.
+A dropped lesson is invisible, so reporting hands the problem to someone who can decide.
 
 #### Scenario: Overage reported with its numbers
 
@@ -152,10 +148,11 @@ carries injected lore. A search hit SHALL NOT be recorded as a firing.
 
 ### Requirement: An Igor runs its worker's lore searches
 
-igor SHALL give every worker `igor lore-search`, which takes no argument and reads a question, or
-terms to search for, on standard input. The Igor, not the worker, SHALL run each search, for the
-role of the run whose *channel*, the private connection from the command to its Igor that the
-implementation chooses, carried the request; only that run's worker SHALL reach that channel. The command SHALL write nothing, record no firing and make no citation.
+igor SHALL give every worker `igor lore-search`, which for a search takes no argument and reads a
+question, or terms to search for, on standard input; `--miss-check` asks for a miss check instead.
+The Igor, not the worker, SHALL run each search for the role of the run whose *channel*, the
+private connection from the command to its Igor, carried it; only that run's worker SHALL reach
+that channel. The command SHALL write nothing, record no firing and make no citation.
 
 #### Scenario: A worker searches lore through its Igor
 
@@ -290,7 +287,8 @@ search SHALL still return its hits.
 
 ### Requirement: igor holds no copy of the questions-branch search rules
 
-igor SHALL NOT match, label, rank or filter questions-branch files itself: it SHALL pass on
+igor SHALL NOT match, label, rank or filter questions-branch files itself, except as *The Igor
+withholds every hit from a more private questions branch* says: it SHALL pass on the rest of
 `branch-search`'s output unchanged, whatever `reason` the script gives a hit, `permission
 unreadable` among them.
 
@@ -299,19 +297,41 @@ unreadable` among them.
 - **WHEN** `branch-search` returns an `input` hit whose `reason` is `permission unreadable`
 - **THEN** the worker receives that hit with that label and reason
 
+### Requirement: The Igor withholds every hit from a more private questions branch
+
+The Igor SHALL withhold from the worker every hit from a questions branch whose repository is more
+private than the item's, an `internal` repository counting as private, and report that branch as
+not searched, as it reports a failed search. It SHALL read both visibilities at the search, counting an unreadable one
+as private for the branch's repository and as public for the item's. A worker cannot be relied on
+not to repost what it reads, so withholding is the only certain guard.
+
+#### Scenario: A public item gets no hit from a private lore repository
+
+- **WHEN** a worker on an item of the public `o/web` searches, and the Igor's lore repository
+  `o/lore` is private
+- **THEN** the worker receives no hit from `o/lore`'s questions branch, and the results say that
+  branch was not searched
+
+#### Scenario: An unreadable visibility withholds the hits
+
+- **WHEN** the Igor cannot read the lore repository's visibility during a search on an item of a
+  public repository
+- **THEN** the worker receives no hit from the lore repository's questions branch
+
 ### Requirement: The Igor checks a reply's miss file for its worker
 
-An `Inquisitor: ` reply, the *answer service*'s word that a filter settled a question, is acted on
-only when a *miss file*, the skill's record of a question settled without a person, backs it.
-When a worker sends such a reply's surface (GitHub or Linear) and id over `igor lore-search`'s
-channel, the Igor SHALL read the reply, run the skill's `miss-check` with its own credentials
-where *The Igor runs a miss check only where its handback named* allows, and return the output.
+A worker acts on an `Inquisitor: ` reply, the *answer service*'s word that a filter settled a
+question, only when a *miss file*, the skill's record of a question settled without a person,
+backs it. When a worker runs `igor lore-search --miss-check` with such a reply's surface (GitHub or
+Linear) and id on standard input, the Igor SHALL read the reply, run `miss-check` with its own
+credentials where *The Igor runs a miss check only where its handback named* allows, and return
+its output.
 
 #### Scenario: A worker acts on a reply its Igor found backed
 
 - **WHEN** a worker's handback question carried `Concerns: o/api`, and an `Inquisitor: ` reply
   numbering that question answers it
-- **AND** the worker passes the reply's surface and id through `igor lore-search`
+- **AND** the worker passes the reply's surface and id through `igor lore-search --miss-check`
 - **THEN** the Igor runs `miss-check` for `o/api` and returns its output, and the worker acts on
   the reply only when the output's `backed` is `true`
 
@@ -369,7 +389,8 @@ repository, not to be quoted in the item. The run SHALL see nothing else of that
 ### Requirement: The loop publishes no line of a more private answer
 
 Where `file-answer` gave a run an answer from a repository more private than the item, the Igor
-SHALL publish no pull request, comment or handback for that run holding a line of that answer,
+SHALL publish no pull request, comment, handback or questions-branch file for that run holding a
+line of that answer,
 comparing non-blank lines with leading and trailing whitespace removed. It SHALL hand the item back
 instead, saying only that the output held text from a more private repository, and the run's
 record SHALL note the refusal without the line.
@@ -649,7 +670,8 @@ public for the branch's repository and as private for the others.
 
 ### Requirement: The Igor sets where a pushed file was asked from
 
-Before it pushes a log or miss file, the Igor SHALL set its `asked_from` to the item's repository.
+Before it pushes a log or miss file, the Igor SHALL set its `asked_from` to the item's repository,
+except as follows.
 In a log file into which it writes an answer, it SHALL set `asked_from` to the most private
 repository among the `asked_from` of the files it answers, or to the item's repository where it
 writes no `answers`.
@@ -782,6 +804,12 @@ record SHALL say its question can be checked by no process.
 - **THEN** the state branch's handback record holds the question's number and hash, and neither
   `o/secret` nor its concerns line
 - **AND** the Igor's state directory holds both under `handbacks/`
+
+#### Scenario: A handbacks file that cannot be written is recorded
+
+- **WHEN** a handback's question concerns the private `o/secret`, and the Igor cannot write its
+  `handbacks/` file
+- **THEN** the run's record says that question can be checked by no process
 
 ### Requirement: Only the process holding a private question's repository checks it
 

@@ -1,5 +1,23 @@
 # lore-firing: constraints, rejected alternatives and rationale
 
+## Rejected
+
+- **Rejected: Skills declaring scripts safe for a worker to run, with a read-only lore snapshot.**
+  Facing: a worker running the inquisitor skill needs lore and questions-branch search.
+  Lost because: a worker's Bash runs only its role's `commands`, and the Igor already holds the
+  lore checkout and the run's scope, so a snapshot would hand the worker what igor otherwise keeps
+  from it, [`allowedTools` built from `role.commands` in `src/execute.ts`](../../../src/execute.ts).
+  Instead: the Igor runs every search for its worker over `igor lore-search`.
+  Paths: src/execute.ts
+- **Rejected: A salt or keyed hash for the question hashes in a handback record.**
+  Facing: a reader of the state branch could learn a short, predictable question by hashing
+  likely questions.
+  Lost because: such a hash reveals only a question the handback comment already shows, to an audience no wider by visibility: the comment sits on an item of a repository a role works,
+  the hash on the lore repository's state branch, and `visibility-guard` never works a private
+  repository through a public lore store, [igor PR #220's *A private repository is never worked through a public lore store*](https://github.com/adamstallard/igor/pull/220).
+  Instead: the record keeps each question's plain hash.
+  Paths: src/handoff.ts
+
 ## Rationale
 
 - **Rationale: The Igor sets an answer's authority from its author's access.**

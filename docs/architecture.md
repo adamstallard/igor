@@ -328,12 +328,10 @@ The Igor searches two kinds of place. It matches the question's words against th
 entries in the run's role's scope, as plain text with no model, ranked and capped at 20 by the
 inquisitor's own rule. An entry scoped to a project whose repository is more private than the
 item's is left out, as it is from firing. It also runs the inquisitor skill's `branch-search`
-script on two `questions` branches, the item's repository's and the lore repository's. Those
-branches hold a file for each logged question and answer. The Igor passes the script the ids of
-the entries in the role's scope; the script drops each hit that cites any other entry and labels
-the rest, for instance with whether an answer may be acted on, and the Igor returns the hits
-with those labels unchanged. igor, the program, keeps no copy of the rules for the
-questions-branch files: who may answer, and what an item may see, are the skill's. When the Igor
+script on two `questions` branches, the item's repository's and the lore repository's. Those branches hold a file for each logged question and one for each answer. The script labels each hit, for
+instance with whether an answer may be acted on. The Igor withholds every hit from a branch whose
+repository is more private than the item's, and returns the rest with those labels unchanged. igor, the program, keeps no copy of the skill's labelling rules: who may answer is the skill's
+to decide, and igor adds only the visibility filter just described. When the Igor
 spawns a worker it sets `IGOR_RUN=worker`, which tells the skill's scripts that they run for an
 Igor and must keep a worker's limits, such as pushing nothing themselves. An inquisitor run the
 Igor starts itself, to filter a question with no worker, gets `IGOR_RUN=igor` and the same

@@ -33,12 +33,13 @@
 - [ ] 2.5 The Igor runs the inquisitor skill's `branch-search` from the copy in the worker's
       pinned skills directory (the `pinned-skills` change), with its own App token, on the item's
       repository's and the lore repository's questions branches, passing `--item` and, for a
-      Linear item, `--linear`, and hands the script's JSON output to the worker unchanged. Where a
-      call fails, the results name that branch as not searched and keep the other branch's hits.
-      Against a stub script, write tests for the scenarios of *The Igor reads two questions
-      branches with branch-search*, *A branch search that fails is named as not searched*, *igor
-      holds no copy of the questions-branch search rules* and *The Igor runs no skill script its
-      worker could have written*
+      Linear item, `--linear`, and hands the script's JSON output to the worker unchanged apart
+      from the hits it withholds. Where a call fails, the results name that branch as not searched
+      and keep the other branch's hits. Against a stub script, write tests for the scenarios of
+      *The Igor reads two questions branches with branch-search*, *A branch search that fails is
+      named as not searched*, *igor holds no copy of the questions-branch search rules*, *The Igor
+      withholds every hit from a more private questions branch* and *The Igor runs no skill script
+      its worker could have written*
 - [ ] 2.6 The Igor runs `miss-check` for a reply a worker names, reading the reply by its id and
       its handback record (4.4), and `file-answer` for each question it pushed to a more private
       repository. Tests for the scenarios of *The Igor checks a reply's miss file for its

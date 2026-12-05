@@ -1,5 +1,32 @@
 ## MODIFIED Requirements
 
+### Requirement: Candidates are proposed as pull requests, one per dominant author
+
+Proposing SHALL group candidates by their **dominant author** — the author contributing the
+most provenance items — and open exactly one pull request per dominant author containing that
+author's candidates, on a branch carrying a recognizable prefix. The prefix is a convention for
+people reading a branch list; recognizing a pull request as a proposal MUST NOT depend on it, since anyone can name a branch
+with that prefix.
+Proposing SHALL work on any directory of candidate entries, whether mined or hand-authored. An entry a run proposes is the exception to this grouping and assignment, proposed and assigned as *The Igor proposes a run's lore
+entries as provisional* and *A run entry goes to whoever gave the answer it records* say.
+
+#### Scenario: Batch split by dominant author
+
+- **WHEN** a batch of candidates has 3 distinct dominant authors
+- **THEN** 3 pull requests are opened, each containing only that author's candidates
+- **AND** each is assigned to that author
+
+#### Scenario: Hand-authored candidates take the same path
+
+- **WHEN** the candidates were written by a person rather than mined
+- **THEN** they are proposed the same way
+- **AND** the dominant author is the person who wrote them
+
+#### Scenario: Equal contribution
+
+- **WHEN** two authors contribute the same number of provenance items to a candidate
+- **THEN** the author whose most recent contribution is later is treated as dominant
+
 ### Requirement: Minting an id checks the default branch and says when the id moved
 
 Minting an id SHALL gate against the checkout and against the default branch's store, read when the

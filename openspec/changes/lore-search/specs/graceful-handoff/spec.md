@@ -293,8 +293,8 @@ failed write of the question file, which says that copy is missing.
 The Igor SHALL create, the first time it uses a state directory, a random *state-directory id* in a
 file directly in it, mode 0600, and keep it. It SHALL create and read that file without following
 a link, and treat as no id a link there, or a file that has more than one hard link, is not regular or
-cannot be read. Igor SHALL NOT detect a copy of a state directory taken while a process uses it;
-such a copy is unsupported.
+cannot be read. A copy of a state directory taken while a process uses it is unsupported: both copies hold one id,
+and nothing detects it.
 
 #### Scenario: The state-directory id is created once and kept
 

@@ -7,11 +7,24 @@
   answered a question, so no person was asked. The rule put to the owner: a review picks the
   entries it proposes as unused by fire count alone, and a citation can only keep an entry from
   being proposed, never cause it to be; the review reads citations from the lore repository's
-  questions branch. No capability's spec defines that review yet, and the owner has not decided
-  the rule, so until then this change says nothing about how a review uses citations. If the owner
-  adopts the rule, it goes either into this change, as a requirement of `lore-review` with a
+  questions branch. No capability's spec defines a review that proposes entries as unused yet. The owner answered on 2026-10-20
+  that the rule holds (commit f5f9fe8a) and is reconsidering that answer, so until he decides this change says nothing about how a review uses citations. If the owner, after reconsidering, keeps the rule, it goes either into this change, as a requirement of `lore-review` with a
   Rationale entry in that capability's decision record, or into the later change that specifies
-  the review. If the owner rejects it, nothing is written.
+  the review. If the owner drops it, nothing is written.
+
+- **Does a flagged-held item get answer runs?** `directed-interaction` (#140), which archives before this change, answers a mention by someone
+  with write access on any item with a model run that does not claim the item and posts a reply.
+  On a flagged-held item that run can meet the sensitive question that put the item on hold, and
+  no flagged-run rule limits a reply's text. Until the owner decides, nothing keeps such runs off
+  a flagged-held item. The alternatives: a flagged-held item gets no answer run until released, a
+  rule this change adds to `work-triage` and #140 cites; or answer runs go ahead under the
+  flagged-run rules.
+- **Is a flagged question safe on a host where workers run as the Igor's user?** Under `igor run`
+  the worker is the Igor's own user, so a later worker, on any item, can read every file under
+  `flagged-questions` and `handbacks/` on that host, with the questions, session-log copies and
+  private repository names they hold. Until the owner decides, those files are kept as on any
+  host. The alternatives: under `igor run`, keep no question or session-log copy on the host, saying only, in the handoff and the ledger
+  row, that a question was not kept; or refuse flagged work under `igor run`.
 
 ### Facts a task measures
 
@@ -49,3 +62,21 @@ Each entry's task measures the fact before anything resting on it is built.
   (#161). Until it exists igor works no Linear item.
 - **Where igor's scribe writes its decision records** waits on igor PR #202 (task 7.4). Until
   then `igor lore-search` searches lore entries only, and filter 1 finds no decision record.
+
+### Known limits
+
+- **A lost or reset state branch releases every flagged hold.** Holds are read from the ledger on
+  the state branch, so losing that branch releases them all, and a hold whose question was not
+  kept and that left no session-log copy leaves no file for the `hold mismatch` notice to find.
+  It is accepted as rare and mostly self-healing: a rerun of the item meets the same question
+  and is flagged-held again.
+- **A steered worker can get a question file about a personal or secret matter pushed.** The
+  Igor sees a category only in the run's flag, and a flagged run pushes nothing to a questions
+  branch. A worker steered by its item's text, a prompt injection, that omits the flag gets such a file pushed from an
+  unflagged run, for every role whose search reads that branch to find; `credential-redaction` (#217) still refuses one holding a
+  credential.
+- **A marker file is not used to flag a run cut short.** A worker could write a marker in its
+  workspace when it meets a question with a category (vulnerability, secret or personal), which the Igor could read even from a run
+  cut short. It would be written by the same worker as its report, so it would add a second
+  place to read without being any more trustworthy; a run without its completed report counts
+  as flagged instead.

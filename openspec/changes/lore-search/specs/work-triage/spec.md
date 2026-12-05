@@ -219,11 +219,11 @@ SHALL start none.
 
 ### Requirement: A writer's edit requests a release of the earlier flagged holds
 
-A process of the role that sees an attributable edit by a writer SHALL append a ledger row whose
-`reason` is `release requested`, unless one is recorded for that edit. That row SHALL cover the
-flagged holds whose `needs a person` rows came before it. Write access is read as *A flagged hold
-is released only by the operator or a writer's edit* says; how an edit's author is read is the rule of
-#141 (`defer-a-closed-pull-request`).
+A process of the role that sees an attributable edit by a writer, as *A flagged hold is released
+only by the operator or a writer's edit* reads one, SHALL append one `release requested` row for it
+unless one is recorded. The row covers the flagged holds whose `needs a person` rows came before
+the edit, and is of a kind that is not a run (`stuck-conditions`), so readers counting runs skip
+it. How an edit's author is read is #141's rule (`defer-a-closed-pull-request`).
 
 #### Scenario: A process on the directory deletes on a release another process saw
 
@@ -425,9 +425,10 @@ naming the item and ids and telling the operator to run `igor release` on that d
 ### Requirement: Any mismatch between the record and the files opens a notice
 
 Each process SHALL compare the flagged-hold record with its own state directory each cycle, and
-the record with the ledger. An open entry with a `needs a person` row whose named file is absent
-from that directory, except one whose question was not kept, a file under `flagged-questions` no open entry names, or an open `needs a person` row with
-no entry, SHALL open the `hold mismatch` notice, its log naming the item, the id and what it found.
+the record with the ledger, and SHALL open the `hold mismatch` notice, its log naming the item, the
+id and what it found, on any of these: an open entry naming that directory's id whose `needs a
+person` row exists and whose named file is absent there, unless its question was not kept; a file
+under `flagged-questions` no open entry names; or an open `needs a person` row with no entry.
 
 #### Scenario: A file no entry names opens the mismatch notice
 

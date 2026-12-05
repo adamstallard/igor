@@ -58,8 +58,9 @@ Execution SHALL construct the worker's environment rather than inheriting the Ig
 carry no credential but the token of the seat the work is charged to: the tokens of other seats,
 and the credential the Igor acts on its surfaces with, MUST NOT be present. If a token source
 the chosen seat names yields no token, execution SHALL fail naming it and spawn no worker.
-Besides that token, only the search path, a home directory, the host's network settings and
-`IGOR_RUN` are passed.
+Besides that token, only these are passed: the search path; the run's own home directory, from
+`pinned-skills` (#174), so no run reads another's Claude state; the host's network settings; and
+`IGOR_RUN`.
 
 #### Scenario: The surface credential is absent
 
