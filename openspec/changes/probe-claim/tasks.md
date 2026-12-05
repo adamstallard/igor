@@ -74,13 +74,14 @@
       has landed, which the deciding read relies on. It does, in 60 of 60 trials; the
       Rationale entry for *The read that decides a probe is fresh, in storage order* in
       `openspec/specs/stuck-conditions/decisions.md` holds the measurement and its limits
-- [ ] 4.3 Once 4.1 sets the append deadline, check that `SWEEP_AFTER_MS` still exceeds by 5
-      minutes the longest a live Igor's probe row can go before the run row that ends it,
-      counting one probe settle interval per key, `work-claiming`'s settle interval for the
-      claim, the tree's provisioning, the run up to its ceiling, publication and the run row's
-      append. Record in `openspec/specs/stuck-conditions/decisions.md` the largest claim settle
-      interval that keeps the margin, with the measurements as its Evidence. Task 2.8 refuses a
-      role over that value, and the shipped default of 10 seconds must stay under it
+- [ ] 4.3 Once 4.1 sets the append deadline, check that `SWEEP_AFTER_MS` still exceeds by 5 minutes
+      the longest a live probe row can go before the run row that ends it, counting, for each
+      condition key the probe item probes, that key's probe row's append up to the append deadline,
+      one probe settle interval and the read that follows; then `work-claiming`'s settle interval
+      for the claim, the tree's provisioning, the run up to its ceiling, publication and the run
+      row's append. Record in `openspec/specs/stuck-conditions/decisions.md` the largest claim
+      settle interval that keeps the margin, with the measurements as its Evidence. Task 2.8 refuses
+      a role over that value, and the shipped default of 10 seconds must stay under it
 - [ ] 4.4 Before archiving, check that each of these needs is in the issue body of the change it
       names. File an issue for any need not met by then, and tick this task with a pointer to
       that issue, or to the issue bodies where every need is met:

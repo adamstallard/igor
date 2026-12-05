@@ -234,11 +234,12 @@ own only the probe row it appended, never another bid's row for the same item.
 
 ### Requirement: An Igor whose clock is more than 2.5 minutes off bids for no probe
 
-Before each probe bid, an Igor SHALL compare its clock with the `Date` header of its latest
-response from GitHub. Beyond 2.5 minutes apart it SHALL bid for no probe, though it takes other
-items, and SHALL write to its own output, not the execution log, how far off its clock is,
-because the rules here assume any two Igors' machines agree within 5 minutes, which holds when
-each is within 2.5 minutes of GitHub.
+Before each probe bid, an Igor SHALL compare the `Date` header of its latest response from GitHub
+with its own clock's reading when that response arrived. When the header and that reading are more
+than 2.5 minutes apart, it SHALL bid for no probe, though it takes other items, because the rules
+here assume any two Igors' machines agree within 5 minutes, which holds when each is within 2.5
+minutes of GitHub. It SHALL then write how far off its clock is to its own output, not the execution
+log.
 
 #### Scenario: An Igor whose clock is 3 minutes off bids for no probe
 
