@@ -3,8 +3,8 @@
 ### Requirement: A tracker adapter finds the comments that mention the Igor
 
 A tracker adapter SHALL return the items in given repositories on which the Igor's own account
-is mentioned, in a comment or in the item's body, with the id, link, author, author's numeric id
-and text of each comment or body that mentions it. A candidate that arrives from a mention SHALL
+is mentioned, in a comment, a pull request review or the item's body, with the id, link, author,
+author's numeric id and text of each one that mentions it. A candidate that arrives from a mention SHALL
 carry those as its requester, beside the normalized shape.
 
 #### Scenario: A mention arrives with its requester
@@ -12,6 +12,11 @@ carry those as its requester, beside the normalized shape.
 - **WHEN** a person comments `@acme-backend can you look at this?` on an issue
 - **THEN** the adapter returns the issue, with that comment's id, link, author, author's numeric
   id and text as its requester
+
+#### Scenario: A mention in a pull request review
+
+- **WHEN** a person submits a review whose body mentions `@acme-backend`
+- **THEN** the adapter returns the pull request, with that review as its requester
 
 #### Scenario: A mention in an issue's body
 
@@ -21,7 +26,7 @@ carry those as its requester, beside the normalized shape.
 
 ### Requirement: A mention is found by reading the repositories, not by search
 
-A tracker adapter SHALL find a mention by reading the comments and item bodies changed on the given
+A tracker adapter SHALL find a mention by reading the comments, reviews and item bodies changed on the given
 repositories since `directed-interaction`'s mentions source last read them, matching, without regard to
 case, `@` and the Igor's account name, less any `[bot]` suffix, with no letter, digit or hyphen just before
 the `@` or just after the name. It SHALL NOT rely on the surface's search, which finds no
@@ -30,6 +35,11 @@ mention of an App's account.
 #### Scenario: A mention of an App's account is found
 
 - **WHEN** the Igor's account is `acme-backend[bot]` and a person comments `@acme-backend fix this`
+- **THEN** the adapter returns the item, with that comment as its requester
+
+#### Scenario: A mention in other letter case is found
+
+- **WHEN** the Igor's account is `acme-backend[bot]` and a person comments `@Acme-Backend fix this`
 - **THEN** the adapter returns the item, with that comment as its requester
 
 #### Scenario: A longer name is not a mention

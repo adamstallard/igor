@@ -54,9 +54,12 @@ to reply to.
   shared surfaces is the entire premise.
 - **Being mentioned is how an Igor learns it was addressed.** Discovery is a query and
   comments are read only on items it returns, so a mention on any other item is invisible.
-  A mentions source fixes that with no new mechanism: each mention it finds passes the same
-  watermark (the mark of how far discovery has read), screening and triage as any candidate. It checks the author's write access before it
-  hands an item on, so a stranger's mention cannot bring an item to triage.
+  A mentions source fixes that with no new mechanism: it keeps its own watermark (the mark of
+  how far a source has read), as every source does, and each mention it finds goes through
+  screening and triage as any candidate. It checks the author's write access before it hands an
+  item on, so a stranger's mention cannot bring an item to triage. It reads GitHub only, since
+  authority is write access on a repository, which a Linear issue does not have; a mention made
+  on Linear is not read.
 - **A mention narrows the action space rather than widening it.** A mention from someone with
   write access gets work done only on an open pull request the Igor authored, or on an open issue
   that nobody else holds or is assigned to and that has no work in flight. Anywhere else it gets an answer only: the Igor
@@ -145,7 +148,11 @@ to reply to.
   looks for an issue that already links the request, and neutralizes each `@` it copies so the
   issue notifies nobody. Without this, work suggested on a pull request lives only in a comment
   thread, where nothing can discover it or be scoped to it. Opening an issue is a new role
-  action and must be granted like any other, so a mention still cannot widen a role.
+  action and must be granted like any other, so a mention still cannot widen a role. Where the
+  role claims on another tracker, such as Linear, a mention on GitHub gets no other work, but may
+  still have the issue filed on that tracker. The Igor then takes no claim anywhere, since it
+  does not work the issue. `work-claiming` already has an Igor file an issue on the claiming
+  tracker for a request made in a chat channel, such as Discord.
 - **An answer to a question the Igor asked may be acted on.** An Igor that posts a decision with
   numbered options — bug-hunter's open decisions on a pull request it published, per
   [#139](https://github.com/adamstallard/igor/issues/139) — takes the answer from a comment that
@@ -180,7 +187,7 @@ Explicitly out of scope:
   closed items.
 - `role-config`: `allow` gains `issue`, and a role file gains `conversation_share`.
 - `work-claiming`: a reply to a mention is posted without a claim.
-- `surface-adapter`: an adapter finds the comments that mention the Igor, with their author as
+- `surface-adapter`: an adapter finds the comments, reviews and item bodies that mention the Igor, with their author as
   the requester; reads whether a party may write to a repository; and opens an issue or finds
   one linking a comment.
 

@@ -3,10 +3,11 @@
 ### Requirement: A requested candidate enters triage as an ordinary candidate
 
 A candidate from `directed-interaction`'s mentions source SHALL go through the universal skips,
-lane and model stage as a discovered one, except where the held, closed and in-flight skips let a
-mention through, as those three requirements below say. A mention that may only be answered,
-under *A mention narrows what an Igor may do*, SHALL bypass the lane and the model stage, which
-only pick work. A mention asking for work that either would skip SHALL get only a reply.
+lane and model stage as a discovered one, except where the held, closed and in-flight skips below
+let it through. A mention that *A mention narrows what an Igor may do* allows no work whatever
+triage finds SHALL bypass the lane and the model stage. For any other, the model stage SHALL also
+judge whether it asks for work; if not, or if the lane or model stage skips it, it SHALL get only
+a reply.
 
 #### Scenario: A request is screened like anything else
 
@@ -20,20 +21,33 @@ only pick work. A mention asking for work that either would skip SHALL get only 
   did not author, where a mention may only be answered, and the role's lane excludes it
 - **THEN** the Igor answers, and no model call triages the pull request
 
-#### Scenario: Provenance distinguishes them
+#### Scenario: A question on an item the Igor could work is answered
 
-- **WHEN** a candidate arrived from a request
-- **THEN** its record says so, and a discovered candidate's does not
+- **WHEN** someone with write access asks the Igor "why does this fail?" on an open issue in the
+  role's lane that nobody holds
+- **THEN** the model stage finds that the mention asks for no work
+- **AND** the Igor answers, and neither claims nor works the issue
 
 ### Requirement: The mentions source is considered first
 
 The mentions source SHALL be a source of its own, considered before every discovery source. An
-item it and discovery both return in one cycle SHALL be taken as the mention's candidate.
+item it and discovery both return in one cycle SHALL be taken as the mention's candidate. Triage's
+record of a candidate from the mentions source SHALL say it came from a mention.
 
 #### Scenario: Requests are considered first
 
 - **WHEN** a cycle has both requested and discovered candidates
 - **THEN** the requested ones are considered first
+
+#### Scenario: An item both sources return is the mention's
+
+- **WHEN** a discovery source and the mentions source both return one issue in a cycle
+- **THEN** triage considers it once, as the mention's candidate
+
+#### Scenario: Provenance distinguishes them
+
+- **WHEN** a candidate arrived from a request
+- **THEN** its record says so, and a discovered candidate's does not
 
 ## MODIFIED Requirements
 

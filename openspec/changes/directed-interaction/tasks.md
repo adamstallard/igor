@@ -15,19 +15,20 @@
 - [ ] 1.2b Check the mention's author's write access in the mentions source, before it hands
       the item on, so a stranger's mention never brings an item to triage
 - [ ] 1.2c Every answer ends with a reply from the role's bot account linking the mention. Skip a
-      mention that has such a reply or a held claim for its answer; where only an issue links it,
-      post the reply with the issue's link
+      mention that has such a reply, a held claim for its answer, or a run answering it; where
+      only an issue links it, post the reply with the issue's link
 - [ ] 1.2d Read a comment that is a stop or a go-ahead under `work-claiming` as that, never as a
-      request
-- [ ] 1.2e Read only the repositories in the role's reach, and read a mention in an item's body
+      request. A go-ahead naming a recorded option also chooses it; a stop naming one does not
+- [ ] 1.2e Read only GitHub, and there only the repositories the role's `sources` read and those
+      holding its artifacts, and read a mention in an item's body
       with the item's author as requester
 - [ ] 1.2f Hold back answers on a stopped item until it is eligible again, without losing the
       mention
 - [ ] 1.2g In the mentions source, when no seat of the role has headroom, hold back each mention
       from someone with write access, and reply with the hour and approximate marking a
       handoff would state, only if that
-      mention has no such reply yet, some seat's return hour can be stated, and the role's
-      `allow` has `comment`; that reply does not
+      mention has no such reply yet, some seat's return hour can be stated, the role's
+      `allow` has `comment`, and no discovery source returned the item that cycle; that reply does not
       answer the mention. Hold the source's watermark below a held mention, as 5.0 does
 - [ ] 1.3 Requests are their own source and are considered first
 - [ ] 1.4 Tests: mentioned outside the query reaches triage; a stranger's mention outside it
@@ -66,16 +67,25 @@
 
 - [ ] 3.1 A mention gets work done only where triage would work the item, the role takes its claims
       on the item's own tracker, and nobody else holds or is assigned it: an open artifact the Igor
-      authored, or an open issue with no work in flight. Elsewhere it gets an answer only. A role without `comment` neither answers nor acts
+      authored, or an open issue with no work in flight. Elsewhere it gets an answer only, or an
+      issue filed (8.2) where the role claims on another tracker. A role without `comment` neither
+      answers nor acts
 - [ ] 3.2 An answer-only mention from someone with write access gets past triage's held,
       in-flight and closed skips, and bypasses the lane and the model stage. A mention that may
       get work goes through the lane and the model stage like any candidate and gets past only
       the in-flight skip, which counts the Igor's own open pull request, so it reaches that pull
-      request
+      request. For such a mention, the model stage's verdict also says whether it asks for work;
+      one that asks for none gets an answer only
 - [ ] 3.3 For an answer only, the worker is told it may not publish and that its answer should
-      carry the change; reply on the item with no claim, no settle interval and no marker
+      carry the change; reply on the item with no claim and no settle interval. When the run
+      starts, write an execution-log record naming the mention, as #150's task 13.29 records a
+      mention whose run on a phase-one pull request waits for its consistency read. Have 1.2c
+      skip a mention whose record has no end record and was written by the process still
+      running, so that a run that crashed blocks nothing
 - [ ] 3.4 An answer that opens an issue or acts on a chosen option takes a claim on the item
-      first
+      first. On an artifact the Igor authored, the item is the one the artifact is for, found
+      through the tracker adapter's link from the artifact; a push to the artifact claims it too, and
+      the artifact holds no claim. Where the claim fails, answer only
 - [ ] 3.5 Pass a mention's and a reply's text to the worker delimited as untrusted content
 - [ ] 3.6 Tests: the holder keeps the item; a mention on a person's pull request gets an answer
       only; a mention cannot widen permissions; an answer that acts claims first; a mention's
@@ -118,7 +128,8 @@
 - [ ] 8.1 A new role action, `issue`, for opening an issue, added to `ACTIONS` in `src/role.ts`
       and granted nowhere by default. Leave the chat path in `src/chat.ts` unchecked: the issue
       it opens for a chat request needs no `issue`
-- [ ] 8.2 Asked by someone with write access where a mention may get work done, claim the item,
+- [ ] 8.2 Asked by someone with write access where a mention may get work done, claim the item;
+      where the role claims on another tracker, take no claim, as the chat path takes none. Then
       look for an issue that already links the mention, and file one only if none does: in the
       claiming tracker (on GitHub, the item's repository), naming what was asked, where, and by
       whom. So that the issue notifies nobody the request names, write U+200B (zero-width space)
