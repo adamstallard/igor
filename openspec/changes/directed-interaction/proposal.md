@@ -33,8 +33,8 @@ to reply to.
   `{admin, maintain, push, triage, pull}`, and `user.role_name`. The string reports `admin`
   for an admin and `write` for a maintainer, so comparing it to `"write"` excludes the people
   with the most authority. GitHub does support fine-grained custom repository roles and names
-  them in `role_name`, but every one of them is assumed to resolve to those booleans (task 2.6 measures it), so no mapping
-  from a role name to Igor's semantics is needed.
+  them in `role_name`, but the read uses only `permissions.push`, so no mapping from a role name
+  to Igor's semantics is needed.
 
 - **An Igor does not talk to strangers.** Answering anyone who can comment on a public
   repository is a different product, and it is a seat anybody can drain by asking questions.
@@ -54,8 +54,8 @@ to reply to.
   shared surfaces is the entire premise.
 - **Being mentioned is how an Igor learns it was addressed.** Discovery is a query and
   comments are read only on items it returns, so a mention on any other item is invisible.
-  A `mentions:` source fixes that with no new mechanism: it flows through the same watermark,
-  screening and triage as every other candidate. It checks the author's write access before it
+  A mentions source fixes that with no new mechanism: each mention it finds passes the same
+  watermark (the mark of how far discovery has read), screening and triage as any candidate. It checks the author's write access before it
   hands an item on, so a stranger's mention cannot bring an item to triage.
 - **A mention narrows the action space rather than widening it.** A mention from someone with
   write access gets work done only on an open pull request the Igor authored, or on an open issue
@@ -70,9 +70,9 @@ to reply to.
   That is a stronger guarantee than detecting manipulation.
 
   A plain answer claims nothing. A claim tells other Igors to stand off an item; with none, no
-  stop receipt is owed, nothing blocks, and no claim marker or settle interval applies. An answer that acts, by opening an
-  issue or acting on an option the person chose, takes a claim first, as Adam decided on #179 on
-  2026-10-28 (its decision 62): two of a role's processes acting would act twice.
+  stop receipt is owed, nothing blocks, and no claim marker or settle interval applies. Where a
+  mention may get work done, an answer that acts, by opening an issue or acting on an option the
+  person chose, first claims the item it was asked on, as every pickup does.
 
   An answer is not a mode that can only describe problems. The worker still investigates and
   still works out the change; a comment carrying the fix is delivery, and for a small one it
@@ -91,10 +91,6 @@ to reply to.
   guardrails; only provenance differs. Requested work outranks discovered work, because a
   person asking is a far stronger relevance signal than a query match — which is source
   ordering rather than a priority mechanism: requests are their own source, listed first.
-
-  This composes with rank offsets without anything new. Requests are a separate list, so the
-  highest rank starts at the first request; a process already working an item is not planning
-  a cycle, so "unless they are busy" needs no concept of busy.
 - **Out-of-lane requests are declined with a route**, not a bare refusal — "not my lane,
   `igor-backend` covers it" — is not in this change:
   [#162](https://github.com/adamstallard/igor/issues/162) builds it, and answering lore questions.
@@ -129,10 +125,10 @@ to reply to.
   collaborator, and blocking an account, which is nuclear — and an Igor's App can write to the
   repository, so locking a conversation does not restrain it either. **What bounds a loop on a
   surface with no usable moderation is open.**
-- **Igors do not question each other through mentions** (decided 2026-10-04). Every Igor posts
+- **Igors do not question each other through mentions.** Every Igor posts
   as its GitHub App's bot account, and a mention from any bot account gets no answer and no
   work, whatever GitHub's permission lookup reports for it. So neither another Igor nor any
-  other bot directs an Igor.
+  other bot directs an Igor. A stop is not a mention, so any Igor can still stop another.
 - **A requested item records who asked and what they said.** The decision log already carries
   the item, the stage, the outcome and triage's reason, and the execution record adds the seat,
   the cost, what changed and what was refused. For a discovered item that is complete, because
@@ -143,7 +139,7 @@ to reply to.
   abstract — it is what distinguishes a request from an injection after the fact, and "who told
   it to" is the first question anybody asks about an Igor that did something odd.
 
-- **A person with authority can have an Igor file an issue.** Asked to track something on a pull
+- **A person with write access can have an Igor file an issue.** Asked to track something on a pull
   request it authored, or on an issue nobody holds, an Igor opens an issue in the same repository
   carrying what was asked, where, and by whom, and does not work it. It claims the item it was asked on first,
   looks for an issue that already links the request, and neutralizes each `@` it copies so the
@@ -156,7 +152,8 @@ to reply to.
   mentions it. Matched against what it recorded when it asked, never read back out of the
   description, so a reply can choose among options the Igor already proposed but cannot add one.
   Mentioning a different Igor gets that Igor's answer only, since it did not author the
-  artifact (Adam, 2026-11-02); for that role to do the work, the person opens an issue for it.
+  artifact; for that Igor's role to do the work, the person opens an issue for the role, or has an
+  Igor file one.
 
 Explicitly out of scope:
 
@@ -178,8 +175,9 @@ Explicitly out of scope:
 
 - `work-triage`: gains a second entry point. A requested candidate arrives from a mention
   rather than from discovery, carries its requester, and is ordered ahead of discovered work
-  by being its own source listed first. A mention that gets an answer only passes the skip of
-  an item somebody else holds.
+  by being its own source listed first. Any mention from someone with write access passes the skip
+  of an item with work in flight; only one that gets an answer only passes the skips of held and
+  closed items.
 - `role-config`: `allow` gains `issue`, and a role file gains `conversation_share`.
 - `surface-adapter`: an adapter finds the comments that mention the Igor, with their author as
   the requester; reads whether a party may write to a repository; and opens an issue or finds

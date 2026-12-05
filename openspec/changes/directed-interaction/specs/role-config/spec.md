@@ -1,15 +1,40 @@
 ## MODIFIED Requirements
 
+### Requirement: A role's `allow` names only actions from a closed vocabulary
+
+A role's `allow` SHALL list only actions from a closed set: `comment`, `review-comment`, `draft-pr`,
+`pr`, `label`, `issue`. A role that lists any other word SHALL be refused at load, naming the valid
+actions. An Igor needs `issue` to file an issue a person asks for in a mention
+(`directed-interaction`), not to open one for a request made in chat (`work-claiming`). An org base is advised, not required, to
+ship with `[draft-pr, comment]`, whose actions are all reversible.
+
+#### Scenario: An action outside the vocabulary is refused
+
+- **WHEN** a role's `allow` lists `unassign`
+- **THEN** the role is refused at load, naming the valid actions
+
+#### Scenario: Opening an issue is an action a role may list
+
+- **WHEN** a role's `allow` lists `issue`
+- **THEN** the role loads
+
+#### Scenario: A chat request opens its issue without `issue`
+
+- **WHEN** a person in chat asks an Igor for work that has no issue, and the role's `allow` does
+  not list `issue`
+- **THEN** the Igor still opens the issue on the tracker where it takes claims, as `work-claiming`
+  says
+
 ### Requirement: Merge semantics differ by field kind
 
-Inheritance SHALL merge each field one of three ways. Monotonic, for `allow`, `commands`,
-`budget_share`, `conversation_share` and repositories and surfaces within reach: a role MAY narrow
-and MUST NOT widen what it inherits. Override, for `seat` and the poll, settle and cooldown
-intervals: the most specific wins. Append, for `instructions` and `lane`: levels
-accumulate.
+Inheritance SHALL apply three merge semantics, selected per field:
 
-`allow` is a closed set: `comment`, `review-comment`, `draft-pr`, `pr`, `label`, `merge`,
-`send`, `propose-lore`, `issue`.
+- **Monotonic** for permission-shaped fields (`allow`, `commands`, `budget_share`,
+  `conversation_share` (the share of the role's budget answering may spend), repositories and
+  surfaces in reach): a role MAY restrict what it inherits and MUST NOT widen it.
+- **Override** for settings (`seat`, poll interval, settle interval, cooldown): the most specific
+  level wins.
+- **Append** for `instructions` and `lane`: levels accumulate.
 
 #### Scenario: Role narrows a permission
 
@@ -27,11 +52,6 @@ accumulate.
 - **THEN** validation fails, for the reason widening `allow` fails: a role that can grant
   itself a command can grant itself every command
 
-#### Scenario: An action outside the vocabulary is refused
-
-- **WHEN** a role's `allow` lists `unassign`
-- **THEN** the role is refused at load, naming the valid actions
-
 #### Scenario: Setting overridden
 
 - **WHEN** the org base sets `poll_minutes: 10` and a role sets `poll_minutes: 2`
@@ -48,24 +68,20 @@ accumulate.
 - **THEN** the effective lane still excludes `Human`
 - **AND** no role-level declaration can remove it, because lane constraints are conjoined
 
-#### Scenario: The safe org base allows only what is reversible
+#### Scenario: A conversation share cannot exceed what is inherited
 
-- **WHEN** an organization writes its org base
-- **THEN** the recommended `allow` is `[draft-pr, comment]`, everything reversible and nothing
-  final
-
-#### Scenario: Opening an issue is granted like any action
-
-- **WHEN** the org base allows `[comment, issue]` and a role allows `[comment]`
-- **THEN** the role may not open an issue
+- **WHEN** the org base sets `conversation_share: 0.1` and a role sets `conversation_share: 0.3`
+- **THEN** validation fails, as for any widened permission
 
 ### Requirement: A role declares its sources, lane, behaviour, permissions, and reviewers
 
 A role file SHALL support: `extends`, `seat`, `sources`, `lane`, `instructions`, `allow`,
-`commands`, `budget_share`, `conversation_share`, and `reviewers`. Each `sources` entry MUST
-name a `tracker` and carry that tracker's query verbatim; entries failing validation SHALL be
-rejected. Only `commands` lets a worker run a shell command. It is read from the role alone,
-since a worker could widen a list read from the repository it edits.
+`commands`, `budget_share`, `conversation_share` (what answering mentions may spend), and
+`reviewers`. Each `sources` entry MUST name a `tracker` and carry its tracker's query verbatim.
+Entries failing validation SHALL be rejected.
+
+Only `commands` lets the worker, the process an Igor runs an item in, run a shell command. It is
+declared only in role files and their bases, never in the repository worked on.
 
 #### Scenario: Well-formed role accepted
 
@@ -87,8 +103,3 @@ since a worker could widen a list read from the repository it edits.
 
 - **WHEN** a role declares `conversation_share: 0.2` and inherits none
 - **THEN** the role loads, with that share
-
-#### Scenario: A conversation share cannot exceed what is inherited
-
-- **WHEN** the org base sets `conversation_share: 0.1` and a role sets `conversation_share: 0.3`
-- **THEN** validation fails, as for any widened permission

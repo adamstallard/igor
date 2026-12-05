@@ -64,12 +64,11 @@ Igor does not claim or work it.
 
 ### Requirement: Items with work already in flight are skipped
 
-Triage SHALL skip an item the adapter reports work in flight on, except: the Igor's own artifact
-that cannot merge; its own two-gate artifact with a review it can act on (an approval or change
-request at gate one, a change request later); an item the role's label holds with a claim this
-process carries on: its own rank's, posted by it or a predecessor (with its run id for `igor
-run`), or a gone rank's, as `work-claiming` defines; and a writer's mention. It MUST NOT
-be configurable.
+Triage SHALL skip any item the adapter reports as having work already in flight, unless the
+artifact in flight is the Igor's own and cannot merge, or the item comes from a mention by someone
+with write access. An item from a mention gets the answer or work that `directed-interaction`'s
+*A mention narrows what an Igor may do* allows. This
+rule is universal and MUST NOT be configurable; only its detection is adapter-supplied.
 
 #### Scenario: Item with an open linked artifact skipped
 
@@ -79,7 +78,7 @@ be configurable.
 
 #### Scenario: Rediscovery after completion does not duplicate work
 
-- **WHEN** an Igor has completed an item, released its claim, and the item is rediscovered
+- **WHEN** an Igor has completed an item, unassigned itself, and the item is rediscovered
 - **THEN** the open artifact is detected and the item is skipped
 - **AND** no second artifact is produced
 
@@ -103,44 +102,6 @@ be configurable.
 - **WHEN** an item's in-flight artifact was produced by another party and cannot merge
 - **THEN** it is skipped, because it is theirs
 
-#### Scenario: A gone rank's claim on the Igor's artifact is not skipped
-
-- **WHEN** an item's in-flight artifact was produced by this Igor, and the role's label holds the
-  item with a claim message of a rank that is gone
-- **THEN** it is not skipped, and the process that takes the claim over catches the item up
-- **AND** catching up is `work-claiming`'s: the process carries on the gone rank's claim and
-  brings the Igor's artifact up to date
-
-#### Scenario: An approved specification of one's own is a candidate
-
-- **WHEN** an item's in-flight artifact is this Igor's own gate-one artifact and carries an
-  actionable approval
-- **THEN** it is not skipped, and is resumed for gate two
-
-#### Scenario: A specification of one's own with changes requested is a candidate
-
-- **WHEN** an item's in-flight artifact is this Igor's own gate-one artifact and carries an
-  actionable change request
-- **THEN** it is not skipped, and is resumed for a revision
-
-#### Scenario: A specification awaiting review is still skipped
-
-- **WHEN** an item's in-flight artifact is this Igor's own gate-one artifact and carries no
-  actionable review
-- **THEN** it is skipped, as work in flight
-
-#### Scenario: An approval past gate two is still skipped
-
-- **WHEN** an item's in-flight artifact is this Igor's own and carries paths outside
-  `openspec/changes/`, and carries an actionable approval
-- **THEN** it is skipped, because gate two has already run and merging is a person's to do
-
-#### Scenario: A change request past gate two is a candidate
-
-- **WHEN** an item's in-flight artifact is this Igor's own, past gate one, and carries an
-  actionable change request
-- **THEN** it is not skipped, and is resumed for a revision of the implementation
-
 #### Scenario: A writer's mention on the Igor's own pull request passes
 
 - **WHEN** someone with write access mentions the Igor on its own healthy open pull request,
@@ -158,8 +119,10 @@ be configurable.
 
 Stage one is deliberately loose and written in the tracker's own language, so a source query
 may legitimately omit a state filter. Triage SHALL skip any candidate whose normalized state is
-closed, except an answer-only mention. This is a universal skip rather than a lane, because an
-organization forgetting to write it would produce work on a settled item.
+closed, except to answer a mention that `directed-interaction`'s *A mention narrows what an Igor
+may do* limits to an answer. This is a universal skip rather than a lane, because an organization
+forgetting to write the state filter would produce work on a settled item —
+visible on a surface people watch.
 
 #### Scenario: Closed item skipped whatever the query returned
 
