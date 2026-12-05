@@ -80,7 +80,7 @@ expires; and each credential put in a worker's environment.
 
 Credential redaction SHALL match the value of each variable in the Igor's environment whose name
 contains `TOKEN`, `KEY`, `SECRET`, `PASSWORD` or `CREDENTIAL`, case-sensitively, anywhere, unless
-the name ends in `_FILE` or `_PATH`. It SHALL read the environment each time it runs, with no
+the name ends in `_FILE` or `_PATH` or is `CREDENTIALS_DIRECTORY`. It SHALL read the environment each time it runs, with no
 registration, and match such a value as it matches a registered secret: in the same forms, and
 never where the value is shorter than 8 characters.
 
@@ -94,6 +94,12 @@ never where the value is shorter than 8 characters.
 
 - **WHEN** variables named `GITHUB_APP_PRIVATE_KEY_FILE` and `SECRET_PATH` in the Igor's
   environment each hold a path, and text quotes both paths
+- **THEN** credential redaction leaves the text unchanged
+
+#### Scenario: CREDENTIALS_DIRECTORY is not matched
+
+- **WHEN** `CREDENTIALS_DIRECTORY` in the Igor's environment holds the directory in which systemd
+  put the credentials of the unit the Igor runs as, and text quotes a path inside it
 - **THEN** credential redaction leaves the text unchanged
 
 ### Requirement: A proxy URL in the Igor's environment is registered each time credential redaction runs

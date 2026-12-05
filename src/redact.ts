@@ -15,24 +15,25 @@ import { crc32 } from 'node:zlib'
  * command echoing its remote, or a provider's response.
  *
  * The rule matches **by value**: every secret the Igor holds or gives a worker becomes
- * `[redacted]` wherever it appears, as written, JSON-escaped or URL-encoded. Each value below is
- * registered as the Igor obtains it. The last two it reads from its environment each time `redact`
- * runs:
+ * `[redacted]` wherever it appears, as written, JSON-escaped or URL-encoded. The first four kinds
+ * below are registered as the Igor obtains them. The last two are read from the Igor's environment
+ * each time `redact` runs: proxy credentials are registered then, and credential-named variables
+ * are matched without being registered:
  *
  * - the token of every seat the Igor has read, registered by `resolveToken` in `src/budget.ts`;
  * - the GitHub App's private key, registered whole and line by line by `readCredentials`;
  * - the App's signed JWT and each installation token it mints (`src/app.ts`), each until it
  *   expires;
  * - every credential `workerEnv` puts in a worker's environment: its seat's token or, for a
- *   seat that names none, the host's own login token;
+ *   seat that names none, the Igor's own `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY`;
  * - the credentials in a proxy URL (`rememberUrlCredentials`), read from the Igor's environment
  *   each time `redact` runs and again when `workerEnv` forwards the URL, and a proxy's user name
  *   with no password, registered with its host as `<user>@<host>`. A proxy variable's whole
  *   value is registered too (`rememberUnparsedProxy`), for a value git and curl cannot parse;
  * - the value of every variable in the Igor's environment whose name contains `TOKEN`, `KEY`,
  *   `SECRET`, `PASSWORD` or `CREDENTIAL` (case-sensitively, anywhere in the name), unless the
- *   name ends in `_FILE` or `_PATH`. These are matched without being
- *   registered.
+ *   name ends in `_FILE` or `_PATH` or is `CREDENTIALS_DIRECTORY`, each of which holds a path.
+ *   These are matched without being registered.
  *
  * A value shorter than 8 characters is not matched: were a short placeholder such as `igor`
  * matched, every item id that holds it would be rewritten. Code that obtains a new kind of secret must register it,
@@ -54,6 +55,10 @@ const CREDENTIAL_NAME = /TOKEN|KEY|SECRET|PASSWORD|CREDENTIAL/
 // `GITHUB_APP_PRIVATE_KEY_FILE`, is not matched. It holds a path, which is no secret: matching it
 // would protect nothing, and would remove the path from every record and post that quotes it.
 const PATH_NAME = /_(?:FILE|PATH)$/
+// systemd sets `CREDENTIALS_DIRECTORY` to the directory `LoadCredential=` puts a unit's
+// credentials in. Its name holds `CREDENTIAL`, but its value is a path, so it is not matched
+// either, for the reason above.
+const PATH_VARIABLES: ReadonlySet<string> = new Set(['CREDENTIALS_DIRECTORY'])
 const MIN_VALUE_LENGTH = 8
 /**
  * The variables that set a proxy for the Igor's own `git`, `gh` and `curl`. A proxy's URL can
@@ -237,7 +242,8 @@ function knownValues(env: NodeJS.ProcessEnv, now: number = Date.now()): string[]
       value !== undefined &&
       value.length >= MIN_VALUE_LENGTH &&
       CREDENTIAL_NAME.test(name) &&
-      !PATH_NAME.test(name)
+      !PATH_NAME.test(name) &&
+      !PATH_VARIABLES.has(name)
     ) {
       for (const form of forms(value)) values.add(form)
     }

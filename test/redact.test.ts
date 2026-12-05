@@ -127,6 +127,13 @@ describe('credential redaction strips a registered secret by value', () => {
     expect(redact(text)).toBe(text)
   })
 
+  // @scenario task-execution: CREDENTIALS_DIRECTORY is not matched
+  it('not the value of CREDENTIALS_DIRECTORY, which systemd sets to a path', () => {
+    const env = { CREDENTIALS_DIRECTORY: '/run/credentials/igor.service' }
+    const text = 'cannot read /run/credentials/igor.service/igor-seat-example'
+    expect(redact(text, env)).toBe(text)
+  })
+
   it('the value of a credential-named variable that holds _FILE or _PATH before its end', () => {
     process.env['IGOR_TEST_KEY_FILE_COPY'] = 'opensesame42'
     expect(redact('used opensesame42 to deploy')).toBe('used [redacted] to deploy')
