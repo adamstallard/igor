@@ -359,9 +359,10 @@ Igor replaces credentials with `[redacted]` in every file and commit message bef
 to the branch, and in every comment, issue, pull request and commit message it posts. It
 matches by value every secret it holds or hands a worker: seat tokens, the App's private key,
 its JWT and installation tokens, a proxy's password, and a proxy's user name where the proxy's
-host follows it. It matches the same way the values of variables in Igor's own environment whose
-names hold `TOKEN`, `KEY`, `SECRET`, `PASSWORD` or `CREDENTIAL`, in capitals, and do not end in
-`_FILE` or `_PATH`. It also
+host follows it. It also matches by value the values of variables in Igor's own environment
+whose names hold `TOKEN`, `KEY`, `SECRET`, `PASSWORD` or `CREDENTIAL`, in capitals. It leaves out
+names ending in `_FILE` or `_PATH`, and the variable named `CREDENTIALS_DIRECTORY`: each holds a
+path, which is no secret, though a token read from the file it names is still matched. It also
 matches GitHub and Anthropic tokens by their exact shape, such as a GitHub token whose checksum
 is right, so text that only starts like a token is kept. The full rule is the comment at the top of
 `src/redact.ts`. Anything else is written as it is, and on a public repository anyone can read

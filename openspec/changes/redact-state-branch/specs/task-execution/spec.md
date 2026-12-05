@@ -3,11 +3,11 @@
 ### Requirement: Credential redaction replaces every credential the Igor knows
 
 *Credential redaction*, the one rule applied wherever a change says text is redacted, SHALL replace
-with `[redacted]` every registered secret, matched as written, JSON-escaped and URL-encoded,
-wherever it appears, longest first, and every token of a listed shape. No value shorter than 8
-characters is registered, even of a kind a later requirement registers, and no value that is part of
-`[redacted]` is matched. The set of registered secrets is held
-only in memory, never written or logged.
+with `[redacted]` each value the code registers or matches by value under these requirements, and
+each token of a shape the exact-shape requirement below lists. A value is replaced as written,
+JSON-escaped and URL-encoded, longest first. No value under 8 characters, and none that is itself
+part of the text `[redacted]`, is matched. Registered secrets stay only in memory, never written
+or logged.
 
 #### Scenario: The longer of two registered secrets is replaced whole
 
