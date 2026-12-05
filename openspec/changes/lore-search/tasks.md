@@ -18,11 +18,6 @@
       returns the `active` entries whose scope covers the role, using `scopeMatches`, the
       function firing uses. Tests for *A search never shows an out-of-scope entry*, *A search
       returns no entry that is not active* and *A search hit is not a firing*
-- [ ] 2.2 One exported function that takes entries, rejected candidates and the run's role and
-      returns those a duplicate check may compare a candidate with during the run: in-scope
-      `active` and `provisional` entries and in-scope rejected candidates. A test for *A duplicate
-      check is curation, not a search*. Calling it is left to the changes that build a duplicate
-      check
 - [ ] 2.3 `igor lore-search`: offered to every worker whatever its role's `commands`, reading its
       input on standard input, refusing empty input, and reaching the Igor on a channel only that
       run's worker can reach; the implementation chooses the channel. Role validation never counts
@@ -35,15 +30,15 @@
       lore-search matches lore as plain text*, *igor lore-search ranks and caps its lore hits as
       filter 1 does* and *igor lore-search keeps a project entry from a more visible item's
       run*
-- [ ] 2.5 The Igor runs `branch-search` from the skill version in the worker's pinned skills
-      directory (`pinned-skills`), with its own App token, on the item's repository's and the lore
-      repository's questions branches, passing `--in-scope` with the run's in-scope entry ids, and
-      passes the script's JSON output on unchanged; a failed call names its branch as not
-      searched. Tests for the scenarios of *The Igor reads two questions branches with
-      branch-search*, *A branch search that fails is named as not searched*, *igor holds no copy
-      of the questions-branch rules* and *The Igor passes branch-search the run's in-scope
-      entries*, and for *The Igor runs no skill script its worker could have written*, against a
-      stub script
+- [ ] 2.5 The Igor runs the inquisitor skill's `branch-search` from the copy in the worker's
+      pinned skills directory (the `pinned-skills` change), with its own App token, on the item's
+      repository's and the lore repository's questions branches, passing `--item` and, for a
+      Linear item, `--linear`, and hands the script's JSON output to the worker unchanged. Where a
+      call fails, the results name that branch as not searched and keep the other branch's hits.
+      Against a stub script, write tests for the scenarios of *The Igor reads two questions
+      branches with branch-search*, *A branch search that fails is named as not searched*, *igor
+      holds no copy of the questions-branch search rules* and *The Igor runs no skill script its
+      worker could have written*
 - [ ] 2.6 The Igor runs `miss-check` for a reply a worker names, reading the reply by its id and
       its handback record (4.4), and `file-answer` for each question it pushed to a more private
       repository. Tests for the scenarios of *The Igor checks a reply's miss file for its

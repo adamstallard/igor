@@ -150,21 +150,6 @@ carries injected lore. A search hit SHALL NOT be recorded as a firing.
 - **WHEN** a search during a run returns an entry
 - **THEN** no firing is recorded for that entry
 
-### Requirement: A duplicate check during a run keeps to the role's scope
-
-A check comparing a candidate entry with the store, to avoid proposing a duplicate, MAY compare
-it with `provisional` entries and rejected candidates. During a run it SHALL NOT compare it with
-one whose scope does not cover the run's role; a rejection whose file holds no `scope` counts as
-outside it.
-
-#### Scenario: A duplicate check is curation, not a search
-
-- **WHEN** an Igor compares a candidate entry against the store during its run, to avoid
-  proposing a duplicate
-- **THEN** it may compare against `provisional` entries and rejected candidates
-- **AND** it compares against no entry or rejected candidate whose scope does not cover that
-  Igor's role, nor against a rejection that records no scope
-
 ### Requirement: An Igor runs its worker's lore searches
 
 igor SHALL give every worker `igor lore-search`, which takes no argument and reads a question, or
@@ -261,14 +246,14 @@ item's run* keeps from firing into the run, nor give any count or mention of one
 ### Requirement: The Igor reads two questions branches with branch-search
 
 For each search, the Igor SHALL run the inquisitor skill's `branch-search`, from the script in its
-worker's pinned skills directory (`pinned-skills`) and with its own credentials, on the item's repository's questions branch and on the Igor's lore repository's questions branch. It SHALL pass the item's
-repository as `--item`, adding `--linear` for a Linear item, and `--in-scope` (*The Igor passes
-branch-search the run's in-scope entries*), and return each hit as the script labelled it.
+worker's pinned skills directory (`pinned-skills`) and with its own credentials, once on the item's repository's questions branch and once on the Igor's lore repository's, naming
+each as shared-skills #128 sets. On both calls it SHALL pass the item's repository as `--item`,
+adding `--linear` for a Linear item, and return each hit to the worker as the script labelled it.
 
 #### Scenario: A worker's search gets the item's questions branch from its Igor
 
 - **WHEN** a worker on an item of `o/api` runs `igor lore-search`
-- **THEN** the Igor runs `branch-search` with `--item o/api` and `--in-scope`, once on the
+- **THEN** the Igor runs `branch-search` twice, each with `--item o/api`, once on the
   questions branch of `o/api` and once on that of the Igor's lore repository, with its own
   credentials
 - **AND** the worker receives each hit as the script labelled it, having fetched nothing itself
@@ -276,20 +261,8 @@ branch-search the run's in-scope entries*), and return each hit as the script la
 #### Scenario: A Linear item's search passes --linear
 
 - **WHEN** a worker on a Linear item whose work runs in `o/web` runs `igor lore-search`
-- **THEN** the Igor runs `branch-search` with `--item o/web --linear` and `--in-scope`
-
-### Requirement: The Igor passes branch-search the run's in-scope entries
-
-The Igor SHALL pass `branch-search` `--in-scope <path>`, a file of one id per line for each entry
-in the store as the run read it, whatever its status, whose scope covers the run's role and which
-*A project entry does not fire into a more visible item's run* does not bar. `branch-search` SHALL drop each hit whose file's YAML holds a top-level `entry` key naming an id the `--in-scope` file does not list, and filter on no other key (shared-skills #128).
-
-#### Scenario: A hit citing an out-of-scope entry is not shown
-
-- **WHEN** the lore repository's questions branch holds a file whose YAML has `entry:
-  "billing-retries"`, an entry scoped to another role, and a worker's search matches it
-- **THEN** the file the Igor passes as `--in-scope` does not list `billing-retries`, and the
-  worker receives no hit for that file
+- **THEN** the Igor runs `branch-search` on both questions branches, each call with `--item o/web
+  --linear`
 
 ### Requirement: The Igor runs no skill script its worker could have written
 
