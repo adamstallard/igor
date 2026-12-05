@@ -101,6 +101,28 @@ from its diff, and in judging whether phase two implemented anything. No other p
 - **WHEN** phase two's worker changes nothing but `openspec/specs/billing/decisions.md`
 - **THEN** nothing is published, as *A phase two that implements nothing hands off* says
 
+### Requirement: A mention on a phase-one artifact gets work that changes only the specification
+
+Where a mention by a person with write access starts a worker run on the Igor's own two-phase
+artifact at phase one, as `directed-interaction` allows, the loop SHALL publish from that run
+only what phase one may publish, and SHALL NOT start phase two. A consistency read SHALL follow
+the run as one follows a revision. Once it is recorded, the Igor's reply to the mention SHALL be
+its hand-back, and it SHALL request no other review.
+
+#### Scenario: A mention asking for code on a spec pull request changes no code
+
+- **WHEN** a person with write access mentions the Igor on its phase-one pull request and asks
+  it to implement the change, and the worker edits a file under `src/`
+- **THEN** no path outside `openspec/changes/` is published, and phase two does not start
+- **AND** the Igor's reply names the `src/` path as changed by the worker and not published
+
+#### Scenario: A mention asking for a change to the spec is followed by a read
+
+- **WHEN** a person with write access mentions the Igor on its phase-one pull request and asks
+  for a change to a requirement
+- **THEN** the loop publishes the edit under `openspec/changes/`, runs a consistency read, and
+  only then posts the Igor's reply to the mention
+
 ### Requirement: A phase one with nothing to publish hands off
 
 Where nothing under `openspec/changes/**` remains after phase one drops every other change,
@@ -227,20 +249,20 @@ review, and no text in a review's body.
 
 ### Requirement: Authority is read from the code host and fails closed
 
-Authority SHALL mean being named in the store's `reviewers` or having write access to the
-repository. A review's author SHALL be read from the code host's metadata, and its permission
-from the permission data. Authority SHALL fail closed: an author whose permission can't be read
-has none, even one the store's `reviewers` names. An author whose account type is `Bot` SHALL have no authority,
-whatever its access. A review without authority SHALL be ignored, with no reply.
+Authority SHALL mean write access to the repository and nothing else; the `reviewers` list in
+the configuration all of an Igor's roles share SHALL confer none. A review's author SHALL be
+read from the code host's metadata, and that author's permission from its permission lookup.
+An author whose permission can't be read, or whose account type is `Bot`, SHALL have no
+authority. A review without authority SHALL be ignored, with no reply.
 
-#### Scenario: An approval from a store reviewer without write access starts phase two
+#### Scenario: A store reviewer without write access has no authority
 
 - **WHEN** someone named in the store's `reviewers`, without write access, approves
-- **THEN** phase two starts
+- **THEN** phase two does not start, and nothing is said
 
-#### Scenario: An approval from someone without authority does nothing
+#### Scenario: An approval from someone without write access does nothing
 
-- **WHEN** someone with neither write access nor a place in the store's `reviewers` approves
+- **WHEN** someone without write access approves
 - **THEN** phase two does not start, and nothing is said
 
 #### Scenario: An approval from an Igor's App account starts nothing
@@ -254,14 +276,9 @@ whatever its access. A review without authority SHALL be ignored, with no reply.
 - **WHEN** the reviewer's permission cannot be read
 - **THEN** phase two does not start in that cycle
 
-#### Scenario: A store reviewer whose permission cannot be read has no authority
-
-- **WHEN** someone the store's `reviewers` names approves, and their permission cannot be read
-- **THEN** phase two does not start in that cycle
-
 #### Scenario: An admin has authority
 
-- **WHEN** a repository admin whom the store's `reviewers` does not name approves
+- **WHEN** a repository admin approves
 - **THEN** phase two starts
 
 ### Requirement: A review stays current through merges of the base and is answered only by name
@@ -707,8 +724,7 @@ review.
 
 #### Scenario: A role reviewer without authority is not asked
 
-- **WHEN** the role's `reviewers` setting names a person who has no write access and whom the
-  store's `reviewers` does not name
+- **WHEN** the role's `reviewers` setting names a person who has no write access
 - **THEN** the loop requests no review from that person
 
 ### Requirement: A request for review that could not be made is made on a later cycle
@@ -996,11 +1012,6 @@ access included, the item SHALL NOT be worked, and the Igor SHALL ask nothing mo
 - **WHEN** someone without write access replies on the item
 - **THEN** the item is not worked, and the Igor posts nothing more
 
-#### Scenario: A store reviewer without write access does not restart it
-
-- **WHEN** someone the store's `reviewers` names, who has no write access, replies on the item
-- **THEN** the item is not worked, because the test here is write access and not authority
-
 #### Scenario: A Bot account's reply leaves the item deferred
 
 - **WHEN** a `Bot` account with write access replies on the item
@@ -1228,8 +1239,8 @@ SHALL put on it the
 
 A read is due where the branch holds a change and records no read, or where the change's
 files, or any decision record under `openspec/specs/`, are not on the branch as the last
-recorded read covered them. The archive step moves the change's files, so once its commit is on
-the branch a recorded read SHALL stay current unless a decision record has changed. Where no
+recorded read covered them. This test applies until the archive step's commit
+is on the branch. Where no
 read is due after a worker's run, the loop SHALL start no read and SHALL add no commit for one,
 and review MAY be requested.
 
@@ -1246,11 +1257,30 @@ and review MAY be requested.
   recorded read left it
 - **THEN** the loop starts no read, and review is requested on the worker's commit
 
-#### Scenario: The archive needs no read of its own
+#### Scenario: An archive the script asks no read for is handed back
 
-- **WHEN** the archive step has moved the change's files, and the read's commit covers the
-  change as it stood before the step
+- **WHEN** the archive step's commit is on the branch, and spec-check's script names nothing as
+  due a read
 - **THEN** review is requested with no further read
+
+### Requirement: A read follows the archive wherever spec-check's script reports one due
+
+Once the archive step's commit is on the branch, the loop SHALL ask spec-check's script what is
+due a read, SHALL run a read of each thing the script names, and SHALL record it before it
+requests review. Its findings SHALL be listed in the pull request's body and given to no worker
+run, because a worker's edits after the archive would again go unread.
+
+#### Scenario: A decision record the branch edits is read after the archive
+
+- **WHEN** the archive step's commit is on a branch that edits a decision record, and
+  spec-check's script names that record as due a read
+- **THEN** the loop runs a read of that record, and adds a commit that records it
+- **AND** review is requested only after that commit
+
+#### Scenario: Findings after the archive are reported, not fixed
+
+- **WHEN** the read that follows the archive reports a finding
+- **THEN** no worker run is started for it, and the pull request's body lists the finding
 
 ### Requirement: A revision after the archive says that no read covers it
 

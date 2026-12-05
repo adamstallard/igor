@@ -1,3 +1,5 @@
+Builds on: directed-interaction (adamstallard/igor#140)
+
 ## Why
 
 The people who build Igor make every change in two phases. In phase one, a person reviews a
@@ -40,8 +42,8 @@ measured yet, each with a fallback.
   item without a closing keyword. Phase one releases the claim and leaves the item open, as any
   run does.
 - **The go signal is an approving review** on the spec pull request, from a person with
-  authority over the repository: the store's `reviewers`, or anyone with write access (§5.4). It
-  is structured data, and no text is interpreted. A review from an Igor never counts: every
+  authority over the repository, which is write access to it (`docs/architecture.md` §5.4).
+  The review is structured data, and no text is interpreted. A review from an Igor never counts: every
   Igor is a GitHub App, so its review's author is a `Bot` account.
 - **A change request is answered on the same branch.** The Igor reads the review as data,
   amends the spec, commits onto the branch, replies to the review and asks its author to review again. The
@@ -60,6 +62,10 @@ measured yet, each with a fallback.
 - **The in-flight skip gains a second exception.** An Igor's own phase-one artifact carrying a
   current approval or change request is resumed rather than skipped, as an artifact of its own
   that stopped merging already is. So is one past phase one that carries a change request.
+
+This change is stacked on #140's change `directed-interaction`, as the first line says. It uses
+the `issue` action and the read of write access that #140 adds, and it limits what #140's
+mention may get done on a phase-one pull request.
 
 The spec deltas also hold the two behaviours below, for a role that opts in. Each is a separate
 requirement, so that this change's reviewer can strike it alone:

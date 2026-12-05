@@ -38,12 +38,12 @@ the effective value and where it came from.
 ### Requirement: A role declares its sources, lane, behaviour, permissions, and reviewers
 
 A role file SHALL support: `extends`, `seat`, `sources`, `lane`, `instructions`, `allow`,
-`commands`, `budget_share`, `reviewers`, and `workflow`. Each `sources` entry MUST name a
-`tracker` and carry that tracker's own query verbatim. Entries failing validation SHALL be
-rejected rather than loaded.
+`commands`, `budget_share`, `conversation_share` (the share of budget that answering mentions may spend),
+`reviewers` and `workflow`. Each `sources` entry MUST name a `tracker` and carry its tracker's query verbatim.
+Entries failing validation SHALL be rejected.
 
-`commands` names the shell commands a worker may run, and is the only thing that lets a worker
-run any. It is declared only in role files and their bases, never in the repository worked on.
+Only `commands` lets the worker, the process an Igor runs an item in, run a shell command. It is
+declared only in role files and their bases, never in the repository worked on.
 
 #### Scenario: Well-formed role accepted
 
@@ -61,6 +61,11 @@ run any. It is declared only in role files and their bases, never in the reposit
 - **WHEN** a `sources` entry omits `tracker`
 - **THEN** validation fails, because a query cannot be dispatched without knowing who executes it
 
+#### Scenario: A role may declare a conversation share
+
+- **WHEN** a role declares `conversation_share: 0.2` and inherits none
+- **THEN** the role loads, with that share
+
 #### Scenario: A role declaring its workflow loads
 
 - **WHEN** a role declares `workflow: two-phase`
@@ -71,10 +76,10 @@ run any. It is declared only in role files and their bases, never in the reposit
 Inheritance SHALL apply three merge semantics, selected per field:
 
 - **Monotonic** for permission-shaped fields (`allow`, `commands`, `budget_share`,
-  repositories and surfaces in reach): a role MAY restrict what it inherits and MUST NOT
-  widen it.
-- **Override** for settings (`seat`, `workflow`, poll interval, settle interval, cooldown): the most specific
-  level wins.
+  `conversation_share`, and the repositories and surfaces the role can reach): a role MAY restrict
+  what it inherits and MUST NOT widen it.
+- **Override** for settings (`seat`, `workflow`, poll interval, settle interval, cooldown): the
+  most specific level wins.
 - **Append** for `instructions` and `lane`: levels accumulate, with lane constraints conjoined.
 
 #### Scenario: Role narrows a permission
@@ -108,3 +113,8 @@ Inheritance SHALL apply three merge semantics, selected per field:
 - **WHEN** the org base excludes label `Human` and a role declares its own lane
 - **THEN** the effective lane still excludes `Human`
 - **AND** no role-level declaration can remove it, because lane constraints are conjoined
+
+#### Scenario: A conversation share cannot exceed what is inherited
+
+- **WHEN** the org base sets `conversation_share: 0.1` and a role sets `conversation_share: 0.3`
+- **THEN** validation fails, as for any widened permission

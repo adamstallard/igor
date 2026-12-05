@@ -66,13 +66,14 @@ Code is cited by file and name; line numbers drift.
       before any permission read. It covers every Igor, since every Igor is a GitHub App
 - [ ] 4.1 One permission read per distinct review author per cycle,
       `GET /repos/{repo}/collaborators/{login}/permission`, reading `user.permissions.push` and
-      never the `permission` string. This read is shared with `directed-interaction`, which needs
-      it and has not built it. Put it where both can call it (`src/github.ts`)
-- [ ] 4.2 Authority is being named in the `reviewers` list of the store's configuration
-      (`src/config.ts`), or having write access by task 4.1's `user.permissions.push`. Role-level
-      `reviewers` (`src/role.ts`) do not count
+      never the `permission` string. #140 builds this read and its per-cycle cache in
+      `src/github.ts` (its task 2.1): call that one. Build it here, in that file, only if
+      #140's code is not on `main` when this task starts
+- [ ] 4.2 Authority is write access by task 4.1's `user.permissions.push`, and nothing else.
+      Neither the store's `reviewers` (`src/config.ts`) nor a role's (`src/role.ts`) confers
+      it; a role's `reviewers` only says whom to ask
 - [ ] 4.3 A read that fails is no authority, for that author, for that cycle
-- [ ] 4.4 Tests: writer, store reviewer without write, neither, unreadable, admin (whose
+- [ ] 4.4 Tests: writer, store reviewer without write (no authority), unreadable, admin (whose
       `permission` string is `admin` and not `write`), and a `Bot` author with write access
 
 ## 5. Deciding what to resume
@@ -332,8 +333,8 @@ Code is cited by file and name; line numbers drift.
       opened one" (`README.md`) on the two phases, and `workflow` in the Roles list
       (`README.md`)
 - [ ] 12.2 `docs/architecture.md` §5.0.4: the second exception to the in-flight skip, and why the
-      phase is read from the artifact. §5.4: authority is the store-level `reviewers` plus write
-      access, role-level `reviewers` say whom to ask, and a `Bot` account's review, another
+      phase is read from the artifact. §5.4: authority is write access alone, the store-level
+      `reviewers` confer none, role-level `reviewers` say whom to ask, and a `Bot` account's review, another
       Igor's included, has no authority
 
 ## 13. Hand-over, lost claims and hand-backs
@@ -351,10 +352,12 @@ Code is cited by file and name; line numbers drift.
       newest commit on the branch that carries a read's `Spec-check:` trailer, which task
       13.10 builds. Where there is none, a read is due. Otherwise compare the change's files
       and the decision records as that commit has them with the same files at the branch's
-      head. Once the branch's head holds the change under `openspec/changes/archive/`, compare
-      only the decision records. Where the files compared are the same, the loop starts no read, adds no commit, and may request
+      head. Where they are the same, the loop starts no read, adds no commit, and may request
       review. Where they differ, a read is due, and review is requested only after it is
-      recorded
+      recorded. Once the archive step's commit is on the branch, make no such comparison.
+      Run `scripts/spec_check.py sign --read subagent`, from the Igor's own installation of
+      the spec-check skill and with 13.10's guards, on the tree: the value it prints names
+      each thing a read must still cover, or says `no read due`. Task 13.28 runs those reads
 - [ ] 13.4 A non-closing reference on the `surface-adapter` side (6.4) for each tracker adapter
 - [ ] 13.5 Tests for every scenario of *An artifact's phase is read from its diff*, *A resumed
       run commits onto the artifact's head* and *Each hand-back follows a consistency read*,
@@ -475,6 +478,21 @@ Code is cited by file and name; line numbers drift.
       tree*: 13.10 builds its guard on spec-check's script and on git, and 9.3 its guard on
       `openspec validate`. Task 9.11 tests *The archive step is budgeted and confined to
       `openspec/`*
+- [ ] 13.28 *A read follows the archive wherever spec-check's script reports one due*: after
+      the archive step's commit, where the script names anything as due (a decision record
+      the branch edits, or another open change it edits), the loop starts a read's run for it
+      as 13.10 does (for a record, the section *A record read on its own* of the skill's
+      `consistency-read.md`), goes through the budget gate as 13.15 has any read do, and
+      records the read with a commit of its own. It starts no fix round after this read;
+      `prBody` lists its findings (13.14, 13.21). Tests for both scenarios, and for the
+      scenario *An archive the script asks no read for is handed back*
+- [ ] 13.29 *A mention on a phase-one artifact gets work that changes only the
+      specification*: where #140's code starts a run from a mention on the Igor's own
+      two-phase pull request at phase one (the phase that task 3.5 reads from the pull
+      request's changed paths), `runItem` publishes it through the phase-one path filter of
+      6.2, runs the read of 13.10, then posts the reply to the mention, which names each
+      dropped path. It requests no review and never starts phase two. Build this after
+      #140's code is on `main`. Tests for both scenarios
 - [ ] 13.25 *A request for review that could not be made is made on a later cycle*: each
       cycle, for each own open two-phase artifact on which no read is due by 13.3, read the
       permission (4.1) of each person in the role's `reviewers` who is not among the pull

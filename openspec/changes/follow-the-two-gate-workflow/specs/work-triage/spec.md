@@ -72,12 +72,12 @@ lift it, whatever *An item handed back is not re-worked until something answers*
 
 ### Requirement: Items with work already in flight are skipped
 
-Triage SHALL skip any item the adapter reports as having work already in flight, unless the
-in-flight artifact is the Igor's own and one of three things holds: it cannot merge; it is a
-two-phase artifact carrying an actionable review (at phase one an approval or a change request,
-past phase one a change request); or it is a two-phase artifact for which `two-phase-workflow`
-says a consistency read is due. This rule is universal and MUST NOT be configurable; only its
-detection is adapter-supplied.
+Triage SHALL skip an item the adapter reports work in flight on, except where: someone with
+write access mentioned the Igor on it, and it gets what `directed-interaction`'s *A mention
+narrows what an Igor may do* allows; the artifact in flight is the Igor's own and cannot merge;
+or it is the Igor's own two-phase artifact with an actionable review (at phase one an approval
+or change request, later a change request) or a consistency read due. The rule is universal and
+MUST NOT be configurable; only its detection is adapter-supplied.
 
 #### Scenario: Item with an open linked artifact skipped
 
@@ -110,6 +110,20 @@ detection is adapter-supplied.
 
 - **WHEN** an item's in-flight artifact was produced by another party and cannot merge
 - **THEN** it is skipped, because it is theirs
+
+#### Scenario: A writer's mention on the Igor's own pull request passes
+
+- **WHEN** someone with write access mentions the Igor on its own healthy open pull request,
+  choosing one of the options the Igor's last message there offered
+- **THEN** the pull request is not skipped, and the Igor acts on the option
+
+#### Scenario: A mention on an item with an open pull request is answered
+
+- **WHEN** someone with write access asks the Igor "can you look at this?" on an issue that has
+  an open pull request
+- **THEN** the Igor answers the mention
+- **AND** it neither claims nor works the item, because the issue has work in flight and
+  `directed-interaction` then allows only an answer
 
 #### Scenario: An approved specification of one's own is a candidate
 

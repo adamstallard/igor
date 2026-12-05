@@ -55,4 +55,12 @@
   spec-check's script names what is due a read: an open change, or a decision record. After
   the archive there is no open change, so the script never names an edited capability's spec,
   and nothing would start a read of it.
-  Evidence: on 2026-12-05, on this change's branch after a recorded read and then `openspec archive`, `spec_check.py sign --read subagent` listed `openspec/specs/two-phase-workflow/decisions.md` as the one thing its read must cover, and no capability's spec; the design's open questions record the same run, [design.md](../../changes/follow-the-two-gate-workflow/design.md)
+  Evidence: on 2026-12-05, on the branch of pull request #150, a read of the change `follow-the-two-gate-workflow` was recorded and `openspec archive` then run, which wrote that change's requirements into the specs of eight capabilities; `spec_check.py sign --read subagent` on that tree printed a value naming `openspec/specs/two-phase-workflow/decisions.md` and none of those specs, and the skill's `SKILL.md` says of that command "it names them, or says `no read due`", [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150)
+- **Rationale: A read follows the archive wherever spec-check's script reports one due.**
+  A read recorded before the archive names the change. The archive removes the change. The
+  script then asks, for each decision record the branch edits, whether a read was recorded
+  under that record's own path, finds none, and reports the record unread. The spec-check
+  skill's CI check on a pull request runs the same script, so a pull request that carries an
+  archive, on a branch that edits a decision record, would fail that check without a second
+  read.
+  Evidence: the same run on 2026-12-05 as in the entry above: after a recorded read and then `openspec archive`, the script's value named `openspec/specs/two-phase-workflow/decisions.md` as still to be read, [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150)
