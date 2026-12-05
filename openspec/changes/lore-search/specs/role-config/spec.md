@@ -3,12 +3,12 @@
 ### Requirement: A role declares its sources, lane, behaviour, permissions, and reviewers
 
 A role file SHALL support: `extends`, `seat`, `sources`, `lane`, `instructions`, `allow`,
-`commands`, `budget_share`, `conversation_share`, `reviewers` and `workflow`. Each `sources`
-entry MUST name a `tracker` and carry that tracker's query unchanged. A role whose `sources` entry
-fails validation SHALL NOT load.
+`commands`, `budget_share`, `reserve`, `conversation_share`, `reviewers` and `workflow`. Each
+`sources` entry MUST name a `tracker` and hold a query igor sends that tracker as written. A role
+with any invalid `sources` entry SHALL NOT load.
 
-Only `commands`, declared in a role file or a base and never in the repository worked on, lets a
-worker run a shell command, besides `igor lore-search` (`lore-firing`).
+Only `commands`, set in a role file or a base, never in the repository worked on, lets a worker
+run a shell command, besides `igor lore-search` (`lore-firing`).
 
 #### Scenario: Well-formed role accepted
 
@@ -43,14 +43,14 @@ worker run a shell command, besides `igor lore-search` (`lore-firing`).
 
 ### Requirement: Merge semantics differ by field kind
 
-Inheritance SHALL merge fields three ways, by kind:
+Inheritance SHALL merge fields by kind:
 
-- **Monotonic** for permissions (`allow`, `commands`, `budget_share`, `conversation_share`,
-  and the repositories and surfaces reached): a role MAY narrow, never widen, what it inherits,
-  but `igor lore-search` is always allowed.
-- **Override** for settings (`seat`, `workflow`, the poll, settle and cooldown intervals): the
-  nearest level setting one wins.
-- **Append** for `instructions` and `lane`: levels accumulate, lane constraints conjoined.
+- **Monotonic** for permissions (`allow`, `commands`, `budget_share`, `reserve`,
+  `conversation_share`, repositories and surfaces in reach): a role MAY narrow, never widen, what
+  it inherits; raising `reserve`, the budget held back, narrows. Any worker may run `igor
+  lore-search`.
+- **Override** for settings (`seat`, `workflow`, poll, settle, cooldown): the nearest wins.
+- **Append** for `instructions` and `lane`, lane constraints conjoined.
 
 #### Scenario: Role narrows a permission
 
