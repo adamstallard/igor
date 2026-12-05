@@ -52,6 +52,19 @@ describe('text Igor posts is redacted before it is sent', () => {
     expectClean()
   })
 
+  it('a comment that ends in a signed prose footer, which is kept', async () => {
+    await tracker().report(item, `Handing this back: ${leak}\n\nprose ✓ 3f2a91\n`)
+    expectClean()
+    expect(posted.join('\n')).toContain('prose ✓ 3f2a91')
+  })
+
+  it('a commit message that carries a Prose: trailer, which is kept', async () => {
+    const trailer = 'Prose: ✓ 4d593e935186:9138830a72a2'
+    await commitOnBranch('o/r', 'igor/7', ['p1'], [{ path: 'a.md', content: 'x' }], [], `${leak}\n\n${trailer}`)
+    expectClean()
+    expect(posted.join('\n')).toContain(trailer)
+  })
+
   it("an issue's title and body (the tracker's createIssue)", async () => {
     await tracker().createIssue('o/r', `Failed: ${GITHUB}`, leak)
     expectClean()
@@ -71,6 +84,23 @@ describe('text Igor posts is redacted before it is sent', () => {
     })
     expectClean()
     expect(posted.join('\n')).toContain('kept as written')
+  })
+
+  it("not a pull request's file contents, which are sent as written", async () => {
+    await new GitHubCodeHost().produce({
+      repo: 'o/r',
+      branch: 'igor/7',
+      base: 'main',
+      baseSha: 'base',
+      title: `Fix ${GITHUB}`,
+      body: 'Body',
+      files: [{ path: 'a.txt', content: `fixture ${GITHUB}` }],
+      deletions: [],
+      draft: false,
+    })
+    const all = posted.join('\n')
+    expect(all).toContain(`fixture ${GITHUB}`)
+    expect(all).toContain('Fix [redacted]')
   })
 
   it("a resolution's commit message (the code host's resolve)", async () => {

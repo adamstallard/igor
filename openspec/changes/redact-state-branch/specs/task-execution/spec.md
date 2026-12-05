@@ -6,7 +6,7 @@
 with `[redacted]` every registered secret, matched as written, JSON-escaped and URL-encoded,
 wherever it appears, longest first, and every token of a listed shape. A value shorter than 8
 characters is not registered. The registry is held only in memory, never written or logged. Five
-requirements follow on what is matched, then one that applies the rule.
+requirements follow on what is matched, then two on where the rule runs.
 
 #### Scenario: The longer of two registered secrets is replaced whole
 
@@ -213,14 +213,18 @@ digit or `_` follows it.
 Credential redaction SHALL run, before writing or sending, over all the Igor writes to the state
 branch, whole documents, appended records, each string and object key in them, and commit messages;
 and over every text it posts to a tracker or code host: every comment, title, body and commit
-message, merges included. Files committed to any branch but the state branch, and chat posts, are
-sent as written. A run's transcript record, with the worker's closing summary, is redacted like any
-other.
+message, a merge commit's included. Text carrying a signature in a footer or trailer is redacted
+like any other, though the signature then no longer verifies the text.
 
 #### Scenario: A token in a run's failure does not reach the branch
 
 - **WHEN** a run fails with a reason quoting a GitHub token
 - **THEN** the run's row in the execution log holds `[redacted]` where the token was
+
+#### Scenario: A run's transcript is redacted
+
+- **WHEN** a run's transcript, which holds the worker's closing summary, quotes a GitHub token
+- **THEN** the transcript record written to the state branch holds `[redacted]` where the token was
 
 #### Scenario: A token in a record's object key does not reach the branch
 
@@ -243,6 +247,13 @@ other.
 - **WHEN** the Igor posts a comment on an item quoting a GitHub token
 - **THEN** the comment sent to the tracker holds `[redacted]` where the token was
 
+#### Scenario: Signed text is redacted like any other
+
+- **WHEN** the Igor posts a comment that ends in a signature footer, such as `prose ✓ 3f2a91`, or
+  sends a commit message that carries a signature trailer, such as `Prose: ✓ 4d593e935186`, and
+  the comment or message quotes a GitHub token
+- **THEN** the text sent holds `[redacted]` where the token was, and keeps its footer or trailer
+
 #### Scenario: A token in a pull request is not sent
 
 - **WHEN** the Igor opens a pull request whose title, body or commit message quotes a GitHub
@@ -264,3 +275,17 @@ other.
 - **WHEN** a refusal envelope, the provider's reply kept in `refusals/` when a limit stopped a
   run, quotes an Anthropic key
 - **THEN** the envelope written to `refusals/` holds `[redacted]` where the token was
+
+### Requirement: Credential redaction runs nowhere else
+
+Credential redaction SHALL NOT run over anything else the Igor sends. The contents of files it
+commits to any branch but the state branch are sent as written, because they are the work itself.
+So are its posts to a chat surface such as Discord, because its only chat post is a link to an
+issue.
+
+#### Scenario: A committed file's contents are sent as written
+
+- **WHEN** the Igor opens a pull request carrying a file whose contents quote a GitHub token, under
+  a title that quotes it too
+- **THEN** the file's contents sent to the code host still hold the token, and the title holds
+  `[redacted]` where it was

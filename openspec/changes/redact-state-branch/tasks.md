@@ -53,10 +53,12 @@
       triage's `decisions.ndjson`, a capacity observation's reset phrase, and one test each
       through `writeState` and `appendRecord` directly, commit message included.
 - [x] 3.5 One test per posting path: a comment, an issue, a pull request opened by the code
-      host (title, body and commit message), a resolution's commit message (the commit that
-      brings a base into an artifact's branch), `openPullRequest`,
-      `createBranchWithFiles` and `commitOnBranch` called directly, and `mergeIntoBranch`'s
-      message.
+      host (title, body and commit message), a resolution's commit message (a merge commit
+      the Igor builds itself to bring a base into an artifact's branch), `openPullRequest`,
+      `createBranchWithFiles` and `commitOnBranch` each called by the test itself, the message of
+      a merge the Igor asks GitHub to make (`mergeIntoBranch`), a comment carrying a signature
+      footer, and a commit message carrying a signature trailer. One more test checks the
+      opposite: a pull request's file contents are sent as written.
 - [x] 3.6 The acceptance test (`test/redact-corpus.test.ts`): over this repository's commit
       messages, docs and specs, and state-branch records from `adamstallard/igor-throwaway-lore`
       (`test/fixtures/igor-state.json`), `redact` changes nothing.
