@@ -3,96 +3,9 @@
 ### Requirement: A handoff states what was done, what remains, and who could continue
 
 A handoff SHALL report the work completed so far, the steps remaining as the Igor understands
-them, and suggested parties who could pick it up.
-
-For a *flagged* run, one that `task-execution`'s *Transcripts and outcomes are captured to the
-state branch* treats as having met a question with a category, including a run that ended
-without its completed report, the handoff SHALL state why the run stopped only in the fixed
-words that requirement gives the run's `reason` in the execution ledger, such as `error`, or for
-a worker killed for a limit the hang's kind and the limit's duration. It
-SHALL quote no failure detail and no text the worker or the model provider wrote about why the
-run stopped, such as a worker's account of why it declined. It SHALL point to the item's
-transcript path on the state branch instead, which for such a run holds the one-line
-transcript-withheld note that requirement writes in place of a transcript. Facts igor records itself, such as when a budget resets or which setting would let the
-run proceed, are not text the run produced, and the handoff still states them.
-
-A flagged run's handoff SHALL ask no question. Where the run stopped on a question it could not
-settle, so that its handoff would otherwise be a handback comment (a handoff asking a person
-that question, as `lore-firing` defines it), the Igor SHALL post only the handoff above, giving
-as its reason the fixed words `needs a person`, which `task-execution` sets for such a run, and
-the run's question text SHALL NOT reach the item. The Igor SHALL add no `igor:question` label,
-or any other label that routes the item to an inquisitor role, to such a handoff.
-
-The Igor SHALL instead write a file about that question on its own host:
-`flagged-questions/<tracker>/<repo>/<item>/<name>.md` under its state directory, with the same
-`<tracker>/<repo>/<item>` the item's transcript path has on the state branch and a random
-`<name>` of its own, which the entry for its flagged hold in `work-triage`'s flagged-hold record names (`work-triage`
-defines the flagged hold, its entry and the flagged-hold record). The state directory is `$STATE_DIRECTORY`
-where it is set, and otherwise `$XDG_STATE_HOME/igor`, which is `~/.local/state/igor` when
-`XDG_STATE_HOME` is unset. A systemd unit that sets `StateDirectory=igor` sets
-`STATE_DIRECTORY` to `/var/lib/igor`, and `deploy/docker-compose.yml` sets the variable to the
-same path itself. The question file
-SHALL be mode 0600, owned by the user the Igor runs as, and the `flagged-questions` directory
-and every directory below it SHALL be mode 0700. The file SHALL record every category the worker's flag listed, each at most once, with the
-mark saying which belong to the question or questions the run stopped on (`task-execution`).
-For the questions the run stopped on, it SHALL list each marked category, and the text, as the
-run's handback would have asked it, of each such question that has no category; since the flag
-gives each category once, the file does not say how many stopped questions share one. A value that is not one of #25's three words is no category (`task-execution`): where it was
-marked, the file SHALL say that a stopped question's category could not be read, and an
-unmarked one it SHALL leave out. It SHALL hold no text of a question that has
-a category; that text is only in the session logs. It SHALL also list the path of every session
-log of the execution that open pull request #174 copies: this change depends on #174 copying
-each step's log before the next reset, the worker's, those of #153's later model steps and
-#189's second worker run included, which #174 does. When the execution ends the Igor
-SHALL move every such copy into the same directory beside the file, each named with the
-question file's random `<name>` as its prefix, so that the entry naming that `<name>` names
-the copies too, mode 0600, and SHALL do
-so before it writes the file, so the file can name a copy whose move was refused. Where #174 made
-no copy of a step's log, the file SHALL say so in place of that path. Whenever the Igor
-creates, moves or deletes a file under `flagged-questions`, the question file and the session
-log copies alike, it SHALL open every component of that path from its state directory down,
-the state directory itself, `flagged-questions` and each directory under it to the file,
-without following a link, such as with Linux's `openat2` and `RESOLVE_NO_SYMLINKS` or with
-`O_NOFOLLOW` on each component, as gate two chooses (task 4.12).
-
-The state directory SHALL also hold a *state-directory id*: a random id the Igor creates once,
-the first time it uses the directory, and keeps in a file directly in it, on the same volume,
-mode 0600. The Igor SHALL create and read that file by the same rule against following a link,
-and SHALL treat a link, a hard-linked or non-regular file, or an unreadable one there as no
-id. `work-triage` says how flagged-hold records use the id. Copying a state directory while an Igor
-process uses it, as by restoring a volume snapshot beside the original, is unsupported. A copy
-taken before a question file is written cannot release a flagged hold, since `work-triage`
-clears an entry only by deleting the file it names; one taken after can, leaving the original's
-files, which no open entry then names. Any copy shows as a mismatch, which the
-operator resolves with the mismatch notice and `igor release` (`work-triage`). No path component of `<tracker>/<repo>/<item>` under `flagged-questions` SHALL be `.` or
-`..`, or empty, whether it comes from the item, the ledger or the operator's `igor release`
-argument; the Igor SHALL refuse such a path, as it refuses a link. The source of each move,
-#174's copy of a session log in the state directory, SHALL be checked by the same rule against following a link, every
-component from the state directory down to the copy. The Igor SHALL NOT check the
-directories above the state directory. The Igor SHALL refuse the action when any checked
-component is a link, or when the file, the source of a move included, already exists and
-either is not a regular file or has more than one hard link; this covers a file planted at the
-path a question file is about to be written to. Checking a file SHALL NOT block on it, so a planted
-pipe is refused, not waited on. A refused create counts as a file it cannot write, below. A
-refused move or delete leaves the path in place, and the Igor records the refusal and the path
-only in its own log on the host, adding nothing about it to the state branch. A refused move
-of a session-log copy SHALL NOT count as a file it cannot write: the question file SHALL say
-that copy is missing, as for a log #174 did not copy. A refused delete of a
-session log leaves that log in place. What a
-refused delete does to `igor release` is `work-triage`'s rule. Once workers run as users of their own (#175),
-no worker run SHALL be able to reach the `flagged-questions` directory; #175 builds that, not
-this change. Until then, and always under `igor run`, another worker running as the same user can
-read it, its logs and categories included, and plant or delete a file in it (the proposal's decision 94). A later flagged run of the same item that stops on a question, after a release or
-while another flagged run of it is still running, keeps its question in a file of its own, a flagged hold of its own (`work-triage`),
-with its own session logs beside it. Where the Igor cannot write the file, it
-SHALL still post the handoff above, the ledger row's `reason` SHALL read
-`needs a person, question not kept`, as `task-execution` sets, and the Igor SHALL open a
-notice for its operator, a condition of the kind `stuck-conditions`' *A notice opens at once,
-stops nothing, and stays open while an item is affected* describes, and a later failed write,
-for any item, reuses a condition of that key already open; and the Igor SHALL write the path it could not write to its own log on the host. The failed write SHALL NOT delay or block the handoff. The condition's key is such as
-`question not kept`, which gate two names, and the path SHALL appear nowhere on the state branch
-or the item. The Igor SHALL
-NOT push, post or publish the file, or its text, anywhere.
+them, and suggested parties who could pick it up. Igor's *state directory*, where it keeps a
+handoff's files on its host, SHALL be `$STATE_DIRECTORY` where that is set, and otherwise
+`$XDG_STATE_HOME/igor`, or `~/.local/state/igor` where `XDG_STATE_HOME` is unset.
 
 #### Scenario: Handoff content complete
 
@@ -104,198 +17,280 @@ NOT push, post or publish the file, or its text, anywhere.
 - **WHEN** partial work exists as an artifact
 - **THEN** the handoff links it, so the next party resumes rather than restarts
 
+#### Scenario: Outside systemd the state directory is under XDG's
+
+- **WHEN** an `igor run` starts with neither `STATE_DIRECTORY` nor `XDG_STATE_HOME` set
+- **THEN** its state directory is `~/.local/state/igor`
+
+## ADDED Requirements
+
+### Requirement: Every handoff comment starts with igor's handback marker
+
+The first line of every handoff comment an Igor posts SHALL be exactly `<!-- igor:handback -->`,
+and no other comment an Igor posts SHALL start with that line. A *handback* is a handoff comment;
+its marker lets a reader tell it from the Igor's other comments, since no text the Igor quotes can
+stand before the comment's first line.
+
+#### Scenario: A handoff starts with the marker
+
+- **WHEN** an Igor posts a handoff on an item
+- **THEN** the comment's first line is `<!-- igor:handback -->`
+
+#### Scenario: A claim comment has no marker
+
+- **WHEN** an Igor posts a claim comment on an item whose text quotes `<!-- igor:handback -->`
+- **THEN** the comment's first line is not the marker
+
+### Requirement: A handoff declares its questions in three regions
+
+Each `?` in a handoff, except one inside an `http://` or `https://` URL, SHALL sit in a list item
+under a question label such as "Open questions", for a question the Igor asks; in a list item
+under a deferral label such as "Not in this change", for a deferred one, the item holding no line
+of mentions; or in text followed by a line holding only `(not a question)`.
+
+#### Scenario: A handoff lists its question and labels a quote
+
+- **WHEN** a handoff asks its worker's one question and quotes a log line holding a `?`
+- **THEN** the question is the only item under "Open questions", and a `(not a question)` line
+  follows the quote
+
+### Requirement: Each handoff question names what it concerns
+
+Directly after each question, the Igor SHALL write `Concerns: owner/repo`, naming the repository
+the question concerns, or `Concerns: lore owner/repo`, naming the Igor's lore repository for a
+question about an organization or project. It SHALL leave the line out where that repository is
+more private than the item's.
+
+#### Scenario: A handoff names the repository a question concerns
+
+- **WHEN** an Igor's handoff on an item of `o/web` asks its worker's question about `o/api`
+- **THEN** the line after the question is `Concerns: o/api`
+
+#### Scenario: A more private lore repository is not named
+
+- **WHEN** a handoff on an item of a public repository asks a question about an organization
+  whose lore repository is private
+- **THEN** the question has no concerns line
+
+### Requirement: A handoff question keeps its person-required line
+
+Where a worker's report puts a person-required line, `Inquisitor: a person must decide this
+(required by <skill>).`, after a question, the Igor SHALL copy it into the handoff after that
+question and after any line linking an earlier decision the question relates to.
+
+#### Scenario: A handoff keeps a question's person-required line
+
+- **WHEN** a worker's report holds a question with the person-required line of the spec-trace
+  skill after it
+- **THEN** the handoff carries that line after the question
+
+### Requirement: A handoff question tags who can decide it
+
+Under each question it asks, the Igor SHALL put a tag line, a line holding only mentions, naming
+the person shared-skills' *A question in a post tags one person who can decide, if there is one*
+names. Where that rule names no one, the question SHALL go untagged; the answer service shows an
+untagged handoff question to the assignee of its issue or pull request.
+
+#### Scenario: A question is tagged for the approver of its related decision
+
+- **WHEN** a handoff question relates to an earlier decision whose pull request `alice`, a writer
+  of the repository it concerns, approved
+- **THEN** the question's tag line mentions `@alice`
+
+### Requirement: A question whose context some readers cannot see is held back
+
+A worker's report, and the handoff built from it, SHALL state a question only when everyone who
+can read the item can see its context, and never one about a person's way of working; otherwise it
+SHALL say only that a question waits for an answer or stops the work. The Igor SHALL push no
+questions-branch file for a question held back.
+
+#### Scenario: A held-back question is not asked
+
+- **WHEN** a worker's question cannot be understood without a file only some of the item's
+  readers can see
+- **THEN** the handoff says only that a question stops the work, and no file is pushed for it
+
+### Requirement: A flagged run's handoff states its reason only in fixed words
+
+A *flagged* run's handoff (`task-execution`) SHALL state why the run stopped only in the fixed
+words its ledger row's `reason` holds, quote no text the worker or the provider wrote, and point
+to the item's transcript path, which holds only `task-execution`'s transcript-withheld line. Facts igor records itself, such as a budget's reset time or a
+setting that would let the run proceed, SHALL still be stated.
+
 #### Scenario: A flagged run's handoff quotes no failure detail
 
-- **WHEN** a run that counts as having met a question with a category stops on a thrown error
-  whose message names a file and a person
-- **THEN** the handoff on the item gives the reason only as the ledger row's fixed words, such
-  as `error`
-- **AND** it quotes nothing of the error's message
-- **AND** it points to the item's transcript path on the state branch
+- **WHEN** a flagged run stops on a thrown error whose message names a file and a person
+- **THEN** the handoff gives the reason only as `error`, quotes nothing of the message, and points
+  to the item's transcript path
 
 #### Scenario: A flagged run that declined quotes none of the worker's reason
 
-- **WHEN** a run that counts as having met a question with a category ends with the worker
-  declining the item, giving its reason in its final output
-- **THEN** the handoff on the item quotes none of that reason
-- **AND** it points to the item's transcript path on the state branch
+- **WHEN** a flagged run ends with the worker declining the item, giving its reason
+- **THEN** the handoff quotes none of that reason
 
 #### Scenario: A flagged run's handoff still names the setting that would let it proceed
 
 - **WHEN** a flagged run stops because its role's settings refused an action
-- **THEN** the handoff names the setting that would let the run proceed, as igor records it
-- **AND** it quotes no text the worker or the model provider wrote about why the run stopped
+- **THEN** the handoff names the setting that would let the run proceed
+
+#### Scenario: A flagged run's budget handoff still gives the reset time
+
+- **WHEN** a flagged run stops because the budget is exhausted
+- **THEN** the handoff states when capacity is expected to return
+
+### Requirement: A flagged run's handoff asks no question
+
+A flagged run's handoff SHALL ask no question and hold no text of one. Where the run stopped on a
+question it could not settle, the handoff SHALL give the reason `needs a person`, and the Igor
+SHALL add no label that routes the item to an inquisitor role.
 
 #### Scenario: A flagged run that stopped on a question posts no question
 
 - **WHEN** a flagged run stops on a question it could not settle
-- **THEN** its handoff on the item asks nothing and holds none of the question's text
-- **AND** it gives the reason as the fixed words `needs a person`, and points to the item's
-  transcript path
+- **THEN** its handoff asks nothing, holds none of the question's text, gives the reason `needs a
+  person`, and points to the item's transcript path
+- **AND** it carries no label that routes the item to an inquisitor role
+
+### Requirement: A flagged run keeps the question it stopped on on its host
+
+A flagged run that stops on a question SHALL write
+`flagged-questions/<tracker>/<repo>/<item>/<name>.md` under the state directory, with the
+`<tracker>/<repo>/<item>` of the item's transcript path and a random `<name>`, mode 0600, owned by the Igor's user, in
+directories of mode 0700. The Igor SHALL NOT push, post or publish the file or its text.
+
+#### Scenario: A flagged run's question is kept on the host, never pushed
+
+- **WHEN** a flagged run of item 12 in `acme/api`, on GitHub, stops on a question, with
+  `STATE_DIRECTORY` set to `/var/lib/igor`
+- **THEN** the Igor writes `/var/lib/igor/flagged-questions/github/acme/api/12/<name>.md`, mode
+  0600, in directories of mode 0700
+- **AND** nothing the Igor pushes, posts or publishes holds the question's text
+
+#### Scenario: A later flagged run's question is kept beside the first
+
+- **WHEN** a later flagged run of the same item stops on another question
+- **THEN** that question is kept in a file of its own, with a random name of its own
+
+### Requirement: The question file names categories, never their questions
+
+The question file SHALL record every category the run's flag listed, each once, marked where it
+belongs to a question the run stopped on. It SHALL hold the text of each stopped question with no
+category, and no text of one with a category. Where the flag marks a value that is not one of the
+three category words, the file SHALL say that a stopped question's category could not be read,
+without the value.
 
 #### Scenario: A kept question names its category, not its text
 
-- **WHEN** a flagged run stops on a question that #25's inquisitor gives the category `personal`
-- **THEN** the question's file holds `personal`, marked as the stopped question's, and the paths
-  of the execution's session logs
-- **AND** it holds none of the question's text
-- **AND** those session logs are beside it, mode 0600
+- **WHEN** a flagged run stops on a question the inquisitor gives the category `personal`
+- **THEN** the question's file holds `personal`, marked, and none of the question's text
 
 #### Scenario: A run stopped on two questions lists both
 
-- **WHEN** a flagged run stops on two questions, one with the category `secret` and one with
-  none
-- **THEN** the question's file lists `secret`, marked, and the second question's text
-- **AND** it lists the path of every session log #174 copied for the execution
+- **WHEN** a flagged run stops on two questions, one with the category `secret` and one with none
+- **THEN** the file lists `secret`, marked, and the second question's text
 
 #### Scenario: A category met but not stopped on is recorded unmarked
 
 - **WHEN** a flagged run meets a `secret` question it decides, then stops on a `personal` one
-- **THEN** the question's file records `secret` unmarked and `personal` marked
+- **THEN** the file records `secret` unmarked and `personal` marked
 
-#### Scenario: A step's log #174 did not copy is named as missing
+### Requirement: The question file keeps its execution's session logs beside it
 
-- **WHEN** #174 made no copy of one step's session log in a flagged execution
-- **THEN** the question's file says that step's log was not copied, in place of its path
-
-#### Scenario: A link under flagged-questions is not followed
-
-- **WHEN** the item's path under `flagged-questions` is a symbolic link a worker planted
-- **THEN** the Igor writes, moves and deletes nothing through it
-
-#### Scenario: A flagged-questions directory replaced by a link is refused
-
-- **WHEN** a worker running as the Igor's user replaces the `flagged-questions` directory with a
-  symbolic link to a working tree that a pull request is later pushed from
-- **AND** a flagged run then stops on a question
-- **THEN** the Igor writes nothing through the link
-- **AND** it counts the write as failed: the handoff still posts, the ledger row's `reason` is
-  `needs a person, question not kept`, and a notice condition opens
-
-#### Scenario: A hard-linked file under flagged-questions is refused
-
-- **WHEN** a flagged run of the item stops on a question
-- **AND** a file with more than one hard link already exists at the path its question file is
-  about to be written to
-- **THEN** the Igor writes nothing to that file and counts the write as failed
-
-#### Scenario: A pipe planted as the question file is refused without blocking
-
-- **WHEN** a flagged run of the item stops on a question
-- **AND** a worker running as the Igor's user has planted a named pipe at the path its question
-  file is about to be written to
-- **THEN** the Igor writes nothing to the pipe, counts the write as failed, and posts the
-  handoff without waiting on the pipe
-
-#### Scenario: The state-directory id is created once and kept
-
-- **WHEN** the Igor first uses a state directory that holds no id
-- **THEN** it creates a random id there
-- **AND** every later process using that directory reads the same id
-
-#### Scenario: An id file that is a link counts as no id
-
-- **WHEN** the state directory's id file is a symbolic link, hard-linked, not a regular file or
-  unreadable
-- **THEN** the Igor treats the directory as having no id
-- **AND** by `work-triage`'s rule for a run with no readable id, a flagged run there writes no
-  file, adds no entry, and its execution-ledger row reads `needs a person, question not kept`
-  and names no id
+When the execution ends, and before it writes the question file, the Igor SHALL move every copy
+of a step's session log that `pinned-skills` (#174) makes on the host into the directory that
+file goes in, mode 0600, each named with the file's `<name>` as its prefix. The file SHALL list
+each copy, or say that a step's log has no copy or that its move was refused.
 
 #### Scenario: Session-log copies carry the question file's name
 
 - **WHEN** a flagged run keeps its question as `flagged-questions/github/acme/api/12/<name>.md`
 - **THEN** each session-log copy moved beside it has a name starting with `<name>`
-- **AND** the entry naming `<name>` names those copies, so a release deletes them and the
-  mismatch comparison counts them as named
+
+#### Scenario: A step's log with no copy is named as missing
+
+- **WHEN** #174 made no copy of one step's session log in a flagged execution
+- **THEN** the question file says that step's log was not copied, in place of its path
+
+### Requirement: Igor opens no link under flagged-questions
+
+For each create, move or delete under `flagged-questions`, and for each move's source, the Igor
+SHALL open every path component from the state directory down without following a link, and SHALL
+refuse where a component is a link, or the file exists and is not a regular file or has more than
+one hard link, or a path component is `.`, `..` or empty. Opening a file to check it SHALL NOT
+block, even where the file is a pipe.
+
+#### Scenario: A link under flagged-questions is not followed
+
+- **WHEN** a worker running as the Igor's user replaces `flagged-questions/github` with a symbolic
+  link, and a flagged run of a GitHub item then stops on a question
+- **THEN** the Igor writes nothing through the link and counts the write as failed
+
+#### Scenario: A state directory replaced by a link is refused
+
+- **WHEN** the Igor's state directory has been replaced by a symbolic link
+- **THEN** a flagged run's write under it is refused and counts as failed
+
+#### Scenario: A link above the state directory is followed
+
+- **WHEN** the operator's `$XDG_STATE_HOME` passes through a symbolic link
+- **THEN** the Igor writes the question file under its state directory as usual
+
+#### Scenario: A hard-linked file under flagged-questions is refused
+
+- **WHEN** a file with more than one hard link exists where a question file is to be written
+- **THEN** the Igor writes nothing to it and counts the write as failed
+
+#### Scenario: A pipe planted as the question file is refused without blocking
+
+- **WHEN** a named pipe has been planted where a question file is to be written
+- **THEN** the Igor writes nothing to it, counts the write as failed, and posts the handoff
+  without waiting
 
 #### Scenario: A path component that climbs is refused
 
 - **WHEN** the operator runs `igor release github/acme/../12`
 - **THEN** the Igor refuses the path and deletes nothing
 
-#### Scenario: A link below flagged-questions is refused
+### Requirement: A refused move or delete is recorded only on the host
 
-- **WHEN** a worker running as the Igor's user replaces `flagged-questions/github` with a
-  symbolic link
-- **AND** a flagged run of a GitHub item then stops on a question
-- **THEN** the Igor writes nothing through the link and counts the write as failed
-
-#### Scenario: A state directory replaced by a link is refused
-
-- **WHEN** a worker running as the Igor's user replaces the Igor's state directory with a
-  symbolic link
-- **AND** a flagged run then stops on a question
-- **THEN** the Igor writes nothing through the link and counts the write as failed
-
-#### Scenario: A link above the state directory is followed
-
-- **WHEN** the operator's `$XDG_STATE_HOME` passes through a symbolic link
-- **AND** a flagged run stops on a question
-- **THEN** the Igor writes the question file under its state directory as usual
+A refused move or delete SHALL leave its path in place, and the Igor SHALL record the refusal and
+the path only in its own log on the host. A refused move of a session-log copy SHALL NOT count as a
+failed write of the question file, which says that copy is missing.
 
 #### Scenario: A refused move of a session-log copy leaves the question kept
 
-- **WHEN** a flagged run stops on a question
-- **AND** #174's copy of one of its session logs is a symbolic link
-- **THEN** the Igor moves nothing through it and records the copy's path only in its own log on
-  the host
-- **AND** the question file it then writes says that copy is missing
-- **AND** the ledger row's `reason` is `needs a person`, without `question not kept`
+- **WHEN** #174's copy of one of a flagged run's session logs is a symbolic link
+- **THEN** the Igor moves nothing through it and records its path only in its own log
+- **AND** the question file says that copy is missing, and the ledger row's `reason` is `needs a
+  person`
 
-#### Scenario: A kept question without a category holds its text
+### Requirement: The state directory keeps a random id
 
-- **WHEN** a flagged run stops on a question that has no category, reported before the run
-  ended, though the run is flagged because a later worker run of it ended without its completed
-  report
-- **THEN** the question's file holds the question's text and the paths of the execution's
-  session logs, both worker runs' included
+The Igor SHALL create, the first time it uses a state directory, a random *state-directory id* in a
+file directly in it, mode 0600, and keep it. It SHALL create and read that file without following
+a link, and treat a link, a hard-linked, non-regular or unreadable file there as no id. Copying a
+state directory while a process uses it is unsupported: the copy keeps the id, so its files and
+the original's disagree with the entries, a `hold mismatch` (`work-triage`).
 
-#### Scenario: The question-not-kept condition stops no work
+#### Scenario: The state-directory id is created once and kept
 
-- **WHEN** the Igor cannot write a flagged run's question file for the first time
-- **THEN** it opens a condition on that first failure
-- **AND** the role goes on taking new items
+- **WHEN** the Igor first uses a state directory that holds no id
+- **THEN** it creates a random id there, and every later process using that directory reads it
 
-#### Scenario: A flagged run that stops on a question adds no question label
+#### Scenario: An id file that is a link counts as no id
 
-- **WHEN** a flagged run stops on a question it could not settle
-- **THEN** its handoff carries no `igor:question` label, nor any other label that routes the
-  item to an inquisitor role
+- **WHEN** the state directory's id file is a symbolic link
+- **THEN** the Igor treats the directory as having no id
 
-#### Scenario: A flagged run's question is kept on the host, never pushed
+### Requirement: A question that cannot be kept does not stop the handoff
 
-- **WHEN** a flagged run of item 12 in `acme/api`, on GitHub, stops on a question it could not
-  settle, under a systemd unit that sets `StateDirectory=igor`
-- **THEN** the Igor writes the question to
-  `/var/lib/igor/flagged-questions/github/acme/api/12/<name>.md`, with a random `<name>`, mode 0600, owned by the user it
-  runs as, in directories from `flagged-questions` down of mode 0700
-- **AND** nothing the Igor pushes, posts or publishes holds the question's text
-
-#### Scenario: A later flagged run's question is kept beside the first
-
-- **WHEN** a flagged run of an item keeps its question on the host
-- **AND** a later flagged run of the same item stops on another question
-- **THEN** the later question is kept in a file of its own, with a random name of its own, and
-  the first file stays until its own flagged hold is released
-
-#### Scenario: Outside systemd the question goes under the XDG state directory
-
-- **WHEN** a flagged run under `igor run` stops on a question it could not settle, and neither
-  `STATE_DIRECTORY` nor `XDG_STATE_HOME` is set
-- **THEN** the Igor writes the question under `~/.local/state/igor/flagged-questions/`
+Where the Igor cannot write the question file, it SHALL still post the handoff at once, write the
+ledger row's `reason` as `needs a person, question not kept`, write the path only to its own log
+on the host, and open the `question not kept` notice (`stuck-conditions`).
 
 #### Scenario: A question that cannot be kept does not block the handoff
 
-- **WHEN** a flagged run stops on a question it could not settle
-- **AND** the Igor cannot write the question's file, because its state directory is read-only
+- **WHEN** a flagged run stops on a question, and its state directory is read-only
 - **THEN** the handoff posts as it would otherwise, giving the reason `needs a person`
-- **AND** the ledger row's `reason` is `needs a person, question not kept`
-- **AND** the Igor writes the path it could not write to its own log on the host
-- **AND** it opens a notice, of which nothing is written to the state branch
-
-#### Scenario: A flagged run's budget handoff still gives the reset time
-
-- **WHEN** a run that counts as having met a question with a category stops because the
-  budget is exhausted
-- **THEN** the handoff states when capacity is expected to return
+- **AND** the ledger row's `reason` is `needs a person, question not kept`, and the
+  `question not kept` notice opens

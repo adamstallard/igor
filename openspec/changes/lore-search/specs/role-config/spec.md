@@ -7,12 +7,10 @@ A role file SHALL support: `extends`, `seat`, `sources`, `lane`, `instructions`,
 `tracker` and carry that tracker's own query verbatim. Entries failing validation SHALL be
 rejected rather than loaded.
 
-`commands` names the shell commands a worker may run, and is the only thing that lets a worker
-run anything at all, but for one command below. It is declared on the role and nowhere else: a worker that can edit
-files can edit a settings file in the repository it is working, so an allowlist read from
-there is one the worker can widen for itself. One command is the exception: every worker may
-run `igor lore-search`, whatever its role's `commands` list (`lore-firing`'s *An Igor runs its
-worker's lore searches*).
+`commands` names the shell commands a worker may run, and is the only thing that lets one
+run anything at all. The one exception is `igor lore-search`, which every worker may run
+(`lore-firing`'s *An Igor runs its worker's lore searches*). `commands` is declared only in role
+files and their bases, never in the repository the worker is working.
 
 #### Scenario: Well-formed role accepted
 
@@ -30,19 +28,19 @@ worker's lore searches*).
 - **WHEN** a `sources` entry omits `tracker`
 - **THEN** validation fails, because a query cannot be dispatched without knowing who executes it
 
+#### Scenario: The search command needs no role listing
+
+- **WHEN** a role's `commands` do not list `igor lore-search`
+- **THEN** its worker can still run it
+
 ### Requirement: Merge semantics differ by field kind
 
 Inheritance SHALL apply three merge semantics, selected per field:
 
-The `allow` vocabulary is a **closed set**, so a typo fails validation rather than silently
-granting nothing: `comment`, `review-comment`, `draft-pr`, `pr`, `label`, `merge`, `send`. A role
-that lists any other word is refused at load, naming the valid actions. The safe default an org
-base should ship with is `[draft-pr, comment]` — everything reversible, nothing final.
-
 - **Monotonic** for permission-shaped fields (`allow`, `commands`, `budget_share`,
   repositories and surfaces in reach): a role MAY restrict what it inherits and MUST NOT
-  widen it. `igor lore-search` is outside this rule: every worker may run it, so a role
-  listing it does not widen its `commands`, and a role cannot restrict it away.
+  widen it. `igor lore-search` is outside this rule: a role listing it does not widen its
+  `commands`, and no role can restrict it away.
 - **Override** for settings (`seat`, poll interval, settle interval, cooldown): the most specific
   level wins.
 - **Append** for `instructions` and `lane`: levels accumulate, with lane constraints conjoined.
@@ -69,10 +67,10 @@ base should ship with is `[draft-pr, comment]` — everything reversible, nothin
   `igor lore-search`
 - **THEN** validation passes, and the role's worker may run both
 
-#### Scenario: An action outside the vocabulary is refused
+#### Scenario: A role cannot restrict the search command away
 
-- **WHEN** a role's `allow` lists `unassign`
-- **THEN** the role is refused at load, naming the valid actions
+- **WHEN** a role restricts the `commands` it inherits to a list without `igor lore-search`
+- **THEN** its worker can still run `igor lore-search`
 
 #### Scenario: Setting overridden
 

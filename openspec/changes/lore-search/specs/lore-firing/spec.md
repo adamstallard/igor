@@ -1,48 +1,39 @@
-## MODIFIED Requirements
+## ADDED Requirements
 
-### Requirement: Status and scope are exact filters, always applied
+### Requirement: Lore reaches the worker unbidden, beside a search it may run
 
-Only entries whose status is `active` SHALL fire. Only entries whose scope covers the running
-role SHALL fire. Both filters are exact and MUST NOT be delegated to any inexact mechanism.
+The entries allowed to fire, those active and in scope by *Status and scope are exact filters,
+always applied*, SHALL be injected into the worker's context before it runs, whenever they fit
+the firing budget (*Exceeding the budget is reported, never silently resolved*). The worker MUST NOT be required to
+request them. Every worker SHALL be offered `igor lore-search` (*An Igor runs its worker's lore
+searches*).
 
-An entry whose scope is `project:` SHALL NOT fire into a run when the repository of the item
-the run works is more visible than the repository the scope names, where private is less
-visible than internal and internal less than public. The repository a `project:` scope names
-is the repository the running role works whose short name, the part after the `/`, is the
-name the scope gives. Where two repositories the role works share that name, it is the more
-private of them. A `project:` scope that names no repository the role works does not cover
-the role, so this filter never meets it. The Igor reads both visibilities from GitHub when it injects. A repository the scope
-names whose visibility it cannot read counts as private, and an item's repository whose
-visibility it cannot read counts as public. An entry this filter keeps out counts as out of
-scope for firing: it neither fires nor counts toward the firing budget, and *The whole in-scope
-store is injected while it fits* does not count it. The filter is not part of the scope rule by
-which a scope *covers* a role: a rule that relies on *covers*, such as the search's scope
-rule, does not apply this filter unless that rule names it.
+#### Scenario: Entries present without being requested
 
-These are review state and visibility, not relevance. A wrong relevance judgment costs a
-worker some attention; a wrong visibility judgment shows one team's material to another.
+- **WHEN** a worker begins an item and matching entries exist
+- **THEN** those entries are already in its context
+- **AND** it issued no query to obtain them
 
-#### Scenario: Provisional entries do not fire
+#### Scenario: Injection does not wait on a search
 
-- **WHEN** an entry is `provisional`
-- **THEN** it does not reach the worker, however well it matches
-- **AND** review therefore determines what an Igor knows
+- **WHEN** a worker is offered a search over the store and never uses it
+- **AND** the active, in-scope entries fit the firing budget
+- **THEN** those entries are in its context all the same
 
-#### Scenario: Out-of-scope entries do not fire
+### Requirement: A project entry does not fire into a more visible item's run
 
-- **WHEN** an entry is scoped to a project the running role does not cover
-- **THEN** it does not reach the worker
-
-#### Scenario: Deprecated entries do not fire
-
-- **WHEN** an entry is `deprecated`
-- **THEN** it does not reach the worker
+An entry scoped `project:` SHALL NOT fire into a run whose item's repository is more visible than
+the repository the scope names, private being less visible than internal and internal less than
+public. A `project:` scope gives only a short name: it names the repository, among
+those the role works, whose name after the `/` is that name, or the more private of two that share
+it. An unreadable visibility SHALL count as private for the scope's
+repository and as public for the item's.
 
 #### Scenario: A project entry about a more private repository does not fire
 
 - **WHEN** a run works an item in public repository Y
-- **AND** an `active` entry is scoped `project:` naming private repository X, a repository
-  the running role works
+- **AND** an `active` entry is scoped `project:` naming private repository X, a repository the
+  running role works
 - **THEN** the entry is not injected into the worker
 - **AND** it does not count toward the firing budget
 
@@ -65,77 +56,24 @@ worker some attention; a wrong visibility judgment shows one team's material to 
 - **AND** a run works an item in a public repository
 - **THEN** an `active` entry scoped `project:api` does not fire into that run
 
-## ADDED Requirements
+### Requirement: The item's repository is where its work runs
 
-### Requirement: Lore reaches the worker unbidden, beside a search it may run
+A run's *item's repository* SHALL be the GitHub repository holding its item or, for a Linear
+issue, the repository igor runs the item's work in; a Linear item SHALL count as private. An agent
+works *during an Igor's run* when it works for an Igor under its role: as its worker, or as an
+inquisitor run the Igor starts itself with no worker.
 
-Active, in-scope entries that *Status and scope are exact filters, always applied* lets fire
-SHALL be injected into the worker's context before it runs, whenever they fit the firing budget
-(*Exceeding the budget is reported, never silently resolved*). The worker MUST NOT be required
-to request them.
+#### Scenario: A Linear item's repository is the one its work runs in
 
-Every worker SHALL be offered igor's search over the lore store, `igor lore-search` (*An Igor
-runs its worker's lore searches*). A *search* here is a lookup over the
-store made to find lore or an answer for an agent. An agent works *during an Igor's run* when it
-works for an Igor, under that Igor's role: for example a worker on an item, or an agent running
-a skill such as shared-skills' inquisitor, which an Igor runs before asking a person a question.
-A search such an agent makes is a *search during a run*.
+- **WHEN** an Igor works a Linear issue, and igor runs that work in `o/web`
+- **THEN** the item's repository is `o/web`, and the item counts as private
 
-An entry's scope *covers* a role when firing's scope rule, from *Status and scope are exact
-filters, always applied*, admits the entry for that role: its scope is `global`, `role:` naming
-that role, or `project:` naming a repository that role works.
+### Requirement: A search during a run keeps to the role's scope
 
-A search during a run SHALL apply that rule for the run's role. It MUST NOT return an entry
-whose scope does not cover that role, nor give any count or mention of one.
-
-A search may also find the question and miss files on the destination repository's `questions`
-branch, as the inquisitor's first filter does; *An Igor publishes the citations its worker
-reports* defines that repository and branch. A *question file*, which shared-skills #25 calls a
-*log file*, logs a question an agent asked or decided for itself, and a *miss file* logs a
-question a person said should have been settled without asking them, both in the format #25
-sets. The scope of a file on a destination repository's
-`questions` branch covers every role whose Igor uses that destination repository, whichever repository
-its `repository` key names.
-
-A search during a run SHALL present only `active` entries as lore. It MAY also return an
-in-scope `provisional` or `deprecated` entry, and SHALL label each one with its status, as not
-lore. It SHALL label each question file it returns as the inquisitor's first filter (filter 1
-in shared-skills #25) labels it. A question file whose frontmatter holds no `authority` key
-holds no answer, and is labelled as unanswered. One that holds an answer is labelled as #25's
-*Only an answer with authority stops a question* labels it: as an answer only when it passes
-every check of that requirement, and otherwise as input, which does not settle the question,
-with the label #25 gives it, such as unconfirmed. A check
-that cannot be run counts as failed. Among that requirement's checks is #25's rule that, during an
-Igor's run, a file whose `repository` key names a repository other than the item's is input,
-never an answer. A miss
-file, which #25's format tells apart from a question file, is labelled as a miss. Neither kind
-of file is labelled as lore.
-
-A search's results SHALL come back to the agent as search output, delimited as data, as
-`task-execution` delimits a work item's text. They MUST NOT be placed in the trusted channel
-that carries injected lore (*Injected lore is trusted; the work item is not*).
-
-A check that compares a candidate entry against the store, to avoid proposing a duplicate, is
-curation and not a search. It MAY compare against `provisional` entries, and against
-candidates a reviewer has already rejected. During an Igor's run, it MUST NOT compare against an
-entry or a rejected candidate whose scope does not cover the run's role, and a rejection that
-records no scope counts as outside it. A rejection *records a scope* when its file holds the
-rejected candidate's `scope`. Checking that a candidate's id is free is not
-such a check: *An entry already in the store is never overwritten by proposing* governs it.
-
-A search's results MUST NOT be recorded as firings.
-
-#### Scenario: Entries present without being requested
-
-- **WHEN** a worker begins an item and matching entries exist
-- **THEN** those entries are already in its context
-- **AND** it issued no query to obtain them
-
-#### Scenario: Injection does not wait on a search
-
-- **WHEN** a worker is offered a search over the store and never uses it
-- **AND** the active, in-scope entries fit the firing budget
-- **THEN** those entries are in its context all the same
+A search made during an Igor's run SHALL return no entry whose scope does not cover the run's
+role, nor give any count or mention of one. An entry's scope *covers* a
+role when it is `global`, `role:` naming that role, or `project:` naming a repository that role
+works.
 
 #### Scenario: A search never shows an out-of-scope entry
 
@@ -144,23 +82,17 @@ A search's results MUST NOT be recorded as firings.
 - **THEN** that entry is not returned
 - **AND** the results give no count or mention of it
 
-#### Scenario: A search shows a questions-branch file from any repository
+### Requirement: A search returns only active entries, as data
 
-- **WHEN** a search during a run matches a question file on the Igor's destination repository's
-  `questions` branch whose `repository` key names a repository the run's role does not work
-- **AND** the file's `asked_from` key names the repository of the item the run works
-- **AND** the repository of the item the run works is no more visible than the repository the
-  `repository` key names
-- **THEN** that file is returned, delimited as data
-- **AND** it is labelled as input or as unanswered, as the inquisitor's first filter labels
-  it, and never as an answer or as lore
+A search during a run SHALL return only `active` entries, and SHALL return its results as search
+output delimited as data, as `task-execution` delimits an item's text, never in the channel that
+carries injected lore. A search hit SHALL NOT be recorded as a firing.
 
-#### Scenario: A search labels in-scope entries that are not active
+#### Scenario: A search returns no entry that is not active
 
 - **WHEN** a search during a run matches an in-scope `provisional` entry, an in-scope
   `deprecated` entry and an in-scope `active` entry
-- **THEN** only the `active` entry is presented as lore
-- **AND** each of the other two that is returned is labelled with its status, as not lore
+- **THEN** only the `active` entry is returned
 
 #### Scenario: Search results never arrive as injected lore
 
@@ -173,6 +105,13 @@ A search's results MUST NOT be recorded as firings.
 - **WHEN** a search during a run returns an entry
 - **THEN** no firing is recorded for that entry
 
+### Requirement: A duplicate check during a run keeps to the role's scope
+
+A check comparing a candidate entry with the store, to avoid proposing a duplicate, MAY compare
+it with `provisional` entries and rejected candidates. During a run it SHALL NOT compare it with
+one whose scope does not cover the run's role; a rejection whose file holds no `scope` counts as
+outside it.
+
 #### Scenario: A duplicate check is curation, not a search
 
 - **WHEN** an Igor compares a candidate entry against the store during its run, to avoid
@@ -181,783 +120,95 @@ A search's results MUST NOT be recorded as firings.
 - **AND** it compares against no entry or rejected candidate whose scope does not cover that
   Igor's role, nor against a rejection that records no scope
 
-
-### Requirement: An Igor publishes the citations its worker reports
-
-A *citation* is an agent's record that a lore entry answered a question, so that no person was
-asked. A *run* is one execution of an item, with every worker run it starts, as `task-execution`'s
-*Transcripts and outcomes are captured to the state branch* defines it. The *destination repository* is the repository the configuration key `destination` names, from which the run's lore store is read. The `questions` branch, the state branch and shared-skills #25's relay files are in it too. A question
-has a *category* when shared-skills #25's inquisitor gives it one: `vulnerability`, `secret`
-or `personal`.
-
-Open pull request #220 (change `visibility-guard`)'s *A private repository is never worked
-through a public lore store* holds for every file this requirement pushes: no run on a private
-repository pushes to a public lore store. This requirement does not restate it. #220's rule for
-the state branch does not cover the `questions` branch, and this requirement's own visibility
-rule, below, governs each push.
-
-During an Igor's run, the worker SHALL report each citation it makes, by the cited entry's id
-and nothing else, and the Igor reads only that id from a report. The worker SHALL NOT report a
-citation for a question with a category. When the Igor runs the inquisitor skill itself, with
-no worker, each citation that run makes SHALL be handled as a worker's report is below, and
-none SHALL be made for a question with a category.
-
-When the run publishes an artifact, or ends in the Igor's handoff comment on the item
-(*graceful-handoff*), the Igor SHALL push the run's citations to the destination repository's
-`questions` branch. A run that publishes neither SHALL push no citations, and nor SHALL a run
-that `task-execution`'s *Transcripts and outcomes are captured to the state branch* treats as
-having met a question with a category. The worker holds no
-credential for the destination repository (*The worker is given an explicit environment holding no
-credential but its seat's*), and the role's `allow` list does not govern the push (*Only
-reversible artifacts are produced*).
-
-The Igor SHALL push a citation only when its id names an entry that is `active`, with a scope
-that covers the run's role, in the lore store as the run read it. The Igor SHALL refuse any
-other citation, and a refused citation writes nothing to the destination repository.
-
-The `questions` branch is an orphan branch of the destination repository, separate from the state
-branch where the Igor records its runs. The Igor SHALL create it, as an orphan, where it is
-missing. Each citation SHALL be written to it in the format that shared-skills #25's
-requirement
-[*A citation file has one format*](https://github.com/adamstallard/shared-skills/blob/spec/inquisitor/openspec/changes/inquisitor/specs/inquisitor/spec.md)
-sets for a citation an Igor pushes from a run. That format has a `run` key, whose value is the
-*run's id*: a random identifier the Igor mints for the run. The *run's record* is the run's row
-in the execution ledger, `executions/<yyyy-mm-dd>.ndjson` on the state branch, which has one row per run. The Igor records the run's id there,
-with the run's item, time and outcome. Where a push is rejected because the branch moved, the
-Igor SHALL retry it on the branch's new tip, at most three times; a citation still not pushed
-after the third retry counts as failed to push.
-
-Under `igor run`, which reads the lore store as it finds it, the Igor SHALL fetch only the destination
-repository's `questions` branch, and only when it pushes a run's citations or questions-branch
-files, to check what the branch holds and retry on its new tip. It SHALL apply nothing it
-fetches to the lore checkout: its default branch and working tree stay as they were.
-
-A citation SHALL go to no place more visible than the repository the question concerns, where
-private is less visible than internal and internal less than public. During a run, the
-repository the question concerns is the repository of the item the run works; the Igor never
-takes it from the worker's output. A destination repository whose visibility the Igor cannot read
-counts as public, and a repository the question concerns whose visibility it cannot read counts
-as private. The Igor SHALL read the visibility of the item's repository when it pushes. A citation that
-this rule withholds is not pushed.
-
-The Igor SHALL learn the destination repository's visibility by asking GitHub for its exact
-visibility, `private`, `internal` or `public`, at each push to the `questions` branch, one
-call per push, and the citation rule above SHALL use that push's answer. The `publicStore`
-setting SHALL NOT decide it. When GitHub's answer cannot be read, the destination repository counts
-as public.
-
-The Igor SHALL record, in the run's record on the state branch, how many of the run's
-citations it did not push, by reason: refused, withheld by the visibility rule, failed to push,
-the run published neither an artifact nor a handoff, or the run counts as having met a
-question with a category. A citation is counted once, under the first of these reasons that
-applies, in this order: the run met a question with a category, the run published neither,
-refused, withheld, failed to push. These counts SHALL NOT repeat a
-refused citation's id or any other text the worker wrote, and SHALL NOT say why a citation was
-refused.
-
-#### Scenario: A worker's citation is published by its Igor
-
-- **WHEN** a worker reports that an `active` entry in the run's role's scope answered a
-  question
-- **AND** the run publishes an artifact or ends in the Igor's handoff comment on the item
-- **AND** the run does not count as having met a question with a category
-- **AND** the destination repository is no more visible than the repository of the item the run works
-- **THEN** the Igor pushes a citation of that entry to the destination repository's `questions` branch
-- **AND** the worker held no credential for the destination repository
-
-#### Scenario: A worker's report of a citation holds only the entry's id
-
-- **WHEN** a worker reports a citation
-- **THEN** the report holds the cited entry's id and nothing else: no category, for example
-- **AND** the Igor reads only that id from it
-
-#### Scenario: A worker reports no citation for a question with a category
-
-- **WHEN** an `active` entry in the run's role's scope answers a worker's question that has a
-  category
-- **THEN** the worker reports no citation for it
-
-#### Scenario: A citation from the Igor's own inquisitor run is pushed under the same rules
-
-- **WHEN** the Igor runs the inquisitor skill itself, with no worker, and an `active` entry in its
-  role's scope answers a question with no category
-- **AND** the run ends in the Igor's handoff comment on the item
-- **AND** the destination repository is no more visible than the repository of the item the run works
-- **THEN** the Igor pushes a citation of that entry to the destination repository's `questions` branch
-
-#### Scenario: The Igor's own inquisitor run makes no citation for a question with a category
-
-- **WHEN** the Igor runs the inquisitor skill itself and an entry answers a question with a category
-- **THEN** the Igor makes and pushes no citation for that question
-
-#### Scenario: A run that publishes nothing pushes no citations
-
-- **WHEN** a worker reports a citation
-- **AND** the run publishes no artifact and does not end in the Igor's handoff comment
-- **THEN** the Igor pushes no citation for that run
-- **AND** the run's record counts that citation as from a run that published neither
-
-#### Scenario: A flagged run pushes no citations
-
-- **WHEN** a worker reports a citation
-- **AND** the run counts as having met a question with a category, because its worker reported
-  the flag or because the provider refused it before its worker completed its report
-- **AND** the run ends in the Igor's handoff comment on the item
-- **THEN** the Igor pushes no citation for that run
-- **AND** the run's record counts the citation as from a run that met such a question
-
-#### Scenario: A citation takes the one citation-file format, with the run's id
-
-- **WHEN** the Igor writes a citation to the `questions` branch
-- **THEN** the file's path, its keys, and its commit's message, author, committer and date are
-  those shared-skills #25's *A citation file has one format* sets for a citation an Igor pushes
-  from a run
-- **AND** its `run` is the run's id
-
-#### Scenario: A citation is checked against the store as the run read it
-
-- **WHEN** a worker cites an entry that was `active` and in the run's role's scope when the run
-  read the store
-- **AND** that entry is deprecated or rescoped on the destination repository before the Igor pushes
-- **THEN** the Igor still pushes the citation, if the run's other rules allow it
-
-#### Scenario: A citation's run can be found from its run id
-
-- **WHEN** a review reads a citation's run id
-- **THEN** the run's row in the execution ledger on the state branch holds the same id, with
-  the run's item, time and outcome
-
-#### Scenario: A missing questions branch is created as an orphan
-
-- **WHEN** the Igor pushes a citation and the destination repository has no `questions` branch
-- **THEN** it creates the branch with no history shared with any other branch
-
-#### Scenario: A push that loses a race is retried
-
-- **WHEN** the Igor's push of a citation is rejected because the `questions` branch moved
-- **AND** it has retried that push fewer than three times
-- **THEN** it pushes the citation again on the branch's new tip
-
-#### Scenario: A push that keeps losing the race is counted as failed
-
-- **WHEN** the Igor's third retry of a citation's push is rejected because the `questions`
-  branch moved
-- **THEN** it does not retry again
-- **AND** the run's record counts one citation that could not be pushed
-
-#### Scenario: A citation of an entry that cannot be cited is refused
-
-- **WHEN** a worker reports a citation of an id that names no `active` entry whose scope covers
-  the run's role
-- **THEN** the Igor pushes nothing for it
-- **AND** the run's record counts one refused citation, without repeating its id or saying why
-
-#### Scenario: A citation is not pushed somewhere more visible than its question
-
-- **WHEN** the run publishes an artifact or ends in the Igor's handoff comment on the item
-- **AND** the repository of the item the run works is private and the destination repository is
-  internal or public, or the item's repository is internal and the destination repository is public
-- **THEN** the Igor does not push the citation
-- **AND** the run's record counts one withheld citation
-
-#### Scenario: The worker cannot choose the repository a question concerns
-
-- **WHEN** a worker's output names a repository that a cited question concerns
-- **THEN** the Igor ignores that name and judges visibility by the repository of the item the
-  run works
-
-#### Scenario: An unreadable visibility counts against pushing
-
-- **WHEN** the Igor cannot read the destination repository's visibility, or the visibility of the
-  repository of the item the run works, when it pushes
-- **THEN** it treats the destination repository as public and the item's repository as private
-
-#### Scenario: The item's repository's visibility is read at push time
-
-- **WHEN** the repository of the item the run works was public when the Igor started, and is
-  private when the Igor pushes the run's citations
-- **AND** the destination repository is internal
-- **THEN** the Igor withholds the citations
-
-#### Scenario: The destination repository's visibility comes from GitHub, not publicStore
-
-- **WHEN** the team's configuration sets `publicStore: false`
-- **AND** GitHub reports the destination repository as `internal` when the Igor pushes
-- **AND** the repository of the item the run works is private
-- **THEN** the Igor withholds the run's citations
-- **AND** the run's record counts each as withheld
-
-#### Scenario: The destination repository's visibility is read at each push
-
-- **WHEN** GitHub reported the destination repository as `private` when the Igor started
-- **AND** the destination repository has since been made public
-- **AND** the repository of the item the run works is private
-- **THEN** the Igor asks GitHub again when it pushes the run's citations, and withholds them
-- **AND** the run's record counts each as withheld
-
-#### Scenario: A citation with two reasons is counted once, under the first
-
-- **WHEN** a worker reports a citation of an id that names no `active` entry in the run's role's
-  scope
-- **AND** the run publishes no artifact and does not end in the Igor's handoff comment
-- **THEN** the run's record counts that citation once, as from a run that published neither,
-  and not as refused
-
-#### Scenario: Under igor run, the Igor fetches the questions branch only to push
-
-- **WHEN** a run under `igor run` publishes an artifact
-- **AND** its worker reported a citation the Igor may push
-- **THEN** the Igor fetches the destination repository's `questions` branch, and nothing else from the
-  destination repository, and pushes the citation
-- **AND** the lore checkout's default branch and working tree are unchanged
-
-#### Scenario: Under igor run, a run with nothing to push fetches nothing
-
-- **WHEN** a run under `igor run` ends with no citation or questions-branch file to push
-- **THEN** the Igor fetches nothing from the destination repository
-
-#### Scenario: A citation that cannot be pushed is counted
-
-- **WHEN** the run publishes an artifact or ends in the Igor's handoff comment on the item
-- **AND** the Igor cannot push a citation to the `questions` branch
-- **THEN** the run's record counts one citation that could not be pushed
-
-### Requirement: An Igor publishes the questions-branch files its worker reports
-
-A *questions-branch file* is a file that shared-skills #25's inquisitor puts on the destination
-repository's `questions` branch: a log file for a question about an organization or a project,
-including one that records an agent's own choice with `authority: agent`, or a miss file.
-
-#220's rule that a private repository is never worked through a public lore store, which *An
-Igor publishes the citations its worker reports* cites, holds for questions-branch files too.
-
-During an Igor's run, the worker SHALL report each questions-branch file it writes, on the
-channel it reports citations on, and SHALL NOT push it. The worker SHALL report no such file
-for a question with a category. When the Igor runs the inquisitor skill itself, with no worker,
-each questions-branch file that run writes SHALL be handled as a worker's report is below.
-
-The Igor SHALL push a run's questions-branch files to the destination repository's `questions` branch
-only when the run publishes an artifact or ends in the Igor's handoff comment on the item, as
-for the run's citations. It SHALL push none from a run that `task-execution`'s *Transcripts and
-outcomes are captured to the state branch* treats as having met a question with a category.
-The role's `allow` list does not govern the push (*Only reversible artifacts are produced*).
-
-The Igor SHALL push a questions-branch file only when:
-- it takes the format of shared-skills #25's
-  [*A log file and a miss file have one format*](https://github.com/adamstallard/shared-skills/blob/spec/inquisitor/openspec/changes/inquisitor/specs/inquisitor/spec.md),
-  with a readable `repository` key: one naming a repository as `owner/repo`, which the Igor
-  checks before it looks up that repository's visibility;
-- credential redaction, as #217's
-  [*Credential redaction replaces every credential the Igor knows*](https://github.com/adamstallard/igor/blob/fix-213/openspec/changes/redact-state-branch/specs/task-execution/spec.md)
-  defines it, would replace nothing in it;
-- it is an unanswered log file, a log file holding `authority: agent` and `answered_by: agent`,
-  a miss file, or a log file holding `authority: decision` or `input`, whose `answered_by` is
-  not `agent`, that answers a question the Igor asked, as below;
-- it holds no `asked_from` key, which only the Igor writes;
-- no file is already at its path on the `questions` branch;
-- the destination repository is no more visible than the repository of the item the run works, nor
-  than the repository its `repository` key names. The visibility order, the rule for an
-  unreadable visibility, and the reading of the destination repository's visibility at each push are
-  those *An Igor publishes the citations its worker reports* sets, and the Igor reads the other
-  two repositories' visibility when it pushes too.
-
-These conditions hold whichever repository a file's `repository` key names, including one the
-run's role does not work. The Igor SHALL refuse any questions-branch file that does not meet
-every condition above, and a refused file writes nothing to the destination repository.
-
-Once a file passes the checks above, and before it pushes the file, the Igor SHALL set the
-file's `asked_from` key to the repository of the item the run works, as `owner/repo`.
-
-A *handback comment* is the Igor's handoff comment on the item (*graceful-handoff*) when it
-asks a question the run could not settle. A flagged run, as `task-execution` defines it, posts none: its handoff asks nothing,
-as *graceful-handoff*'s *A handoff states what was done, what remains, and who could continue*
-says, so the Igor records no handback question for it. When the Igor posts one, it SHALL record, on the
-state branch under that item, each question it posted there as a hash, the question reduced
-and hashed as shared-skills #25 reduces and hashes a question, with the handback comment's id
-and the time the Igor posted it. The record SHALL hold no text of the question. The record,
-never the comment's current text, says which questions the Igor asked. A log file holding
-`authority: decision` or `input` *answers a question the Igor asked* when its `answer_link` is
-a comment on the item the run works, and the text under its `## Question`, reduced and hashed
-the same way, gives a hash the record holds for a handback comment the Igor posted on the item
-before the answering comment.
-
-The Igor SHALL NOT trust the `authority` a worker's log file holds. Before it pushes a log
-file holding `authority: decision` or `input`, the Igor SHALL first write under the file's
-`## Answer` the text of the comment its `answer_link` points to, word for word, a leading
-`User says: ` included, as the quote lines #25's
-[*A log file and a miss file have one format*](https://github.com/adamstallard/shared-skills/blob/spec/inquisitor/openspec/changes/inquisitor/specs/inquisitor/spec.md) sets for an answer with an
-`answer_link`, in place of the answer line the worker wrote. It SHALL keep the comment's own
-line breaks, turning none into a space. It SHALL write the whole comment, even when
-it holds several sentences or quotes the question first. The worker's answer line only identifies which comment holds the answer,
-and the Igor SHALL NOT record it as anyone's answer. The Igor SHALL then set the file's
-`authority` itself, on the file as rewritten, by the checks of #25's *Only an answer with
-authority stops a question* that prove a questions-branch `decision` file's writer through its
-`answer_link` and confirm that its `answered_by` has write access to what the question
-concerns. Where the `answer_link` is a comment by a person's relay App, the Igor SHALL first set
-the file's `answered_by` to that person, whatever the worker wrote; where the relay check, which reads the relay files to find whose App posted the comment,
-cannot be run, as when #208 has applied no commit, or runs and finds no relay file listing the
-App, it SHALL instead set `answered_by` to the comment's actual author, the relay App's
-login without GitHub's `[bot]` suffix, such as `alice-relay`. It sets `decision` when
-every one of those checks passes, and `input` when one fails or cannot be run. The credential
-condition above SHALL then be checked again on the file as it will be pushed, and a file that
-fails it is refused. Which comments count as a
-person's relayed answer is #25's rule (its decision 216), and so is which relay file counts: a
-person's relay file is `relays/<login>.yaml` in the destination repository, counted only when its last
-change came from that person (its decision 225). This requirement does not restate those
-rules. For those checks the Igor SHALL read #25's relay files from the commit *An Igor runs
-its worker's lore searches* names, and
-SHALL make each GitHub read as the installation of its App that covers the repository that
-read is from, as
-*An Igor runs its worker's lore searches* has its search do. A log file holding an answer is pushed
-as a new file, beside the unanswered log file of the same question, which stays as it is. The Igor SHALL create the `questions` branch where it is missing, commit each file with the
-message #25 sets for a commit to that branch and with no trailer, and fetch the branch and
-retry a push that lost a race, as *An Igor publishes the citations its worker reports* does for
-a citation. The run's
-record SHALL count the run's questions-branch files that the Igor did not push, by the reasons
-that same requirement counts citations by, each under the first that applies in the order
-that requirement sets. These counts SHALL NOT repeat any text the worker wrote.
-
-#### Scenario: A worker's question file is published by its Igor
-
-- **WHEN** a worker reports a log file for a question about a project
-- **AND** the run publishes an artifact or ends in the Igor's handoff comment on the item
-- **AND** the run does not count as having met a question with a category
-- **AND** the file passes the format, credential and path rules
-- **AND** the destination repository is no more visible than the item's repository, and no more
-  visible than the repository the file's `repository` key names
-- **THEN** the Igor pushes the file to the destination repository's `questions` branch
-- **AND** the worker pushed nothing to the destination repository
-
-#### Scenario: A worker's own choice and a miss are published the same way
-
-- **WHEN** a worker reports a log file holding `authority: agent` and `answered_by: agent`,
-  and a miss file
-- **AND** each passes the rules a question file does
-- **THEN** the Igor pushes both to the destination repository's `questions` branch
-
-#### Scenario: A run that publishes nothing pushes no questions-branch files
-
-- **WHEN** a worker reports a questions-branch file
-- **AND** the run publishes no artifact and does not end in the Igor's handoff comment
-- **THEN** the Igor pushes no questions-branch file for that run
-- **AND** the run's record counts the file as from a run that published neither
-
-#### Scenario: A flagged run pushes no questions-branch files
-
-- **WHEN** a worker reports a questions-branch file
-- **AND** the run counts as having met a question with a category, because its worker reported
-  the flag or because the provider refused it before its worker completed its report
-- **THEN** the Igor pushes no questions-branch file for that run
-- **AND** the run's record counts each one it held as from a run that met such a question
-
-#### Scenario: A questions-branch file about a repository the role does not work is pushed
-
-- **WHEN** a worker reports a log file whose `repository` key names a repository the run's role
-  does not work
-- **AND** the run publishes an artifact or ends in the Igor's handoff comment on the item
-- **AND** the run does not count as having met a question with a category
-- **AND** the file passes the format, credential and path rules
-- **AND** the destination repository is no more visible than the item's repository, and no more
-  visible than the one that key names
-- **THEN** the Igor pushes the file to the destination repository's `questions` branch
-
-#### Scenario: A questions-branch file with no readable repository is refused
-
-- **WHEN** a worker reports a questions-branch file that has no readable `repository` key
-- **THEN** the Igor pushes nothing for it
-- **AND** the run's record counts one refused file, without repeating its text
-
-#### Scenario: A questions-branch file is not pushed somewhere more visible than its question
-
-- **WHEN** the run publishes an artifact or ends in the Igor's handoff comment on the item
-- **AND** the destination repository is more visible than the repository of the item the run works,
-  or than the repository the file's `repository` key names
-- **THEN** the Igor does not push the file
-- **AND** the run's record counts one withheld file
-
-#### Scenario: A worker's log file with an answer from its item is pushed as a new file
-
-- **WHEN** an item handed back with a question is worked again after a person answered it
-- **AND** the worker reports a log file holding `authority: decision`, whose `answer_link` is
-  that person's comment on the item, and whose question is one the Igor's record holds for
-  its handback comment
-- **AND** the file passes the other rules
-- **THEN** the Igor pushes it at a new path on the `questions` branch
-- **AND** the unanswered log file of the same question is unchanged
-
-#### Scenario: A worker's log file claiming a person's answer from elsewhere is refused
-
-- **WHEN** a worker reports a log file holding an `authority` of `decision` or `input` whose
-  `answer_link` is missing or is not a comment on the item the run works, or a log file whose
-  `answered_by` is `agent` but whose `authority` is not
-- **THEN** the Igor pushes nothing for it
-- **AND** the run's record counts one refused file
-
-#### Scenario: An answer paired with a question the Igor did not ask is refused
-
-- **WHEN** a worker reports a log file holding `authority: decision`, whose `answer_link` is a
-  comment on the item the run works
-- **AND** its question is not one the Igor's record holds for a handback comment it posted on
-  the item before the answering comment
-- **THEN** the Igor pushes nothing for it
-- **AND** the run's record counts one refused file
-
-#### Scenario: A question edited into the handback comment is not one the Igor asked
-
-- **WHEN** someone edits the Igor's handback comment on the item to hold a question the Igor
-  did not post
-- **AND** a worker reports a log file holding `authority: decision` for that question, whose
-  `answer_link` is a comment on the item
-- **THEN** the Igor pushes nothing for it, since its record does not hold that question
-- **AND** the run's record counts one refused file
-
-#### Scenario: A worker's answer line cannot invert a person's answer
-
-- **WHEN** a worker reports a log file holding `authority: decision`, for a question the Igor
-  asked, whose answer line is "merge it."
-- **AND** its `answer_link` is a comment on the item, by a person with write access, that
-  reads "Do not merge it."
-- **AND** the file passes the other rules
-- **THEN** the pushed file's answer reads "Do not merge it."
-- **AND** "merge it." is recorded nowhere as that person's answer
-
-#### Scenario: A long answer is recorded whole, as quote lines
-
-- **WHEN** a worker reports a log file holding `authority: decision`, for a question the Igor
-  asked, whose answer line is "Yes."
-- **AND** its `answer_link` is a comment, by a person with write access, whose first line
-  quotes the question as a Markdown quote line, followed by a blank line and then an answer of
-  three sentences over two lines, whose first sentence is "Yes."
-- **AND** the file passes the other rules
-- **THEN** the pushed file's `## Answer` holds the whole comment as quote lines: the quoted
-  question's line as `> ` and that line, so starting `> >`, then `>`, then each of the two
-  answer lines as `> ` and that line
-- **AND** the Igor sets the file's `authority` by #25's checks on the file as rewritten
-- **AND** no line break of the comment is turned into a space
-
-#### Scenario: A credential in the linked comment keeps the file off the branch
-
-- **WHEN** a worker reports a log file holding `authority: decision`, for a question the Igor
-  asked, that passes every rule
-- **AND** the comment its `answer_link` points to holds a credential #217's redaction would
-  replace
-- **THEN** the Igor pushes nothing for it
-- **AND** the run's record counts one refused file
-
-#### Scenario: A flagged run records no handback question
-
-- **WHEN** a flagged run stops on a question it could not settle
-- **THEN** the state branch gains no handback question for the item
-
-#### Scenario: The record of handback questions holds hashes, never text
-
-- **WHEN** the Igor posts a handback comment on an item, asking a question
-- **THEN** the state branch holds, under that item, the question's hash, reduced and hashed as
-  #25 reduces and hashes a question, with the comment's id and the time it was posted
-- **AND** it holds no text of the question
-
-#### Scenario: The Igor records where a questions-branch file came from
-
-- **WHEN** a worker on an item in repository A reports a log file whose `repository` key names
-  repository B, and which holds no `asked_from` key
-- **AND** the Igor pushes the file
-- **THEN** the pushed file's `asked_from` names A
-
-#### Scenario: A worker's file already holding asked_from is refused
-
-- **WHEN** a worker reports a questions-branch file that holds an `asked_from` key
-- **THEN** the Igor pushes nothing for it
-- **AND** the run's record counts one refused file
-
-#### Scenario: The Igor sets decision for an answer a person's relay App posted
-
-- **WHEN** a worker reports a log file holding `authority: input` and `answered_by: alice`, for
-  a question the Igor asked, whose `answer_link` is a comment on the item starting
-  `User says: ` that holds the file's answer
-- **AND** the comment was posted by the App `alice-relay`, which #25's rule counts as
-  `alice`'s GitHub relay App from her relay file in the destination repository as of the commit
-  #208 last applied
-- **AND** the question concerns the organization the destination repository serves, and `alice` has
-  write access to the destination repository, which #25 counts as write access to that organization
-- **AND** GitHub reports which App wrote the comment, as #25's task 0.21 checks
-- **AND** the file passes the other rules
-- **THEN** the Igor pushes the file holding `authority: decision`
-
-#### Scenario: The Igor sets answered_by for an answer a person's relay App posted
-
-- **WHEN** a worker reports a log file holding `answered_by: bob`, for a question the Igor
-  asked, whose `answer_link` is a comment on the item starting `User says: ` that holds the
-  file's answer
-- **AND** the comment was posted by the App `alice-relay`, which #25's rule counts as `alice`'s
-  GitHub relay App
-- **AND** GitHub reports which App wrote the comment, as #25's task 0.21 checks
-- **AND** the file passes the other rules
-- **THEN** the Igor pushes the file holding `answered_by: alice`, with the `authority` #25's
-  checks give for `alice`
-
-#### Scenario: A relay file written into the checkout's working tree is not read
-
-- **WHEN** a worker under `igor run` writes a relay file listing an App of its choosing into
-  the lore checkout's working tree
-- **AND** a log file it reports answers a question the Igor asked through a `User says: `
-  comment by that App
-- **THEN** the Igor reads no relay file from the checkout's working tree, and does not count
-  that App as anyone's relay App
-
-#### Scenario: A relayed answer is input when #208 has applied no commit
-
-- **WHEN** a worker under `igor run` reports a log file holding `authority: decision`, for a
-  question the Igor asked, whose `answer_link` is a `User says: ` comment by a person's relay
-  App
-- **AND** #208 has applied no commit of the destination repository
-- **AND** the file passes the other rules
-- **THEN** the Igor pushes the file holding `authority: input`, never as that person's decision
-- **AND** the file's `answered_by` is the relay App's login, the comment's actual author
-
-#### Scenario: A person's own answer still counts when #208 has applied no commit
-
-- **WHEN** a worker under `igor run` reports a log file holding `authority: decision`, for a
-  question the Igor asked, whose `answer_link` is a comment the person who answered wrote
-  themselves
-- **AND** #208 has applied no commit of the destination repository
-- **AND** every check of #25's *Only an answer with authority stops a question* passes
-- **THEN** the Igor pushes the file holding `authority: decision`
-
-#### Scenario: A relay file in a commit #208 refused does not count
-
-- **WHEN** the destination repository's newest fetched commit adds a relay file listing an App,
-  and #208's lore read refused that commit
-- **AND** a log file a worker reports answers a question the Igor asked through a `User says: `
-  comment by that App
-- **THEN** the Igor reads the relay files as of the commit #208 last applied, which lacks that
-  file, and does not count the App as anyone's relay App
-
-#### Scenario: The Igor sets input for an answer an Igor's App posted
-
-- **WHEN** a worker reports a log file holding `authority: decision`, for a question the Igor
-  asked, whose `answer_link` is a comment on the item starting `User says: ` that holds the
-  file's answer
-- **AND** the comment was posted by an Igor's App, whatever any relay file lists
-- **AND** the file passes the other rules
-- **THEN** the Igor pushes the file holding `authority: input`
-
-#### Scenario: A worker's file never replaces one on the branch
-
-- **WHEN** a worker reports a questions-branch file at a path the `questions` branch already
-  holds
-- **THEN** the Igor pushes nothing for it, and the file on the branch is unchanged
-- **AND** the run's record counts one refused file
-
-#### Scenario: A questions-branch file not in #25's format is refused
-
-- **WHEN** a worker reports a questions-branch file whose path or keys break #25's format, such
-  as one holding a `conditions` key
-- **THEN** the Igor pushes nothing for it
-- **AND** the run's record counts one refused file
-
-#### Scenario: A questions-branch file holding a credential is refused
-
-- **WHEN** a worker reports a questions-branch file in which credential redaction would replace
-  something, such as a GitHub access token
-- **THEN** the Igor pushes nothing for it
-- **AND** the run's record counts one refused file
-
-#### Scenario: A questions-branch file holding the seat token is refused
-
-- **WHEN** a worker reports a questions-branch file that quotes its seat's token
-- **THEN** the Igor pushes nothing for it
-- **AND** the run's record counts one refused file
-
-#### Scenario: A worker reports no questions-branch file for a question with a category
-
-- **WHEN** a worker's question has a category
-- **THEN** the worker reports no questions-branch file for it
-
-#### Scenario: A questions-branch file is committed as a citation is
-
-- **WHEN** the Igor pushes a questions-branch file and the destination repository has no `questions`
-  branch
-- **THEN** it creates the branch as an orphan, and commits the file with the message #25 sets
-  for a commit to that branch, with no trailer
-- **AND** a push rejected because the branch moved is retried at most three times, then
-  counted as failed to push
-
-#### Scenario: The Igor's own inquisitor run pushes its questions-branch files under the same rules
-
-- **WHEN** the Igor runs the inquisitor skill itself, with no worker, and that run writes a log
-  file for a question about a project the role works
-- **AND** the run ends in the Igor's handoff comment on the item
-- **AND** the destination repository is no more visible than either the item's repository or
-  the repository the file's `repository` key names
-- **THEN** the Igor pushes the file to the destination repository's `questions` branch
-
 ### Requirement: An Igor runs its worker's lore searches
 
-igor SHALL provide every worker the command `igor lore-search`, which reads from its standard
-input the text of a question, or terms to search for, and takes no argument. The Igor, not the
-worker, SHALL run the search, over the lore store it injects from: its entries, in the lore
-store as the run read it, and the `questions` branch's question and miss files, in the one copy
-of that branch the run reads. Under `igor serve`, the Igor SHALL fetch that branch at the start
-of each run. Under `igor run`, no search fetches anything, and the run reads the branch as it
-was last fetched. The results SHALL say when the branch the search read was last
-fetched, or that it was never fetched or could not be fetched. The Igor SHALL take the run, and
-so its role, from the channel the request arrives on, never from the request, and only that
-run's worker SHALL be able to reach that channel. It SHALL apply every rule *Lore reaches the worker unbidden, beside a search it may run*
-sets for a search during a run, for the run's role, and SHALL return the results to the worker
-as search output. Each result SHALL be an in-scope entry, with its id, its status and its
-text, marked as lore when `active` and labelled as not lore otherwise, or an in-scope question
-or miss file, labelled as *Lore reaches the worker unbidden, beside a search it may run* sets, the unanswered label
-included. It SHALL return a `questions`-branch file only when the repository of the
-item the run works is no more visible than the file, by the visibility order that *An Igor
-publishes the citations its worker reports* sets. A file is as visible as the more private of
-the repositories its `repository` and `asked_from` keys name, and as its `repository` alone
-when it holds no `asked_from`. The Igor SHALL pass either key's value to GitHub only when it
-names a repository as `owner/repo`; any other value counts as a repository whose visibility it
-cannot read. Here an item's repository whose visibility the Igor cannot read
-counts as public, and a file's repository whose visibility it cannot read counts as private,
-so either counts against returning the file. Visibility alone decides this: the Igor does not compare
-who can read the two repositories. The same rule binds lore entries: the search SHALL NOT return an
-entry whose `project:` scope keeps it from firing into the run under *Status and scope are
-exact filters, always applied*, which says what repository such a scope names. The results
-SHALL give no count or mention of a file or entry these visibility rules keep out.
-
-The search SHALL match, rank and cap its results by the rule shared-skills #25's
-[*Filter 1 searches every place an answer is recorded*](https://github.com/adamstallard/shared-skills/blob/spec/inquisitor/openspec/changes/inquisitor/specs/inquisitor/spec.md)
-sets for filter 1, which holds inside and outside an Igor's run; this requirement does not
-restate it. Every rule above that keeps a result out of the results applies before the ranking
-and the cap.
-
-When the Igor runs the inquisitor skill itself, with no worker, that run's filter 1 SHALL
-search through `igor lore-search` too, under every rule of this requirement, and never through
-another search of #25's script. Such a run reads the `questions` branch as the run fetched it,
-once, as a worker's search does.
-
-The Igor SHALL itself run the checks of shared-skills #25's requirement
-[*Only an answer with authority stops a question*](https://github.com/adamstallard/shared-skills/blob/spec/inquisitor/openspec/changes/inquisitor/specs/inquisitor/spec.md)
-on each question file it returns that holds an answer, and label the file by them as *Lore
-reaches the worker unbidden, beside a search it may run* sets. #25 states the checks; this requirement does not restate
-them. One is whether the comment a file's `answer_link` points to holds the answer, which #25
-defines as the comment, reduced, equalling the recorded answer, reduced the same way (#25's
-rule, decided by Adam on 2026-10-21); the Igor applies that rule in code, with no model call. Which comments count as a person's relayed answer is #25's rule (its
-decision 216), and so is which relay file counts (its decision 225). For those checks the Igor
-SHALL read #25's relay files from the destination repository as of the commit #208's lore read
-last applied (open pull request #208 checks each commit it fetches and applies only one that
-passes), never from a commit #208 refused and never from the checkout's working tree, and the worker SHALL read no relay file
-for them. Each read those checks make from GitHub SHALL authenticate as the installation of the
-Igor's App that covers the repository that read is from (`surface-adapter`'s *On GitHub,
-every call an Igor makes acts as its App*); the worker makes none of them. A check cannot be run when, for
-example, GitHub cannot be reached, no installation of the Igor's App covers the repository the
-check reads, or that installation cannot read a collaborator's permission there. Where #208
-has applied no commit of the destination repository, as always under `igor run`, which applies
-none, and for a destination #208 never fetches, there is no relay file to read, so the check of
-a relayed answer cannot be run; #25's rule then counts such a file as input. A check of an answer the person gave
-in their own comment reads no relay file and is unaffected.
-
-The command SHALL be available to a worker whether or not its role's `commands` list it, and
-listing it SHALL grant nothing more. It SHALL be read-only: it writes nothing to the destination
-repository or the state branch, records no firing, and makes no citation. Offering it SHALL
-NOT widen what the worker may run, read or write, and SHALL give the worker no credential. Role
-inheritance cannot remove it (`role-config`'s *Merge semantics differ by field kind*).
+igor SHALL give every worker `igor lore-search`, which takes no argument and reads a question, or
+terms to search for, on standard input. The Igor, not the worker, SHALL run each search, for the
+role of the run whose *channel*, the private connection from the command to its Igor that the
+implementation chooses, carried the request; only that run's worker SHALL reach that channel. The command SHALL write nothing, record no firing and make no citation.
 
 #### Scenario: A worker searches lore through its Igor
 
 - **WHEN** a worker runs `igor lore-search` with a question's text on its standard input
-- **THEN** the Igor searches the lore store it injects from and the `questions` branch for the
-  run's role
-- **AND** the worker receives the in-scope matches, labelled as search output
+- **THEN** the Igor searches the lore store it injects from and the two questions branches of
+  *The Igor reads two questions branches with branch-search* for the run's role
+- **AND** the worker receives the in-scope matches, as search output
 
-#### Scenario: The search command labels an unanswered question file and a miss file
+#### Scenario: Empty input is refused
 
-- **WHEN** a worker runs `igor lore-search`
-- **AND** an in-scope question file whose frontmatter holds no `authority` key, and an
-  in-scope miss file, both match the text and pass the visibility rule
-- **THEN** the results show the question file labelled as unanswered and the miss file
-  labelled as a miss
-- **AND** neither is labelled as an answer or as lore
+- **WHEN** a worker runs `igor lore-search` with nothing on its standard input
+- **THEN** the command exits with an error and searches nothing
 
-#### Scenario: A question file that passes #25's authority checks is labelled as an answer
+#### Scenario: The search command takes its role from its channel
 
-- **WHEN** a worker runs `igor lore-search`
-- **AND** a question file holding an answer matches the text and passes the visibility rule
-- **AND** the Igor, as its App's installation, runs every check of #25's *Only an answer with
-  authority stops a question* on the file, and each passes
-- **THEN** the results show the file labelled as an answer
-- **AND** every GitHub read those checks made authenticated as that installation, and the
-  worker made none of them
+- **WHEN** a worker's request to `igor lore-search` names another run or role
+- **THEN** the Igor ignores that name and searches for the role of the run whose channel
+  carried the request
 
-#### Scenario: A search under igor run shows a relayed answer as input
+#### Scenario: No other process reaches a run's search channel
 
-- **WHEN** a worker under `igor run` runs `igor lore-search`
-- **AND** #208 has applied no commit of the destination repository
-- **AND** a question file holding `authority: decision`, whose `answer_link` is a
-  `User says: ` comment by a person's relay App, matches the text and passes the visibility
-  rule
-- **THEN** the results show the file as input, labelled as unconfirmed, never as an answer
+- **WHEN** a worker of another run, or any process other than this run's worker, tries to send
+  a request on this run's search channel
+- **THEN** the Igor answers nothing on it
 
-#### Scenario: An authority check that cannot be run labels the file as input
+#### Scenario: The search command writes nothing
 
 - **WHEN** a worker runs `igor lore-search`
-- **AND** a question file holding an answer matches the text and passes the visibility rule
-- **AND** a check of #25's *Only an answer with authority stops a question* cannot be run on
-  it, because GitHub cannot be reached, or because no installation of the Igor's App can read
-  the permission of the file's `answered_by` on the repository the check reads
-- **THEN** the results show the file as input, labelled as unconfirmed, never as an answer
+- **THEN** nothing is written to any repository or the state branch, no firing is recorded, and
+  no citation is made
 
-#### Scenario: A failing authority check labels the file as input
+### Requirement: igor lore-search matches lore as plain text
 
-- **WHEN** a worker runs `igor lore-search`
-- **AND** a question file holding `authority: decision` matches the text and passes the
-  visibility rule
-- **AND** its `answered_by` has no write access to the destination repository, which #25 counts as
-  write access to what a `questions`-branch file's question concerns
-- **THEN** the results show the file as input, labelled as unconfirmed, never as an answer
+The command SHALL search for the question's terms in the store's entries as the run read it, and
+in the `accepted` decision records igor's scribe (igor PR #202) writes in the lore repository. A
+question's terms are
+its words, split at each character that is no Unicode letter or digit, lowercased, each counted
+once. A term SHALL match where it equals a whole word of an entry's `claim`, `conditions` or body,
+or of a record, case ignored. No model or embedding SHALL take part.
 
-#### Scenario: A linked comment is judged by #25's reduced equality, with no model
+#### Scenario: The search matches whole words, case ignored
 
-- **WHEN** a worker runs `igor lore-search`, and a question file it returns has the answer
-  "Back off, capped at a minute."
-- **AND** the comment its `answer_link` points to reads "User says: **Back off**, capped at a
-  minute.", with a line break after "**Back off**,", followed by a line `Re: <URL>`
-- **THEN** the Igor finds that the comment matches the answer, as #25's rule reduces both texts
-  to the same text
-- **AND** no model reads the comment
+- **WHEN** a worker runs `igor lore-search` with the text "Retry backoff"
+- **AND** one in-scope entry's body holds "retry" and another's claim holds "retrying"
+- **THEN** the first matches the term `retry` and the second does not
+- **AND** no model or embedding took part
 
-#### Scenario: A recorded answer that is only part of its comment is input
+#### Scenario: The search command searches the store as the run read it
 
-- **WHEN** a worker runs `igor lore-search`
-- **AND** a question file holding `authority: decision`, whose answer is "merge it.", matches
-  the text and passes the visibility rule
-- **AND** the comment its `answer_link` points to reads "Do not merge it."
-- **THEN** the results show the file as input, labelled as unconfirmed, never as an answer
+- **WHEN** an entry is deprecated on the lore repository after the run read the store
+- **AND** the worker then runs `igor lore-search` with text that matches it
+- **THEN** the result shows the entry as it was when the run read the store
 
-#### Scenario: An answer relayed by an Igor's App proves no person answered
+### Requirement: igor lore-search ranks and caps its lore hits as filter 1 does
 
-- **WHEN** a worker runs `igor lore-search`
-- **AND** a question file holding `authority: decision` matches the text and passes the
-  visibility rule
-- **AND** the comment its `answer_link` points to starts with `User says: ` and was posted by an
-  Igor's App
-- **THEN** the results show the file as input, labelled as unconfirmed, never as an answer
+The command SHALL list first the hits the inquisitor's first filter, *filter 1*, treats as answers, `active` entries and `accepted`
+records, then the rest; put first in each group the hits matching the most terms, ties in any
+order; keep at most 20; and say when it left some out, as shared-skills' *Filter 1 matches terms
+as plain text and caps its hits* sets. Every rule that keeps a hit out SHALL apply before the cap.
 
-#### Scenario: An answer from a person's listed relay App is labelled as an answer
+#### Scenario: The search ranks by how many terms match
 
-- **WHEN** a worker runs `igor lore-search`
-- **AND** a question file holding `authority: decision` and `answered_by: alice` matches the text
-  and passes the visibility rule
-- **AND** the comment its `answer_link` points to starts with `User says: ` and was posted by
-  the App `alice-relay`, which #25's rule counts as `alice`'s GitHub relay App from her relay
-  file in the destination repository as of the commit #208 last applied
-- **AND** GitHub reports which App wrote the comment, as #25's task 0.21 checks
-- **AND** every other check of #25's *Only an answer with authority stops a question* passes
-- **THEN** the results show the file labelled as an answer
-- **AND** the Igor, not the worker, read the relay file
+- **WHEN** a worker runs `igor lore-search` with the text "retry backoff limit"
+- **AND** one in-scope entry's body holds all three terms and another's claim holds one
+- **THEN** both are returned, the first ranked above the second
 
-#### Scenario: A question file keyed to another repository is shown as input
+#### Scenario: The search returns at most twenty lore hits and says so
 
-- **WHEN** a worker on an item in repository A runs `igor lore-search`
-- **AND** a question file holding `authority: decision`, whose `repository` key names
-  repository B, matches the text and passes the visibility rule
-- **THEN** the results show the file as input, labelled as unconfirmed, whatever its proofs
+- **WHEN** a worker runs `igor lore-search` and 25 in-scope entries match the text
+- **THEN** the results hold the 20 that match the most terms
+- **AND** they say that some were left out
+
+#### Scenario: A filtered result takes no place among the twenty
+
+- **WHEN** a worker runs `igor lore-search`, and 15 entries the run may see and 10 entries
+  outside the role's scope match the text
+- **THEN** the results hold the 15
+- **AND** they do not say that any were left out
+
+### Requirement: igor lore-search keeps a project entry from a more visible item's run
+
+The command SHALL NOT return an entry that *A project entry does not fire into a more visible
+item's run* keeps from firing into the run, nor give any count or mention of one.
 
 #### Scenario: A project entry about a more private repository is not returned
 
@@ -966,150 +217,584 @@ inheritance cannot remove it (`role-config`'s *Merge semantics differ by field k
   works, matches the text
 - **THEN** the results neither include that entry nor count or mention it
 
-#### Scenario: The search matches terms and ranks by how many match
+### Requirement: The Igor reads two questions branches with branch-search
 
-- **WHEN** a worker runs `igor lore-search` with the text "retry backoff limit"
-- **AND** one in-scope entry's body holds all three terms and another's claim holds one
-- **THEN** both are returned, the first ranked above the second
-- **AND** no model or embedding took part
+For each search, the Igor SHALL run the inquisitor skill's `branch-search`, from the script in its
+worker's pinned skills directory (`pinned-skills`) and with its own credentials, on the item's repository's questions
+branch and on the Igor's lore repository's. It SHALL pass the item's repository as `--item`, adding
+`--linear` for a Linear item, and return each hit as the script labelled it.
 
-#### Scenario: The search returns at most twenty results and says so
+#### Scenario: A worker's search gets the item's questions branch from its Igor
 
-- **WHEN** a worker runs `igor lore-search` and 25 in-scope results match the text
-- **THEN** the results hold the 20 that match the most terms
-- **AND** they say that more than 20 matched
+- **WHEN** a worker on an item of `o/api` runs `igor lore-search`
+- **THEN** the Igor runs `branch-search` with `--item o/api` on the questions branches of `o/api`
+  and of its lore repository, with its own credentials
+- **AND** the worker receives each hit as the script labelled it, having fetched nothing itself
 
-#### Scenario: A filtered result takes no place among the twenty
+#### Scenario: A Linear item's search passes --linear
 
-- **WHEN** a worker runs `igor lore-search`, and 15 results the run may see and 10 entries
-  outside the role's scope match the text
-- **THEN** the results hold the 15
-- **AND** they do not say that more than 20 matched
+- **WHEN** a worker on a Linear item whose work runs in `o/web` runs `igor lore-search`
+- **THEN** the Igor runs `branch-search` with `--item o/web --linear`
 
-#### Scenario: The Igor's own inquisitor run searches through igor lore-search
+### Requirement: A branch search that fails is named as not searched
 
-- **WHEN** the Igor, under `igor run`, runs the inquisitor skill itself, with no worker, on an
-  item in a public repository
-- **AND** a `questions`-branch file about a private repository, and an entry outside the role's
-  scope, match the question
-- **THEN** the run's filter 1 searches through `igor lore-search`, and neither result is shown
-- **AND** nothing is fetched for that search
+A `branch-search` call that fails, times out or cannot start, as on a host without Python or the
+skill, SHALL be reported in the results as that questions branch not searched, and the lore
+search SHALL still return its hits.
 
-#### Scenario: The search command needs no role listing
+#### Scenario: A failed branch search is named as not searched
 
-- **WHEN** a role's `commands` do not list `igor lore-search`
-- **THEN** its worker can still run it
+- **WHEN** the Igor's `branch-search` call on the item's repository fails or times out
+- **THEN** the results say that the item's repository's questions branch was not searched
+- **AND** they still hold the lore hits and the other branch's hits
 
-#### Scenario: The search command widens nothing
+### Requirement: igor holds no copy of the questions-branch rules
 
-- **WHEN** a worker is offered `igor lore-search`
-- **THEN** it can read no lore file, run no other command and hold no credential it could not
-  without the offer
+igor SHALL NOT match, label, rank or filter questions-branch files itself: it SHALL pass on
+`branch-search`'s output unchanged, whatever `reason` the script gives a hit, `permission
+unreadable` among them.
 
-#### Scenario: No other process reaches a run's search channel
+#### Scenario: A hit's reason is passed on unchanged
 
-- **WHEN** a worker of another run, or any process other than this run's worker, tries to send
-  a request on this run's search channel
-- **THEN** the Igor answers nothing on it
+- **WHEN** `branch-search` returns an `input` hit whose `reason` is `permission unreadable`
+- **THEN** the worker receives that hit with that label and reason
 
-#### Scenario: The search command returns no file about a more private repository
+### Requirement: The Igor checks a reply's miss file for its worker
 
-- **WHEN** a worker on an item in a public repository runs `igor lore-search`
-- **AND** a `questions`-branch file whose `repository` key names a private repository matches
-  the text, as does one whose key names a repository whose visibility cannot be read
-- **THEN** the results neither include them nor count or mention them
+An `Inquisitor: ` reply, the answer service's word that a filter settled a question, is acted on
+only when a *miss file* on a questions branch backs it. When a worker sends such a reply's surface
+(GitHub or Linear) and id as its own kind of request on `igor lore-search`'s channel, the Igor
+SHALL read the reply, run the skill's `miss-check` where *The Igor runs a miss check only where
+its handback named* allows, from the same script with its own credentials, and return the output.
 
-#### Scenario: A file is judged by the more private of its two repositories
+#### Scenario: A worker acts on a reply its Igor found backed
 
-- **WHEN** a worker on an item in a public repository runs `igor lore-search`
-- **AND** a `questions`-branch file whose `repository` key names a public repository, and
-  whose `asked_from` key names a private one, matches the text
-- **THEN** the results neither include that file nor count or mention it
+- **WHEN** a worker's handback question carried `Concerns: o/api`, and an `Inquisitor: ` reply
+  numbering that question answers it
+- **AND** the worker passes the reply's surface and id through `igor lore-search`
+- **THEN** the Igor runs `miss-check` for `o/api` and returns its output, and the worker acts on
+  the reply only when the output's `backed` is `true`
 
-#### Scenario: A malformed repository key is never looked up
+#### Scenario: A failed miss check leaves the reply unacted on
 
-- **WHEN** a worker on an item in a public repository runs `igor lore-search`
-- **AND** a `questions`-branch file whose `asked_from` key is `o/../../user`, which counts as a
-  repository whose visibility cannot be read and so as private, matches the text
-- **THEN** the Igor makes no GitHub call with that value
-- **AND** the results neither include that file nor count or mention it
+- **WHEN** the Igor's `miss-check` call fails or times out
+- **THEN** the worker does not act on the reply, and the question stands
 
-#### Scenario: The search says when it could not read the questions branch
+### Requirement: The Igor runs a miss check only where its handback named
 
-- **WHEN** a worker under `igor run` runs `igor lore-search`, and the `questions` branch has
-  never been fetched
-- **THEN** the results say that the branch was never fetched
+The Igor SHALL run `miss-check` only when the reply's `Re: ` line links one of its own handbacks on
+the item, the reply's prefix is followed by `question <n>: `, and the Igor's record of that
+handback holds a concerns line for its question number `<n>`. It SHALL run it on the repository that line names,
+the lore repository for `Concerns: lore `. Otherwise the reply SHALL stay input.
 
-#### Scenario: The search says when the questions branch was last fetched
+#### Scenario: A miss check on a repository the question never concerned is not run
 
-- **WHEN** a worker runs `igor lore-search`, and the copy of the `questions` branch the run
-  reads was fetched at a known time
-- **THEN** the results give that time
+- **WHEN** a worker asks for a miss check on `o/other` for a reply to a question whose record
+  holds `Concerns: o/api`
+- **THEN** the Igor runs `miss-check` on `o/api` only, whatever the worker named
 
-#### Scenario: An unreadable item visibility counts against returning a file
+#### Scenario: A reply linking another handback stays input
 
-- **WHEN** the Igor cannot read the visibility of the repository of the item the run works
-- **AND** a `questions`-branch file whose `repository` key names an internal repository matches
-  the text
-- **THEN** the results neither include that file nor count or mention it
+- **WHEN** the reply's `Re: ` line links a comment that is not one of the Igor's handbacks on the
+  item, whatever the worker's copy of the reply says
+- **THEN** the Igor runs no `miss-check`, and the reply is input to the worker
 
-#### Scenario: Visibility, not readership, decides which file the search returns
+#### Scenario: An unnumbered reply stays input
 
-- **WHEN** a worker on an item in a private repository runs `igor lore-search`
-- **AND** a `questions`-branch file whose `repository` key names another private repository
-  matches the text
-- **THEN** the results include that file, whoever can read either repository
+- **WHEN** the reply has no `question <n>: ` after its prefix, or numbers a question whose record
+  holds no concerns line
+- **THEN** the Igor runs no `miss-check`, and the reply is input to the worker
 
-#### Scenario: The search command reads the questions branch as the run fetched it
+### Requirement: A later run gets only the answer to a question on a more private repository
 
-- **WHEN** a run under `igor serve` starts, and the Igor fetches the `questions` branch
-- **AND** a file is pushed to the `questions` branch after that
-- **AND** the worker then runs `igor lore-search` with text that matches it
-- **THEN** the results do not include that file
+On each later run on an item, for each question file the Igor pushed for it to a more private
+repository, the Igor SHALL run the skill's `file-answer` with that repository and with the
+file name's date and suffix, which its handback record holds, and pass any answer to the worker as from a more private
+repository, not to be quoted in the item. The run SHALL see nothing else of that branch.
 
-#### Scenario: igor run reads the questions branch as last fetched
+#### Scenario: A later run receives the answer to its private question, and nothing else
 
-- **WHEN** a file was pushed to the `questions` branch after the branch was last fetched
-- **AND** a worker under `igor run` runs `igor lore-search` with text that matches it
-- **THEN** the search fetches nothing, and the results do not include that file
+- **WHEN** a later run starts on an issue of the public `o/web` whose question the Igor pushed to
+  the questions branch of the private `o/api`, and that file has an answer
+- **THEN** the Igor passes the answer to the worker, saying it comes from a more private
+  repository and must not be quoted in the item
+- **AND** the run's `branch-search` still shows no file from the questions branch of `o/api`
 
-#### Scenario: A role cannot restrict the search command away
+#### Scenario: An unanswered private question passes nothing to the run
 
-- **WHEN** a role restricts the `commands` it inherits to a list without `igor lore-search`
-- **THEN** its worker can still run `igor lore-search`
+- **WHEN** `file-answer` prints `{"version": 1, "answer": null}` for that file
+- **THEN** the Igor passes the worker nothing from `o/api`
 
-#### Scenario: The search command writes nothing
+### Requirement: An Igor publishes the citations its worker reports
 
-- **WHEN** a worker runs `igor lore-search`
-- **THEN** nothing is written to the destination repository or the state branch, no firing is
-  recorded, and no citation is made
+A *citation* records that an `active` lore entry answered a question. During a run the worker
+SHALL report each citation by the entry's id alone. The Igor SHALL push it to its lore
+repository's questions branch, in the format shared-skills' *A citation file has one format* sets
+for a run, only when the run publishes an artifact or ends in a handoff, and the run is not
+flagged.
 
-#### Scenario: The search command searches the store as the run read it
+#### Scenario: A worker's citation is published by its Igor
 
-- **WHEN** an entry is deprecated on the destination repository after the run read the store
-- **AND** the worker then runs `igor lore-search` with text that matches it
-- **THEN** the result shows the entry as it was when the run read the store, marked as lore
+- **WHEN** a worker reports that an `active` entry in the run's role's scope answered a question
+- **AND** the run publishes an artifact or ends in the Igor's handoff on the item
+- **AND** the run is not flagged
+- **THEN** the Igor pushes a citation of that entry to its lore repository's questions branch
+- **AND** the worker held no credential for that repository
 
-#### Scenario: The search command takes its role from its channel
+#### Scenario: A worker's report of a citation holds only the entry's id
 
-- **WHEN** a worker's request to `igor lore-search` names another run or role
-- **THEN** the Igor ignores that name and searches for the role of the run whose channel
-  carried the request
+- **WHEN** a worker reports a citation
+- **THEN** the Igor reads only the cited entry's id from the report
 
-#### Scenario: The search command returns no out-of-scope result
+#### Scenario: A run that publishes nothing pushes no citations
 
-- **WHEN** a worker runs `igor lore-search` and an entry outside its role's scope matches the
-  text
-- **THEN** the results neither include it nor count or mention it
+- **WHEN** a worker reports a citation
+- **AND** the run publishes no artifact and does not end in a handoff
+- **THEN** the Igor pushes no citation for that run
+- **AND** the run's record counts that citation as from a run that published neither
+
+#### Scenario: A flagged run pushes no citations
+
+- **WHEN** a worker reports a citation
+- **AND** the run is flagged, and ends in the Igor's handoff on the item
+- **THEN** the Igor pushes no citation for that run
+- **AND** the run's record counts the citation as from a flagged run
+
+#### Scenario: A citation takes the one citation-file format
+
+- **WHEN** the Igor writes a citation to the questions branch
+- **THEN** the file's path, its keys and bytes, and its commit's message, author, committer and
+  date are those shared-skills' *A citation file has one format* sets for a citation pushed from a
+  run
+
+### Requirement: The Igor pushes only a citation of an active in-scope entry
+
+The Igor SHALL push a citation only when its id names an entry that was `active`, with a scope
+covering the run's role, in the store as the run read it, and SHALL refuse any other, writing
+nothing for it.
+
+#### Scenario: A citation of an entry that cannot be cited is refused
+
+- **WHEN** a worker reports a citation of an id that names no `active` entry whose scope covers
+  the run's role
+- **THEN** the Igor pushes nothing for it
+- **AND** the run's record counts one refused citation, without repeating its id
+
+#### Scenario: A citation is checked against the store as the run read it
+
+- **WHEN** a worker cites an entry that was `active` and in the run's role's scope when the run
+  read the store
+- **AND** that entry is deprecated or rescoped before the Igor pushes
+- **THEN** the Igor still pushes the citation, if the run's other rules allow it
+
+### Requirement: A citation is not withheld for visibility
+
+The Igor SHALL push an allowed citation to its lore repository whatever the visibility of that
+repository or of the item's, because a citation holds only the entry's id, a date and the run's execution id.
+
+#### Scenario: A private item's citation reaches a public lore repository
+
+- **WHEN** a run on an item of a private repository cites an `active` entry of a public lore
+  repository, and the run's other rules allow the citation
+- **THEN** the Igor pushes the citation
+
+### Requirement: A run's execution id links its citations to its ledger row
+
+The Igor SHALL mint a random *execution id* for each run, distinct from an `igor run` process's run
+id, write it as the `run` of each citation the run pushes, and record it in the run's row in the execution ledger, `executions/<yyyy-mm-dd>.ndjson`
+on the state branch, with the run's item, time and outcome.
+
+#### Scenario: A citation's run can be found from its run id
+
+- **WHEN** a review reads a citation's run id
+- **THEN** the run's row in the execution ledger holds the same execution id, with the run's item,
+  time and outcome
+
+### Requirement: A citation file is read in its one format, whoever pushed it
+
+Whatever igor reads citation files with SHALL read each as plain YAML lines with no `---`
+delimiters, `entry: "<id>"` then `date: "<yyyy-mm-dd>"`, then `run: "<id>"` when pushed from a run,
+each ending in LF. It SHALL count a citation an answer service pushed for a person's cite as it
+counts an agent's.
+
+#### Scenario: A person's cite counts as a citation
+
+- **WHEN** a lore repository's questions branch holds a citation file of entry `retry-backoff`
+  that an answer service pushed for a person's cite, with no `run` line
+- **THEN** igor counts it as a citation of `retry-backoff`
+
+### Requirement: The Igor commits and retries questions-branch pushes one way
+
+The Igor SHALL create a missing questions branch as an orphan, commit each file with the message
+and author shared-skills sets for that branch and with no trailer, and retry a push rejected
+because the branch moved, on its new tip, at most three times. A file still not pushed, or whose
+push the repository refuses, as by a ruleset, SHALL count as failed to push.
+
+#### Scenario: A missing questions branch is created as an orphan
+
+- **WHEN** the Igor pushes to a repository that has no `questions` branch
+- **THEN** it creates the branch with no history shared with any other branch
+
+#### Scenario: A push that loses a race is retried
+
+- **WHEN** the Igor's push is rejected because the `questions` branch moved
+- **AND** it has retried that push fewer than three times
+- **THEN** it pushes again on the branch's new tip
+
+#### Scenario: A push that keeps losing the race is counted as failed
+
+- **WHEN** the Igor's third retry of a push is rejected because the `questions` branch moved
+- **THEN** it does not retry again
+- **AND** the run's record counts each file of that push as failed to push
+
+#### Scenario: A push a ruleset refuses is counted as failed
+
+- **WHEN** a repository's ruleset refuses the Igor's push to its `questions` branch
+- **THEN** the run's record counts each file of that push as failed to push
+
+### Requirement: The Igor fetches a questions branch only to push
+
+Under `igor serve` and `igor run` alike, the Igor SHALL fetch a questions branch only to push to
+it, and SHALL apply nothing it fetches to the lore checkout.
+
+#### Scenario: A run with nothing to push fetches nothing
+
+- **WHEN** a run ends with no citation or questions-branch file to push
+- **THEN** the Igor fetches no questions branch
+
+#### Scenario: A push fetches only the branch it pushes
+
+- **WHEN** a run under `igor run` pushes a citation
+- **THEN** the Igor fetches the lore repository's `questions` branch and nothing else
+- **AND** the lore checkout's default branch and working tree are unchanged
+
+### Requirement: The run's record counts what the Igor did not push
+
+The run's ledger row SHALL count, by reason, the citations and questions-branch files the Igor did
+not push: flagged run, run that published neither an artifact nor a handoff, refused, withheld for
+visibility, failed to push; each once, under the first that applies in that order. It SHALL count
+refused files by the rule they broke, and SHALL hold no text the worker wrote.
+
+#### Scenario: A citation with two reasons is counted once, under the first
+
+- **WHEN** a worker reports a citation of an id that names no `active` entry in the run's role's
+  scope
+- **AND** the run publishes no artifact and does not end in a handoff
+- **THEN** the run's record counts that citation once, as from a run that published neither
+
+#### Scenario: Refused files are counted by the rule they broke
+
+- **WHEN** a run's worker reports one file holding a credential and one holding `authority`
+- **THEN** the run's record counts one file refused for a credential and one refused for a key
+  the run may not write, and repeats no text of either
+
+### Requirement: An Igor publishes the questions-branch files its worker reports
+
+During a run, the worker SHALL report each question file and miss file it would push, and push
+none. The Igor SHALL push them only when the run publishes an artifact or ends in a handoff and is
+not flagged, each to the questions branch of the repository its question concerns, or, for a
+question about an organization or project, to its lore repository's.
+
+#### Scenario: A worker's question files go where their questions belong
+
+- **WHEN** a worker asks, in its handback, a question about the item's repository and one about
+  the organization, and later reports a miss about another question about the organization
+- **THEN** the Igor pushes the first file to the questions branch of the item's repository, and
+  the others to its lore repository's
+- **AND** the worker pushed nothing
+
+#### Scenario: A run that publishes nothing pushes no questions-branch files
+
+- **WHEN** a worker reports a questions-branch file
+- **AND** the run publishes no artifact and does not end in a handoff
+- **THEN** the Igor pushes no questions-branch file for that run
+- **AND** the run's record counts the file as from a run that published neither
+
+#### Scenario: A flagged run pushes no questions-branch files
+
+- **WHEN** a worker reports a questions-branch file, and the run is flagged
+- **THEN** the Igor pushes no questions-branch file for that run
+- **AND** the run's record counts each as from a flagged run
+
+### Requirement: A run's file may hold no answer and back no reply
+
+The Igor SHALL refuse a file from a run in which the run wrote any of an answer, `authority`,
+`answered_by`, `recorded_in`, `asked_from`, `asked_in`, `answers`, `handled` or `closes`, and a
+miss file that holds `said_by` or is *hash-only*, with empty frontmatter and no body. Each rule SHALL hold for a worker's file and for
+one from the Igor's own inquisitor run.
+
+#### Scenario: A worker's file claiming an answer is refused
+
+- **WHEN** a worker reports a log file holding an answer and `authority: decision`
+- **THEN** the Igor pushes nothing for it
+- **AND** the run's record counts one file refused for a key the run may not write
+
+#### Scenario: A worker's miss file that could back a reply is refused
+
+- **WHEN** a worker reports a miss file holding `said_by`, or a hash-only one
+- **THEN** the Igor pushes nothing for it, since such a file, pushed with the Igor's write access,
+  would back an `Inquisitor: ` reply
+
+### Requirement: The Igor pushes a log file only for a question a handback asked
+
+The Igor SHALL push a log file only for a question that one of its handbacks on the item asked, as
+its handback record shows, or that *A question about a more private repository is asked on its
+own questions branch* sends there. So no log file records the question that stopped a flagged
+run, whose handback asks none.
+
+#### Scenario: A flagged run's question is logged nowhere
+
+- **WHEN** a flagged run stops on a question, and a later unflagged run's worker reports a log
+  file for that same question without its handback asking it
+- **THEN** the Igor pushes no log file for it, from either run
+
+### Requirement: The Igor checks each questions-branch file before it pushes
+
+The Igor SHALL refuse a file that breaks shared-skills' *A log file and a miss file have one
+format*, whose `repository` is not `owner/repo`, in which #217's credential redaction would
+replace anything, or whose path the branch already holds. A miss file's name SHALL pass the check
+whenever shared-skills' *Every miss file is named by one hash* gives it, its `file` case included.
+
+#### Scenario: A questions-branch file not in the format is refused
+
+- **WHEN** a worker reports a file whose path or keys break the format, such as one holding a
+  `conditions` key
+- **THEN** the Igor pushes nothing for it, and the run's record counts one refused file
+
+#### Scenario: A questions-branch file holding a credential is refused
+
+- **WHEN** a worker reports a file in which credential redaction would replace something, such as
+  a GitHub access token or its seat's token
+- **THEN** the Igor pushes nothing for it, and the run's record counts one refused file
+
+#### Scenario: A worker's file never replaces one on the branch
+
+- **WHEN** a worker reports a file at a path the questions branch already holds
+- **THEN** the Igor pushes nothing for it, and the file on the branch is unchanged
+
+#### Scenario: A worker's miss file named from a hit's path is accepted
+
+- **WHEN** a worker reports `misses/<hash>.md`, the hash taken from the word `file` and the `path`
+  of a `branch-search` hit holding its question
+- **THEN** the name passes the Igor's check
+
+### Requirement: No questions-branch file goes somewhere more visible than its sources
+
+The Igor SHALL push no log or miss file to a questions branch more visible than the item's
+repository, and no *answer file*, a log file naming in `answers` the files it answers, to one more
+visible than any repository in the `asked_from` of a file it answers. It SHALL read each visibility at the push, counting an unreadable one as
+public for the branch's repository and as private for the others.
+
+#### Scenario: A file is not pushed somewhere more visible than its item
+
+- **WHEN** a run on an item of a private repository reports a log file about an organization
+  whose lore repository is public
+- **THEN** the Igor does not push the file, and the run's record counts one withheld file
+- **AND** the handback is that question's only record
+
+#### Scenario: An answer file stays as private as what it answers
+
+- **WHEN** the Igor would push an answer file to an internal repository's questions branch, and a
+  file it answers was asked from a private repository
+- **THEN** the Igor does not push it, and the run's record counts one withheld file
+
+### Requirement: The Igor sets where a pushed file was asked from
+
+Before it pushes a log or miss file, the Igor SHALL set its `asked_from` to the item's repository.
+In a log file into which it writes an answer, it SHALL set `asked_from` to the most private
+repository among the `asked_from` of the files it answers, or to the item's repository where it
+writes no `answers`.
+
+#### Scenario: The Igor records where a questions-branch file came from
+
+- **WHEN** a worker on an item in repository A reports a log file whose `repository` names B
+- **AND** the Igor pushes the file
+- **THEN** the pushed file's `asked_from` names A
+
+#### Scenario: An answer file is as private as the file it answers
+
+- **WHEN** the Igor writes an answer into a log file whose `answers` names a file asked from the
+  private `o/priv`, on a run whose item is in the public `o/web`
+- **THEN** the pushed file's `asked_from` names `o/priv`
+
+### Requirement: The Igor links each asked question's file to its handback
+
+After posting a handback and before pushing, the Igor SHALL write that comment's URL as `asked_in`
+in the file of each question it asks. It SHALL write a GitHub URL only on a branch no more visible
+than the repository the URL points into. It SHALL write a Linear URL only on a private
+repository's branch, as `https://linear.app/<workspace>/issue/<TEAM>-<n>#comment-<8 hex>`.
+Otherwise the file SHALL have no `asked_in`.
+
+#### Scenario: A question asked in a handback links it
+
+- **WHEN** a handback on an issue of `o/api` asks a question about `o/api`
+- **THEN** the question's file on the questions branch of `o/api` holds the handback's URL as
+  `asked_in`
+
+#### Scenario: A link into a private repository is not written on a public branch
+
+- **WHEN** a handback on an issue of the private `o/api` asks a question about an organization
+  whose lore repository is public, and the visibility rules let the file go there
+- **THEN** the file is pushed with no `asked_in`
+
+### Requirement: A handback posts each question as its file holds it
+
+The Igor SHALL post each question in a handback exactly as its file holds it. Only the lines that
+shared-skills' hash of a question leaves out may differ: the line linking a related decision, and
+the tag, person-required and concerns lines. On GitHub the file SHALL keep the question's tag line; a
+Linear file SHALL have none, since a Linear mention names no GitHub login.
+
+#### Scenario: A question's file and its handback item have one hash
+
+- **WHEN** a handback on GitHub asks a question with a tag line and a concerns line
+- **THEN** the question's file holds the question's text and its tag line, and the file and the
+  handback's list item have the same hash
+
+### Requirement: The Igor records each handback's questions without their text
+
+When it posts a handback, the Igor SHALL record on the state branch, under the item, the
+comment's id and time and, per question, its number among the handback's list items, its hash,
+its concerns line or that it had none, the repository its file was for, and any pushed file's date
+and suffix. The record SHALL hold no question text, and it, never the comment, says what the Igor
+asked.
+
+#### Scenario: The Igor's handback record holds no question text
+
+- **WHEN** the Igor posts a handback asking a question about `o/api` and pushes its file
+- **THEN** its record holds the question's number, hash and concerns line, `o/api`, and the file
+  name's date and suffix, and not the question's text
+
+#### Scenario: A deferred item keeps its place in the numbering
+
+- **WHEN** a handback's open-questions section lists a deferred item, under a label such as "Not
+  in this change", before a question
+- **THEN** the record numbers that question 2
+
+#### Scenario: A question edited into the handback is not one the Igor asked
+
+- **WHEN** someone edits the Igor's handback to hold a question the Igor did not post
+- **THEN** the Igor's record does not hold it, and no answer to it is pushed
+
+### Requirement: A person's answer is written by the Igor from the comment
+
+A worker re-working an item whose handback question a person answered in a GitHub comment SHALL
+report a new log file holding the question, no answer, and an `answer_link` to that comment. The
+Igor SHALL write the comment's whole text, line breaks kept, as the answer, and set
+`answered_by` and `recorded_in` as the inquisitor's `log` command would.
+
+#### Scenario: A worker re-working an answered handback reports the answer
+
+- **WHEN** a person answers, in a comment on the item, an organization question an Igor's
+  handback asked, and a worker re-works the item
+- **THEN** the worker's report holds a new log file with the question, an `answer_link` to that
+  comment and no answer
+- **AND** the Igor, pushing it, writes the comment's whole text as its answer, beside the
+  unanswered file, which stays as it is
+
+#### Scenario: A worker's answer line cannot invert a person's answer
+
+- **WHEN** a worker's report of such a file says the answer is "merge it."
+- **AND** the comment its `answer_link` names reads "Do not merge it."
+- **THEN** the pushed file's answer reads "Do not merge it."
+
+#### Scenario: A credential in the linked comment keeps the file off the branch
+
+- **WHEN** the comment an `answer_link` names holds a credential #217's redaction would replace
+- **THEN** the Igor pushes nothing for that file, and the run's record counts one refused file
+
+### Requirement: The Igor sets an answer's authority from its author's access
+
+The Igor SHALL set `authority: decision` only when the answering comment's author is a person with
+write access to what the question concerns, read through GitHub's API with its own credentials,
+and `input` otherwise, for a bot account or a permission it cannot read. For a bot's comment,
+even a relay's `User says: ` post of a person's words, `answered_by` SHALL be the bot's login with
+`[bot]` added.
+
+#### Scenario: A writer's answer is a decision
+
+- **WHEN** the answering comment's author can write to `o/api`, which the question concerns
+- **THEN** the pushed file holds `authority: decision` and `answered_by` that login
+
+#### Scenario: A bot's answer is input
+
+- **WHEN** the answering comment starts `User says: ` and was posted by the App `alice-relay`
+- **THEN** the pushed file holds `authority: input` and `answered_by: alice-relay[bot]`
+
+#### Scenario: An unreadable permission makes the answer input
+
+- **WHEN** the Igor cannot read the commenter's permission on the repository the question
+  concerns
+- **THEN** the pushed file holds `authority: input`
+
+### Requirement: The Igor pushes an answer only for a question its record holds
+
+The Igor SHALL push a worker's file for a handback answer only when its question's hash is in its
+handback record, whatever the handback's text now says, and the comment its `answer_link` names is
+on the same GitHub issue or pull request as, and newer than, a handback whose record holds that
+hash.
+
+#### Scenario: An answer to a question not in the handback record is not pushed
+
+- **WHEN** a worker reports a log file whose `answer_link` names a person's comment on the item,
+  for a question whose hash the record does not hold
+- **THEN** the Igor pushes nothing for it, and the run's record counts one refused file
+
+#### Scenario: An answer linked to an earlier comment or another item is not pushed
+
+- **WHEN** a worker reports a log file for a question the record holds, whose `answer_link` names
+  a comment posted before each handback that asked it, or one on another issue
+- **THEN** the Igor pushes nothing for it
+
+### Requirement: The Igor names an answered file only from its record
+
+The Igor SHALL write `answers` only when its handback record holds the answered question's file
+date and suffix, and exactly one file on that repository's questions branch has them.
+
+#### Scenario: A later run finds the file by the Igor's record
+
+- **WHEN** the record holds the date and suffix of the file of the question a person answered
+- **THEN** the Igor writes `answers` naming that file
+
+#### Scenario: A later run with no named file writes no answers key
+
+- **WHEN** the record holds no date and suffix for the question, though the comment names a file
+- **THEN** the file the Igor pushes holds no `answers`
+
+#### Scenario: A later run with two matching files writes no answers key
+
+- **WHEN** two files on that questions branch have the date and suffix the record holds
+- **THEN** the file the Igor pushes holds no `answers`
+
+### Requirement: A question about a more private repository is asked on its own questions branch
+
+When a worker's question concerns a repository more private than the item's, the Igor SHALL push
+its question file, with no `asked_in`, to that repository's questions branch at the handback,
+tagging whom shared-skills' *A worker's question on a more private repository tags someone who
+can answer it* names. The handback SHALL say only that the work waits on a question recorded
+elsewhere.
+
+#### Scenario: A public item's question about a private repository goes to its branch
+
+- **WHEN** a worker on an issue of the public `o/web` has a question about the private `o/api`
+- **THEN** the handback says only that the work waits on a question recorded elsewhere, naming
+  neither `o/api` nor the question
+- **AND** the Igor pushes the question file, with no `asked_in`, to the questions branch of
+  `o/api`, and records the file name's date and suffix
+
+#### Scenario: A question the Igor cannot push stays in the report
+
+- **WHEN** the Igor cannot push to the questions branch of `o/api`
+- **THEN** it still posts that handback, and the question stays only in the run's report
+- **AND** its record holds no date or suffix for it, so later runs look for no file
 
 ## REMOVED Requirements
 
 ### Requirement: Lore reaches the worker unbidden
 
-**Reason**: Its scenario *No search affordance offered* is false once a worker is offered
-`igor lore-search`, and openspec will not archive a `MODIFIED` block that drops a scenario in
-force. The requirement is therefore removed and re-added under a new name, *Lore reaches the worker unbidden, beside a search it may run*, which keeps
-its injection rule and its scenario *Entries present without being requested*.
+**Reason**: Its scenario *No search affordance offered* is false once every worker is offered
+`igor lore-search`, and openspec will not archive a modified requirement that drops a scenario in
+force. *Lore reaches the worker unbidden, beside a search it may run* keeps its injection rule
+and its scenario *Entries present without being requested*.
 
-**Migration**: nothing to migrate. Read *Lore reaches the worker unbidden, beside a search it
-may run* in place of the removed requirement.
+**Migration**: nothing to migrate. Read *Lore reaches the worker unbidden, beside a search it may
+run* in its place.
