@@ -42,6 +42,7 @@ const { recordExecution } = await import('../src/execute.js')
 const { defer, loadDeferrals, NO_DEFERRALS, saveDeferrals, stillDeferred } = await import('../src/deferred.js')
 const { dropDeferred, recordDecisions } = await import('../src/loop.js')
 const { recordObservation } = await import('../src/capacity.js')
+const { advance, discoverSource, loadDiscoveryState, saveDiscoveryState, EMPTY_STATE } = await import('../src/discovery.js')
 
 // Assembled at run time, so no token-shaped literal sits in the source for a scanner to flag.
 const GITHUB = githubToken('ghp_')
@@ -54,12 +55,12 @@ const URL = `https://x-access-token:${MINTED}@github.com/o/r.git`
 const failure = `git push failed: remote ${URL} rejected ${GITHUB}; provider said ${ANTHROPIC}`
 
 /** Everything written to the state branch, as one string, so no file or message escapes. */
-function written(): string {
+function sentToStateBranch(): string {
   return sent.join('\n')
 }
 
 function expectClean(): void {
-  const all = written()
+  const all = sentToStateBranch()
   expect(all).not.toContain(GITHUB)
   expect(all).not.toContain(ANTHROPIC)
   expect(all).not.toContain(MINTED)
@@ -177,12 +178,26 @@ describe('state the Igor reads back keeps its keys', () => {
     rememberSecret('acme-widgets-org')
     const item = { ...candidate, id: 'github:acme-widgets-org/lore#7', repo: 'acme-widgets-org/lore' } as Candidate
     await saveDeferrals('acme/lore', defer(NO_DEFERRALS, item, 'needs a reply'))
-    expect(written()).not.toContain('acme-widgets-org')
+    expect(sentToStateBranch()).not.toContain('acme-widgets-org')
     const loaded = await loadDeferrals('acme/lore')
     const report = { skipped: [], skippedDeferred: 0 } as Pick<CycleReport, 'skipped' | 'skippedDeferred'>
     const quiet = { commentsSince: async () => [] }
     expect(await dropDeferred(quiet, [item], loaded, 'igor', report)).toEqual([])
     expect(report.skippedDeferred).toBe(1)
+  })
+
+  it('a watermark for a source whose repository name holds a registered value is still found', async () => {
+    // The registered value stands in for a credential-named variable that holds an owner's name.
+    rememberSecret('acme-quiet-org')
+    const source = { tracker: 'github', repo: 'acme-quiet-org/lore', query: 'is:issue' }
+    const at = '2026-10-20T00:00:00.000Z'
+    const tracker = { search: async () => [] } as never
+    const first = await discoverSource(tracker, source, EMPTY_STATE, Date.parse(at))
+    expect(first.coldStart).toBe(true)
+    await saveDiscoveryState('acme/lore', advance(EMPTY_STATE, [first]))
+    expect(sentToStateBranch()).not.toContain('acme-quiet-org')
+    const second = await discoverSource(tracker, source, await loadDiscoveryState('acme/lore'), Date.parse(at))
+    expect(second.coldStart).toBe(false)
   })
 
   it('a second handoff of such an item replaces its deferral', () => {

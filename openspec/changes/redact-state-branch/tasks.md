@@ -34,6 +34,9 @@
 - [x] 2.3 `deferralKey` in `src/deferred.ts` gives an item's id as redacted; `defer` stores a
       deferral under that key, and `planCycle` and `dropDeferred` in `src/loop.ts` look a
       deferral up under it.
+- [x] 2.4 `sourceKey` in `src/discovery.ts` returns the key as redacted, so the watermark of a
+      source whose repository name holds a value that credential redaction matches is found. The
+      state branch stores that key redacted, and a lookup under the name as written misses it.
 
 ## 3. Tests
 

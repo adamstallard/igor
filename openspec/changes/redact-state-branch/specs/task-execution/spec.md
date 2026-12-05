@@ -337,6 +337,19 @@ as written would miss the stored key.
   nothing has answered it
 - **THEN** the Igor finds the item's deferral and does not work the item again
 
+### Requirement: A watermark is looked up by its source's redacted key
+
+The Igor SHALL keep a source's watermark in `discovery.json`, and look it up, under the source's
+redacted key: its tracker, its repository and a digest of its query joined by `:`, after credential
+redaction has run over that string. Every key written to the state branch is redacted, so a lookup
+under the key as written would miss the stored watermark.
+
+#### Scenario: A watermark is found for a source whose repository name was redacted
+
+- **WHEN** a source's repository name holds a value that credential redaction matches, and a cycle
+  has stored the source's watermark
+- **THEN** the next cycle finds the watermark and is not a first run, which has no watermark and looks back over a bounded window
+
 ### Requirement: File contents, names, chat posts and the process log are left as written
 
 The Igor SHALL send or write each of these as it is, unless another requirement says it is
