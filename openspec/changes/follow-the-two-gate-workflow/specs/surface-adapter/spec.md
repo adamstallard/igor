@@ -33,9 +33,9 @@ item.
 ### Requirement: Linkage between artifact and item is adapter-supplied
 
 Each adapter SHALL supply the convention linking an artifact to its item, because that
-convention varies by tracker. The loop MUST NOT hardcode any linkage form. Each tracker adapter
-SHALL also supply a non-closing reference: a form that links an artifact to its item, and still
-marks the item as having work in flight, without closing it when the artifact merges.
+convention varies by tracker. The loop MUST NOT hardcode any linkage form. Each adapter
+SHALL also supply a non-closing reference: a form that links an artifact to its item without
+closing the item when the artifact merges.
 
 #### Scenario: Linkage convention differs by tracker
 

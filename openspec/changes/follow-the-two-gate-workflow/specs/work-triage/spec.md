@@ -45,10 +45,11 @@ so that the deferral no longer holds the item.
 ### Requirement: The question about a merged specification is answered only with write access
 
 Where an item is deferred by the Igor's question whether to build a specification merged
-without an approval (`two-phase-workflow`), the deferral SHALL be lifted only by a person with
-write access to the repository: by a comment of theirs on the item, whatever it says, or by
-handing the item to the Igor through the item's holder field after the question. No other reply and no edit SHALL
-lift it, whatever *An item handed back is not re-worked until something answers* says.
+without an approval (`two-phase-workflow`), only a person with write access to the repository
+SHALL lift the deferral: by commenting on the item after the question, or by then handing it to
+the Igor through its holder field. The comment's words SHALL NOT be read, but a stop lifts
+nothing. No other reply and no edit SHALL lift it, whatever *An item handed back is not
+re-worked until something answers* says.
 
 #### Scenario: A comment with write access lifts the deferral
 
@@ -114,7 +115,7 @@ MUST NOT be configurable; only its detection is adapter-supplied.
 #### Scenario: A writer's mention on the Igor's own pull request passes
 
 - **WHEN** someone with write access mentions the Igor on its own healthy open pull request,
-  choosing one of the options the Igor's last message there offered
+  choosing an option the Igor offered in that pull request's description
 - **THEN** the pull request is not skipped, and the Igor acts on the option
 
 #### Scenario: A mention on an item with an open pull request is answered

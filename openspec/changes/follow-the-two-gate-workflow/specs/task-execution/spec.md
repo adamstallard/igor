@@ -70,8 +70,9 @@ message on the item naming what was committed.
 
 ### Requirement: The message a lost claim leaves on a two-phase item defers it
 
-The message that execution leaves on the item where a revision or phase two lost its claim
-SHALL defer the item as a handoff does, so that the work committed waits for a person.
+Wherever a requirement has the loop leave a message on the item because a two-phase run lost
+its claim after its worker finished, that message SHALL defer the item as a handoff does, so
+that the work waits for a person.
 
 #### Scenario: Work committed after a lost claim is not handed back by a later cycle
 

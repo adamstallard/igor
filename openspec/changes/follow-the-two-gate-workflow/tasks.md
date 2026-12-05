@@ -167,6 +167,10 @@ Code is cited by file and name; line numbers drift.
       (`PATCH /repos/{repo}/pulls/{n}`), beside `openPullRequest` (`src/github.ts`)
 - [ ] 7.3 Re-request review from named people through `requestReviewers` (`src/github.ts`)
 - [ ] 7.4 Tests, including that neither operation creates a branch
+- [ ] 7.5 A `CodeHost` operation that marks a draft pull request ready for review
+      (`src/github.ts`). REST's `PATCH /pulls` cannot; GraphQL's
+      `markPullRequestReadyForReview` can. Before building on it, confirm on a scratch
+      repository that the App's installation token may run that mutation (`design.md`)
 
 ## 8. Revising on a change request
 
@@ -332,7 +336,7 @@ Code is cited by file and name; line numbers drift.
 - [ ] 12.1 `README.md`: a paragraph after "An Igor does not forget a pull request once it has
       opened one" (`README.md`) on the two phases, and `workflow` in the Roles list
       (`README.md`)
-- [ ] 12.2 `docs/architecture.md` §5.0.4: the second exception to the in-flight skip, and why the
+- [ ] 12.2 `docs/architecture.md` §5.0.4: the exceptions to the in-flight skip, and why the
       phase is read from the artifact. §5.4: authority is write access alone, the store-level
       `reviewers` confer none, role-level `reviewers` say whom to ask, and a `Bot` account's review, another
       Igor's included, has no authority
@@ -350,10 +354,10 @@ Code is cited by file and name; line numbers drift.
 - [ ] 13.3 *Each hand-back follows a consistency read* and *A change its last read still covers
       gets no new read*: before each hand-back (phase one, each revision, phase two), find the
       newest commit on the branch that carries a read's `Spec-check:` trailer, which task
-      13.10 builds. Where there is none, a read is due. Otherwise compare the change's files
-      and the decision records as that commit has them with the same files at the branch's
-      head. Where they are the same, the loop starts no read, adds no commit, and may request
-      review. Where they differ, a read is due, and review is requested only after it is
+      13.10 builds. Where there is none, a read is due. Otherwise look at each commit after that one
+      which is not a merge of the base: where none changed a file of the change or a decision
+      record, the loop starts no read, adds no commit, and may request review. Where one
+      did, a read is due, and review is requested only after it is
       recorded. Once the archive step's commit is on the branch, make no such comparison.
       Run `scripts/spec_check.py sign --read subagent`, from the Igor's own installation of
       the spec-check skill and with 13.10's guards, on the tree: the value it prints names
@@ -368,7 +372,7 @@ Code is cited by file and name; line numbers drift.
 - [ ] 13.7 Write a dropped path's name as code wherever the Igor posts it: in the handoff and
       any other message on the item and in replies on the pull request, as well as in the body.
       Cover a name holding a backtick or a line break
-- [ ] 13.8 Where task 1.2, 1.3 or 3.5 measures something other than its entry under
+- [ ] 13.8 Where task 1.2, 1.3 or 7.5 measures something other than its entry under
       `design.md`'s *Open Questions* assumes, rewrite each requirement that rests on that fact
       to the fallback the entry gives, before building on it. Task 3.4's figures change no
       requirement by themselves
@@ -415,8 +419,8 @@ Code is cited by file and name; line numbers drift.
       (`task-execution`), with no code-host credential. *The read is given only pull requests
       whose author has write access or is an Igor*: a pull request is saved only where task
       4.1's permission read finds its author to have write access, or its author's account type is `Bot` and its
-      head branch is in the repository itself, not in a fork, which only an account that can
-      push there manages; an author
+      head branch is in the repository itself, not in a fork, under a name 3.7's pattern
+      matches; an author
       whose permission cannot be read is left out. *A stacked change's read is given the whole
       change beneath it*: where the base branch of the change's pull request is the head
       branch of a pull request saved so, the loop also saves every file under `openspec/` on
@@ -441,7 +445,8 @@ Code is cited by file and name; line numbers drift.
 - [ ] 13.16 *The worker's work is pushed before its read* and *Review is requested only from
       those whose review counts*: for a two-phase role only, the call to
       `codeHost.produce` in `src/execute.ts`, which opens a run's pull request, passes
-      `draft: true` on every first run, whether `allow` lists `pr` or `draft-pr`, and passes
+      `draft: true` on every run whose push opens a pull request, the `-build` one of 10.2
+      included, whether `allow` lists `pr` or `draft-pr`, and passes
       no reviewers. Once the read is recorded (13.10), or at once where no read is due, the
       loop marks the pull request ready where `allow` lists `pr`, and requests review from each
       person in the role's `reviewers` whom the authority check of tasks 4.0 to 4.3 accepts. Phase two's request (9.5) goes to the same people
@@ -451,7 +456,7 @@ Code is cited by file and name; line numbers drift.
 - [ ] 13.18 *A revision after the archive says that no read covers it*: after a revision's
       commit, where the change is archived and the commit edits a file
       `openspec/specs/*/spec.md`, the loop starts no read, and the reply that answers the
-      change request (11.1) ends with a sentence saying that no consistency read covers the
+      change request (11.2) ends with a sentence saying that no consistency read covers the
       edit
 - [ ] 13.19 *A run whose consistency read waits for budget ends without a handoff*
       (`graceful-handoff`): where 13.15 resets the tree, after a refusal or after a seat's
@@ -478,25 +483,10 @@ Code is cited by file and name; line numbers drift.
       tree*: 13.10 builds its guard on spec-check's script and on git, and 9.3 its guard on
       `openspec validate`. Task 9.11 tests *The archive step is budgeted and confined to
       `openspec/`*
-- [ ] 13.28 *A read follows the archive wherever spec-check's script reports one due*: after
-      the archive step's commit, where the script names anything as due (a decision record
-      the branch edits, or another open change it edits), the loop starts a read's run for it
-      as 13.10 does (for a record, the section *A record read on its own* of the skill's
-      `consistency-read.md`), goes through the budget gate as 13.15 has any read do, and
-      records the read with a commit of its own. It starts no fix round after this read;
-      `prBody` lists its findings (13.14, 13.21). Tests for both scenarios, and for the
-      scenario *An archive the script asks no read for is handed back*
-- [ ] 13.29 *A mention on a phase-one artifact gets work that changes only the
-      specification*: where #140's code starts a run from a mention on the Igor's own
-      two-phase pull request at phase one (the phase that task 3.5 reads from the pull
-      request's changed paths), `runItem` publishes it through the phase-one path filter of
-      6.2, runs the read of 13.10, then posts the reply to the mention, which names each
-      dropped path. It requests no review and never starts phase two. Build this after
-      #140's code is on `main`. Tests for both scenarios
 - [ ] 13.25 *A request for review that could not be made is made on a later cycle*: each
       cycle, for each own open two-phase artifact on which no read is due by 13.3, read the
-      permission (4.1) of each person in the role's `reviewers` who is not among the pull
-      request's requested reviewers and has no review on its head commit, and request review
+      permission (4.1) of each person in the role's `reviewers` whom the pull
+      request's timeline shows was never requested and who has submitted no review on it, and request review
       from each whom tasks 4.0 to 4.3 accept. Take no claim and start no run for it. Tests for
       both scenarios
 - [ ] 13.26 *A spec-check script that cannot run is an occurrence without a handoff*
@@ -515,12 +505,49 @@ Code is cited by file and name; line numbers drift.
       `openspec/` carries a `Spec-check:` trailer*: where a worker's commit changes a path
       under `openspec/`, the loop runs the installed script's `sign --read deferred` on the
       staged tree, with 13.10's guards, and puts the value on the commit. *An item whose
-      implementation merged gets no further run* and the closed `-build` case of *A closed
-      spec pull request is never resumed*: `planCycle` starts no two-phase run on an item
+      implementation merged gets no further run* and *A closed build is not started again*: `planCycle` starts no two-phase run on an item
       whose phase-two pull request merged, and starts no second build after a `-build` pull
-      request closed unmerged. Tests for each scenario of the first four requirements this task
-      names, and for the scenario *A closed build is not started again*. Task 13.5 tests the
-      two requirements this change adds to `work-claiming` for them
+      request closed unmerged. For that closed build only, the item may be worked again as
+      #141's requirement for a closed pull request says, where #141's code is on `main`;
+      otherwise once a person with write access comments on the item or hands it over. Tests
+      for each scenario of the five requirements this task names. Task 13.5 tests the two
+      requirements this change adds to `work-claiming`
+- [ ] 13.28 *A read follows the archive wherever spec-check's script reports one due*: after
+      the archive step's commit, where the script names anything as due (a decision record
+      the branch edits, or another open change it edits), the loop starts a read's run for it
+      as 13.10 does (for a record, the section *A record read on its own* of the skill's
+      `consistency-read.md`), goes through the budget gate as 13.15 has any read do, and
+      records the read with a commit of its own. It starts no fix round after this read;
+      `prBody` lists its findings (13.14, 13.21). Tests for both scenarios, and for the
+      scenario *An archive the script asks no read for is handed back*
+- [ ] 13.29 *A mention on a phase-one artifact gets work that changes only the
+      specification*: where #140's code starts a run from a mention on the Igor's own
+      two-phase pull request at phase one (the phase that task 3.5 reads from the pull
+      request's changed paths), `runItem` publishes it through the phase-one path filter of
+      6.2, runs the read of 13.10, then posts the reply to the mention, which names each
+      dropped path. It requests no review and never starts phase two. Build this after
+      #140's code is on `main`. Tests for both scenarios
+- [ ] 13.30 Before archiving this change, edit its two `role-config` copies (the key list and
+      the merge rules) so that they also hold what #143 added to those requirements on
+      `main`: the key `reserve`, and the scenario *An action outside the vocabulary is
+      refused*. Issue #204 lists this hand merge; do whatever else it lists for this change
+      by then
+- [ ] 13.31 *The consistency read is spec-check's read of
+      a change against everything else*: the read's prompt (13.10, 13.13) says to use the
+      saved files wherever the skill's brief fetches, and to report nothing for a fetch it
+      could not make. *A rewritten body keeps the questions the
+      Igor has open*: `prBody` (8.3, 9.5) carries over each unanswered numbered question of
+      #140's. *Phase two's worker says whether the change is ready to archive*: 11.2's
+      prompt asks the same judgement while the change is open, and 9.3's archive step runs after a
+      revision whose worker says every requirement is met. *A change request can start the revision that fixes an error the script found*:
+      13.17 lets such a change request through. *Each worker's commit under `openspec/`
+      carries a `Spec-check:` trailer*: where `sign` prints no value, commit without it.
+      *Text a run wrote is shown in a body as text*: 13.21's function also fences the
+      script's error in the handoff of 13.11. *The read is given only pull requests whose
+      author has write access or is an Igor*: 13.13 keeps a `Bot` author's pull request only
+      where its head branch is in the repository and matches 3.7's pattern, and `prBody`
+      says how many pull requests were left out for an unreadable permission. Tests for each
+      scenario of the requirements this task names that no earlier task tests
 
 ## 14. The texts people read
 

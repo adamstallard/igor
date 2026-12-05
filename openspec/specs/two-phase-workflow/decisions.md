@@ -34,7 +34,7 @@
   An approval from a person with authority that was current and unanswered at the merge is the
   same go signal that would have started phase two had the artifact stayed open. A question
   would ask for a go that such a person already gave.
-  Evidence: the spec-check skill's `SKILL.md` says, under *The two-phase workflow*, "Phase one, spec creation and review, ends when a person approves the spec, in a review of its pull request or by saying so", and "Merging the spec's pull request before its code, which leaves the base branch with a spec its code does not meet yet, is an exception; the archive still goes in the pull request that completes the code", [shared-skills: spec-check/SKILL.md](https://github.com/adamstallard/shared-skills/blob/main/.agents/skills/spec-check/SKILL.md#the-two-phase-workflow)
+  Evidence: the spec-check skill's `SKILL.md` says, under *The two-phase workflow*, "Merging the spec's pull request before its code, which leaves the base branch with a spec its code does not meet yet, is an exception; the archive still goes in the pull request that completes the code", [shared-skills: spec-check/SKILL.md](https://github.com/adamstallard/shared-skills/blob/main/.agents/skills/spec-check/SKILL.md#the-two-phase-workflow)
 - **Rationale: A decision record counts as a path under the specification path.**
   The spec-check skill keeps a capability's decision record outside `openspec/changes/`, and
   has the pull request that proposes a spec edit that record. A phase one confined to
@@ -50,7 +50,7 @@
 - **Rationale: A review stays current through merges of the base and is answered only by name.**
   The loop can tell a merge of the base that needed no conflict resolved from one that did, so
   a clean catch-up with the base need not cost the reviewer a second approval.
-  Evidence: on 2026-12-05, in a scratch repository with git 2.56.0, `git merge-tree --write-tree <parent 1> <parent 2>` gave the merge commit's own tree for a clean merge, and a different tree for a merge whose conflict a person had resolved. The repository was made for the test and is not kept; task 3.6's fixtures repeat it, [tasks.md](../../changes/follow-the-two-gate-workflow/tasks.md)
+  Evidence: on 2026-12-05, with git 2.56.0, in a repository made for the test and since deleted, so that the result is checked by repeating the steps given here, `git merge-tree --write-tree <parent 1> <parent 2>` gave the merge commit's own tree for a clean merge, and a different tree for a merge whose conflict a person had resolved. The repository held two files: one branch changed line 2 of the first, `main` changed the second and was merged cleanly, then `main` changed line 2 of the first and was merged with the conflict resolved by hand, [git-merge-tree](https://git-scm.com/docs/git-merge-tree)
 - **Rationale: A revision after the archive says that no read covers it.**
   spec-check's script names what is due a read: an open change, or a decision record. After
   the archive there is no open change, so the script never names an edited capability's spec,

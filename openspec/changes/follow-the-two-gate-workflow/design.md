@@ -12,3 +12,6 @@
 - **Unmeasured: the cost of review data in discovery** (task 3.4). Task 3.4 records the
   figures before and after, and the owner decides from them. The fallback reads reviews only for
   an Igor's own open artifacts, in a second request.
+- **Unmeasured: an App marking its own draft ready** (task 7.5). The design assumes the App's
+  installation token may run GraphQL's `markPullRequestReadyForReview`. If it may not, a pull
+  request opened as a draft stays one, and the body says that a person must mark it ready.
