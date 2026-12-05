@@ -1,0 +1,57 @@
+# seat-budget: constraints, rejected alternatives and rationale
+
+## Rationale
+- **Rationale: A worker run's rate-limit event is recorded as a reading of the seat that paid.**
+  The seat that paid is the one whose token the run used. A seat's windows are its two usage
+  limits, the five-hour session and the seven-day week. Igor's seats hold `setup-token`
+  credentials, and neither `/usage` nor the usage endpoint reports a window to a `setup-token`.
+  Every worker run's output stream already carries a `rate_limit_event`: a reading of how full
+  each window is and when it resets. It covers the whole seat, including the use of its owner, the
+  person whose subscription it is. Without this rule such a seat has no reading until the provider
+  first refuses one of its runs for a usage limit.
+  Evidence: a worker run's stream carried the event, and the usage endpoint refused the token, [docs/architecture.md §6.3.3](../../../docs/architecture.md#633-a-seat-token-is-measured-from-the-workers-own-stream)
+  Evidence: `claude -p /usage` under a `setup-token` printed a local cost summary and no window, measured on Claude Code 2.1.303 on 2026-10-18, [the measurement](https://github.com/adamstallard/igor/blob/6ce1c6e1a5bbe7434bcb7dcf4d84999471c34aa7/openspec/changes/read-seat-windows-from-the-stream/design.md)
+- **Rationale: A seat's fullness is read from the seat, not supplied by a person.**
+  The requirement uses a live `/usage` read only where the credential yields windows to it, and
+  says a `setup-token` does not. That rests on the measurement below. A seat holding a
+  `setup-token` is read from three sources Igor records: readings in its worker runs' streams,
+  readings in its seat probes' streams, and the provider's refusals. A seat probe is one minimal
+  model call made to get a reading. Since the seat reports its own fullness, no person has to.
+  Evidence: `claude -p /usage` under a `setup-token` printed a local cost summary and no window, measured on Claude Code 2.1.303 on 2026-10-18, [the measurement](https://github.com/adamstallard/igor/blob/6ce1c6e1a5bbe7434bcb7dcf4d84999471c34aa7/openspec/changes/read-seat-windows-from-the-stream/design.md)
+- **Rationale: The reserve is untouchable.**
+  A seat's reserve is the share of each window held back for its owner. The requirement keeps it
+  untouchable in one sense: no work starts on a seat whose reading is at or past its reserve line.
+  The line is the fullness past which the gate, which decides before each work item whether a seat
+  may take it, starts no new work. The requirement's scenario *Human capacity preserved* still
+  allows each worker an overshoot, and this explains its size. Each process serving a role is an
+  Igor, and it does not see its own spend between readings. A run's one reading arrives right
+  after its first API call, so nearly all of the run's spend comes after its reading. A worker can
+  therefore pass the line by about two runs' spend: the item the gate admits, and the unseen
+  spend of the run before it.
+  Evidence: a three-call run carried one event, right after the first call's response, captured on 2026-10-11, [the capture](https://github.com/adamstallard/igor/blob/87af19b2120fffc133e56780b58fbe4718faade2/openspec/changes/read-seat-windows-from-the-stream/captures/2026-10-11-three-call-run-its-one-event.jsonl)
+- **Rationale: A seat nothing has read is probed on the Igor server with its own token.**
+  The gate does not draw on a seat with a non-zero reserve unless the seat has an unreset reading,
+  meaning one whose reset has not passed. Without a probe, an idle seat with a reserve would never
+  be used. A probe reads such a seat, and nobody has to configure a capacity for it. This works
+  because a seat reports the event at low fullness, not only once the provider starts warning, at
+  75% of the week in the captured warning. A minimal call on the seat's token alone also gets the
+  event, for about $0.0006 on the cheapest model.
+  Evidence: a seat at 43% of its session and 11% of its week got an event, captured on 2026-10-11, [the capture](https://github.com/adamstallard/igor/blob/87af19b2120fffc133e56780b58fbe4718faade2/openspec/changes/read-seat-windows-from-the-stream/captures/2026-10-11-one-call.jsonl)
+  Evidence: the probe as specified, from empty directories with only the seat's token, got an event and cost $0.00059 on haiku, measured on Claude Code 2.1.303 on 2026-10-18, [the measurement](https://github.com/adamstallard/igor/blob/6ce1c6e1a5bbe7434bcb7dcf4d84999471c34aa7/openspec/changes/read-seat-windows-from-the-stream/design.md)
+- **Rationale: Every directory above a seat probe is checked before it is spawned.**
+  A probe's process holds a seat token. Claude Code loads settings and memory files from every
+  directory above the one it runs in, so a file planted above the probe would load into the same
+  process as the token. The probe is given no tools, but a hook in such a file runs all the same.
+  The requirement therefore checks each directory above the probe for its owner and write
+  permissions as well as its contents. Where only root and the Igor's user can write every one of
+  them, nobody else can plant a file between the check and the spawn.
+  Evidence: the probe run from a directory under a user's home loaded that home's skills although its own `HOME` was empty, measured on Claude Code 2.1.303 on 2026-10-18, [the measurement](https://github.com/adamstallard/igor/blob/6ce1c6e1a5bbe7434bcb7dcf4d84999471c34aa7/openspec/changes/read-seat-windows-from-the-stream/design.md)
+  Evidence: Claude Code reads memory files from the working directory up to the root, [Claude Code's memory documentation](https://docs.anthropic.com/en/docs/claude-code/memory)
+- **Rationale: A seat probe runs where only the Igor can write.**
+  This is why the probe's directories are never under the system's temporary directory. A worker
+  runs repository code, so it must not reach a seat token other than its own seat's. Every user,
+  the worker user among them, can write `/tmp/.claude`. Where such a directory exists when the
+  check runs, the check refuses every probe; where it is written after the check, it loads into
+  the call. Igor runs as a systemd unit, and `PrivateTmp=true` does not help, because the workers
+  run inside that unit and share its private `/tmp`.
+  Evidence: `PrivateTmp=` gives all of a unit's processes one shared private `/tmp`, [systemd.exec](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#PrivateTmp=)
