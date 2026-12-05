@@ -499,14 +499,6 @@ written.
     worker's. The requirement would say so, and each hand-back would cost one more run.
       - *Recommend:* the worker runs the read. `signed-publishing` (#153) works the same way: the
     worker signs, and the loop only verifies the signature and copies its value onto the commit.
-- **A handoff on the item while the artifact is open.** A revision or phase two that changes
-  nothing replies on the artifact and defers nothing. A run that hands off on the item for
-  another reason, such as a catch-up conflict nobody could resolve, does defer the item. *A
-  resumed item passes the stop gate and the deferral gate* sends a resumed item through the
-  deferral gate, which a deferred item fails. So a later approval or change request is never
-  acted on, and nobody is told. Either an actionable review on the Igor's own artifact lifts the
-  deferral, or the rule stays and the handoff says that a reply on the item is needed.
-  *Recommend:* an actionable review lifts the deferral.
 - **A lane that excludes by age.** A role's `lane` can exclude items older than a number of
   days (`age` with `max_days`, in `role-config`), and *A resumed item passes the stop gate and
   the deferral gate* applies the lane to a resumed item. An item whose spec waited for review

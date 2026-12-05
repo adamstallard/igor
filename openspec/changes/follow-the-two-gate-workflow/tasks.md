@@ -85,6 +85,12 @@ Code is cited by file and name; line numbers drift.
       resumed; awaiting review → skipped; an approval past phase one → skipped; somebody else's → skipped;
       stopped, held by another party or excluded by the lane → not resumed; approval found with
       the item's `updatedAt` untouched
+- [ ] 5.7 *An actionable review lifts a deferral of its item*: at the deferral gate that 5.4
+      puts `toResume` through (`src/loop.ts`), a deferred item passes where the open artifact
+      the Igor itself opened for it carries an actionable review submitted after the handoff
+      that deferred the item. Compare the `submittedAt` that task 3.1 reads for the review with
+      the time of that handoff, and keep that time in the deferral record if it holds none
+- [ ] 5.8 Tests for both scenarios of *An actionable review lifts a deferral of its item*
 
 ## 6. Phase one
 

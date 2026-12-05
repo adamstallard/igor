@@ -517,6 +517,28 @@ not been examined.
   starts on a later cycle
 - **AND** where a conflict was resolved, phase two waits for a new approval
 
+### Requirement: An actionable review lifts a deferral of its item
+
+Where an item is deferred by a handoff message on the item itself, and the Igor's own artifact
+for it is open, at phase one or past it, an actionable review submitted on that artifact after
+the handoff SHALL let the item pass the deferral gate for as long as the review stays
+actionable, although nobody has replied on the item or edited it.
+
+#### Scenario: A review after a handoff lifts the deferral
+
+- **WHEN** a run handed the item off with a message on the item, which deferred it, and a person
+  with authority then approves the Igor's open phase-one artifact
+- **THEN** the item passes the deferral gate though nobody replied on the item
+- **AND** phase two starts once the item passes the other gates a resumed item goes through
+
+#### Scenario: A review from before the handoff does not lift it
+
+- **WHEN** phase two failed and handed the item off with a message on the item, having committed
+  nothing and replied to nothing on the artifact, so that the approval that started it is still
+  actionable
+- **THEN** the item stays deferred until someone replies on the item, edits it, or submits an
+  actionable review on the artifact after the handoff
+
 ### Requirement: A closed spec pull request is never resumed
 
 A phase-one artifact closed without being merged SHALL NOT be resumed for a revision or for phase
