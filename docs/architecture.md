@@ -424,13 +424,12 @@ choosing either yet: it needs firing history from a real store, which does not e
 
 **A search hit is not a firing.** Search hits are not recorded as firings or counted anywhere.
 
-A review that proposes pruning calls an entry unused by its fire count alone, since search hits
-are not counted, and then leaves out any entry that has a citation. A *citation* records that an
-entry answered a question, so no person had to be asked: an agent's filter stopped the question
-with it, or a person cited it in the answer session. Citation files sit on the lore repository's
-`questions` branch in the inquisitor skill's format. A review shows citations as not checked
-where that branch holds none an Igor pushed during the period the review covers, and otherwise
-as a lower bound, since a flagged run, described below, pushes none.
+A *citation* is a separate signal from a firing, and adds nothing to the fire count. It records
+that a lore entry answered a question before the question reached a person: the inquisitor skill,
+which checks for a recorded answer before an agent asks a person, found the answer in that entry.
+Citation files sit on the lore repository's `questions` branch in that skill's format. Their
+reader is the proposal step that igor issue #250 plans, which would read each entry's fire count
+and citations to propose retiring or promoting it.
 
 Deliberately not built with retrieval. Recording counts is cheap and can begin immediately;
 acting on them requires history to act on, and a threshold guessed before any data would be a

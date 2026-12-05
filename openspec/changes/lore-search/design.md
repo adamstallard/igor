@@ -2,16 +2,6 @@
 
 ### For the owner
 
-- **How does a lore review use citations when it proposes entries as unused?** A *fire count* is
-  how often an entry was injected into a run; a *citation* records that an agent found an entry
-  answered a question, so no person was asked. The rule put to the owner: a review picks the
-  entries it proposes as unused by fire count alone, and a citation can only keep an entry from
-  being proposed, never cause it to be; the review reads citations from the lore repository's
-  questions branch. No capability's spec defines a review that proposes entries as unused yet. The owner answered on 2026-10-20
-  that the rule holds (commit f5f9fe8a) and is reconsidering that answer, so until he decides this change says nothing about how a review uses citations. If the owner, after reconsidering, keeps the rule, it goes either into this change, as a requirement of `lore-review` with a
-  Rationale entry in that capability's decision record, or into the later change that specifies
-  the review. If the owner drops it, nothing is written.
-
 - **Does a flagged-held item get answer runs?** `directed-interaction` (#140), which archives before this change, answers a mention by someone
   with write access on any item with a model run that does not claim the item and posts a reply.
   On a flagged-held item that run can meet the sensitive question that put the item on hold, and
@@ -55,6 +45,10 @@ Each entry's task measures the fact before anything resting on it is built.
 
 ### Waiting on another change
 
+- **Which lore entries a review proposes to retire or promote**, and how that review reads fire
+  counts and citations, are igor issue #250's, which plans the proposal step that reads the
+  citation files this change publishes. This change adds no rule about *disuse*, an entry that is
+  never fired or cited.
 - **How the Igor runs the inquisitor skill itself, and where that run's report goes** (task
   3.6), waits on #211. Until then the Igor starts no inquisitor run of its own, so only its
   workers' questions are filtered and asked.
