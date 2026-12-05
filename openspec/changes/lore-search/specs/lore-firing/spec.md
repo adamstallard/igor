@@ -263,7 +263,9 @@ adding `--linear` for a Linear item, and return each hit to the worker as the sc
 
 ### Requirement: The Igor runs no skill script its worker could have written
 
-Where the worker's user can write the file of `branch-search`, `miss-check` or `file-answer`, or a directory above it, the Igor SHALL NOT run that script. It SHALL report a search's branches as not searched, a miss check as failed,
+Where the worker's user can write any file under the directory holding `branch-search`,
+`miss-check` or `file-answer`, which holds every module the script loads, or any directory above
+that one, the Igor SHALL NOT run that script. It SHALL report a search's branches as not searched, a miss check as failed,
 and an answer it could not file as not given to the later run.
 
 #### Scenario: A writable script is not run with the Igor's credentials
@@ -320,12 +322,12 @@ not to repost what it reads, so withholding is the only certain guard.
 
 ### Requirement: The Igor checks a reply's miss file for its worker
 
-A worker acts on an `Inquisitor: ` reply, the *answer service*'s word that a filter settled a
-question, only when a *miss file*, the skill's record of a question settled without a person,
-backs it. When a worker runs `igor lore-search --miss-check` with such a reply's surface (GitHub or
+A worker may act on an `Inquisitor: ` reply, the *answer service*'s word (`graceful-handoff`) that
+a filter settled a question, only when a *miss file*, the skill's record of a question settled
+without a person, backs it. On `igor lore-search --miss-check` with a reply's surface (GitHub or
 Linear) and id on standard input, the Igor SHALL read the reply, run `miss-check` with its own
-credentials where *The Igor runs a miss check only where its handback named* allows, and return
-its output.
+credentials as *The Igor runs a miss check only where its handback named* allows, and return its
+output.
 
 #### Scenario: A worker acts on a reply its Igor found backed
 
@@ -717,11 +719,11 @@ Linear file SHALL have none, since a Linear mention names no GitHub login.
 
 ### Requirement: The Igor records each handback's questions without their text
 
-When it posts a handback, the Igor SHALL record on the state branch, under the item, the
-comment's id and time and, per question, its number among the handback's list items, its hash,
-its concerns line or that it had none, the repository its file was for, except where *A more private question's repository stays on the host* moves those two to the
-host, and any pushed file's date and suffix. The record SHALL hold no question text, and it, never the comment, says what the Igor
-asked.
+When it posts a handback, the Igor SHALL record on the state branch, under the item, the comment's
+id and time and, per question, its number among the list items of the open-questions section, its
+hash, its concerns line or that it had none, the repository its file was for, and any pushed file's
+date and suffix, except what *A more private question's repository stays on the host* moves to the
+host. The record SHALL hold no question text; it, not the comment, says what the Igor asked.
 
 #### Scenario: The Igor's handback record holds no question text
 
@@ -794,16 +796,17 @@ and as `answered_by` SHALL get its login with `[bot]` added.
 ### Requirement: A more private question's repository stays on the host
 
 Where a handback question concerns a repository more private than the lore repository, the
-handback record SHALL hold neither that repository nor the concerns line. The Igor SHALL keep
-both, by comment id and question number, in a file under `handbacks/` in its state directory, following no link, under the same rule as *Igor opens no link under flagged-questions*. Where that file cannot be written, the run's
-record SHALL say its question can be checked by no process.
+handback record SHALL hold neither that repository, the concerns line nor the question's hash. The
+Igor SHALL keep all three in a file per handback comment under `handbacks/` in its state directory,
+following no link, as *Igor opens no link under flagged-questions* does. Where that file cannot be written, the run's ledger row SHALL say no process can run `miss-check`
+or `file-answer` for the question.
 
 #### Scenario: A private repository's name stays off a public state branch
 
 - **WHEN** a handback's question concerns the private `o/secret`, and the lore repository is public
-- **THEN** the state branch's handback record holds the question's number and hash, and neither
+- **THEN** the state branch's handback record holds the question's number, and neither its hash,
   `o/secret` nor its concerns line
-- **AND** the Igor's state directory holds both under `handbacks/`
+- **AND** the Igor's state directory holds all three under `handbacks/`
 
 #### Scenario: A handbacks file that cannot be written is recorded
 

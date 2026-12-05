@@ -45,10 +45,10 @@ record, the ledger and a state directory's files disagree.
 ### Requirement: A notice is rebuilt each cycle and kept nowhere
 
 A notice SHALL have no stored record. Each process SHALL rebuild it each cycle from the ledger,
-the flagged-hold records, its own state directory and its own log of refused deletes, and SHALL
-write nothing about it to a branch. `igor conditions` SHALL rebuild notices the same way when run, reading every state directory on
-its host and its host's log of refused deletes. A notice only one host can observe is listed only on
-that host.
+the flagged-hold records, its own state directory and its own log of refused deletes, and write
+nothing about it to a branch; `igor conditions` SHALL rebuild it the same way, as the process
+using the state directory it resolves (`graceful-handoff`). A notice found in one host's state
+directory, such as `hold mismatch` over a file there, is listed only on that host.
 
 #### Scenario: A notice found on one host is listed there
 

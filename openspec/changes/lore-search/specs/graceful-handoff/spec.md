@@ -119,10 +119,10 @@ repository is asked on its own questions branch*).
 ### Requirement: A question's text holds no mention or line igor gives meaning to
 
 The Igor SHALL hold back, as *A question whose context some readers cannot see is held back*
-does, a question whose text as the worker reported it holds either an `@` mention or a line
-shaped like a concerns line, a person-required line, a tag line or `(not a question)`, which igor
-gives meaning to, or like a list item, which would change the numbers the handback's questions are
-known by.
+does, a question whose reported text holds any of these: an `@` mention; a line shaped like a
+concerns, person-required or tag line, or like the `(not a question)` label (*A handoff declares
+its questions in three regions*), which igor gives meaning to; a list item, which would change the
+questions' numbers; or a code fence or HTML comment the text opens and leaves open.
 
 #### Scenario: A mention in a question's text is not posted
 
@@ -166,7 +166,7 @@ setting that would let the run proceed, SHALL still be stated.
 
 A flagged run's handoff SHALL ask no question and hold no text of one, whatever other rule would have the handoff say what the run needs from a person. Where the run stopped on a
 question it could not settle, the handoff SHALL give the reason `needs a person`, and the Igor
-SHALL add no label that routes the item to an inquisitor role.
+SHALL add no label that hands the item to another role, such as the inquisitor role #211 plans.
 
 #### Scenario: A flagged run that stopped on a question posts no question
 
@@ -291,10 +291,10 @@ failed write of the question file, which says that copy is missing.
 ### Requirement: The state directory keeps a random id
 
 The Igor SHALL create, the first time it uses a state directory, a random *state-directory id* in a
-file directly in it, mode 0600, and keep it. It SHALL create and read that file without following
-a link, and treat as no id a link there, or a file that has more than one hard link, is not regular or
-cannot be read. A copy of a state directory taken while a process uses it is unsupported: both copies hold one id,
-and nothing detects it.
+file directly in it, mode 0600, and keep it, creating and reading it without following a link. A
+link there, or a file with several hard links, not regular or unreadable, is no id, and `work-triage`'s
+*A run with no readable state-directory id keeps no file* applies. Copying a used state directory
+is unsupported: both copies keep the one id file, so each takes the other's flagged-hold entries.
 
 #### Scenario: The state-directory id is created once and kept
 

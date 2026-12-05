@@ -3,9 +3,9 @@
 ### Requirement: An Igor's identity is published in a file on the lore repository
 
 Each Igor's identity SHALL be the file `igors/<role>.yaml` on the lore repository's default
-branch. It SHALL hold exactly these keys, as plain YAML: `role`; `app_id`, the App's
-numeric id; `bot_login`, the bot account's login with `[bot]`; `bot_user_id`, that account's
-numeric user id; and, only where the Igor acts on Linear, `linear_app_user_id`, a string.
+branch, holding these keys: `role`; `app_id`, the App's numeric id; `bot_login`, the bot account's
+login with `[bot]`; `bot_user_id`, that account's numeric user id; and, only where the Igor acts on
+Linear, `linear_app_user_id`, the Linear app user's id.
 
 #### Scenario: A role's identity file holds its App and bot account
 
@@ -18,6 +18,28 @@ numeric user id; and, only where the Igor acts on Linear, `linear_app_user_id`, 
 
 - **WHEN** the role `reviewer` acts on GitHub only
 - **THEN** `igors/reviewer.yaml` holds no `linear_app_user_id`
+
+### Requirement: The identity file has one exact form
+
+The file SHALL be exactly what `igor identity <role>` prints: one `key: value` line per key, in the
+order `role`, `app_id`, `bot_login`, `bot_user_id`, `linear_app_user_id`, each value plain and
+unquoted, each line ending in a line feed, with no other line, comment, blank line or trailing
+space. `linear_app_user_id`'s line is left out where the Igor does not act on Linear.
+
+#### Scenario: A reordered key is refused
+
+- **WHEN** `igors/reviewer.yaml` holds the right values with `app_id` before `role`
+- **THEN** `igor serve reviewer` refuses to start, naming the file and its first line that differs
+
+#### Scenario: A comment is refused
+
+- **WHEN** `igors/reviewer.yaml` holds the right lines and a line `# reviewer's App`
+- **THEN** `igor serve reviewer` refuses to start, naming the file and its first line that differs
+
+#### Scenario: A quoted value is refused
+
+- **WHEN** `igors/reviewer.yaml` holds `role: "reviewer"` and otherwise the right lines
+- **THEN** `igor serve reviewer` refuses to start, naming the file and its first line that differs
 
 ### Requirement: igor identity prints the file a role's setup adds
 
@@ -35,9 +57,10 @@ configuration key: igor takes nothing from it but the check at startup.
 ### Requirement: An Igor refuses to start without its own identity entry
 
 At startup, before discovery, `igor run` and `igor serve` SHALL read `igors/<role>.yaml` from the
-lore repository's default branch and refuse to start where the file is absent or unreadable, or
-any key differs from its own identity or is missing or extra, naming the file and each key at
-fault, because the inquisitor skill's answer service (shared-skills #128) reads that file to recognise the Igor's handbacks.
+lore repository's default branch and refuse to start where it is absent, unreadable, or not byte
+for byte what `igor identity <role>` would print, naming the file and, where only a key's value differs, that key, or else the first line that differs.
+It refuses because the answer service (shared-skills #128) recognises the Igor's handbacks from
+that file and accepts only that form.
 
 #### Scenario: A missing identity file stops the Igor
 

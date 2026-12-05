@@ -81,7 +81,7 @@
 - [ ] 3.8 A person's answer: the Igor writes the comment's whole text, sets `authority` from the
       commenter's permission read with its App token, `answered_by` and `recorded_in` as the
       inquisitor's `log` command does, and `answers` from its handback record (4.4). Tests for
-      each scenario of the four `lore-firing` requirements from *A person's answer is written by
+      each scenario of the six `lore-firing` requirements from *A person's answer is written by
       the Igor from the comment* to *The Igor names an answered file only from its record*
 - [ ] 3.9 A run's lore entries: proposed as `provisional` where the role allows `propose-lore`,
       checked for visibility and for an id an out-of-scope entry already holds, assigned and
@@ -157,10 +157,11 @@
       and, where the role acts on Linear, its Linear app user. Tests for *igor identity prints
       the file a role's setup adds*
 - [ ] 6.2 At startup `igor run` and `igor serve` read `igors/<role>.yaml` from the lore
-      repository's default branch and refuse to start on an absent or unreadable file, or a key
-      missing, extra or different. Tests, through `igor identity`'s output and the startup check,
-      for each scenario of *An Igor's identity is published in a file on the lore repository* and
-      *An Igor refuses to start without its own identity entry*
+      repository's default branch and refuse to start unless it is byte for byte what `igor
+      identity <role>` prints, comparing text, never parsing the file as YAML. Tests, through
+      `igor identity`'s output and the startup check, for each scenario of *An Igor's identity is
+      published in a file on the lore repository*, *The identity file has one exact form* and *An
+      Igor refuses to start without its own identity entry*
 
 ## 7. Facts to check before anyone relies on them
 
@@ -171,10 +172,13 @@
       unreadable to the worker. Under `igor run` the worker can read it, since the worker runs as
       the Igor's own user (`worker-user`), so before this change is archived file an issue: such a
       worker can see entries outside its role's scope with no search at all
-- [ ] 7.3 Whether a worker allowed only `Bash(igor lore-search)` can feed the command its
-      standard input in a form that keeps the text out of shell expansion, such as a quoted
-      heredoc. If not, give the command another way to take the text before any worker relies
-      on it, and record the form in shared-skills #128's task 0.6
+- [ ] 7.3 Whether a worker allowed only `Bash(igor lore-search)` can run `igor lore-search
+      --miss-check` too, and whether it can feed the command its standard input (search text, or a
+      reply's surface and id) in a form that keeps it out of shell expansion, such as a quoted
+      heredoc. If `--miss-check` is refused, give miss checks a form the permission admits; if
+      standard input cannot be fed safely, give the command another way to take it. Do either
+      before any worker relies on it, and record the form that works, changed or not, in
+      shared-skills #128's task 0.6
 - [ ] 7.4 Once igor PR #202 sets the path of the scribe's decision records, file an issue to add
       them to *igor lore-search matches lore as plain text* and to its ranking, as filter 1
       treats an `accepted` record as an answer
@@ -207,9 +211,17 @@
 - [ ] 7.10 How the state-directory id file is created only once when two processes sharing the
       directory start together, such as by an exclusive create, and that it survives a
       recreated Docker container
-- [ ] 7.11 Whether a Linear comment keeps `<!-- igor:handback -->` as its first line through
-      Linear's API. If it does not, choose a visible first line for Linear handoffs and record
-      the form in shared-skills #128's task 0.1
+- [x] 7.11 Whether a Linear comment keeps `<!-- igor:handback -->` as its first line. It does,
+      measured on 2026-12-05 in a Linear workspace (issue FRO-344, comment
+      a000b2f9-a578-49ba-989a-79bd373fed9f): a comment posted with that first line read back with
+      it exactly, and so did an issue description. Linear handoffs keep the marker form. The write
+      and read went through Linear's MCP server, which converts Markdown to Linear's stored
+      document and back, so whoever builds it checks once, by hand, that a comment igor posts
+      through GraphQL reads back with the line in `body`; whether Linear's UI hides it was not
+      checked
+- [ ] 7.12 Record the form of a Linear comment's URL, which *The Igor links each asked question's
+      file to its handback* assumes, and correct that requirement where the measured form differs,
+      before #161 builds the Linear adapter
 
 ## 8. Before archiving
 

@@ -232,9 +232,9 @@ a transcript.
 
 A *refusal record*, written under `refusals/` on the state branch when the provider's reply names a
 usage limit, SHALL keep for a flagged run only the limit and reset time Igor read, or else only
-that the provider refused the run. For any other run it SHALL keep the provider's whole reply,
-redacted as #217's *Every write to the state branch, and every text the Igor posts, is redacted*
-requires.
+that the provider refused the run. For any other run it SHALL keep the provider's whole reply, redacted by #217's rule for every write
+to the state branch (*Every write to the state branch, and every text the Igor posts to a tracker
+or code host, is redacted*).
 
 #### Scenario: A refusal on a flagged run keeps only its reason
 

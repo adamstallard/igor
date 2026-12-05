@@ -110,7 +110,9 @@ no server: minting a token and calling the API are outbound, and the Igor polls.
    `/etc/igor/<role>.env` loaded as for the `check` below.
    It prints the contents of `igors/<role>.yaml`: the role, the App id, the bot login and the bot
    account's user id, and the Linear app user's id where the role acts on Linear. Open a pull
-   request adding that file to the lore repository's default branch, and merge it once reviewed.
+   request adding that output, unchanged, as that file on the lore repository's default branch,
+   and merge it once reviewed. Igor refuses to start on any other form: no reordered key, comment, quoting or
+   blank line.
    The inquisitor skill's answer session, which a person opens to answer agents' questions, reads
    that file to tell this Igor's handbacks from anyone else's comments.
 

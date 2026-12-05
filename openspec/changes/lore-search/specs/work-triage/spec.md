@@ -74,6 +74,23 @@ carries, even a cure key (`stuck-conditions`).
 - **WHEN** a flagged hold of an item was released, and a later flagged run puts a new one on it
 - **THEN** the item is flagged-held by the new flagged hold, whatever the earlier one's rows say
 
+### Requirement: No run works a flagged-held item until it is released
+
+No run SHALL claim or work a flagged-held item until all its open flagged holds are released in a way *A flagged hold is released only by the
+operator or a writer's edit* allows, whatever other requirement would
+start a run, such as a
+writer's reply under #141 or bringing the Igor's own pull request up to date (`task-execution`).
+
+#### Scenario: An Igor's unmergeable pull request on a flagged-held item is not brought up to date
+
+- **WHEN** an Igor's pull request on a flagged-held item no longer merges into its base
+- **THEN** no worker runs to bring it up to date until the item is released
+
+#### Scenario: A writer's reply does not restart a flagged-held item
+
+- **WHEN** someone with write access replies on a flagged-held item
+- **THEN** no run starts on it, since a reply releases no flagged hold
+
 ### Requirement: A flagged-held item is not directed through its holder field
 
 Setting a flagged-held item's holder field to name an Igor SHALL NOT direct it (*A person can

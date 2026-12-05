@@ -50,8 +50,8 @@ sets what it says instead.
 - **WHEN** an id is created for a claim whose slug names a rejection on the default branch, and
   the checkout does not have it
 - **THEN** the id handed out is not that one
-- **AND** it is reported that the name is rejected there and that such a claim is not proposed
-  again, a repeat proposing cannot refuse under the id that was handed out
+- **AND** it is reported that the name is rejected there and that the person should not propose such a
+  claim again, since proposing cannot refuse it under the new id
 
 #### Scenario: A name the checkout already holds in the same kind
 
@@ -203,7 +203,7 @@ to the store-level `reviewers`.
 
 ### Requirement: A lesson from misses names the Igor as its provenance author
 
-The provenance author of an entry a run proposes that records no person's answer SHALL be the
+The provenance author of a lesson a run draws from miss files SHALL be the
 `bot_login` of the Igor's identity file (`surface-adapter`), never the person its pull request is
 assigned to.
 

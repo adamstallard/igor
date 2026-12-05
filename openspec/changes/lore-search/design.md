@@ -24,9 +24,6 @@ Each entry's task measures the fact before anything resting on it is built.
   (task 7.3) If not, `igor lore-search` is given another way to take the text, and until it has
   one no worker relies on the search. In that case the inquisitor skill's first filter, which
   looks for an answer already recorded, reports lore as not searched.
-- **Does Linear keep `<!-- igor:handback -->` as a comment's first line?** (task 7.11) If not,
-  Linear handoffs start with a visible marker line instead, and shared-skills #128 reads that
-  visible line on Linear.
 - **Does a worker running the inquisitor skill reach filter 1 through `igor lore-search`?** (task
   7.1) If not, an issue is filed against shared-skills #128, and no worker relies on lore search
   until it is fixed.
