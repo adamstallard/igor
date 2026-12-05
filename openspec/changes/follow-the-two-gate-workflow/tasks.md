@@ -28,8 +28,11 @@ Code is cited by file and name; line numbers drift.
       { nodes { author { login __typename } state submittedAt commit { oid } } }`
 - [ ] 3.2 Carry the head, the decisive reviews, and each review's commit on `InFlight`
       (`src/adapter.ts`), set by `inFlightFrom` (`src/github-adapter.ts`)
-- [ ] 3.3 Carry on `Candidate` the time of the item's latest title, body or label change, read from
-      its timeline, for phase two's note about an edited item
+- [ ] 3.3 `Candidate` carries one time: when the issue's title, body or labels last changed,
+      whichever change is latest. Phase two's body uses it to say that the issue was edited
+      after the approval (9.5, *Phase two rewrites the artifact's title and body*). Title and
+      label changes are read from the issue's timeline, and body edits from `lastEditedAt`,
+      since the timeline records no body edit
 - [ ] 3.4 Measure the search query's GraphQL cost before and after 3.1 on a real query, and
       record both figures in `design.md` under Risks
 - [ ] 3.5 A code-host read, only for an own open artifact on a two-phase role with a decisive
@@ -233,7 +236,10 @@ Code is cited by file and name; line numbers drift.
 - [ ] 10.1 A test that a closed phase-one artifact is never resumed, whatever reviews it carries
 - [ ] 10.2 *A spec pull request merged with its approval is built unasked*: when the Igor finds
       its own merged phase-one artifact on the timeline that `inFlightFrom` already walks, it
-      starts no second phase one. It reads the artifact's reviews as they stood at the merge,
+      starts no second phase one. Change that walk to read every page of the issue's
+      timeline, for every item. The code now on the `main` branch reads only the first 20
+      entries, so an artifact further down is missed and a second phase one starts. The Igor
+      then reads the artifact's reviews as they stood at the merge,
       using the part of task 3.5's read that tells whether each review is current and whether
       it is unanswered. Where
       the artifact carried an actionable approval, the next run is phase two on a fresh branch
