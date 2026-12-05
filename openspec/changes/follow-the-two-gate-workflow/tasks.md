@@ -636,6 +636,17 @@ Code is cited by file and name; line numbers drift.
       request*: 8.1 and 9.1 claim the item through `takeClaim`. Tests for each scenario of
       these three requirements, and for the scenarios *Catching up a spec carries the base's
       own changes* and *An unreadable path outside the specification path is dropped*
+- [ ] 13.37 *A wait that no budget reset ends is handed off* and *An archive step that no
+      budget reset admits is handed off too*: where `checkBudget` refuses a read, a fix round
+      or the archive step, 13.15 and 9.3 ask whether any seat serving the role is free of an
+      open stuck condition. Where none is, or no seat serves the role, the loop posts a
+      handoff on the item, composed as `seat-budget`'s handoff for a role with no eligible
+      seat is, which says that no seat serves the role or names each open condition and its
+      cure. Where the seat one of the three is running on stops serving the role, the loop
+      ends that step and posts a handoff on the item that names the seat. In all three steps
+      and both cases the loop records the item's deferral (10.6). After the archive step it
+      also requests review, with the change unarchived. A refusal for spent seats alone
+      stays silent (13.15). Tests for each scenario of both requirements
 - [ ] 13.30 Before archiving this change, edit the two requirements of `role-config` that its
       delta restates in full (the key list and the merge rules) so that they also hold whatever a change archived before this one has added to those
       requirements on `main` by then; #143, which adds the key `reserve`, is one. Issue #204
@@ -739,3 +750,27 @@ when phase two starts.
       ```text
       <!-- igor:spec-moved-on -->
       ```
+
+## 15. What the loop's own checks run
+
+- [ ] 15.1 *The loop's own checks run nothing from the worker's tree*: the loop finds
+      spec-check's script at `<skills_dir>/skills/spec-check/scripts/spec_check.py`, where
+      `<skills_dir>` is `IGOR_SKILLS_DIR` from the server's environment, or `/opt/igor/skills`
+      where that is unset. #174 pins the skills a worker loads in the same directory, so the
+      skill is installed once for the loop's checks and for workers. The loop finds `openspec`
+      on the `PATH` of the Igor's own process. 13.3, 13.10 and 9.3 run these two and no other
+      copy
+- [ ] 15.2 *A read that could not be made is retried, with nothing posted* and *An Igor
+      without `openspec` starts no archive step* say what an Igor lacking either tool does;
+      this task and 15.3 keep a deployed Igor from lacking them. In the `Dockerfile` that
+      #192 adds, so once that file is on `main`: install `@fission-ai/openspec` globally at
+      a pinned version, and the spec-check skill at `/opt/igor/skills/skills/spec-check` from
+      a pinned commit of the shared-skills repository. Extend the check of installed versions
+      that ends that build to `openspec` and to the skill's commit
+- [ ] 15.3 `docs/deployment.md`, under "What the machine needs" and under "Docker": a
+      two-phase role needs `openspec` and the spec-check skill, where 15.1 has the loop look
+      for each, and how to install each on a host that does not run the image. Say what a
+      role does without them. Without spec-check no read is recorded and no review is
+      requested, and after repeated cycles a stuck condition opens that names the cure;
+      while it is open, the role's processes on that host keep running and take no new item.
+      Without `openspec` each change is published unarchived

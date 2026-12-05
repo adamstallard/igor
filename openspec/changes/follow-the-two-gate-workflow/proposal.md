@@ -137,5 +137,8 @@ Explicitly out of scope:
   read is shared with `directed-interaction`, which needs it and has not built it.
 - A two-phase item costs two worker runs instead of one, plus one for each round of changes. Each
   goes through the budget gate as a separate spend.
+- An Igor that serves a two-phase role needs `openspec` and the spec-check skill on the
+  machine it runs on. This change's tasks install both in the Igor's Docker image and
+  describe both in `docs/deployment.md`.
 - Every Igor is a GitHub App (`one-claiming-surface`, #156), so a pull request an Igor opens is
   authored by its App, and any person with authority can approve it.

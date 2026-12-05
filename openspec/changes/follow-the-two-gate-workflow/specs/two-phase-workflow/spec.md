@@ -1770,8 +1770,9 @@ SHALL start no second fix round.
 
 Where the budget gate refuses a read or the fix round, or a seat's limit cuts either off, the
 loop SHALL discard the attempt, with any edit the fix round made, leaving the branch as pushed
-after the worker's run. It SHALL request no review and SHALL post nothing, on the pull request
-or on the item. The item SHALL NOT be deferred, so that a later cycle can run the read.
+after the worker's run. It SHALL request no review, SHALL post nothing and SHALL NOT defer
+the item, so that a later cycle can run the read. The one exception is the handoff of *A wait
+that no budget reset ends is handed off*, which defers the item.
 
 #### Scenario: A refused read posts nothing
 
@@ -1812,6 +1813,71 @@ title and body.
 - **WHEN** spec-check's script found an error in the change, and the loop posted its handoff on
   the item
 - **THEN** no later cycle runs the read until someone answers the handoff
+
+### Requirement: A wait that no budget reset ends is handed off
+
+Where the gate refuses a read or a fix round because no seat serves the role, or because
+every seat that does is under an open stuck condition, or where the seat that the read or the
+round is running on stops serving the role, the loop SHALL discard the attempt and request no
+review, and the Igor SHALL post a handoff on the item, which defers it. The handoff SHALL
+say which of the three happened, with each open condition's cure or the lost seat's name.
+
+#### Scenario: A read with every seat under a condition is handed off
+
+- **WHEN** a read is due on an artifact, and every seat serving the role is under an open
+  stuck condition, each for a refused credential
+- **THEN** the Igor posts a handoff on the item that names each condition and its cure, and
+  the item is deferred
+- **AND** no review is requested, and the read is still due
+
+#### Scenario: A seat taken from the role during the fix round ends it with a handoff
+
+- **WHEN** the seat a fix round is running on stops serving the role before the round ends
+- **THEN** the round's edits are discarded, the Igor posts a handoff on the item that names
+  that seat, and the item is deferred
+
+#### Scenario: Once a seat is fixed, the answer to that handoff lets the read run
+
+- **WHEN** a seat serving the role is cured, a person with write access then answers the
+  handoff, which lifts the deferral, and the gate admits the read on that seat
+- **THEN** that cycle resumes the artifact for its read, as *A pull request waiting for its
+  read is resumed for the read* has it
+
+#### Scenario: An answer with no seat fixed gets the handoff again
+
+- **WHEN** a person with write access answers the handoff, and every seat serving the role is
+  still under an open stuck condition
+- **THEN** the cycle that next tries the read posts the handoff again, and the item is
+  deferred again
+
+#### Scenario: Seats that are only spent keep the wait silent
+
+- **WHEN** every seat serving the role is spent until its usage window resets, and none is
+  under an open stuck condition
+- **THEN** nothing is posted, because the reset ends the wait without a person
+
+### Requirement: An archive step that no budget reset admits is handed off too
+
+Where the gate refuses the archive step for either cause *A wait that no budget reset ends is
+handed off* gives for a read's refusal, or the seat the step is running on stops serving the
+role, the loop SHALL commit nothing from the step and SHALL request review with the change
+unarchived. The Igor SHALL post on the item the handoff that requirement describes, which
+defers the item as it does there.
+
+#### Scenario: An archive step no seat can run is handed off, and the change stays unarchived
+
+- **WHEN** phase two's read is recorded, the archive step is due, and every seat serving the
+  role is under an open stuck condition
+- **THEN** no archive is committed, and review is requested with the change still under
+  `openspec/changes/`
+- **AND** the Igor posts a handoff on the item that names each condition and its cure, and the
+  item is deferred
+
+#### Scenario: A seat taken from the role during the archive step ends it the same way
+
+- **WHEN** the seat the archive step is running on stops serving the role before the step ends
+- **THEN** nothing from the step is committed, review is requested with the change
+  unarchived, and the Igor's handoff on the item names that seat
 
 ### Requirement: The loop's own checks run nothing from the worker's tree
 

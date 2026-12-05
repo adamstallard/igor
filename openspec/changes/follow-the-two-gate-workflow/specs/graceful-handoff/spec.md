@@ -18,10 +18,11 @@ whatever *An Igor never goes silent on a claimed item* says of where a handoff g
 ### Requirement: A run that ends before its consistency read is recorded posts no handoff
 
 Where the budget gate refuses a run's consistency read or its fix round, a seat's limit cuts
-either off, or the read could not be made (`two-phase-workflow`), the Igor SHALL release its
-claim and SHALL post no handoff. This SHALL hold although *An Igor never goes silent on a claimed item*, and
-`seat-budget` for a role with no seat left, each require a handoff. A later cycle SHALL take a
-new claim and run the read, and any fix round after it, anew.
+either off, or the read could not be made, the Igor SHALL release its claim and SHALL post no
+handoff, whatever *An Igor never goes silent on a claimed item* says, and `seat-budget` where
+no seat has headroom. A later cycle SHALL claim again and run the read anew. Before releasing,
+the Igor SHALL still post the handoff that `two-phase-workflow`'s *A wait that no budget reset
+ends is handed off* requires.
 
 #### Scenario: A read refused by the budget ends the run without a handoff
 
