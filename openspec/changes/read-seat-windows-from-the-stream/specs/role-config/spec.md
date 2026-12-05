@@ -94,3 +94,24 @@ Inheritance SHALL merge each field by kind:
 - **WHEN** the org base excludes label `Human` and a role declares its own lane
 - **THEN** the effective lane still excludes `Human`
 - **AND** no role-level declaration can remove it, because lane constraints are conjoined
+
+### Requirement: Timing values are configurable with stated defaults
+
+Every interval SHALL be configurable and SHALL have a default: a **settle interval** of 10
+seconds before a claim is verified, and a **cooldown** of 1 hour before a stopped item returns to
+the pool.
+
+These defaults are starting points to tune against observation, not derived values, and SHALL be
+recorded as such rather than presented as reasoned. The seat probe's intervals in `seat-budget`
+are the exception, fixed in code.
+
+#### Scenario: Default applied when unset
+
+- **WHEN** a role does not set the settle interval
+- **THEN** the inherited or default value is used
+- **AND** the effective value is visible via `role explain`
+
+#### Scenario: The seat probe's intervals are not configuration
+
+- **WHEN** a seat declares `probe_interval_minutes: 30`
+- **THEN** configuration is refused, naming the key, as an unknown key is

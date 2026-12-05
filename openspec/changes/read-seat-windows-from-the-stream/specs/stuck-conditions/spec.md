@@ -1,12 +1,13 @@
 ## ADDED Requirements
 
-### Requirement: A seat probe counts toward its seat's credential condition, and clears it when it succeeds
+### Requirement: A seat probe counts toward its seat's credential condition, and clears it when it gets an event
 
 A seat probe refused for authentication SHALL count as one recorded occurrence of
-`seat:<id>:credential`, as a refused run does, so the condition opens only once its occurrences
-recur as *A condition that recurs stops the affected scope from taking new work* requires. A seat
-probe that gets a `rate_limit_event` SHALL clear the seat's open credential condition at once, without waiting for
-a cooldown or letting an item through to test it.
+`seat:<id>:credential`, as a refused run does, so the condition opens only at its recurrence
+threshold. A seat probe that gets a `rate_limit_event` SHALL clear the seat's open credential
+condition at once, without waiting for a cooldown or letting an item through to test it. While the
+condition is open, a report of when it will next be tested SHALL name the seat's next hourly seat
+probe.
 
 #### Scenario: A seat probe's refusal counts as a refused run
 
@@ -15,10 +16,13 @@ a cooldown or letting an item through to test it.
   condition opens once its occurrences recur as *A condition that recurs stops the affected scope
   from taking new work* requires
 
-#### Scenario: A seat probe that succeeds clears the condition
+#### Scenario: A seat probe that gets an event clears the condition
 
-- **WHEN** a seat's credential condition is open and a seat probe of it succeeds
+- **WHEN** a seat's credential condition is open and a seat probe of it gets a `rate_limit_event`
 - **THEN** the condition clears, without waiting for a cooldown or letting an item through to test
   it
-- **AND** a report of when the condition's next probe is due names the seat's next hourly seat
-  probe
+
+#### Scenario: The next probe reported is the hourly seat probe
+
+- **WHEN** a seat's credential condition is open and a report states when it will next be tested
+- **THEN** it names the seat's next hourly seat probe

@@ -373,11 +373,11 @@ allowed.
 
 ### Requirement: A seat probe checks the seat's credential too
 
-A probe answered with an authentication failure (401) SHALL be recorded as an execution-log row with
-the key `seat:<id>:credential` and a full hash of the credential, and one that succeeds as a check
-of that key finding the condition not holding; `stuck-conditions` says how each counts. A seat
-whose credential condition is open SHALL be probed hourly
-at most to check its credential, whatever its readings, unless another exclusion holds it.
+A probe answered with a 401 SHALL be recorded as an execution-log row with the key
+`seat:<id>:credential` and a full hash of the credential. While the seat's credential condition
+is open, a probe that gets a `rate_limit_event` SHALL be recorded as a check of that key finding
+the condition not holding, and the seat SHALL be probed once an hour, whether or not it has an
+unexpired reading, unless a refusal, overage or line exclusion holds it.
 
 #### Scenario: A probe the provider refuses for its credential counts toward the condition
 
@@ -386,12 +386,12 @@ at most to check its credential, whatever its readings, unless another exclusion
   counts
 - **AND** no observation is recorded
 
-#### Scenario: A probe that succeeds clears the condition
+#### Scenario: A probe that gets an event is recorded as a clearing check
 
-- **WHEN** a seat's credential condition is open and a probe of it succeeds
+- **WHEN** a seat's credential condition is open and a probe of it gets a `rate_limit_event`
 - **THEN** it is recorded as a check of `seat:<id>:credential` that found the condition not
-  holding, which `stuck-conditions` counts as clearing it
-- **AND** any reading the probe carried is recorded as usual
+  holding
+- **AND** the probe's reading is recorded as usual
 
 #### Scenario: A stopped credential is checked hourly
 
@@ -834,6 +834,19 @@ capacity, and says the record opens and shuts nothing.
 - TO: `### Requirement: A seat with no reading is drawn on only where its line is the whole window`
 
 ## MODIFIED Requirements
+
+### Requirement: Limits the provider reports but the loop does not enforce are still shown
+
+Where the provider reports a limit the loop does not act on, such as one model's weekly reading
+that is not a refusal, alongside the overall one, that figure SHALL appear in budget reporting.
+
+A fleet concentrated on one model can exhaust a limit the headline figures never show, and
+omitting it would make that failure unexplainable.
+
+#### Scenario: Per-model limit surfaced
+
+- **WHEN** the provider reports a limit scoped to one model
+- **THEN** budget reporting includes it
 
 ### Requirement: A seat shut in both windows returns on the later of the two
 

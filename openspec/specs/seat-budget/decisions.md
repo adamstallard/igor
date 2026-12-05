@@ -58,3 +58,4 @@
   the call. Igor runs as a systemd unit, and `PrivateTmp=true` does not help, because the workers
   run inside that unit and share its private `/tmp`.
   Evidence: `PrivateTmp=` gives all of a unit's processes one shared private `/tmp`, [systemd.exec](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#PrivateTmp=)
+  Evidence: the shipped unit runs Igor and its workers as one service with `PrivateTmp=true`, [deploy/igor.service](../../../deploy/igor.service)

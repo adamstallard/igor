@@ -222,7 +222,7 @@
 - [ ] 6.7 A probe answered with an authentication failure (401) appends its row to
       `executions.ndjson` (a row of its own kind, #101's task 2.3) carrying `seat:<id>:credential`
       and the credential's full hash, which counts as one occurrence of the seat's credential
-      condition, opening it at #101's recurrence threshold. A probe that succeeds appends a check row of `seat:<id>:credential` that found the
+      condition, opening it at #101's recurrence threshold. While the condition is open, a probe that gets a `rate_limit_event` appends a check row of `seat:<id>:credential` that found the
       condition not holding (`met: false`), which clears it. A 401 is not "no
       event": the five-hour back-off does not follow it. A seat whose credential condition is open is selected by
       6.1 as a clearing check whatever its readings, still under the hourly limit and the refusal,
@@ -233,9 +233,10 @@
       reading, and that reading was at or past the line when taken, it starts no work on the seat
       and selects it for a probe (6.1); the next gate call decides on the probe's reading. A probe
       that records nothing leaves the gate deciding on the old reading. The hourly limit (6.6)
-      holds a seat probed within the hour. Tests: the three crossing scenarios in *A seat nothing
-      has read is probed on the Igor server with its own token*, and a seat probed within the hour
-      before its crossing staying held until the hour has passed
+      holds a seat probed within the hour. Tests: the four scenarios of *A seat is probed at its
+      crossing before it is drawn on again*, and *A refused crossing probe does not shut the seat
+      out*, where 6.9's directory check refuses the probe, in *Every directory above a seat probe
+      is checked before it is spawned*
 - [ ] 6.9 **The probe's directories** (*A seat probe runs where only the Igor can write*). For
       each probe, make two new directories of mode `0700` with `mkdtemp`, each name prefixed with
       the process's id and start time, in `<state dir>/probes/<role>`. The start time lets a
@@ -553,3 +554,12 @@ PR #101 (`condition-backoff`) is merged, and its requirements are in force as th
 - [ ] 16.4 Before archiving, check that #175's task 1.10, which removes the live `/usage` read,
       also removes task 6.1's skip of a seat with no token; where it does not, file
       that as an issue, and tick this task with a pointer to it
+- [ ] 16.5 Before archiving, check that #242's copy of `role-config`'s *Timing values are
+      configurable with stated defaults*, which archives after this change and replaces it, keeps
+      the seat probe's intervals as the exception fixed in code
+- [ ] 16.6 Until #171 archives, `stuck-conditions`' *A condition clears by not recurring, and a
+      probe is what observes that* names no seat-probe route for clearing a credential
+      condition, though this change adds one. #171's block on *A seat's refused credential is a
+      condition on that seat* names that route. Before this change archives, check that #171's
+      block still names it; where it does not, file that as an issue, and tick this task with a
+      pointer to it
