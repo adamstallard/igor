@@ -29,8 +29,8 @@ files them as an issue.
   deciding. That Igor voids the row, and a void ends the row it names once both have landed.
   Two paths remain open. In the first, another Igor's deciding read falls between the late row
   landing and its void. In the second, the void's append fails, and no rule in force retries it.
-  If neither path can happen, no second probe follows, and the scenario *The midnight gap*
-  promises less than the code gives.
+  If neither path can happen, no second probe follows, and *Exactly one Igor takes a due probe,
+  decided by the log after it writes* could promise exactly one taker at midnight too.
 - **Whether bidding for several keys in one order always lets some Igor win every key it bids
   for.** Igors bidding in one key order should behave as processes taking locks in one fixed
   order do, so that some Igor wins every key it bids for. The model has one condition, so a

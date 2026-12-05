@@ -15,8 +15,8 @@
       whether it is its own
 - [ ] 1.5 Make `readLog` cache only partitions older than the reader's yesterday, so every read
       of the log shows a void or run row accepted late into yesterday's partition, and correct
-      `docs/architecture.md`, which says a past day's partition never changes. Task 2.3 still
-      bypasses the cache for the deciding read, so that its every partition is read fresh
+      the comment on `readLog` in `src/state.ts`, which says a past day's partition never
+      changes, and `docs/architecture.md`, which says a past day is read once per process
 
 ## 2. Taking the probe
 
@@ -76,6 +76,9 @@
       - #217 (`redact-state-branch`): an Igor matches its own probe row, and a void row to the
         probe row it names, by the identifier and item as the log holds them after redaction,
         the same way it looks up deferrals and watermarks by their redacted ids
+      - #150 (`follow-the-two-gate-workflow`): its probe is a consistency read, not an item, so
+        no run row for an item ends its probe row. #150's issue body must say how that probe's
+        row ends, or that the read appends no probe row
       - #242: its retry of every state write the branch refused leaves out a probe row's append,
         which stops at its deadline; its copy of *Timing values are configurable with stated
         defaults* keeps this change's exception for the probe's append deadline and settle

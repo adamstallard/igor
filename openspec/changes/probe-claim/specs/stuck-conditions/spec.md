@@ -25,8 +25,7 @@ on and any later one another host wrote, and SHALL fail as a whole if any cannot
 
 - **WHEN** one of the partitions from yesterday on, or the list of partitions, cannot be read
   during the read that decides
-- **THEN** the read fails as a whole, and the Igor takes no item and appends a void row naming
-  its row
+- **THEN** the read fails as a whole
 
 #### Scenario: A row landed in today's partition is read
 
@@ -81,10 +80,10 @@ midnight.
 ### Requirement: A probe's append deadline and settle interval are fixed in code
 
 The append deadline is how long an Igor waits for a probe row's append, retries included,
-before treating it as failed; other appends get none here. The probe settle interval, apart from
-`work-claiming`'s, is the longer of twice the deadline, a margin for error in measuring it, and
-the deadline plus the 5 minutes of clock skew assumed between hosts. Both SHALL be fixed in
-code, not configured; `role-config` makes them its exception.
+before treating it as failed; other appends get none here. The probe settle interval, distinct
+from `work-claiming`'s, is the longer of twice the deadline and the deadline plus the 5 minutes of
+clock skew assumed between hosts. Both SHALL be fixed in code, not configured, because every
+Igor's settle interval must outlast every other Igor's deadline.
 
 #### Scenario: An append past its deadline counts as failed
 
@@ -203,16 +202,16 @@ counts from, such as its append or a later row that renews it, by at least 5 min
 
 ### Requirement: A due probe is eventually taken
 
-Once a condition's cooldown has passed, while any Igor in the scope keeps running and the scope
-has an item some Igor in it would take, one Igor SHALL eventually take a probe item, unless a run already
-under way meets or closes the condition. This holds once appends no longer fail, pass their
+Once the cooldown of a condition that clears by a probe item has passed, while some Igor in the
+scope keeps running and has an item it would take, one Igor SHALL eventually take a probe item,
+unless a run already under way meets the condition again or clears it. This holds once appends no longer fail, pass their
 deadline or land ahead at midnight, claims are no longer lost to somebody else, and reads no
 longer miss rows that had landed.
 
 #### Scenario: A due probe is taken
 
-- **WHEN** a condition's cooldown has passed, an Igor in the scope keeps running and the scope has
-  an item some Igor in it would take
+- **WHEN** the cooldown of a condition that clears by a probe item has passed, and some Igor in the
+  scope keeps running and has an item it would take
 - **THEN** one Igor takes a probe item, once appends no longer fail, pass their deadline or land
   ahead at midnight, claims are no longer lost, and reads no longer miss rows that had landed
 
