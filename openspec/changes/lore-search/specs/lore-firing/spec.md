@@ -357,8 +357,8 @@ output.
 
 The Igor SHALL run `miss-check` only when the reply's `Re: ` line links one of its own handbacks on
 the item, the reply's prefix is followed by `question <n>: `, and the Igor's record of that handback holds question number `<n>`. It SHALL run it on the
-repository the record holds for that question: its concerns line's, the lore repository for
-`Concerns: lore `, or, with no concerns line, the repository whose questions branch the question's file went to. Otherwise the reply
+repository the record holds for that question: its concerns line's, or the lore repository for a
+`Concerns: lore ` line (*Each handoff question names what it concerns*). Otherwise the reply
 SHALL stay input.
 
 #### Scenario: A miss check on a repository the question never concerned is not run
@@ -752,10 +752,11 @@ reply can address it, since an answer given on the handback's more visible threa
 ### Requirement: The Igor records each handback's questions without their text
 
 When it posts a handback, the Igor SHALL record on the state branch, under the item, the comment's
-id and time and, per question, its number where it has one (*A handback question's number is its place in the
-list*), hash, concerns line or that it had none, the repository whose questions branch its file
-went to, and that file's date and suffix, but no question text. The repository, concerns line and
-hash move to the host as *A more private question's repository stays on the host* sets.
+id and time and, per question, its number if any (*A handback question's number is its place in
+the list*), hash, posted concerns line, the repository whose questions branch its file went to,
+and that file's date and suffix, but no text. For a more private question, *A more private
+question's repository stays on the host* keeps the repository, concerns line and hash off the
+state branch.
 
 #### Scenario: The Igor's handback record holds no question text
 
@@ -839,6 +840,14 @@ Where no file is written, the run's ledger row SHALL say no process can check th
 - **THEN** the state branch's handback record holds the question's number, and neither its hash,
   `o/secret` nor its concerns line
 - **AND** the Igor's state directory holds all three under `handbacks/`
+
+#### Scenario: Under igor run a more private question's details are kept nowhere
+
+- **WHEN** under `igor run` a handback's question concerns the private `o/secret`, and the lore
+  repository is public
+- **THEN** neither the state branch nor any file under `handbacks/` holds `o/secret`, its concerns
+  line or its hash
+- **AND** the run's ledger row says no process can check that question
 
 #### Scenario: A handbacks file that cannot be written is recorded
 

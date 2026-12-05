@@ -54,13 +54,11 @@ transcript is the one exception (*A flagged run writes no transcript*).
 
 ### Requirement: The worker is given an explicit environment holding no credential but its seat's
 
-Execution SHALL construct the worker's environment rather than inheriting the Igor's. It SHALL
-carry no credential but the token of the seat the work is charged to: the tokens of other seats,
-and the credential the Igor acts on its surfaces with, MUST NOT be present. If a token source
-the chosen seat names yields no token, execution SHALL fail naming it and spawn no worker.
-Besides that token, only these are passed: the search path; the run's own home directory, from
-`pinned-skills` (#174), so no run reads another's Claude state; the host's network settings; and
-`IGOR_RUN`.
+Execution SHALL build the worker's environment, not inherit the Igor's, with no credential but the
+token of the seat the work is charged to: never another seat's token or the credential the Igor
+acts on its surfaces with. Where the seat's token source yields none, execution SHALL fail naming
+it and spawn no worker. Besides that token it SHALL pass only the search path, the run's own home
+directory from `pinned-skills` (#174), the host's network settings and `IGOR_RUN`.
 
 #### Scenario: The surface credential is absent
 
@@ -207,7 +205,7 @@ included.
 
 ### Requirement: A flagged run writes no transcript
 
-A flagged run SHALL write no transcript to the state branch. Its transcript path SHALL hold only
+A flagged run SHALL write no transcript to the state branch. Its transcript path, `transcripts/<tracker>/<repo>/<item>.md` on the state branch, SHALL hold only
 the line "Transcript withheld: this run met, or may have met, a sensitive question. See the action
 log." Its outcome, its cost and its ledger row SHALL still be written.
 

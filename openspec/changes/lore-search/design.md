@@ -1,5 +1,17 @@
 ## Open Questions
 
+### For the owner
+
+- **Which repository states the rules for how an Igor runs the inquisitor skill's scripts?** Both
+  this change (`lore-firing`, `graceful-handoff`) and shared-skills #128's inquisitor delta state
+  them: how the Igor runs `branch-search`, `miss-check` and `file-answer`, the miss check's scope,
+  later runs' answers, answer pushes and the concerns line. They have begun to differ: for a
+  reply naming another repository, this change runs the miss check on the question's repository
+  and #128 runs none; this change refuses to run a script whose files the worker's user can write, and #128 runs the
+scripts only under `igor serve`. The alternatives: igor states them and #128 cites igor; or #128 states them
+  and this change cites #128. Until the owner decides, both stand and #128 is asked to match
+  this change where they differ.
+
 ### Facts a task measures
 
 Each entry's task measures the fact before anything resting on it is built.

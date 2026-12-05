@@ -30,6 +30,6 @@
 - **Rationale: An Igor runs its worker's lore searches.**
   The Igor runs each search because the alternative was for skills to declare their scripts safe
   for a worker and for the worker to get a read-only lore snapshot to search, and that snapshot
-  would hold entries outside its role's scope that the Igor's own search keeps from it. Today a
-  worker's Bash runs only its role's `commands`, so nothing but the Igor runs those scripts.
+  would hold entries outside its role's scope that the Igor's own search keeps from it. A worker's Bash runs only its role's `commands` and `igor lore-search`, so nothing but the Igor runs the
+  skill's scripts.
   Evidence: [`allowedTools` built from `role.commands` in `src/execute.ts`](../../../src/execute.ts)

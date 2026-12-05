@@ -193,9 +193,17 @@ AddEntry(p) ==
     /\ UNCHANGED <<notice, present, lost, needs, released, requested, mayClear, pending,
                    up, gone, delBy, clearedBy, opMay, crashes, losses, retires, copies>>
 
+\* An `igor run` keeps nothing on the host (*Under igor run a flagged run keeps
+\* nothing on the host*, graceful-handoff): its MoveLog and WriteQ write no
+\* file, its entry names a file never written, the mismatch notice ignores
+\* that absent file (*Any mismatch between the record and the files opens a
+\* notice*: "unless its question was not kept"), and a process acting for it
+\* clears its entry without deleting a named file, since there is none: the
+\* spec's rule for a hold whose question was not kept, which in this model
+\* only an `igor run`'s hold is.
 MoveLog(p) ==
     /\ up[p] /\ IF EntryFirst THEN keep[p] = 1 ELSE keep[p] \in {0, 1}
-    /\ present' = present \cup {<<p, "log", Home(p)>>}
+    /\ present' = IF p \in Runs THEN present ELSE present \cup {<<p, "log", Home(p)>>}
     /\ keep' = [keep EXCEPT ![p] = 2]
     /\ worked' = IF keep[p] = 0 THEN FALSE ELSE worked
     /\ UNCHANGED <<notice, lost, entry, needs, released, requested, mayClear, pending, up,
@@ -211,7 +219,7 @@ LateEntry(p) ==
 
 WriteQ(p) ==
     /\ up[p] /\ keep[p] = 2
-    /\ present' = present \cup {<<p, "q", Home(p)>>}
+    /\ present' = IF p \in Runs THEN present ELSE present \cup {<<p, "q", Home(p)>>}
     /\ keep' = [keep EXCEPT ![p] = 3]
     /\ UNCHANGED <<notice, lost, entry, needs, released, requested, mayClear, pending, up,
                    gone, worked, delBy, clearedBy, opMay, crashes, losses, retires, copies>>
@@ -296,7 +304,8 @@ Deleted(x) ==
 Clear(x, h) ==
     LET d == Where(x, h) IN
     /\ ActsFor(x, h) /\ <<h, "log", d>> \notin present
-    /\ IF ClearByDeleting /\ needs[h] THEN h \in Deleted(x) ELSE <<h, "q", d>> \notin present
+    /\ IF ClearByDeleting /\ needs[h] /\ h \notin Runs THEN h \in Deleted(x)
+                                                    ELSE <<h, "q", d>> \notin present
     /\ entry' = [entry EXCEPT ![h] = "cleared"]
     /\ mayClear' = [y \in Procs |-> mayClear[y] \ {h}]
     /\ pending' = [pending EXCEPT ![x] = @ \cup {h}]
@@ -419,7 +428,7 @@ Work(p) ==
 Mismatch(d) ==
     /\ ~lost
     /\ \E h \in Holds :
-        \/ /\ entry[h] = "open" /\ needs[h] /\ IdOf(Home(h)) = IdOf(d)
+        \/ /\ entry[h] = "open" /\ needs[h] /\ IdOf(Home(h)) = IdOf(d) /\ h \notin Runs
            /\ <<h, "q", d>> \notin present
         \/ /\ entry[h] # "open"
            /\ \E k \in Kinds : <<h, k, d>> \in present

@@ -416,8 +416,9 @@ not writable by the service user, or its id file is missing, unreadable or a lin
 first. Any session-log copies the run did move are in the item's directory.
 
 Then release the item with `igor release <tracker>/<repo>/<item>`. If the log says the run had
-no state-directory id, its hold has no entry and nothing on disk to delete, and a hold mismatch
-opens for it as well; release it with `igor release <tracker>/<repo>/<item> --files-gone`.
+no state-directory id, its hold has no entry and nothing on disk to delete, and a hold mismatch opens for it as well; release it with `igor release <tracker>/<repo>/<item>`,
+with no flag, on any host, since no state directory holds anything of it; an edit by someone with
+write access also releases it.
 
 ### Notice: release stuck
 
@@ -455,8 +456,7 @@ The Igor's log says which of three things it found:
   and was rebuilt from the ledger before that run had written its row. Read any question file
   among them, then run `igor release <tracker>/<repo>/<item> --delete-unnamed` on that host.
 - **A hold has no entry at all.** The ledger has its `needs a person` row, but the record has
-  no entry for it, because its run had no state-directory id. There is nothing on disk
-  to delete; run `igor release <tracker>/<repo>/<item> --files-gone`.
+  no entry for it, because its run had no state-directory id. There is nothing on disk to delete; run `igor release <tracker>/<repo>/<item>` on any host.
 
 A batch release never touches a hold whose question file still exists: those are released one
 item at a time, after you have read the file.

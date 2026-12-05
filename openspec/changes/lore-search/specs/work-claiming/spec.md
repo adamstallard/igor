@@ -3,12 +3,11 @@
 ### Requirement: A person can direct an Igor through the holder field
 
 Where a person sets the holder field, Linear's delegate or GitHub's `igor:<role>` label, to name
-an Igor, the Igor SHALL treat the item as directed
-to it, unless the item is flagged-held (`work-triage`'s *A flagged-held item is not directed
-through its holder field*). On the next cycle that finds the item, it SHALL post the claim
-message, naming itself and carrying the stop instruction, and SHALL begin work without waiting
-the settle interval. A stop, or a person removing the Igor from the holder field, SHALL halt it at
-any time, as for any claim.
+an Igor, the Igor SHALL treat the item as directed to it; on a flagged-held item it is directed
+only once the release a writer's label requests completes (`work-triage`). On the next cycle that
+finds it, the Igor SHALL post the claim message, naming itself with the stop instruction, and
+begin work without the settle interval. A stop, or removal from the holder field, SHALL halt it at
+any time.
 
 #### Scenario: Delegated by a person
 

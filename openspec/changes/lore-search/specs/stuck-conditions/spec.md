@@ -33,14 +33,14 @@ open while any item it was opened for is still affected, clearing only when none
 ### Requirement: There are three notices
 
 The notices SHALL be `question not kept` (`graceful-handoff`), whose item is affected while it is
-flagged-held; `release stuck` (`work-triage`), whose item is affected while its requested release
+flagged-held by a hold that no `igor run` kept, a hold with no state-directory id included; `release stuck` (`work-triage`), whose item is affected while its requested release
 is stuck; and `hold mismatch` (`work-triage`), whose item is affected while its flagged-hold
 record, the ledger and a state directory's files disagree.
 
-#### Scenario: Repeated questions not kept do not stop the role
+#### Scenario: An igor run's hold opens no question-not-kept notice
 
-- **WHEN** the Igor cannot write the question file for several flagged runs in a row
-- **THEN** the `question not kept` notice stays open, and the role goes on taking new items
+- **WHEN** a flagged run under `igor run` stops on a question
+- **THEN** its item is flagged-held, and the `question not kept` notice does not count it
 
 ### Requirement: A notice is rebuilt each cycle and kept nowhere
 

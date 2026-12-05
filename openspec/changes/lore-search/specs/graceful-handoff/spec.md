@@ -102,8 +102,9 @@ untagged handoff question to the assignee of its issue or pull request.
 
 A worker's report, and the handoff built from it, SHALL state a question only when everyone who
 can read the item can see its context, and never one about a person's way of working; otherwise it
-SHALL say only that a question waits for an answer or stops the work. The Igor SHALL push no questions-branch file for a question held back, unless it concerns a more private repository (`lore-firing`'s *A question about a more private
-repository is asked on its own questions branch*).
+SHALL say only that a question waits for an answer or stops the work. The Igor SHALL push no
+questions-branch file for a held-back question, except where its only hidden context is a more
+private repository it concerns (`lore-firing`) and it is not about a way of working.
 
 #### Scenario: A held-back question is not asked
 
@@ -113,7 +114,7 @@ repository is asked on its own questions branch*).
 
 #### Scenario: A question about a person's way of working is not asked
 
-- **WHEN** a worker's question asks whether a reviewer is too slow to approve pull requests
+- **WHEN** a worker's question asks whether `alice` prefers to review small pull requests
 - **THEN** the handoff says only that a question waits for an answer, and no file is pushed for it
 
 ### Requirement: A question's text holds no mention or line igor gives meaning to
@@ -214,6 +215,13 @@ without the value.
 - **WHEN** a flagged run stops on two questions, one with the category `secret` and one with none
 - **THEN** the file lists `secret`, marked, and the second question's text
 
+#### Scenario: An unreadable category is named as unreadable
+
+- **WHEN** a flagged run stops on a question, and the flag marks it `secrets`, which is none of the
+  three category words
+- **THEN** the question file says that a stopped question's category could not be read, and does
+  not hold `secrets`
+
 #### Scenario: A category met but not stopped on is recorded unmarked
 
 - **WHEN** a flagged run meets a `secret` question it decides, then stops on a `personal` one
@@ -308,11 +316,11 @@ counts as no id, and `work-triage`'s
 
 ### Requirement: Under igor run a flagged run keeps nothing on the host
 
-Under `igor run`, where every worker runs as the Igor's own user and could read a kept file, a
-flagged run that stops on a question SHALL write no question file, delete every session-log copy
-`pinned-skills` (#174) made of its execution, add its hold's entry as under `igor serve`, naming a
-file name never written, and give its ledger row the `reason` `needs a person, question not kept`.
-It SHALL open no `question not kept` notice: nothing failed for an operator to fix.
+Under `igor run`, where every worker runs as the Igor's own user and could read a kept file, every
+flagged run SHALL delete each session-log copy `pinned-skills` (#174) made of its execution, and
+one that stops on a question SHALL write no question file, add its hold's entry as under `igor
+serve`, naming a file name never written, and give its ledger row the `reason` `needs a person,
+question not kept`. Such a hold opens no `question not kept` notice: nothing failed.
 
 #### Scenario: A flagged run under igor run keeps no question
 
@@ -321,6 +329,11 @@ It SHALL open no `question not kept` notice: nothing failed for an operator to f
   is left on the host
 - **AND** its handoff gives the reason `needs a person`, its ledger row gives `needs a person,
   question not kept`, and no `question not kept` notice opens
+
+#### Scenario: A flagged run under igor run that did not stop leaves no log copy
+
+- **WHEN** a flagged run under `igor run` met a `secret` question it decided, and finished
+- **THEN** no copy of its execution's session logs is left on the host
 
 #### Scenario: A hold under igor run is held and released like any other
 

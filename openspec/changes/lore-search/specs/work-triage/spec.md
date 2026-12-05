@@ -2,13 +2,12 @@
 
 ### Requirement: An item handed back is not re-worked until something answers
 
-Where an Igor has handed an item back rather than producing something, that outcome SHALL be
-recorded, and the item SHALL NOT be worked again while nothing has answered it. An answer is a
-reply from anyone other than the Igor, or an edit to the item itself. The item SHALL NOT be
-suppressed where the cause was a fact about the Igor rather than the item, such as a seat whose
-token is unset, a command its allowlist refuses, a capacity never observed, or an exhausted budget.
-A flagged-held item is the exception: only *A flagged hold is released only by the operator or a
-writer's edit* releases it.
+Where an Igor has handed an item back rather than producing something, that outcome SHALL be recorded and the item
+not worked again until something answers it: a reply from anyone
+but the Igor, or an edit to the item. It SHALL NOT be suppressed where the cause was a fact about
+the Igor, such as an unset seat token, a refused
+command, an unobserved capacity or an exhausted budget. A flagged-held item is released only as *A flagged hold is released only
+by the operator or a writer's edit* sets.
 
 #### Scenario: A handed-back item does not return unanswered
 
@@ -229,10 +228,11 @@ it, and `igor release` SHALL append it when it names the item, since no delete i
 
 ### Requirement: A flagged hold is released only by the operator or a writer's edit
 
-A flagged-held item's release SHALL start only from `igor release` on the host, naming the item, or from `igor release --batch`, or from an attributable edit to the item, a
-relabel or a change of assignee or claim holder included, by someone with write access to its repository. Write access is read as `lore-firing` reads it,
-under which a bot, the Igor's own included, has none. A reply, a review, an actionable review that #150 counts as answering a handoff, or any other edit
-SHALL start none.
+A flagged-held item's release SHALL start only from `igor release` on the host, naming the item,
+`igor release --batch`, or an attributable edit to the item, a relabel or a change of assignee or
+claim holder included, by someone with write access to its repository, read as `lore-firing` reads
+it, so a bot, the Igor's own included, counts as no writer. A reply, a review, an actionable review
+that #150 counts as answering a handoff, or any other edit SHALL start none.
 
 #### Scenario: The operator releases a flagged-held item on the host
 
@@ -412,8 +412,7 @@ the state directories whose entries remain.
 ### Requirement: igor release's flags clear what no file holds
 
 With `--files-gone`, which the operator passes after checking that no state directory with the id
-still holds the hold's files, `igor release` SHALL do two things, deleting nothing: clear an entry
-whose named file is absent, and append the `released` row of a hold that has no entry. With
+still holds the hold's files, `igor release` SHALL clear an entry whose named file is absent, deleting nothing. With
 `--delete-unnamed` it SHALL delete the item's files in its own directory that no open entry names.
 
 #### Scenario: igor release drops an entry whose named file is gone

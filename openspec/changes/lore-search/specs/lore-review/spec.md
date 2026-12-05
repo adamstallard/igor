@@ -2,13 +2,11 @@
 
 ### Requirement: Candidates are proposed as pull requests, one per dominant author
 
-Proposing SHALL group candidates by their **dominant author** — the author contributing the
-most provenance items — and open exactly one pull request per dominant author containing that
-author's candidates, on a branch carrying a recognizable prefix. The prefix is a convention for
-people reading a branch list; recognizing a pull request as a proposal MUST NOT depend on it, since anyone can name a branch
-with that prefix.
-Proposing SHALL work on any directory of candidate entries, whether mined or hand-authored. An entry a run proposes is the exception to this grouping and assignment, proposed and assigned as *The Igor proposes a run's lore
-entries as provisional* and *A run entry goes to whoever gave the answer it records* say.
+Proposing SHALL group candidates by their **dominant author**, the author with the most provenance
+items, and open one pull request per dominant author holding that author's candidates, on a branch with a recognizable
+prefix, which nothing relies on, since anyone can use it. Proposing SHALL work on any directory of candidates, mined or hand-authored. An entry a run
+proposes is the exception, proposed and assigned as *The Igor proposes a run's lore entries as
+provisional* says.
 
 #### Scenario: Batch split by dominant author
 
@@ -29,12 +27,12 @@ entries as provisional* and *A run entry goes to whoever gave the answer it reco
 
 ### Requirement: Minting an id checks the default branch and says when the id moved
 
-Minting an id SHALL gate against the checkout and against the default branch's store, read when the
-id is made. Where that branch cannot be read, minting SHALL report that and gate against the
-checkout alone. Where minting hands out another id because the branch holds the name derived from
-the entry's claim, it SHALL say so and whether an entry or a rejection holds the name. It SHALL stay silent where the checkout holds that name in the same kind, entry or rejection, as
-the default branch, and speak where the kinds differ. During an Igor's run, *During a run, an id held out of scope is reported only as taken*
-sets what it says instead.
+Minting an id SHALL gate against the checkout and the default branch's store as read then, or,
+where that branch cannot be read, say so and gate against the checkout alone. Where it hands out
+another id because the branch holds the name derived from the claim, it SHALL say so and whether
+an entry or a rejection holds it, unless the checkout holds the name as the same kind. During a
+run its whole report is instead what *During a run, an id held out of scope is reported only as
+taken* sets.
 
 #### Scenario: An id minted on a behind checkout
 

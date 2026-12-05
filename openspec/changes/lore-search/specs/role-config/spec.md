@@ -3,14 +3,12 @@
 ### Requirement: A role declares its sources, lane, behaviour, permissions, and reviewers
 
 A role file SHALL support: `extends`, `seat`, `sources`, `lane`, `instructions`, `allow`,
-`commands`, `budget_share`, and `reviewers`. Each `sources` entry MUST name a
-`tracker` and carry that tracker's own query verbatim. Entries failing validation SHALL be
-rejected rather than loaded.
+`commands`, `budget_share`, `conversation_share`, `reviewers` and `workflow`. Each `sources`
+entry MUST name a `tracker` and carry that tracker's query unchanged. A role whose `sources` entry
+fails validation SHALL NOT load.
 
-`commands` names the shell commands a worker may run, and is the only thing that lets one
-run anything at all. The one exception is `igor lore-search`, which every worker may run
-(`lore-firing`'s *An Igor runs its worker's lore searches*). `commands` is declared only in role
-files and their bases, never in the repository the worker is working.
+Only `commands`, declared in a role file or a base and never in the repository worked on, lets a
+worker run a shell command, besides `igor lore-search` (`lore-firing`).
 
 #### Scenario: Well-formed role accepted
 
@@ -28,6 +26,16 @@ files and their bases, never in the repository the worker is working.
 - **WHEN** a `sources` entry omits `tracker`
 - **THEN** validation fails, because a query cannot be dispatched without knowing who executes it
 
+#### Scenario: A role may declare a conversation share
+
+- **WHEN** a role declares `conversation_share: 0.2` and inherits none
+- **THEN** the role loads, with that share
+
+#### Scenario: A role declaring its workflow loads
+
+- **WHEN** a role declares `workflow: two-phase`
+- **THEN** validation passes and the role loads
+
 #### Scenario: The search command needs no role listing
 
 - **WHEN** a role's `commands` do not list `igor lore-search`
@@ -35,20 +43,25 @@ files and their bases, never in the repository the worker is working.
 
 ### Requirement: Merge semantics differ by field kind
 
-Inheritance SHALL apply three merge semantics, selected per field:
+Inheritance SHALL merge fields three ways, by kind:
 
-- **Monotonic** for permission-shaped fields (`allow`, `commands`, `budget_share`,
-  repositories and surfaces in reach): a role MAY restrict what it inherits and MUST NOT
-  widen it. `igor lore-search` is outside this rule: a role listing it does not widen its
-  `commands`, and no role can restrict it away.
-- **Override** for settings (`seat`, poll interval, settle interval, cooldown): the most specific
-  level wins.
-- **Append** for `instructions` and `lane`: levels accumulate, with lane constraints conjoined.
+- **Monotonic** for permissions (`allow`, `commands`, `budget_share`, `conversation_share`,
+  and the repositories and surfaces reached): a role MAY narrow, never widen, what it inherits,
+  but `igor lore-search` is always allowed.
+- **Override** for settings (`seat`, `workflow`, the poll, settle and cooldown intervals): the
+  nearest level setting one wins.
+- **Append** for `instructions` and `lane`: levels accumulate, lane constraints conjoined.
 
 #### Scenario: Role narrows a permission
 
 - **WHEN** the org base allows `[draft-pr, comment]` and a role allows `[comment]`
 - **THEN** the role's effective allow list is `[comment]`
+
+#### Scenario: Opening an issue is granted like any action
+
+- **WHEN** the org base's `allow` is `[comment, issue]` and a role's is `[comment]`
+- **THEN** the role may not open an issue; `issue` is granted as `draft-pr` is: a role
+  that lists its own `allow` holds an action only by listing it
 
 #### Scenario: Role attempting to widen a permission is rejected
 
@@ -87,3 +100,8 @@ Inheritance SHALL apply three merge semantics, selected per field:
 - **WHEN** the org base excludes label `Human` and a role declares its own lane
 - **THEN** the effective lane still excludes `Human`
 - **AND** no role-level declaration can remove it, because lane constraints are conjoined
+
+#### Scenario: A conversation share cannot exceed what is inherited
+
+- **WHEN** the org base sets `conversation_share: 0.1` and a role sets `conversation_share: 0.3`
+- **THEN** validation fails, as for any widened permission

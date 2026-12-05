@@ -85,8 +85,7 @@
       the Igor from the comment* to *The Igor names an answered file only from its record*
 - [ ] 3.9 A run's lore entries: proposed as `provisional` where the role allows `propose-lore`,
       checked for visibility and for an id an out-of-scope entry already holds, assigned and
-      authored as *A run entry goes to whoever gave the answer it records* and *A lesson from
-      misses names the Igor as its provenance author* say. Tests for each scenario of the
+      authored as *A run entry goes to whoever gave the answer it records* and *A run entry that records no person's answer names the Igor as its provenance author* say. Tests for each scenario of the
       `lore-review` requirements this change adds. No role can list `propose-lore` until
       `lore-from-corrections` adds it to the vocabulary, so until then the tests run against a
       role fixture that lists it
@@ -245,8 +244,9 @@
         that requirement, modify #171's requirement instead.
       - *Transcripts and outcomes are captured to the state branch*: #220's withheld transcript.
 
-      Then cite #140's write-access read in *The Igor sets an answer's authority from its author's
-      access*, and #220's reading of a repository's visibility in place of this change's own, and
+      Then cite #140's write-access read in *The Igor sets an answer's authority from its author's access*
+      and in `work-triage`'s *A flagged hold is released only by the operator or a writer's edit*, and cite #220's reading of a repository's visibility wherever this change reads one, in place of
+      its own, and
       run #204's archive check with this change at its place in #204's archive order
 - [ ] 8.2 Point `.github/workflows/tla-lore-search.yml`'s paths and working directory, and
       `docs/architecture.md` §3.4.2's path to the model, at the model's archived place, so TLC
