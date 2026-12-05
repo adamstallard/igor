@@ -38,9 +38,6 @@
       here to restart its work, or close this issue to drop it.
       ```
 
-      On a Linear item, the last sentence reads "Any workspace member except guests and apps can
-      reply here to restart its work, or close this issue to drop it."
-
 - [ ] 2.2 Read the deferral from the item's own comments, not from `deferred.json`: the item is
       deferred while the Igor's question naming that pull request has no answer after it, and
       the question is posted only where no such question exists. A pruned or lost record then
@@ -75,13 +72,11 @@
       [igor-throwaway-tests#29](https://github.com/adamstallard/igor-throwaway-tests/issues/29)).
       A null editor or actor is an edit no record attributes. An `UnlabeledEvent` removing the
       Igor's own label is a stop (`work-claiming`), which answers nothing
-- [ ] 3.3 On Linear, report the author of a reply or edit as having write access where that
-      user's `guest` and `app` fields are both false, and attribute an edit by the `actor` of the
-      issue's history entry. A failed read of the user, or one that returns no user, is no write
-      access. No Linear adapter exists on `main`, so neither this task nor test 5.8 can be built
-      yet; the change that adds a Linear adapter builds both
-- [ ] 3.4 Apply 3.1 to 3.3 to the handed-back deferrals `src/deferred.ts` keeps, as well as to a
-      close
+- [ ] 3.3 Apply 3.1 and 3.2 to every deferral: the item's deferral after a close (section 2),
+      and a deferral after a handoff, which `src/deferred.ts` records in `deferred.json`
+
+This change builds nothing for Linear items. Who answers a deferral on one, and the question's
+wording there, are recorded in #251 for the change that adds a Linear adapter.
 
 ## 4. Before building
 
@@ -114,9 +109,6 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
 - [ ] 5.7 A label added while the Igor's pull request was open does not restart the item once that
       pull request closes unmerged; the label removed and added again by a writer after the
       question does
-- [ ] 5.8 On Linear, a reply or attributed edit from a workspace member who is neither a guest nor
-      an app user answers a deferral, and one from a guest, an app user or a user the adapter
-      cannot read does not
 
 ## 6. Docs
 
