@@ -367,6 +367,35 @@ again, and release the claim.
 - **THEN** the change request it answered is no longer current
 - **AND** nothing further happens until another decisive review is submitted
 
+### Requirement: A phase-one revision rewrites the artifact's body
+
+Where a revision of an artifact at phase one commits, the Igor SHALL replace the artifact's body
+with one describing the specification as revised, unless the run lost its claim: *A resumed run
+commits onto the artifact's head* then leaves the body alone. The new body SHALL meet what *A
+phase-one artifact says it is a specification and closes nothing* requires of a body, and SHALL
+name each path that phase one or any revision of the artifact dropped. The title SHALL stay as
+it is.
+
+#### Scenario: A revision's body names every run's dropped paths
+
+- **WHEN** phase one dropped `src/a.ts`, and a revision of the same artifact then commits and
+  drops `src/b.ts`
+- **THEN** the Igor replaces the artifact's body with one that opens by saying it is
+  specification only, and that names both `src/a.ts` and `src/b.ts` as dropped
+- **AND** the revision's reply on the artifact names `src/b.ts`, as `task-execution` requires,
+  and the title is unchanged
+
+#### Scenario: A revision that commits nothing leaves the body unchanged
+
+- **WHEN** a phase-one revision leaves nothing to publish
+- **THEN** the artifact's body is unchanged
+
+#### Scenario: A revision that lost its claim leaves the body unchanged
+
+- **WHEN** a phase-one revision loses its claim before publishing, and what exists is committed
+  onto the branch
+- **THEN** the artifact's body is unchanged
+
 ### Requirement: A revision that changes nothing is answered and handed off
 
 Where a revision made under *A change request is answered on the same branch* leaves nothing to

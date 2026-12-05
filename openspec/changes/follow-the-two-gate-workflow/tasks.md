@@ -162,6 +162,13 @@ Code is cited by file and name; line numbers drift.
       and at both of `run`'s call sites in `src/cli.ts`
 - [ ] 8.6 Tests, including that a revision which changes nothing is not retried on the next
       cycle
+- [ ] 8.7 *A phase-one revision rewrites the artifact's body*: in 8.3, between the commit and
+      the reply, and before the release, build a new body with `prBody` as 6.5 does and replace
+      the pull request's body through the operation of 7.2. The excerpt is from the revising
+      run's transcript. The dropped paths are those in the old body's list, parsed from its
+      code spans, followed by those the revising run dropped, each path once. Leave the title
+      alone. Skip all of this where the claim was lost before publishing (13.2). Tests for the
+      three scenarios of that requirement
 
 ## 9. Phase two
 

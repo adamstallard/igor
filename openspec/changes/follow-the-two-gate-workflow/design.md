@@ -505,10 +505,6 @@ written.
   Stating each exception takes a MODIFIED delta. #242, #173, #216 and #141 each modify at least
   one of the five, so issue #204's archive order would need a place for this change before or
   after each of them. *Recommend:* add the five deltas and place the change in #204.
-- **Whether a phase-one revision rewrites the body.** This change leaves the body alone and
-  names dropped paths in the reply. `signed-publishing` (#153) and `review-evidence` (#190)
-  rewrite the description on every revision. *Recommend:* follow #153 and #190, and keep the
-  dropped paths of every run in the rewritten body.
 - **A closed spec pull request is never resumed.** Only open pull requests are in flight, so
   the requirement of that name states what already holds. *Recommend:* keep it. It costs one
   scenario and stops an implementation loosening the rule.
