@@ -3,10 +3,11 @@
 ### Requirement: An Igor's own artifact is work in flight by its author and branch
 
 The tracker adapter SHALL report an item as having work in flight where an open pull request
-authored by this Igor's own App is on a branch whose name starts with the prefix the loop gives
-every branch it makes for that item. On GitHub the prefix is `igor/<role>/<n>-`: `<n>` is the
-item's number, and `<role>` and the rest of the name SHALL NOT be compared. The adapter SHALL
-report such an item whether or not it counts a pull request that only mentions the item.
+authored by this Igor's own App is on a branch the loop's naming gives that item. On GitHub
+such a name starts with the loop's branch prefix (`igor` by default), then a role's name, then
+`/`, the item's number and a hyphen. The role's name and what follows the hyphen SHALL NOT be
+compared. This holds whether or not the adapter counts a pull request that only mentions the
+item.
 
 #### Scenario: A phase-two artifact on the suffixed branch counts
 

@@ -27,12 +27,12 @@ item.
 
 ### Requirement: A claim lost during a revision or phase two commits onto the open artifact
 
-Where a revision or phase two of the two-phase workflow loses its claim after its worker
-finished, execution SHALL commit what the worker produced onto the open artifact's branch; for
-a phase-one revision, only what phase one may publish. It SHALL leave the artifact's title,
-body and draft state as they are, whatever *Work finished before a claim is lost is offered, not
-discarded* says of a draft. It SHALL request no reviewers, and SHALL leave a message on the item
-naming what was committed.
+Where a revision or phase two loses its claim after its worker finished, and its artifact is
+open, execution SHALL commit the worker's work onto that artifact's branch; for a phase-one
+revision, only what phase one may publish. It SHALL leave
+the title, body and draft state as they are, whatever *Work finished before a claim is lost is
+offered, not discarded* says of a draft, and SHALL request no reviewers. It SHALL leave a
+message on the item naming what was committed.
 
 #### Scenario: A loss on a resumed two-phase artifact does not make it a draft
 
@@ -60,3 +60,22 @@ naming what was committed.
 - **WHEN** a phase-one revision's claim is lost after its worker changed one file under
   `openspec/changes/` and one under `src/`
 - **THEN** the commit onto the branch carries the first file and not the second
+
+#### Scenario: With no artifact open, the general rule for a loss applies
+
+- **WHEN** phase two runs on a fresh `-build` branch after a merged specification, no pull
+  request is open for it, and the run loses its claim after its worker finished
+- **THEN** what exists is published as a draft with no reviewers, as *Work finished before a
+  claim is lost is offered, not discarded* has it
+
+### Requirement: The message a lost claim leaves on a two-phase item defers it
+
+The message that execution leaves on the item where a revision or phase two lost its claim
+SHALL defer the item as a handoff does, so that the work committed waits for a person.
+
+#### Scenario: Work committed after a lost claim is not handed back by a later cycle
+
+- **WHEN** phase two lost its claim to another party, its worker's code was committed onto the
+  open artifact, and that party has since released the item
+- **THEN** no later cycle requests review of the artifact or starts a run on it, until the
+  message on the item is answered as `work-triage` has a handoff answered

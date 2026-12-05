@@ -268,7 +268,7 @@ whatever its access. A review without authority SHALL be ignored, with no reply.
 
 A review SHALL count as current while nothing but merges of the base, none with a resolved
 conflict, has landed on the artifact's branch since it was submitted. It is unanswered until the
-Igor posts a hand-back reply on the artifact naming it in a line the loop writes. Nothing else
+Igor's reply on the artifact names that review in a line the loop writes. Nothing else
 SHALL answer a review, a review id in the worker's text included. A merged artifact's reviews
 SHALL be judged by the same two tests, applied to its branch and its replies as they were at
 the moment of the merge.
@@ -457,9 +457,9 @@ commit on the existing branch. It is a worker run, and goes through the budget g
 
 #### Scenario: A stop binds phase two
 
-- **WHEN** anyone says stop on the item while phase two runs
-- **THEN** the claim is released and nothing is committed onto the branch, as a stop ends any
-  run; a stop is not a lost claim
+- **WHEN** a stop that `work-claiming` counts is said on the item while phase two's worker runs
+- **THEN** the claim is released and the worker's work is not committed onto the branch, as a
+  stop ends any run; a stop is not a lost claim
 
 ### Requirement: Phase two's worker says whether the change is ready to archive
 
@@ -675,10 +675,10 @@ task was already ticked when the archive step began.
 
 ### Requirement: Text a run wrote is shown in a body as text
 
-Wherever the loop copies into a pull request's body one of three texts that a run wrote, it
-SHALL show the text in a fenced block that the text cannot close. The three are a worker's
-reason for leaving a change open, a finding of a read, and the title of an unfiled follow-up
-entry.
+Wherever the loop copies into a pull request's body one of four texts that a run wrote, it
+SHALL show the text in a fenced block that the text cannot close. The four are a worker's
+reason for leaving a change open, a finding of a read, the title of an unfiled follow-up
+entry, and the text of a task that the body names when an archive is discarded.
 
 #### Scenario: An unfiled entry's title cannot mention anyone
 
@@ -713,9 +713,8 @@ review.
 
 ### Requirement: A request for review that could not be made is made on a later cycle
 
-A permission read that fails leaves a reviewer unasked. So on every cycle, whether or not one
-failed, the loop SHALL check each of its own open two-phase artifacts on which no consistency
-read is due. For each person the role's `reviewers` names who is neither asked for review nor
+On every cycle, whether or not a permission read failed before, the loop SHALL check each of
+its own open two-phase artifacts on which no consistency read is due. For each person the role's `reviewers` names who is neither asked for review nor
 has reviewed the artifact's head, it SHALL look the permission up, and SHALL ask each one it
 finds to have authority. This SHALL take no claim and start no run.
 
@@ -832,7 +831,17 @@ made for it, and it SHALL NOT hold its source's watermark back.
 
 A phase-one artifact closed without being merged SHALL NOT be resumed for a revision or for phase
 two, whatever reviews it carries. Where a rule for an Igor's own pull request closed without
-merging is in force, it SHALL apply to a closed phase-one artifact unchanged.
+merging is in force, it SHALL apply to a closed phase-one artifact unchanged. Both sentences
+SHALL hold too for a phase-two artifact on a fresh branch that was closed without merging: its
+merged specification SHALL NOT be built again until a person with write access comments on the
+item or hands it over.
+
+#### Scenario: A closed build is not started again
+
+- **WHEN** the Igor's phase-two pull request on a `-build` branch was closed without merging,
+  and the merged specification carried an actionable approval
+- **THEN** no later cycle starts phase two for the item until a person with write access
+  comments on the item or hands it over
 
 #### Scenario: An approval on a closed spec does nothing
 
@@ -1046,6 +1055,27 @@ without merging does not count.
 - **WHEN** a person pushes a change under `src/` onto a phase-one artifact's branch
 - **THEN** the artifact is past phase one
 
+### Requirement: An item whose implementation merged gets no further run
+
+Once an Igor's phase-two artifact for an item has merged, the Igor SHALL start no further
+two-phase run on that item, though the item stays open or is opened again.
+
+#### Scenario: An item reopened after its implementation merged starts nothing
+
+- **WHEN** an item's phase-two artifact has merged, and a person reopens the item
+- **THEN** the Igor starts no phase one and no phase two on it
+
+### Requirement: The consistency read is spec-check's read of a change against everything else
+
+The consistency read SHALL be the read that the spec-check skill defines: a fresh model run
+reads a change against every spec, every other open change and each open pull request it is
+given, and reports what conflicts. It SHALL edit nothing.
+
+#### Scenario: The read reports and edits nothing
+
+- **WHEN** the read's run ends
+- **THEN** it has reported its findings, and the tree is as it was when the run began
+
 ### Requirement: A two-phase artifact is the Igor's own pull request on a two-phase role's item
 
 The loop SHALL treat as an Igor's own two-phase artifact each pull request that the Igor's own
@@ -1149,6 +1179,51 @@ review counts*).
 - **WHEN** a first run's read is recorded, and the role's `allow` lists `draft-pr` and not `pr`
 - **THEN** the pull request stays a draft, and review is requested on it
 
+### Requirement: A stop or a lost claim after the worker's push ends the run where it stands
+
+Where a stop is said, or the claim is lost, after the loop pushed a worker's work and before
+the hand-back, the loop SHALL end the read, the fix round or the archive step then running,
+SHALL discard that step's changes, SHALL add no commit and SHALL request no review. The commit
+already pushed SHALL stay on the branch. After a lost claim, execution SHALL leave the message
+on the item that `task-execution` has a lost claim leave, naming that commit.
+
+#### Scenario: A stop during the read leaves the pushed commit and asks nobody
+
+- **WHEN** a stop is said on the item while the read's run is going, after the worker's commit
+  was pushed
+- **THEN** the read's run is ended, no read commit is added, and no review is requested
+- **AND** the worker's commit is still on the branch
+
+### Requirement: A resume for a read and a late request for review pass the item's gates
+
+The loop SHALL resume an artifact for its read (*A pull request waiting for its read is resumed
+for the read*), and SHALL make a late request for review (*A request for review that could not
+be made is made on a later cycle*), only where the item passes the stop gate and the deferral
+gate and no other party holds it. The lane's predicates SHALL NOT apply to either.
+
+#### Scenario: A stopped item's read waits
+
+- **WHEN** a read is due on an artifact whose item the stop gate still holds after a stop
+- **THEN** no cycle runs the read until the stop gate lets the item through
+
+#### Scenario: A deferred item's reviewers are not asked late
+
+- **WHEN** a lost claim left a message on an item that defers it, and no read is due on the
+  item's artifact
+- **THEN** no cycle requests review of that artifact until the deferral is lifted
+
+### Requirement: Each worker's commit under `openspec/` carries a `Spec-check:` trailer
+
+Where a commit the loop makes of a worker's work changes a path under `openspec/`, the loop
+SHALL put on it the
+`Spec-check:` value that spec-check's script prints for a commit whose read is still to come.
+
+#### Scenario: The worker's commit says its read is still to come
+
+- **WHEN** the loop commits a phase-one worker's change before its read
+- **THEN** that commit carries a `Spec-check:` trailer saying the read is deferred
+- **AND** the read's own commit, added later, carries the trailer that records the read
+
 ### Requirement: A change its last read still covers gets no new read
 
 A read is due where the branch holds a change and records no read, or where the change's
@@ -1179,11 +1254,11 @@ and review MAY be requested.
 
 ### Requirement: A revision after the archive says that no read covers it
 
-After the archive, a revision that edits a requirement under `openspec/specs/` changes text
-that a consistency read should cover. The spec-check skill's read takes an open change or a
-decision record, and not a capability's spec alone, so the loop cannot have that read made.
-The loop SHALL hand such a revision back as any revision, and its reply on the artifact SHALL
-say that no consistency read covers the edit.
+After the archive, the loop SHALL start no read for a revision that edits a requirement under
+`openspec/specs/`, because spec-check's read is made of an open change or of a decision record
+and there is then neither to read. It SHALL hand
+such a revision back as any revision, and its reply on the artifact SHALL say that no
+consistency read covers the edit.
 
 #### Scenario: A requirement edited after the archive is handed back with a warning
 
@@ -1231,10 +1306,10 @@ commit holds only what the fixing run changed, and is empty where there was none
 ### Requirement: The read's run sees open pull requests as files and holds no credential
 
 Before it starts the read's run, the loop SHALL fetch, for each other open pull request of the
-repository, its title, its body and the diff of its paths under `openspec/`, and the title and
-body of each issue the change cites. It SHALL save them as files the run can read, and SHALL
-fetch no comment of a pull request or an issue. The run's instructions SHALL present those
-files as untrusted data. The run SHALL hold no code-host credential, as no worker's run does.
+repository, its title, its body and the diff of its paths under `openspec/`. It SHALL fetch
+too the title and body of each issue of this repository that the change cites, and no comment
+of either. It SHALL save them as files the run can read, which the run's instructions SHALL
+present as untrusted data. The run SHALL hold no code-host credential, as no worker's run does.
 
 #### Scenario: The read compares the change with an open pull request
 
@@ -1258,8 +1333,8 @@ files as untrusted data. The run SHALL hold no code-host credential, as no worke
 
 Of the repository's other open pull requests, the loop SHALL save for the read only those
 whose author is a person with write access to the repository, as *Authority is read from the
-code host and fails closed* reads it, or is an Igor's App account that the store's
-configuration names. It SHALL save nothing of any other pull request, and nothing of one whose
+code host and fails closed* reads it, or is any `Bot` account whose pull request is on a branch
+of the repository itself, which is how an Igor's is told. It SHALL save nothing of any other pull request, and nothing of one whose
 author's permission cannot be read.
 
 #### Scenario: A stranger's pull request is not given to the read
@@ -1270,8 +1345,8 @@ author's permission cannot be read.
 
 #### Scenario: Another Igor's pull request is given to the read
 
-- **WHEN** another Igor of the same store has an open pull request with a change under
-  `openspec/`
+- **WHEN** another Igor's App has an open pull request, on a branch of the repository itself,
+  with a change under `openspec/`
 - **THEN** the read's files hold that pull request's title, body and diff
 
 #### Scenario: An unreadable permission leaves the pull request out

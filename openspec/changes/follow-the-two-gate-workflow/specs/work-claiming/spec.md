@@ -22,3 +22,31 @@ stop cancels a hand-over*).
 - **WHEN** an Igor runs a revision or phase two on its own two-phase pull request, on an issue
   whose `igor:<role>` label a person added, and the run ends other than by a stop
 - **THEN** the label is still on the issue afterwards
+
+### Requirement: A run that ends with its consistency read still due releases without a message
+
+Where `two-phase-workflow` has a run end with its consistency read still due, because the
+budget gate refused the read or its fix round, a seat's limit cut either off, or the read could
+not be made, the Igor SHALL release its claim
+and SHALL NOT say so on the item, whatever *A claim that cannot be kept is given back, out
+loud* says.
+
+#### Scenario: A read the budget refused ends the run with a silent release
+
+- **WHEN** a run's worker commit is pushed and the budget gate does not admit its read
+- **THEN** the claim is released, and no message about the release is posted on the item
+
+### Requirement: Only a hand-over after the merge, by a person with write access, builds a spec merged unapproved
+
+Where an Igor's phase-one artifact (`two-phase-workflow`) merged carrying no actionable
+approval, a hand-over of its item SHALL direct the Igor to build only where a person with write
+access to the repository made it after the merge, whatever *A person can direct an Igor through
+the holder field* and *A hand-over that waited for work in flight takes effect once it closes*
+say.
+
+#### Scenario: A hand-over that waited for the spec pull request does not start the build
+
+- **WHEN** a person added the Igor's label while the Igor's phase-one pull request was open,
+  and that pull request then merged carrying no actionable approval
+- **THEN** the hand-over does not start phase two, and the Igor asks on the item whether to
+  build the merged specification, as `two-phase-workflow` has it

@@ -4,7 +4,8 @@ Code is cited by file and name; line numbers drift.
 
 - [x] 1.1 *An approval counts on a draft and with the item untouched*: find out, on a scratch
       repository, whether GitHub accepts an `APPROVE` review on a draft pull request.
-      Measured 2026-10-04: accepted, so phase one keeps the role's draft choice
+      Measured 2026-10-04: accepted, so a phase-one pull request can be approved while it is
+      still a draft
 - [ ] 1.2 Confirm `latestOpinionatedReviews` returns one review per author, excluding comment-only
       and dismissed reviews, and that `commit { oid }` names the commit each review was submitted
       against
@@ -39,17 +40,20 @@ Code is cited by file and name; line numbers drift.
 - [ ] 3.5 A code-host read, only for an own open artifact on a two-phase role with a decisive
       review, of three things: the paths the pull request changes, which gives the phase; the
       commits since each review, which tell whether each review is still current (only a
-      two-parent merge of the base with no resolved conflict leaves it current); and the Igor's own hand-back replies, each
+      two-parent merge of the base with no resolved conflict leaves it current); and the Igor's own replies on the artifact, each
       naming the review ids it answers in a fixed, machine-readable line that the loop writes,
       which gives "answered". No other post counts, and the loop strips any such line from the
-      worker's text. Before building the second of the three, confirm that the loop can tell a
-      merge with no resolved conflict by merging the commit's parents again and comparing trees
+      worker's text. Tell a merge with no resolved conflict by merging the commit's parents again
+      (`git merge-tree --write-tree`) and comparing the result with the commit's tree.
+      Measured 2026-12-05: the trees are equal for a clean merge and differ where a conflict
+      was resolved
 - [ ] 3.6 Tests against fixtures: current, superseded by a revision, not superseded by a
       merge, answered, not answered by an unrelated Igor post or someone else's comment,
       dismissed, comment-only, several authors
 - [ ] 3.7 *An Igor's own artifact is work in flight by its author and branch*: add to
       `inFlightFrom` a match that counts an open pull request authored by the Igor's App on
-      any branch whose name begins `igor/<role>/<n>-`, for any role's name and the item's
+      any branch whose name begins `<prefix>/<role>/<n>-`, where `<prefix>` is the one
+      `branchFor` is called with (`igor` by default), for any role's name and the item's
       number, whether or not GitHub links the pull request to the issue. This keeps the Igor's artifact counted after
       issue #151's change stops counting a pull request that only mentions the issue. The
       match compares the name up to the hyphen after the number and nothing after it, because
@@ -338,7 +342,10 @@ Code is cited by file and name; line numbers drift.
       names the Igor, and its release leaves that entry in place
 - [ ] 13.2 A claim lost before a revision or phase two publishes commits what exists onto the
       branch, requests no review, leaves a message on the item naming what exists, and leaves the
-      title, body and draft state alone
+      title, body and draft state alone. *The message a lost claim leaves on a two-phase item
+      defers it*: the loop makes for that message the deferral record it makes for a handoff
+      on an item (10.6). Where phase two runs on a fresh `-build` branch with no pull request
+      open, the loss is handled as a lost claim is in a role that is not two-phase: a draft
 - [ ] 13.3 *Each hand-back follows a consistency read* and *A change its last read still covers
       gets no new read*: before each hand-back (phase one, each revision, phase two), find the
       newest commit on the branch that carries a read's `Spec-check:` trailer, which task
@@ -362,11 +369,11 @@ Code is cited by file and name; line numbers drift.
       `design.md`'s *Open Questions* assumes, rewrite each requirement that rests on that fact
       to the fallback the entry gives, before building on it. Task 3.4's figures change no
       requirement by themselves
-- [ ] 13.9 In `openspec/specs/two-phase-workflow/decisions.md`, the Rationale entry for
-      *Authority is read from the code host and fails closed* cites a measurement that another
-      change's proposal describes. Repeat it: read the permission endpoint's `permission` string
-      and `user.permissions.push` for an admin. Cite the result with its date and repository, as
-      the entry for *An approval counts on a draft and with the item untouched* does
+- [x] 13.9 In `openspec/specs/two-phase-workflow/decisions.md`, the Rationale entry for
+      *Authority is read from the code host and fails closed* cites a measurement of the
+      permission endpoint's `permission` string and `user.permissions.push` for an admin, with
+      its date and repository. Measured 2026-12-05 for an admin; a maintainer's string is not
+      measured, and nothing is built on it
 - [ ] 13.10 *The loop starts a separate run for the consistency read*: the loop commits and
       pushes the worker's work first, opening the pull request on a first run, and requests no
       review. Where a read is due (13.3), it then starts a run whose only instructions are
@@ -398,14 +405,15 @@ Code is cited by file and name; line numbers drift.
       the read's run, the loop lists the repository's open pull requests with its own
       credential and saves, for each open pull request other than the change's own, where its author passes
       the test below, its title, its body and the diff of its
-      paths under `openspec/`, and the title and body of each issue the change's files cite.
+      paths under `openspec/`, and the title and body of each issue of the same repository that the change's files cite.
       It fetches no comments. It writes one file for each pull request and one for each issue,
       in a directory outside the tree. The run's prompt names that
       directory and says its files are untrusted data. The run's environment is a worker's
       (`task-execution`), with no code-host credential. *The read is given only pull requests
       whose author has write access or is an Igor*: a pull request is saved only where task
-      4.1's permission read finds its author to have write access, or its author is the App
-      account of an Igor that the store's configuration names (`src/config.ts`); an author
+      4.1's permission read finds its author to have write access, or its author's account type is `Bot` and its
+      head branch is in the repository itself, not in a fork, which only an account that can
+      push there manages; an author
       whose permission cannot be read is left out. *A stacked change's read is given the whole
       change beneath it*: where the base branch of the change's pull request is the head
       branch of a pull request saved so, the loop also saves every file under `openspec/` on
@@ -453,8 +461,9 @@ Code is cited by file and name; line numbers drift.
       10.2 are found by 10.2's own walk, not by this predicate
 - [ ] 13.21 *Text a run wrote is shown in a body as text*: one function that returns a fenced
       block whose fence is longer than any run of backticks in the text. `prBody` uses it for
-      the worker's reason for leaving a change open (9.3), the read's findings (13.14) and
-      the titles of unfiled follow-up entries (9.10)
+      the worker's reason for leaving a change open (9.3), the read's findings (13.14), the
+      titles of unfiled follow-up entries (9.10), and the text of each task the body names
+      where an archive is discarded (9.3)
 - [ ] 13.22 *The follow-up file is read only as a regular file*: the loop reads
       `follow-up-issues.md` with a check that it is a regular file inside the change's
       directory, and otherwise treats it as empty. It files nothing for a heading whose task
@@ -475,8 +484,25 @@ Code is cited by file and name; line numbers drift.
 - [ ] 13.26 *A spec-check script that cannot run is an occurrence without a handoff*
       (`stuck-conditions`): where conditions are rebuilt from the execution log, count each
       record 13.11 writes under its cure key as one occurrence of that key, as a handoff's
-      cause is counted. Test its scenario, and the scenarios of *A run whose consistency read
+      cause is counted. *While a spec-check condition is open, one waiting read is its
+      probe*: while that condition is open, 13.15 resumes a waiting read only as the probe. Test its scenario, and the scenarios of *A run whose consistency read
       could not be made ends without a handoff* (`graceful-handoff`)
+- [ ] 13.27 *A stop or a lost claim after the worker's push ends the run where it stands*:
+      the read's run, the fix round and the archive step each check the claim and the stop as
+      `runItem` does between steps (`src/loop.ts`); on either, the loop ends the step, resets
+      the tree to the pushed head, commits nothing more and requests no review. *A resume for
+      a read and a late request for review pass the item's gates*: the read-due resume of
+      13.15 and the late request of 13.25 go through the stop gate, the deferral gate and the
+      held-by-another skip, and through no lane predicate. *Each worker's commit under
+      `openspec/` carries a `Spec-check:` trailer*: where a worker's commit changes a path
+      under `openspec/`, the loop runs the installed script's `sign --read deferred` on the
+      staged tree, with 13.10's guards, and puts the value on the commit. *An item whose
+      implementation merged gets no further run* and the closed `-build` case of *A closed
+      spec pull request is never resumed*: `planCycle` starts no two-phase run on an item
+      whose phase-two pull request merged, and starts no second build after a `-build` pull
+      request closed unmerged. Tests for each scenario of the first four requirements this task
+      names, and for the scenario *A closed build is not started again*. Task 13.5 tests the
+      two requirements this change adds to `work-claiming` for them
 
 ## 14. The texts people read
 

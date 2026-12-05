@@ -2,15 +2,15 @@
 
 ## Rationale
 - **Rationale: An approval counts on a draft and with the item untouched.**
-  GitHub accepts an approving review on a draft pull request, so phase one can open its pull request as a draft
-  wherever the role's `allow` has its runs open drafts, and a role that allows only `draft-pr` can use the workflow. This entry is evidence for the
+  GitHub accepts an approving review on a draft pull request, so a phase-one pull request can be approved while it is still the draft that the loop opens
+  before the consistency read, and a role that allows only `draft-pr` can use the workflow. This entry is evidence for the
   draft half of the requirement only.
   Evidence: on 2026-10-04, in `adamstallard/igor-throwaway-tests`, the App `igor-generalist` opened draft pull request #10; a person's `POST /pulls/10/reviews` with `event=APPROVE` returned `state: APPROVED`, and read back as the App, REST gave one review by a `User` with state `APPROVED` while GraphQL gave `isDraft: true` and `reviewDecision: APPROVED`, [adamstallard/igor-throwaway-tests#10](https://github.com/adamstallard/igor-throwaway-tests/pull/10)
 - **Rationale: Authority is read from the code host and fails closed.**
   Write access is read from the permission endpoint's `user.permissions.push` boolean, never from
-  its `permission` string, which reports `admin` for an admin and `write` for a maintainer, so
-  comparing it to `"write"` would exclude the people with the most authority.
-  Evidence: measured for `directed-interaction` against the live `GET /repos/{repo}/collaborators/{login}/permission` endpoint, whose response carried `permission`, a `user.permissions` map of `{admin, maintain, push, triage, pull}` and `user.role_name`, with the string reading `admin` for an admin and `write` for a maintainer, [openspec/changes/directed-interaction/proposal.md](../../changes/directed-interaction/proposal.md)
+  its `permission` string, which reports `admin` for an admin, so comparing it to `"write"`
+  would exclude the people with the most authority.
+  Evidence: on 2026-12-05, `GET /repos/adamstallard/igor/collaborators/{login}/permission` for the repository's admin returned `permission: admin`, `user.role_name: admin` and a `user.permissions` map of `{admin, maintain, push, triage, pull}`, each `true`, [adamstallard/igor](https://github.com/adamstallard/igor)
 - **Rationale: A phase-one artifact says it is a specification and closes nothing.**
   A non-closing mention of an issue in an open pull request's body creates the
   `CROSS_REFERENCED_EVENT` that `inFlightFrom` reads (the adapter function that decides whether
@@ -47,3 +47,12 @@
   reminds nobody. Filing each such task as an issue, and ticking the task with a pointer to
   that issue, keeps the work where it will be found.
   Evidence: `AGENTS.md` says "Work that outlives a change becomes an issue before the change is archived" and "File it, then tick the task with a pointer to the issue", [AGENTS.md](../../../AGENTS.md)
+- **Rationale: A review stays current through merges of the base and is answered only by name.**
+  The loop can tell a merge of the base that needed no conflict resolved from one that did, so
+  a clean catch-up with the base need not cost the reviewer a second approval.
+  Evidence: on 2026-12-05, in a scratch repository with git 2.56.0, `git merge-tree --write-tree <parent 1> <parent 2>` gave the merge commit's own tree for a clean merge, and a different tree for a merge whose conflict a person had resolved. The repository was made for the test and is not kept; task 3.6's fixtures repeat it, [tasks.md](../../changes/follow-the-two-gate-workflow/tasks.md)
+- **Rationale: A revision after the archive says that no read covers it.**
+  spec-check's script names what is due a read: an open change, or a decision record. After
+  the archive there is no open change, so the script never names an edited capability's spec,
+  and nothing would start a read of it.
+  Evidence: on 2026-12-05, on this change's branch after a recorded read and then `openspec archive`, `spec_check.py sign --read subagent` listed `openspec/specs/two-phase-workflow/decisions.md` as the one thing its read must cover, and no capability's spec; the design's open questions record the same run, [design.md](../../changes/follow-the-two-gate-workflow/design.md)

@@ -4,7 +4,8 @@
 
 Where `two-phase-workflow` has the loop record, under a cure key, that spec-check's script
 could not run, and post no handoff, each such record SHALL count as one occurrence of that key,
-as a handoff whose cause has that key counts. The key SHALL be scoped to the Igor.
+as a handoff whose cause has that key counts. The key's scope SHALL be the Igor, so that the
+stuck condition those occurrences open stops that Igor and no other.
 
 #### Scenario: A missing spec-check becomes a condition with no handoff posted
 
@@ -12,3 +13,15 @@ as a handoff whose cause has that key counts. The key SHALL be scoped to the Igo
   open a condition, and no handoff was posted for it
 - **THEN** the condition for that key opens, and the Igor takes no new item
 - **AND** the stop names installing spec-check as its cure
+
+### Requirement: While a spec-check condition is open, one waiting read is its probe
+
+While the stuck condition that those occurrences open is open, the loop SHALL try a waiting
+consistency read only where *A condition clears by not recurring, and a probe is what observes
+that* has it take a probe, and SHALL try one read as that probe.
+
+#### Scenario: Waiting reads are not all tried while the condition is open
+
+- **WHEN** the condition is open and three artifacts wait for their reads
+- **THEN** a cycle that takes a probe tries one of the three reads, and no cycle tries the
+  others until the condition clears
