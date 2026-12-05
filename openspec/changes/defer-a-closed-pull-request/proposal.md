@@ -1,0 +1,17 @@
+# Defer a closed pull request
+
+Builds on: directed-interaction (adamstallard/igor#140)
+
+## Why
+
+A reviewer closing an Igor's pull request without merging is ordinary, yet the next cycle claims
+the item again, runs the worker, and fails to publish, because the closed pull request's branch
+still holds the name the new one needs. And today any comment lifts a deferral, the hold on an
+item an Igor handed back, so on a public repository anyone can restart work the Igor set down.
+
+## What Changes
+
+- In `work-triage`, an Igor defers an item whose pull request it opened was closed unmerged,
+  asks why, and works the item again, on a new branch, once someone with write access answers;
+  only such a person answers any deferral. In `work-claiming`, a hand-over made before the close
+  does not restart the item.
