@@ -61,8 +61,8 @@ measured yet, each with a fallback.
   current approval or change request is resumed rather than skipped, as an artifact of its own
   that stopped merging already is. So is one past phase one that carries a change request.
 
-Also specified, each as its own requirement so it can be dropped at review, and each settled as
-a question in `design.md` (questions 6 and 7):
+The spec deltas also hold the two behaviours below, for a role that opts in. Each is a separate
+requirement, so that this change's reviewer can strike it alone:
 
 - A change request at phase two is answered the same way, without the phase-one confinement.
 - Where a spec pull request merged before phase two ran, and carried an actionable approval

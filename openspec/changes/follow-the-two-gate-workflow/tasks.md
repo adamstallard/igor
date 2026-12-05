@@ -2,8 +2,8 @@ Code is cited by file and name; line numbers drift.
 
 ## 1. Measure before building
 
-- [x] 1.1 Find out whether GitHub accepts an `APPROVE` review on a **draft** pull request, on a
-      scratch repository. Record the answer in `design.md` and settle question 3 with it.
+- [x] 1.1 *An approval counts on a draft and with the item untouched*: find out, on a scratch
+      repository, whether GitHub accepts an `APPROVE` review on a draft pull request.
       Measured 2026-10-04: accepted, so phase one keeps the role's draft choice
 - [ ] 1.2 Confirm `latestOpinionatedReviews` returns one review per author, excluding comment-only
       and dismissed reviews, and that `commit { oid }` names the commit each review was submitted
@@ -33,8 +33,9 @@ Code is cited by file and name; line numbers drift.
       after the approval (9.5, *Phase two rewrites the artifact's title and body*). Title and
       label changes are read from the issue's timeline, and body edits from `lastEditedAt`,
       since the timeline records no body edit
-- [ ] 3.4 Measure the search query's GraphQL cost before and after 3.1 on a real query, and
-      record both figures in `design.md` under Risks
+- [ ] 3.4 Measure the GraphQL cost of the discovery query that 3.1 extends, before and after
+      3.1, on a real query. Record both figures in `design.md`, in this task's entry under
+      *Open Questions*
 - [ ] 3.5 A code-host read, only for an own open artifact on a two-phase role with a decisive
       review, of three things: the paths the pull request changes, which gives the phase; the
       commits since each review, which tell whether each review is still current (only a
@@ -49,8 +50,7 @@ Code is cited by file and name; line numbers drift.
 - [ ] 3.7 *An Igor's own artifact is work in flight by its author and branch*: add to
       `inFlightFrom` a match that counts an open pull request authored by the Igor's App on
       any branch whose name begins `igor/<role>/<n>-`, for any role's name and the item's
-      number, whether or not GitHub links the pull request to the issue (design, *Decided: how
-      a phase-one pull request stays in flight*). This keeps the Igor's artifact counted once
+      number, whether or not GitHub links the pull request to the issue. This keeps the Igor's artifact counted after
       issue #151's change stops counting a pull request that only mentions the issue. The
       match compares the name up to the hyphen after the number and nothing after it, because
       `branchFor` builds the rest from the item's title, which may change. So it needs no
@@ -311,9 +311,6 @@ Code is cited by file and name; line numbers drift.
       phase is read from the artifact. §5.4: authority is the store-level `reviewers` plus write
       access, role-level `reviewers` say whom to ask, and a `Bot` account's review, another
       Igor's included, has no authority
-- [ ] 12.3 When the change is archived, move into
-      `openspec/specs/two-phase-workflow/decisions.md` each reason in `design.md` that has
-      evidence, and each rejected alternative, as the spec-check skill's `SKILL.md` says under *Current-state passes*
 
 ## 13. Hand-over, lost claims and hand-backs
 
@@ -339,8 +336,10 @@ Code is cited by file and name; line numbers drift.
 - [ ] 13.7 Write a dropped path's name as code wherever the Igor posts it: in the handoff and
       any other message on the item and in replies on the pull request, as well as in the body.
       Cover a name holding a backtick or a line break
-- [ ] 13.8 Where task 1.2, task 1.3 or the confirmation in 3.5 turns out other than `design.md`
-      assumes, rewrite the requirements that rest on it before building on them
+- [ ] 13.8 Where task 1.2, 1.3 or 3.5 measures something other than its entry under
+      `design.md`'s *Open Questions* assumes, rewrite each requirement that rests on that fact
+      to the fallback the entry gives, before building on it. Task 3.4's figures change no
+      requirement by themselves
 - [ ] 13.9 In `openspec/specs/two-phase-workflow/decisions.md`, the Rationale entry for
       *Authority is read from the code host and fails closed* cites a measurement that another
       change's proposal describes. Repeat it: read the permission endpoint's `permission` string

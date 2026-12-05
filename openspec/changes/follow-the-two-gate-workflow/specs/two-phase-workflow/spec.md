@@ -50,6 +50,13 @@ Igor's report on the item.
   cannot read, such as a file without read permission
 - **THEN** it is dropped and named like any other path outside it, and the run is not refused
 
+#### Scenario: A changed file whose name is not valid UTF-8 stops the whole run
+
+- **WHEN** a phase-one worker leaves, outside `openspec/changes/`, a file whose name is not
+  valid UTF-8
+- **THEN** the loop publishes nothing for that run: `task-execution`'s *A change is not
+  published under a name that is not text* binds a phase-one run as it binds every run
+
 #### Scenario: Catching up a spec carries the base's own changes
 
 - **WHEN** a phase-one artifact that stopped merging is brought up to date, and the base changed
@@ -218,7 +225,6 @@ review, and no text in a review's body.
 - **WHEN** an approval lands on a phase-one-shaped artifact another party opened
 - **THEN** the Igor does not act on it
 
-
 ### Requirement: Authority is read from the code host and fails closed
 
 Authority SHALL mean being named in the store's `reviewers` or having write access to the
@@ -257,7 +263,6 @@ whatever its access. A review without authority SHALL be ignored, with no reply.
 
 - **WHEN** a repository admin whom the store's `reviewers` does not name approves
 - **THEN** phase two starts
-
 
 ### Requirement: A review stays current through merges of the base and is answered only by name
 
@@ -329,6 +334,13 @@ the review's body and inline comments, delimited as untrusted data. It SHALL pub
 revision as a commit on the existing branch, confined as phase one is, then reply on the artifact
 naming each change request it answers and saying what changed, ask each one's author to review
 again, and release the claim.
+
+#### Scenario: A revision takes a claim people can see
+
+- **WHEN** a revision starts on an item
+- **THEN** the Igor takes its ordinary claim on the item, as `work-claiming` has any run take
+  one, before the worker starts
+- **AND** the claim is released however the revision ends
 
 #### Scenario: A requested change is made on the branch that exists
 
@@ -406,7 +418,6 @@ change request SHALL NOT be acted on again.
 - **WHEN** a revision changed nothing, and the role's `allow` does not list `comment`
 - **THEN** the reply is still posted on the artifact
 
-
 ### Requirement: Phase two implements on the same branch
 
 On an actionable approval, the Igor SHALL take a fresh claim on the item, provision a tree at
@@ -427,7 +438,6 @@ commit on the existing branch. It is a worker run, and goes through the budget g
   change's files under `openspec/changes/`
 - **THEN** the commit that carries the implementation carries those edits too
 - **AND** the reviewer of phase two sees them in the artifact's diff, beside the code
-
 
 #### Scenario: Phase two takes a claim people can see
 
@@ -884,6 +894,18 @@ without merging does not count.
 
 - **WHEN** a person removes the specification marker from a phase-one artifact's title
 - **THEN** the artifact is still at phase one
+
+#### Scenario: The diff sets the phase where the Igor's own record disagrees
+
+- **WHEN** the Igor's record of an artifact, on the branch where it keeps its own state, says
+  the artifact is past phase one, and the artifact's diff holds only paths under
+  `openspec/changes/`
+- **THEN** the artifact is at phase one
+
+#### Scenario: An item whose only spec was closed counts as never run
+
+- **WHEN** the only two-phase artifact the Igor opened for an item was closed without merging
+- **THEN** the item's next run counts as its first, and so is phase one
 
 #### Scenario: A person's code push moves the artifact past phase one
 
