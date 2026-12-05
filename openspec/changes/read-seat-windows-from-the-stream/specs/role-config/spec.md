@@ -97,18 +97,29 @@ Inheritance SHALL merge each field by kind:
 
 ### Requirement: Timing values are configurable with stated defaults
 
-Every interval, save those below, SHALL be configurable and SHALL have a default: a **claim settle
-interval** of 10 seconds, and a **cooldown** of 1 hour before a stopped item returns to the pool. Each default SHALL be recorded as a starting point.
+Every interval not fixed in code SHALL be configurable and SHALL have a default; a scenario lists
+each with its key. Each default SHALL be marked, where the code sets it, as a starting point, not
+a derived value.
 
-Fixed in code are the condition probe's append deadline and probe settle interval, both in
-`stuck-conditions`, and the seat probe's intervals. A role whose claim settle
-interval exceeds the bound `stuck-conditions` sets is refused at load.
+Fixed in code are a condition probe's append deadline and probe settle interval, in
+`stuck-conditions`, and the seat probe's three intervals, in `seat-budget`. A claim settle
+interval above the largest value `stuck-conditions` allows is refused at load, so a live probe row
+cannot lapse.
 
 #### Scenario: Default applied when unset
 
 - **WHEN** a role does not set the claim settle interval
 - **THEN** the inherited or default value is used
 - **AND** the effective value is visible via `role explain`
+
+#### Scenario: Each configurable interval has a key and a default
+
+- **WHEN** a role and its bases set none of `settle_seconds`, `poll_minutes` and
+  `cooldown_minutes`, the only configurable intervals
+- **THEN** its claim settle interval, the wait before a claim is verified, is 10 seconds
+- **AND** its poll interval is 10 minutes
+- **AND** its cooldown, the wait before an item stopped as `work-claiming`'s *Stop is
+  unconditional and open to anyone* describes returns to the pool, is 1 hour
 
 #### Scenario: The seat probe's intervals are not configuration
 
