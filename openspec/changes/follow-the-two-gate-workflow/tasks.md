@@ -256,8 +256,13 @@ Code is cited by file and name; line numbers drift.
       the artifact carried an actionable approval, the next run is phase two on a fresh branch
       from the merged artifact's base branch, named as `branchFor`'s result for the item with `-build`
       added at the end, implementing the merged change's tasks, and nothing is asked
-- [ ] 10.3 *A spec pull request merged without an approval defers its item*: where the merged
-      artifact carried no actionable approval, defer the item and post the question of task
+- [ ] 10.3 *A spec pull request merged without an approval defers its item* and *A hand-over
+      is the go for a spec merged unapproved*: where the merged artifact carried no actionable
+      approval, read the item's holder field as `work-claiming`'s hand-over check reads it.
+      Where it names the Igor by a person's hand-over, nothing is asked and the item is not
+      deferred: the next run is phase two on the fresh `-build` branch that 10.2 describes,
+      implementing the merged change's tasks. Where the artifact carried no actionable
+      approval and the field does not name the Igor so, defer the item and post the question of task
       14.4. If #141's code is on `main` when this task starts, reuse its code for deferring and
       asking; otherwise build both here. The loop writes a fixed, machine-readable line in the
       question. Before asking, look for that line among the item's comments authored by this

@@ -758,6 +758,21 @@ in it, and SHALL NOT ask twice.
 - **THEN** the Igor posts no second question
 - **AND** the item stays unworked until a person with write access replies on it
 
+### Requirement: A hand-over is the go for a spec merged unapproved
+
+Where the Igor's own phase-one artifact merged carrying no actionable approval, and the item's
+holder field names the Igor by a hand-over that `work-claiming` counts as a person's, the Igor
+SHALL neither ask on the item nor defer it. The item's next run SHALL be phase two in every
+respect that *A spec pull request merged with its approval is built unasked* gives.
+
+#### Scenario: A hand-over is the go for a spec merged unapproved
+
+- **WHEN** an item's phase-one artifact was merged carrying no actionable approval, and the
+  item's holder field names the Igor because a person put it there
+- **THEN** the Igor asks nothing and the item is not deferred
+- **AND** the next run on the item is phase two on a fresh branch from the merged artifact's
+  base branch, named with the suffix `-build`
+
 ### Requirement: Only a person with write access restarts an item whose spec merged unapproved
 
 Where the Igor has asked on an item whether to build its merged specification, the item's next
