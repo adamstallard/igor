@@ -490,18 +490,6 @@ written.
     later cycle runs phase two again. That requirement would keep its rule for revisions only,
     and the lost run's work would be discarded.
     - *Recommend:* keep the requirement. The partial work stays where the reviewer can see it.
-- **How the consistency read runs.** *Each hand-back follows a consistency read* says the read
-  covers the change and is committed. It does not say who runs it, what it spends, or what the
-  Igor does when it cannot run.
-    - **The worker runs it inside its own run,** within that run's spend. The worker signs the
-    read with spec-check's script, which prints the `Spec-check:` value, and the loop puts that
-    value on the commit it builds. The requirement would gain two rules, with a scenario each:
-    the loop requests review only where that trailer covers the branch's head, and otherwise the
-    Igor hands the item off saying so.
-  - **The loop starts a separate run for the read,** through the budget gate, after the
-    worker's. The requirement would say so, and each hand-back would cost one more run.
-      - *Recommend:* the worker runs the read. `signed-publishing` (#153) works the same way: the
-    worker signs, and the loop only verifies the signature and copies its value onto the commit.
 - **Decision records at phase one.** The spec-check skill keeps a capability's decision record
   at `openspec/specs/<capability>/decisions.md` and has a spec pull request edit it. That path
   is outside `openspec/changes/**`, so phase one drops the edit, and a person who pushes one

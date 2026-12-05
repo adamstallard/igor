@@ -236,10 +236,9 @@ Code is cited by file and name; line numbers drift.
 - [ ] 13.2 A claim lost before a revision or phase two publishes commits what exists onto the
       branch, requests no review, leaves a message on the item naming what exists, and leaves the
       title, body and draft state alone
-- [ ] 13.3 Before each hand-back (phase one, each revision, phase two), make sure spec-check's
-      consistency read covers the branch's head and is recorded there by a commit carrying its
-      `Spec-check:` trailer, and request no review otherwise. Who runs the read is an open
-      question in `design.md`
+- [ ] 13.3 Before each hand-back (phase one, each revision, phase two), request review only
+      where the branch's head commit carries a `Spec-check:` trailer that the loop verified,
+      as task 13.10 builds
 - [ ] 13.4 A non-closing reference on the `surface-adapter` side (6.4) for each tracker adapter
 - [ ] 13.5 Tests for each scenario of *An artifact's phase is read from its diff*, *Resuming is not
       a claim of a hand-over*, *A resumed run commits onto the artifact's head* and *Each
@@ -258,3 +257,15 @@ Code is cited by file and name; line numbers drift.
       change's proposal describes. Repeat it: read the permission endpoint's `permission` string
       and `user.permissions.push` for an admin. Cite the result with its date and repository, as
       the entry for *An approval counts on a draft and with the item untouched* does
+- [ ] 13.10 *The worker runs the consistency read and the loop checks its trailer*: for a role
+      whose `workflow` is `two-phase`, the worker's system prompt (`workerSystemPrompt`, as in
+      6.1) asks the worker, in every run (phase one, each revision, phase two), to run
+      spec-check's consistency read on the change before it finishes, and to sign it with the
+      spec-check skill's `scripts/spec_check.py sign`, which prints the `Spec-check:` value.
+      The loop stages the worker's tree in its own index and runs the skill's
+      `scripts/verify-staged.sh` on the value. Where the script accepts the value, the loop
+      puts it as a trailer on the commit that carries the run's work. With no value, or one
+      the script refuses, the loop publishes the work with no `Spec-check:` trailer, requests
+      no review, and posts a handoff on the item saying that no signed read covers the change
+- [ ] 13.11 Tests for the scenario of the requirement 13.10 names, and for the scenario of *A run
+      that leaves no signed read is published and handed off*, which the end of 13.10 builds

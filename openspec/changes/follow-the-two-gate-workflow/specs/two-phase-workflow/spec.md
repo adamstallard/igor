@@ -734,7 +734,7 @@ SHALL NOT change the artifact's title, body or draft state.
 Before each hand-back to a person, at phase one, after each revision and at phase two, the loop
 SHALL make sure spec-check's consistency read has covered the whole change on the branch. The
 read SHALL be recorded on the branch by a commit carrying its `Spec-check:` trailer. That commit
-holds whatever the read amended, and is empty when the read amended nothing. The loop SHALL request no review while the change on the branch is newer
+carries the run's work with whatever the read amended, and is empty when there is neither. The loop SHALL request no review while the change on the branch is newer
 than its last read.
 
 #### Scenario: A hand-back waits for the read
@@ -747,3 +747,33 @@ than its last read.
 - **WHEN** the read covers the change on the branch and amends nothing
 - **THEN** review is requested only once an empty commit carrying the read's `Spec-check:`
   trailer is on the branch
+
+### Requirement: The worker runs the consistency read and the loop checks its trailer
+
+The worker SHALL run spec-check's consistency read inside its own run and sign it with
+spec-check's script, which prints a `Spec-check:` value. The loop SHALL check with spec-check's
+verifier that the value matches the worker's tree as the run left it and, where it does, put it
+as a trailer on the commit that carries the run's work.
+
+#### Scenario: A signed read lets the hand-back go
+
+- **WHEN** a phase-one worker runs the consistency read on the change it wrote and signs it, and
+  spec-check's verifier accepts the `Spec-check:` value for the worker's tree as the run left it
+- **THEN** the commit that carries the run's work carries the value as its trailer, and review
+  is requested
+
+### Requirement: A run that leaves no signed read is published and handed off
+
+Where a worker's run leaves no `Spec-check:` value, or one that spec-check's verifier refuses,
+the loop SHALL still publish the run's work, with no `Spec-check:` trailer. It SHALL request no
+review, and SHALL post a handoff on the item, which defers it, saying that no signed read covers
+the change.
+
+#### Scenario: A run that leaves no signed read is handed off
+
+- **WHEN** a revision's worker edits the change and ends its run with no `Spec-check:` value, or
+  with one the verifier refuses
+- **THEN** the revision is committed onto the branch with no `Spec-check:` trailer, and no
+  review is requested
+- **AND** the loop posts a handoff on the item saying that no signed read covers the change, and
+  the item is deferred
