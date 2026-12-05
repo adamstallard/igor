@@ -1,7 +1,7 @@
 import { gh, GhError, ghGraphql, ghPaginated } from './gh.js'
 import type { BotAccount } from './app.js'
 import { type Accounts, bareName, isGoAhead, isStop, namesToResolve } from './signals.js'
-import { redact } from './redact.js'
+import { redact, storedForm } from './redact.js'
 import {
   AdapterError,
   type Artifact,
@@ -609,7 +609,9 @@ export class GitHubTracker implements Tracker {
    * matches words, and a link's words appear in links to other messages too. Whole means not
    * followed by more of a path, since a link to message 3 is the start of a link to message 30.
    */
-  async findLinking(repo: string, url: string): Promise<string | undefined> {
+  async findLinking(repo: string, asWritten: string): Promise<string | undefined> {
+    // `createIssue` redacted the body that holds the link, so the link is looked for as redacted.
+    const url = storedForm(asWritten)
     const found = await this.search({ tracker: this.name, repo, query: `is:issue in:body "${url}"` })
     const whole = new RegExp(`${url.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w/-])`)
     return found.find((c) => whole.test(c.body))?.url

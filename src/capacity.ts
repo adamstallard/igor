@@ -1,4 +1,5 @@
 import { appendRecord } from './state.js'
+import { storedForm } from './redact.js'
 import { resolveReset } from './reset.js'
 import {
   BudgetError,
@@ -115,8 +116,9 @@ export function spendInInstance(records: readonly SpendRecord[], seat: string, b
   const start = Temporal.Instant.from(bounds.start)
   const end = Temporal.Instant.from(bounds.end)
   let total = 0
+  const stored = storedForm(seat)
   for (const record of records) {
-    if (record.seat !== seat) continue
+    if (record.seat !== stored) continue
     const cost = record.costUsd
     if (cost === undefined || !Number.isFinite(cost)) continue
     let at: Temporal.Instant
@@ -197,8 +199,9 @@ function observedSpan(observation: Observation, length: Temporal.Duration): Inst
  * single model because that cap is a separate window nothing here derives against.
  */
 function newestFirst(observations: readonly Observation[], seat: string, window: Window): Observation[] {
+  const stored = storedForm(seat)
   const ordered = observations
-    .filter((o) => o.seat === seat && o.window === window && o.model === undefined)
+    .filter((o) => o.seat === stored && o.window === window && o.model === undefined)
     .flatMap((o) => {
       const at = instantOf(o.at)
       return at === undefined ? [] : [{ o, at }]
@@ -469,8 +472,9 @@ export function spentFor(
   const present = instantOf(now)
   if (present === undefined) return undefined
   let held: { spent: SpentWindow; until: Temporal.Instant } | undefined
+  const stored = storedForm(seat)
   for (const o of observations) {
-    if (o.seat !== seat || o.window !== window || o.model !== undefined) continue
+    if (o.seat !== stored || o.window !== window || o.model !== undefined) continue
     if (!Number.isFinite(o.percentUsed) || o.percentUsed < 100) continue
     const at = instantOf(o.at)
     if (at === undefined || Temporal.Instant.compare(at, present) > 0) continue

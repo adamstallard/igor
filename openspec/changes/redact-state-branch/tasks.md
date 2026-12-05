@@ -41,6 +41,12 @@
       No code in this change signs a text, so nothing is built here. The rule is a Constraint in
       `openspec/specs/task-execution/decisions.md`; its requirement, code and tests belong to
       `signed-publishing` (#153), the change that adds the signing.
+- [x] 2.6 `storedForm` in `src/redact.ts` gives a value as the state branch and posted text hold
+      it. `spendByRole`, `roleSharePercent` and the seat's condition and observation reads in
+      `src/budget.ts`, `spendInInstance`, `newestFirst` and `spentFor` in `src/capacity.ts`,
+      `conditionOf` and `roleConditions` in `src/conditions.ts`, the callbacks that find a seat's
+      reading by a condition's seat in `src/wiring.ts` and `src/cli.ts`, `appKeyFor` in
+      `src/wiring.ts`, and `findLinking` in `src/github-adapter.ts` compare against it.
 
 ## 3. Tests
 
@@ -103,3 +109,7 @@
       states with its evidence.
 - [ ] 3.11 Tag each test above with the `@scenario task-execution: <Scenario name>` of every
       scenario it checks, so that when this change is archived none of its scenarios is untagged.
+- [x] 3.12 `test/stored-form.test.ts`: each of these is found where the stored value was
+      redacted, and each test fails without task 2.6: a seat's spend; its capacity observation
+      and its refusal; a condition on it, as `chooseSeat`, `renderBudget` and
+      `renderCredentials` read it; and an issue made from a chat message. A text redacted twice, with a variable holding `redacted`, is redacted once.

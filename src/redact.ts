@@ -248,6 +248,11 @@ function knownValues(env: NodeJS.ProcessEnv, now: number = Date.now()): string[]
       for (const form of forms(value)) values.add(form)
     }
   }
+  // A value that is part of the marker, such as a placeholder variable holding `redacted`, would
+  // match inside every `[redacted]` already written. Redacting an already redacted value again, as
+  // `conditionsFrom` does with the keys it reads from stored rows, would then change it a second
+  // time, and the record would be missed.
+  for (const value of values) if (REDACTED.includes(value)) values.delete(value)
   return [...values].sort((a, b) => b.length - a.length)
 }
 
@@ -295,6 +300,15 @@ function redactWith(text: string, values: readonly string[]): string {
 /** One string, redacted. */
 export function redact(text: string, env: NodeJS.ProcessEnv = process.env): string {
   return redactWith(text, knownValues(env))
+}
+
+/**
+ * The form `value` takes on the state branch and in a text the Igor posted: the value after
+ * credential redaction. Code that compares a value it reads back from either with one it holds
+ * as written compares against this form, since the copy it reads was redacted when it was written.
+ */
+export function storedForm(value: string, env: NodeJS.ProcessEnv = process.env): string {
+  return redact(value, env)
 }
 
 /**

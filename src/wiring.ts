@@ -12,6 +12,7 @@ import {
 import { boundsForSeats, loadObservations } from './capacity.js'
 import { overBudgetMessage, recordFiring, renderLore, selectEntries } from './firing.js'
 import { recordExecution } from './execute.js'
+import { storedForm } from './redact.js'
 import { appendRecord, readLog } from './state.js'
 import { loadAll } from './store.js'
 import { sweepAbandonedTrees, type SweepOptions } from './sweep.js'
@@ -107,7 +108,7 @@ export async function wire(
   /** A hash of the App's private key, once `appCredential` has been given it. */
   let appKey: string | undefined
   const appKeyFor = (key: string): string | undefined =>
-    scopeOf(key)?.kind === 'igor' && key === appCredentialKey(role.name) ? appKey : undefined
+    scopeOf(key)?.kind === 'igor' && key === storedForm(appCredentialKey(role.name)) ? appKey : undefined
   /** The first condition on the role that keeps it from taking an item, and every one now due. */
   const ownStop = (conditions: readonly Condition[]) => {
     const own = roleConditions(conditions, role.name)
@@ -138,7 +139,7 @@ export async function wire(
       const now = Date.now()
       const conditions = conditionsFrom(rows, settings, now, (key) => {
         const scope = scopeOf(key)
-        if (scope?.kind === 'seat') return readings.find((r) => r.seat.id === scope.name)?.fingerprint
+        if (scope?.kind === 'seat') return readings.find((r) => storedForm(r.seat.id) === scope.name)?.fingerprint
         return appKeyFor(key)
       })
       const { stop, due } = ownStop(conditions)

@@ -5,7 +5,8 @@
 *Credential redaction*, the one rule applied wherever a change says text is redacted, SHALL replace
 with `[redacted]` every registered secret, matched as written, JSON-escaped and URL-encoded,
 wherever it appears, longest first, and every token of a listed shape. No value shorter than 8
-characters is registered, even one a later requirement names. The set of registered secrets is held
+characters is registered, even of a kind a later requirement registers, and no value that is part of
+`[redacted]` is matched. The set of registered secrets is held
 only in memory, never written or logged.
 
 #### Scenario: The longer of two registered secrets is replaced whole
@@ -22,6 +23,13 @@ only in memory, never written or logged.
 
 - **WHEN** text quotes a registered secret inside a JSON string or a URL's query
 - **THEN** credential redaction replaces the escaped or encoded secret with `[redacted]`
+
+#### Scenario: Text redacted twice is redacted once
+
+- **WHEN** `PLACEHOLDER_API_KEY` in the Igor's environment, a variable credential redaction
+  matches by its value, holds `redacted`, and credential redaction runs over a text it has
+  already redacted
+- **THEN** the text is unchanged
 
 #### Scenario: Text holding no secret is unchanged
 
@@ -374,6 +382,38 @@ under the key as written would miss the stored watermark.
 - **WHEN** a source's repository name holds a value that credential redaction matches, and a cycle
   has stored the source's watermark
 - **THEN** the next cycle finds the watermark and is not a first run, which has no watermark and looks back over a bounded window
+
+### Requirement: A value read back is compared in its redacted form
+
+Where the Igor compares a value it reads back from the state branch, or from a text it posted,
+with a value it holds as written, it SHALL compare against the held value after credential
+redaction has run over it, because the copy it reads was redacted when it was written.
+
+#### Scenario: A seat's spend is counted where its id was redacted
+
+- **WHEN** a seat's id holds a value that credential redaction matches, and its runs' spend rows
+  on the state branch hold that id redacted
+- **THEN** the Igor counts those runs' spend as the seat's, by role and within the seat's window
+
+#### Scenario: A capacity observation is found where its seat's id was redacted
+
+- **WHEN** a seat's id holds a value that credential redaction matches, and an observation of its
+  usage on the state branch holds that id redacted
+- **THEN** the Igor derives the seat's capacity from that observation
+
+#### Scenario: A condition is found where its key was redacted
+
+- **WHEN** a seat's id or a role's name holds a value that credential redaction matches, and the
+  run rows that met a condition on that seat or role hold the condition's key, such as
+  `seat:<id>:token`, redacted
+- **THEN** the Igor finds that condition when it asks about the condition's key as written
+
+#### Scenario: An issue made from a chat message is found again where its link was redacted
+
+- **WHEN** the Igor made an issue from a chat message, the issue's body links the message, and
+  the link held a value that credential redaction matched, so the body was posted with the link
+  redacted
+- **THEN** reading the message again, the Igor finds that issue and makes no second one
 
 ### Requirement: File contents, names, chat posts and the process log are left as written
 

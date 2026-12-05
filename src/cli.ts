@@ -41,6 +41,7 @@ import { boundsForSeats, loadObservations, observeSeat, seatToObserve } from './
 import { wire } from './wiring.js'
 import { readLog } from './state.js'
 import { repoFromCheckout } from './github.js'
+import { storedForm } from './redact.js'
 import { staleBuildWarning } from './staleness.js'
 import { provenanceFromCitations, ProvenanceInputError } from './entry.js'
 import type { Entry, Status } from './entry.js'
@@ -715,7 +716,7 @@ program
     const now = Date.now()
     const conditions = conditionsFrom(rows, config.conditions, now, (key) => {
       const scope = scopeOf(key)
-      return scope?.kind === 'seat' ? readings.find((r) => r.seat.id === scope.name)?.fingerprint : undefined
+      return scope?.kind === 'seat' ? readings.find((r) => storedForm(r.seat.id) === scope.name)?.fingerprint : undefined
     })
     process.stdout.write(renderBudget(readings, bounds, observations, conditions))
     if (options.credentials === true) {
