@@ -504,6 +504,15 @@ the change stays open, the pull request's body SHALL say so, with the reason.
 - **AND** the implementation is published with the change still under `openspec/changes/`, and
   the pull request's body says that the change is still open and gives the worker's reason
 
+#### Scenario: A worker that cannot run openspec leaves the change open
+
+- **WHEN** the list of commands the role lets its worker run (`commands`) does not include
+  `openspec`
+- **THEN** the change is not archived, and the implementation is published with the change
+  still open
+- **AND** the pull request's body says that the change is still open, with what the worker said
+  about it
+
 #### Scenario: An archive that fails validation is left out
 
 - **WHEN** the worker archives the change and `openspec validate` fails on its tree
@@ -521,8 +530,9 @@ the change stays open, the pull request's body SHALL say so, with the reason.
 Where the worker archives the change, it SHALL first write, for each unticked task it wants
 carried on, an issue's title and body in `follow-up-issues.md` in the change's directory, and
 tick the task with `(issue: <title>)`. It SHALL remove each unticked task it judges no longer
-needed from `tasks.md`, with no reason. Before the loop builds the commit, it SHALL file one
-issue per entry, replace each `(issue: <title>)` with that issue's link, and remove the file.
+needed from `tasks.md`, with no reason. Before the loop builds the commit, it SHALL file an
+issue for each entry it may file, replace each `(issue: <title>)` with that issue's link, and
+remove the file.
 
 #### Scenario: An unticked task carried on gets an issue and a pointer
 
@@ -541,6 +551,50 @@ issue per entry, replace each `(issue: <title>)` with that issue's link, and rem
 
 - **WHEN** the worker does not archive the change
 - **THEN** no issue is filed from the file, and the file is removed from the tree
+
+### Requirement: A follow-up issue is filed for a task, after the archive is checked
+
+The loop SHALL file issues from `follow-up-issues.md` only once `openspec validate` has passed
+on the archive. It SHALL file an issue for an entry only where exactly one ticked task carries
+that entry's title. It SHALL name each entry it did not file in the pull request's body, and
+SHALL remove the tick and the `(issue: <title>)` from each task that carries its title.
+
+#### Scenario: A failed validation files no issue
+
+- **WHEN** the worker archives the change, `follow-up-issues.md` holds one entry, and
+  `openspec validate` fails on the tree
+- **THEN** no issue is filed, and `follow-up-issues.md` is not in the commit
+- **AND** the change is published open
+
+#### Scenario: An entry no task names is not filed
+
+- **WHEN** `follow-up-issues.md` holds an entry whose title no ticked task carries
+- **THEN** no issue is filed for that entry, and the pull request's body names the entry
+
+#### Scenario: A title two tasks carry is not filed
+
+- **WHEN** two ticked tasks carry `(issue: <title>)` with the same title
+- **THEN** no issue is filed for that entry, the pull request's body names it, and both tasks
+  are unticked in the archived `tasks.md`
+
+### Requirement: A follow-up issue notifies nobody and is filed once
+
+The loop SHALL write each `@` in an entry's title or body so that it notifies nobody. Each
+follow-up issue's body SHALL end with a link to the pull request. Where an open issue by the
+Igor's own App already has an entry's title and ends with that link, the loop SHALL put that
+issue's link on the entry's task and SHALL file no second issue for the entry.
+
+#### Scenario: A mention in an entry notifies nobody
+
+- **WHEN** an entry's body holds `@someone`
+- **THEN** the filed issue shows that text and `someone` is not notified
+
+#### Scenario: A phase two that runs again files no second issue
+
+- **WHEN** a phase two filed an issue for an entry and then lost its claim before publishing,
+  and a later phase two on the same pull request writes an entry with the same title
+- **THEN** the loop puts the link of the issue already filed on the entry's task, and files no
+  other
 
 ### Requirement: Phase two hands back to the role's reviewers
 

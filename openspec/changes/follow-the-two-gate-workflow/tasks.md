@@ -254,12 +254,16 @@ Code is cited by file and name; line numbers drift.
       deferred. So that text a worker wrote cannot carry the line, remove it from every other
       text the Igor posts on an item or a pull request, as task 3.5 removes the line that
       marks a review answered
-- [ ] 10.4 *Only a person with write access restarts an item whose spec merged unapproved*: a
-      comment on the item after the question restarts the item only where its author is not a
-      `Bot` account and has write access, read by the permission read of task 4.1. The next run
-      is then phase two on a fresh branch from the merged artifact's base branch, implementing the merged change's
-      tasks. Any other reply leaves the item deferred
-- [ ] 10.5 Tests for each scenario of the three requirements that 10.2 to 10.4 name, and for
+- [ ] 10.4 *Only a person with write access restarts an item whose spec merged unapproved* and
+      *Neither a stop nor an edit restarts an item whose spec merged unapproved*: a comment on
+      the item after the question restarts the item only where its author is not a `Bot`
+      account and has write access, read by the permission read of task 4.1. That comment makes the
+      next run phase two, on a fresh branch from the merged artifact's base branch, implementing
+      the merged change's tasks. A comment that `work-claiming`'s stop check reads as a stop is
+      left to that check, which stops the item, and is never counted as the restarting
+      comment. An edit to the item's title, body or labels restarts nothing. A comment from
+      anyone else leaves the item deferred
+- [ ] 10.5 Tests for each scenario of the requirements that 10.2 to 10.4 name, and for
       the merged-spec scenario under each of *An approving review from someone with authority
       is the go signal* and *A review stays current through merges of the base and is answered
       only by name*
