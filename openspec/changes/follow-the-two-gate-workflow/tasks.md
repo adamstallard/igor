@@ -76,14 +76,17 @@ Code is cited by file and name; line numbers drift.
       (`src/loop.ts`). They go into a `toResume` list beside `toCatchUp`
       (`src/loop.ts`), carrying whether they are to be revised or implemented. A conflicting
       artifact goes to `toCatchUp` first and is resumed on a later cycle
-- [ ] 5.4 Put `toResume` through the stop gate and the deferral gate as `toCatchUp` goes
-      (`src/loop.ts`), then through the lane (settled question 9). It holds no watermark, and no
-      triage call is made for it
+- [ ] 5.4 *A resumed item passes the stop gate and the deferral gate*: put `toResume` through
+      the stop gate and the deferral gate as `toCatchUp` goes (`src/loop.ts`), then through the
+      lane (settled question 9). The lane's `age` constraint is not applied to a resumed item;
+      every other lane constraint is. A resumed item does not hold its source's watermark back,
+      and no triage call is made for it
 - [ ] 5.5 Record a resume decision at the universal stage, as a catch-up is recorded
       (`src/loop.ts`)
 - [ ] 5.6 Tests: approved → resumed; approved while a draft → resumed; changes requested →
       resumed; awaiting review → skipped; an approval past phase one → skipped; somebody else's → skipped;
-      stopped, held by another party or excluded by the lane → not resumed; approval found with
+      stopped, held by another party or excluded by the lane → not resumed; an item older than
+      the lane's `age` constraint allows → resumed; approval found with
       the item's `updatedAt` untouched
 - [ ] 5.7 *An actionable review lifts a deferral of its item*: at the deferral gate that 5.4
       puts `toResume` through (`src/loop.ts`), a deferred item passes where the open artifact

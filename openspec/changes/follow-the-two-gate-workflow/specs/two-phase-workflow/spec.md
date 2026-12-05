@@ -479,10 +479,11 @@ The same approval SHALL NOT be acted on again.
 
 ### Requirement: A resumed item passes the stop gate and the deferral gate
 
-A two-phase item resumed for a revision or for phase two SHALL pass the universal skips, the stop
-gate and the deferral gate before it is claimed, and the role's lane predicates SHALL apply. No
-model triage call SHALL be made for it, and its source's watermark SHALL move as if the item had
-not been examined.
+A two-phase item resumed for a revision or for phase two SHALL be claimed only where no
+universal skip applies to it and it passes the stop gate and the deferral gate. The role's lane
+predicates SHALL apply, except the whole of the lane's `age` constraint: a resumed item SHALL be
+exempt from it, because the wait for review is what aged the item. No model triage call SHALL be
+made for it, and it SHALL NOT hold its source's watermark back.
 
 #### Scenario: A stopped item is not resumed
 
@@ -498,6 +499,12 @@ not been examined.
 
 - **WHEN** the item gained a label the role's lane excludes after phase one
 - **THEN** phase two does not start
+
+#### Scenario: An item older than the lane's age limit is still resumed
+
+- **WHEN** the role's lane sets `age` with `max_days: 30`, and an approval becomes actionable on
+  the phase-one artifact of an item whose age, as that constraint measures it, is 45 days
+- **THEN** phase two starts
 
 #### Scenario: Resuming costs no triage call
 

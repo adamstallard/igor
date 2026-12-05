@@ -215,7 +215,7 @@ A resumed item is decided at the universal stage, as a catch-up is. The model st
 run, because the approval is the decision about the item, and re-triaging an item a person just
 approved could veto them. The stop gate and the deferral gate still run.
 
-Lane predicates run (settled question 9).
+Lane predicates run (settled question 9), except the lane's `age` constraint.
 
 ### An actionable spec of one's own is not duplicated work
 
@@ -377,7 +377,10 @@ was to ask in every case.
 9. **Lane predicates on a resumed item.** A catch-up gets only the universal skips. *Recommend:*
    the lane **does** apply to phase two and to revisions. A person who relabels the item `Human`
    between the phases has said the opposite of go, and the lane is the cheapest place to honour
-   that. The model stage still does not run.
+   that. The model stage still does not run. *Also settled, beside the recommendation:* the
+   lane's `age` constraint does not apply to a resumed item. An item that grew older than
+   `max_days` while its spec waited for review would otherwise be skipped by the lane when its
+   approval arrived. Phase two would then not start, and the approver would be told nothing.
 10. **Completion at phase one.** Phase one releases only, leaving the item open. In the code this
     change builds on, no role setting closes an item when a run finishes, so phase one is no different from any run.
 11. **A fresh claim at phase two, and at each revision.** *Recommend:* yes, on the item, through
@@ -499,13 +502,6 @@ written.
     worker's. The requirement would say so, and each hand-back would cost one more run.
       - *Recommend:* the worker runs the read. `signed-publishing` (#153) works the same way: the
     worker signs, and the loop only verifies the signature and copies its value onto the commit.
-- **A lane that excludes by age.** A role's `lane` can exclude items older than a number of
-  days (`age` with `max_days`, in `role-config`), and *A resumed item passes the stop gate and
-  the deferral gate* applies the lane to a resumed item. An item whose spec waited for review
-  past that age is excluded when the approval arrives, and the approver is told nothing. Either
-  a resumed item is exempt from the lane's `age` constraint, or the Igor replies on the artifact
-  that the lane now excludes the item. *Recommend:* exempt a resumed item from `age`, and from
-  no other lane constraint.
 - **Decision records at phase one.** The spec-check skill keeps a capability's decision record
   at `openspec/specs/<capability>/decisions.md` and has a spec pull request edit it. That path
   is outside `openspec/changes/**`, so phase one drops the edit, and a person who pushes one
