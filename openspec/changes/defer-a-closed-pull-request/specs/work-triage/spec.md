@@ -150,14 +150,15 @@ read shows write access. A stop, as `work-claiming` defines one, SHALL NOT answe
 
 ### Requirement: On Linear, a workspace member who is not a guest is a writer
 
-Where an item lives on a tracker other than the code host, as on Linear, *Only a writer answers a deferral*
-SHALL count a member of the tracker's workspace who is neither a guest nor an app user as having
-write access, for a reply and an edit alike, and nobody else. The Linear adapter reports who
-counts.
+On a Linear item, *Only a writer answers a deferral* SHALL count as a writer, in place of write
+access, only a workspace member who is neither a guest nor an app user, because nothing maps a
+Linear user to a code host account. An edit SHALL answer only where Linear's history names such a
+member, and a failed read of the member SHALL answer nothing.
 
 #### Scenario: A workspace member's reply answers on Linear
 
-- **WHEN** a member of the Linear workspace who is neither a guest nor an app user comments on a deferred Linear issue
+- **WHEN** a member of the Linear workspace who is neither a guest nor an app user comments on a
+  deferred Linear issue
 - **THEN** the comment answers the deferral
 
 #### Scenario: A guest does not answer on Linear
