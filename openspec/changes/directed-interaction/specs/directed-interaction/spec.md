@@ -23,6 +23,12 @@ author's write access before it hands the item on.
 - **THEN** the source's next read, which starts 120 seconds before its watermark, returns the
   pull request, carrying that review's id, link, author and text as its requester
 
+#### Scenario: A mention held back keeps the watermark below it
+
+- **WHEN** the mentions source holds a mention back, because no seat of the role has budget left
+  or the item is stopped
+- **THEN** its watermark stays below that mention, so a later read returns it again
+
 #### Scenario: Mentioned on an item discovery would not return
 
 - **WHEN** a person with write access mentions the Igor on an item outside its query
@@ -39,13 +45,23 @@ author's write access before it hands the item on.
   read and that holds none of its artifacts
 - **THEN** the item does not reach triage
 
+### Requirement: A run a mention starts ends with a reply
+
+A run a mention starts SHALL end with the role's bot account replying, linking the mention, except
+where a stop ends it or *A mention being answered counts as being acted on* leaves the mention to
+a later cycle. A handoff message linking the mention counts as that reply.
+
+#### Scenario: A finished run replies
+
+- **WHEN** a run a mention started finishes its work
+- **THEN** the role's bot account posts a reply linking the mention
+
 ### Requirement: An answered mention is not answered again
 
-A run a mention starts SHALL end with the role's bot account replying, linking the mention,
-unless a stop ends it; a handoff message linking it counts. Any such reply answers the mention, unless it gives only the
-hour the role's seats return (*A mention waiting for a seat is told when one returns*). The Igor SHALL NOT answer an answered mention, or one its worker
-is acting on. Where only an issue the mention asked for links it, the Igor SHALL reply with the
-issue's link.
+A reply from the role's bot account linking a mention answers it, unless it gives only the hour the
+role's seats return, as the reply to a mention held back for a seat does. The Igor SHALL NOT answer
+an answered mention, or one its worker is acting on. Where only an issue the mention asked for
+links it, the Igor SHALL reply with the issue's link.
 
 #### Scenario: A reply makes the mention answered
 
@@ -256,6 +272,11 @@ was asked for, nobody has a draft pull request to close.
 - **WHEN** the investigation produces a change small enough to read
 - **THEN** the reply contains it, rather than describing that a change exists
 
+#### Scenario: The worker judges what is short
+
+- **WHEN** the worker's standing instruction says how short a change must be to paste
+- **THEN** the reply follows it, and no configured count of lines decides
+
 #### Scenario: A longer change is described
 
 - **WHEN** the investigation produces a change too long to read in a comment
@@ -263,13 +284,24 @@ was asked for, nobody has a draft pull request to close.
 
 ### Requirement: A mention never widens the role
 
-A mention MUST NOT widen what the role permits: an action outside the role's permissions SHALL be
-refused, as it would be without the mention.
+A mention MUST NOT widen what the role permits: an action outside the role's permissions is
+refused, as `task-execution`'s *Only reversible artifacts are produced* refuses any output outside
+the role's list when no mention is involved.
 
 #### Scenario: A mention cannot widen the action space
 
 - **WHEN** a mention asks for something outside the role's permissions
 - **THEN** the action is refused, as it would be without the mention
+
+### Requirement: A reply is never read as a stop or a go-ahead
+
+A reply to a mention SHALL NOT be worded so that `work-claiming` reads it as a stop or a go-ahead,
+since either would act on every Igor on the item.
+
+#### Scenario: An answer that begins with "stop" is reworded
+
+- **WHEN** the worker's answer begins "Stop retrying on 500s and add backoff"
+- **THEN** the reply posted does not open with "stop", and no Igor on the item is stopped by it
 
 ### Requirement: A role that may not comment does nothing for a mention
 
@@ -523,9 +555,9 @@ repository's collaborators can read them.
 ### Requirement: An answer to a question the Igor asked may be acted on
 
 An Igor MAY ask numbered questions, options lettered, in the description of an artifact it
-authored, writing each question and its options to the execution log as its question record.
+authored, writing each question and its options to the execution log as a question record.
 Where a reply from someone with write access mentions the asker and names a question and option,
-such as `2b`, the asker SHALL act on that option within its role. The choice SHALL be matched
+such as `2b`, the asker SHALL act on that option within its role, only where *A mention narrows what an Igor may do* allows work. The choice SHALL be matched
 against the question record, never against the artifact's text.
 
 #### Scenario: The question goes in the description

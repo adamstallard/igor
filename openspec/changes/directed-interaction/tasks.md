@@ -61,7 +61,10 @@
       whether a review's author has write access, calls the same read
 - [ ] 2.2 Cache per requester for the cycle, so one person asking twice costs one request
 - [ ] 2.3 A mention without write access is no signal: no reply, no checkout, no worker run,
-      and the item unaffected either way
+      and the item unaffected either way. A stranger's comment, mention or not, still lifts a
+      hand-back (an item deferred until someone answers) under `work-triage`, until #141's *Only a
+      writer answers a deferral* archives, right after this change in #204's order; this change
+      leaves that gap as it is
 - [ ] 2.4 Treat a failed permission read as no write access
 - [ ] 2.5 Tests for each, including that an item a stranger mentioned is still eligible on its
       own merits, that an organization member without write access is a stranger, and that a
@@ -94,7 +97,8 @@
       request. For such a mention, the model stage's verdict also says whether it asks for work;
       one that asks for none gets an answer only
 - [ ] 3.3 For an answer only, the worker is told it may not push, open a pull request or post anything
-      but its reply, and that the reply contains a change short enough to read and describes a
+      but its reply, and the loop refuses any push, pull request or post from that run other than
+      the reply, as it refuses output outside the action space. The worker is told to make the reply contain a change short enough to read and describes a
       longer one; reply on the item with no claim (no `igor:<role>` label), no claim message and no settle interval. When the run
       starts, write an execution-log record naming the mention, and another when it ends, as #150's task 13.29 records a
       mention whose run on a phase-one pull request waits for its consistency read. Have 1.2c
@@ -107,6 +111,10 @@
       started, as a claim's re-read does; on a stop, post nothing and write the end record marked
       stopped. A run that failed on a fact about the Igor (a spent budget, an unset seat token)
       posts no failure reply
+- [ ] 3.3b Before posting a reply to a mention, check it with `work-claiming`'s own stop and
+      go-ahead reading, which looks at a comment's opening and at "stop" beside an Igor's name; if
+      either matches, reword the reply until neither does, for instance by putting "Answer:"
+      before an opening "stop"
 - [ ] 3.4 An answer that opens an issue or acts on a chosen option takes a claim on the item
       first. On an artifact the Igor authored, the item is the one the artifact is for, found
       through the tracker adapter's link from the artifact; a push to the artifact claims it too, and
@@ -162,13 +170,16 @@
       covers all of it. In every reply to a mention, do the same outside fenced code blocks,
       which GitHub never turns into mentions, so a change the reply carries still works when
       copied. Find the fences by GitHub's own GFM rules, including `~~~` fences and fences inside
-      blockquotes and list items. Treat an unclosed fence as no fence and write U+200B inside it
+      blockquotes and list items; a fence line inside an HTML block, such as one `<details>`
+      opens, is raw HTML and no fence, so U+200B goes after an `@` there. Treat an unclosed fence as no fence and write U+200B inside it
       too: GFM would run it to the end of its container, but the margin costs only that rare
       reply's code. Do not wrap the copied words in the issue in a code span instead: a backtick or blank line in it would
       end the span early and leave the rest able to mention. Do not work the issue. Use the adapter's
       `findLinking` and `createIssue`, which the chat path already uses
 - [ ] 8.2b Filing on Linear uses a Linear tracker adapter's issue creation and its search for an
       issue linking the mention. `main` has no Linear adapter, so build the adapter with those two calls
+- [ ] 8.2c Before building 8.2b, measure whether Linear's API finds an issue by a link in its
+      description (design.md)
 - [ ] 8.2a Where the role claims on another tracker and the mention is on a private repository,
       file the issue with a link to the mention and the requester's name only, copying no words.
       Read the repository's visibility from GitHub when filing, not from a cached value, since an
@@ -195,7 +206,7 @@
       anybody in a Linear issue's description, as 8.7a did on GitHub (design.md)
 - [ ] 8.8 Tests for each, including an edited-in question, a reply from someone without write
       access, a second request for the same issue, a copied `@` (compare code points, since
-      U+200B is invisible), and a filed issue that a role's query finds
+      U+200B is invisible), a fence line inside a `<details>` block, and a filed issue that a role's query finds
 
 ## 9. Archiving
 
