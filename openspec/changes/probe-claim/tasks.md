@@ -62,9 +62,10 @@
       append deadline, and record the figure, with how it was measured, as the Evidence of a
       Rationale entry for *A probe's append deadline and settle interval are fixed in code* in
       `openspec/specs/stuck-conditions/decisions.md`
-- [ ] 4.2 Measure whether a read through GitHub's contents API returns every write another client
-      has landed, which the probe settle interval assumes; where it does not, report it to Adam
-      before 2.1 ships
+- [x] 4.2 Measure whether a read through GitHub's contents API returns every write another client
+      has landed, which the deciding read relies on. It does, in 60 of 60 trials; the
+      Rationale entry for *The read that decides a probe is fresh, in storage order* in
+      `openspec/specs/stuck-conditions/decisions.md` holds the measurement and its limits
 - [ ] 4.3 Once 4.1 sets the append deadline, check that `SWEEP_AFTER_MS` still exceeds by 5
       minutes the longest a live Igor's probe row can go before the run row that ends it,
       counting one probe settle interval per key, `work-claiming`'s settle interval for the

@@ -1,12 +1,9 @@
 ## Open Questions
 
-Of the four questions below, task 4.2 measures the contents API's reads and task 4.3 the lapse
-bound's margin. The midnight-gap and key-order questions are argued, not measured, and task 4.5
-files them as an issue.
+Of the three questions below, task 4.3 measures the lapse bound's margin. The midnight-gap and
+key-order questions stay open: no task in this change answers them, and task 4.5 files them as
+an issue for later work, such as a model with several conditions.
 
-- **Whether GitHub's contents API returns every write another client had landed.** The probe
-  settle interval assumes it; task 4.2 measures it, and reports to Adam before task 2.1 ships
-  where it does not hold.
 - **Whether the probe's lapse bound, `SWEEP_AFTER_MS`, still exceeds a live row's longest life
   by 5 minutes.** *Every Igor in a scope judges a probe row's lapse alike, from the log* requires
   that margin, the clock skew it assumes between hosts. A probe row lapses once it is older than
