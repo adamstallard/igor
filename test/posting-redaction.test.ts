@@ -115,11 +115,17 @@ describe('text Igor posts is redacted before it is sent', () => {
     expectClean()
   })
 
+  // `igor propose` opens its pull request with openPullRequest, and makes its commit with
+  // createBranchWithFiles, the next test: together the two check the scenario tagged on each.
+  // spec-trace's CI check reads the tag, and fails if it names no scenario.
+  // @scenario task-execution: A pull request `igor propose` opens for a person is redacted
   it("openPullRequest's title and body, called directly as lore proposals do", async () => {
     await openPullRequest('o/r', 'lore/x', 'main', `Lore ${GITHUB}`, leak)
     expectClean()
   })
 
+  // `igor propose`'s commit; commitOnBranch, below, is the code host's path, not propose's.
+  // @scenario task-execution: A pull request `igor propose` opens for a person is redacted
   it("createBranchWithFiles's commit message", async () => {
     await createBranchWithFiles('o/r', 'lore/x', 'base', [{ path: 'a.md', content: 'x' }], [], leak)
     expectClean()

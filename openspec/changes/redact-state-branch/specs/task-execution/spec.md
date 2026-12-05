@@ -291,10 +291,10 @@ digit or `_` follows it.
 ### Requirement: Every write to the state branch, and every text the Igor posts to a tracker or code host, is redacted
 
 Credential redaction SHALL run, before writing or sending, over all the Igor writes to the state
-branch, whole documents, appended records, each string and object key in them, and commit messages;
-and over every text it posts to a tracker or code host: every comment, title, body and commit
-message, a merge commit's included. Text carrying a signature in a footer or trailer is redacted
-like any other.
+branch, each string and object key of every document and record, and commit messages; and over
+every comment, title, body and commit message it posts to a tracker or code host, merge commits
+included, and a pull request a person opens with `igor propose` too. Signed text is redacted like
+any other.
 
 #### Scenario: A token in a run's failure does not reach the branch
 
@@ -338,6 +338,12 @@ like any other.
 
 - **WHEN** the Igor opens a pull request whose title, body or commit message quotes a GitHub
   token
+- **THEN** each text sent to the code host holds `[redacted]` where the token was
+
+#### Scenario: A pull request `igor propose` opens for a person is redacted
+
+- **WHEN** a person runs `igor propose`, and the title, body or commit message of the pull
+  request it opens quotes a GitHub token
 - **THEN** each text sent to the code host holds `[redacted]` where the token was
 
 #### Scenario: A token in an issue's title or body is not sent
