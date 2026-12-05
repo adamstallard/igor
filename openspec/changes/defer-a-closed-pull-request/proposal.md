@@ -11,7 +11,7 @@ item an Igor handed back, so on a public repository anyone can restart work the 
 
 ## What Changes
 
-- `work-triage` gains *A pull request closed without merging defers its item, and asks why* and
-  *Only a writer answers a deferral*. Its *An item handed back is not re-worked until something
-  answers* then accepts as an answer only a reply or an edit that *Only a writer answers a
-  deferral* accepts.
+- In `work-triage`, an Igor defers an item whose pull request it opened was closed unmerged,
+  asks why, and works the item again, on a new branch, once someone with write access answers;
+  only such a person answers any deferral. In `work-claiming`, a hand-over made before the close
+  does not restart the item.

@@ -17,8 +17,9 @@ and what followed it, never from the record of handed-back items.
 #### Scenario: The Igor asks what the close meant, once
 
 - **WHEN** an Igor first finds that its pull request for an item was closed without merging
-- **THEN** it says on the item that it has stopped, and asks whether to try another approach or
-  leave it
+- **THEN** it says on the item that it has stopped, asks whether to try another approach, and
+  says that someone with write access can reply to have the item worked again, or close the item
+  to drop it
 - **AND** it does not ask about that pull request again, on any later cycle
 
 #### Scenario: An answer restarts it
@@ -141,6 +142,22 @@ read shows write access. A stop, as `work-claiming` defines one, SHALL NOT answe
 - **WHEN** someone with write access stops the Igor on a deferred item
 - **THEN** the stop does not answer the deferral, so the item stays deferred once the stop's
   cooldown ends
+
+### Requirement: On Linear, a workspace member who is not a guest is a writer
+
+Where an item's tracker gives it no repository, as on Linear, *Only a writer answers a deferral*
+SHALL count a member of the tracker's workspace who is not a guest as having write access, for a
+reply and an edit alike, and nobody else. The Linear adapter reports it.
+
+#### Scenario: A workspace member answers on Linear
+
+- **WHEN** a member of the Linear workspace who is not a guest comments on a deferred Linear issue
+- **THEN** the comment answers the deferral
+
+#### Scenario: A guest does not answer on Linear
+
+- **WHEN** a guest of the Linear workspace comments on a deferred Linear issue
+- **THEN** the item stays deferred
 
 ## MODIFIED Requirements
 

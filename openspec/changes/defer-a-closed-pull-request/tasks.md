@@ -15,19 +15,24 @@
 
 ## 2. Asking, and deferring
 
-- [ ] 2.1 The first time a close is found, post the question on the item. **Carried verbatim; may
-      be reworded only with the owner's agreement:**
+- [ ] 2.1 The first time a close is found, post the question on the item. **Post this text exactly;
+      review may reword it:**
 
       ```
-      **<role>**'s pull request <ref> was closed without being merged, so it has stopped working
-      on this. Should it try a different approach, or leave it? Reply here to restart it.
+      **<role>**'s pull request <ref> was closed without being merged, so **<role>** has stopped
+      working on this. Should it try a different approach? Someone with write access can reply
+      here to restart its work, or close this issue to drop it.
       ```
 
 - [ ] 2.2 Read the deferral from the item's own comments, not from `deferred.json`: the item is
       deferred while the Igor's question naming that pull request has no answer after it, and
       the question is posted only where no such question exists. A pruned or lost record then
       changes nothing
-- [ ] 2.3 A restarted item opens its pull request on a branch the repository does not already
+- [ ] 2.3 A hand-over standing when the close is found does not start work: the Igor asks its
+      question instead. A writer who removes the label and adds it again after the
+      question answers the question: the addition is a `LabeledEvent` whose actor is a writer
+      (task 3.2)
+- [ ] 2.4 A restarted item opens its pull request on a branch the repository does not already
       hold, by adding `-2` to the name `branchFor` gives, or the lowest higher number free. Write
       that function here: the open change `follow-the-two-gate-workflow`, built after this one,
       names a taken branch the same way in *A branch name already taken gets a number* and reuses
@@ -51,7 +56,10 @@
       owner's reads (measured 2026-12-05,
       [igor-throwaway-tests#29](https://github.com/adamstallard/igor-throwaway-tests/issues/29)).
       A null editor or actor is an edit no record attributes
-- [ ] 3.3 Apply 3.1 and 3.2 to the handed-back deferrals `src/deferred.ts` keeps, as well as to a
+- [ ] 3.3 On Linear, report the member being checked as having write access where that member's
+      `guest` field is false. A failed read of the member, or one that returns no user, is no
+      write access
+- [ ] 3.4 Apply 3.1 to 3.3 to the handed-back deferrals `src/deferred.ts` keeps, as well as to a
       close
 
 ## 4. Before building
@@ -62,7 +70,7 @@
 
 ## 5. Tests
 
-Each test carries `@scenario work-triage: <Scenario name>` for each scenario it checks.
+Each test carries `@scenario <capability>: <Scenario name>` for each scenario it checks.
 
 - [ ] 5.1 A closed, unmerged Igor pull request defers its item and posts the question once, and
       a lost record neither restarts it nor asks again
@@ -76,6 +84,10 @@ Each test carries `@scenario work-triage: <Scenario name>` for each scenario it 
 - [ ] 5.5 An edit by an item's own author without write access, by a bot, or one no record
       attributes, leaves any deferral in place; one by a writer lifts it
 - [ ] 5.6 Closing the item removes it from discovery, and nothing is asked
+- [ ] 5.7 A label added while the Igor's pull request was open does not restart the item once that
+      pull request closes unmerged; the label removed and added again by a writer after the
+      question does
+- [ ] 5.8 On Linear, a non-guest workspace member's reply answers a deferral and a guest's does not
 
 ## 6. Docs
 
