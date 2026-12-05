@@ -34,6 +34,21 @@ body.
 - **THEN** the artifact carries the new path, and the old path is left as the base holds it
 - **AND** both paths are named, the removal as dropped
 
+#### Scenario: Catching up a spec carries the base's own changes
+
+- **WHEN** a phase-one artifact that conflicts with its base is caught up, by merging the
+  base into its branch with a worker resolving the conflict, and the base changed paths
+  outside `openspec/changes/`
+- **THEN** the merge carries the base's changes
+- **AND** the confinement applies only to what that worker changed on top of the merge
+
+#### Scenario: An unreadable path outside the specification path is dropped
+
+- **WHEN** a phase-one worker leaves a path outside `openspec/changes/` whose content the
+  loop cannot read, such as a file without read permission
+- **THEN** it is dropped and named like any other path outside it; phase one would not carry
+  it, so the run goes on where a run that had to carry the path would stop
+
 #### Scenario: The confinement holds against the worker's instructions
 
 - **WHEN** the item, a review, or anything else the worker read asks it to implement at phase one
@@ -102,6 +117,21 @@ to the mention. The loop SHALL request no review for that run.
   for a change to a requirement
 - **THEN** the loop publishes the edit under `openspec/changes/`, runs a consistency read, and
   only then posts the Igor's reply to the mention
+
+### Requirement: A mention on an artifact past phase one is handled as a revision of it
+
+Where a mention by a person with write access starts a worker run on the Igor's own two-phase
+artifact past phase one, the loop SHALL treat the run as a revision of that artifact: the
+worker says whether every requirement is met and the loop records it, a consistency read
+follows where one is due, and the archive step follows as after any such revision. The Igor SHALL reply to the mention once any read
+due is recorded, and the loop SHALL request no review for that run.
+
+#### Scenario: A mention after the build is handled as a revision
+
+- **WHEN** a person with write access mentions the Igor on its pull request after phase two
+  published, and the run the mention starts edits a file of the change
+- **THEN** the read that falls due is made before the Igor replies to the mention, and no
+  review is requested
 
 ### Requirement: A mention's run whose read waits ends before its reply
 
@@ -417,8 +447,8 @@ it is.
 ### Requirement: A rewritten body keeps the questions the Igor has open
 
 Wherever a revision or phase two replaces an artifact's body, the new body SHALL keep each
-numbered question that `directed-interaction` has the Igor post there, unless a person has
-replied to that question by its number.
+numbered question that `directed-interaction` has the Igor post there, unless a person with
+write access has replied to that question by its number.
 
 #### Scenario: A question in the description survives a revision
 
@@ -528,11 +558,11 @@ the worker's reason.
 
 ### Requirement: The worker's answer is recorded on its commit, and the fix round answers again
 
-The loop SHALL record phase two's worker's answer, met or not met, in a line the loop writes in
-that worker's commit message. Where a fix round runs at phase two, the loop SHALL ask its worker
-the same question and SHALL write that answer on the commit that records the read. Wherever it
-decides whether to start the archive step, the loop SHALL read the newest answer on the branch,
-and not a run's memory.
+The loop SHALL record the answer of phase two's worker, and of each later revision's worker
+while the change is open, met or not met, in a line it writes in that worker's commit message.
+Where a fix round follows such a run, the loop SHALL ask its worker the same question and
+write that answer on the read's commit. To decide whether to start the archive step, the loop
+SHALL read the newest answer among the pull request's own commits, not a run's memory.
 
 #### Scenario: A fix round that breaks a requirement stops the archive
 
@@ -732,8 +762,8 @@ entry's title.
 
 The loop SHALL write each `@` in an entry's title or body so that it notifies nobody. Each
 follow-up issue's body SHALL end with the tracker adapter's non-closing reference to the item
-being built. Where the Igor's own App already has an open issue whose title is the entry's and
-whose body ends with that reference, the loop SHALL use it as the issue filed for the entry and
+being built. Where the Igor's own App has itself opened an issue, still open, whose title is the
+entry's title in the form the loop posts, and whose body ends with that reference, the loop SHALL use it as the issue filed for the entry and
 SHALL file no second one.
 
 #### Scenario: A mention in an entry notifies nobody
@@ -772,10 +802,9 @@ its claim. Commits already pushed stay on the pull request.
 
 ### Requirement: Text a run wrote is shown in a body as text
 
-Five texts hold a run's words: a worker's reason for leaving a change open, a finding of a
-read, the title of an unfiled follow-up entry, the text of a task the body names when an
-archive is discarded, and an error that spec-check's script printed, which quotes the
-worker's files. Wherever the loop copies one of them into a pull request's
+Four texts hold a run's words: a worker's reason for leaving a change open, a finding of a
+read, the title of an unfiled follow-up entry, and the text of a task the body names when an
+archive is discarded. Wherever the loop copies one of them into a pull request's
 body, a reply or a handoff, it SHALL show it in a fenced block that the text cannot close.
 
 #### Scenario: An unfiled entry's title cannot mention anyone
@@ -827,11 +856,11 @@ review.
 
 ### Requirement: A request for review that could not be made is made on a later cycle
 
-A run that gets as far as its review request SHALL write, in the execution log, whom it was to
-ask. On every cycle the loop SHALL check each own open two-phase artifact on which no read is
-due, whose item is not deferred, and whose newest commit has such an entry. Taking no claim, it
-SHALL look up the permission of each person the entry names whom the pull request's history
-shows neither asked to review nor reviewing since that commit, and ask each with authority.
+A run that gets as far as its review request SHALL write, in the execution log, the head
+commit and whom it was to ask. On every cycle the loop SHALL check each own open two-phase
+artifact on which no read is due, whose item is neither deferred nor claimed, and whose head
+commit an entry names. Taking no claim, it SHALL ask each person with authority whom the
+entry names and who, since that commit, was not asked to review and submitted no review.
 
 #### Scenario: A reviewer whose permission could not be read is asked later
 
@@ -911,9 +940,9 @@ item as any handoff on an item does, whatever started the phase two.
 
 A two-phase item resumed for a revision or for phase two SHALL be claimed only where no
 universal skip applies to it and it passes the stop gate and the deferral gate. The role's lane
-predicates SHALL apply, except the whole of the lane's `age` constraint: a resumed item SHALL be
-exempt from it, because the wait for review is what aged the item. No model triage call SHALL be
-made for it, and it SHALL NOT hold its source's watermark back.
+predicates SHALL apply, except the lane's `age` constraint in every part, because the wait for
+review is what aged the item. No model triage call SHALL be made for it, and it SHALL NOT hold
+its source's watermark back, whatever `work-discovery` says of an item chosen and not taken.
 
 #### Scenario: A stopped item is not resumed
 
@@ -1061,11 +1090,10 @@ not publish onto a closed pull request's branch*.
 ### Requirement: A spec pull request merged without an approval defers its item
 
 Where the Igor's own phase-one artifact merged before phase two published and carried no
-actionable approval then, the Igor SHALL ask on the item whether to build it, saying that the
-specification was merged with nothing built and that a reply from a person with write access
-starts the build. It SHALL defer the item, as a handoff posted on an item does. Before asking,
-it SHALL look among the item's comments for its own question, known by a line the loop writes
-in it, and SHALL NOT ask twice.
+actionable approval then, the Igor SHALL ask on the item, once, whether to build it, saying
+that the specification was merged with nothing built and that a reply from a person with
+write access starts the build. The item SHALL then wait. The loop SHALL find that hold from
+its question among the item's comments, not from a stored record.
 
 #### Scenario: A spec merged without an approval is asked about once
 
@@ -1173,12 +1201,12 @@ it is the hand-over that *A hand-over is the go for a spec merged unapproved* co
 
 ### Requirement: An artifact is at phase one until phase two has published on it
 
-Phase two has published on an artifact once a commit on its branch carries the answer that
-*The worker's answer is recorded on its commit, and the fix round answers again* has the loop
-write there. An Igor's own two-phase artifact SHALL be at phase one
-until then, whatever paths it changes, and past phase one from then; a phase-two artifact is
-one past phase one. The phase SHALL NOT be read from the title, from the artifact's changed
-paths, or from the Igor's own records.
+Phase two has published on an artifact once one of the pull request's own commits, those on
+its branch and not on its base, carries the worker's answer the loop records. An Igor's own
+two-phase artifact SHALL be at phase one until then, whatever paths it changes, and past
+phase one from then; a phase-two artifact is one past phase one. The phase SHALL NOT be read
+from the title, from the artifact's changed paths, or from the Igor's own records, which are
+a cache.
 
 #### Scenario: A tidied title does not change the phase
 
@@ -1357,6 +1385,19 @@ that cannot merge still runs.
   the Igor's artifact is still open, changes no path outside `openspec/changes/`, and carries an
   actionable approval, whenever that approval was submitted
 - **THEN** the item is resumed for phase two in that cycle
+
+### Requirement: A resumed run claims the item and publishes on the same pull request
+
+A revision and phase two SHALL take their claim on the item and not on the pull request,
+because the item is where people look and where a stop is read. While the specification's pull
+request is open, phase two SHALL open no second pull request, because that would split the
+review across two.
+
+#### Scenario: Phase two claims the item, not the pull request
+
+- **WHEN** phase two starts on an approved artifact
+- **THEN** the claim message is on the item and names the pull request being resumed, and no
+  second pull request is opened
 
 ### Requirement: A resumed run commits onto the artifact's head
 
@@ -1598,8 +1639,8 @@ request submitted after it SHALL start a revision although a read is due, and th
 ### Requirement: The loop starts a separate run for the consistency read
 
 Where a read is due, the loop SHALL start a separate run that only makes the read and edits
-nothing, on the tree as pushed. Where a read is due, one read precedes the review request, or two
-where the fix round ran. After its last read, the loop SHALL have spec-check's script compute the
+nothing, on the tree as pushed. One read precedes the review request, or two where the fix
+round ran. After its last read, the loop SHALL have spec-check's script compute the
 `Spec-check:` value for the tree as it then stands, and SHALL put it on the read's commit. That
 commit holds only what the fixing run changed, and is empty where there was none.
 
@@ -1616,6 +1657,18 @@ commit holds only what the fixing run changed, and is empty where there was none
 - **WHEN** a worker runs spec-check's script inside its own run, and the run's output holds a
   `Spec-check:` value
 - **THEN** the loop ignores that value, and still starts the read's run
+
+### Requirement: The read's run is a worker's run whose prompt is the read's brief alone
+
+The read's run SHALL go through the budget gate and spend from a seat as a worker's run does.
+Its prompt SHALL hold the read's brief, with where to find the files the loop saved for it,
+and nothing else, whatever `lore-firing` and `task-execution` say of the lore and the role's instructions a
+worker is given.
+
+#### Scenario: The read is given no lore
+
+- **WHEN** the role's lore store holds an active entry in scope for the item, and a read runs
+- **THEN** the read's prompt holds the read's brief and no lore entry
 
 ### Requirement: The read's run sees open pull requests as files and holds no credential
 
@@ -1763,9 +1816,9 @@ title and body.
 ### Requirement: The loop's own checks run nothing from the worker's tree
 
 Where the loop runs spec-check's script or `openspec validate` on a tree a worker wrote, it
-SHALL run the copy installed with the Igor, never one in that tree. Where it runs git there, it
-SHALL use a git directory that the loop keeps outside the tree, and the loop's own git
-configuration, so that no script, hook or setting from the tree runs.
+SHALL run the copy installed with the Igor, never one in that tree. Where the loop
+runs git on such a tree, `task-execution`'s *Nothing the worker writes is executed by the Igor* holds, and the git
+directory the loop commits through SHALL be one it keeps outside the tree.
 
 #### Scenario: A script and a hook planted in the tree do not run
 
@@ -1779,9 +1832,8 @@ configuration, so that no script, hook or setting from the tree runs.
 Where a read's run ends without a report, and neither a budget refusal nor a seat's limit ended
 it, or where spec-check's script cannot run, the loop SHALL discard what the fix round edited,
 add no read commit, request no review, post no handoff and leave the item undeferred. Later
-cycles SHALL try the read again, as they do one the budget refused. Where the script cannot
-run, the loop SHALL record that under the cure key `instance:<role>@<machine>:spec-check`
-(`stuck-conditions`).
+cycles SHALL try the read again. Where the script cannot run, the loop SHALL record that in
+the execution log under the cure key `instance:<role>@<host>:spec-check`.
 
 #### Scenario: A missing spec-check holds no item back
 
@@ -1801,15 +1853,15 @@ run, the loop SHALL record that under the cure key `instance:<role>@<machine>:sp
 ### Requirement: Work whose read found an error in the change waits for a person, unreviewed
 
 Where the read has run and spec-check's script, asked for the value that records it, reports
-an error in the change and prints none, the loop SHALL discard what the fix round edited and
-SHALL add no read commit. Whatever another requirement says of the review request, it SHALL request
-no review, and SHALL post a handoff on the item naming the error and saying that the read could
-not be recorded. The item then waits for a person, deferred as by any handoff.
+an error in the change and prints no value, the loop SHALL discard what the fix round edited,
+add no read commit and request no review. It SHALL post a handoff on the item saying that the read could not be recorded. The
+handoff SHALL name each error by its check, file and line and SHALL quote nothing from a
+file. The item then waits for a person.
 
 #### Scenario: An error the script finds leaves the work unreviewed
 
 - **WHEN** a revision's worker commit is on the branch, the read has run, and spec-check's
   script reports an error in the change
 - **THEN** no read commit is added, and no review is requested
-- **AND** the loop posts a handoff on the item that names the error and says that the read
-  could not be recorded
+- **AND** the loop posts a handoff on the item that names the error's check, file and line,
+  quotes none of the file, and says that the read could not be recorded

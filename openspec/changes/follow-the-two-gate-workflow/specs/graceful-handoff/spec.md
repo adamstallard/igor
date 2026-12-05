@@ -4,7 +4,8 @@
 
 Where a revision or phase two of the two-phase workflow (`two-phase-workflow`) leaves nothing to
 publish, the reply that `two-phase-workflow` has the Igor post on its pull request SHALL be
-its handoff, posted before it releases the claim, and it SHALL post no handoff on the item.
+its handoff, posted before it releases the claim, and it SHALL post no handoff on the item,
+whatever *An Igor never goes silent on a claimed item* says of where a handoff goes.
 
 #### Scenario: A two-phase run with nothing to publish hands off on its artifact
 

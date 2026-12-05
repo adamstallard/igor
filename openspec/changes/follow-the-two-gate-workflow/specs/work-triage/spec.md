@@ -39,8 +39,8 @@ so that the deferral no longer holds the item.
 - **WHEN** phase two failed and handed the item off with a message on the item, having committed
   nothing and replied to nothing on the artifact, so that the approval that started it is still
   actionable
-- **THEN** the item stays deferred until someone replies on the item, edits it, or submits an
-  actionable review on the artifact after the handoff
+- **THEN** the item stays deferred until a person with write access replies on the item or
+  edits it, or someone submits an actionable review on the artifact after the handoff
 
 ### Requirement: The question about a merged specification is answered only with write access
 

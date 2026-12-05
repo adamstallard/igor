@@ -8,7 +8,8 @@ Code is cited by file and name; line numbers drift.
       still a draft
 - [ ] 1.2 Confirm `latestOpinionatedReviews` returns one review per author, excluding comment-only
       and dismissed reviews, and that `commit { oid }` names the commit each review was submitted
-      against
+      against. The `commit { oid }` half was measured on 2026-12-05 (`design.md`, *Measured*);
+      the rest needs an approval by someone other than the pull request's author
 - [x] 1.3 Confirm that `Answers #n` in a pull request body closes nothing on merge, and still
       produces the `CROSS_REFERENCED_EVENT` that `inFlightFrom` reads. The event was measured on
       2026-09-28 (issue #139 ← PR #140), and the merge on 2026-12-05 (igor-throwaway-tests
@@ -20,7 +21,9 @@ Code is cited by file and name; line numbers drift.
       `WORKFLOWS = ['one-phase', 'two-phase'] as const`
 - [ ] 2.2 Parse it with override semantics, the way `seat` is parsed in `src/role.ts`,
       defaulting to `one-phase`, and refuse other values naming the accepted ones
-- [ ] 2.3 Show it in `role explain` with its provenance (`src/role.ts`)
+- [ ] 2.3 Show it in `role explain` with its provenance (`src/role.ts`). `role-config`'s
+      requirement in force for that command covers every key, so this change adds no
+      requirement or scenario for it
 - [ ] 2.4 Tests: opt in, unset, override from base, unknown value refused, explained
 
 ## 3. Reading the artifact
@@ -60,8 +63,9 @@ Code is cited by file and name; line numbers drift.
       `inFlightFrom` a match that counts an open pull request authored by the Igor's App on
       any branch whose name begins `<prefix>/<role>/<n>-`, where `<prefix>` is the one
       `branchFor` is called with (`igor` by default), for any role's name and the item's
-      number, whether or not GitHub links the pull request to the issue. This keeps the Igor's artifact counted after
-      issue #151's change stops counting a pull request that only mentions the issue. The
+      number, whether or not GitHub links the pull request to the issue. Issue #151 proposes that the adapter stop counting a pull
+      request that only mentions the issue; if that is done, this match keeps the Igor's
+      artifact counted. The
       match compares the name up to the hyphen after the number and nothing after it, because
       `branchFor` builds the rest from the item's title, which may change. So it needs no
       separate case for the branch ending in `-build`, on which phase two opens its artifact
@@ -135,7 +139,9 @@ Code is cited by file and name; line numbers drift.
 - [ ] 6.2 Filter the result of `carried(changed)`, which `src/execute.ts` calls and
       `src/worktree.ts` defines, to
       paths under `openspec/changes/**`. Each dropped path becomes a `Refusal`. Split a rename,
-      and name both sides
+      and name both sides. The filter runs after the carry rule has listed what the worker
+      changed, as a second filter on the same list. A path outside the specification path
+      whose content cannot be read is dropped and named without being read
 - [ ] 6.3 Nothing left after the filter is a handoff naming what was dropped, and not
       `nothing-to-do`
 - [ ] 6.4 A non-closing reference on `Tracker` beside `linkage` (`src/adapter.ts`). GitHub's
@@ -344,7 +350,7 @@ Code is cited by file and name; line numbers drift.
       opened one" (`README.md`) on the two phases, and `workflow` in the Roles list
       (`README.md`)
 - [ ] 12.2 `docs/architecture.md` §5.0.4: the exceptions to the in-flight skip, and why the
-      phase is read from the artifact. Rewrite the existing passage that defines "authorized" (it names the
+      phase is read from the artifact. In §5.4, rewrite the existing passage that defines "authorized" (it names the
       store-level `reviewers`) to say: authority is write access alone, the store-level
       `reviewers` confer none, role-level `reviewers` say whom to ask, and a `Bot` account's review, another
       Igor's included, has no authority
@@ -372,7 +378,11 @@ Code is cited by file and name; line numbers drift.
       `scripts/spec_check.py sign --read subagent`, from the Igor's own installation of
       the spec-check skill and with 13.10's guards, on the tree. Run before a read, the command
       writes nothing and records no read: the value it prints names
-      each thing a read must still cover, or says `no read due`. Where it says that, the loop
+      each thing a read must still cover, or says `no read due`. That is its output where
+      something is staged. With nothing staged and no read due, as on a pushed branch, it
+      prints no value and exits 1, saying `nothing waits for its consistency read` on
+      stderr; the loop takes that message to mean no read is due, and any other exit
+      without a value as an error in the change. Where no read is due, the loop
       starts no read, adds no commit, and may request review; otherwise review is requested
       only after each read is recorded. Task 13.28 runs the reads due after the archive
 - [ ] 13.4 A non-closing reference on the `surface-adapter` side (6.4) for each tracker adapter
@@ -406,8 +416,9 @@ Code is cited by file and name; line numbers drift.
       `scripts/spec_check.py sign`. So that nothing a worker wrote can forge the value, the
       script is the one in the Igor's own installation of the spec-check skill, never a copy
       in the tree; and git is run with `GIT_DIR` set to a repository the loop keeps outside
-      the worker's tree and with the loop's own configuration, so that no hook or setting
-      from the worker's tree takes part. The loop puts the printed `Spec-check:` value as a
+      the worker's tree, through the function #175 builds for running git on a worker's
+      tree, so that no hook or
+      setting from the worker's tree takes part. The loop puts the printed `Spec-check:` value as a
       trailer on a commit of its own, after the worker's commit. That commit holds only what
       the fix round changed, or is empty
 - [ ] 13.11 *A read that could not be made is retried, with nothing posted*
@@ -416,7 +427,7 @@ Code is cited by file and name; line numbers drift.
       no review. Where the read's run ends without a report for a cause other than the budget
       (13.15), or the script cannot run, the loop posts nothing, records no deferral and
       releases the claim (`graceful-handoff`). Where the script cannot run, it also records
-      that in the execution log under a new Igor-scoped cure key that names the Igor's
+      that in the execution log under a new instance-scoped cure key that names the Igor's
       spec-check installation; 13.26 has `stuck-conditions` count it. 13.15 then resumes the artifact on later
       cycles. Where the script runs and reports an error in the change, the loop posts a
       handoff on the item that names the error and says that the read could not be
@@ -514,7 +525,7 @@ Code is cited by file and name; line numbers drift.
 - [ ] 13.26 *A spec-check script that cannot run is an occurrence without a handoff*
       (`stuck-conditions`): where conditions are rebuilt from the execution log, count each
       record 13.11 writes under its cure key as one occurrence of that key, as a handoff's
-      cause is counted. *While a spec-check condition is open, one waiting read is its
+      cause is counted. *While a spec-check condition is open, a waiting read is tried only as its
       probe*: while that condition is open, 13.15 resumes a waiting read only as the probe. Test every scenario of both requirements, and the scenarios of *A run that ends before its consistency read is recorded posts no handoff* (`graceful-handoff`)
 - [ ] 13.27 *A stop or a lost claim after the worker's push ends the run where it stands*:
       the read's run, the fix round and the archive step each check the claim and the stop as
@@ -600,8 +611,8 @@ Code is cited by file and name; line numbers drift.
       without the reply to the mention that #140's code posts at a run's end, where 13.15
       holds its read back, and the cycle that records the read posts the reply; test its
       scenario. For *A read that could not be made is retried, with nothing posted*:
-      13.11's cure key is `instance:<role>@<machine>:spec-check`, written to the execution
-      log, where `<machine>` is the host the Igor runs on, with a test. For *The
+      13.11's cure key is `instance:<role>@<host>:spec-check`, written to the execution
+      log, with a test; it has the shape of #175's instance keys. For *The
       body names each cited issue the read was not given*:
       `prBody` names each issue the change cites that 13.13 could not save for the read,
       in another repository or after a failed fetch, with a test
@@ -616,6 +627,15 @@ Code is cited by file and name; line numbers drift.
       review from those approvers and the role's reviewers through tasks 4.0 to 4.3, writes
       13.25's execution-log entry naming them, and has `prBody` add one sentence saying
       what made the read due and, where an approval ended, that the read's commit ended it. Tests for each scenario of the three requirements
+- [ ] 13.36 *A mention on an artifact past phase one is handled as a revision of it*:
+      where #140's code starts a run from a mention on an own artifact whose commits carry
+      13.32's trailer, `runItem` runs it as the revision 11.2 performs, with the reply going to the
+      mention and no review requested. *The read's run is a worker's run whose prompt is the
+      read's brief alone*: 13.31 builds the prompt; the run goes through `checkBudget` and a
+      seat as a worker's does. *A resumed run claims the item and publishes on the same pull
+      request*: 8.1 and 9.1 claim the item through `takeClaim`. Tests for each scenario of
+      these three requirements, and for the scenarios *Catching up a spec carries the base's
+      own changes* and *An unreadable path outside the specification path is dropped*
 - [ ] 13.30 Before archiving this change, edit the two requirements of `role-config` that its
       delta restates in full (the key list and the merge rules) so that they also hold whatever a change archived before this one has added to those
       requirements on `main` by then; #143, which adds the key `reserve`, is one. Issue #204
@@ -624,7 +644,9 @@ Code is cited by file and name; line numbers drift.
 - [ ] 13.31 *The consistency read is spec-check's read of
       a change against everything else*: the read's prompt (13.10, 13.13) says to use the
       saved files wherever the skill's brief fetches, and to report nothing for a fetch it
-      could not make. *A rewritten body keeps the questions the
+      could not make. The loop puts the text of the skill's `consistency-read.md` into the
+      prompt itself, since the skill is installed outside the tree the run may read; the prompt carries no
+      lore and none of the role's instructions. *A rewritten body keeps the questions the
       Igor has open*: `prBody` (8.3, 9.5) carries over each unanswered numbered question of
       #140's. *Phase two's worker says whether the change is ready to archive*: 11.2's
       prompt asks the same judgement while the change is open, and 9.3's archive step runs after a

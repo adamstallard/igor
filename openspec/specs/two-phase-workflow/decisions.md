@@ -11,7 +11,11 @@
   `CROSS_REFERENCED_EVENT` that `inFlightFrom` reads (the adapter function that decides whether
   an issue has work in flight), so a phase-one pull request that refers to
   its issue without a closing keyword leaves the issue counted as in flight, and triage starts no
-  second run on it. When such a pull request merges, GitHub leaves the issue open. The adapter on `main` counts such a mention. Issue #151 proposes counting only
+  second run on it. When such a pull request merges, GitHub leaves the issue open. The adapter on `main` counts such a non-closing mention. GitHub's Development link,
+  the linked-issue entry in a pull request's sidebar, is not used for a specification's pull
+  request: a linked issue is closed when the pull request merges, which would close the
+  issue with nothing built. The second Evidence line shows the other side, that a reference
+  with `willCloseTarget: false` closes nothing. Issue #151 proposes counting only
   closing links; `surface-adapter`'s *An Igor's own artifact is work in flight by its author
   and branch* keeps the issue counted as in flight under either.
   Evidence: on 2026-09-28, issue #139 carried a `CROSS_REFERENCED_EVENT` from open pull request #140, which mentions it and holds no closing keyword for it, [adamstallard/igor#139](https://github.com/adamstallard/igor/issues/139)
