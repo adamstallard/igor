@@ -2,12 +2,11 @@
 
 ### Requirement: A pull request closed without merging defers its item, and asks why
 
-Where a pull request this Igor opened from a run on a candidate item was closed without being
+Where a candidate item has a pull request this Igor opened from a run on it, closed without being
 merged, the Igor SHALL ask on the item what the close meant, once for each such pull request, and
 SHALL NOT work the item again until a reply or an edit that *Only a writer answers a deferral*
-accepts follows that question. The close and the question on the item SHALL keep it deferred,
-whatever becomes of the record that *An item handed back is not re-worked until something
-answers* keeps.
+accepts follows that question. The Igor SHALL find that hold on the item, from its own question
+and what followed it, never from the record of handed-back items.
 
 #### Scenario: A closed pull request is not retried unanswered
 
@@ -38,12 +37,6 @@ answers* keeps.
 
 - **WHEN** posting the question fails
 - **THEN** the item is not worked again, and a later cycle posts the question
-
-#### Scenario: A restarted item does not publish onto the closed branch
-
-- **WHEN** an item is worked again after an answer, and the closed pull request's branch is still
-  in the repository
-- **THEN** the run's pull request opens on a branch the repository did not already hold
 
 #### Scenario: A second close is asked about too
 
@@ -77,12 +70,25 @@ answers* keeps.
 - **WHEN** the item itself is closed
 - **THEN** it leaves discovery, and nothing is asked
 
+### Requirement: A restarted item does not publish onto a closed pull request's branch
+
+Where an item is worked again after its pull request was closed without merging, the run SHALL
+open its pull request on a branch the repository does not already hold, because the closed pull
+request's branch can still hold the name the Igor's branch naming would give it.
+
+#### Scenario: A restarted item does not publish onto the closed branch
+
+- **WHEN** an item is worked again after an answer, and the closed pull request's branch is still
+  in the repository
+- **THEN** the run's pull request opens on a branch the repository did not already hold
+
 ### Requirement: The question about a closed pull request needs no claim
 
 The Igor SHALL post the question that *A pull request closed without merging defers its item, and
-asks why* requires without claiming the item, whatever *An Igor claims before it starts* says,
-because the question starts no work. It SHALL post it only in a cycle whose model stage runs, so
-that a cycle with no seat to pay for triage stays silent.
+asks why* requires without claiming the item, as it posts the comment *An item handed to an Igor
+waits for work already in flight* requires, because the question starts no work. It SHALL post it
+only in a cycle whose model stage runs, as a cycle with no seat to pay for triage posts nothing to
+any candidate.
 
 #### Scenario: The question is posted without a claim
 

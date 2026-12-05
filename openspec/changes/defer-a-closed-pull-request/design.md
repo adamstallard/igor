@@ -10,7 +10,9 @@
   rewording the question to "Should it try a different approach? Someone with write access can
   reply here to restart it, or close this issue to drop it."; keeping the wording, so that a
   writer's "leave it" restarts work and a non-writer's reply goes unanswered; or having the
-  reply's words read. Task 2.1's wording changes only with the owner's agreement.
+  reply's words read. The same silence meets an issue's reporter who answers an ordinary
+  handoff (the Igor handing an item back with a message) or a clarifying question without write access, so the owner may also want every handoff
+  to say who can restart it. Task 2.1's wording changes only with the owner's agreement.
 - **Does a person's label, still on the issue when the Igor's own pull request is closed
   unmerged, restart work?** A person hands an issue to an Igor by adding its `igor:<role>`
   label. `work-claiming`'s *A hand-over that waited for work in flight takes effect once it
@@ -27,5 +29,15 @@
 - **Is another role's successful run an answer?** The open change `pre-worker-breaker` sets an
   item down, deferring it, after repeated failures before the worker, and lifts that set-down
   when another role's run on the item succeeds. That run is made by another Igor's App, a bot
-  account, and *Only a writer answers a deferral* lets no bot answer. The owner chooses
-  whether `pre-worker-breaker` keeps the run as an exception of its own or drops it.
+  account, and *Only a writer answers a deferral* lets no bot answer. The same change also
+  lifts a set-down on a reply or an edit from anyone but an Igor, writer or not. The owner
+  chooses whether `pre-worker-breaker` keeps the run as an exception of its own or drops it;
+  either way its non-writer replies and edits answer nothing, since *Only a writer answers a
+  deferral* covers every deferral, a set-down included.
+- **Does closing a pull request bring its issue back to triage?** Task 4.1 measures whether
+  closing a pull request that references an open issue moves the issue's `updatedAt` past the
+  watermark. If it does not, the item is still never worked unanswered, since the close alone
+  defers it, but the Igor asks only once something else brings the item back, and says nothing
+  until then. Delete this question once task 4.1 is done. If closing does not bring the item
+  back, write into *A pull request closed without merging defers its item, and asks why* that
+  the question waits until something else does.
