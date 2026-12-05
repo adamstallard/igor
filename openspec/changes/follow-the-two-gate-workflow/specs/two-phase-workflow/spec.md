@@ -509,11 +509,11 @@ archive` on the change. The loop SHALL NOT run that command.
 
 ### Requirement: An archive that is not checked is discarded
 
-The loop SHALL check the archive step's tree with `openspec validate`. Where the check passes,
-it SHALL commit the archive after the read's commit, or after the commit of phase two's
-implementation where no read was due. Where the check fails or cannot run, or the step ended
-with the change not archived, the loop SHALL discard the step's changes, so that the change is
-published open, and the pull request's body SHALL say why.
+The loop SHALL commit the archive step's result only where all three hold: the step archived
+the change; `openspec validate` passes on its tree; and each `(issue: <title>)` the step wrote
+has an entry of that exact title in the follow-up file. The commit goes after the read's, or
+after phase two's implementation commit where no read was due. Otherwise the loop SHALL discard
+the step's changes, and the body SHALL say why, naming any task whose pointer has no entry.
 
 #### Scenario: A worker that cannot run openspec leaves the change open
 
@@ -529,6 +529,13 @@ published open, and the pull request's body SHALL say why.
 - **WHEN** the archive step has run and `openspec validate` fails on its tree
 - **THEN** the implementation is published with the change still open under `openspec/changes/`
 - **AND** the pull request's body says so, naming the failed validation
+
+#### Scenario: A pointer with no entry behind it refuses the archive
+
+- **WHEN** the archive step ticked a task with `(issue: <title>)`, and `follow-up-issues.md`
+  holds no entry with that title
+- **THEN** the step's changes are discarded, and the change is published open
+- **AND** the pull request's body names the task whose pointer matched nothing
 
 ### Requirement: Work a change leaves undone becomes an issue before the archive
 
@@ -624,6 +631,40 @@ SHALL file no second one.
   later phase two on the same item writes an entry with the same title
 - **THEN** the loop puts the link of the issue already filed on the entry's task, and files no
   other
+
+### Requirement: The follow-up file is read only as a regular file
+
+The loop SHALL read `follow-up-issues.md` only where the change's directory, wherever the
+archive step left it, holds that name as a regular file. It SHALL treat anything else of that
+name, a symbolic link included, as holding no entry. It SHALL file no issue for an entry whose
+task was already ticked when the archive step began.
+
+#### Scenario: A symbolic link is not read as the follow-up file
+
+- **WHEN** the archive step leaves `follow-up-issues.md` as a symbolic link to a file outside the
+  tree
+- **THEN** the loop reads nothing through the link and files no issue
+- **AND** where a task carries `(issue: <title>)`, the archive is discarded, as for any pointer
+  with no entry
+
+#### Scenario: An entry for a task ticked earlier is not filed
+
+- **WHEN** the follow-up file holds an entry whose title a task carries, and that task was
+  ticked before the archive step began
+- **THEN** no issue is filed for the entry, and the pull request's body names it
+
+### Requirement: Text a run wrote is shown in a body as text
+
+Wherever the loop copies into a pull request's body one of three texts that a run wrote, it
+SHALL show the text in a fenced block that the text cannot close. The three are a worker's
+reason for leaving a change open, a finding of a read, and the title of an unfiled follow-up
+entry.
+
+#### Scenario: An unfiled entry's title cannot mention anyone
+
+- **WHEN** an unfiled follow-up entry's title holds `@someone` and a run of backticks
+- **THEN** the pull request's body shows the title inside a fenced block, and `someone` is not
+  notified
 
 ### Requirement: Phase two hands back to the role's reviewers
 
@@ -913,6 +954,19 @@ without merging does not count.
 - **WHEN** a person pushes a change under `src/` onto a phase-one artifact's branch
 - **THEN** the artifact is past phase one
 
+### Requirement: A two-phase artifact is the Igor's own pull request on a two-phase role's item
+
+The loop SHALL treat as an Igor's own two-phase artifact each pull request that the Igor's own
+App authored on a branch whose name `surface-adapter` matches to an item, for as long as the
+`workflow` in effect for the role the Igor holds is `two-phase`. To no other pull request SHALL
+it apply a requirement of this capability that speaks of a two-phase artifact.
+
+#### Scenario: Another author's pull request is not a two-phase artifact
+
+- **WHEN** a person opens a pull request that holds only an OpenSpec change and refers to an
+  item of a two-phase role
+- **THEN** the loop reads no phase from that pull request and resumes nothing on it
+
 ### Requirement: The phase rules bind only while the role's workflow is two-phase
 
 When a cycle decides what to resume, the loop SHALL resume an Igor's own artifact for a revision
@@ -1089,15 +1143,14 @@ SHALL start no second fix round.
 Where the budget gate refuses a read or the fix round, or a seat's limit cuts either off, the
 loop SHALL discard the attempt, with any edit the fix round made, leaving the branch as pushed
 after the worker's run. It SHALL request no review and SHALL post nothing, on the pull request
-or on the item. The item SHALL NOT be recorded as handed back, because a later cycle runs the
-read.
+or on the item. The item SHALL NOT be deferred, so that a later cycle can run the read.
 
 #### Scenario: A refused read posts nothing
 
 - **WHEN** a revision's worker commit is on the pull request, and the budget gate refuses the
   read's run
 - **THEN** no review is requested, and nothing is posted on the pull request or on the item
-- **AND** the item is not recorded as handed back
+- **AND** the item is not deferred
 
 #### Scenario: A fix round cut off leaves no half-made edit
 
@@ -1137,7 +1190,7 @@ Where a read's run fails for a cause other than the budget, or spec-check's scri
 or finds an error in the change and prints no value, the loop SHALL discard what the fix round
 edited and SHALL add no read commit. Whatever another requirement says of the hand-back, it
 SHALL request no review, and SHALL post a handoff on the item saying that no consistency read
-covers the change. The item then waits for a person, as any handed-back item does.
+covers the change. The item then waits for a person, deferred as by any handoff.
 
 #### Scenario: A read that fails leaves the work unreviewed
 

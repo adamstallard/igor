@@ -204,12 +204,15 @@ Code is cited by file and name; line numbers drift.
       straight after the worker's commit where no read is due (13.3). The archive step is a
       new worker run on the same tree, with a fresh prompt that asks for two things: the
       follow-up file of 9.10, then `openspec archive` on the change. The loop never runs that
-      command itself. Where the step ends with the change under `openspec/changes/archive/`,
-      the loop runs `openspec validate` on the tree with the `openspec` the Igor itself has
-      installed. Where it passes, the loop commits the archive after the read's commit. Where
-      it fails or cannot run, or the step ended with the change not archived, whatever the
-      cause, the loop resets the tree to the commit before the step, and the body names the
-      reason
+      command itself. The loop commits the archive only where three things hold. The step
+      ended with the change under `openspec/changes/archive/`. `openspec validate`, run on the
+      tree with the `openspec` the Igor itself has installed, passes. And every `(issue:
+      <title>)` the step wrote has a `## <title>` heading of the same title in the follow-up
+      file (9.10); a file that is absent, or is not a regular file, has no heading. The loop
+      checks all three before it files any issue, and puts the commit after the read's commit.
+      Where one does not hold, the loop resets the tree to the branch's head as it was when the
+      step began, and the pull request's body (9.5) gives the reason, and names the task where
+      a pointer had no heading
 - [ ] 9.10 *Work a change leaves undone becomes an issue before the archive*: phase two's
       archive step's prompt (9.3) asks the worker, before it archives, to write `follow-up-issues.md` in
       the change's directory, with a `## <title>` heading and a body for each unticked task it
