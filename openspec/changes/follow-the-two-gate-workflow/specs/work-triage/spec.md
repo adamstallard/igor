@@ -3,9 +3,9 @@
 ### Requirement: Items with work already in flight are skipped
 
 Triage SHALL skip any item the adapter reports as having work already in flight, unless the
-in-flight artifact is the Igor's own and cannot merge, or is the Igor's own two-gate artifact
-carrying an actionable review it can act on: at gate one an approval or a change request, and
-past gate one a change request. This rule is universal and MUST NOT be configurable; only its
+in-flight artifact is the Igor's own and cannot merge, or is the Igor's own two-phase artifact
+carrying an actionable review: at phase one an approval or a change request, and
+past phase one a change request. This rule is universal and MUST NOT be configurable; only its
 detection is adapter-supplied.
 
 #### Scenario: Item with an open linked artifact skipped
@@ -42,31 +42,32 @@ detection is adapter-supplied.
 
 #### Scenario: An approved specification of one's own is a candidate
 
-- **WHEN** an item's in-flight artifact is this Igor's own gate-one artifact and carries an
+- **WHEN** an item's in-flight artifact is this Igor's own phase-one artifact and carries an
   actionable approval
-- **THEN** it is not skipped, and is resumed for gate two
+- **THEN** it is not skipped, and is resumed for phase two
 
 #### Scenario: A specification of one's own with changes requested is a candidate
 
-- **WHEN** an item's in-flight artifact is this Igor's own gate-one artifact and carries an
+- **WHEN** an item's in-flight artifact is this Igor's own phase-one artifact and carries an
   actionable change request
 - **THEN** it is not skipped, and is resumed for a revision
 
 #### Scenario: A specification awaiting review is still skipped
 
-- **WHEN** an item's in-flight artifact is this Igor's own gate-one artifact and carries no
+- **WHEN** an item's in-flight artifact is this Igor's own phase-one artifact and carries no
   actionable review
 - **THEN** it is skipped, as work in flight
 
-#### Scenario: An approval past gate two is still skipped
+#### Scenario: An approval past phase one is still skipped
 
 - **WHEN** an item's in-flight artifact is this Igor's own and carries paths outside
-  `openspec/changes/`, as it does once gate two has published, and carries an actionable
+  `openspec/changes/`, as it does once phase two has published, and carries an actionable
   approval
-- **THEN** it is skipped, because gate two has already run and merging is a person's to do
+- **THEN** it is skipped, because an approval past phase one starts nothing and merging is a
+  person's to do
 
-#### Scenario: A change request past gate two is a candidate
+#### Scenario: A change request past phase one is a candidate
 
-- **WHEN** an item's in-flight artifact is this Igor's own, past gate one, and carries an
+- **WHEN** an item's in-flight artifact is this Igor's own, past phase one, and carries an
   actionable change request
 - **THEN** it is not skipped, and is resumed for a revision of the implementation

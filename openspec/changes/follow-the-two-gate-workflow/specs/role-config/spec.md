@@ -1,17 +1,17 @@
 ## ADDED Requirements
 
-### Requirement: A role may opt into the two-gate workflow
+### Requirement: A role may opt into the two-phase workflow
 
-A role file SHALL accept a `workflow` key whose value is one of a closed set, `one-gate` or
-`two-gate`. An unset `workflow` SHALL mean `one-gate`, where each item is worked in one run that
+A role file SHALL accept a `workflow` key whose value is one of a closed set, `one-phase` or
+`two-phase`. An unset `workflow` SHALL mean `one-phase`, where each item is worked in one run that
 publishes one artifact. `workflow` SHALL merge as a setting, with the most specific level winning. Any
 other value SHALL be refused, naming the key and the accepted values. `role explain` SHALL show
 the effective value and where it came from.
 
 #### Scenario: A role opts in
 
-- **WHEN** a role sets `workflow: two-gate`
-- **THEN** its items are worked in two gates
+- **WHEN** a role sets `workflow: two-phase`
+- **THEN** its items are worked in two phases
 
 #### Scenario: A role without the key behaves as before
 
@@ -20,12 +20,12 @@ the effective value and where it came from.
 
 #### Scenario: A role overrides its base
 
-- **WHEN** the org base sets `workflow: two-gate` and a role sets `workflow: one-gate`
-- **THEN** the role's effective workflow is `one-gate`
+- **WHEN** the org base sets `workflow: two-phase` and a role sets `workflow: one-phase`
+- **THEN** the role's effective workflow is `one-phase`
 
 #### Scenario: An unknown workflow is refused
 
-- **WHEN** a role sets `workflow: two-gates`
+- **WHEN** a role sets `workflow: spec-first`, a value outside the set
 - **THEN** the role is refused, naming `workflow` and the accepted values
 
 #### Scenario: The effective workflow is explainable
@@ -64,7 +64,7 @@ the worker is working.
 
 #### Scenario: A role declaring its workflow loads
 
-- **WHEN** a role declares `workflow: two-gate`
+- **WHEN** a role declares `workflow: two-phase`
 - **THEN** validation passes and the role loads
 
 ### Requirement: Merge semantics differ by field kind

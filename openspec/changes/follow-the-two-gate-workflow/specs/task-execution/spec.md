@@ -6,9 +6,9 @@ An artifact SHALL carry every change execution read out of the working tree — 
 modified and removed. A removal SHALL NOT be dropped, and a change consisting only of removals
 SHALL be published rather than refused.
 
-The one exception is gate one of the two-gate workflow, its revisions included, where the
+The one exception is phase one of the two-phase workflow, its revisions included, where the
 artifact SHALL carry only changes under `openspec/changes/**` and SHALL name each change it did
-not carry, in its body or, for a revision, in the reply.
+not carry, in its body or, for a revision, in the hand-back reply the Igor posts on the artifact.
 
 #### Scenario: A removal alongside edits
 
@@ -27,13 +27,13 @@ not carry, in its body or, for a revision, in the reply.
 - **WHEN** a worker renames a file
 - **THEN** the artifact carries the new path and no longer carries the old one
 
-#### Scenario: A gate-one revision is confined too
+#### Scenario: A phase-one revision is confined too
 
-- **WHEN** a revision of a gate-one artifact changes a path outside `openspec/changes/`
+- **WHEN** a revision of a phase-one artifact changes a path outside `openspec/changes/`
 - **THEN** the revision does not carry that change, and its reply names it
 
-#### Scenario: Gate one's exception is named, not silent
+#### Scenario: Phase one's exception is named, not silent
 
-- **WHEN** a gate-one worker changes a path outside `openspec/changes/`
+- **WHEN** a phase-one worker changes a path outside `openspec/changes/`
 - **THEN** the artifact does not carry that change
 - **AND** the artifact's body names it as not carried

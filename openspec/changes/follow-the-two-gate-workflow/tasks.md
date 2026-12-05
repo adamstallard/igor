@@ -4,7 +4,7 @@ Code is cited by file and name; line numbers drift.
 
 - [x] 1.1 Find out whether GitHub accepts an `APPROVE` review on a **draft** pull request, on a
       scratch repository. Record the answer in `design.md` and settle question 3 with it.
-      Measured 2026-10-04: accepted, so gate one keeps the role's draft choice
+      Measured 2026-10-04: accepted, so phase one keeps the role's draft choice
 - [ ] 1.2 Confirm `latestOpinionatedReviews` returns one review per author, excluding comment-only
       and dismissed reviews, and that `commit { oid }` names the commit each review was submitted
       against
@@ -15,9 +15,9 @@ Code is cited by file and name; line numbers drift.
 ## 2. The role setting
 
 - [ ] 2.1 Add `workflow` to `ROLE_KEYS` and to the `Role` interface in `src/role.ts`, with
-      `WORKFLOWS = ['one-gate', 'two-gate'] as const`
+      `WORKFLOWS = ['one-phase', 'two-phase'] as const`
 - [ ] 2.2 Parse it with override semantics, the way `seat` is parsed in `src/role.ts`,
-      defaulting to `one-gate`, and refuse other values naming the accepted ones
+      defaulting to `one-phase`, and refuse other values naming the accepted ones
 - [ ] 2.3 Show it in `role explain` with its provenance (`src/role.ts`)
 - [ ] 2.4 Tests: opt in, unset, override from base, unknown value refused, explained
 
@@ -29,22 +29,23 @@ Code is cited by file and name; line numbers drift.
 - [ ] 3.2 Carry the head, the decisive reviews, and each review's commit on `InFlight`
       (`src/adapter.ts`), set by `inFlightFrom` (`src/github-adapter.ts`)
 - [ ] 3.3 Carry on `Candidate` the time of the item's latest title, body or label change, read from
-      its timeline, for gate two's note about an edited item
+      its timeline, for phase two's note about an edited item
 - [ ] 3.4 Measure the search query's GraphQL cost before and after 3.1 on a real query, and
       record both figures in `design.md` under Risks
-- [ ] 3.5 A code-host read, only for an own open artifact on a two-gate role with a decisive
+- [ ] 3.5 A code-host read, only for an own open artifact on a two-phase role with a decisive
       review, of three things: the paths the pull request changes, which gives the phase; the
       commits since each review, which tell whether each review is still current (only a
       two-parent merge of the base with no resolved conflict leaves it current); and the Igor's own hand-back replies, each
       naming the review ids it answers in a fixed, machine-readable line that the loop writes,
       which gives "answered". No other post counts, and the loop strips any such line from the
-      worker's text
+      worker's text. Before building the second of the three, confirm that the loop can tell a
+      merge with no resolved conflict by merging the commit's parents again and comparing trees
 - [ ] 3.6 Tests against fixtures: current, superseded by a revision, not superseded by a
       merge, answered, not answered by an unrelated Igor post or someone else's comment,
       dismissed, comment-only, several authors
 - [ ] 3.7 Where #151 has stopped counting a bare mention as work in flight, `inFlightFrom` still
       counts an open pull request authored by the Igor's App on the branch `branchFor` names for
-      the item, without a Development link (design, *Decided: how a gate-one pull request stays
+      the item, without a Development link (design, *Decided: how a phase-one pull request stays
       in flight*)
 
 ## 4. Authority
@@ -69,8 +70,8 @@ Code is cited by file and name; line numbers drift.
       review from someone with authority is the go signal* and *A review stays current through
       merges of the base and is answered only by name*: an actionable change request outweighs an
       actionable approval
-- [ ] 5.2 `universalSkip` (`src/predicate.ts`) admits an own gate-one artifact with an
-      actionable review, alongside a stale one
+- [ ] 5.2 `universalSkip` (`src/predicate.ts`) admits an own phase-one artifact with an
+      actionable review, alongside an own artifact that cannot merge
 - [ ] 5.3 `planCycle` finds these by scanning every result, next to the catch-up scan
       (`src/loop.ts`). They go into a `toResume` list beside `toCatchUp`
       (`src/loop.ts`), carrying whether they are to be revised or implemented. A conflicting
@@ -81,13 +82,13 @@ Code is cited by file and name; line numbers drift.
 - [ ] 5.5 Record a resume decision at the universal stage, as a catch-up is recorded
       (`src/loop.ts`)
 - [ ] 5.6 Tests: approved → resumed; approved while a draft → resumed; changes requested →
-      resumed; awaiting review → skipped; past gate two → skipped; somebody else's → skipped;
+      resumed; awaiting review → skipped; an approval past phase one → skipped; somebody else's → skipped;
       stopped, held by another party or excluded by the lane → not resumed; approval found with
       the item's `updatedAt` untouched
 
-## 6. Gate one
+## 6. Phase one
 
-- [ ] 6.1 For a two-gate role, `workerSystemPrompt` (`src/execute.ts`) asks for an OpenSpec
+- [ ] 6.1 For a two-phase role, `workerSystemPrompt` (`src/execute.ts`) asks for an OpenSpec
       change under `openspec/changes/` in the trusted channel: proposal, design, spec deltas,
       tasks, and nothing outside that path
 - [ ] 6.2 Filter the result of `carried(changed)`, which `src/execute.ts` calls and
@@ -98,18 +99,18 @@ Code is cited by file and name; line numbers drift.
       `nothing-to-do`
 - [ ] 6.4 A non-closing reference on `Tracker` beside `linkage` (`src/adapter.ts`). GitHub's
       is `Answers #n` (`src/github-adapter.ts`). `workerPrompt` (`src/execute.ts`) shows
-      the worker the non-closing form at gate one
-- [ ] 6.5 `prBody` (`src/execute.ts`) at gate one opens with "Specification only: nothing
+      the worker the non-closing form at phase one
+- [ ] 6.5 `prBody` (`src/execute.ts`) at phase one opens with "Specification only: nothing
       outside `openspec/changes/`", then the dropped paths, each as a code span with backticks
       escaped, then the reference, then the
       excerpt. Strip every closing keyword for the item from the excerpt, not only the linkage
       line (`stripLinkage`, `src/execute.ts`)
 - [ ] 6.6 The commit message and the title at `produce` (`src/execute.ts`) carry no closing
       keyword for the item. The title carries the specification marker (settled question 1)
-- [ ] 6.7 Gate one releases the claim as any finished run does (`complete` in
+- [ ] 6.7 Phase one releases the claim as any finished run does (`complete` in
       `src/execute.ts`), leaving the item open
-- [ ] 6.8 Tests for each scenario in *Gate one publishes a specification and nothing else*, *A
-      gate one with nothing to publish hands off* and *A gate-one artifact says it is a
+- [ ] 6.8 Tests for each scenario in *Phase one publishes a specification and nothing else*, *A
+      phase one with nothing to publish hands off* and *A phase-one artifact says it is a
       specification and closes nothing*, including a `Fixes #n`
       in the transcript and a closing keyword in the item's title
 
@@ -129,7 +130,7 @@ Code is cited by file and name; line numbers drift.
       (`src/execute.ts`). It provisions at the artifact's branch and publishes through 7.1,
       never through `produce`
 - [ ] 8.2 The worker is given the review body and inline comments inside the untrusted-data
-      delimiters, and gate one's filter applies
+      delimiters, and phase one's filter applies
 - [ ] 8.3 After a commit: reply on the pull request naming the change requests answered and
       saying what changed, re-request review from each author of an answered change request,
       and release
@@ -141,15 +142,15 @@ Code is cited by file and name; line numbers drift.
 - [ ] 8.6 Tests, including that a revision which changes nothing is not retried on the next
       cycle
 
-## 9. Gate two
+## 9. Phase two
 
 - [ ] 9.1 The claim message names the artifact being resumed (`claimMessage`,
       `src/claiming.ts`), and keeps the stop instruction unchanged
 - [ ] 9.2 The worker is asked to implement the tasks of the change on the branch. The approving
       review's comments are data. No path filter applies, and the role's action space does
 - [ ] 9.3 Run `signed-publishing`'s (#153) bug-hunter step where the role's `skills` list names
-      `bug-hunter`. Until #153 is built, this task is a function that does nothing and says so in its name,
-      so gate two's order of steps is in place
+      `bug-hunter`. Until #153 is built, write the step as a function that does nothing and says so in its name,
+      so phase two's order of steps is in place
 - [ ] 9.4 Nothing outside `openspec/changes/` means no commit, an unchanged title and body, a
       reply on the pull request naming the approval it answers, and a release that does not
       defer the item
@@ -158,21 +159,21 @@ Code is cited by file and name; line numbers drift.
       (3.3). Request review from the role's `reviewers`, and release
 - [ ] 9.6 The budget gate is consulted exactly as `runItem` does. No seat means no claim, and
       the item is not deferred
-- [ ] 9.7 Tests for each scenario in *Gate two implements on the same branch*, *Gate two runs
-      bug-hunter before publishing and hands back after*, *Gate two rewrites the artifact's title
-      and body* and *A gate two that implements nothing hands off*
+- [ ] 9.7 Tests for each scenario in *Phase two implements on the same branch*, *Phase two runs
+      bug-hunter before publishing and hands back after*, *Phase two rewrites the artifact's title
+      and body* and *A phase two that implements nothing hands off*
 
 ## 10. Closed and merged specifications
 
-- [ ] 10.1 A test that a closed gate-one artifact is never resumed, whatever reviews it carries
-- [ ] 10.2 A merged gate-one artifact of the Igor's own, found on the timeline `inFlightFrom`
+- [ ] 10.1 A test that a closed phase-one artifact is never resumed, whatever reviews it carries
+- [ ] 10.2 A merged phase-one artifact of the Igor's own, found on the timeline `inFlightFrom`
       already walks, defers the item and asks once, sharing #141's mechanism if #141 has landed.
-      After an answer from someone with write access, the next run is gate two on a fresh branch,
+      After an answer from someone with write access, the next run is phase two on a fresh branch,
       with the merged change's tasks
 
-## 11. Gate-two change requests
+## 11. Phase-two change requests
 
-- [ ] 11.1 `actionableReview` applies past gate one too, returning `revise-implementation` for
+- [ ] 11.1 `actionableReview` applies past phase one too, returning `revise-implementation` for
       a change request only, and `universalSkip` admits it
 - [ ] 11.2 Revise without the filter, then update the title and body
 - [ ] 11.3 Tests
@@ -180,23 +181,26 @@ Code is cited by file and name; line numbers drift.
 ## 12. Documentation
 
 - [ ] 12.1 `README.md`: a paragraph after "An Igor does not forget a pull request once it has
-      opened one" (`README.md`) on the two gates, and `workflow` in the Roles list
+      opened one" (`README.md`) on the two phases, and `workflow` in the Roles list
       (`README.md`)
 - [ ] 12.2 `docs/architecture.md` §5.0.4: the second exception to the in-flight skip, and why the
       phase is read from the artifact. §5.4: authority is the store-level `reviewers` plus write
       access, and role-level `reviewers` say whom to ask
-- [ ] 12.3 Move what in `design.md` is record material into
-      `openspec/specs/two-gate-workflow/decisions.md` when the change is archived
+- [ ] 12.3 When the change is archived, move into
+      `openspec/specs/two-phase-workflow/decisions.md` each reason in `design.md` that has
+      evidence, and each rejected alternative, as the spec-check skill's `SKILL.md` says under *Current-state passes*
 
 ## 13. Hand-over, lost claims and hand-backs
 
-- [ ] 13.1 A resumed revision or gate two claims as a catch-up does when a person's holder entry
+- [ ] 13.1 A resumed revision or phase two claims as a catch-up does when a person's holder entry
       names the Igor, and its release leaves that entry in place
-- [ ] 13.2 A claim lost before a revision or gate two publishes commits what exists onto the
-      branch, requests no review, leaves a message naming it, and leaves the title, body and draft
-      state alone
-- [ ] 13.3 Before each hand-back (gate one, each revision, gate two), run spec-check's consistency
-      read on the branch and commit its `Spec-check:` trailer onto the branch; refuse to hand back while a change there awaits its read
+- [ ] 13.2 A claim lost before a revision or phase two publishes commits what exists onto the
+      branch, requests no review, leaves a message on the item naming what exists, and leaves the
+      title, body and draft state alone
+- [ ] 13.3 Before each hand-back (phase one, each revision, phase two), make sure spec-check's
+      consistency read covers the branch's head and is recorded there by a commit carrying its
+      `Spec-check:` trailer, and request no review otherwise. Who runs the read is an open
+      question in `design.md`
 - [ ] 13.4 A non-closing reference on the `surface-adapter` side (6.4) for each tracker adapter
 - [ ] 13.5 Tests for each scenario of *An artifact's phase is read from its diff*, *Resuming is not
       a claim of a hand-over*, *A resumed run commits onto the artifact's head* and *Each
