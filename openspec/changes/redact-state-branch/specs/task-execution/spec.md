@@ -324,6 +324,19 @@ like any other, though the signature then no longer verifies the text.
   run, quotes an Anthropic key
 - **THEN** the envelope written to `refusals/` holds `[redacted]` where the token was
 
+### Requirement: A deferral is looked up by its item's redacted id
+
+The Igor SHALL keep an item's deferral in `deferred.json` under the item's redacted id, which is
+the id after credential redaction has run over it, and SHALL look the deferral up under that same
+redacted id, because every key written to the state branch is redacted and a lookup under the id
+as written would miss the stored key.
+
+#### Scenario: A deferral is found for an item whose id was redacted
+
+- **WHEN** an item's id holds a value that credential redaction matches, the item was handed back, and
+  nothing has answered it
+- **THEN** the Igor finds the item's deferral and does not work the item again
+
 ### Requirement: File contents, names, chat posts and the process log are left as written
 
 The Igor SHALL send or write each of these as it is, unless another requirement says it is

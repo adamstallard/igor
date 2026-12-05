@@ -2,21 +2,12 @@
 
 Each question is for Adam. None blocks what the requirements already state.
 
-1. **Should a deferral be looked up by its item's redacted id?** A credential-named variable
-   that holds no secret is still matched. Where an item id holds that variable's value, the id is redacted
-   when `deferred.json` is written, so the item's deferral is never found and the item is
-   worked again each poll. The requirement in force *An item handed back is not re-worked
-   until something answers* says such an item SHALL NOT be worked again. *Recommendation:*
-   yes. Redact the item's id before comparing it with the keys of `deferred.json`, so the
-   deferral is found and the requirement in force holds with no exception. The other choice
-   is to accept the repeated work and state the exception in that requirement.
-
-2. **Should a secret the Igor holds also be matched in base64?** A registered secret is matched
+1. **Should a secret the Igor holds also be matched in base64?** A registered secret is matched
    as written, JSON-escaped and URL-encoded. An HTTP `Authorization: Basic` or
    `Proxy-Authorization: Basic` header carries a user name and password in base64, and a
    tool's verbose output may print that header. Nobody has measured whether curl or git prints
    it unmasked. *Recommendation:* measure what `curl -v` and `GIT_CURL_VERBOSE=1 git` print
    through a proxy that asks for Basic authentication. If either prints the header, register
    the base64 form of `<user>:<password>`, the one string such a header carries, for each user
-   name and password the Igor's tools send this way. Register the base64 form of no other
-   secret, since no other is sent in base64.
+   name and password the Igor's tools send this way. Register the base64 form of nothing
+   else.

@@ -18,7 +18,7 @@ import {
 } from './discovery.js'
 import { countStages, screen, staleOwnArtifact, universalSkip, type Holding } from './predicate.js'
 import { isStop } from './signals.js'
-import { fingerprint, loadDeferrals, stillDeferred, type DeferralState } from './deferred.js'
+import { deferralKey, fingerprint, loadDeferrals, stillDeferred, type DeferralState } from './deferred.js'
 import { systemPrompt, triageBatch, TRIAGE_MODEL } from './triage.js'
 
 /**
@@ -1025,7 +1025,7 @@ export async function planCycle(
   // because it reads first and an item it could not read never reaches the other. What that
   // costs is a cycle of latency on a read that would have failed only the second time.
   const comments = oneFetchPerItem(deps.tracker, (c) => {
-    const entry = quiet.items[c.id]
+    const entry = quiet.items[deferralKey(c)]
     // A record whose fingerprint no longer matches is void, and a void record is not a window.
     return entry !== undefined && entry.fingerprint === fingerprint(c) ? earliest(entry.at, window) : window
   })
@@ -1324,7 +1324,7 @@ export async function dropDeferred(
   const kept: Candidate[] = []
   for (const candidate of survivors) {
     if (kept.length >= wanted) break
-    const entry = deferrals.items[candidate.id]
+    const entry = deferrals.items[deferralKey(candidate)]
     if (entry === undefined || entry.fingerprint !== fingerprint(candidate)) {
       kept.push(candidate)
       continue

@@ -40,7 +40,7 @@ vi.mock('../src/gh.js', () => ({
 const { appendRecord, writeState } = await import('../src/state.js')
 const { recordExecution } = await import('../src/execute.js')
 const { defer, loadDeferrals, NO_DEFERRALS, saveDeferrals, stillDeferred } = await import('../src/deferred.js')
-const { recordDecisions } = await import('../src/loop.js')
+const { dropDeferred, recordDecisions } = await import('../src/loop.js')
 const { recordObservation } = await import('../src/capacity.js')
 
 // Assembled at run time, so no token-shaped literal sits in the source for a scanner to flag.
@@ -169,5 +169,28 @@ describe('state the Igor reads back keeps its keys', () => {
     await saveDeferrals('acme/lore', defer(NO_DEFERRALS, item, 'needs a reply'))
     const loaded = await loadDeferrals('acme/lore')
     expect(stillDeferred(loaded.items[item.id], item, [], 'igor')).toBe(true)
+  })
+
+  it('a deferral for an item whose id holds a registered value is still found', async () => {
+    // The id holds a registered value, as it does where a credential-named variable holds an
+    // owner's name. Its deferral must still be found.
+    rememberSecret('acme-widgets-org')
+    const item = { ...candidate, id: 'github:acme-widgets-org/lore#7', repo: 'acme-widgets-org/lore' } as Candidate
+    await saveDeferrals('acme/lore', defer(NO_DEFERRALS, item, 'needs a reply'))
+    expect(written()).not.toContain('acme-widgets-org')
+    const loaded = await loadDeferrals('acme/lore')
+    const report = { skipped: [], skippedDeferred: 0 } as Pick<CycleReport, 'skipped' | 'skippedDeferred'>
+    const quiet = { commentsSince: async () => [] }
+    expect(await dropDeferred(quiet, [item], loaded, 'igor', report)).toEqual([])
+    expect(report.skippedDeferred).toBe(1)
+  })
+
+  it('a second handoff of such an item replaces its deferral', () => {
+    rememberSecret('acme-widgets-org')
+    const item = { ...candidate, id: 'github:acme-widgets-org/lore#8' } as Candidate
+    const once = defer(NO_DEFERRALS, item, 'first', Date.parse('2026-10-20T00:00:00Z'))
+    const twice = defer(once, item, 'second', Date.parse('2026-10-21T00:00:00Z'))
+    expect(Object.keys(twice.items)).toEqual(['github:[redacted]/lore#8'])
+    expect(twice.items['github:[redacted]/lore#8']?.reason).toBe('second')
   })
 })
