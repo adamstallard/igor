@@ -464,7 +464,8 @@ handback asks nothing, and the Igor keeps the question in a file on its own host
 Igor's user and could read those files, so the Igor keeps neither file, and its ledger row says only that the question was not kept.
 The item is then *flagged-held*: no run works it, not even an answer run on a mention, and a
 reply does not release it; `igor release` on the host does,
-and so does an edit by someone with write access, where the Igor can read who made the edit. The
+and so does an edit by someone with write access, such as a relabel or an edit to the title or
+body, counted only where the tracker names who made it. The
 flagged-hold record on `igor-state` names, for each hold, only its state directory's random id
 and its question file's random name, and a lost record is rebuilt from the ledger. A process
 deletes only in its own state directory, opening every path there without following a link, and

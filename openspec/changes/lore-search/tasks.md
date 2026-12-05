@@ -95,6 +95,10 @@
       answer's and refuses on any match. Tests for *The loop publishes no line of a more private
       answer*
 
+- [ ] 3.11 A Linear item's repository is the one igor runs its work in, and a Linear item counts
+      as private. Tests for *The item's repository is where its work runs*, once #161 gives igor a
+      Linear item to run
+
 ## 4. The handback
 
 - [ ] 4.1 `composeHandoff` (`src/handoff.ts`) starts every handoff with the marker line, which
@@ -103,13 +107,14 @@
 - [ ] 4.2 A handoff's questions sit in the three regions, each with its concerns line,
       person-required line and tag line, and a held-back question is not stated. Tests for each
       scenario of the `graceful-handoff` requirements from *A handoff declares its questions in
-      three regions* to *A question whose context some readers cannot see is held back*
+      three regions* to *A question's text holds no mention or line igor gives meaning to*
 - [ ] 4.3 Each question is posted exactly as its file holds it. A test for *A handback posts
       each question as its file holds it*
 - [ ] 4.4 The handback record on the state branch: comment id and time; per question its number,
       hash, concerns line, repository, and pushed file's date and suffix; no text. A question's
-      repository and concerns line go under `handbacks/` in the state directory instead where that
-      repository is more private than the lore repository. Tests for *The Igor records each
+      repository, concerns line and hash go under `handbacks/` in the state directory instead
+      where that repository is more private than the lore repository, and under `igor run` nowhere, since a later worker could read them.
+      Tests for *A handback question's number is its place in the list*, *The Igor records each
       handback's questions without their text* and *A more private question's repository stays on
       the host*
 - [ ] 4.5 A question about a more private repository is pushed to that repository's questions
@@ -131,7 +136,7 @@
 - [ ] 5.2 A flagged run's handoff and its question file on the host, opened without following a
       link. Tests for each scenario of the `graceful-handoff` requirements from *A flagged run's
       handoff states its reason only in fixed words* to *A question that cannot be kept does not
-      stop the handoff*
+      stop the handoff*, and for the scenario *Outside systemd the state directory is under XDG's*
 - [ ] 5.3 Flagged holds: the record, entries, rebuild from the ledger, release by `igor release`
       or a writer's edit, deletes in a process's own directory, whether a run is gone part-way,
       judged by the serving process's start id or the `igor run`'s run lock (`pinned-skills`), and

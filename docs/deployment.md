@@ -387,8 +387,9 @@ igor release github/acme/api/12
 ```
 
 It prints the id of the state directory it runs against and deletes that item's files there. An
-edit by someone with write access to the item's repository also releases the item, where Igor
-can read who made the edit. A reply never releases it. Where `igor release` says other state
+edit by someone with write access to the item's repository also starts its release, which Igor then
+carries out as for `igor release`: a relabel, a change of assignee or of the `igor:<role>` holder
+label, or an edit to its title or body, counted only where the tracker names who made it. A reply never releases it. Where `igor release` says other state
 directories still hold files, find the hosts whose directories have those ids, since `igor
 release` prints its own directory's id on each host, and run it there.
 

@@ -47,8 +47,7 @@ The entries allowed to fire, those active and in scope by *Status and scope are 
 always applied* and not barred by *A project entry does not fire into a more visible item's
 run*, SHALL be injected into the worker's context before it runs, whenever they fit the firing
 budget (*Exceeding the budget is reported, never silently resolved*). The worker MUST NOT be
-required to request them. Every worker SHALL be offered `igor lore-search` (*An Igor runs its worker's lore
-searches*).
+required to request them.
 
 #### Scenario: Entries present without being requested
 
@@ -266,7 +265,7 @@ adding `--linear` for a Linear item, and return each hit to the worker as the sc
 Where the worker's user can write any file under the directory holding `branch-search`,
 `miss-check` or `file-answer`, which holds every module the script loads, or any directory above
 that one, the Igor SHALL NOT run that script. It SHALL report a search's branches as not searched, a miss check as failed,
-and an answer it could not file as not given to the later run.
+and an answer it could not fetch as not given to the later run, which is told so.
 
 #### Scenario: A writable script is not run with the Igor's credentials
 
@@ -274,6 +273,18 @@ and an answer it could not file as not given to the later run.
   `branch-search` script
 - **THEN** the Igor runs no `branch-search`, and the search names both questions branches as not
   searched
+
+#### Scenario: A writable miss-check script fails the miss check
+
+- **WHEN** the worker's user can write the pinned `miss-check` script, and a worker asks for a
+  miss check on a reply
+- **THEN** the Igor runs no `miss-check`, and reports the miss check as failed
+
+#### Scenario: A writable file-answer script gives the later run no answer
+
+- **WHEN** the worker's user can write the pinned `file-answer` script, and a later run starts on
+  an item an earlier question of which the Igor pushed to a more private repository's branch
+- **THEN** the Igor runs no `file-answer`, and that run is told the Igor could not fetch any answer
 
 ### Requirement: A branch search that fails is named as not searched
 
@@ -352,9 +363,9 @@ SHALL stay input.
 
 #### Scenario: A miss check on a repository the question never concerned is not run
 
-- **WHEN** a worker asks for a miss check on `o/other` for a reply to a question whose record
-  holds `Concerns: o/api`
-- **THEN** the Igor runs `miss-check` on `o/api` only, whatever the worker named
+- **WHEN** a reply to question 2 of the Igor's handback names a miss file on `o/other`, and the
+  record holds `Concerns: o/api` for question 2
+- **THEN** the Igor runs `miss-check` on `o/api` only, whatever repository the reply named
 
 #### Scenario: A reply linking another handback stays input
 
@@ -717,13 +728,26 @@ Linear file SHALL have none, since a Linear mention names no GitHub login.
 - **THEN** the question's file holds the question's text and its tag line, and the file and the
   handback's list item have the same hash
 
+### Requirement: A handback question's number is its place in the list
+
+A handback question's number SHALL be its place among the list items of the handback's
+open-questions section, counting from 1. A question asked on a more private repository's
+questions branch, which the handback does not list, SHALL be numbered after them, in the order
+the worker reported such questions.
+
+#### Scenario: A question asked elsewhere is numbered after the listed ones
+
+- **WHEN** a handback lists two questions, and the worker also reported one question about a more
+  private repository
+- **THEN** the listed questions are numbers 1 and 2, and the one asked elsewhere is number 3
+
 ### Requirement: The Igor records each handback's questions without their text
 
 When it posts a handback, the Igor SHALL record on the state branch, under the item, the comment's
-id and time and, per question, its number among the list items of the open-questions section, its
-hash, its concerns line or that it had none, the repository its file was for, and any pushed file's
-date and suffix, except what *A more private question's repository stays on the host* moves to the
-host. The record SHALL hold no question text; it, not the comment, says what the Igor asked.
+id and time and, per question, its number (*A handback question's number is its place in the
+list*), hash, concerns line or that it had none, the repository whose questions branch its file
+went to, and that file's date and suffix, but no question text. The repository, concerns line and
+hash move to the host as *A more private question's repository stays on the host* sets.
 
 #### Scenario: The Igor's handback record holds no question text
 
@@ -798,8 +822,8 @@ and as `answered_by` SHALL get its login with `[bot]` added.
 Where a handback question concerns a repository more private than the lore repository, the
 handback record SHALL hold neither that repository, the concerns line nor the hash. The Igor SHALL
 keep the three in a file per handback comment under `handbacks/` in its state directory, following
-no link, except under `igor run`, where a later worker could read it and no miss check runs. Where
-no file is written, the run's ledger row SHALL say no process can check the question.
+no link, and under `igor run`, where a later worker could read it and no miss check runs, nowhere.
+Where no file is written, the run's ledger row SHALL say no process can check the question.
 
 #### Scenario: A private repository's name stays off a public state branch
 

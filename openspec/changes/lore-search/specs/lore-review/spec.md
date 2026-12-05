@@ -130,8 +130,9 @@ its question concerns, the promoted log file, or the miss files it draws on.
 
 Where its role's `allow` lists `propose-lore` (`lore-from-corrections`), the Igor SHALL propose
 each entry its run reports, of any kind, as a `provisional` entry at `entries/<id>.md`, each in
-its own pull request. It SHALL NOT propose one to a lore repository more visible than its most
-private source repository (*A run entry's source repositories are those it was drawn from*).
+its own pull request. Besides *A public destination refuses privately-sourced entries*, it SHALL NOT propose one to a lore
+repository more visible than its most private source repository (*A run entry's source
+repositories are those it was drawn from*), an `internal` one counting as private.
 
 #### Scenario: A run's entry is proposed as provisional
 
@@ -201,11 +202,11 @@ to the store-level `reviewers`.
   `carol` is not a collaborator on the lore repository
 - **THEN** the entry's pull request is assigned to `bob`
 
-### Requirement: A lesson from misses names the Igor as its provenance author
+### Requirement: A run entry that records no person's answer names the Igor as its provenance author
 
-The provenance author of a lesson a run draws from miss files SHALL be the
-`bot_login` of the Igor's identity file (`surface-adapter`), never the person its pull request is
-assigned to.
+The provenance author of an entry a run proposes that records no person's answer, such as a new entry the run wrote itself or a lesson drawn from
+miss files, SHALL be the Igor's own bot account, as `surface-adapter`'s
+*An Igor knows its own bot account* reads it, never the person its pull request is assigned to.
 
 #### Scenario: A lesson from misses is authored by the Igor
 

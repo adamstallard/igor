@@ -292,10 +292,9 @@ failed write of the question file, which says that copy is missing.
 ### Requirement: The state directory keeps a random id
 
 The Igor SHALL create, the first time it uses a state directory, a random *state-directory id* in a
-file directly in it, mode 0600, and keep it, creating and reading it without following a link. A
-link there, or a file with several hard links, not regular or unreadable, is no id, and `work-triage`'s
-*A run with no readable state-directory id keeps no file* applies. Copying a used state directory
-is unsupported: both copies keep the one id file, so each takes the other's flagged-hold entries.
+file directly in it, mode 0600, and keep it, creating and reading it without following a link. An id file that is a link, has several hard links, is not a regular file or cannot be read
+counts as no id, and `work-triage`'s
+*A run with no readable state-directory id keeps no file* applies. 
 
 #### Scenario: The state-directory id is created once and kept
 

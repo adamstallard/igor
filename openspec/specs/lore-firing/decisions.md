@@ -5,12 +5,13 @@
 - **Rejected: A salt or keyed hash for the question hashes in a handback record.**
   Facing: a reader of the state branch could learn a short, predictable question by hashing
   likely questions.
-  Lost because: the state branch is the lore repository's, and its readers can already read each
-  question whose hash it holds, since a question about a repository more private than the lore repository keeps its hash
-  on the host, and a question a handback shows sits on an item no more private than the lore
-  repository, because `visibility-guard` never works a private repository through a public lore
-  store, [igor PR #220's *A private repository is never worked through a public lore store*](https://github.com/adamstallard/igor/pull/220).
-  Instead: the record keeps each question's plain hash.
+  Lost because: no hash sits on a branch less private, by visibility level, than its question's
+  repository: a question about a repository more private than the lore repository keeps its hash on
+  the host, and `visibility-guard` never works a private repository through a public lore store,
+  [igor PR #220's *A private repository is never worked through a public lore store*](https://github.com/adamstallard/igor/pull/220).
+  Instead: the record keeps each question's plain hash, and accepts that a private lore
+  repository's readers can see hashes of questions about private repositories they cannot read,
+  the trade-off every visibility comparison in igor makes by comparing levels, not readers.
   Paths: src/handoff.ts
 
 ## Rationale

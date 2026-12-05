@@ -4,10 +4,16 @@
 
 Each entry's task measures the fact before anything resting on it is built.
 
-- **Can a worker allowed only `Bash(igor lore-search)` pass the command its standard input?**
-  (task 7.3) If not, `igor lore-search` is given another way to take the text, and until it has
-  one no worker relies on the search. In that case the inquisitor skill's first filter, which
-  looks for an answer already recorded, reports lore as not searched.
+- **Can a worker allowed only `Bash(igor lore-search)` run `igor lore-search --miss-check` and
+  pass the command its standard input?** (task 7.3) If `--miss-check` is refused, miss checks get
+  a form the permission admits; if standard input cannot be passed safely, `igor lore-search` is
+  given another way to take it. Until both are measured and any form they call for is built, no worker relies on the search or
+on miss checks, and
+  the inquisitor skill's first filter, which looks for an answer already recorded, reports lore
+  as not searched.
+- **What form does a Linear comment's URL take?** (task 7.12) *The Igor links each asked
+  question's file to its handback* assumes one; if the measured form differs, that requirement is
+  corrected before #161 builds the Linear adapter.
 - **Does a worker running the inquisitor skill reach filter 1 through `igor lore-search`?** (task
   7.1) If not, an issue is filed against shared-skills #128, and no worker relies on lore search
   until it is fixed.
@@ -40,6 +46,9 @@ Each entry's task measures the fact before anything resting on it is built.
 
 ### Known limits
 
+- **Copying a used state directory is unsupported.** Each copy holds an identical id file, so a
+  process on each takes the other's flagged-hold entries for its own, and nothing detects the
+  shared id, though the `hold mismatch` notice may show what it causes.
 - **A lost or reset state branch releases every flagged hold.** Holds are read from the ledger on
   the state branch, so losing that branch releases them all, and a hold whose question was not
   kept and that left no session-log copy leaves no file for the `hold mismatch` notice to find.

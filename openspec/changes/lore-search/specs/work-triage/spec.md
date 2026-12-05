@@ -110,6 +110,12 @@ Igor claims the item once that release completes.
   field on GitHub, to a flagged-held issue
 - **THEN** the Igor neither claims nor works it, and it stays flagged-held
 
+#### Scenario: A writer's label on a flagged-held item is claimed once released
+
+- **WHEN** someone with write access adds the label `igor:reviewer` to a flagged-held issue
+- **THEN** a `release requested` row is appended, and the Igor claims the issue only once that
+  release completes
+
 ### Requirement: Only a flagged run's row carries the flagged mark
 
 A flagged run's ledger row SHALL carry `flagged: true`, which no other row SHALL carry, and a row
@@ -207,6 +213,19 @@ SHALL read `needs a person, question not kept` and name no id.
 - **WHEN** a flagged run with no readable state-directory id appends `needs a person, question not
   kept`
 - **THEN** a process comparing the record with the ledger opens the `hold mismatch` notice
+
+### Requirement: A hold that names no state directory is released on request
+
+Where a `needs a person` row names no state-directory id, so its hold has no entry and no files,
+a process SHALL append its `released` row when it sees a `release requested` row covering
+it, and `igor release` SHALL append it when it names the item, since no delete is needed.
+
+#### Scenario: A writer's edit releases a hold with no state-directory id
+
+- **WHEN** a flagged run with no readable state-directory id held an item, and someone with write
+  access then edits the item
+- **THEN** a process appends the `release requested` row and then the hold's `released` row, and
+  the item is no longer flagged-held
 
 ### Requirement: A flagged hold is released only by the operator or a writer's edit
 
