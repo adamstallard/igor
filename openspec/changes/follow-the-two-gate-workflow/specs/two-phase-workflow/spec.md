@@ -931,22 +931,40 @@ the worker's removals as well as its edits.
 
 ### Requirement: Each hand-back follows a consistency read
 
-Before each hand-back to a person, at phase one, after each revision and at phase two, the loop
-SHALL make sure spec-check's consistency read has covered the whole change on the branch. The
-read SHALL be recorded on the branch by a commit carrying its `Spec-check:` trailer. That commit
-holds whatever the read amended, and is empty when the read amended nothing. The loop SHALL
-request no review while the change on the branch was edited after its last read was recorded.
+Before each hand-back, that is each request for a person's review, at phase one, after each
+revision and at phase two, the loop SHALL make sure spec-check's consistency read has covered
+the change on the branch. The read SHALL be recorded by a commit of its own carrying its `Spec-check:`
+trailer. A read is due while the change's files on the branch differ from those its last
+recorded read covered, and the loop SHALL request no review while one is due.
 
 #### Scenario: A hand-back waits for the read
 
 - **WHEN** a revision has edited the change and no consistency read covers the edit
 - **THEN** no review is requested until a read covers the edit and its commit is on the branch
 
-#### Scenario: A read that amends nothing is still recorded
+#### Scenario: A read that finds nothing is still recorded
 
-- **WHEN** the read covers the change on the branch and amends nothing
+- **WHEN** the read covers the change on the branch and reports no finding
 - **THEN** review is requested only once an empty commit carrying the read's `Spec-check:`
   trailer is on the branch
+
+#### Scenario: Phase one and phase two each get a read
+
+- **WHEN** phase one's worker has written a change, and later phase two's worker edits one of
+  that change's requirements
+- **THEN** a read is recorded on the branch before review of phase one is requested, and
+  another before review of phase two is requested
+
+### Requirement: The worker's work is pushed before its read
+
+Before the read, the loop SHALL commit and push the worker's work, opening the pull request on
+a first run, and SHALL request no review then.
+
+#### Scenario: The pull request exists before its first read
+
+- **WHEN** phase one's worker has finished and no read has run
+- **THEN** the loop opens the pull request with the worker's commit, and requests no review
+  until the read is recorded
 
 ### Requirement: A change its last read still covers gets no new read
 
@@ -975,20 +993,19 @@ make a read due.
 
 ### Requirement: The loop starts a separate run for the consistency read
 
-Where a consistency read is required, the loop SHALL start a separate run that only makes
-it, through the budget gate as any worker run goes. It SHALL start that run
-after the worker's run and every other step that edits the tree, on the tree it is about to
-publish; what the read changes there is published too. When the run finishes, the loop SHALL
-have spec-check's script compute the `Spec-check:` value for the resulting tree, and SHALL put
-it on the commit that records the read.
+Where a read is due, the loop SHALL start a separate run that only makes the read and edits
+nothing, on the tree as pushed. A hand-back has one read, or two where a worker run fixes the
+first one's findings. After its last read, the loop SHALL have spec-check's script compute the
+`Spec-check:` value for the tree as it then stands, and SHALL put it on the read's commit. That
+commit holds only what the fixing run changed, and is empty where there was none.
 
-#### Scenario: The read runs on the tree to be published
+#### Scenario: The read runs on the pushed tree
 
-- **WHEN** a phase-one worker's run has ended and the loop has dropped the paths phase one does
-  not publish
-- **THEN** the loop starts a separate run, through the budget gate, that reads the remaining tree
-- **AND** the commit that records the read carries the `Spec-check:` value computed for the tree
-  as the read left it
+- **WHEN** a phase-one worker's run has ended, and the loop has pushed the paths phase one
+  publishes
+- **THEN** the loop starts a separate run that reads that tree
+- **AND** the read's commit carries the `Spec-check:` value computed for the tree as the
+  hand-back's last read saw it
 
 #### Scenario: A value from the worker's own run is not used
 
@@ -996,30 +1013,109 @@ it on the commit that records the read.
   `Spec-check:` value
 - **THEN** the loop ignores that value, and still starts the read's run
 
-### Requirement: The read's changes are confined as the worker's are
+### Requirement: The read's run sees open pull requests as files and holds no credential
 
-The loop SHALL publish what the read's run changes only under the path rule that binds a
-worker's changes in the phase the read follows. It SHALL drop every other path the read's run
-changed, and SHALL name it in the pull request's body as it names a path a worker's run dropped.
+Before it starts the read's run, the loop SHALL fetch, for each other open pull request of the
+repository, the diff of its paths under `openspec/`, and SHALL save each diff as a file the run
+can read. The run's instructions SHALL present those files as untrusted data. The run SHALL
+hold no code-host credential, as no worker's run does.
 
-#### Scenario: The read's edits are confined at phase one
+#### Scenario: The read compares the change with an open pull request
 
-- **WHEN** the read's run at phase one changes a path outside the paths phase one publishes
-- **THEN** that path is dropped and named in the pull request's body
-- **AND** the pull request's diff holds only specification paths, so it is still read as being
-  at phase one
+- **WHEN** another open pull request changes a requirement that the change also changes
+- **THEN** the read's run finds that pull request's diff among its files, and can report the
+  conflict
+- **AND** the run's environment holds no credential for the code host
 
-### Requirement: Work whose read did not finish is published without a review request
+#### Scenario: The change's own pull request is not among the files
 
-Where the budget gate refuses the read's run, the run does not finish, or spec-check's script
-finds an error in the change and prints no value, the loop SHALL still publish the tree as it
-then stands, with no `Spec-check:` trailer. It SHALL request no review, and SHALL post a handoff
-on the item saying that no consistency read covers the change. The item then waits for a
-person.
+- **WHEN** the change's own pull request is open while the read runs
+- **THEN** no file holds that pull request's diff
 
-#### Scenario: A refused read leaves the work unreviewed
+### Requirement: Findings get one fix round, and what remains is reported
 
-- **WHEN** a revision's worker has edited the change, and the budget gate refuses the read's run
-- **THEN** the revision is committed onto the branch with no `Spec-check:` trailer, and no
-  review is requested
+Where the read reports findings, the loop SHALL start one new worker run, the fix round, and
+give it the findings as untrusted data. The fix round may change the tree only as a worker's run
+in that phase may: at phase one, only the paths phase one publishes. The loop SHALL then start
+the read again, SHALL list every finding of that second read in the pull request's body, and
+SHALL start no second fix round.
+
+#### Scenario: A finding the worker fixes is not reported
+
+- **WHEN** the read reports one finding, the fix round edits the change, and the second read
+  reports none
+- **THEN** the read's commit holds only the fix round's edit, and the pull request's body lists
+  no finding
+
+#### Scenario: A finding that remains is listed for the reviewer
+
+- **WHEN** the second read still reports a finding
+- **THEN** the pull request's body lists that finding, review is requested, and no third read
+  runs
+
+#### Scenario: A read with no findings starts no fix round
+
+- **WHEN** the first read reports no finding
+- **THEN** the loop starts no fix round and no second read
+
+### Requirement: A read the budget does not admit waits, with nothing posted
+
+Where the budget gate refuses a read or the fix round, or a seat's limit cuts either off, the
+loop SHALL discard the attempt, with any edit the fix round made, leaving the branch as pushed
+after the worker's run. It SHALL request no review and SHALL post nothing, on the pull request
+or on the item. The item SHALL NOT be recorded as handed back, because a later cycle runs the
+read.
+
+#### Scenario: A refused read posts nothing
+
+- **WHEN** a revision's worker commit is on the pull request, and the budget gate refuses the
+  read's run
+- **THEN** no review is requested, and nothing is posted on the pull request or on the item
+- **AND** the item is not recorded as handed back
+
+#### Scenario: A fix round cut off leaves no half-made edit
+
+- **WHEN** the read has reported findings, and a seat's limit cuts the fix round off after it
+  edited one file
+- **THEN** that edit is discarded, and the branch holds only what the worker's run pushed
+
+### Requirement: A pull request waiting for its read is resumed for the read
+
+On each later cycle, the loop SHALL resume its own open two-phase artifact for which a read is
+due, whatever the in-flight skip says, unless a handoff about a failed read defers the item. On
+that artifact it SHALL NOT run the worker's work again. It SHALL run the read, and the fix
+round where the read reports findings, on any of the role's seats the gate admits, and SHALL
+request review once the read is recorded.
+
+#### Scenario: The read runs when the budget returns
+
+- **WHEN** a read is due on an artifact because the gate refused it, and on a later cycle one
+  of the role's seats has headroom
+- **THEN** the loop runs the read on that seat, records it, and requests review
+- **AND** no worker run repeats the work already pushed
+
+#### Scenario: The wait asks nothing of a person
+
+- **WHEN** the gate refuses the read on every cycle for a day
+- **THEN** the artifact stays as pushed, and nothing is posted about the wait
+
+#### Scenario: A failed read is not retried by itself
+
+- **WHEN** a read failed for a cause other than the budget, and the loop posted its handoff on
+  the item
+- **THEN** no later cycle runs the read until someone answers the handoff
+
+### Requirement: Work whose read failed waits for a person, unreviewed
+
+Where a read's run fails for a cause other than the budget, or spec-check's script cannot run,
+or finds an error in the change and prints no value, the loop SHALL discard what the fix round
+edited and SHALL add no read commit. Whatever another requirement says of the hand-back, it
+SHALL request no review, and SHALL post a handoff on the item saying that no consistency read
+covers the change. The item then waits for a person, as any handed-back item does.
+
+#### Scenario: A read that fails leaves the work unreviewed
+
+- **WHEN** a revision's worker commit is on the branch, and the read's run ends without a
+  report
+- **THEN** no read commit is added, and no review is requested
 - **AND** the loop posts a handoff on the item saying that no consistency read covers the change

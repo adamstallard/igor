@@ -326,7 +326,8 @@ Code is cited by file and name; line numbers drift.
       gets no new read*: before each hand-back (phase one, each revision, phase two), compare
       the change's files at the branch's head with those at the newest commit that carries a
       read's `Spec-check:` trailer, which task 13.10 builds. Where they are the same, the loop
-      starts no read, adds no commit, and may request review. Where they differ, it requests
+      starts no read, adds no commit, and may request review. A commit the archive step made
+      (9.3) is left out of the comparison. Where they differ, it requests
       review only after a new read is recorded
 - [ ] 13.4 A non-closing reference on the `surface-adapter` side (6.4) for each tracker adapter
 - [ ] 13.5 Tests for every scenario of *An artifact's phase is read from its diff*, *A resumed
@@ -345,24 +346,47 @@ Code is cited by file and name; line numbers drift.
       change's proposal describes. Repeat it: read the permission endpoint's `permission` string
       and `user.permissions.push` for an admin. Cite the result with its date and repository, as
       the entry for *An approval counts on a draft and with the item untouched* does
-- [ ] 13.10 *The loop starts a separate run for the consistency read*: before each hand-back
-      (phase one, each revision, phase two), after the worker's run and after every other step
-      that edits the tree, the loop starts a run whose only instructions are spec-check's
-      consistency read of the change. It consults the budget gate as `runItem` does
-      (`src/loop.ts`), the function that starts a worker's run. The run works on the tree the
-      loop is about to publish. When the run finishes, the loop stages the resulting tree in a
-      git index of the loop's own and runs `scripts/spec_check.py sign`. So that nothing a
-      worker wrote can forge the value, the script is the one in the Igor's own installation
-      of the spec-check skill, never a copy in the tree, and git runs with the Igor's own git
-      directory and configuration. The loop puts the printed `Spec-check:` value as a trailer
-      on a commit of its own, after the commit of the worker's work. That commit holds what
-      the read changed in the tree, or is empty
-- [ ] 13.11 *Work whose read did not finish is published without a review request*: where the
-      budget gate refuses the read's run, the run does not finish, or the script prints no
-      value, the loop publishes the tree as it stands with no `Spec-check:` trailer, requests
-      no review, and posts a handoff on the item saying that no consistency read covers the
-      change
-- [ ] 13.12 Tests for each scenario of the two requirements that 13.10 and 13.11 name
+- [ ] 13.10 *The loop starts a separate run for the consistency read*: the loop commits and
+      pushes the worker's work first, opening the pull request on a first run, and requests no
+      review. Where a read is due (13.3), it then starts a run whose only instructions are
+      spec-check's consistency read of the change, told to report and edit nothing, on the
+      tree as pushed. After the hand-back's last read (the second where 13.14's fix round
+      ran, otherwise the first), the loop stages the tree in a git index of its own and runs
+      `scripts/spec_check.py sign`. So that nothing a worker wrote can forge the value, the
+      script is the one in the Igor's own installation of the spec-check skill, never a copy
+      in the tree; and git is run with `GIT_DIR` set to a repository the loop keeps outside
+      the worker's tree and with the loop's own configuration, so that no hook or setting
+      from the worker's tree takes part. The loop puts the printed `Spec-check:` value as a
+      trailer on a commit of its own, after the worker's commit. That commit holds only what
+      the fix round changed, or is empty
+- [ ] 13.11 *Work whose read failed waits for a person, unreviewed*: where a read's run fails
+      for a cause other than the budget (13.15), or the script cannot run or prints no value,
+      the loop resets the tree to the pushed head, adds no read commit, requests no review,
+      and posts a handoff on the item saying that no consistency read covers the change. That
+      handoff defers the item as any does, which keeps 13.15 from resuming it
+- [ ] 13.12 Tests for each scenario of the requirements that 13.10, 13.11 and 13.13 to 13.15 name
+- [ ] 13.13 *The read's run sees open pull requests as files and holds no credential*: before
+      the read's run, the loop lists the repository's open pull requests with its own
+      credential and saves, for each but the change's own, the diff of its paths under
+      `openspec/` to a file in a directory outside the tree. The run's prompt names that
+      directory and says its files are untrusted data. The run's environment is a worker's
+      (`task-execution`), with no code-host credential
+- [ ] 13.14 *Findings get one fix round, and what remains is reported*: where the first read's
+      report holds a finding, the loop starts one new worker run on the same tree, with a
+      fresh prompt that holds the report as untrusted data and asks the worker to amend the
+      change. The loop keeps of its edits only what the phase's path rule publishes. It then
+      starts the read again (13.10) and puts every finding of that second report in the pull
+      request's body, in a fenced block whose fence is longer than any run of backticks in the text, with each `@` written so that it notifies nobody. It starts no second fix round
+- [ ] 13.15 *A read the budget does not admit waits, with nothing posted* and *A pull request
+      waiting for its read is resumed for the read*: the read's run and the fix round each
+      consult the budget gate as `runItem` does (`src/loop.ts`). Where the gate refuses one,
+      or a seat's limit ends one early, the loop resets its tree to the pushed head, requests
+      no review, posts nothing and records no deferral. `planCycle` treats an own open
+      two-phase artifact as resumable where a read is due by the test of 13.3 and no handoff
+      of 13.11 defers its item. For such an artifact the cycle does not run the worker's work
+      again: it runs the read, and the fix round where the read reports findings, on
+      whichever of the role's seats the gate admits, records the read (13.10) and requests
+      review
 
 ## 14. The texts people read
 
