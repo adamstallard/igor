@@ -198,6 +198,14 @@
       - from #242, its wording of the scenario *An item the Igor itself holds is still a
         candidate*, into `work-triage`'s *An item held by another party is never a candidate*.
 
+      #216 adds a `work-triage` requirement, *No run works a flagged-held item until it is
+      released*: an item held for a question that #216 flags gets no run, this change's answer
+      run included, until that hold is released. The requirement's text names this change's
+      answer run. #216 archives after this change in #204's order, so its text is not in force
+      when this change archives, and nothing of it merges here. If #204's order ever puts #216
+      first, add a reference to that requirement inside *A mention narrows what an Igor may do*,
+      beside its rule that a mention on a held item gets only a reply.
+
       `openspec archive` refuses a copy only for a dropped scenario, so check every sentence and
       key by eye. Keep each requirement's text under OpenSpec's limit of 500 characters, rewording
       a copy where an added key would pass it

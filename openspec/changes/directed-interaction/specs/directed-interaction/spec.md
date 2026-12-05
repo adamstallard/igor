@@ -121,6 +121,15 @@ hold back answers on the item just as it holds back work.
   posted its reply
 - **THEN** the run posts nothing, and the mention counts as answered
 
+#### Scenario: A stop command followed by a request is only a stop
+
+- **WHEN** someone comments "@igor-backend stop retrying on 500s, add backoff" on an item the
+  backend Igor holds, meant as a request to stop the retries
+- **THEN** `work-claiming` reads the comment as a stop, since it opens with the Igor's name and
+  "stop", and the Igor stops
+- **AND** it composes no answer to the rest, so that a stop is never mistaken for anything else;
+  the stop receipt shows the person what happened, and they can ask again
+
 #### Scenario: A stop that names an option is only a stop
 
 - **WHEN** someone with write access comments "@igor-backend stop, 2b" on a pull request where
