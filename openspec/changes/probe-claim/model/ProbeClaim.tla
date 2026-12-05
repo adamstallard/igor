@@ -21,8 +21,8 @@
 (*     else;                                                             *)
 (*   - a probe row, naming its item and an id unique to the row, and a   *)
 (*     void row naming a probe row's id.                                 *)
-(* A probe row ends with a later run row for its item, or a later void   *)
-(* row for it, or when it lapses.                                        *)
+(* A probe row ends with a later run row or void row naming its id, or   *)
+(* when it lapses.                                                       *)
 (*                                                                         *)
 (* An append is in flight between being issued and landing, and anything *)
 (* may happen meanwhile. It can be lost (MaxLosses), or land while its   *)
@@ -51,7 +51,8 @@
 (* the midnight gap, and is not modelled. A deciding read that fails is  *)
 (* not modelled either, because its Igor then takes no item and voids    *)
 (* its row, the same steps as after a failed append, which the model     *)
-(* checks.                                                               *)
+(* checks. Its voids always land after their probe rows, so it does not  *)
+(* check a void that lands ahead of the row it names.                    *)
 (*                                                                         *)
 (* Each rule the change adopts is a constant, TRUE in the change as      *)
 (* specified. Each configuration under negative/ sets one FALSE, and TLC *)
@@ -114,7 +115,7 @@ Cleared(lg) == \E k \in Last(lg)+1..Len(lg) : lg[k].t = "run" /\ lg[k].out = "cl
 
 \* Whether a later row `e` ends probe row `p`.
 Ends(e, p) ==
-    \/ e.t = "run" /\ e.item = p.item
+    \/ e.t = "run" /\ e.id = p.id
     \/ e.t = "void" /\ (IF VoidById THEN e.id = p.id ELSE e.item = p.item)
 
 Ended(lg, k) ==

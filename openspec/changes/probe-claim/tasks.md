@@ -9,8 +9,8 @@
       midnight can be accepted after a row already in the next day's file. This replaces the walk that answers from the newest probe row
 - [ ] 1.2a The lapse 1.2 uses is `SWEEP_AFTER_MS`, as now. Tests: a row older than it has lapsed
       and a younger one has not
-- [ ] 1.3 A void row ends only the probe row whose identifier it carries; a run row ends every
-      earlier probe row naming its item, as now
+- [ ] 1.3 A void row ends only the probe row whose identifier it carries, wherever it lands; a
+      probe's run row carries its probe row's identifier, and ends only that row
 - [ ] 1.4 Expose, beside `conditionOf`, which probe row holds the scope, so the caller can tell
       whether it is its own
 - [ ] 1.5 Make `readLog` cache only partitions older than the reader's yesterday, so every read
@@ -30,11 +30,10 @@
       to the longer of twice that deadline and the deadline plus 5 minutes.
       Do task 4.1, the measurement of an append to the state branch (the git branch the log is
       written to), before this one, since the deadline is set from it
-- [ ] 2.3 The read in 2.1 reads every partition from yesterday on fresh, by the reader's clock, and
-      any partition dated after the reader's today, bypassing `readLog`'s cache of past days; where the list of
-      partitions cannot be read, the read fails too; where any partition's read fails,
-      it fails as a whole, rather than return a shorter log that looks whole, and the caller
-      voids its rows
+- [ ] 2.3 The read in 2.1 fails as a whole, and the caller voids its rows, where the list of
+      partitions or any partition's read fails, rather than return a shorter log that looks
+      whole. Task 1.5 makes `readLog` read every partition from yesterday on fresh, so this
+      task adds only the failure
 - [ ] 2.4 Every path that appended a probe row and takes no item appends a void row naming it: a
       row that does not decide, a row that decides for one key and not another, a read that
       fails, and a lost claim. The code already voids on a lost claim
@@ -61,7 +60,16 @@
 - [ ] 4.1 Measure how long an append to the state branch takes, including any retry, to choose the
       append deadline, and record the figure, with how it was measured, as the Evidence of a
       Rationale entry for *A probe's append deadline and settle interval are fixed in code* in
-      `openspec/specs/stuck-conditions/decisions.md`
+      `openspec/specs/stuck-conditions/decisions.md`. The entry carries this reasoning, which may
+      be reworded but not dropped:
+
+      ```text
+      The factor of two is a chosen margin against error in the measured deadline, not a fitted
+      value. The 5 minutes cover clock skew at midnight: a slow host can begin a row up to 5
+      minutes after another Igor's row landed in the new day's file, yet stamp it before
+      midnight and file it ahead of that row; it lands within one deadline of beginning, so it
+      has landed once the deadline plus 5 minutes have passed since that other row landed.
+      ```
 - [x] 4.2 Measure whether a read through GitHub's contents API returns every write another client
       has landed, which the deciding read relies on. It does, in 60 of 60 trials; the
       Rationale entry for *The read that decides a probe is fresh, in storage order* in
@@ -77,8 +85,9 @@
       names. File an issue for any need not met by then, and tick this task with a pointer to
       that issue, or to the issue bodies where every need is met:
       - #175 and #171: their copies of *A condition clears by not recurring, and a probe is what
-        observes that* and *A condition is rebuilt from the execution log alone*, with its
-        scenario *A probe is taken once*, restate this change's MODIFIED text
+        observes that* restate this change's MODIFIED text, and their copies of *A condition's
+        scope is its cure's scope* drop the scenario *A probe is taken once*, which this change
+        keeps, reworded, under *A condition is rebuilt from the execution log alone*
       - #217 (`redact-state-branch`): an Igor matches its own probe row, and a void row to the
         probe row it names, by the identifier and item as the log holds them after redaction,
         the same way it looks up deferrals and watermarks by their redacted ids
@@ -96,4 +105,5 @@
       lets some Igor win every key it bids for, which a model with several conditions could check;
       tick this task with a pointer to it
 - [ ] 4.6 At archive, move this change's `model/` directory to `openspec/specs/stuck-conditions/model/`, where spec-check
-      keeps a capability's models, and point `.github/workflows/tla-probe-claim.yml` at it
+      keeps a capability's models, and point `.github/workflows/tla-probe-claim.yml` at it in
+      place of the archived change's path it watches today

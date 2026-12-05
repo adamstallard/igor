@@ -50,19 +50,17 @@ once can each win one, so that both take no item and void their rows, again at e
 
 ### Requirement: A probe row ends with its run, its own void row or its lapse
 
-A probe row ends with a later run row for its item, a void row naming its identifier, or its
-lapse under the one lapse rule every Igor in the scope applies. It decides when it is the oldest
-unended probe row for its key newer than the condition's last occurrence, in storage order. It
-SHALL hold the scope until it ends, and SHALL hold it for no Igor whose read comes after its end
-landed; meanwhile no other probe row for its key decides, save one landing ahead of it at
-midnight.
+A probe row ends with a later run row naming its identifier, a void row naming it, wherever the
+void lands, or its lapse under the one lapse rule every Igor in the scope applies. It decides when
+it is the oldest unended probe row for its key newer than the condition's last occurrence, in
+storage order. It SHALL hold the scope until it ends, and for no Igor reading after its end
+landed; meanwhile no other probe row for its key decides, save one landing ahead at midnight.
 
 #### Scenario: How a probe row ends is the probe's outcome
 
-- **WHEN** a probe row that decided ends
-- **THEN** how it ended is the probe's outcome, which both *A condition is rebuilt from the execution
-  log alone* and *A condition clears by not recurring, and a probe is what observes that* wait
-  for
+- **WHEN** a probe row that decided has not yet ended
+- **THEN** the condition neither clears nor stops its scope again, and no other probe item is
+  taken, until the run row or void row that ends it is in the log, or it lapses
 
 #### Scenario: An end accepted late into yesterday's partition is read
 
@@ -70,6 +68,18 @@ midnight.
   before midnight, is accepted into it
 - **THEN** that Igor's next read of the log shows the row, and reads the probe row it ends as
   ended
+
+#### Scenario: A run that began before the probe row does not end it
+
+- **WHEN** a run of item X began before an Igor's probe row naming X, and that run's row lands
+  after the probe row
+- **THEN** the probe row still holds the scope, since that run row does not name its identifier
+
+#### Scenario: A void that lands ahead of its row still ends it
+
+- **WHEN** an Igor gave up on its probe-row append and its void row landed, and the store then
+  accepts the probe row after the void
+- **THEN** the probe row is ended, and holds no scope
 
 #### Scenario: A row whose Igor died lapses
 
@@ -179,8 +189,8 @@ tried to write. A void row SHALL end no probe row but the one it names.
 
 Every Igor in the scope SHALL decide a probe row's lapse by the same rule, read from the log;
 this requirement does not choose the rule. Where the rule compares a timestamp in the log with the
-reader's clock, its bound SHALL exceed the longest a live Igor's row can go without the event the rule
-counts from, such as its append or a later row that renews it, by at least 5 minutes, the assumed clock skew between hosts.
+reader's clock, its bound SHALL exceed by at least 5 minutes the longest a live Igor's row can last, counted
+from the event the rule counts from, such as its append: the assumed clock skew between hosts.
 
 #### Scenario: A reader's clock within the skew does not lapse a live row
 
@@ -197,7 +207,8 @@ counts from, such as its append or a later row that renews it, by at least 5 min
 ### Requirement: A due probe is eventually taken
 
 Once the cooldown of a condition that clears by a probe item has passed, while some Igor in the
-scope keeps running and has an item it would take, one Igor SHALL eventually take a probe item,
+scope keeps running, has an item it would take and has a clock within 2.5 minutes of GitHub's,
+one Igor SHALL eventually take a probe item,
 unless a run already under way meets the condition again or clears it. This holds once appends no longer fail, pass their
 deadline or land ahead at midnight, claims are no longer lost to somebody else, and reads no
 longer miss rows that had landed.
@@ -205,16 +216,22 @@ longer miss rows that had landed.
 #### Scenario: A due probe is taken
 
 - **WHEN** the cooldown of a condition that clears by a probe item has passed, and some Igor in the
-  scope keeps running and has an item it would take
+  scope keeps running, has an item it would take and has a clock within 2.5 minutes of GitHub's
 - **THEN** one Igor takes a probe item, once appends no longer fail, pass their deadline or land
   ahead at midnight, claims are no longer lost, and reads no longer miss rows that had landed
 
 ### Requirement: Every bid for a probe is decided on its own
 
-Processes of one role are one Igor under `role-config`, yet two of them can bid for one probe,
-as `igor run` can beside the process serving its role. Each process SHALL bid as these
-requirements have an Igor bid, and SHALL count as its own only the probe row it appended, never
-another process's row for the same item.
+Processes of one role are one Igor under `role-config`, yet two bids for one probe can come from
+one Igor: from `igor run` beside the process serving its role, or from two worker slots of one
+process. Each bid SHALL be made as these requirements have an Igor bid, and SHALL count as its
+own only the probe row it appended, never another bid's row for the same item.
+
+#### Scenario: Two worker slots of one process bid for one probe
+
+- **WHEN** two worker slots of the process serving `backend` both read the probe as due, and each
+  appends a probe row
+- **THEN** only the slot whose row comes first in storage order takes an item
 
 #### Scenario: Two processes of one role find the probe due together
 
@@ -282,8 +299,8 @@ them.
 - **WHEN** a condition's cooldown has passed and one Igor's probe row decides, under *Exactly one
   Igor takes a due probe, decided by the log after it writes*
 - **THEN** no other Igor takes a probe item for that condition until the probe's outcome, the run
-  row or void row that ended that probe row, is in the log, save in the midnight gap the same
-  requirement allows
+  row or void row that ended that probe row or its lapse, is in the log, save where that
+  requirement, in this spec, allows a second taker at midnight
 
 #### Scenario: The count survives the process
 
@@ -294,8 +311,8 @@ them.
 
 A condition SHALL clear when it stops recurring, with no outside signal of the cure. After a
 cooldown the scope SHALL take exactly one item, the next it would take, not the item in work when
-the condition opened, save in the midnight gap that *Exactly one Igor takes a due probe, decided
-by the log after it writes* allows. The condition SHALL clear if that item does not meet it; otherwise
+the condition opened, save where this spec's *Exactly one Igor takes a due probe, decided by the log
+after it writes* allows a second taker at midnight. The condition SHALL clear if that item does not meet it; otherwise
 the scope SHALL stop again for a longer cooldown.
 
 A condition carrying a discriminator SHALL also clear the moment its scope yields a different
