@@ -79,8 +79,8 @@
       counting one probe settle interval per key, `work-claiming`'s settle interval for the
       claim, the tree's provisioning, the run up to its ceiling, publication and the run row's
       append. Record in `openspec/specs/stuck-conditions/decisions.md` the largest claim settle
-      interval that keeps the margin, with the measurements as its Evidence, and
-      report to Adam where a shipped default claim settle interval exceeds that value. Task 2.8 refuses a role over that value
+      interval that keeps the margin, with the measurements as its Evidence. Task 2.8 refuses a
+      role over that value, and the shipped default of 10 seconds must stay under it
 - [ ] 4.4 Before archiving, check that each of these needs is in the issue body of the change it
       names. File an issue for any need not met by then, and tick this task with a pointer to
       that issue, or to the issue bodies where every need is met:
@@ -91,15 +91,16 @@
       - #217 (`redact-state-branch`): an Igor matches its own probe row, and a void row to the
         probe row it names, by the identifier and item as the log holds them after redaction,
         the same way it looks up deferrals and watermarks by their redacted ids
-      - #150 (`follow-the-two-gate-workflow`): its probe is a consistency read, not an item, so
-        no run row for an item ends its probe row. #150's issue body must say how that probe's
-        row ends, or that the read appends no probe row
+      - #143 (`read-seat-windows-from-the-stream`): its copy of *Timing values are configurable
+        with stated defaults* keeps this change's exceptions as well as #143's own exception for
+        the seat probe's intervals
       - #242: its retry of every state write the branch refused leaves out a probe row's append,
         which stops at its deadline; its copy of *Timing values are configurable with stated
         defaults* keeps this change's exception for the probe's append deadline and settle
         interval; and its design decision 25, which leaves a probe keepalive and a 30-minute
-        maximum poll interval to this change, drops them. This change needs neither: the
-        worker's run ceiling ends a live run before `SWEEP_AFTER_MS` lapses its probe row
+        maximum poll interval to this change, drops them. This change needs neither if task
+        4.3 finds that `SWEEP_AFTER_MS` outlasts a live probe row by 5 minutes; if it does not,
+        the probe needs a lapse rule of its own before this change archives
 - [ ] 4.5 Before archiving, file an issue for the question `design.md` leaves open, by what path
       the midnight gap can give a second probe; tick this task with a pointer to it
 - [ ] 4.6 At archive, move this change's `model/` directory to `openspec/specs/stuck-conditions/model/`, where spec-check

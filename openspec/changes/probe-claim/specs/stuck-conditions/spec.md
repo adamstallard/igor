@@ -98,7 +98,7 @@ Igor's settle interval must outlast every other Igor's deadline.
 #### Scenario: An append past its deadline counts as failed
 
 - **WHEN** an Igor's probe-row append has not landed by the append deadline
-- **THEN** it takes no item, and appends a void row naming the row it tried to write
+- **THEN** the Igor treats the append as failed
 
 #### Scenario: The settle interval covers a row stamped before midnight on a slow clock
 
@@ -138,14 +138,6 @@ deciding.
 - **WHEN** two Igors in one scope read the probe as due, and each appends a probe row
 - **THEN** only the Igor whose row comes first in storage order takes an item
 - **AND** the other takes no item and appends a void row naming its own row
-
-#### Scenario: An append in flight is waited for
-
-- **WHEN** an Igor's probe row lands just after midnight while another Igor's append, stamped just
-  before midnight, is still in flight, and that append lands in the previous day's partition, ahead of
-  it in storage order, within the append deadline
-- **THEN** the first Igor's read, made after the probe settle interval, shows the other row, and
-  only the Igor whose row is older takes an item
 
 #### Scenario: A row that lands later does not change who decides
 
@@ -254,6 +246,7 @@ each is within 2.5 minutes of GitHub.
   GitHub, and a probe is due in its scope
 - **THEN** it appends no probe row and takes no probe item
 - **AND** it writes to its own output that its clock is 3 minutes off
+- **AND** it still takes an item that probes no condition
 
 #### Scenario: An Igor whose clock is 1 minute off bids as usual
 
@@ -298,9 +291,9 @@ them.
 
 - **WHEN** a condition's cooldown has passed and one Igor's probe row decides, under *Exactly one
   Igor takes a due probe, decided by the log after it writes*
-- **THEN** no other Igor takes a probe item for that condition until the probe's outcome, the run
-  row or void row that ended that probe row or its lapse, is in the log, save where that
-  requirement, in this spec, allows a second taker at midnight
+- **THEN** no other Igor takes a probe item for that condition until that probe row has ended, by a
+  run row or void row in the log or by its lapse, save where that requirement, in this spec,
+  allows a second taker at midnight
 
 #### Scenario: The count survives the process
 

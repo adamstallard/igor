@@ -3,7 +3,7 @@
 ## Constraints
 - **Constraint: a change that removes the worker's run ceiling gives the probe a lapse rule of its own, which every Igor in the scope applies alike from the log.**
   Because: a probe row lapses once older than the run ceiling plus an hour, so without the ceiling a live probe row has no bound and a dead one holds the scope for good.
-  Evidence: the lapse bound is the run ceiling plus an hour, [`SWEEP_AFTER_MS` in src/sweep.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/sweep.ts#L24)
+  Evidence: the lapse bound is the run ceiling plus an hour, [`SWEEP_AFTER_MS` in src/sweep.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/sweep.ts#L25)
   Holds while: the probe's lapse bound is derived from the worker's run ceiling.
   Paths: src/sweep.ts, src/conditions.ts, src/execute.ts
 - **Constraint: only a bid for a stuck condition's probe writes a probe row; a seat probe writes none.**
@@ -11,6 +11,12 @@
   Evidence: `read-seat-windows-from-the-stream` records each seat probe on a spend row marked as a seat probe, in its requirement *Every seat probe is recorded as spend on the seat it read*, [adamstallard/igor#143](https://github.com/adamstallard/igor/pull/143)
   Holds while: seat probes are recorded as spend rows, apart from the condition rows the loop appends.
   Paths: src/conditions.ts, src/budget.ts, src/wiring.ts
+
+- **Constraint: a change to `SWEEP_AFTER_MS` keeps it at least 5 minutes beyond the longest a live probe row can last.**
+  Because: the probe's lapse bound is that constant, which `task-execution` derives from a tree's life alone, without the probe and claim settle intervals a live probe row also waits through, and the 5 minutes cover the clock skew allowed between hosts.
+  Evidence: the probe's lapse and the tree sweep share one constant, [`SWEEP_AFTER_MS` in src/sweep.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/sweep.ts#L25)
+  Holds while: the probe's lapse bound is `SWEEP_AFTER_MS`.
+  Paths: src/sweep.ts
 
 ## Rejected
 - **Rejected: a conditional probe-row append, refused if the state branch moved since the read that decided.**
@@ -90,10 +96,12 @@
   Evidence: two concurrent writes to different paths on one branch conflict on the branch ref, [the 409 measurement in adamstallard/igor#179](https://github.com/adamstallard/igor/blob/7eacf627c5762dbee331011f60538a39d9c7acaf/openspec/changes/concurrent-instances/proposal.md#L136-L139)
 - **Rationale: Every Igor in a scope judges a probe row's lapse alike, from the log.**
   Igors that disagree on a lapse disagree on which row decides. Igors whose clocks differ can
-  still disagree about a row near its lapse bound, but that only delays a probe: the bound sits
-  at least 5 minutes past the longest a live row can last, so a row near it is dead, and an Igor
-  that still counts it as holding takes no item.
-  Evidence: the lapse bound is the run ceiling plus an hour, counted from the row's own time, [`SWEEP_AFTER_MS` in src/sweep.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/sweep.ts#L24)
+  still disagree about a row near its lapse bound, but that only delays a probe. This requirement
+  keeps the bound at least 5 minutes past the longest a live row can last, as the `probe-claim`
+  change's measurement task checks, and Igors' clocks agree within those 5 minutes, so no Igor
+  reads a live row as lapsed. A row near its bound is therefore dead, and an Igor that still
+  counts it as holding only takes no item.
+  Evidence: the lapse bound is the run ceiling plus an hour, counted from the row's own time, [`SWEEP_AFTER_MS` in src/sweep.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/sweep.ts#L25)
 - **Rationale: An item that would probe several conditions bids for them one at a time.**
   Igors that bid for every key at once and judge their rows only once all have landed can each
   win one key, void every row, and do the same at the next probe without end, so no probe is
