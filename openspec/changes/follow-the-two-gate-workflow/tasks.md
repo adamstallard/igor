@@ -98,8 +98,8 @@ Code is cited by file and name; line numbers drift.
       lane. The lane's `age` constraint is not applied to a resumed item;
       every other lane constraint is. A resumed item does not hold its source's watermark back,
       and no triage call is made for it
-- [ ] 5.5 Record a resume decision at the universal stage, as a catch-up is recorded
-      (`src/loop.ts`)
+- [ ] 5.5 Record a resume decision with a stage of its own, `resume`, as `recordDecisions`
+      records a catch-up with `stage: 'catch-up'` (`src/loop.ts`)
 - [ ] 5.6 Tests: approved → resumed; approved while a draft → resumed; changes requested →
       resumed; awaiting review → skipped; an approval after phase two published → skipped; somebody else's → skipped;
       stopped, held by another party or excluded by the lane → not resumed; an item older than
@@ -158,7 +158,8 @@ Code is cited by file and name; line numbers drift.
 - [ ] 6.9 *A decision record counts as a path under the specification path*: three pieces of
       code each treat `openspec/specs/<capability>/decisions.md` as a path under
       `openspec/changes/`, and no other path under `openspec/specs/`: the filter of 6.2, the
-      read in 3.5 of the paths a pull request changes, which gives the phase, and the check in
+      read in 3.5 of the paths a pull request changes, which tells whether a specification
+      holds other paths, and the check in
       9.4 that decides whether phase two implemented anything. Tests for each of that
       requirement's scenarios
 
@@ -190,7 +191,7 @@ Code is cited by file and name; line numbers drift.
       answers, and only those, saying why (the reply is what marks them answered), and a release
       that does not defer the item
 - [ ] 8.5 Call `resumeItem` wherever `catchUpItem` is called: once in `serve` (`src/serve.ts`),
-      and at both of `run`'s call sites in `src/cli.ts`
+      and at both `catchUpItem` calls inside the `run` command in `src/cli.ts`
 - [ ] 8.6 Tests, including that a revision which changes nothing is not retried on the next
       cycle
 - [ ] 8.7 *A phase-one revision rewrites the artifact's body*: in 8.3, between the commit and
@@ -340,7 +341,8 @@ Code is cited by file and name; line numbers drift.
       opened one" (`README.md`) on the two phases, and `workflow` in the Roles list
       (`README.md`)
 - [ ] 12.2 `docs/architecture.md` §5.0.4: the exceptions to the in-flight skip, and why the
-      phase is read from the artifact. §5.4: authority is write access alone, the store-level
+      phase is read from the artifact. Rewrite the existing passage that defines "authorized" (it names the
+      store-level `reviewers`) to say: authority is write access alone, the store-level
       `reviewers` confer none, role-level `reviewers` say whom to ask, and a `Bot` account's review, another
       Igor's included, has no authority
 
@@ -555,7 +557,8 @@ Code is cited by file and name; line numbers drift.
       runs the archive step (9.3) and the title and body of 9.5 before the review request.
       *A branch name already taken gets a number*: where `branchFor`'s name, or the `-build`
       name of 10.2, is already a ref in the repository, the loop tries the name with `-2`,
-      `-3` and so on added. Extend 3.7's pattern so that it matches a numbered name. *An Igor without `openspec`
+      `-3` and so on added. 3.7's pattern compares nothing after the hyphen that follows the item's number, so
+      it matches a numbered name as it stands. *An Igor without `openspec`
       starts no archive step*: 9.3 checks for the `openspec` binary first; without it the
       loop starts no step, and `prBody` gives the reason. *Each worker's commit under `openspec/` carries a `Spec-check:` trailer*: where
       the script cannot run at the worker's commit, the loop writes 13.11's execution-log
@@ -585,11 +588,20 @@ Code is cited by file and name; line numbers drift.
       reply and 13.25's request post no claim. Tests for each scenario of the four
       requirements this task names in italics, and for the `work-triage` scenario *An approval of a specification that
       holds other paths is not skipped*
-- [ ] 13.30 Before archiving this change, edit its two `role-config` copies (the key list and
-      the merge rules) so that they also hold what #143 added to those requirements on
-      `main`: the key `reserve`, and the scenario *An action outside the vocabulary is
-      refused*. Issue #204 lists this hand merge; do whatever else it lists for this change
-      by then
+- [ ] 13.34 *A mention's run whose read waits ends before its reply*: the run of 13.29 ends
+      without the reply to the mention that #140's code posts at a run's end, where 13.15
+      holds its read back, and the cycle that records the read posts the reply; test its
+      scenario. For *A read that could not be made is retried, with nothing posted*:
+      13.11's cure key is `instance:<role>@<machine>:spec-check`, written to the execution
+      log, where `<machine>` is the host the Igor runs on, with a test. For *The
+      body names each cited issue the read was not given*:
+      `prBody` names each issue the change cites that 13.13 could not save for the read,
+      in another repository or after a failed fetch, with a test
+- [ ] 13.30 Before archiving this change, edit the two requirements of `role-config` that its
+      delta restates in full (the key list and the merge rules) so that they also hold whatever a change archived before this one has added to those
+      requirements on `main` by then; #143, which adds the key `reserve`, is one. Issue #204
+      lists this hand merge; do whatever else it lists for this change
+      before the archive too
 - [ ] 13.31 *The consistency read is spec-check's read of
       a change against everything else*: the read's prompt (13.10, 13.13) says to use the
       saved files wherever the skill's brief fetches, and to report nothing for a fetch it

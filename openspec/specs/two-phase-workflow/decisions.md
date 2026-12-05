@@ -11,9 +11,9 @@
   `CROSS_REFERENCED_EVENT` that `inFlightFrom` reads (the adapter function that decides whether
   an issue has work in flight), so a phase-one pull request that refers to
   its issue without a closing keyword leaves the issue counted as in flight, and triage starts no
-  second run on it. When such a pull request merges, GitHub leaves the issue open. The marker in the
-  title, which says the pull request is a specification, is a choice of wording and rests on
-  no measurement.
+  second run on it. When such a pull request merges, GitHub leaves the issue open. The adapter on `main` counts such a mention. Issue #151 proposes counting only
+  closing links; `surface-adapter`'s *An Igor's own artifact is work in flight by its author
+  and branch* keeps the issue counted as in flight under either.
   Evidence: on 2026-09-28, issue #139 carried a `CROSS_REFERENCED_EVENT` from open pull request #140, which mentions it and holds no closing keyword for it, [adamstallard/igor#139](https://github.com/adamstallard/igor/issues/139)
   Evidence: on 2026-12-05, issue #24 stayed open after pull request #25, whose body holds the line `Answers #24`, merged; the issue has no `ClosedEvent`, the pull request's `closingIssuesReferences` was empty before the merge, and the reference made a `CrossReferencedEvent` with `willCloseTarget: false`, [adamstallard/igor-throwaway-tests#25](https://github.com/adamstallard/igor-throwaway-tests/pull/25)
 - **Rationale: The archive is a second step, after the consistency read.**
@@ -50,7 +50,8 @@
   Evidence: `AGENTS.md` says "Work that outlives a change becomes an issue before the change is archived" and "File it, then tick the task with a pointer to the issue", [AGENTS.md](../../../AGENTS.md)
 - **Rationale: A review stays current through merges of the base and is answered only by name.**
   The loop can tell a merge of the base that needed no conflict resolved from one that did, so
-  a clean catch-up with the base need not cost the reviewer a second approval.
+  a clean catch-up with the base need not cost the reviewer a second approval. This entry is
+  evidence for the merge half of the requirement only.
   Evidence: on 2026-12-05, with git 2.56.0, in a repository made for the test and since deleted, so that the result is checked by repeating the steps given here, `git merge-tree --write-tree <parent 1> <parent 2>` gave the merge commit's own tree for a clean merge, and a different tree for a merge whose conflict a person had resolved. The repository held two files: one branch changed line 2 of the first, `main` changed the second and was merged cleanly, then `main` changed line 2 of the first and was merged with the conflict resolved by hand, [git-merge-tree](https://git-scm.com/docs/git-merge-tree)
 - **Rationale: A revision after the archive says that no read covers it.**
   spec-check's script names what is due a read: an open change, or a decision record. After

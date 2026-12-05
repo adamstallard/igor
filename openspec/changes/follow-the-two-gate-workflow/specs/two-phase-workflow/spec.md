@@ -46,11 +46,11 @@ body.
 
 ### Requirement: A decision record counts as a path under the specification path
 
-A decision record is `openspec/specs/<capability>/decisions.md`, measured from the repository's
-root, with any one directory name for `<capability>`. It SHALL count as a path under
-`openspec/changes/` wherever this capability draws that boundary: in what phase one and its
-revisions publish and drop, in whether a path on a phase-one artifact is outside the
-specification, and in judging whether phase two implemented anything. No other path under
+The specification path is `openspec/changes/**` and each decision record. A decision record
+is `openspec/specs/<capability>/decisions.md` from the repository's root, `<capability>`
+being one directory of any name. It SHALL count as under `openspec/changes/` wherever this capability
+draws that boundary: what phase one publishes and drops, whether a phase-one artifact holds
+other paths, and whether phase two implemented anything. No other path under
 `openspec/specs/` SHALL count so.
 
 #### Scenario: A decision record is published at phase one
@@ -86,8 +86,8 @@ specification, and in judging whether phase two implemented anything. No other p
 Where a mention by a person with write access starts a worker run on the Igor's own two-phase
 artifact at phase one, as `directed-interaction` allows, the loop SHALL publish from that run
 only what phase one may publish, and SHALL NOT start phase two. A consistency read SHALL follow
-the run as one follows a revision. Once any read that is due is recorded, the Igor SHALL reply to the mention, which tells the
-person who asked. The loop SHALL request review from nobody else for that run.
+the run as one follows a revision. Once any read that is due is recorded, the Igor SHALL reply
+to the mention. The loop SHALL request no review for that run.
 
 #### Scenario: A mention asking for code on a spec pull request changes no code
 
@@ -102,6 +102,18 @@ person who asked. The loop SHALL request review from nobody else for that run.
   for a change to a requirement
 - **THEN** the loop publishes the edit under `openspec/changes/`, runs a consistency read, and
   only then posts the Igor's reply to the mention
+
+### Requirement: A mention's run whose read waits ends before its reply
+
+Where the consistency read of a run that a mention started is left for a later cycle, for
+the budget or because it could not be made, the run SHALL end with no reply yet, whatever `directed-interaction` says of such a run ending with its reply. The
+cycle that records the read SHALL post the reply.
+
+#### Scenario: The reply to a mention waits for the read
+
+- **WHEN** a mention's run pushed its edit, and the budget gate refused the read
+- **THEN** the run ends with no reply, and the reply is posted once a later cycle has recorded
+  the read
 
 ### Requirement: A mention whose run waits for its read counts as being acted on
 
@@ -130,12 +142,12 @@ nothing SHALL be published, and the item SHALL be handed off naming what was dro
 ### Requirement: A phase-one artifact says it is a specification and closes nothing
 
 A phase-one artifact's title SHALL carry a marker saying it is a specification. Its body SHALL
-open by saying it is specification only. It SHALL refer to its item through the tracker adapter's
-non-closing reference.
+open by saying it is specification only, and SHALL refer to its item through the tracker
+adapter's non-closing reference, whatever `task-execution` says.
 
-The loop SHALL remove each closing keyword the code host honours, for the item or any other
-issue, from every text it puts in a phase-one artifact's title, body or commit message, and
-SHALL keep the issue's number. A dropped path's name is shown as code.
+The loop SHALL remove each closing keyword the code host honours, for any issue, from the
+title, body and commit message of a phase-one artifact, and SHALL keep the issue's number. The
+body SHALL show each dropped path's name as code.
 
 #### Scenario: The title and body say what the artifact is
 
@@ -245,8 +257,7 @@ review, and no text in a review's body.
 Only write access to the repository SHALL confer authority: the store's `reviewers` list, in
 the configuration an Igor's roles share, SHALL confer none. A review's author SHALL be read from
 the code host's metadata, and its write access as `surface-adapter`'s *A tracker adapter reads
-whether a party may write to a repository* reads it. An author whose access can't be read, or
-whose account type is `Bot`, SHALL have no authority. A review without authority SHALL be
+whether a party may write to a repository* reads it. An author whose account type is `Bot` SHALL have no authority. A review without authority SHALL be
 ignored, unanswered.
 
 #### Scenario: A store reviewer without write access has no authority
@@ -406,8 +417,8 @@ it is.
 ### Requirement: A rewritten body keeps the questions the Igor has open
 
 Wherever a revision or phase two replaces an artifact's body, the new body SHALL keep each
-numbered question that `directed-interaction` has the Igor post there and that is not yet
-answered.
+numbered question that `directed-interaction` has the Igor post there, unless a person has
+replied to that question by its number.
 
 #### Scenario: A question in the description survives a revision
 
@@ -776,8 +787,8 @@ body, a reply or a handoff, it SHALL show it in a fenced block that the text can
 ### Requirement: A path a run changed is shown as code
 
 Wherever the loop names, in a body, a reply or a handoff, a path that a run changed, it SHALL
-show the path as code, as *Phase one publishes a specification and nothing else* has a
-dropped path shown.
+show the path as code, as *A phase-one artifact says it is a specification and closes
+nothing* has a dropped path shown.
 
 #### Scenario: A path that reads as a mention is shown as code
 
@@ -1031,8 +1042,9 @@ merged artifact's base branch. The branch is named as the loop names an item's b
 ### Requirement: A branch name already taken gets a number
 
 Where a first run or a build would open its pull request on a branch whose name the repository
-already holds, whoever left it there, the
-loop SHALL add `-2` to the name, or the lowest higher number that is free.
+already holds, whoever left it there, the loop SHALL add `-2` to the name, or the lowest
+higher number that is free. This is how the loop meets `work-triage`'s *A restarted item does
+not publish onto a closed pull request's branch*.
 
 #### Scenario: A second build after a closed one opens on a numbered branch
 
@@ -1155,8 +1167,8 @@ it is the hand-over that *A hand-over is the go for a spec merged unapproved* co
 
 #### Scenario: An edit to the item leaves it deferred
 
-- **WHEN** someone edits the item's title, body or labels after the question, and nobody has
-  replied
+- **WHEN** someone edits the item's title or body after the question, or changes a label
+  that is not the hand-over to the Igor, and nobody has replied
 - **THEN** the item is not worked, and the Igor posts nothing more
 
 ### Requirement: An artifact is at phase one until phase two has published on it
@@ -1179,11 +1191,6 @@ paths, or from the Igor's own records.
   the artifact is past phase one, and no commit on the artifact's branch carries a recorded
   answer
 - **THEN** the artifact is at phase one
-
-#### Scenario: An item whose only spec was closed counts as never run
-
-- **WHEN** the only two-phase artifact the Igor opened for an item was closed without merging
-- **THEN** the item's next run counts as its first, and so is phase one
 
 #### Scenario: A person's code push leaves the artifact at phase one
 
@@ -1242,9 +1249,8 @@ answered. It SHALL take no claim for it.
 
 Where the loop has posted that reply on an artifact, an actionable approval submitted after
 the reply SHALL start phase two on the artifact as it stands, with the other paths still on
-it. Where the other paths are removed instead, the artifact holds none any more, and the
-commit that removed them supersedes every earlier approval, so there too a new approval is
-what starts phase two. The reply SHALL say that either way forward ends with a new approval.
+it. The reply SHALL say that a new approval starts the build, whether the other paths are
+removed first or left.
 
 #### Scenario: A second approval starts the build with the path still there
 
@@ -1388,6 +1394,17 @@ gets no new read* defines it.
 - **THEN** a read is recorded on the branch before review of phase one is requested, and
   another before review of phase two is requested
 
+### Requirement: The body names each cited issue the read was not given
+
+The body of the change's own pull request SHALL name each issue the change cites that the
+loop could not give the read's run, because the issue is in another repository or its fetch
+failed.
+
+#### Scenario: A cited issue in another repository is named
+
+- **WHEN** the change cites an issue of another repository
+- **THEN** the read's run is given no file for it, and the pull request's body names the issue
+
 ### Requirement: The worker's work is pushed before its read
 
 Before the read, the loop SHALL commit and push the worker's work, and SHALL request no review
@@ -1448,10 +1465,10 @@ gate and no other party holds it. The lane's predicates SHALL NOT apply to eithe
 
 ### Requirement: Each worker's commit under `openspec/` carries a `Spec-check:` trailer
 
-Where a commit the loop makes of a worker's work changes a path under `openspec/`, the loop
-SHALL put on it the `Spec-check:` value that spec-check's script prints for a commit whose read
-is still to come. Where the script finds an error and prints no value, the commit SHALL go
-without the trailer. Where the script cannot run, the commit SHALL go without it too, and the loop
+Where the loop commits a worker's work on a two-phase artifact, and the commit changes a path
+under `openspec/`, the loop SHALL put on it the `Spec-check:` value that spec-check's script
+prints for a commit whose read is still to come. Where the script finds an error and prints no
+value, or cannot run, the commit SHALL go without the trailer. Where it cannot run, the loop
 SHALL start no read, as *A read that could not be made is retried, with nothing posted* has it.
 
 #### Scenario: The worker's commit says its read is still to come
@@ -1739,7 +1756,7 @@ Where a read's run ends without a report, and neither a budget refusal nor a sea
 it, or where spec-check's script cannot run, the loop SHALL discard what the fix round edited,
 add no read commit, request no review, post no handoff and leave the item undeferred. Later
 cycles SHALL try the read again, as they do one the budget refused. Where the script cannot
-run, the loop SHALL record that under a cure key naming the Igor's spec-check installation
+run, the loop SHALL record that under the cure key `instance:<role>@<machine>:spec-check`
 (`stuck-conditions`).
 
 #### Scenario: A missing spec-check holds no item back

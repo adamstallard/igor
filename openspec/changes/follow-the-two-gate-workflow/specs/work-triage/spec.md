@@ -45,11 +45,10 @@ so that the deferral no longer holds the item.
 ### Requirement: The question about a merged specification is answered only with write access
 
 Where an item is deferred by the Igor's question whether to build a specification merged
-without an approval (`two-phase-workflow`), only a person with write access to the repository
-SHALL lift the deferral: by commenting on the item after the question, or by then handing it to
-the Igor through its holder field. The comment's words SHALL NOT be read, but a stop lifts
-nothing. No other reply and no edit SHALL lift it, whatever *An item handed back is not
-re-worked until something answers* says.
+without an approval (`two-phase-workflow`), *Only a writer answers a deferral* SHALL say whose reply lifts the deferral, and the reply's
+words SHALL NOT be read. No edit SHALL lift it, whatever that requirement says of an edit,
+with one exception: the hand-over that `two-phase-workflow`'s *A hand-over is the go for a
+spec merged unapproved* counts.
 
 #### Scenario: A comment with write access lifts the deferral
 
