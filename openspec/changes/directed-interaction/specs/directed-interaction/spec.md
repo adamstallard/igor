@@ -39,10 +39,9 @@ the role's query enters triage only by a mention from someone with authority.
 ### Requirement: An answered mention is not answered again, and a stop is read as a stop
 
 A run a mention starts SHALL end with the role's bot account replying, linking the mention; that
-reply answers it. A reply sent when no process is available, giving only the seats' reset time,
-does not, and SHALL NOT be posted where one exists. The Igor SHALL NOT answer an answered
-mention, or one it holds a claim to act on. If an issue links the mention and no reply does, the
-Igor SHALL reply.
+reply answers it, unless it only gives the hour the role's seats return. The Igor SHALL NOT answer
+an answered mention, or one whose item it holds a claim on to act on that mention. If an issue
+links the mention and no reply does, the Igor SHALL reply.
 
 A `work-claiming` stop or go-ahead SHALL NOT be read as a request. A stop holds back answers too.
 
@@ -62,17 +61,6 @@ A `work-claiming` stop or go-ahead SHALL NOT be read as a request. A stop holds 
 
 - **WHEN** the Igor holds a claim it took to act on a mention, and the mention comes back
 - **THEN** it does not answer the mention again
-
-#### Scenario: The reset time is not an answer
-
-- **WHEN** no process of the role was available, and the role replied with when its seats reset
-- **THEN** the mention is still unanswered, and is answered once a process can
-
-#### Scenario: The reset time is given once
-
-- **WHEN** the role already replied to a mention with when its seats reset, and on a later poll
-  still no process of the role is available
-- **THEN** no process of the role posts the reset time again, and the mention keeps waiting
 
 #### Scenario: Filed, but the reply was never posted
 
@@ -95,6 +83,30 @@ A `work-claiming` stop or go-ahead SHALL NOT be read as a request. A stop holds 
 - **WHEN** someone stops the Igor on an item, and a person with write access then mentions it
   there before the role's cooldown after a stop ends
 - **THEN** the Igor answers once the item is eligible again, not before
+
+### Requirement: A mention waiting for a seat is told when one returns
+
+Where a mention from someone with write access waits because no seat of the role has headroom,
+the Igor SHALL reply on the item, linking the mention, with the hour the role is back, marked
+approximate wherever `seat-budget` marks the hour a handoff states. It SHALL NOT post that reply
+where an earlier reset-time reply links the mention, nor where the role's `allow` lacks `comment`. The reply SHALL NOT answer the mention,
+which waits until a seat has headroom.
+
+#### Scenario: The reset time is given
+
+- **WHEN** someone with write access mentions the Igor while every seat of its role is spent
+- **THEN** the Igor replies, linking the mention, with the hour the role is back
+
+#### Scenario: The reset time is not an answer
+
+- **WHEN** the role replied to a mention with the hour its seats return
+- **THEN** the mention is still unanswered, and is answered once a seat has headroom
+
+#### Scenario: The reset time is given once
+
+- **WHEN** the role already replied to a mention with the hour its seats return, and on a later
+  cycle still no seat of the role has headroom
+- **THEN** the Igor posts no second such reply, and the mention keeps waiting
 
 ### Requirement: A mention narrows what an Igor may do
 
@@ -266,16 +278,16 @@ branch SHALL name the requester and carry their words.
 - **WHEN** an Igor acts on an item it discovered
 - **THEN** the record names no requester, because the role's discovery query is the provenance
 
-### Requirement: A person with authority can have an Igor file an issue
+### Requirement: A person with write access can have an Igor file an issue
 
 Asked by someone with write access, where a mention may get work done, the Igor SHALL open an
-issue on the claiming tracker, on GitHub in the item's repository, carrying what was asked,
+issue on the tracker where it takes claims, on GitHub in the item's repository, carrying what was asked,
 linking the mention and naming who asked, unless an issue already links that mention. No `@` it
 copies SHALL notify anybody. The run that files the issue SHALL NOT work it; the issue enters
 discovery like any other. A role that does not grant opening an issue SHALL NOT file one from a
 mention.
 
-#### Scenario: Asked to file an issue by someone with authority
+#### Scenario: Asked to file an issue by someone with write access
 
 - **WHEN** someone with write access mentions an Igor on a pull request the Igor authored and
   asks for an issue

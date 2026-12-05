@@ -19,6 +19,24 @@ carry those as its requester, beside the normalized shape.
 - **THEN** the adapter returns the issue, with the issue's id and link, its author and the
   author's numeric id, and its body's text as its requester
 
+### Requirement: A mention is found by reading the repositories, not by search
+
+A tracker adapter SHALL find a mention by reading the comments and item bodies changed on the given
+repositories since `directed-interaction`'s mentions source last read them, matching `@` and the
+Igor's account name, less any `[bot]` suffix, not followed by a letter, digit or hyphen. It SHALL NOT rely on the surface's search, which finds no
+mention of an App's account.
+
+#### Scenario: A mention of an App's account is found
+
+- **WHEN** the Igor's account is `acme-backend[bot]` and a person comments `@acme-backend fix this`
+- **THEN** the adapter returns the item, with that comment as its requester
+
+#### Scenario: A longer name is not a mention
+
+- **WHEN** a person comments `@acme-backend-2 fix this` and the Igor's account is
+  `acme-backend[bot]`
+- **THEN** the adapter does not return the item for that comment
+
 ### Requirement: A tracker adapter reads whether a party may write to a repository
 
 A tracker adapter SHALL report whether a party has write access to a repository, from the

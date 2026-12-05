@@ -1146,11 +1146,9 @@ novel part, not the only part.
   item then waits, through the deferral record, until someone answers.
 - **An Igor is never "busy", only out of budget.** It fans out subagents, so serial attention
   is not its constraint the way it is a human's. Running out of budget is the one case where it
-  cannot take a request: when every process running the role has spent what its seats, the model
-  subscriptions it pays with, allow, the role replies with the time those seats next reset, a
-  fixed reply that spends nothing (`concurrent-instances`,
-  [#179](https://github.com/adamstallard/igor/pull/179), decision 67). Silence is the worst
-  available response.
+  cannot take a request: when no seat of the role (a model subscription it pays with) has
+  headroom left, the role's process posts a fixed reply with the hour those seats are back. No
+  model writes it, so it spends nothing (`directed-interaction`). Silence is the worst available response.
 
 **Audit what was accepted.** Every instruction acted on, who gave it, and what changed as a
 result. If someone did successfully steer an Igor, that should be discoverable afterwards
