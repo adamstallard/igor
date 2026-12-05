@@ -38,6 +38,10 @@
       source whose repository name holds a value that credential redaction matches is found. The
       state branch stores that key redacted, and a lookup under the name as written misses it.
 
+- [x] 2.5 Code that signs a text the Igor posts passes it through `redact` before signing it.
+      Ticked with nothing built: no code in this change signs a text. `signed-publishing` (#153)
+      adds the signing, and builds this step and its tests with it.
+
 ## 3. Tests
 
 - [x] 3.1 Exact shapes: each GitHub prefix with a right checksum is redacted, and a wrong

@@ -263,13 +263,13 @@ digit or `_` follows it.
 - **WHEN** text holds a GitHub token with a right checksum, followed straight by a letter
 - **THEN** credential redaction leaves it unchanged
 
-### Requirement: Every write to the state branch, and every text the Igor posts, is redacted
+### Requirement: Every write to the state branch, and every text the Igor posts to a tracker or code host, is redacted
 
 Credential redaction SHALL run, before writing or sending, over all the Igor writes to the state
 branch, whole documents, appended records, each string and object key in them, and commit messages;
 and over every text it posts to a tracker or code host: every comment, title, body and commit
 message, a merge commit's included. Text carrying a signature in a footer or trailer is redacted
-like any other, though the signature then no longer verifies the text.
+like any other.
 
 #### Scenario: A token in a run's failure does not reach the branch
 
@@ -330,6 +330,26 @@ like any other, though the signature then no longer verifies the text.
 - **WHEN** a refusal envelope, the provider's reply kept in `refusals/` when a limit stopped a
   run, quotes an Anthropic key
 - **THEN** the envelope written to `refusals/` holds `[redacted]` where the token was
+
+### Requirement: Text the Igor signs is redacted before it is signed
+
+Where the Igor signs a text it will post, such as with a `prose` footer or a `Prose:` trailer,
+credential redaction SHALL run over the text before it is signed, so that the signature covers
+exactly the text posted.
+
+#### Scenario: A signed comment quoting a token verifies as posted
+
+- **WHEN** the Igor signs a comment that quotes a GitHub token, and posts it
+- **THEN** the text signed holds `[redacted]` where the token was, and the comment sent is that
+  text, which its signature verifies
+
+#### Scenario: A value registered after signing is still redacted when the comment is posted
+
+- **WHEN** the Igor signs a comment quoting a value that is not yet registered, and the value is
+  registered before the comment is posted
+- **THEN** the comment sent holds `[redacted]` where the value was, since every text the Igor
+  posts is redacted, and is sent although its signature no longer verifies it: the post leaks
+  nothing, and only its signature fails
 
 ### Requirement: A deferral is looked up by its item's redacted id
 
