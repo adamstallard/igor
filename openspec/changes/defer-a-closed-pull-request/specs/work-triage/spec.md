@@ -103,6 +103,14 @@ finds.
   was not posted, because posting failed or no seat was free
 - **THEN** the next cycle finds that pull request again and considers its item
 
+#### Scenario: A close that shows up late is still found, and handled once
+
+- **WHEN** the Igor's pull request was closed without merging just before a search, but GitHub
+  shows the close only after that search has run
+- **THEN** a later search still finds that close and the Igor asks about it
+- **AND** a close already handled, by its question or by its item not being a candidate, is not
+  asked about again
+
 #### Scenario: A preview leaves the search where it was
 
 - **WHEN** a `--plan` preview runs after the Igor's pull request was closed without merging

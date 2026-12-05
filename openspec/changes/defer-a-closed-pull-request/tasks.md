@@ -17,12 +17,18 @@
 - [ ] 1.4 A merged pull request, or one opened by anybody else, is not a close
 - [ ] 1.5 Each cycle, in each repository the role publishes to, list the closed pull requests
       the Igor's account opened on `igor/<role>/` branches, sorted by update time, newest first.
-      The state branch holds one recorded time per role and repository. The list stops at the
-      first pull request updated before that time, and keeps the unmerged ones closed after it
-      that are not yet handled. A close is handled once its question is posted, or once triage
-      found its item closed, held by someone else or with somebody else's open pull request.
-      Once every kept close is handled, the recorded time moves to this list's start; otherwise
-      it stays. With no time recorded, as on a first run or after the record is lost, the list
+      The state branch holds, per role and repository, a recorded time T and a list of handled
+      pull request numbers. Each list starts at the clock time L its request is made, and goes
+      back to the first pull request updated more than 120 seconds before T. It keeps the
+      unmerged ones closed after T minus 120 seconds that are not yet handled: not on the
+      handled list, and with no question on their item (task 2.2). A close is handled once its
+      question is posted, or once triage found its item closed, held by someone else or with
+      somebody else's open pull request; its number then joins the handled list. Once every
+      kept close is handled, T becomes L, and the handled list keeps only pull requests closed
+      after L minus 120 seconds; otherwise T stays and the list keeps every number. The 120
+      seconds of overlap are there because GitHub can show a change only seconds after the time
+      stamped on it: a review's `updated_at` appeared 10 to 12 seconds late (#252). A close's
+      delay has not been measured, and 120 seconds is ten times the review's. With no time recorded, as on a first run or after the record is lost, the list
       looks back over the window discovery uses on a first run (*A first run does not face the
       whole backlog*).
       A `--plan` preview writes no recorded time. Take each
