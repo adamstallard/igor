@@ -110,7 +110,7 @@ Code is cited by file and name; line numbers drift.
       is `Answers #n` (`src/github-adapter.ts`). `workerPrompt` (`src/execute.ts`) shows
       the worker the non-closing form at phase one
 - [ ] 6.5 `prBody` (`src/execute.ts`) at phase one opens with "Specification only: nothing
-      outside `openspec/changes/`", then the dropped paths, each as a code span with backticks
+      outside `openspec/changes/` but decision records", then the dropped paths, each as a code span with backticks
       escaped, then the reference, then the
       excerpt. Strip every closing keyword for the item from the excerpt, not only the linkage
       line (`stripLinkage`, `src/execute.ts`)
@@ -122,6 +122,12 @@ Code is cited by file and name; line numbers drift.
       phase one with nothing to publish hands off* and *A phase-one artifact says it is a
       specification and closes nothing*, including a `Fixes #n`
       in the transcript and a closing keyword in the item's title
+- [ ] 6.9 *A decision record counts as a path under the specification path*: three pieces of
+      code each treat `openspec/specs/<capability>/decisions.md` as a path under
+      `openspec/changes/`, and no other path under `openspec/specs/`: the filter of 6.2, the
+      read in 3.5 of the paths a pull request changes, which gives the phase, and the check in
+      9.4 that decides whether phase two implemented anything. Tests for each of that
+      requirement's scenarios
 
 ## 7. Committing onto an existing branch
 

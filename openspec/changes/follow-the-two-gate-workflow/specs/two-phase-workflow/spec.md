@@ -57,6 +57,43 @@ Igor's report on the item.
 - **THEN** the merge carries the base's changes
 - **AND** the confinement applies only to what the worker changed on top of the merge
 
+### Requirement: A decision record counts as a path under the specification path
+
+A decision record is `openspec/specs/<capability>/decisions.md`, measured from the repository's
+root, with any one directory name for `<capability>`. It SHALL count as a path under
+`openspec/changes/` wherever the two-phase workflow's requirements draw that boundary: in what
+phase one and its revisions publish, in what they drop and name, in reading an artifact's phase
+from its diff, and in judging whether phase two implemented anything. No other path under
+`openspec/specs/` SHALL count so.
+
+#### Scenario: A decision record is published at phase one
+
+- **WHEN** a phase-one worker writes a change under `openspec/changes/` and also edits
+  `openspec/specs/billing/decisions.md`
+- **THEN** the artifact carries both, and the decision record is not named as dropped
+
+#### Scenario: An edit to a decision record leaves the artifact at phase one
+
+- **WHEN** a person pushes an edit to `openspec/specs/billing/decisions.md` onto a phase-one
+  artifact's branch
+- **THEN** the artifact is still at phase one
+
+#### Scenario: A phase one that leaves only a decision record publishes it
+
+- **WHEN** the only change a phase-one worker made that is not dropped is an edit to
+  `openspec/specs/billing/decisions.md`
+- **THEN** an artifact carrying that edit is published, and the item is not handed off
+
+#### Scenario: Another file under the specs directory is still dropped
+
+- **WHEN** a phase-one worker edits `openspec/specs/billing/spec.md`
+- **THEN** that edit is dropped and named, like any other path outside `openspec/changes/`
+
+#### Scenario: A phase two that edits only a decision record implements nothing
+
+- **WHEN** phase two's worker changes nothing but `openspec/specs/billing/decisions.md`
+- **THEN** nothing is published, as *A phase two that implements nothing hands off* says
+
 ### Requirement: A phase one with nothing to publish hands off
 
 Where nothing under `openspec/changes/**` remains after phase one drops every other change,

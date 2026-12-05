@@ -32,3 +32,10 @@
   same go signal that would have started phase two had the artifact stayed open. A question
   would ask for a go that such a person already gave.
   Evidence: the spec-check skill's `SKILL.md` says, under *The two-phase workflow*, "Phase one, spec creation and review, ends when a person approves the spec, in a review of its pull request or by saying so", and "Merging the spec's pull request before its code, which leaves the base branch with a spec its code does not meet yet, is an exception; the archive still goes in the pull request that completes the code", [shared-skills: spec-check/SKILL.md](https://github.com/adamstallard/shared-skills/blob/main/.agents/skills/spec-check/SKILL.md#the-two-phase-workflow)
+- **Rationale: A decision record counts as a path under the specification path.**
+  The spec-check skill keeps a capability's decision record outside `openspec/changes/`, and
+  has the pull request that proposes a spec edit that record. A phase one confined to
+  `openspec/changes/` alone would drop every such edit. A person who pushed one would move the
+  artifact past phase one, where an approval starts nothing, because the phase is read from the
+  diff and any path outside `openspec/changes/` reads there as implementation.
+  Evidence: the spec-check skill's `SKILL.md` says, under *Decision records*, "The record is at `openspec/specs/<capability>/decisions.md`" and "Edit it in the pull request. A pull request that adds or changes decision records (for capabilities it concerns) makes each open change with a delta spec for those capabilities due for a consistency read before review", [shared-skills: spec-check/SKILL.md](https://github.com/adamstallard/shared-skills/blob/main/.agents/skills/spec-check/SKILL.md#decision-records)

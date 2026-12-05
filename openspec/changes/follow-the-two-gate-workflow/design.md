@@ -490,13 +490,6 @@ written.
     later cycle runs phase two again. That requirement would keep its rule for revisions only,
     and the lost run's work would be discarded.
     - *Recommend:* keep the requirement. The partial work stays where the reviewer can see it.
-- **Decision records at phase one.** The spec-check skill keeps a capability's decision record
-  at `openspec/specs/<capability>/decisions.md` and has a spec pull request edit it. That path
-  is outside `openspec/changes/**`, so phase one drops the edit, and a person who pushes one
-  moves the artifact past phase one, where an approval starts nothing. Either phase one's
-  confinement and the phase reading also admit decision records, or records wait for phase two.
-  *Recommend:* admit them, in *Phase one publishes a specification and nothing else*, *An
-  artifact's phase is read from its diff* and `task-execution`'s carry rule.
 - **Five requirements in force that this change contradicts without a delta,** in three places:
   - `work-claiming`'s *An item handed to an Igor waits for work already in flight* and *Giving
     a claim back never takes back a person's hand-over* exempt only a catch-up, where *Resuming
