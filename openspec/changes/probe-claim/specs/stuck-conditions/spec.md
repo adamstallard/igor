@@ -276,10 +276,9 @@ it, because a larger interval would let a live row lapse while its Igor still wo
 
 A condition SHALL be rebuilt from the execution log on the state branch, with no condition state
 stored apart from that log. It is rebuilt from the run rows carrying its cure key and the condition
-rows the loop appends for what no run shows, such as a bid for a probe, the one item tried after a
-cooldown. Every Igor appends to the one log, so the same cure met by several Igors is one condition.
-Rows that are not runs carry a kind, so every reader counting runs, such as spend attribution, skips
-them.
+rows Igor appends for what no run shows, such as a bid for a probe. Every Igor appends to the one
+log, so several Igors meeting one cure key share one condition. Rows that are not runs carry a kind,
+so every reader counting runs, such as spend attribution, skips them.
 
 #### Scenario: One cure met by several Igors is one condition
 
@@ -302,14 +301,11 @@ them.
 
 ### Requirement: A condition clears by not recurring, and a probe is what observes that
 
-A condition SHALL clear when it stops recurring, with no outside signal of the cure. After a
-cooldown the scope SHALL take exactly one item, the next it would take, not the item in work when
-the condition opened, save where this spec's *Exactly one Igor takes a due probe, decided by the log
-after it writes* allows a second taker at midnight. The condition SHALL clear if that item does not meet it; otherwise
-the scope SHALL stop again for a longer cooldown.
-
-A condition carrying a discriminator SHALL also clear the moment its scope yields a different
-discriminator, as when a seat's credential hashes to a new value.
+A condition SHALL clear by not recurring, with no outside signal of the cure. After a cooldown the
+scope SHALL take exactly one item, the probe: the next item, not the one that tripped the condition.
+Under *Exactly one Igor takes a due probe, decided by the log after it writes*, another Igor may
+take a second at midnight. The condition SHALL clear if the probe does not meet it, else the scope
+SHALL stop for a longer cooldown. A new discriminator from the scope SHALL also clear the condition.
 
 #### Scenario: A cured condition clears itself
 
