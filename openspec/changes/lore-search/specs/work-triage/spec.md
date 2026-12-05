@@ -103,6 +103,7 @@ random `<name>` of its question file, and its process: a serving process by its 
 
 - **WHEN** two flagged holds of the item were kept in state directory S
 - **THEN** the record has an entry for each, each naming S's id and its own question file
+- **AND** neither entry names the host S is on
 
 ### Requirement: A run adds its entry before it writes a file
 
@@ -133,10 +134,22 @@ name, and keep any entry written since the loss.
 - **THEN** a process rebuilds it with an open entry for each, from the id each row names
 - **AND** the item stays flagged-held throughout
 
+#### Scenario: An entry written after the loss survives the rebuild
+
+- **WHEN** the record is lost, a flagged run then adds its entry, and a process then rebuilds the
+  record before that run appends its `needs a person` row
+- **THEN** the rebuilt record still holds that run's entry
+
 ### Requirement: A run with no readable state-directory id keeps no file
 
 A flagged run with no readable state-directory id SHALL write no file and add no entry; its row
 SHALL read `needs a person, question not kept` and name no id.
+
+#### Scenario: A flagged run with no state-directory id keeps nothing
+
+- **WHEN** a flagged run stops on a question and no state-directory id can be read
+- **THEN** it writes no file under `flagged-questions` and adds no entry to the record
+- **AND** its ledger row reads `needs a person, question not kept` and names no id
 
 #### Scenario: A flagged hold with no entry opens the mismatch notice
 
@@ -148,8 +161,8 @@ SHALL read `needs a person, question not kept` and name no id.
 
 A flagged-held item's release SHALL start only from `igor release <tracker>/<repo>/<item>` on the
 host, such as `igor release github/acme/api/12`, or from an attributable edit to the item, a
-relabel or a change of holder included, by someone with write access to its repository. A reply,
-or an edit by anyone else or by an author the Igor cannot read, SHALL start none.
+relabel or a change of assignee or claim holder included, by someone with write access to its repository. A reply
+or a review, or an edit by anyone else or by an author the Igor cannot read, SHALL start none.
 
 #### Scenario: The operator releases a flagged-held item on the host
 
@@ -192,7 +205,8 @@ are read is #141's rule.
 ### Requirement: A flagged hold is released by deleting its files and clearing its entry
 
 A process SHALL clear a flagged hold's entry only once its `needs a person` row exists, or its run
-is gone part-way (*A run gone part-way is cleaned up without a request*), and only after it has itself deleted the hold's session-log copies and then the named question file. A
+is gone part-way (*A run gone part-way is cleaned up without a request*), and only after it has itself deleted the hold's files: its session-log copies and then its named
+question file, or for a hold whose question was not kept its copies alone. A
 name that is not one path component of the random form the Igor writes SHALL be refused, as a
 refused delete.
 

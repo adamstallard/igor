@@ -1,13 +1,10 @@
 ## ADDED Requirements
 
-### Requirement: A notice is a condition that stops nothing
+### Requirement: A notice is listed beside the conditions but stops nothing
 
-A *notice* SHALL be a condition that opens on its first occurrence, stops no scope, and whose
-recurrence counts toward stopping none. It SHALL carry none of the discriminators by which a
-condition's new occurrence closes an open one, and SHALL stay open while
-any item it was opened for is still affected, clearing only when none is; no probe item and no
-cooldown SHALL clear it. *A condition that recurs stops the affected scope from taking new work*
-does not apply to it.
+A *notice* SHALL be listed by `igor conditions` beside the stuck conditions without being one:
+no other requirement of `stuck-conditions` applies to it. It SHALL open on its first occurrence, stop nothing, and stay
+open while any item it was opened for is still affected, clearing only when none is.
 
 #### Scenario: A notice opens on its first occurrence
 
@@ -33,7 +30,7 @@ does not apply to it.
 - **THEN** the notice stays open, and the Igor's log lists the other
 - **AND** once the other is released too, the notice clears
 
-### Requirement: Three conditions are notices
+### Requirement: There are three notices
 
 The notices SHALL be `question not kept` (`graceful-handoff`), whose item is affected while it is
 flagged-held; `release stuck` (`work-triage`), whose item is affected while its requested release

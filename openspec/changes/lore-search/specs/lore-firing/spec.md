@@ -1,11 +1,37 @@
+## MODIFIED Requirements
+
+### Requirement: The whole in-scope store is injected while it fits
+
+Where the in-scope entries allowed to fire (*A project entry does not fire into a more visible
+item's run*) fit within the configured token budget, all of them SHALL be injected. No ranking,
+cap, index, or conflict resolution SHALL be applied.
+
+While every entry allowed to fire fits the budget there is nothing to select from: selecting requires a rule,
+and any rule authored before there is data to test it against is a guess nobody can later
+argue with.
+
+#### Scenario: Everything in scope reaches the worker
+
+- **WHEN** the in-scope entries total less than the budget
+- **AND** none is a `project:` entry barred from the item's run
+- **THEN** all of them are injected
+
+#### Scenario: Two contradictory entries both reach the worker
+
+- **WHEN** two active entries give conflicting guidance
+- **THEN** both are injected
+- **AND** neither is suppressed by a retrieval rule, because the contradiction is a store
+  defect for review rather than a choice for retrieval
+
 ## ADDED Requirements
 
 ### Requirement: Lore reaches the worker unbidden, beside a search it may run
 
 The entries allowed to fire, those active and in scope by *Status and scope are exact filters,
-always applied*, SHALL be injected into the worker's context before it runs, whenever they fit
-the firing budget (*Exceeding the budget is reported, never silently resolved*). The worker MUST NOT be required to
-request them. Every worker SHALL be offered `igor lore-search` (*An Igor runs its worker's lore
+always applied* and not barred by *A project entry does not fire into a more visible item's
+run*, SHALL be injected into the worker's context before it runs, whenever they fit the firing
+budget (*Exceeding the budget is reported, never silently resolved*). The worker MUST NOT be
+required to request them. Every worker SHALL be offered `igor lore-search` (*An Igor runs its worker's lore
 searches*).
 
 #### Scenario: Entries present without being requested
@@ -17,16 +43,15 @@ searches*).
 #### Scenario: Injection does not wait on a search
 
 - **WHEN** a worker is offered a search over the store and never uses it
-- **AND** the active, in-scope entries fit the firing budget
+- **AND** the entries allowed to fire fit the firing budget
 - **THEN** those entries are in its context all the same
 
 ### Requirement: A project entry does not fire into a more visible item's run
 
 An entry scoped `project:` SHALL NOT fire into a run whose item's repository is more visible than
-the repository the scope names, private being less visible than internal and internal less than
-public. A `project:` scope gives only a short name: it names the repository, among
-those the role works, whose name after the `/` is that name, or the more private of two that share
-it. An unreadable visibility SHALL count as private for the scope's
+the repository the scope names, an `internal` repository counting as private. A `project:` scope gives only a short name: it names the most private of the repositories
+the role works whose name after the `/` is that name, any of them where several are equally
+private. An unreadable visibility SHALL count as private for the scope's
 repository and as public for the item's.
 
 #### Scenario: A project entry about a more private repository does not fire
@@ -97,7 +122,7 @@ carries injected lore. A search hit SHALL NOT be recorded as a firing.
 #### Scenario: Search results never arrive as injected lore
 
 - **WHEN** a search during a run returns entries
-- **THEN** they reach the agent as search output
+- **THEN** they reach the agent as search output, delimited as data as an item's text is
 - **AND** none is placed in the channel that carries injected lore
 
 #### Scenario: A search hit is not a firing
@@ -159,12 +184,10 @@ implementation chooses, carried the request; only that run's worker SHALL reach 
 
 ### Requirement: igor lore-search matches lore as plain text
 
-The command SHALL search for the question's terms in the store's entries as the run read it, and
-in the `accepted` decision records igor's scribe (igor PR #202) writes in the lore repository. A
-question's terms are
-its words, split at each character that is no Unicode letter or digit, lowercased, each counted
-once. A term SHALL match where it equals a whole word of an entry's `claim`, `conditions` or body,
-or of a record, case ignored. No model or embedding SHALL take part.
+The command SHALL search for the question's terms in the store's entries as the run read it. A
+question's terms are its words, split at each character that is no Unicode letter or digit,
+lowercased, each counted once. A term SHALL match where it equals a whole word of an entry's
+`claim`, `conditions` or body, case ignored. No model or embedding SHALL take part.
 
 #### Scenario: The search matches whole words, case ignored
 
@@ -181,9 +204,7 @@ or of a record, case ignored. No model or embedding SHALL take part.
 
 ### Requirement: igor lore-search ranks and caps its lore hits as filter 1 does
 
-The command SHALL list first the hits the inquisitor's first filter, *filter 1*, treats as answers, `active` entries and `accepted`
-records, then the rest; put first in each group the hits matching the most terms, ties in any
-order; keep at most 20; and say when it left some out, as shared-skills' *Filter 1 matches terms
+The command SHALL put first the hits matching the most terms, ties in any order; keep at most 20; and say when it left some out, as shared-skills' *Filter 1 matches terms
 as plain text and caps its hits* sets. Every rule that keeps a hit out SHALL apply before the cap.
 
 #### Scenario: The search ranks by how many terms match
@@ -392,9 +413,9 @@ nothing for it.
 The Igor SHALL push an allowed citation to its lore repository whatever the visibility of that
 repository or of the item's, because a citation holds only the entry's id, a date and the run's execution id.
 
-#### Scenario: A private item's citation reaches a public lore repository
+#### Scenario: A public item's citation reaches a private lore repository
 
-- **WHEN** a run on an item of a private repository cites an `active` entry of a public lore
+- **WHEN** a run on an item of a public repository cites an `active` entry of a private lore
   repository, and the run's other rules allow the citation
 - **THEN** the Igor pushes the citation
 
@@ -409,19 +430,6 @@ on the state branch, with the run's item, time and outcome.
 - **WHEN** a person or a lore review reads a citation's `run`
 - **THEN** the run's row in the execution ledger holds the same execution id, with the run's item,
   time and outcome
-
-### Requirement: A citation file is read in its one format, whoever pushed it
-
-Whatever igor reads citation files with SHALL read each as plain YAML lines with no `---`
-delimiters, `entry: "<id>"` then `date: "<yyyy-mm-dd>"`, then `run: "<id>"` when pushed from a run,
-each ending in LF. It SHALL count a citation an answer service pushed for a person's cite as it
-counts an agent's.
-
-#### Scenario: A person's cite counts as a citation
-
-- **WHEN** a lore repository's questions branch holds a citation file of entry `retry-backoff`
-  that an answer service pushed for a person's cite, with no `run` line
-- **THEN** igor counts it as a citation of `retry-backoff`
 
 ### Requirement: The Igor commits and retries questions-branch pushes one way
 
@@ -582,19 +590,20 @@ whenever shared-skills' *Every miss file is named by one hash* gives it, its `fi
 
 The Igor SHALL push no log or miss file to a questions branch more visible than the item's
 repository, and no *answer file*, a log file naming in `answers` the files it answers, to one more
-visible than any repository in the `asked_from` of a file it answers. It SHALL read each visibility at the push, counting an unreadable one as
+visible than any repository in the `asked_from` of a file it answers, an `internal` repository
+counting as private. It SHALL read each visibility at the push, counting an unreadable one as
 public for the branch's repository and as private for the others.
 
 #### Scenario: A file is not pushed somewhere more visible than its item
 
-- **WHEN** a run on an item of a private repository reports a log file about an organization
-  whose lore repository is public
+- **WHEN** a run on an item of a private repository reports a log file about the public
+  repository `o/web`
 - **THEN** the Igor does not push the file, and the run's record counts one withheld file
 - **AND** the handback is that question's only record
 
 #### Scenario: An answer file stays as private as what it answers
 
-- **WHEN** the Igor would push an answer file to an internal repository's questions branch, and a
+- **WHEN** the Igor would push an answer file to a public repository's questions branch, and a
   file it answers was asked from a private repository
 - **THEN** the Igor does not push it, and the run's record counts one withheld file
 
@@ -630,12 +639,6 @@ Otherwise the file SHALL have no `asked_in`.
 - **WHEN** a handback on an issue of `o/api` asks a question about `o/api`
 - **THEN** the question's file on the questions branch of `o/api` holds the handback's URL as
   `asked_in`
-
-#### Scenario: A link into a private repository is not written on a public branch
-
-- **WHEN** a handback on an issue of the private `o/api` asks a question about an organization
-  whose lore repository is public, and the visibility rules let the file go there
-- **THEN** the file is pushed with no `asked_in`
 
 ### Requirement: A handback posts each question as its file holds it
 

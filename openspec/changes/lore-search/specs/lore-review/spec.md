@@ -2,11 +2,12 @@
 
 ### Requirement: During a run, an id held out of scope is reported only as taken
 
-During an Igor's run, proposing's id check (*An entry already in the store is never overwritten by
-proposing*) and minting, which makes a candidate's id, SHALL report only that an id is taken where
-it is held by an entry or rejected candidate whose scope does not cover the run's role, or by a
-rejection that records no `scope`. They SHALL say this in place of what *Minting an id checks the default
-branch and says when the id moved* reports, without naming the holder, its kind or its claim.
+During an Igor's run, where an entry or rejected candidate outside the role's scope, or a
+rejection with no `scope`, holds an id, proposing's id check (*An entry already in the store is
+never overwritten by proposing*) and minting SHALL report only that the id is taken, naming
+neither the holder, its kind nor its claim. Minting SHALL say it only where *Minting an id checks
+the default branch and says when the id moved* would say that the default branch holds the name,
+and say it instead of that.
 
 #### Scenario: An out-of-scope collision during a run is reported only as taken
 
@@ -15,12 +16,6 @@ branch and says when the id moved* reports, without naming the holder, its kind 
 - **THEN** that id is not used, and the report says only that the id is taken
 - **AND** it does not name what holds the id, say whether it is an entry or a rejection, or say
   what it claims
-
-#### Scenario: A name the checkout holds is still reported only as taken
-
-- **WHEN** during an Igor's run, the checkout and the default branch both hold, as an entry, a
-  name whose scope does not cover the run's role
-- **THEN** minting reports only that the id is taken
 
 ### Requirement: An id taken out of scope stops the candidate for that run
 
@@ -61,9 +56,9 @@ its question concerns, the promoted log file, or the miss files it draws on.
 
 Where its role's `allow` lists `propose-lore` (`lore-from-corrections`), the Igor SHALL open a pull
 request adding each reported entry as a `provisional` entry at `entries/<id>.md`, with the fields
-the lore store requires and an id passing its id rule, only when its lore repository is no more
-visible than the entry's source. A log file counts as private as the most private repository its
-`repository`, `asked_from` and `asked_in` keys name.
+the lore store requires and an id passing its id rule, where *A public destination refuses
+privately-sourced entries* allows it. The entry's source is its provenance; for a promoted log file that is every repository its
+`repository` and `asked_from` keys name and its `asked_in` URL points into.
 
 #### Scenario: A run's entry is proposed as provisional
 

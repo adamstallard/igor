@@ -110,6 +110,28 @@ questions-branch file for a question held back.
   readers can see
 - **THEN** the handoff says only that a question stops the work, and no file is pushed for it
 
+#### Scenario: A question about a person's way of working is not asked
+
+- **WHEN** a worker's question asks whether a reviewer is too slow to approve pull requests
+- **THEN** the handoff says only that a question waits for an answer, and no file is pushed for it
+
+### Requirement: A question's text holds no mention or line igor gives meaning to
+
+The Igor SHALL hold back, as *A question whose context some readers cannot see is held back*
+does, a question whose text as the worker reported it holds either an `@` mention or a line
+shaped like one of these: a concerns line, a person-required line, a tag line, or
+`(not a question)`.
+
+#### Scenario: A mention in a question's text is not posted
+
+- **WHEN** a worker reports a question whose text says `ask @alice to merge it`
+- **THEN** the handoff says only that a question waits for an answer, and no file is pushed for it
+
+#### Scenario: A concerns line inside a question's text is not posted
+
+- **WHEN** a worker reports a question whose text holds a second line `Concerns: o/secret`
+- **THEN** the handoff says only that a question waits for an answer, and no file is pushed for it
+
 ### Requirement: A flagged run's handoff states its reason only in fixed words
 
 A *flagged* run's handoff (`task-execution`) SHALL state why the run stopped only in the fixed

@@ -8,7 +8,8 @@
   tokens under the Metadata read permission every App holds.
   Evidence: [GitHub's permissions required for GitHub Apps, Metadata](https://docs.github.com/en/rest/authentication/permissions-required-for-github-apps?apiVersion=2022-11-28#repository-permissions-for-metadata)
 - **Rationale: A branch search that fails is named as not searched.**
-  The Igor runs the skill's Python script in its own process. igor's container image installs
-  Python for the scripts of the skills a worker loads, but a host set up by hand may lack it, and
-  then a search must say the branch was not read rather than report it as empty.
-  Evidence: [the image's Dockerfile in igor PR #192](https://github.com/adamstallard/igor/blob/deploy-image/Dockerfile)
+  The Igor runs the inquisitor skill's Python script `branch-search` in the Igor's own process,
+  not the worker's, and the deployment guide's
+  prerequisites list Node but not Python, so a host set up by the guide may lack it. A search
+  must then say the branch was not read rather than report it as empty.
+  Evidence: [the deployment guide's prerequisites](../../../docs/deployment.md)

@@ -52,6 +52,50 @@ transcript is the one exception (*A flagged run writes no transcript*).
 - **WHEN** the worker reports its cost for an invocation
 - **THEN** that figure is recorded and accumulated against the seat
 
+### Requirement: The worker is given an explicit environment holding no credential but its seat's
+
+Execution SHALL construct the worker's environment rather than inheriting the Igor's. It SHALL
+carry no credential but the token of the seat the work is charged to: the tokens of other seats,
+and the credential the Igor acts on its surfaces with, MUST NOT be present. If a token source
+the chosen seat names yields no token, execution SHALL fail naming it and spawn no worker.
+Besides that token, only the search path, a home directory, the host's network settings and
+`IGOR_RUN` are passed.
+
+#### Scenario: The surface credential is absent
+
+- **WHEN** a worker is spawned while the Igor holds a code-host token
+- **THEN** that token is not in the worker's environment
+
+#### Scenario: Only the chosen seat's token is present
+
+- **WHEN** several seats are declared and one is chosen for an item
+- **THEN** that seat's token is in the worker's environment
+- **AND** no other seat's token is
+
+#### Scenario: A seat whose token variable is unset fails loudly
+
+- **WHEN** the chosen seat names a token variable that is not set
+- **THEN** execution fails naming the variable
+- **AND** no worker is spawned
+
+#### Scenario: A seat whose file or command yields no token fails loudly
+
+- **WHEN** the chosen seat names a file that cannot be read or is empty, or a command that
+  fails, prints nothing, or is killed at its timeout
+- **THEN** execution fails naming what was tried and why
+- **AND** no worker is spawned
+
+#### Scenario: A toolchain still runs
+
+- **WHEN** a worker runs a build or a test in its working tree
+- **THEN** the search path, home directory and network settings it needs are present
+
+#### Scenario: The worker learns it runs in an Igor
+
+- **WHEN** a worker is spawned
+- **THEN** its environment holds `IGOR_RUN`, as *Execution marks each run for the inquisitor
+  skill* sets it
+
 ## ADDED Requirements
 
 ### Requirement: Execution marks each run for the inquisitor skill
@@ -110,8 +154,8 @@ it is exactly one of those words.
 ### Requirement: A run is flagged when it met a category or lacks its completed report
 
 A run, the whole execution of an item, SHALL be *flagged* when any of its worker runs reports a
-flag listing a category, or ends before the Igor has its *completed report*: its report of
-citations and the flag, marked by the worker as whole, sent on the channel the `worker-user`
+flag listing a category, or ends before the Igor has its *completed report*: its whole report, holding among the rest its citations and its flag, marked by the worker as
+whole, written to the outbox the `worker-user`
 change defines. A report the Igor cannot tell is whole SHALL count as not
 completed. The provider's own reply is no report.
 
@@ -236,13 +280,12 @@ digits and hyphens, and at most three. Its `reason` SHALL hold only fixed words 
 
 ### Requirement: A flagged run's action log keeps names only
 
-Where a run keeps a log of its model steps' tool calls, as `keep-action-log` (#188) specifies, a
-flagged run's log SHALL keep only each call's tool name, a shell command's name, its exit code,
-and counts and timings, and never more than #188 keeps for that run's repository and store.
+Where a run keeps a log of its model steps' tool calls, a flagged run's log SHALL keep only each
+call's tool name, a shell command's name, its exit code, and counts and timings, and never more than the log would keep for an unflagged run on that repository.
 
 #### Scenario: A flagged run's action log keeps names only
 
-- **WHEN** a flagged run, under a log tier that keeps commands, ran `cat notes.txt`
+- **WHEN** a flagged run ran `cat notes.txt`, where an unflagged run's log would keep commands
 - **THEN** its log holds the tool name, `cat` and the exit code, and no argument, path, content or
   output
 

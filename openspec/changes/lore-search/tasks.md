@@ -1,7 +1,8 @@
 ## 1. Remove the ban from the code
 
 - [ ] 1.1 Delete the test *offers a worker no way to search the store* from
-      `test/firing.test.ts`, with its `@scenario lore-firing: No search affordance offered` tag
+      `test/firing.test.ts`, and the line `lore-firing: No search affordance offered` from
+      `openspec/spec-trace-baseline.txt`
 - [ ] 1.2 Rewrite the header comment of `src/firing.ts` so it no longer says a worker has no
       search, and says instead that the worker never has to ask: lore is injected before it runs
 - [ ] 1.3 A test that rendered lore holds every active, in-scope entry when nothing asked for it
@@ -33,7 +34,7 @@
       a `project:` entry 1.4's function keeps from firing. Tests for the scenarios of *igor
       lore-search matches lore as plain text*, *igor lore-search ranks and caps its lore hits as
       filter 1 does* and *igor lore-search keeps a project entry from a more visible item's
-      run*. The scribe's records are searched once igor PR #202 sets their path (task 7.4)
+      run*
 - [ ] 2.5 The Igor runs `branch-search` from the skill version in the worker's pinned skills
       directory (`pinned-skills`), with its own App token, on the item's repository's and the
       lore repository's questions branches, and passes the JSON on unchanged; a failed call
@@ -50,7 +51,7 @@
 
 ## 3. What a run publishes
 
-- [ ] 3.1 Define the worker's report, sent on the channel the `worker-user` change (#175)
+- [ ] 3.1 Define the worker's report, written to the outbox the `worker-user` change (#175)
       defines: citations by entry id, questions-branch files, lore entries, the category flag,
       and the mark that the report is whole. Every worker sends it on every run, whether or not
       its role runs the inquisitor
@@ -135,10 +136,9 @@
       condition which neither stops a role, as a `role:`-shaped key would, nor is ignored, as
       `conditionOf` ignores a key of unknown shape. Tests for each scenario of the
       `stuck-conditions` requirements
-- [ ] 5.6 `deploy/docker-compose.yml` sets `STATE_DIRECTORY=/var/lib/igor` on a named volume
-      writable by the image's user, as `worker-user`'s unit sets `StateDirectory=igor` under
-      systemd, and `docs/deployment.md`'s Docker section says so. Check that `worker-user`'s
-      trees volume at `/var/lib/igor/trees` mounts inside it without hiding it
+- [ ] 5.6 `worker-user`'s task 8.3 gives `deploy/docker-compose.yml` its `STATE_DIRECTORY`
+      setting and trees volume. Check that they leave `flagged-questions` writable by the image's
+      user and not hidden by the trees volume; change them only by citing that task
 
 ## 6. Identity
 
@@ -157,8 +157,9 @@
       standard input in a form that keeps the text out of shell expansion, such as a quoted
       heredoc. If not, give the command another way to take the text before any worker relies
       on it, and record the form in shared-skills #128's task 0.6
-- [ ] 7.4 Once igor PR #202 sets the path of the scribe's decision records, search them in the
-      lore repository as *igor lore-search matches lore as plain text* says
+- [ ] 7.4 Once igor PR #202 sets the path of the scribe's decision records, file an issue to add
+      them to *igor lore-search matches lore as plain text* and to its ranking, as filter 1
+      treats an `accepted` record as an answer
 - [ ] 7.5 Whether a run the provider refuses over a usage limit ever ends with its worker's
       completed report. If none does, file an issue: a refused run's refusal record then never
       keeps the reply the provider sent
@@ -185,12 +186,19 @@
 ## 8. Before archiving
 
 - [ ] 8.1 #204 archives several changes ahead of this one. Carry the text each of them adds into
-      the requirements this change modifies: #141's write-access rule and its scenarios into
-      `work-triage`'s *An item handed back is not re-worked until something answers*, and #143's
-      `reserve` field and merge rule, #140's `conversation_share` and `issue`, and #150's
-      `workflow` with its scenario into `role-config`'s two requirements. Then run #204's archive
-      check with this change in its place
-- [ ] 8.2 Point `.github/workflows/tla-lore-search.yml`'s paths and working directory at the
-      model's archived place, so TLC keeps running on it
+      the requirements this change modifies: into `work-triage`'s *An item handed back is not
+      re-worked until something answers*, #141's write-access rule and #150's actionable-review
+      rule with their scenarios, the flagged-hold exception covering both rules; into
+      `role-config`'s two requirements, #143's `reserve` field and merge rule, #140's
+      `conversation_share` and `issue`, and #150's `workflow` with its scenario; into
+      `task-execution`'s *The worker is given an explicit environment holding no credential but
+      its seat's*, #175's environment; and into *Transcripts and outcomes are captured to the
+      state branch*, #220's withheld transcript. Then state in *A flagged run's handoff asks no
+      question* that it holds over #140's rule that an Igor says what it needs, cite #140's
+      write-access read in *The Igor sets an answer's authority from its author's access*, and run
+      #204's archive check with this change at its place in #204's archive order
+- [ ] 8.2 Point `.github/workflows/tla-lore-search.yml`'s paths and working directory, and the
+      evidence links in `openspec/specs/work-triage/decisions.md`, at the model's archived place,
+      so TLC keeps running on it and the links resolve
 - [ ] 8.3 Archive only after shared-skills #25 and #128 merge, and point each mention of their
       requirements at shared-skills' `openspec/specs/inquisitor/spec.md`
