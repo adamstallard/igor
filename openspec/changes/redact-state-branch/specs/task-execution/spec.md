@@ -278,10 +278,19 @@ like any other, though the signature then no longer verifies the text.
 
 ### Requirement: Credential redaction runs nowhere else
 
-Credential redaction SHALL NOT run over anything else the Igor sends. The contents of files it
-commits to any branch but the state branch are sent as written, because they are the work itself.
-So are its posts to a chat surface such as Discord, because its only chat post is a link to an
-issue.
+Credential redaction SHALL NOT run over anything the Igor sends or writes but what *Every write to
+the state branch, and every text the Igor posts, is redacted* names. Each of these is left as
+written:
+
+- the contents of files it commits to any branch but the state branch;
+- branch names, and file paths on any branch;
+- its posts to a chat surface such as Discord;
+- its own process log.
+
+#### Scenario: A branch name is sent as written
+
+- **WHEN** the Igor merges a base into a branch whose name holds a GitHub token
+- **THEN** the branch name sent to the code host still holds the token
 
 #### Scenario: A committed file's contents are sent as written
 

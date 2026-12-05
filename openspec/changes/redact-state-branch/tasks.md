@@ -57,8 +57,9 @@
       the Igor builds itself to bring a base into an artifact's branch), `openPullRequest`,
       `createBranchWithFiles` and `commitOnBranch` each called by the test itself, the message of
       a merge the Igor asks GitHub to make (`mergeIntoBranch`), a comment carrying a signature
-      footer, and a commit message carrying a signature trailer. One more test checks the
-      opposite: a pull request's file contents are sent as written.
+      footer, and a commit message carrying a signature trailer. Two more tests check the
+      opposite: a pull request's file contents, and the name of a branch merged into, are sent
+      as written.
 - [x] 3.6 The acceptance test (`test/redact-corpus.test.ts`): over this repository's commit
       messages, docs and specs, and state-branch records from `adamstallard/igor-throwaway-lore`
       (`test/fixtures/igor-state.json`), `redact` changes nothing.
