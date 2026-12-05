@@ -45,7 +45,9 @@
   `.claude`, from directories above the one it runs in, so a file planted above the probe would
   load into the same process as the token. The requirement therefore checks each directory above the probe for its owner and write
   permissions as well as its contents. Where only root and the Igor's user can write every one of
-  them, nobody else can plant a file between the check and the spawn.
+  them, nobody else can plant a file between the check and the spawn. Until workers run as a
+  separate Unix user, they share the Igor's user, so the check does not stop them; such a worker
+  can already read the Igor's seat tokens, so the probe exposes nothing more.
   Evidence: the probe run from a directory under a user's home loaded that home's skills although its own `HOME` was empty, measured on Claude Code 2.1.303 on 2026-10-18, [the measurement](https://github.com/adamstallard/igor/blob/6ce1c6e1a5bbe7434bcb7dcf4d84999471c34aa7/openspec/changes/read-seat-windows-from-the-stream/design.md)
   Evidence: Claude Code reads memory files from the working directory up to the root, [Claude Code's memory documentation](https://docs.anthropic.com/en/docs/claude-code/memory)
 - **Rationale: A seat probe runs where only the Igor can write.**

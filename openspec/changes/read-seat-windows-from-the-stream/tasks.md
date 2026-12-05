@@ -103,8 +103,10 @@
 - [ ] 4.3 Reporting presents an unexpired reading as a lower bound with its time, and a reading past
       its reset as not bearing on the present. Tests for both
 - [ ] 4.4 Hand the gate, per seat and window, the newest unreset all-models observation of any
-      source, a refusal row (#39, and #75's triage refusal) counting as 100% until its reset (a new field on `SeatBound`, `src/capacity.ts:419-442`, or a sibling of it), with its
-      `resetsAt`. That is the gate's only input for the line; the capacity half stays for the
+      source, with its `resetsAt`, as a new field on `SeatBound` (`src/capacity.ts:419-442`) or
+      a new type beside it. A refusal row counts as 100% until its reset, whatever model it
+      carries: a refused worker run's row, which #39 added, and #75's row for a refused triage
+      call. That is the gate's only input for the line; the capacity half stays for the
       report. Test that a seat whose runs carry no events keeps its older unreset readings until
       they reset, and has none after
 - [ ] 4.5 Capacity stays, as a report only. Reword the comments that make it a bound:
@@ -239,7 +241,10 @@
       the process's id and start time, in `<state dir>/probes/<role>`. The start time lets a
       container whose `igor serve` is always PID 1 tell its own probes from a crashed start's. `<state dir>` is the state directory as #216 (`lore-search`)
       defines it in `graceful-handoff`, and `<role>` is the role of the `igor serve` process making the probe, though
-      the probe is made for no role. Create `<state dir>/probes` and
+      the probe is made for no role. Until #175's code runs workers as a separate Unix user, a
+      worker runs as the Igor's user and could plant a file in any directory the check walks,
+      from the probe's two up to `<state dir>`, between the check and the spawn; build and run the probe anyway, since such a worker can already read
+      the Igor's seat tokens. Create `<state dir>/probes` and
       `<state dir>/probes/<role>` with mode `0700` where either is missing. One new
       directory is the probe's working directory, the other its `HOME`. Remove
       both once the probe exits, and when `igor serve` starts, remove whatever is left in the
@@ -413,6 +418,13 @@ the stream reading, the probe, the line, a role's reserve, and no dollar bound, 
 
 - [ ] 11.1 Triage: capture whether `--output-format json`'s single envelope carries
       `rate_limit_info`, and record the answer in seat-budget's decision record
+- [ ] 11.3 Before archiving, file an issue to give triage's model call a reading once this
+      change is built: switch it to `--output-format stream-json --verbose`, as the worker runs,
+      or read `rate_limit_info` from its envelope if 11.1 finds it there. If 11.1 is not done
+      by then, the issue includes doing it first. Tick this task with a pointer to the issue
+- [ ] 11.4 Before archiving, file an issue for `capacity.ndjson`'s growth: this change adds up
+      to two rows per worker run, and the log is still read whole, a limit to revisit before a
+      fleet runs many seats. Tick this task with a pointer to the issue
 - [x] 11.2 `MODIFIED`, `RENAMED` and `REMOVED`-plus-`ADDED` deltas for every in-force
       `seat-budget` passage the dollar bound made false, written in phase one, the spec's own
       review, and archive-tested in a scratch copy

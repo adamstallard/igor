@@ -111,7 +111,7 @@ reset.
 A seat whose newest unexpired reading reports extra usage being spent, billed past the
 subscription's cap, SHALL be treated as having no headroom in the window its `rateLimitType` names
 until that window resets, whatever any capacity estimate says. Its other window SHALL NOT be shut
-on that ground.
+on that ground. No configuration SHALL let a seat spend extra usage.
 
 #### Scenario: Overage stops the seat
 
@@ -125,6 +125,11 @@ on that ground.
 - **WHEN** a reading reports extra usage being spent, with `rateLimitType` `five_hour`
 - **THEN** the session window has no headroom until its reset
 - **AND** the week window is bounded as it would otherwise be
+
+#### Scenario: Extra usage cannot be opted into
+
+- **WHEN** a seat declares `allow_overage: true`
+- **THEN** configuration is refused, naming the key, as any key nobody reads is
 
 ### Requirement: A refusal the stream reports is not recorded twice
 
@@ -149,6 +154,22 @@ the refusal SHALL be recorded from the envelope.
 
 - **WHEN** a run is refused and its stream carried no `rate_limit_event`
 - **THEN** the refusal is recorded from the envelope as before
+
+### Requirement: The provider's warning is shown and decides nothing
+
+A reading whose status is `allowed_warning` SHALL be shown in budget reporting with its threshold,
+its window and its time, and SHALL NOT change whether work starts on the seat.
+
+#### Scenario: A warning is shown
+
+- **WHEN** a seat's newest unreset reading of its week is `allowed_warning` with threshold 0.75
+- **THEN** budget reporting says the provider warned that the seat is past 75% of its week, and
+  when that reading was taken
+
+#### Scenario: A warning changes no gate decision
+
+- **WHEN** a seat's newest unreset reading is `allowed_warning` and below the line
+- **THEN** work may start on the seat, as for the same reading with status `allowed`
 
 ### Requirement: A missing reading closes a reserved seat and changes nothing else
 
@@ -465,11 +486,11 @@ other reason, has none.
 
 ### Requirement: Observations arrive irregularly, and a gap is waiting, not a fault
 
-No behaviour SHALL require that a reading of a seat was taken at a particular time or interval. A
+No behaviour SHALL require that a reading of a seat was taken at a particular time or interval,
+save the post-reset probe, whose skipping only delays measuring a window's length. A
 gap between readings SHALL NOT be treated as an error, nor filled by interpolating or repeating a
 reading, including a gap past a reset that leaves a reserved seat waiting for its next reading.
-Every observation carries the instant it was taken, so a consumer judges at the point of use
-whether a figure is current enough.
+Every observation carries the instant it was taken.
 
 #### Scenario: A gap is not a fault
 
@@ -598,8 +619,8 @@ longer one SHALL be reported and not used.
 An Igor that takes no work because every seat it may draw on is at or past its line SHALL record
 that as the reason, distinct from a refused seat, a seat passed over for want of a reading, and an
 empty queue, naming each seat with its own reason where they differ. Budget reporting SHALL say
-such a seat is holding back, and name when its line reaches its newest reading, `resetsAt − (1 −
-reading) ÷ r × window length`, when it would admit work again if nothing more were used.
+such a seat is holding back, and name, for each role's line, the instant it reaches the newest
+reading, as *A handoff for a window the line shut states its crossing, marked approximate* does.
 
 #### Scenario: The record says which
 
@@ -624,7 +645,9 @@ reading) ÷ r × window length`, when it would admit work again if nothing more 
 
 Where a window is shut because its reading is at or above the reserve line the gate checks, and the reading
 is below 100%, the hour a handoff states for that window SHALL be the instant the line rises past
-the reading, not the window's reset, and it SHALL be marked approximate.
+the reading, not the window's reset, and it SHALL be marked approximate. Where the reading's reset
+could not be resolved to an instant, its line stays at `1 − r`, so the hour SHALL be when the reading expires, one
+window length after it was taken.
 
 #### Scenario: A reserve line's crossing is stated, and hedged
 
@@ -637,6 +660,12 @@ the reading, not the window's reset, and it SHALL be marked approximate.
 
 - **WHEN** a window is shut because its reading is 100%
 - **THEN** the hour stated for it is its reset
+
+#### Scenario: A reading with no resolved reset is stated at its expiry
+
+- **WHEN** a window is shut by a reading below 100% whose reset never resolved
+- **THEN** the hour stated for it is one window length after the reading was taken
+- **AND** it is marked approximate
 
 ### Requirement: A seat's fullness is read from the seat, not supplied by a person
 
@@ -745,11 +774,10 @@ whatever seats the role draws on, a seat no person uses included.
 
 ### Requirement: The line is checked against the newest unreset reading, a refusal included
 
-The line SHALL be checked against the window's newest unreset reading carrying no model, of any source:
-a `stream` reading, a `usage` row, a live `/usage` read wherever one is made, or a refusal. A
-refusal, from a refused run's envelope or triage call, needs no `rate_limit_event`, and holds over
-newer, lower readings until its reset.
-A reading whose reset cannot be resolved SHALL take `remaining` as 1 in *The reserve is
+The line SHALL be checked against the window's newest unreset all-models reading, of any
+source: a `stream` reading, a `usage` row, a live `/usage` read wherever one is made, or a refusal.
+A refusal SHALL count whether or not it carries a model, needs no `rate_limit_event`, and holds
+over newer, lower readings until its reset. A reading whose reset cannot be resolved SHALL take `remaining` as 1 in *The reserve is
 untouchable*'s line, so its line is `1 − r`.
 
 #### Scenario: A refusal is the reading until its reset
@@ -758,6 +786,11 @@ untouchable*'s line, so its line is `1 − r`.
   and its reset has not passed
 - **THEN** the session's reading is 100%, and no work starts on the seat
 - **AND** once the reset passes, that row no longer bears on the session
+
+#### Scenario: A refusal of one model's week holds the seat
+
+- **WHEN** a seat's newest unreset week observation is a refusal of one model's weekly window
+- **THEN** the week's reading is 100%, and no work starts on the seat until that refusal's reset
 
 #### Scenario: An unresolved reset holds the whole reserve
 
