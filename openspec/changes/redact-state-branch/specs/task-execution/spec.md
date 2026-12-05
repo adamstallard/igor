@@ -56,6 +56,12 @@ expires; and each credential put in a worker's environment.
   `cat -n` line number
 - **THEN** credential redaction replaces that line, and keeps the prefix in front of it
 
+#### Scenario: The App's whole private key is redacted
+
+- **WHEN** text quotes the App's whole private key, from its `BEGIN` line to its `END` line
+- **THEN** credential redaction replaces the whole key, those two lines included, with one
+  `[redacted]`
+
 #### Scenario: A registered secret is no longer matched by value once it expires
 
 - **WHEN** a secret with no token shape, such as the App's JWT, was registered with an expiry, and
@@ -246,11 +252,11 @@ JSON escape (`\n`, `\r`, `\t`) or a percent-encoded character such as `%3A`. A G
 count only where no letter or digit follows it, and a fine-grained token only where no letter,
 digit or `_` follows it.
 
-#### Scenario: A word holding a token prefix is left alone
+#### Scenario: A token straight after a letter is left alone
 
-- **WHEN** text holds the item id `github:acme/highs_and_lows#7`
-- **THEN** credential redaction leaves it unchanged; `ghs_and_lows#7` is too short to be a token,
-  so this shows only that a prefix alone is not matched
+- **WHEN** text holds the letters `high` followed straight by a `ghs_` token with a right
+  checksum, so that a letter comes straight before the token
+- **THEN** credential redaction leaves it unchanged
 
 #### Scenario: A token straight after a JSON escape or a percent-encoded character is redacted
 
@@ -261,6 +267,11 @@ digit or `_` follows it.
 #### Scenario: A token run on into more letters or digits is left alone
 
 - **WHEN** text holds a GitHub token with a right checksum, followed straight by a letter
+- **THEN** credential redaction leaves it unchanged
+
+#### Scenario: A fine-grained token run on into `_` is left alone
+
+- **WHEN** text holds `github_pat_` and 82 letters, digits or `_`, followed straight by `_`
 - **THEN** credential redaction leaves it unchanged
 
 ### Requirement: Every write to the state branch, and every text the Igor posts to a tracker or code host, is redacted
@@ -315,10 +326,10 @@ like any other.
   token
 - **THEN** each text sent to the code host holds `[redacted]` where the token was
 
-#### Scenario: A token in an issue's title is not sent
+#### Scenario: A token in an issue's title or body is not sent
 
-- **WHEN** the Igor opens an issue whose title quotes a GitHub token
-- **THEN** the title sent to the tracker holds `[redacted]` where the token was
+- **WHEN** the Igor opens an issue whose title and body each quote a GitHub token
+- **THEN** the title and the body sent to the tracker each hold `[redacted]` where the token was
 
 #### Scenario: A token in a merge commit's message is not sent
 
@@ -353,8 +364,9 @@ exactly the text posted.
 
 ### Requirement: A deferral is looked up by its item's redacted id
 
-The Igor SHALL keep an item's deferral in `deferred.json` under the item's redacted id, which is
-the id after credential redaction has run over it, and SHALL look the deferral up under that same
+An item id is the Igor's name for an issue or pull request, such as `github:adamstallard/igor#12`.
+The Igor SHALL keep an item's deferral in `deferred.json` under its redacted id, which is its item
+id after credential redaction has run over it, and SHALL look the deferral up under that same
 redacted id, because every key written to the state branch is redacted and a lookup under the id
 as written would miss the stored key.
 

@@ -37,7 +37,6 @@
 - [x] 2.4 `sourceKey` in `src/discovery.ts` returns the key as redacted, so the watermark of a
       source whose repository name holds a value that credential redaction matches is found. The
       state branch stores that key redacted, and a lookup under the name as written misses it.
-
 - [x] 2.5 Code that signs a text the Igor posts passes it through `redact` before signing it.
       Ticked with nothing built: no code in this change signs a text. `signed-publishing` (#153)
       adds the signing, and builds this step and its tests with it.
@@ -45,8 +44,9 @@
 ## 3. Tests
 
 - [x] 3.1 Exact shapes: each GitHub prefix with a right checksum is redacted, and a wrong
-      checksum, a token run on into more characters, and a word holding `ghs_` are not; a
-      fine-grained token of 82 characters is redacted and a shorter one is not; an Anthropic key
+      checksum, a token run on into more letters or digits, a word holding `ghs_` but no real
+      token, and a real token straight after a letter are not; a fine-grained token with an
+      82-character body is redacted, and neither a shorter one nor one run on into `_` is; an Anthropic key
       of each type is redacted, and one with no version or under 40 characters is not; a token
       straight after `\n` or `%3A` is redacted.
 - [x] 3.2 By value: a seat token whatever its variable; a registered secret as written,

@@ -6,6 +6,23 @@
   Evidence: the Igor's only chat post is `Tracked in <issue link>`, https://github.com/adamstallard/igor/blob/7d969cd/src/chat.ts#L81
   Holds while: the requirement *File contents, names, chat posts and the process log are left as written* leaves chat posts as written.
   Paths: src/chat.ts
+- **Constraint: a tracker or code-host adapter redacts the text it posts in its own posting functions.**
+  Because: credential redaction is called inside the GitHub adapter's posting functions, not by the `Tracker` interface they implement, so another adapter's posts are sent as written unless it calls `redact` itself.
+  Evidence: `report` in `src/github-adapter.ts` calls `redact`, and the `Tracker` interface it implements does not, https://github.com/adamstallard/igor/blob/3a16623/src/github-adapter.ts#L579, https://github.com/adamstallard/igor/blob/3a16623/src/adapter.ts#L211
+  Holds while: credential redaction is called inside each adapter's posting functions, not by the code that calls an adapter.
+  Paths: src/adapter.ts, src/*-adapter.ts
+
+## Rejected
+- **Rejected: redacting a state-branch file's earlier lines, or the branch's history.**
+  Facing: a line appended before the Igor had credential redaction, or before a value it quotes was registered, keeps that value, and so does every earlier commit of the state branch.
+  Lost because: each write to the state branch is a commit of its own, so redacting a file's earlier lines leaves them in the commit before, and rewriting the branch's history would add no safety, since GitHub's guide to removing sensitive data has the secret revoked even after a rewrite, https://github.com/adamstallard/igor/blob/3a16623/src/state.ts#L264, https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository
+  Instead: credential redaction runs on each write; an appended file's earlier lines and the branch's history stay as written, and the operator revokes a secret found in them.
+  Paths: src/state.ts
+- **Rejected: a multi-pattern matcher, such as Aho-Corasick, for registered secrets.**
+  Facing: credential redaction scans the text once for each form of each registered secret.
+  Lost because: with 1,000 random secrets and a 28-line App key registered, the plain loop took 46 ms to redact 1 MiB of text and 3 ms for 64 KiB, on Node 26.3.0, and an Igor holds far fewer: a token per seat, its App key's lines, the installation tokens not yet expired and its credential-named variables (2026-12-05), #217
+  Instead: a plain loop over the registered values, longest first.
+  Paths: src/redact.ts
 
 ## Rationale
 - **Rationale: Credential redaction replaces every credential the Igor knows.**
@@ -56,7 +73,7 @@
   Evidence: of 200,000 random 20-character tokens of each alphabet, 0.3% of lowercase base36 or hex tokens and 2.6% of uppercase base32 tokens passed the shape test as names (2026-10-21), https://github.com/adamstallard/igor/blob/c3bb0bf/openspec/changes/redact-state-branch/proposal.md
 
 - **Rationale: Credential redaction also matches tokens by their exact shape.**
-  Patterns are a backstop for a token the Igor never held; every secret it holds is matched by value before it can leak. Only shapes exact enough to leave ordinary text alone are matched. Patterns for private key blocks, URL credentials, JWTs, and AWS, Slack and `age` keys were turned down because they redacted ordinary text and still missed ways of writing a key.
+  Patterns are a backstop for a token the Igor never held; every secret it holds of 8 characters or more is matched by value before it can leak. Most secrets the Igor never held reach the text it writes or posts from the repository it works on or the item it reads, which anyone who can read the state branch or the post can already read. The exception is the last of the four cases below: a public state branch holding the records of work on a private repository. Only shapes exact enough to leave ordinary text alone are matched. Patterns for private key blocks, URL credentials, JWTs, and AWS, Slack and `age` keys were turned down because they redacted ordinary text and still missed ways of writing a key.
   GitHub documents the checksum of a `gh[pousr]_` token and only the prefix of a fine-grained token, so the 82-character body is the length a secret scanner matches, not a length GitHub states. No source gives an Anthropic key's whole shape: the pattern takes the type and two-digit version that the same scanner's rules show, and its floor of 40 characters is a lower bound, under the length those rules match.
   A secret matched neither by value nor by one of these shapes is written and posted as it is. Broader patterns would redact ordinary text, so four cases are left. A worker, the Claude Code process an Igor starts to work one item, runs as the Igor's own user, so it can print a file on the host, such as an SSH key or `~/.netrc`. A variable in the Igor's environment can hold a secret under a name that is not matched: `DATABASE_URL` holds no credential word, and npm's `_authToken` holds one only in lower case. Claude Code sets `CLAUDE_CODE_MESSAGING_TOKEN` inside the worker, where the Igor never sees its value. And a state branch in a public repository can hold the records of work on a private one, so a worker can quote the private repository's secret in a public record.
   Evidence: those patterns changed three texts among this repository's commit messages, docs and specs and real state-branch records, none of which holds a secret, https://github.com/adamstallard/igor/commit/649c725

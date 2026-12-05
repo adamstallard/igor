@@ -37,6 +37,11 @@ describe('credential redaction strips a GitHub token whose checksum is right', (
     const text = 'github:acme/highs_and_lows#7 const laughs_count = weighs_more'
     expect(redact(text, {})).toBe(text)
   })
+
+  it('not a real token straight after a letter', () => {
+    const text = `high${githubToken('ghs_')}`
+    expect(redact(text, {})).toBe(text)
+  })
 })
 
 describe('credential redaction strips a fine-grained GitHub token of its full length', () => {
@@ -47,6 +52,11 @@ describe('credential redaction strips a fine-grained GitHub token of its full le
   it('not a shorter one', () => {
     const short = `github_pat_${'11ABCDEFG0'.repeat(3)}`
     expect(redact(short, {})).toBe(short)
+  })
+
+  it('not one run on into `_`', () => {
+    const longer = `${fineGrained()}_`
+    expect(redact(longer, {})).toBe(longer)
   })
 })
 
