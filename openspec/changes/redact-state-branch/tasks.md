@@ -37,10 +37,10 @@
 - [x] 2.4 `sourceKey` in `src/discovery.ts` returns the key as redacted, so the watermark of a
       source whose repository name holds a value that credential redaction matches is found. The
       state branch stores that key redacted, and a lookup under the name as written misses it.
-- [ ] 2.5 Code that signs a text the Igor posts passes it through `redact` before signing it.
-      No code in this change signs a text. The step's code and tests belong to
-      `signed-publishing` (#153), the change that adds the signing, and this change is archived
-      after #153 is archived.
+- [x] 2.5 Code that signs a text the Igor posts passes it through `redact` before signing it.
+      No code in this change signs a text, so nothing is built here. The rule is a Constraint in
+      `openspec/specs/task-execution/decisions.md`; its requirement, code and tests belong to
+      `signed-publishing` (#153), the change that adds the signing.
 
 ## 3. Tests
 
@@ -103,6 +103,3 @@
       states with its evidence.
 - [ ] 3.11 Tag each test above with the `@scenario task-execution: <Scenario name>` of every
       scenario it checks, so that when this change is archived none of its scenarios is untagged.
-      The two scenarios of *Text the Igor signs is redacted before it is signed* are tagged by the
-      tests of the OpenSpec change `signed-publishing` (pull request #153), which adds the
-      signing, so this change is archived after that one.

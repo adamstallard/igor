@@ -342,18 +342,6 @@ like any other.
   run, quotes an Anthropic key
 - **THEN** the envelope written to `refusals/` holds `[redacted]` where the token was
 
-### Requirement: Text the Igor signs is redacted before it is signed
-
-Where the Igor signs a text it will post, such as with a `prose` footer or a `Prose:` trailer,
-credential redaction SHALL run over the text before it is signed, so that the signature covers
-exactly the text posted.
-
-#### Scenario: A signed comment quoting a token verifies as posted
-
-- **WHEN** the Igor signs a comment that quotes a GitHub token, and posts it
-- **THEN** the text signed holds `[redacted]` where the token was, and the comment sent is that
-  text, which its signature verifies
-
 ### Requirement: A deferral is looked up by its item's redacted id
 
 An item id is the Igor's name for an issue or pull request, such as `github:adamstallard/igor#12`.
