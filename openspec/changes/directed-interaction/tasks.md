@@ -62,8 +62,11 @@
 - [ ] 3.1 A mention gets work done only on an open artifact the Igor authored, or an open issue
       with no work in flight that no other party holds or is assigned; elsewhere it gets an
       answer only. A role without `comment` neither answers nor acts
-- [ ] 3.2 An answer-only mention passes triage's skips of held items, items with work in flight
-      and closed items, and nothing else changes
+- [ ] 3.2 An answer-only mention from someone with write access gets past triage's held,
+      in-flight and closed skips, and bypasses the lane and the model stage. A mention that may
+      get work goes through the lane and the model stage like any candidate and gets past only
+      the in-flight skip, which counts the Igor's own open pull request, so it reaches that pull
+      request
 - [ ] 3.3 For an answer only, the worker is told it may not publish and that its answer should
       carry the change; reply on the item with no claim, no settle interval and no marker
 - [ ] 3.4 An answer that opens an issue or acts on a chosen option takes a claim on the item

@@ -192,6 +192,13 @@ requested action the requester could not take directly, as `docs/architecture.md
   repository, such as branch protection, forbids that person from taking it themselves
 - **THEN** the Igor declines
 
+#### Scenario: A store reviewer without write access is not authority
+
+- **WHEN** someone named in `reviewers` in the configuration of the lore store, the shared
+  knowledge Igors draw on, mentions the Igor on a repository they have no write access to
+- **THEN** the mention is treated as a stranger's, since reviewing lore gives no say over the
+  repository
+
 #### Scenario: Organization membership is not authority
 
 - **WHEN** a member of the repository's organization without write access to the repository

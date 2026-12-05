@@ -2,26 +2,36 @@
 
 ### Requirement: A requested candidate enters triage as an ordinary candidate
 
-A candidate from `directed-interaction`'s mentions source SHALL pass the same universal skips, the same lane
-and the same triage as a discovered one, differing only in its provenance, except where the skips of held, closed and in-flight items
-let a mention through, as those requirements say.
-
-The mentions source SHALL be a source of its own, which the loop places ahead of every discovery source.
+A candidate from `directed-interaction`'s mentions source SHALL go through the universal skips,
+lane and model stage as a discovered one, with two exceptions. The item of a mention from someone
+with write access SHALL get past the in-flight skip, which counts the Igor's own open pull request.
+Where *A mention narrows what an Igor may do* allows only an answer, the item SHALL also get past
+the held and closed skips and bypass the lane and model stage, which only pick work.
 
 #### Scenario: A request is screened like anything else
 
 - **WHEN** a candidate requested for work falls outside the role's lane
 - **THEN** it is skipped exactly as a discovered candidate would be
 
-#### Scenario: Requests are considered first
+#### Scenario: A question outside the lane is answered
 
-- **WHEN** a cycle has both requested and discovered candidates
-- **THEN** the requested ones are considered first
+- **WHEN** someone with write access mentions the Igor with a question on a pull request the Igor
+  did not author, where a mention may only be answered, and the role's lane excludes it
+- **THEN** the Igor answers, and no model call triages the pull request
 
 #### Scenario: Provenance distinguishes them
 
 - **WHEN** a candidate arrived from a request
 - **THEN** its record says so, and a discovered candidate's does not
+
+### Requirement: The mentions source is considered first
+
+The mentions source SHALL be a source of its own, considered before every discovery source.
+
+#### Scenario: Requests are considered first
+
+- **WHEN** a cycle has both requested and discovered candidates
+- **THEN** the requested ones are considered first
 
 ## MODIFIED Requirements
 
