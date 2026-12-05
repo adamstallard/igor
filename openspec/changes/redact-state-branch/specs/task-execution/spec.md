@@ -5,8 +5,8 @@
 *Credential redaction*, the one rule applied wherever a change says text is redacted, SHALL replace
 with `[redacted]` every registered secret, matched as written, JSON-escaped and URL-encoded,
 wherever it appears, longest first, and every token of a listed shape. A value shorter than 8
-characters is not registered. The registry is held only in memory, never written or logged. The
-next four requirements state what is registered and which shapes match; the fifth applies the rule.
+characters is not registered. The registry is held only in memory, never written or logged. Five
+requirements follow on what is matched, then one that applies the rule.
 
 #### Scenario: The longer of two registered secrets is replaced whole
 
@@ -34,9 +34,7 @@ next four requirements state what is registered and which shapes match; the fift
 Code that obtains a secret SHALL register it (`rememberSecret`) before it can be quoted, for the
 process's life unless an expiry is stated here: each seat token the Igor reads; the App's private
 key, whole and per base64 line; its signed JWT and each installation token it mints, until each
-expires; each credential put in a worker's environment; and the value of each Igor environment
-variable whose name contains `TOKEN`, `KEY`, `SECRET`, `PASSWORD` or `CREDENTIAL`,
-case-sensitively, anywhere.
+expires; and each credential put in a worker's environment.
 
 #### Scenario: A seat token is redacted by its value
 
@@ -64,17 +62,31 @@ case-sensitively, anywhere.
   that *Credential redaction also matches tokens by their exact shape* lists would still be
   matched by its shape
 
+#### Scenario: A credential handed to a worker is redacted
+
+- **WHEN** a seat names no token, so the worker's environment is given the Claude credential
+  stored on the machine the Igor runs on, and text quotes that credential
+- **THEN** credential redaction replaces it with `[redacted]`
+
+### Requirement: A credential-named environment variable is matched by its value, unless its name marks a path
+
+Credential redaction SHALL match the value of each variable in the Igor's environment whose name
+contains `TOKEN`, `KEY`, `SECRET`, `PASSWORD` or `CREDENTIAL`, case-sensitively, anywhere, unless
+the name ends in `_FILE` or `_PATH`. It SHALL read the environment each time it runs, with no
+registration, and match such a value as it matches a registered secret: in the same forms, and
+never where the value is shorter than 8 characters.
+
 #### Scenario: A credential-named variable's value is redacted
 
 - **WHEN** a variable named `DEPLOY_KEY` in the Igor's environment holds `opensesame42`, and
   text quotes that value
 - **THEN** credential redaction replaces it with `[redacted]`
 
-#### Scenario: A credential handed to a worker is redacted
+#### Scenario: A credential-named variable ending in `_FILE` or `_PATH` is not matched
 
-- **WHEN** a seat names no token, so the worker's environment is given the Claude credential
-  stored on the machine the Igor runs on, and text quotes that credential
-- **THEN** credential redaction replaces it with `[redacted]`
+- **WHEN** variables named `GITHUB_APP_PRIVATE_KEY_FILE` and `SECRET_PATH` in the Igor's
+  environment each hold a path, and text quotes both paths
+- **THEN** credential redaction leaves the text unchanged
 
 ### Requirement: A proxy user name with no password is registered only with its host
 

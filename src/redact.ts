@@ -3,19 +3,20 @@ import { crc32 } from 'node:zlib'
 /**
  * Credential redaction: the one rule for taking credentials out of text an Igor (one running
  * instance of this service) keeps or posts. Every write to the state branch passes through it,
- * in `writeState` and `appendRecord`, file contents and commit messages alike. So does every
- * text the Igor posts to a tracker or a code host: a comment (`report`), an issue's title and
- * body (`createIssue`), a pull request's title and body (`openPullRequest`), and a commit
- * message (`createBranchWithFiles`, `commitOnBranch`, `mergeIntoBranch`). The files a commit
- * carries are the work itself and are posted as written.
+ * in `writeState` and `appendRecord`, the branch's file contents and commit messages alike. So
+ * does every text the Igor posts to a tracker or a code host: a comment (`report`), an issue's
+ * title and body (`createIssue`), a pull request's title and body (`openPullRequest`), and a
+ * commit message (`createBranchWithFiles`, `commitOnBranch`, `mergeIntoBranch`). The files a
+ * commit carries to any branch but the state branch are the work itself and are posted as
+ * written.
  *
  * **Why:** the state branch is as visible as the repository that holds it, and a post is as
  * visible as the repository it is posted to; on a public repository anyone can read either. An error message can quote a token: a git
  * command echoing its remote, or a provider's response.
  *
- * The rule matches **by value**: every secret the Igor holds or gives a worker is registered as
- * the Igor obtains it, and each registered value becomes `[redacted]` wherever it appears, as
- * written, JSON-escaped or URL-encoded. The values are:
+ * The rule matches **by value**: every secret the Igor holds or gives a worker becomes
+ * `[redacted]` wherever it appears, as written, JSON-escaped or URL-encoded. Each value below is
+ * registered as the Igor obtains it, except the last:
  *
  * - the token of every seat the Igor has read, registered by `resolveToken` in `src/budget.ts`;
  * - the GitHub App's private key, registered whole and line by line by `readCredentials`;
@@ -25,24 +26,30 @@ import { crc32 } from 'node:zlib'
  *   proxy URL included (`rememberUrlCredentials`), and a proxy's user name with no password,
  *   registered with its host as `<user>@<host>`;
  * - the value of every variable in the Igor's environment whose name contains `TOKEN`, `KEY`,
- *   `SECRET`, `PASSWORD` or `CREDENTIAL` (case-sensitively, anywhere in the name).
+ *   `SECRET`, `PASSWORD` or `CREDENTIAL` (case-sensitively, anywhere in the name), unless the
+ *   name ends in `_FILE` or `_PATH`. Nothing registers these: `redact` reads the environment
+ *   each time it runs.
  *
  * A value shorter than 8 characters is not matched: a short placeholder such as `igor` would
- * rewrite every item id that holds it. Code that obtains a new kind of secret must register it
- * with `rememberSecret`, or it is not redacted.
+ * rewrite every item id that holds it. Code that obtains a new kind of secret must register it,
+ * with `rememberSecret` or a function below that calls it, or it is not redacted.
  *
  * Patterns are only a backstop, for a real token the Igor never held, and they match exact
  * shapes alone: a GitHub token whose checksum is right, a fine-grained GitHub token of its full
- * length, and an Anthropic key with its type and version. Any other secret the Igor never held
- * is not redacted. Such a secret usually reaches the Igor's text from the repository it works
- * on or the item it reads, where anyone who can read the state branch or the post can already
- * read it. It reaches the Igor's text from elsewhere when a worker prints a host file, or a
- * variable whose name holds none of `TOKEN`, `KEY`, `SECRET`, `PASSWORD` and `CREDENTIAL`.
+ * length, and an Anthropic key with its type and version. A secret matched neither by value
+ * nor by shape is not redacted. Such a secret reaches the Igor's text from the repository it works on, from
+ * the item it reads, from a file on the Igor's host that a worker prints, or from a variable in
+ * the Igor's environment whose name holds none of `TOKEN`, `KEY`, `SECRET`, `PASSWORD` and
+ * `CREDENTIAL`.
  */
 
 export const REDACTED = '[redacted]'
 
 const CREDENTIAL_NAME = /TOKEN|KEY|SECRET|PASSWORD|CREDENTIAL/
+// A credential-named variable whose name ends in `_FILE` or `_PATH`, such as
+// `GITHUB_APP_PRIVATE_KEY_FILE`, is not matched. It holds a path, which is no secret: matching it
+// would protect nothing, and would remove the path from every record and post that quotes it.
+const PATH_NAME = /_(?:FILE|PATH)$/
 const MIN_VALUE_LENGTH = 8
 
 /**
@@ -175,7 +182,12 @@ function knownValues(env: NodeJS.ProcessEnv, now: number = Date.now()): string[]
     else values.add(form)
   }
   for (const [name, value] of Object.entries(env)) {
-    if (value !== undefined && value.length >= MIN_VALUE_LENGTH && CREDENTIAL_NAME.test(name)) {
+    if (
+      value !== undefined &&
+      value.length >= MIN_VALUE_LENGTH &&
+      CREDENTIAL_NAME.test(name) &&
+      !PATH_NAME.test(name)
+    ) {
       for (const form of forms(value)) values.add(form)
     }
   }

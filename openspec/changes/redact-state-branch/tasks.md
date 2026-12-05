@@ -14,6 +14,9 @@
       registered only with its host, as `<user>@<host>` written, percent-decoded and
       percent-encoded. The whole URL is registered too, and the bare name never.
 
+- [x] 1.6 A credential-named variable whose name ends in `_FILE` or `_PATH` is not matched by
+      value.
+
 ## 2. Every write
 
 - [x] 2.1 `writeState` and `appendRecord` serialize through `stringifyRedacted` and redact the
@@ -32,7 +35,8 @@
       straight after `\n` or `%3A` is redacted.
 - [x] 3.2 By value: a seat token whatever its variable; a registered secret as written,
       JSON-escaped and URL-encoded; a credential-named variable's value, not a 3-character one,
-      and not a plain variable's; a seat token of 8 characters, not one of 4; a secret until its
+      not that of a variable whose name holds no credential word, and not that of a variable named
+      `…_FILE` or `…_PATH`; a seat token of 8 characters, not one of 4; a secret until its
       expiry; the longer of two secrets whole, where one holds the other; a private key whole, and each line of
       it behind any prefix; its `BEGIN` line is not redacted.
 - [x] 3.3 Registration (`test/redact-registry.test.ts`): the App's key from its file, its JWT,

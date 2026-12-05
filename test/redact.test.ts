@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { resolveToken } from '../src/budget.js'
 import { redact, rememberKey, rememberSecret, stringifyRedacted } from '../src/redact.js'
 import { githubToken } from './tokens.js'
@@ -71,6 +71,9 @@ describe('credential redaction strips an Anthropic key with its type and version
 describe('credential redaction strips a registered secret by value', () => {
   afterEach(() => {
     delete process.env['IGOR_TEST_DEPLOY_KEY']
+    delete process.env['IGOR_TEST_PRIVATE_KEY_FILE']
+    delete process.env['IGOR_TEST_SECRET_PATH']
+    delete process.env['IGOR_TEST_KEY_FILE_COPY']
     delete process.env['IGOR_TEST_PLAIN']
   })
 
@@ -98,6 +101,27 @@ describe('credential redaction strips a registered secret by value', () => {
     expect(redact('abc is fine')).toBe('abc is fine')
   })
 
+  it('a variable value of exactly 8 characters, and not one of 7', () => {
+    expect(redact('x abcdefgh y', { IGOR_TEST_TOKEN: 'abcdefgh' })).toBe('x [redacted] y')
+    expect(redact('x abcdefg y', { IGOR_TEST_TOKEN: 'abcdefg' })).toBe('x abcdefg y')
+  })
+
+  it('nothing for a credential-named variable with no value', () => {
+    expect(redact('value is undefined', { IGOR_TEST_TOKEN: undefined })).toBe('value is undefined')
+  })
+
+  it('not the value of a credential-named variable whose name ends in _FILE or _PATH', () => {
+    process.env['IGOR_TEST_PRIVATE_KEY_FILE'] = '/etc/igor/app-key.pem'
+    process.env['IGOR_TEST_SECRET_PATH'] = '/run/secrets/deploy'
+    const text = 'cannot read /etc/igor/app-key.pem or /run/secrets/deploy'
+    expect(redact(text)).toBe(text)
+  })
+
+  it('the value of a credential-named variable that holds _FILE or _PATH before its end', () => {
+    process.env['IGOR_TEST_KEY_FILE_COPY'] = 'opensesame42'
+    expect(redact('used opensesame42 to deploy')).toBe('used [redacted] to deploy')
+  })
+
   it('not the value of a variable whose name holds no credential word', () => {
     process.env['IGOR_TEST_PLAIN'] = 'opensesame42'
     expect(redact('used opensesame42 to deploy')).toBe('used opensesame42 to deploy')
@@ -114,6 +138,19 @@ describe('credential redaction strips a registered secret by value', () => {
     rememberSecret('expired-secret-value', Date.now() - 1)
     rememberSecret('live-secret-value-1', Date.now() + 60_000)
     expect(redact('expired-secret-value live-secret-value-1', {})).toBe('expired-secret-value [redacted]')
+  })
+
+  it('up to the millisecond of its expiry, and not at it', () => {
+    vi.useFakeTimers()
+    try {
+      vi.setSystemTime(1_000)
+      rememberSecret('boundary-secret-value', 2_000)
+      expect(redact('saw boundary-secret-value', {})).toBe('saw [redacted]')
+      vi.setSystemTime(2_000)
+      expect(redact('saw boundary-secret-value', {})).toBe('saw boundary-secret-value')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('a longer value whole, where it holds a shorter one', () => {
