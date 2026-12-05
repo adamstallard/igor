@@ -460,6 +460,26 @@ issue SHALL NOT work it; the issue enters discovery like any other. A role whose
 - **WHEN** an Igor whose role does not grant opening issues is asked to file one
 - **THEN** it declines, as it would decline any action its role does not grant
 
+### Requirement: An issue filed off GitHub from a private repository carries no words
+
+This requirement overrides what *A person with write access can have an Igor file an issue* says
+of carrying what was asked. Where the role claims on another tracker and a mention on a private
+repository asks for an issue, the issue the Igor files on that tracker SHALL link the mention and
+name who asked, and SHALL copy no words from the mention or its item, so they stay where only the
+repository's collaborators can read them.
+
+#### Scenario: A private repository's request reaches Linear as a link
+
+- **WHEN** the role claims on Linear and someone with write access asks the Igor, on an issue in a
+  private repository, to file an issue
+- **THEN** the Linear issue links the mention and names who asked
+- **AND** it holds none of the words the mention or the item contain
+
+#### Scenario: A public repository's request is copied
+
+- **WHEN** the role claims on Linear and the same request is made on a public repository
+- **THEN** the Linear issue carries what was asked, as an issue filed on GitHub does
+
 ### Requirement: An answer to a question the Igor asked may be acted on
 
 An Igor MAY ask numbered questions, options lettered, in the description of an artifact it

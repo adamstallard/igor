@@ -150,8 +150,9 @@ to reply to.
   thread, where nothing can discover it or be scoped to it. Opening an issue is a new role
   action and must be granted like any other, so a mention still cannot widen a role. Where the
   role claims on another tracker, such as Linear, a mention on GitHub gets no other work, but may
-  still have the issue filed on that tracker. The Igor then takes no claim anywhere, since it
-  does not work the issue. `work-claiming` already has an Igor file an issue on the claiming
+  still have the issue filed on that tracker. When the mention is on a private repository, that
+  issue carries a link to the mention and who asked, not the words. On this path the Igor takes no
+  claim anywhere, since `work-claiming` lets no claim be taken on GitHub there. `work-claiming` already has an Igor file an issue on the claiming
   tracker for a request made in a chat channel, such as Discord.
 - **An answer to a question the Igor asked may be acted on.** An Igor that posts a decision with
   numbered options — bug-hunter's open decisions on a pull request it published, per

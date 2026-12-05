@@ -15,6 +15,11 @@
   `igor:<role>` label, which names no person, so the requirement names "holds or is assigned"
   separately.
   Evidence: the in-force requirement, [work-claiming spec](../work-claiming/spec.md)
+- **Rationale: An issue filed off GitHub from a private repository carries no words.**
+  People in the claiming tracker's workspace may have no access to the repository, so copying a
+  private repository's words there would show them to readers the repository keeps out. A link
+  shows them only to whoever can open the mention.
+  Evidence: a private repository's issues are visible only to people given access to it, [GitHub's repository visibility docs](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility)
 - **Rationale: An answer to a question the Igor asked may be acted on.**
   A reply chooses an option in a comment that mentions the Igor, not by ticking a checkbox in the
   description. Who ticked a box shows only in GraphQL's edit history, while the mentions source
@@ -30,9 +35,8 @@
   The issue goes in the item's own repository, so words from a private repository stay where only
   its collaborators can read them. Filing grants nothing, since a person with write access could
   open the issue themselves. Where the role claims on another tracker, the issue goes there
-  instead, the tracker where `work-claiming` files a chat request's issue. The copied words then
-  leave the repository; whether that is acceptable for a private repository is open in the
-  change's design.md. No `@` in the issue notifies anybody, which keeps the people a
+  instead, the tracker where `work-claiming` files a chat request's issue; from a private
+  repository it then carries only a link, as the entry below explains. No `@` in the issue notifies anybody, which keeps the people a
   request names from being pinged by an issue they did not ask for. Each `@` is followed by
   U+200B, a zero-width space, rather than the copied words being wrapped in a code span, which a
   backtick or blank line in them would end early. Writing `@` as `&#64;` does not work either: it

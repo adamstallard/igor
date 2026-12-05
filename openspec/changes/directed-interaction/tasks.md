@@ -149,6 +149,10 @@
       works when copied. Do not wrap the copied words in the issue in a code span instead: a backtick or blank line in it would
       end the span early and leave the rest able to mention. Do not work the issue. Use the adapter's
       `findLinking` and `createIssue`, which the chat path already uses
+- [ ] 8.2a Where the role claims on another tracker and the mention is on a private repository,
+      file the issue with a link to the mention and the requester's name only, copying no words.
+      Read the repository's visibility from GitHub when filing, not from a cached value, since an
+      owner can make a repository private at any time
 - [ ] 8.3 Decline where the role does not grant the action, and do nothing for a requester
       without write access
 - [ ] 8.4 Where an Igor posts numbered questions with lettered options, write the questions and
