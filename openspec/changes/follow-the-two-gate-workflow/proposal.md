@@ -1,9 +1,13 @@
 ## Why
 
-This project works in two phases. A person reviews a specification first: an OpenSpec proposal,
-design, spec deltas and tasks. Only then does the implementation land, **on the same branch**,
-followed by a bug hunt, a second review and the merge. It never uses a second pull request.
-Igors are to work the same way ([#149](https://github.com/adamstallard/igor/issues/149)).
+The people who build Igor make every change in two phases. In phase one, a person reviews a
+specification: an OpenSpec proposal, spec deltas and tasks. Phase two starts once a person
+approves the specification. Its author then pushes the implementation onto the specification's
+pull request, or opens pull requests stacked on it, hunts for bugs, and a person reviews again
+and merges. An Igor, the agent that works an item, is to do the author's part of that workflow,
+with people still reviewing and merging
+([#149](https://github.com/adamstallard/igor/issues/149)). This change always puts an Igor's
+implementation **onto the specification's pull request**, never into a second one.
 
 An Igor can't today. Its run has one shape: claim, work, publish everything the worker changed,
 release. Each part of the workflow runs into something built for that shape.

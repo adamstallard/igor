@@ -325,6 +325,14 @@ commit on the existing branch. It is a worker run, and goes through the budget g
 - **THEN** the implementation is a commit on the spec's branch
 - **AND** no second artifact is opened
 
+#### Scenario: An edit to the approved spec is published with the code
+
+- **WHEN** phase two's worker, while implementing the approved OpenSpec change, also edits that
+  change's files under `openspec/changes/`
+- **THEN** the commit that carries the implementation carries those edits too
+- **AND** the reviewer of phase two sees them in the artifact's diff, beside the code
+
+
 #### Scenario: Phase two takes a claim people can see
 
 - **WHEN** phase two starts
