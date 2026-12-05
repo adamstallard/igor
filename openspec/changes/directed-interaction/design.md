@@ -16,3 +16,21 @@ it may notify anybody. U+200B was measured only on GitHub; task 8.7b measures Li
 filing there is built. If `@`, U+200B and a name still notifies on Linear, the fallback is to
 write each copied `@` there as another character, such as the fullwidth `＠`. *Recommended:*
 measure before any code files issues on Linear.
+
+### Whether submitting a review moves a pull request's `updated_at`
+
+Task 1.1 reads review bodies only on pull requests that the `issues` listing returns since the
+watermark, which finds a new review only if submitting it moves the pull request's `updated_at`.
+No pull request on hand had a review as its last event, so this was not measured. If a review
+does not move it, the fallback is to list the reviews of every open pull request each cycle,
+which costs one call per open pull request. *Recommended:* measure once before building task 1.1.
+
+### Whether "@igor stop ..." with more words is a stop or a request
+
+`work-claiming` reads "@igor-backend stop" as a stop, whatever follows, and this change never
+reads a stop as a request. So "@igor-backend stop retrying on 500s, add backoff" stops the Igor
+and gets no answer, and "@igor-backend go ahead, but rename X" on a stopped item only lifts the
+stop. *Recommended:* keep the stop grammar as it is, since a stop must stay easy and fail safe,
+and the stop receipt shows the person what happened so they can rephrase. The alternative is to
+read a stop or a go-ahead as one only when nothing but punctuation follows its phrase, and any
+longer comment as a request.

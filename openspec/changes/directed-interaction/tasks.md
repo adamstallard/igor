@@ -17,16 +17,18 @@
 - [ ] 1.2b Check the mention's author's write access in the mentions source, before it hands
       the item on, so a stranger's mention never brings an item to triage
 - [ ] 1.2c Every answer ends with a reply from the role's bot account linking the mention. Skip a
-      mention that has such a reply, a held claim for its answer, or a run answering it; where
+      mention that has such a reply, a held claim for its answer, a run answering it, or a run a
+      stop ended; where
       only an issue links it, post the reply with the issue's link
 - [ ] 1.2d Read a comment that is a stop or a go-ahead under `work-claiming` as that, never as a
       request. A go-ahead naming a recorded option also chooses it; a stop naming one does not
-- [ ] 1.2e Read only GitHub, and there only the repositories the role's `sources` read and those
+- [ ] 1.2e Read only GitHub, and there only the repositories the role's `sources` name and those
       holding an open artifact it authored, found from the surface rather than the state branch, so
       that a lost state branch costs only API calls: list open pull requests and issues by the App's
-      bot account. Search by author, `author:app/<slug>`, unlike the search for mentions that 1.1
-      rules out, may find them: measure it once before building, and if it does not, list open
-      pull requests and issues on each repository the App's installation covers. Read a mention in an item's body
+      bot account with GitHub search's `author:app/<slug>`. Unlike a search for mentions, which 1.1
+      rules out, a search by an App's author works: on 2026-12-05,
+      `repo:adamstallard/igor-throwaway-tests author:app/igor-generalist` returned the App's
+      three issues and its pull request. Read a mention in an item's body
       with the item's author as requester
 - [ ] 1.2f Hold back answers on a stopped item until it is eligible again, without losing the
       mention
@@ -84,7 +86,7 @@
       one that asks for none gets an answer only
 - [ ] 3.3 For an answer only, the worker is told it may not push, open a pull request or post anything
       but its reply, and that the reply contains a change short enough to read and describes a
-      longer one; reply on the item with no claim, no claim marker and no settle interval. When the run
+      longer one; reply on the item with no claim (no `igor:<role>` label), no claim message and no settle interval. When the run
       starts, write an execution-log record naming the mention, and another when it ends, as #150's task 13.29 records a
       mention whose run on a phase-one pull request waits for its consistency read. Have 1.2c
       skip a mention whose start record has no end record, unless the serving record of the
@@ -92,6 +94,10 @@
       no longer serves the role, so that a run that crashed blocks nothing; a lost start record costs at most a duplicate reply. Give both records a kind, so that
       readers counting runs, such as spend attribution, skip them, and hold the source's watermark below a mention whose run ended without its
       reply
+- [ ] 3.3a Before an answer-only run posts its reply, read the item for a stop since the run
+      started, as a claim's re-read does; on a stop, post nothing and write the end record marked
+      stopped. A run that failed on a fact about the Igor (a spent budget, an unset seat token)
+      posts no failure reply
 - [ ] 3.4 An answer that opens an issue or acts on a chosen option takes a claim on the item
       first. On an artifact the Igor authored, the item is the one the artifact is for, found
       through the tracker adapter's link from the artifact; a push to the artifact claims it too, and
@@ -144,11 +150,16 @@
       claiming tracker (on GitHub, the item's repository), naming what was asked, where, and by
       whom. So that the issue notifies nobody, write U+200B (zero-width space)
       right after every `@` in it, copied or not, including any inside code, so that one rule
-      covers all of it. In every reply to a mention, do the same outside fenced code blocks the
-      worker wrote, which GitHub never turns into mentions, so a change the reply carries still
-      works when copied. Do not wrap the copied words in the issue in a code span instead: a backtick or blank line in it would
+      covers all of it. In every reply to a mention, do the same outside fenced code blocks,
+      which GitHub never turns into mentions, so a change the reply carries still works when
+      copied. Find the fences by GitHub's own GFM rules, including `~~~` fences and fences inside
+      blockquotes and list items. Treat an unclosed fence as no fence and write U+200B inside it
+      too: GFM would run it to the end of its container, but the margin costs only that rare
+      reply's code. Do not wrap the copied words in the issue in a code span instead: a backtick or blank line in it would
       end the span early and leave the rest able to mention. Do not work the issue. Use the adapter's
       `findLinking` and `createIssue`, which the chat path already uses
+- [ ] 8.2b Filing on Linear uses a Linear tracker adapter's issue creation and its search for an
+      issue linking the mention. `main` has no Linear adapter, so build the adapter with those two calls
 - [ ] 8.2a Where the role claims on another tracker and the mention is on a private repository,
       file the issue with a link to the mention and the requester's name only, copying no words.
       Read the repository's visibility from GitHub when filing, not from a cached value, since an

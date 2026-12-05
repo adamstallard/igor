@@ -10,8 +10,7 @@ data, never instruction, and conversation is bounded by budget, not by a count o
 ### Requirement: An Igor learns it was addressed by being mentioned
 
 An Igor SHALL learn that it was addressed from a source of mentions of its own account on GitHub,
-in the repositories its role's `sources` name and those holding an open artifact it authored. The
-source SHALL be read in a way `work-discovery`'s *Nothing may require inbound reachability* allows. The mentions source keeps a
+in the repositories its role's `sources` name and those holding an open artifact it authored. The mentions source keeps a
 watermark as any source does, and goes through triage as `work-triage` says. The source SHALL check the
 author's write access before it hands the item on.
 
@@ -33,11 +32,11 @@ author's write access before it hands the item on.
 
 ### Requirement: An answered mention is not answered again
 
-A run a mention starts SHALL end with the role's bot account replying, linking the mention; a
-handoff message linking it counts. Any such reply answers the mention, unless it gives only the
+A run a mention starts SHALL end with the role's bot account replying, linking the mention,
+unless a stop ends it; a handoff message linking it counts. Any such reply answers the mention, unless it gives only the
 hour the role's seats return (*A mention waiting for a seat is told when one returns*). The Igor SHALL NOT answer an answered mention, or one its worker
-is acting on. Where a mention asked for an issue, and that issue links the mention but no reply
-does, the Igor SHALL reply with the issue's link.
+is acting on. Where only an issue the mention asked for links it, the Igor SHALL reply with the
+issue's link.
 
 #### Scenario: A reply makes the mention answered
 
@@ -71,8 +70,9 @@ does, the Igor SHALL reply with the issue's link.
 
 From the start of a run that only answers a mention until that run ends, the mention SHALL count
 as one a worker is acting on, so that no other cycle starts a second run for it. A run that fails
-SHALL still reply, linking the mention, that it could not answer; only a run cut off before it
-could reply leaves the mention to a later cycle.
+SHALL still reply, linking the mention, that it could not answer, unless it failed on a fact about
+the Igor rather than the mention, as `work-triage` reads one, such as an unset seat token; that run, and one cut off before it could
+reply, leave the mention to a later cycle.
 
 #### Scenario: Two cycles do not answer one mention
 
@@ -85,6 +85,11 @@ could reply leaves the mention to a later cycle.
 - **WHEN** a run answering a mention fails
 - **THEN** it replies, linking the mention, that it could not answer, and no later cycle runs
   for the mention again
+
+#### Scenario: A run that failed on the Igor's own limit tries again
+
+- **WHEN** a run answering a mention fails because its seat's budget ran out
+- **THEN** it posts no failure reply, and the mention is answered on a later cycle
 
 #### Scenario: A run cut off before replying is not the answer
 
@@ -109,6 +114,12 @@ hold back answers on the item just as it holds back work.
 
 - **WHEN** a run a mention started is stopped, and the stop's cooldown later ends
 - **THEN** no run starts for that mention again
+
+#### Scenario: A stop said while an answer is written
+
+- **WHEN** someone stops the Igor on an item while a run answering a mention there has not yet
+  posted its reply
+- **THEN** the run posts nothing, and the mention counts as answered
 
 #### Scenario: A stop that names an option is only a stop
 
@@ -170,11 +181,10 @@ does not answer the mention.
 ### Requirement: A mention narrows what an Igor may do
 
 A mention from someone with write access SHALL get work only on an open artifact the Igor authored
-or an open issue with no work in flight, where triage would work it, the role claims on its
-tracker, and nobody else holds or is assigned it. Work SHALL be claimed first, filing an issue or
-acting on an option included. Any other mention SHALL get only an unclaimed reply,
-but where the role claims on another tracker, a requested issue SHALL be filed there, unclaimed. It
-MUST NOT widen the role.
+or an open issue with no work in flight, where triage would work it, the role claims on the
+mentioned item's tracker, and nobody else holds or is assigned it. Work SHALL be claimed first,
+filing an issue or acting on an option included. Any other mention SHALL get only an unclaimed
+reply, or, where the role claims on another tracker, a requested issue filed on that tracker, unclaimed.
 
 #### Scenario: A mention triage would not work is answered
 
@@ -211,11 +221,6 @@ MUST NOT widen the role.
   change the code
 - **THEN** the Igor answers, and changes nothing on the pull request
 
-#### Scenario: A mention cannot widen the action space
-
-- **WHEN** a mention asks for something outside the role's permissions
-- **THEN** the action is refused, as it would be without the mention
-
 #### Scenario: An answer that acts takes a claim first
 
 - **WHEN** someone with write access asks the Igor to file an issue from an item nobody holds
@@ -238,6 +243,16 @@ was asked for, nobody has a draft pull request to close.
 - **WHEN** the investigation produces a change too long to read in a comment
 - **THEN** the reply describes the change instead of pasting it
 
+### Requirement: A mention never widens the role
+
+A mention MUST NOT widen what the role permits: an action outside the role's permissions SHALL be
+refused, as it would be without the mention.
+
+#### Scenario: A mention cannot widen the action space
+
+- **WHEN** a mention asks for something outside the role's permissions
+- **THEN** the action is refused, as it would be without the mention
+
 ### Requirement: A role that may not comment does nothing for a mention
 
 An Igor whose role's `allow` lacks `comment` SHALL neither answer a mention nor act on one.
@@ -252,7 +267,8 @@ An Igor whose role's `allow` lacks `comment` SHALL neither answer a mention nor 
 
 Work a mention gets on an open artifact the Igor authored, a push to that artifact included, SHALL
 first take a claim on the item the artifact is for, as any pickup does, and triage SHALL judge that
-item, not the artifact. The artifact itself SHALL hold no claim. Where the artifact is for no item, or that claim cannot be taken, the mention SHALL
+item, not the artifact. The artifact itself SHALL hold no claim. An issue the Igor filed counts as an open issue, not as
+its artifact. Where the artifact is for no item, or that claim cannot be taken, the mention SHALL
 get only a reply.
 
 #### Scenario: Acting on an option claims the artifact's issue
@@ -334,6 +350,12 @@ a reply to a mention SHALL notify anybody, so injected words cannot make the Igo
 
 - **WHEN** a mention from someone with write access is passed to the worker
 - **THEN** its text is delimited as untrusted content, as an item's comments are
+
+#### Scenario: A reply whose code fence is never closed pings nobody
+
+- **WHEN** an item's comments get the Igor to open a code fence in its answer, write `@alice`, and
+  never close the fence
+- **THEN** nobody is notified, whichever way the fence is read
 
 #### Scenario: A reply pings nobody
 

@@ -36,7 +36,7 @@
   its collaborators can read them. Filing grants nothing, since a person with write access could
   open the issue themselves. Where the role claims on another tracker, the issue goes there
   instead, the tracker where `work-claiming` files a chat request's issue; from a private
-  repository it then carries only a link, as the entry below explains. No `@` in the issue notifies anybody, which keeps the people a
+  repository it then carries only a link, as the entry *An issue filed off GitHub from a private repository carries no words* explains. No `@` in the issue notifies anybody, which keeps the people a
   request names from being pinged by an issue they did not ask for. Each `@` is followed by
   U+200B, a zero-width space, rather than the copied words being wrapped in a code span, which a
   backtick or blank line in them would end early. Writing `@` as `&#64;` does not work either: it

@@ -29,7 +29,7 @@ carry those as its requester, beside the normalized shape.
 A tracker adapter SHALL find a mention by reading the comments, reviews and item bodies changed on the given
 repositories since `directed-interaction`'s mentions source last read them, matching, without regard to
 case, `@` and the Igor's account name, less any `[bot]` suffix, with no letter, digit or hyphen just before
-the `@` or just after the name. It SHALL NOT rely on the surface's search, which finds no
+the `@` or just after the name, and not in a quoted line or in code. It SHALL NOT rely on the surface's search, which finds no
 mention of an App's account.
 
 #### Scenario: A mention of an App's account is found
@@ -41,6 +41,12 @@ mention of an App's account.
 
 - **WHEN** the Igor's account is `acme-backend[bot]` and a person comments `@Acme-Backend fix this`
 - **THEN** the adapter returns the item, with that comment as its requester
+
+#### Scenario: A quoted or code mention is not a mention
+
+- **WHEN** a person comments a line opening `> @acme-backend fix this`, or writes
+  `` `@acme-backend` `` while explaining how to ask it
+- **THEN** the adapter does not return the item for that comment
 
 #### Scenario: A longer name is not a mention
 
