@@ -1,11 +1,20 @@
 ## 1. Being addressed
 
 - [ ] 1.1 A mentions source, so a mention reaches triage through the existing machinery. It
-      lists what changed on each source repository since its watermark (on GitHub,
-      `issues/comments`, `issues` and `pulls/comments`, each with `since`, and the review bodies
-      of each pull request that `issues` returns. That relies on submitting a review moving a pull
-      request's `updated_at`: measure it once before building, and if it does not, list the
-      reviews of every open pull request instead) and matches `@<account>`, the account's `[bot]` suffix dropped,
+      lists what changed on each repository it reads (1.2e) since 120 seconds before its
+      watermark (on
+      GitHub, `issues/comments`, `issues` and `pulls/comments`, each with `since`, and the review
+      bodies of each pull request that `issues` returns), and skips each comment, review or body
+      it already handed on, by id. Those 120 seconds are there because a review in the comment
+      state, by the pull request's own author, moved its pull request's `updated_at`, but the new
+      value showed 10 to 12 seconds after the review, stamped with the review's earlier
+      `submitted_at`; 4 seconds after the review, `issues?since=` still left the pull request out.
+      By the time the value shows, the watermark may already be past that stamp
+      ([PR 35](https://github.com/adamstallard/igor-throwaway-tests/pull/35), 2026-12-05).
+      Discovery's own watermark has the same gap, which
+      [#252](https://github.com/adamstallard/igor/issues/252) fixes separately; this task does not. Approvals, reviews by someone
+      else, and line comments were not measured; assume the same
+      delay, which the margin covers ten times over. The source matches `@<account>`, the account's `[bot]` suffix dropped,
       ignoring case, with no letter, digit or hyphen just before the `@` or just after the
       account name. Never GitHub search: it
       finds no mention of an App's account

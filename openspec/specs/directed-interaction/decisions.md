@@ -9,6 +9,13 @@
   someone needs Igors to question each other.
   Evidence: on 2026-10-04 the collaborator permission endpoint on this repository returned `permission: none` and `push: false` for `dependabot[bot]` and `github-actions[bot]`, two installed Apps, [bdc3dd4](https://github.com/adamstallard/igor/commit/bdc3dd4)
   Evidence: #156 settles that on GitHub every Igor is a GitHub App, and rules out one Igor's review acting on another Igor's work, [#156](https://github.com/adamstallard/igor/pull/156)
+- **Rationale: An Igor learns it was addressed by being mentioned.**
+  The mentions source reads from 120 seconds before its watermark, because GitHub lists a pull
+  request's new update time some seconds after a review, stamped with the review's earlier time,
+  so a read from the watermark exactly would pass over that review for good. 120 seconds is ten
+  times the longest delay measured; the wide margin costs only re-reading two minutes of changes,
+  of which the source drops by id what it already handed on.
+  Evidence: on 2026-12-05 a comment-only review moved its pull request's `updated_at` in REST, GraphQL and search, but the new value showed 10 to 12 seconds after the review, stamped with the review's `submitted_at`, and `issues?since=` still left the pull request out 4 seconds after, [PR 35 in igor-throwaway-tests](https://github.com/adamstallard/igor-throwaway-tests/pull/35)
 - **Rationale: A mention narrows what an Igor may do.**
   An assignee counts as a holder because `work-claiming`'s *An item someone else holds is not
   claimed* forbids claiming an item assigned to a person, while on GitHub an Igor's claim is its

@@ -27,8 +27,8 @@ carry those as its requester, beside the normalized shape.
 ### Requirement: A mention is found by reading the repositories, not by search
 
 A tracker adapter SHALL find a mention by reading the comments, reviews and item bodies changed on the given
-repositories since `directed-interaction`'s mentions source last read them, matching, without regard to
-case, `@` and the Igor's account name, less any `[bot]` suffix, with no letter, digit or hyphen just before
+repositories since a time its caller gives. It SHALL match `@` and the Igor's account name, in any letter
+case, less any `[bot]` suffix, with no letter, digit or hyphen just before
 the `@` or just after the name, and not in a quoted line or in code. It SHALL NOT rely on the surface's search, which finds no
 mention of an App's account.
 

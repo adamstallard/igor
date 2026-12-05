@@ -16,11 +16,3 @@ it may notify anybody. U+200B was measured only on GitHub; task 8.7b measures Li
 filing there is built. If `@`, U+200B and a name still notifies on Linear, the fallback is to
 write each copied `@` there as another character, such as the fullwidth `＠`. *Recommended:*
 measure before any code files issues on Linear.
-
-### Whether submitting a review moves a pull request's `updated_at`
-
-Task 1.1 reads review bodies only on pull requests that the `issues` listing returns since the
-watermark, which finds a new review only if submitting it moves the pull request's `updated_at`.
-No pull request on hand had a review as its last event, so this was not measured. If a review
-does not move it, the fallback is to list the reviews of every open pull request each cycle,
-which costs one call per open pull request. *Recommended:* measure once before building task 1.1.

@@ -11,8 +11,17 @@ data, never instruction, and conversation is bounded by budget, not by a count o
 
 An Igor SHALL learn that it was addressed from a source of mentions of its own account on GitHub,
 in the repositories its role's `sources` name and those holding an open artifact it authored. The mentions source keeps a
-watermark as any source does, and goes through triage as `work-triage` says. The source SHALL check the
+watermark as any source does, reads from 120 seconds before it, hands on no comment, review or body
+twice; what it hands on goes through triage as `work-triage` says. The source SHALL check the
 author's write access before it hands the item on.
+
+#### Scenario: A mention GitHub lists late is still found
+
+- **WHEN** a person submits a review mentioning the Igor, and the mentions source reads before
+  GitHub lists the pull request's new update time, so that read misses it; GitHub then lists it
+  stamped with the review's time, which is already behind the source's watermark
+- **THEN** the source's next read, which starts 120 seconds before its watermark, returns the
+  pull request, carrying that review's id, link, author and text as its requester
 
 #### Scenario: Mentioned on an item discovery would not return
 
