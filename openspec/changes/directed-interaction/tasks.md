@@ -3,8 +3,9 @@
 - [ ] 1.1 A mentions source, so a mention reaches triage through the existing machinery. It
       lists what changed on each source repository since its watermark (on GitHub,
       `issues/comments`, `issues` and `pulls/comments`, each with `since`, and each pull
-      request's review bodies) and matches
-      `@<account>` as a whole word, the account's `[bot]` suffix dropped. Never GitHub search: it
+      request's review bodies) and matches `@<account>`, the account's `[bot]` suffix dropped,
+      ignoring case, with no letter, digit or hyphen just before the `@` or just after the
+      account name. Never GitHub search: it
       finds no mention of an App's account
 - [ ] 1.2 Carry provenance on a candidate: requested by whom, and their words, truncated the
       way a stop receipt is
@@ -22,9 +23,11 @@
       with the item's author as requester
 - [ ] 1.2f Hold back answers on a stopped item until it is eligible again, without losing the
       mention
-- [ ] 1.2g In the mentions source, when no seat of the role has headroom, hold back each writer's
-      mention and reply with the hour the role is back, as a handoff states it, only if that
-      mention has no such reply yet and the role's `allow` has `comment`; that reply does not
+- [ ] 1.2g In the mentions source, when no seat of the role has headroom, hold back each mention
+      from someone with write access, and reply with the hour and approximate marking a
+      handoff would state, only if that
+      mention has no such reply yet, some seat's return hour can be stated, and the role's
+      `allow` has `comment`; that reply does not
       answer the mention. Hold the source's watermark below a held mention, as 5.0 does
 - [ ] 1.3 Requests are their own source and are considered first
 - [ ] 1.4 Tests: mentioned outside the query reaches triage; a stranger's mention outside it
@@ -61,9 +64,9 @@
 
 ## 3. What a mention may get
 
-- [ ] 3.1 A mention gets work done only on an open artifact the Igor authored, or an open issue
-      with no work in flight that no other party holds or is assigned; elsewhere it gets an
-      answer only. A role without `comment` neither answers nor acts
+- [ ] 3.1 A mention gets work done only where triage would work the item, the role takes its claims
+      on the item's own tracker, and nobody else holds or is assigned it: an open artifact the Igor
+      authored, or an open issue with no work in flight. Elsewhere it gets an answer only. A role without `comment` neither answers nor acts
 - [ ] 3.2 An answer-only mention from someone with write access gets past triage's held,
       in-flight and closed skips, and bypasses the lane and the model stage. A mention that may
       get work goes through the lane and the model stage like any candidate and gets past only
@@ -106,9 +109,9 @@
 ## 7. Documentation
 
 - [ ] 7.1 `README.md`: how to ask an Igor for something, and who it listens to
-- [ ] 7.2 Record in `docs/architecture.md` that a runaway exchange is the venue's to moderate,
-      and that GitHub is the weakest surface for it — an Igor holds write access, so locking a
-      conversation does not reach it
+- [ ] 7.2 Record in `docs/architecture.md` that GitHub's moderation cannot restrain an Igor,
+      which holds write access, so locking a conversation does not reach it, and that what bounds
+      a runaway exchange there is open (`design.md`)
 
 ## 8. Filing an issue, and answering an Igor's own question
 
@@ -152,9 +155,6 @@
       [#204](https://github.com/adamstallard/igor/issues/204)'s order:
       - from #143, the `reserve` key, into `role-config`'s *Merge semantics differ by field kind*
         and *A role declares its sources, lane, behaviour, permissions, and reviewers*;
-      - from #143, the scenario *An action outside the vocabulary is refused* that its *Merge
-        semantics* copy holds, into this change's *Merge semantics* copy, adding `issue` to the
-        actions the scenario lists;
       - from #242, its wording of the scenario *An item the Igor itself holds is still a
         candidate*, into `work-triage`'s *An item held by another party is never a candidate*.
 

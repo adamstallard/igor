@@ -1132,8 +1132,11 @@ already have, and the audit trail makes a successful steer discoverable afterwar
   afternoon.
 
 **A direct request is a candidate that enters at triage rather than discovery.** Everything
-downstream is identical; only provenance differs. No separate code path, and every existing
-guardrail applies unchanged. Refusing direct requests to preserve the "finds its own work"
+downstream is the same path, and every guardrail applies but one case. A mention on an item
+where the Igor may do no work, such as one another party holds, can only be answered. It gets
+past triage's skips of held, closed and in-flight items, and it bypasses the lane and the model
+stage. An answer opens no artifact and claims nothing, so it takes nothing from a holder and
+reopens nothing closed (`directed-interaction`). Refusing direct requests to preserve the "finds its own work"
 property would be a design principle eating a real use case — self-directed discovery is the
 novel part, not the only part.
 

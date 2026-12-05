@@ -94,9 +94,9 @@ may be acted on*). A stop SHALL hold back answers on the item just as it holds b
 ### Requirement: A mention waiting for a seat is told when one returns
 
 Where no seat of the role has headroom, the mentions source SHALL hold back each mention from
-someone with write access, handing it on only once a seat has headroom, and SHALL reply, linking
-it, with the hour the role is back, marked approximate as `seat-budget` marks a handoff's. It SHALL
-NOT post that reply where one already links the mention, where no seat's return hour can be
+someone with write access until one has, and SHALL reply, linking the mention, with the earliest
+hour a seat of the role is back, marked approximate where `seat-budget` marks such an hour in a
+handoff. It SHALL NOT post that reply where one already links the mention, where no seat's return hour can be
 stated, or where `allow` lacks `comment`. The reply SHALL NOT answer the mention.
 
 #### Scenario: The reset time is given
