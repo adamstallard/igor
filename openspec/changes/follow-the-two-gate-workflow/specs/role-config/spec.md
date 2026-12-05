@@ -83,9 +83,8 @@ Inheritance SHALL merge the fields below in three ways, by kind:
 - **Monotonic** for permissions (`allow`, `commands`, `budget_share`, `conversation_share`,
   and the repositories and surfaces a role reaches): a role MAY restrict what it inherits and
   MUST NOT widen it.
-- **Override** for settings (`seat`, `workflow`, poll interval, settle interval, cooldown):
-  the most specific level that sets one wins: the role itself, or else the base nearest it
-  along `extends`.
+- **Override** for settings (`seat`, `workflow`, the poll, settle and cooldown intervals):
+  the nearest level that sets one wins.
 - **Append** for `instructions` and `lane`: levels accumulate, with lane constraints conjoined.
 
 #### Scenario: Role narrows a permission
