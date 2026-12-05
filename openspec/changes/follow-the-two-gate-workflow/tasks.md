@@ -177,10 +177,28 @@ Code is cited by file and name; line numbers drift.
 ## 10. Closed and merged specifications
 
 - [ ] 10.1 A test that a closed phase-one artifact is never resumed, whatever reviews it carries
-- [ ] 10.2 A merged phase-one artifact of the Igor's own, found on the timeline `inFlightFrom`
-      already walks, defers the item and asks once, sharing #141's mechanism if #141 has landed.
-      After an answer from someone with write access, the next run is phase two on a fresh branch,
-      with the merged change's tasks
+- [ ] 10.2 *A spec pull request merged with its approval is built unasked*: when the Igor finds
+      its own merged phase-one artifact on the timeline that `inFlightFrom` already walks, it
+      starts no second phase one. It reads the artifact's reviews as they stood at the merge,
+      using the part of task 3.5's read that tells whether each review is current and whether
+      it is unanswered. Where
+      the artifact carried an actionable approval, the next run is phase two on a fresh branch
+      from the merged artifact's base branch, implementing the merged change's tasks, and nothing is asked
+- [ ] 10.3 *A spec pull request merged without an approval defers its item*: where the merged
+      artifact carried no actionable approval, defer the item and post the question that
+      requirement describes. If #141 has been built by then, reuse its code for deferring and
+      asking; otherwise build both here. The loop writes a fixed, machine-readable line in the
+      question. Before asking, look for that line among the item's comments, and where it is
+      found, post nothing
+- [ ] 10.4 *Only a person with write access restarts an item whose spec merged unapproved*: a
+      comment on the item after the question restarts the item only where its author is not a
+      `Bot` account and has write access, read by the permission read of task 4.1. The next run
+      is then phase two on a fresh branch from the merged artifact's base branch, implementing the merged change's
+      tasks. Any other reply leaves the item deferred
+- [ ] 10.5 Tests for each scenario of the three requirements that 10.2 to 10.4 name, and for
+      the merged-spec scenario under each of *An approving review from someone with authority
+      is the go signal* and *A review stays current through merges of the base and is answered
+      only by name*
 
 ## 11. Phase-two change requests
 

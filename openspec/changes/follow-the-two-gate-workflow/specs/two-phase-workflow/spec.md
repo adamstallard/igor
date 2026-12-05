@@ -188,10 +188,10 @@ review, and no text in a review's body.
 - **WHEN** an approval lands on a phase-one-shaped artifact another party opened
 - **THEN** the Igor does not act on it
 
-#### Scenario: A merged spec is the one exception
+#### Scenario: A reply after a spec merged unapproved starts phase two without an approval
 
-- **WHEN** the Igor's phase-one artifact was merged, the Igor said so on the item, and someone
-  with write access replied there
+- **WHEN** the Igor's phase-one artifact was merged carrying no actionable approval, the Igor
+  asked on the item whether to build it, and a person with write access replied there
 - **THEN** the item's next run is phase two with no approval, on a fresh branch, in a new
   artifact
 
@@ -241,7 +241,9 @@ whatever its access. A review without authority SHALL be ignored, with no reply.
 A review SHALL count as current while nothing but merges of the base, none with a resolved
 conflict, has landed on the artifact's branch since it was submitted. It is unanswered until the
 Igor posts a hand-back reply on the artifact naming it in a line the loop writes. Nothing else
-SHALL answer a review, a review id in the worker's text included.
+SHALL answer a review, a review id in the worker's text included. A merged artifact's reviews
+SHALL be judged by the same two tests, applied to its branch and its replies as they were at
+the moment of the merge.
 
 #### Scenario: Other posts on the artifact do not answer an approval
 
@@ -270,6 +272,13 @@ SHALL answer a review, a review id in the worker's text included.
 - **WHEN** an approval was given, and afterwards only a merge of the base that resolved no
   conflict landed on the branch
 - **THEN** the approval is still current, and phase two starts
+
+#### Scenario: A review on a merged artifact is judged as it stood at the merge
+
+- **WHEN** an approval was given, the Igor's revision landed after it, and the artifact was then
+  merged
+- **THEN** the approval was not current at the merge, and the merged artifact carried no
+  actionable approval
 
 ### Requirement: An approval counts on a draft and with the item untouched
 
@@ -556,33 +565,87 @@ the place that requirement now sits on the artifact's branch, under `openspec/sp
 - **THEN** the revision edits that requirement under `openspec/specs/`, as a commit on the same
   branch
 
-### Requirement: A spec pull request merged before phase two defers its item
+### Requirement: A spec pull request merged with its approval is built unasked
 
 Where the Igor's own phase-one artifact is merged before phase two published, the Igor SHALL NOT
-start another phase one for the item. It SHALL say on the item, once, that the specification was
-merged with nothing built and that a reply starts the build, and defer the item as a handoff does. After
-any reply on the item from someone with write access, the item's next run SHALL be phase two on
-a fresh branch, implementing the merged change in a new artifact.
+start another phase one for the item. Where the artifact carried an actionable approval when it
+merged, as *An approving review from someone with authority is the go signal* defines one, the
+item's next run SHALL be phase two on a fresh branch from the merged artifact's base branch,
+implementing the merged change in a new artifact, and the Igor SHALL ask nothing first.
 
 #### Scenario: A merged spec is not specified again
 
 - **WHEN** an item's phase-one artifact was merged and the item is rediscovered
 - **THEN** no second phase-one artifact is opened
-- **AND** the Igor says once, on the item, that a reply starts the build
 
-#### Scenario: A reply from someone with write access restarts it
+#### Scenario: A spec merged with its approval is built without a question
 
-- **WHEN** someone with write access replies on the item
-- **THEN** the next run on it is phase two, on a fresh branch, implementing the merged change's
-  tasks
-- **AND** its new artifact is titled and described as phase two's rewrite leaves an artifact
+- **WHEN** the Igor's phase-one artifact is merged while it carries an actionable approval
+- **THEN** the next run on the item is phase two, on a fresh branch from the merged artifact's
+  base branch, implementing the merged change's tasks
+- **AND** the Igor posts no question on the item, and the item is not deferred
+- **AND** the new artifact is opened with the title and body that *Phase two rewrites the
+  artifact's title and body* requires of an artifact after phase two
+
+### Requirement: A spec pull request merged without an approval defers its item
+
+Where the Igor's own phase-one artifact merged before phase two published and carried no
+actionable approval then, the Igor SHALL ask on the item whether to build it, saying that the
+specification was merged with nothing built and that a reply from a person with write access
+starts the build. It SHALL defer the item, as a handoff posted on an item does. Before asking,
+it SHALL look among the item's comments for its own question, known by a line the loop writes
+in it, and SHALL NOT ask twice.
+
+#### Scenario: A spec merged without an approval is asked about once
+
+- **WHEN** an item's phase-one artifact was merged carrying no actionable approval, and the item
+  is rediscovered
+- **THEN** the Igor asks once, on the item, whether to build it, and the item is deferred
+
+#### Scenario: The question is not asked twice
+
+- **WHEN** the Igor's question is already among the item's comments, and its record of the
+  deferral is lost
+- **THEN** the Igor posts no second question
+- **AND** the item stays unworked until a person with write access replies on it
+
+### Requirement: Only a person with write access restarts an item whose spec merged unapproved
+
+Where the Igor has asked on an item whether to build its merged specification, the item's next
+run SHALL be phase two on a fresh branch from the merged artifact's base branch, implementing
+the merged change in a new artifact, once a person with write access replies, that is, comments
+on the item after the question. After a reply from anyone else, a `Bot` account with write
+access included, the item SHALL NOT be worked, and the Igor SHALL ask nothing more.
+
+#### Scenario: A reply from a person with write access restarts it
+
+- **WHEN** a person with write access replies on the item
+- **THEN** the next run on it is phase two, on a fresh branch from the merged artifact's base
+  branch, implementing the merged change's tasks
+- **AND** the new artifact is opened with the title and body that *Phase two rewrites the
+  artifact's title and body* requires of an artifact after phase two
 
 #### Scenario: The reply's words are not read
 
-- **WHEN** someone with write access replies on the item that nothing more is wanted, and leaves
+- **WHEN** a person with write access replies on the item that nothing more is wanted, and leaves
   the item open
 - **THEN** the next run on it is still phase two, because the loop reads no meaning into the reply
 - **AND** only closing the item keeps the change from being built
+
+#### Scenario: A reply without write access leaves the item deferred
+
+- **WHEN** someone without write access replies on the item
+- **THEN** the item is not worked, and the Igor posts nothing more
+
+#### Scenario: A store reviewer without write access does not restart it
+
+- **WHEN** someone the store's `reviewers` names, who has no write access, replies on the item
+- **THEN** the item is not worked, because the test here is write access and not authority
+
+#### Scenario: A Bot account's reply leaves the item deferred
+
+- **WHEN** a `Bot` account with write access replies on the item
+- **THEN** the item is not worked
 
 ### Requirement: An artifact's phase is read from its diff
 

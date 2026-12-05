@@ -320,9 +320,10 @@ not a change.
 ## Settled questions
 
 Every *Recommend:* below is accepted, and the requirements are written to them, so none of
-these questions is open. Questions 3 and 5 are settled differently, as their entries say:
-question 3 by task 1.1's measurement (*An approval on a draft counts*), and question 5 against
-its recommendation.
+these questions is open. Questions 3, 5 and 7 are settled differently, as their entries say:
+question 3 by task 1.1's measurement (the section *An approval on a draft counts*, above),
+question 5 against its recommendation, and question 7 in part against its recommendation, which
+was to ask in every case.
 
 1. **The phase-one title marker.** An Igor can't know a repository's `TYPE(Scope):` convention,
    and its title is the issue title today. *Recommend:* phase one titles the pull request
@@ -356,14 +357,18 @@ its recommendation.
    dropping all three.
 7. **A spec pull request merged before phase two.** With no closing keyword the issue stays open,
    and a merged pull request is not in flight, so without a rule the next pickup would open a **second**
-   spec pull request, which the two-phase workflow forbids. The merge is ambiguous: "spec accepted,
-   now build it", or "this was all we wanted". *Recommend:* treat it as #141 treats a close.
-   Defer the item and ask once. It is specified as its own requirement, *A spec pull request
-   merged before phase two defers its item*, so it can be dropped. The question's second half is what
-   an answer then starts. The spec is already on the default branch, so there is no spec branch left to
-   build on. *Recommend:* the next run is phase two on a fresh branch, with the merged change as
-   its tasks. That is a second pull request, but only because the first one was merged by a
-   person, not because the Igor opened a new one.
+   spec pull request, which the two-phase workflow forbids. *Settled:* where the merged pull
+   request carried an actionable approval (an approving review from a person with authority,
+   current and unanswered at the merge), the next run is phase two, and the Igor asks nothing. Where it carried none, the merge is ambiguous: "spec accepted, now build it", or
+   "this was all we wanted". The Igor then treats the merge as #141 treats a close: it defers
+   the item and asks once, on the item, whether to build. Three requirements specify this: *A spec pull request merged with
+   its approval is built unasked*, *A spec pull request merged without an approval defers its
+   item* and *Only a person with write access restarts an item whose spec merged unapproved*.
+   Whenever phase two then runs, the spec is already on the merged pull request's base branch,
+   and a merged pull request takes no more commits. So phase two runs on a fresh branch from
+   that base branch, and implements the tasks in the merged change's `tasks.md`. The Igor opens a second pull request
+   for the item only because a person merged the first. It never opens a second spec pull
+   request.
 8. **`workflow` merge semantics.** *Recommend:* **override**, like `seat`, over a closed
    set `one-phase | two-phase`, defaulting to `one-phase`. Two-phase adds a review before the code. It is not
    more or less permissive in the way `allow` is, so there is no direction in which a monotonic
@@ -431,25 +436,6 @@ has *authority* if the store's `reviewers` names them or they have write access.
      keyword, since the Igor cannot know which a person will merge last.
    - *Recommend:* keep one pull request. The workflow allows it, one diff tells the phase, and
      the review stays in one conversation. Stacking for a large change can be a later change.
-4. **A spec pull request merged before its code.** The workflow treats this as an allowed
-   exception: the code follows in another pull request, which also archives the change, and
-   nobody is asked again. This change asks: under *A spec pull request merged before phase two
-   defers its item*, the Igor asks on the item whether to build, and defers the item until
-   someone with write access replies. Any such reply starts phase two on a fresh branch,
-   because the loop does not read the reply's words. A person who wants nothing built does not
-   reply, or closes the item. The requirement asks for write access, which is narrower than
-   authority, as `closed-pr-defers` (#141) does for a pull request closed without merging.
-   - **Keep asking.** No requirement changes.
-   - **Ask only where the merged artifact carried no actionable approval,** meaning an
-     approving review from a person with authority that was current and unanswered at the
-     merge. Where it carried one, the next run would be phase two on a fresh branch, unasked.
-     The requirement would split in two, with a scenario each, and *A review stays current
-     through merges of the base and is answered only by name* would apply to a merged artifact.
-   - **Never ask:** the merge itself starts phase two on a fresh branch. The requirement would
-     lose its question and its deferral.
-   - *Recommend:* keep asking. A merge is not a review, and an item may have wanted only the
-     spec. Asking lets that item rest until someone replies, and costs one reply where the
-     code is wanted.
 5. **What phase two does to the pull request's body.** The shared prose skill (`SKILL.md`,
    *Posting*) has the agent that pushes an implementation onto a spec's pull request update the
    title only. It writes a new body only when the next reviewer has not read the pull request
@@ -556,14 +542,6 @@ written.
   after it, where issue #204's order has it archive before #153, or the requirement moves to
   #153. *Recommend:* move it. #153 already has a requirement for when a role's skill steps run,
   phase two's included, so this change's requirement would add nothing beside it.
-- **A merged spec's question.** *A spec pull request merged before phase two defers its item*
-  leaves three points open. In force, anyone's reply or an edit lifts a deferral, and the
-  requirement does not say what the item does then. "Once" cannot rest on the deferral record:
-  that record is a cache, and after losing it the Igor would ask again. And the requirement
-  does not say whether a `Bot` account with write access can give the reply. *Recommend:* a
-  reply restarts the item only when its author is a person, not a `Bot` account, and has write
-  access; any other reply leaves the item deferred; and before asking, the Igor looks among the
-  item's comments for a question it already posted, and does not ask twice.
 - **A role whose `workflow` changes while its artifact is open,** and a one-phase role's
   artifact that happens to hold only `openspec/changes/`. Neither has a stated treatment.
   *Recommend:* the phase rules apply to an artifact only while its role's `workflow`, after
@@ -603,7 +581,9 @@ written.
   only on an answer from someone with write access. This change adds only what #141 can't say
   about a phase it doesn't know exists: a closed spec pull request is never resumed. That already
   holds, because only open pull requests are in flight, and it is stated so no implementation
-  loosens it. The merged-at-phase-one case (question 7) mirrors #141's rule.
+  loosens it. A spec pull request merged at phase one is a separate case, which #141 does not
+  cover. Where it carried no actionable approval, this change treats it as #141 treats a close
+  (settled question 7).
 - **#156 `one-claiming-surface`.** It makes every Igor a GitHub App and requires a person to
   approve every Igor pull request. The go signal relies on both: the `Bot` account type is how
   an Igor's review is excluded.

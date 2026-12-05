@@ -24,4 +24,11 @@
   request that completes its implementation, to keep implemented code whose change is still
   open off the base branch. Without the archive, every implementation an Igor wrote would merge
   with its change still open, for a person to archive afterwards.
-  Evidence: the workflow's own rule, in the spec-check skill's `SKILL.md` under *The two-phase workflow*, [shared-skills: spec-check/SKILL.md](https://github.com/adamstallard/shared-skills/blob/main/.agents/skills/spec-check/SKILL.md#the-two-phase-workflow)
+  Evidence: the spec-check skill's `SKILL.md` says, under *The two-phase workflow*, "The change is archived (`openspec archive`) in the pull request that completes the implementation", [shared-skills: spec-check/SKILL.md](https://github.com/adamstallard/shared-skills/blob/main/.agents/skills/spec-check/SKILL.md#the-two-phase-workflow)
+- **Rationale: A spec pull request merged with its approval is built unasked.**
+  The two-phase workflow ends phase one when a person approves the spec, and lets the spec's
+  pull request merge before its code as an exception, for which it names no second approval.
+  An approval from a person with authority that was current and unanswered at the merge is the
+  same go signal that would have started phase two had the artifact stayed open. A question
+  would ask for a go that such a person already gave.
+  Evidence: the spec-check skill's `SKILL.md` says, under *The two-phase workflow*, "Phase one, spec creation and review, ends when a person approves the spec, in a review of its pull request or by saying so", and "Merging the spec's pull request before its code, which leaves the base branch with a spec its code does not meet yet, is an exception; the archive still goes in the pull request that completes the code", [shared-skills: spec-check/SKILL.md](https://github.com/adamstallard/shared-skills/blob/main/.agents/skills/spec-check/SKILL.md#the-two-phase-workflow)
