@@ -100,8 +100,13 @@ Explicitly out of scope:
 - `work-claiming`: where a person has handed an item to an Igor, a revision or phase two of
   the Igor's own two-phase pull request is not blocked by the rule that the Igor waits while
   work is in flight.
-- `graceful-handoff`: a revision or phase two with nothing to publish hands the item to a
-  person with a reply on its pull request, not a message on the item.
+- `graceful-handoff`: where a revision or phase two has nothing to publish, the Igor's reply on
+  its pull request is its handoff, and it posts none on the item. A run whose consistency read
+  (spec-check's read of the change against the other specs) waits for budget, or could not be
+  made, ends with no handoff.
+- `stuck-conditions`: each time spec-check's script cannot run, that counts toward a stuck
+  condition as a handoff's cause does, though no handoff is posted, so that the Igor stops
+  taking items and names the cure.
 - `role-config`: a role may declare `workflow: two-phase`, in the key list and as an overriding
   setting.
 - `surface-adapter`: each tracker adapter supplies a non-closing reference beside its linkage.

@@ -32,3 +32,21 @@ SHALL take a new claim and run the read from its start, on the worker's commit a
 
 - **WHEN** a seat's limit cuts off the fix round
 - **THEN** the Igor releases its claim and posts nothing
+
+### Requirement: A run whose consistency read could not be made ends without a handoff
+
+Where a run's consistency read could not be made, as `two-phase-workflow`'s *A read that could
+not be made is retried, with nothing posted* describes, the Igor SHALL release its claim on the
+item and SHALL post no handoff, on the item or on the pull request, whatever *An Igor never
+goes silent on a claimed item* says. A later cycle SHALL take a new claim and run the read from
+its start.
+
+#### Scenario: A run whose script cannot run ends without a handoff
+
+- **WHEN** a run's worker commit is on the pull request, and spec-check's script cannot run
+- **THEN** the Igor releases its claim and posts no handoff, on the item or on the pull request
+
+#### Scenario: A run whose read ended without a report ends the same way
+
+- **WHEN** the read's run ends without a report, and the budget did not end it
+- **THEN** the Igor releases its claim and posts no handoff

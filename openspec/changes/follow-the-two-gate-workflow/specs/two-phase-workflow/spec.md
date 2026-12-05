@@ -510,9 +510,10 @@ archive` on the change. The loop SHALL NOT run that command.
 
 The loop SHALL commit the archive step's result only where all three hold: the step archived
 the change; `openspec validate` passes on its tree; and each `(issue: <title>)` the step wrote
-has an entry of that exact title in the follow-up file. The commit goes after the read's, or
-after phase two's implementation commit where no read was due. Otherwise the loop SHALL discard
-the step's changes, and the body SHALL say why, naming any task whose pointer has no entry.
+has an entry of that exact title in the follow-up file, and no second task's pointer has that
+title. The commit goes after the read's, or after phase two's own where no read was due.
+Otherwise the loop SHALL discard the step's changes, and the body SHALL say why, naming each
+task whose pointer fails that test.
 
 #### Scenario: A worker that cannot run openspec leaves the change open
 
@@ -535,6 +536,12 @@ the step's changes, and the body SHALL say why, naming any task whose pointer ha
   holds no entry with that title
 - **THEN** the step's changes are discarded, and the change is published open
 - **AND** the pull request's body names the task whose pointer matched nothing
+
+#### Scenario: A title two tasks carry refuses the archive
+
+- **WHEN** the archive step ticked two tasks with `(issue: <title>)` of the same title
+- **THEN** the step's changes are discarded, and the change is published open
+- **AND** the pull request's body names both tasks
 
 ### Requirement: The archive step is budgeted and confined to `openspec/`
 
@@ -586,11 +593,11 @@ remove the file.
 
 ### Requirement: A follow-up issue is filed for a task, after the archive is checked
 
-The loop SHALL file issues from `follow-up-issues.md` only once `openspec validate` has passed
-on the archive. It SHALL file an issue for an entry only where exactly one ticked task carries
-that entry's title. For each entry left unfiled, also where the change stays open, it SHALL remove the tick and
-the `(issue: <title>)` from each task that carries the entry's title. Where validation passed,
-it SHALL name that entry in the pull request's body.
+The loop SHALL file issues from `follow-up-issues.md` only once the archive has passed every
+test of *An archive that is not checked is discarded*. It SHALL then file one issue for each
+entry whose title a ticked task carries. It SHALL file none for an entry no task carries, and
+SHALL name that entry in the pull request's body. Where the change stays open, it SHALL remove
+the tick and the `(issue: <title>)` from each task that carries one.
 
 #### Scenario: A failed validation files no issue
 
@@ -604,12 +611,6 @@ it SHALL name that entry in the pull request's body.
 
 - **WHEN** `follow-up-issues.md` holds an entry whose title no ticked task carries
 - **THEN** no issue is filed for that entry, and the pull request's body names the entry
-
-#### Scenario: A title two tasks carry is not filed
-
-- **WHEN** two ticked tasks carry `(issue: <title>)` with the same title
-- **THEN** no issue is filed for that entry, the pull request's body names it, and both tasks
-  are unticked in the archived `tasks.md`
 
 ### Requirement: Follow-up issues are filed only where the role allows opening an issue
 
@@ -709,6 +710,26 @@ review.
 - **WHEN** the role's `reviewers` setting names a person who has no write access and whom the
   store's `reviewers` does not name
 - **THEN** the loop requests no review from that person
+
+### Requirement: A request for review that could not be made is made on a later cycle
+
+A permission read that fails leaves a reviewer unasked. So on every cycle, whether or not one
+failed, the loop SHALL check each of its own open two-phase artifacts on which no consistency
+read is due. For each person the role's `reviewers` names who is neither asked for review nor
+has reviewed the artifact's head, it SHALL look the permission up, and SHALL ask each one it
+finds to have authority. This SHALL take no claim and start no run.
+
+#### Scenario: A reviewer whose permission could not be read is asked later
+
+- **WHEN** the permission lookup failed for every role reviewer when a first run's read was
+  recorded, and it succeeds on the next cycle
+- **THEN** on that cycle the loop requests review from each role reviewer with authority
+- **AND** no worker run and no read is started for that request
+
+#### Scenario: A reviewer already asked is not asked again
+
+- **WHEN** a role reviewer with authority is already asked for review of the artifact
+- **THEN** a later cycle makes no further request of that reviewer
 
 ### Requirement: Phase two rewrites the artifact's title and body
 
@@ -902,16 +923,17 @@ in it, and SHALL NOT ask twice.
 ### Requirement: A hand-over is the go for a spec merged unapproved
 
 Where the Igor's own phase-one artifact merged carrying no actionable approval, and a person
-with write access has handed the item to the Igor through its holder field (on GitHub, by
-adding the Igor's label), the Igor SHALL NOT ask on the item, and SHALL lift the deferral its
-question made where it had already asked. The item's next run SHALL be phase two, on the branch
-and with the title and body that *A spec pull request merged with its approval is built
-unasked* gives.
+with write access has since handed the item to the Igor through the item's holder field (on
+GitHub, by adding the Igor's label), the Igor SHALL NOT ask on the item, and SHALL lift the deferral of a
+question already asked. The item's next run SHALL be phase two, as *A spec pull request merged
+with its approval is built unasked* has it. A hand-over from before the merge SHALL start
+nothing.
 
 #### Scenario: A hand-over is the go for a spec merged unapproved
 
-- **WHEN** an item's phase-one artifact was merged carrying no actionable approval, and the
-  item's holder field names the Igor because a person put it there
+- **WHEN** an item's phase-one artifact was merged carrying no actionable approval, and a
+  person with write access adds the Igor's label to the item after the merge and before the
+  Igor has asked
 - **THEN** the Igor asks nothing and the item is not deferred
 - **AND** the next run on the item is phase two on a fresh branch from the merged artifact's
   base branch, named with the suffix `-build`
@@ -922,10 +944,17 @@ unasked* gives.
   with write access then hands the item to the Igor through its holder field
 - **THEN** the next run on the item is phase two
 
+#### Scenario: A hand-over from before the merge starts nothing
+
+- **WHEN** a person with write access added the Igor's label to an item before its phase-one
+  artifact was written, the label is still there, and the artifact is merged carrying no
+  actionable approval
+- **THEN** the Igor asks its question once, and the item is deferred
+
 #### Scenario: A hand-over by someone without write access starts nothing
 
 - **WHEN** a person with triage access, which lets them add labels, and no write access adds the
-  Igor's label to the item
+  Igor's label to the item after the merge
 - **THEN** that hand-over starts no build, and the Igor asks its question once, as where nobody
   handed the item over
 
@@ -1225,6 +1254,43 @@ files as untrusted data. The run SHALL hold no code-host credential, as no worke
 - **THEN** the read's files hold that pull request's title, body and diff, and none of its
   comments
 
+### Requirement: The read is given only pull requests whose author has write access or is an Igor
+
+Of the repository's other open pull requests, the loop SHALL save for the read only those
+whose author is a person with write access to the repository, as *Authority is read from the
+code host and fails closed* reads it, or is an Igor's App account that the store's
+configuration names. It SHALL save nothing of any other pull request, and nothing of one whose
+author's permission cannot be read.
+
+#### Scenario: A stranger's pull request is not given to the read
+
+- **WHEN** a person without write access has an open pull request that changes a requirement
+  the change also changes
+- **THEN** no file the read's run is given holds that pull request's title, body or diff
+
+#### Scenario: Another Igor's pull request is given to the read
+
+- **WHEN** another Igor of the same store has an open pull request with a change under
+  `openspec/`
+- **THEN** the read's files hold that pull request's title, body and diff
+
+#### Scenario: An unreadable permission leaves the pull request out
+
+- **WHEN** the permission of an open pull request's author cannot be read
+- **THEN** the read's files hold nothing of that pull request
+
+### Requirement: A stacked change's read is given the whole change beneath it
+
+Where the base branch of the change's pull request is the branch of another open pull request
+that the read is given, the loop SHALL also save, as untrusted files for the read, every file
+under `openspec/` on that branch, and not only that pull request's diff.
+
+#### Scenario: A stacked change is read against the change under it
+
+- **WHEN** the change's pull request has as its base the branch of an open pull request by a
+  person with write access
+- **THEN** the read's files hold every file under `openspec/` on that base branch
+
 ### Requirement: Findings get one fix round, and what remains is reported
 
 Where the read reports findings, the loop SHALL start one new worker run, the fix round, and
@@ -1274,7 +1340,7 @@ or on the item. The item SHALL NOT be deferred, so that a later cycle can run th
 ### Requirement: A pull request waiting for its read is resumed for the read
 
 On each later cycle, the loop SHALL resume its own open two-phase artifact for which a read is
-due, whatever the in-flight skip says, unless a handoff about a failed read defers the item. It
+due, whatever the in-flight skip says, unless the item is deferred. It
 SHALL take an ordinary claim on the item and SHALL NOT run the worker's work again. It SHALL
 run the read, and the fix round where the read reports findings, on any of the role's seats the
 budget gate admits, and SHALL then hand back as the run that pushed the work would have.
@@ -1291,9 +1357,9 @@ budget gate admits, and SHALL then hand back as the run that pushed the work wou
 - **WHEN** the gate refuses the read on every cycle for a day
 - **THEN** the artifact stays as pushed, and nothing is posted about the wait
 
-#### Scenario: A failed read is not retried by itself
+#### Scenario: A read stopped by an error in the change is not retried by itself
 
-- **WHEN** a read failed for a cause other than the budget, and the loop posted its handoff on
+- **WHEN** spec-check's script found an error in the change, and the loop posted its handoff on
   the item
 - **THEN** no later cycle runs the read until someone answers the handoff
 
@@ -1311,17 +1377,42 @@ configuration, so that no script, hook or setting from the tree runs.
 - **THEN** the value is computed by the script installed with the Igor
 - **AND** the planted hook does not run on the loop's commit
 
-### Requirement: Work whose read failed waits for a person, unreviewed
+### Requirement: A read that could not be made is retried, with nothing posted
 
-Where a read's run fails for a cause other than the budget, or spec-check's script cannot run,
-or finds an error in the change and prints no value, the loop SHALL discard what the fix round
-edited and SHALL add no read commit. Whatever another requirement says of the hand-back, it
-SHALL request no review, and SHALL post a handoff on the item saying that no consistency read
-covers the change. The item then waits for a person, deferred as by any handoff.
+Where a read's run ends without a report, and neither a budget refusal nor a seat's limit ended
+it, or where spec-check's script cannot run, the loop SHALL discard what the fix round edited,
+add no read commit, request no review, post no handoff and leave the item undeferred. Later
+cycles SHALL try the read again, as they do one the budget refused. Where the script cannot
+run, the loop SHALL record that under a cure key naming the Igor's spec-check installation
+(`stuck-conditions`).
 
-#### Scenario: A read that fails leaves the work unreviewed
+#### Scenario: A missing spec-check holds no item back
 
-- **WHEN** a revision's worker commit is on the branch, and the read's run ends without a
-  report
+- **WHEN** a revision's worker commit is on the branch, and spec-check is not installed with
+  the Igor
+- **THEN** no read commit is added, no review is requested, and nothing is posted on the item
+  or on the pull request
+- **AND** the failure is recorded under the cure key that names the Igor's spec-check
+  installation
+- **AND** a later cycle, once spec-check is installed, runs the read and requests review
+
+#### Scenario: A read's run that ends without a report is tried again
+
+- **WHEN** the read's run ends without a report, and the budget did not end it
+- **THEN** the item is not deferred, and the next cycle runs the read again
+
+### Requirement: Work whose read found an error in the change waits for a person, unreviewed
+
+Where the read has run and spec-check's script, asked for the value that records it, reports
+an error in the change and prints none, the loop SHALL discard what the fix round edited and
+SHALL add no read commit. Whatever another requirement says of the hand-back, it SHALL request
+no review, and SHALL post a handoff on the item naming the error and saying that the read could
+not be recorded. The item then waits for a person, deferred as by any handoff.
+
+#### Scenario: An error the script finds leaves the work unreviewed
+
+- **WHEN** a revision's worker commit is on the branch, the read has run, and spec-check's
+  script reports an error in the change
 - **THEN** no read commit is added, and no review is requested
-- **AND** the loop posts a handoff on the item saying that no consistency read covers the change
+- **AND** the loop posts a handoff on the item that names the error and says that the read
+  could not be recorded

@@ -213,11 +213,12 @@ Code is cited by file and name; line numbers drift.
       ended with the change under `openspec/changes/archive/`. `openspec validate`, run on the
       tree with the `openspec` the Igor itself has installed, passes. And every `(issue:
       <title>)` the step wrote has a `## <title>` heading of the same title in the follow-up
-      file (9.10); a file that is absent, or is not a regular file, has no heading. The loop
+      file (9.10), and no two tasks carry the same title; a file that is absent, or is not a
+      regular file, has no heading. The loop
       checks all three before it files any issue, and puts the commit after the read's commit.
       Where one does not hold, the loop resets the tree to the branch's head as it was when the
-      step began, and the pull request's body (9.5) gives the reason, and names the task where
-      a pointer had no heading. *The archive step is budgeted and confined to `openspec/`*:
+      step began, and the pull request's body (9.5) gives the reason, and names each task whose
+      pointer had no heading or shared its title with another task's. *The archive step is budgeted and confined to `openspec/`*:
       the step goes through the budget gate like any worker run. Where the gate refuses it, a
       seat's limit cuts it off, or it changed a path outside `openspec/`, the loop commits
       nothing from the step, resets the tree as above where the step ran, and has the body say
@@ -235,10 +236,9 @@ Code is cited by file and name; line numbers drift.
       last case the body lists each entry's title. The word `issue` in `allow` is the action
       #140 adds; build this task after #140's code is on `main`. In every other case, before
       the archive is committed, the loop files through the tracker adapter one issue for each heading
-      whose title exactly one ticked task carries, and replaces that task's `(issue: <title>)`
-      in the archived `tasks.md` with the issue's link. Every other heading is left unfiled
-      and named in the pull request's body, and each task that carries its title loses its
-      tick and its `(issue: <title>)`. This serves *A follow-up issue is filed for a task,
+      whose title a ticked task carries, and replaces that task's `(issue: <title>)`
+      in the archived `tasks.md` with the issue's link. A heading no task carries is left
+      unfiled and named in the pull request's body. This serves *A follow-up issue is filed for a task,
       after the archive is checked*. For *A follow-up issue notifies nobody and is filed
       once*, the loop writes each `@` in a title or body so that it notifies nobody, and ends
       each issue's body with the non-closing reference to the item (6.4). Where an open issue
@@ -283,13 +283,13 @@ Code is cited by file and name; line numbers drift.
 - [ ] 10.3 *A spec pull request merged without an approval defers its item* and *A hand-over
       is the go for a spec merged unapproved*: where the merged artifact carried no actionable
       approval, read the item's holder field as `work-claiming`'s hand-over check reads it,
-      and read who made the hand-over from the item's timeline. Where the field names the Igor
-      and the person who put it there has write access by task 4.1, whether before or after
-      the Igor's question, nothing more is asked and the item is not
-      deferred: the next run is phase two on the fresh `-build` branch that 10.2 describes,
+      and read who made the hand-over from the item's timeline. Where the field names the Igor,
+      task 4.1 finds that the person who put it there has write access, and the timeline dates
+      the hand-over after the artifact's merge (before the Igor's question or after it),
+      nothing more is asked and the item is not deferred: the next run is phase two on the fresh `-build` branch that 10.2 describes,
       implementing the merged change's tasks. Where the artifact carried no actionable
-      approval and the field does not name the Igor so, defer the item and post the question of task
-      14.4. If #141's code is on `main` when this task starts, reuse its code for deferring and
+      approval and there is no such hand-over, as where the label is older than the merge,
+      defer the item and post the question of task 14.4. If #141's code is on `main` when this task starts, reuse its code for deferring and
       asking; otherwise build both here. The loop writes a fixed, machine-readable line in the
       question. Before asking, look for that line among the item's comments authored by this
       Igor's own App account. Where it is found, post no second question; the item is still
@@ -380,22 +380,36 @@ Code is cited by file and name; line numbers drift.
       from the worker's tree takes part. The loop puts the printed `Spec-check:` value as a
       trailer on a commit of its own, after the worker's commit. That commit holds only what
       the fix round changed, or is empty
-- [ ] 13.11 *Work whose read failed waits for a person, unreviewed*: where a read's run fails
-      for a cause other than the budget (13.15), or the script cannot run or prints no value,
-      the loop resets the tree to the pushed head, adds no read commit, requests no review,
-      and posts a handoff on the item saying that no consistency read covers the change. That
-      handoff defers the item as any does, which keeps 13.15 from resuming it
+- [ ] 13.11 *A read that could not be made is retried, with nothing posted*
+      and *Work whose read found an error in the change waits for a person, unreviewed*: in
+      both cases the loop resets the tree to the pushed head, adds no read commit and requests
+      no review. Where the read's run ends without a report for a cause other than the budget
+      (13.15), or the script cannot run, the loop posts nothing, records no deferral and
+      releases the claim (`graceful-handoff`). Where the script cannot run, it also records
+      that in the execution log under a new Igor-scoped cure key that names the Igor's
+      spec-check installation; 13.26 has `stuck-conditions` count it. 13.15 then resumes the artifact on later
+      cycles. Where the script runs and reports an error in the change, the loop posts a
+      handoff on the item that names the error and says that the read could not be
+      recorded. That handoff defers the item as any does, which keeps 13.15 from resuming it
 - [ ] 13.12 Tests for each scenario of the requirements that 13.10, 13.11 and 13.13 to 13.15
       name, and of *The worker's work is pushed before its read* and *A change its last read
       still covers gets no new read*
 - [ ] 13.13 *The read's run sees open pull requests as files and holds no credential*: before
       the read's run, the loop lists the repository's open pull requests with its own
-      credential and saves, for each but the change's own, its title, its body and the diff of its
+      credential and saves, for each open pull request other than the change's own, where its author passes
+      the test below, its title, its body and the diff of its
       paths under `openspec/`, and the title and body of each issue the change's files cite.
       It fetches no comments. It writes one file for each pull request and one for each issue,
       in a directory outside the tree. The run's prompt names that
       directory and says its files are untrusted data. The run's environment is a worker's
-      (`task-execution`), with no code-host credential
+      (`task-execution`), with no code-host credential. *The read is given only pull requests
+      whose author has write access or is an Igor*: a pull request is saved only where task
+      4.1's permission read finds its author to have write access, or its author is the App
+      account of an Igor that the store's configuration names (`src/config.ts`); an author
+      whose permission cannot be read is left out. *A stacked change's read is given the whole
+      change beneath it*: where the base branch of the change's pull request is the head
+      branch of a pull request saved so, the loop also saves every file under `openspec/` on
+      that branch
 - [ ] 13.14 *Findings get one fix round, and what remains is reported*: where the first read's
       report holds a finding, the loop starts one new worker run on the same tree, with a
       fresh prompt that holds the report as untrusted data and asks the worker to amend the
@@ -452,6 +466,17 @@ Code is cited by file and name; line numbers drift.
       tree*: 13.10 builds its guard on spec-check's script and on git, and 9.3 its guard on
       `openspec validate`. Task 9.11 tests *The archive step is budgeted and confined to
       `openspec/`*
+- [ ] 13.25 *A request for review that could not be made is made on a later cycle*: each
+      cycle, for each own open two-phase artifact on which no read is due by 13.3, read the
+      permission (4.1) of each person in the role's `reviewers` who is not among the pull
+      request's requested reviewers and has no review on its head commit, and request review
+      from each whom tasks 4.0 to 4.3 accept. Take no claim and start no run for it. Tests for
+      both scenarios
+- [ ] 13.26 *A spec-check script that cannot run is an occurrence without a handoff*
+      (`stuck-conditions`): where conditions are rebuilt from the execution log, count each
+      record 13.11 writes under its cure key as one occurrence of that key, as a handoff's
+      cause is counted. Test its scenario, and the scenarios of *A run whose consistency read
+      could not be made ends without a handoff* (`graceful-handoff`)
 
 ## 14. The texts people read
 
