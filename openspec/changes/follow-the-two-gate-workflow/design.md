@@ -440,21 +440,6 @@ was to ask in every case.
   #204 keeps the order in which the open changes are archived, and has to place this change
   relative to each of the four.
 
-### Decisions for the repository's owner
-
-Until each is decided, the requirements stay as written.
-
-3. **The name of the fresh branch after a merged spec.** The requirements that build a merged
-   spec say "a fresh branch" and give it no name. The loop names a branch after its item
-   (`igor/<role>/<n>-<slug>`), and the merged spec's branch may still hold that name. *An
-   Igor's own artifact is work in flight by its author and branch* counts a pull request only
-   on that name, so a build on a branch of another name would not count as work in flight, and
-   the Igor would start the build again.
-   - **A second fixed name:** the item's branch name with the suffix `-build`, which the
-     in-flight requirement would also count.
-   - **Delete the merged branch and use its name again.**
-   - *Recommend:* the suffix. Deleting a branch a person merged is not the Igor's to do.
-
 ## Interactions with open work
 
 - **#140 `directed-interaction`.** It is not needed for the go signal, which is a review and

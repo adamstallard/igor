@@ -150,8 +150,14 @@ a dropped path's name, or the item's title as a commit message.
 ### Requirement: An Igor's own artifact is work in flight by its author and branch
 
 The tracker adapter SHALL report an item as having work in flight where an open pull request
-authored by this Igor's own App is on the branch the loop names after that item, on GitHub
-`igor/<role>/<n>-<slug>`. It SHALL do so whether or not it counts a mention of the item.
+authored by this Igor's own App is on a branch the loop names after that item: on GitHub
+`igor/<role>/<n>-<slug>`, or that same name followed by `-build`. It SHALL do so even where it
+does not count a mere mention of the item as work in flight.
+
+#### Scenario: A phase-two artifact on the suffixed branch counts
+
+- **WHEN** the Igor's own open artifact is on the item's branch name with the suffix `-build`
+- **THEN** the item reports work in flight
 
 #### Scenario: The artifact counts where a mention does not
 
@@ -691,9 +697,9 @@ the place that requirement now sits on the artifact's branch, under `openspec/sp
 
 Where the Igor's own phase-one artifact is merged before phase two published, the Igor SHALL NOT
 start another phase one for the item. Where the artifact carried an actionable approval when it
-merged, as *An approving review from someone with authority is the go signal* defines one, the
-item's next run SHALL be phase two on a fresh branch from the merged artifact's base branch,
-implementing the merged change in a new artifact, and the Igor SHALL ask nothing first.
+merged, the item's next run SHALL be phase two, asking nothing first, on a fresh branch from the
+merged artifact's base branch. The branch is named as the loop names an item's branch, plus
+`-build` at the end: on GitHub `igor/<role>/<n>-<slug>-build`.
 
 #### Scenario: A merged spec is not specified again
 
@@ -734,8 +740,8 @@ in it, and SHALL NOT ask twice.
 ### Requirement: Only a person with write access restarts an item whose spec merged unapproved
 
 Where the Igor has asked on an item whether to build its merged specification, the item's next
-run SHALL be phase two on a fresh branch from the merged artifact's base branch, implementing
-the merged change in a new artifact, once a person with write access replies, that is, comments
+run SHALL be phase two, on a fresh branch named as *A spec pull request merged with its
+approval is built unasked* names it, once a person with write access replies, that is, comments
 on the item after the question. After a reply from anyone else, a `Bot` account with write
 access included, the item SHALL NOT be worked, and the Igor SHALL ask nothing more.
 

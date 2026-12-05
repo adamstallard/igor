@@ -46,7 +46,10 @@ Code is cited by file and name; line numbers drift.
 - [ ] 3.7 Where #151 has stopped counting a bare mention as work in flight, `inFlightFrom` still
       counts an open pull request authored by the Igor's App on the branch `branchFor` names for
       the item, without a Development link (design, *Decided: how a phase-one pull request stays
-      in flight*)
+      in flight*). This serves *An Igor's own artifact is work in flight by its author and
+      branch*, which also counts an open pull request of the Igor's App on the name `branchFor`
+      returns with `-build` added at the end. Phase two opens its artifact on that name after
+      a merged spec (10.2)
 
 ## 4. Authority
 
@@ -230,7 +233,8 @@ Code is cited by file and name; line numbers drift.
       using the part of task 3.5's read that tells whether each review is current and whether
       it is unanswered. Where
       the artifact carried an actionable approval, the next run is phase two on a fresh branch
-      from the merged artifact's base branch, implementing the merged change's tasks, and nothing is asked
+      from the merged artifact's base branch, named as `branchFor`'s result for the item with `-build`
+      added at the end, implementing the merged change's tasks, and nothing is asked
 - [ ] 10.3 *A spec pull request merged without an approval defers its item*: where the merged
       artifact carried no actionable approval, defer the item and post the question of task
       14.4. If #141's code is on `main` when this task starts, reuse its code for deferring and
