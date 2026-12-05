@@ -100,3 +100,8 @@
       registered secret is not matched in base64. That is an accepted limit, which the
       Rationale entry of *Credential redaction replaces every credential the Igor knows*
       states with its evidence.
+- [ ] 3.11 Tag each test above with the `@scenario task-execution: <Scenario name>` of every
+      scenario it checks, so that when this change is archived none of its scenarios is untagged.
+      The two scenarios of *Text the Igor signs is redacted before it is signed* are tagged by the
+      tests of the OpenSpec change `signed-publishing` (pull request #153), which adds the
+      signing, so this change is archived after that one.

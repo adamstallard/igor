@@ -358,9 +358,9 @@ exactly the text posted.
 
 - **WHEN** the Igor signs a comment quoting a value that is not yet registered, and the value is
   registered before the comment is posted
-- **THEN** the comment sent holds `[redacted]` where the value was, since every text the Igor
-  posts is redacted, and is sent although its signature no longer verifies it: the post leaks
-  nothing, and only its signature fails
+- **THEN** the Igor still posts the comment, which holds `[redacted]` where the value was because
+  every text the Igor posts to a tracker or code host is redacted; the post leaks nothing, and
+  only its signature fails to verify
 
 ### Requirement: A deferral is looked up by its item's redacted id
 
