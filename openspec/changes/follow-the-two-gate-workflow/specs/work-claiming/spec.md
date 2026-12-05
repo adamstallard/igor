@@ -50,3 +50,23 @@ say.
   and that pull request then merged carrying no actionable approval
 - **THEN** the hand-over does not start phase two, and the Igor asks on the item whether to
   build the merged specification, as `two-phase-workflow` has it
+
+### Requirement: A hand-over from before an implementation merged does not start the item again
+
+Where an Igor's phase-two artifact (`two-phase-workflow`) for an item has merged, a hand-over of
+that item made before the merge SHALL NOT direct the Igor to work it again, whatever *A
+hand-over that waited for work in flight takes effect once it closes* says. A hand-over made
+after the merge, on GitHub by adding the Igor's label, SHALL direct the Igor as *A person can
+direct an Igor through the holder field* has it, with no write access asked.
+
+#### Scenario: A label that outlived the implementation starts nothing
+
+- **WHEN** a person added the Igor's label to an item, the Igor's implementation for it merged
+  after that, and the item is still open with that label
+- **THEN** the Igor does not claim the item
+
+#### Scenario: A label added after the implementation merged directs the Igor
+
+- **WHEN** a person adds the Igor's label to an item after the Igor's implementation for it
+  merged
+- **THEN** the Igor claims the item on the next cycle that finds it, and starts work

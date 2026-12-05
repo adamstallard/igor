@@ -245,10 +245,13 @@ Code is cited by file and name; line numbers drift.
       last case the body lists each entry's title. The word `issue` in `allow` is the action
       #140 adds; build this task after #140's code is on `main`. In every other case, before
       the archive is committed, the loop files through the tracker adapter one issue for each heading
-      whose title a ticked task carries, and replaces that task's `(issue: <title>)`
-      in the archived `tasks.md` with the issue's link. A heading no task carries is left
-      unfiled and named in the pull request's body. This serves *A follow-up issue is filed for a task,
-      after the archive is checked*. For *A follow-up issue notifies nobody and is filed
+      whose title a ticked task carries, where `tasks.md` held that task unticked both at the commit before
+      phase two's first commit on the branch and when the archive step began, and replaces that task's `(issue: <title>)`
+      in the archived `tasks.md` with the issue's link. Every other heading is left
+      unfiled and named in the pull request's body, and a task that carries its title keeps
+      its tick, with "not filed" in place of its pointer. This serves *A follow-up issue is filed for a task,
+      after the archive is checked* and *A follow-up issue is filed only for a task the approved
+      specification held*. For *A follow-up issue notifies nobody and is filed
       once*, the loop writes each `@` in a title or body so that it notifies nobody, and ends
       each issue's body with the non-closing reference to the item (6.4). Where an open issue
       that the Igor's own App authored already exists whose title is the heading's and whose body ends with
@@ -258,15 +261,14 @@ Code is cited by file and name; line numbers drift.
 - [ ] 9.4 Nothing outside `openspec/changes/` means no commit, an unchanged title and body, a
       reply on the pull request naming the approval it answers, and a release that does not
       defer the item
-- [ ] 9.5 *Phase two rewrites the artifact's title and body* and *Phase two hands back to the
-      role's reviewers*: after the commit, update the title (drop the marker) and the body (the code and the
+- [ ] 9.5 *Phase two rewrites the artifact's title and body* and *Phase two asks the role's reviewers for review*: after the commit and any read that is due (13.3), update the title (drop the marker) and the body (the code and the
       spec, and `linkage`). Note a change to the item's title, body or labels after the approval
       (3.3). Request review from the role's `reviewers`, and release
 - [ ] 9.6 The budget gate is consulted exactly as `runItem` does. No seat means no claim, and
       the item is not deferred
 - [ ] 9.7 Tests for each scenario of the requirements that 9.2, 9.4 and 9.5 build: *Phase two
-      implements on the same branch*, *Phase two hands
-      back to the role's reviewers*, *Phase two rewrites the artifact's title
+      implements on the same branch*, *Phase two asks the role's
+      reviewers for review*, *Phase two rewrites the artifact's title
       and body* and *A phase two that implements nothing hands off*
 - [ ] 9.8 *A change request after the archive is answered where the requirements now sit*: where
       the change's directory is under `openspec/changes/archive/` on the artifact's branch, the
@@ -341,7 +343,7 @@ Code is cited by file and name; line numbers drift.
       `reviewers` confer none, role-level `reviewers` say whom to ask, and a `Bot` account's review, another
       Igor's included, has no authority
 
-## 13. Hand-over, lost claims and hand-backs
+## 13. Hand-over, lost claims and review requests
 
 - [ ] 13.1 A resumed revision or phase two claims as a catch-up does when a person's holder entry
       names the Igor, and its release leaves that entry in place
@@ -351,8 +353,8 @@ Code is cited by file and name; line numbers drift.
       defers it*: the loop makes for that message the deferral record it makes for a handoff
       on an item (10.6). Where phase two runs on a fresh `-build` branch with no pull request
       open, the loss is handled as a lost claim is in a role that is not two-phase: a draft
-- [ ] 13.3 *Each hand-back follows a consistency read* and *A change its last read still covers
-      gets no new read*: before each hand-back (phase one, each revision, phase two), find the
+- [ ] 13.3 *Each review request follows a consistency read* and *A change its last read still covers
+      gets no new read*: before each review request (phase one, each revision, phase two), find the
       newest commit on the branch that carries a read's `Spec-check:` trailer, which task
       13.10 builds. Where there is none, a read is due. Otherwise look at each commit after that one
       which is not a merge of the base: where none changed a file of the change or a decision
@@ -363,8 +365,9 @@ Code is cited by file and name; line numbers drift.
       the spec-check skill and with 13.10's guards, on the tree: the value it prints names
       each thing a read must still cover, or says `no read due`. Task 13.28 runs those reads
 - [ ] 13.4 A non-closing reference on the `surface-adapter` side (6.4) for each tracker adapter
-- [ ] 13.5 Tests for every scenario of *An artifact's phase is read from its diff*, *A resumed
-      run commits onto the artifact's head* and *Each hand-back follows a consistency read*,
+- [ ] 13.5 Tests for every scenario of *An artifact's phase is read from its diff*, *An item's
+      first run is one with no artifact of the Igor's open or merged*, *A resumed
+      run commits onto the artifact's head* and *Each review request follows a consistency read*,
       and of the requirements this change adds to `work-claiming`, `task-execution` and
       `graceful-handoff`. Task 5.8 tests those it adds to `work-triage`
 - [ ] 13.6 Tests for every scenario of *An Igor's own artifact is work in flight by its author
@@ -385,7 +388,7 @@ Code is cited by file and name; line numbers drift.
       pushes the worker's work first, opening the pull request on a first run, and requests no
       review. Where a read is due (13.3), it then starts a run whose only instructions are
       spec-check's consistency read of the change, told to report and edit nothing, on the
-      tree as pushed. After the hand-back's last read (the second where 13.14's fix round
+      tree as pushed. After the last read before a review request (the second where 13.14's fix round
       ran, otherwise the first), the loop stages the tree in a git index of its own and runs
       `scripts/spec_check.py sign`. So that nothing a worker wrote can forge the value, the
       script is the one in the Igor's own installation of the spec-check skill, never a copy
@@ -505,13 +508,18 @@ Code is cited by file and name; line numbers drift.
       `openspec/` carries a `Spec-check:` trailer*: where a worker's commit changes a path
       under `openspec/`, the loop runs the installed script's `sign --read deferred` on the
       staged tree, with 13.10's guards, and puts the value on the commit. *An item whose
-      implementation merged gets no further run* and *A closed build is not started again*: `planCycle` starts no two-phase run on an item
-      whose phase-two pull request merged, and starts no second build after a `-build` pull
+      implementation merged starts again only on a new hand-over* and *A closed build is not
+      started again*: `planCycle` starts no two-phase run on an item whose phase-two pull
+      request merged, unless the item's timeline dates a hand-over after that merge. Such a
+      hand-over starts a first run, and the phase and review checks that tasks 3.5 and 5.1 build then ignore
+      every pull request of the Igor's for the item that was opened before it. This serves
+      too the requirement this change adds to `work-claiming` for a hand-over from before an
+      implementation merged. `planCycle` starts no second build after a `-build` pull
       request closed unmerged. For that closed build only, the item may be worked again as
       #141's requirement for a closed pull request says, where #141's code is on `main`;
       otherwise once a person with write access comments on the item or hands it over. Tests
-      for each scenario of the five requirements this task names. Task 13.5 tests the two
-      requirements this change adds to `work-claiming`
+      for each scenario of the five requirements this task names. Task 13.5 tests each requirement this
+      change adds to `work-claiming`
 - [ ] 13.28 *A read follows the archive wherever spec-check's script reports one due*: after
       the archive step's commit, where the script names anything as due (a decision record
       the branch edits, or another open change it edits), the loop starts a read's run for it
@@ -519,7 +527,8 @@ Code is cited by file and name; line numbers drift.
       `consistency-read.md`), goes through the budget gate as 13.15 has any read do, and
       records the read with a commit of its own. It starts no fix round after this read;
       `prBody` lists its findings (13.14, 13.21). Tests for both scenarios, and for the
-      scenario *An archive the script asks no read for is handed back*
+      scenario *After the archive, review is requested at once where the script names
+      nothing*
 - [ ] 13.29 *A mention on a phase-one artifact gets work that changes only the
       specification*: where #140's code starts a run from a mention on the Igor's own
       two-phase pull request at phase one (the phase that task 3.5 reads from the pull

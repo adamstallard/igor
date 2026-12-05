@@ -86,8 +86,8 @@ from its diff, and in judging whether phase two implemented anything. No other p
 Where a mention by a person with write access starts a worker run on the Igor's own two-phase
 artifact at phase one, as `directed-interaction` allows, the loop SHALL publish from that run
 only what phase one may publish, and SHALL NOT start phase two. A consistency read SHALL follow
-the run as one follows a revision. Once it is recorded, the Igor's reply to the mention SHALL be
-its hand-back, and it SHALL request no other review.
+the run as one follows a revision. Once any read that is due is recorded, the Igor SHALL reply to the mention, which tells the
+person who asked. The loop SHALL request review from nobody else for that run.
 
 #### Scenario: A mention asking for code on a spec pull request changes no code
 
@@ -571,8 +571,8 @@ task whose pointer fails that test.
 
 The loop SHALL put the archive step to the budget gate, as it does any worker run. Where the
 gate does not admit the step, a seat's limit cuts it off, or it changed a path outside
-`openspec/`, the loop SHALL commit nothing from the step and SHALL hand back with the change
-open, as *An archive that is not checked is discarded* has it. The pull request's body SHALL
+`openspec/`, the loop SHALL commit nothing from the step and SHALL request review with the
+change open, as *An archive that is not checked is discarded* has it. The pull request's body SHALL
 say which of the three happened, and name each such path.
 
 #### Scenario: An archive step the budget refuses leaves the change open
@@ -619,8 +619,8 @@ remove the file.
 
 The loop SHALL file issues from `follow-up-issues.md` only once the archive has passed every
 test of *An archive that is not checked is discarded*. It SHALL then file one issue for each
-entry whose title a ticked task carries. It SHALL file none for an entry no task carries, and
-SHALL name that entry in the pull request's body. Where the change stays open, it SHALL remove
+entry whose title a ticked task carries, unless *A follow-up issue is filed only for a task
+the approved specification held* withholds it. Where the change stays open, it SHALL remove
 the tick and the `(issue: <title>)` from each task that carries one.
 
 #### Scenario: A failed validation files no issue
@@ -630,6 +630,20 @@ the tick and the `(issue: <title>)` from each task that carries one.
 - **THEN** no issue is filed, and `follow-up-issues.md` is not in the commit
 - **AND** the change is published open, with the entry's task unticked and without its
   `(issue: <title>)`
+
+### Requirement: A follow-up issue is filed only for a task the approved specification held
+
+The loop SHALL file an issue for an entry only where `tasks.md` held the task that carries its
+title, unticked, both before phase two's first commit and when the archive step began. For any
+other entry it SHALL file no issue, name the entry in the pull request's body, and write "not
+filed" where the task's pointer was.
+
+#### Scenario: A task the worker added during the build gets no issue
+
+- **WHEN** phase two's worker adds a task to `tasks.md`, and the archive step ticks it with
+  `(issue: <title>)` and writes an entry of that title
+- **THEN** no issue is filed for that entry, and the pull request's body names it
+- **AND** the archive is committed, with "not filed" where that task's pointer was
 
 #### Scenario: An entry no task names is not filed
 
@@ -680,8 +694,7 @@ SHALL file no second one.
 
 The loop SHALL read `follow-up-issues.md` only where the change's directory, wherever the
 archive step left it, holds that name as a regular file with no second hard link. It SHALL treat anything else of
-that name, a symbolic link or a hard-linked file included, as holding no entry. It SHALL file no issue for an entry whose
-task was already ticked when the archive step began.
+that name, a symbolic link or a hard-linked file included, as holding no entry.
 
 #### Scenario: A symbolic link is not read as the follow-up file
 
@@ -711,13 +724,13 @@ that spec-check's script printed, since it quotes the worker's files.
 - **THEN** the pull request's body shows the title inside a fenced block, and `someone` is not
   notified
 
-### Requirement: Phase two hands back to the role's reviewers
+### Requirement: Phase two asks the role's reviewers for review
 
 Once any read that is due for phase two is recorded, and phase two has replaced the artifact's
 title and body, the Igor SHALL request review once, as *Review is requested only from those
 whose review counts* says, and SHALL release the claim.
 
-#### Scenario: Phase two hands back for review
+#### Scenario: Phase two asks for review once
 
 - **WHEN** no read is due any longer for phase two, and the title and body are replaced
 - **THEN** review is requested once, from each of the role's `reviewers` who has authority, and
@@ -1062,9 +1075,7 @@ it is the hand-over that *A hand-over is the go for a spec merged unapproved* co
 
 An Igor's own two-phase artifact SHALL be at phase one while its diff against its base, taken from
 the merge base, holds no path outside `openspec/changes/**`, and past phase one otherwise. The
-phase SHALL NOT be read from the title or the state branch. An item's first run is a run on an
-item for which the Igor has opened no two-phase artifact that is open or merged; one closed
-without merging does not count.
+phase SHALL NOT be read from the title or the state branch.
 
 #### Scenario: A tidied title does not change the phase
 
@@ -1088,15 +1099,44 @@ without merging does not count.
 - **WHEN** a person pushes a change under `src/` onto a phase-one artifact's branch
 - **THEN** the artifact is past phase one
 
-### Requirement: An item whose implementation merged gets no further run
+### Requirement: An item's first run is one with no artifact of the Igor's open or merged
+
+An item's first run SHALL be a run on an item for which the Igor has opened no two-phase
+artifact that is open or merged. One closed without merging SHALL NOT count, nor one opened
+before a hand-over that followed the merge of the item's phase-two artifact.
+
+#### Scenario: A closed specification does not end the first run
+
+- **WHEN** the Igor's only pull request for an item was a phase-one artifact closed without
+  merging
+- **THEN** a run on that item is still a first run
+
+### Requirement: An item whose implementation merged starts again only on a new hand-over
 
 Once an Igor's phase-two artifact for an item has merged, the Igor SHALL start no further
-two-phase run on that item, though the item stays open or is opened again.
+two-phase run on that item, though the item stays open or is opened again, until anyone
+who may set the item's holder field names the Igor there after that merge; write access is not
+asked. That hand-over SHALL start a new first run, and every requirement of this capability
+SHALL then ignore the artifacts the Igor opened for the item before it.
 
 #### Scenario: An item reopened after its implementation merged starts nothing
 
 - **WHEN** an item's phase-two artifact has merged, and a person reopens the item
 - **THEN** the Igor starts no phase one and no phase two on it
+
+#### Scenario: A label from before the merge starts nothing
+
+- **WHEN** a person added the Igor's label before the item's phase-two artifact merged, and
+  the item is still open with that label
+- **THEN** the Igor starts no run on the item
+
+#### Scenario: A label added after the merge starts a new specification
+
+- **WHEN** an item's phase-two artifact has merged, and a person then adds the Igor's label to
+  the item
+- **THEN** the item's next run is a first run, which asks the worker for a new OpenSpec change
+- **AND** the pull request that merged earlier, or both where the specification merged apart
+  from its implementation, is read as neither this run's phase-one nor its phase-two artifact
 
 ### Requirement: The consistency read is spec-check's read of a change against everything else
 
@@ -1163,15 +1203,15 @@ the worker's removals as well as its edits.
 - **WHEN** phase two's worker deletes a file that the artifact's branch holds
 - **THEN** phase two's commit sits on the branch's head and removes that file
 
-### Requirement: Each hand-back follows a consistency read
+### Requirement: Each review request follows a consistency read
 
-Before each hand-back, that is each request for a person's review, at phase one, after each
+Before each review request, that is each time the Igor asks a person to review, at phase one, after each
 revision and at phase two, the loop SHALL make sure spec-check's consistency read has covered
 the change on the branch. The read SHALL be recorded by a commit of its own carrying its `Spec-check:`
 trailer. The loop SHALL request no review while a read is due, as *A change its last read still covers
 gets no new read* defines it.
 
-#### Scenario: A hand-back waits for the read
+#### Scenario: A review request waits for the read
 
 - **WHEN** a revision has edited the change and no consistency read covers the edit
 - **THEN** no review is requested until a read covers the edit and its commit is on the branch
@@ -1217,7 +1257,7 @@ review counts*).
 ### Requirement: A stop or a lost claim after the worker's push ends the run where it stands
 
 Where a stop is said, or the claim is lost, after the loop pushed a worker's work and before
-the hand-back, the loop SHALL end the read, the fix round or the archive step then running,
+the review request, the loop SHALL end the read, the fix round or the archive step then running,
 SHALL discard that step's changes, SHALL add no commit and SHALL request no review. The commit
 already pushed SHALL stay on the branch. After a lost claim, execution SHALL leave the message
 on the item that `task-execution` has a lost claim leave, naming that commit.
@@ -1283,7 +1323,7 @@ and review MAY be requested.
   recorded read left it
 - **THEN** the loop starts no read, and review is requested on the worker's commit
 
-#### Scenario: An archive the script asks no read for is handed back
+#### Scenario: After the archive, review is requested at once where the script names nothing
 
 - **WHEN** the archive step's commit is on the branch, and spec-check's script names nothing as
   due a read
@@ -1313,11 +1353,11 @@ would need a further read, with no end.
 
 After the archive, the loop SHALL start no read of an edit that a revision makes to a requirement under
 `openspec/specs/`, because spec-check's read is made of an open change or of a decision record
-and an edited capability's spec is neither. It SHALL hand
-such a revision back as any revision, and its reply on the artifact SHALL say that no
+and an edited capability's spec is neither. It SHALL answer
+such a revision's change request as it answers any, and its reply on the artifact SHALL say that no
 consistency read covers the edit.
 
-#### Scenario: A requirement edited after the archive is handed back with a warning
+#### Scenario: The reply to a change request says where an edit after the archive went unread
 
 - **WHEN** a revision made after the archive edits a requirement under `openspec/specs/`
 - **THEN** the loop starts no read, and asks the change request's author to review again
@@ -1353,8 +1393,8 @@ request submitted after it SHALL start a revision although a read is due, and th
 ### Requirement: The loop starts a separate run for the consistency read
 
 Where a read is due, the loop SHALL start a separate run that only makes the read and edits
-nothing, on the tree as pushed. A hand-back has one read, or two where a worker run fixes the
-first one's findings. After its last read, the loop SHALL have spec-check's script compute the
+nothing, on the tree as pushed. Where a read is due, one read precedes the review request, or two
+where the fix round ran. After its last read, the loop SHALL have spec-check's script compute the
 `Spec-check:` value for the tree as it then stands, and SHALL put it on the read's commit. That
 commit holds only what the fixing run changed, and is empty where there was none.
 
@@ -1363,8 +1403,8 @@ commit holds only what the fixing run changed, and is empty where there was none
 - **WHEN** a phase-one worker's run has ended, and the loop has pushed the paths phase one
   publishes
 - **THEN** the loop starts a separate run that reads that tree
-- **AND** the read's commit carries the `Spec-check:` value computed for the tree as the
-  hand-back's last read saw it
+- **AND** the read's commit carries the `Spec-check:` value computed for the tree that the
+  last of those reads saw
 
 #### Scenario: A value from the worker's own run is not used
 
@@ -1495,7 +1535,7 @@ On each later cycle, the loop SHALL resume its own open two-phase artifact for w
 due, whatever the in-flight skip says, unless the item is deferred. It
 SHALL take an ordinary claim on the item and SHALL NOT run the worker's work again. It SHALL
 run the read, and the fix round where the read reports findings, on any of the role's seats the
-budget gate admits, and SHALL then hand back as the run that pushed the work would have.
+budget gate admits, and SHALL then request review as the run that pushed the work would have.
 
 #### Scenario: The read runs when the budget returns
 
@@ -1557,7 +1597,7 @@ run, the loop SHALL record that under a cure key naming the Igor's spec-check in
 
 Where the read has run and spec-check's script, asked for the value that records it, reports
 an error in the change and prints none, the loop SHALL discard what the fix round edited and
-SHALL add no read commit. Whatever another requirement says of the hand-back, it SHALL request
+SHALL add no read commit. Whatever another requirement says of the review request, it SHALL request
 no review, and SHALL post a handoff on the item naming the error and saying that the read could
 not be recorded. The item then waits for a person, deferred as by any handoff.
 

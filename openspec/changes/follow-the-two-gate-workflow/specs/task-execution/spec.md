@@ -74,7 +74,7 @@ Wherever a requirement has the loop leave a message on the item because a two-ph
 its claim after its worker finished, that message SHALL defer the item as a handoff does, so
 that the work waits for a person.
 
-#### Scenario: Work committed after a lost claim is not handed back by a later cycle
+#### Scenario: Work committed after a lost claim is not put up for review by a later cycle
 
 - **WHEN** phase two lost its claim to another party, its worker's code was committed onto the
   open artifact, and that party has since released the item

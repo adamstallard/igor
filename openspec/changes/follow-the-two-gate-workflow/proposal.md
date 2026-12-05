@@ -52,10 +52,11 @@ measured yet, each with a fallback.
   implementation of the approved OpenSpec change's tasks, then a new title and
   body that describe the code as well as the spec and now carry the closing keyword. Then the
   pull request goes back for the second review.
-- **Every hand-back follows a consistency read.** Before each hand-back of the change to a
+- **Every review request follows a consistency read.** Before each request that sends the change to a
   person, at phase one, after each revision and at phase two, the loop makes sure
-  the spec-check skill's consistency read has covered the whole change, as #149 decided. In that
-  read, a reader that did not write the change checks it against every other spec. A commit
+  the spec-check skill's consistency read has covered the whole change, which is what issue #149 asked for. In
+  that read, a model run that did not write the change compares it with every other spec,
+  open change and open pull request. A commit
   carrying the read's `Spec-check:` trailer records that the read covered the change. The
   loop starts that reader as a separate run, after the worker's run, and requests no review
   until such a commit is on the branch.
