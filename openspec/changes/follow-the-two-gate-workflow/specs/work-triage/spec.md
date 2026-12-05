@@ -42,6 +42,32 @@ so that the deferral no longer holds the item.
 - **THEN** the item stays deferred until someone replies on the item, edits it, or submits an
   actionable review on the artifact after the handoff
 
+### Requirement: The question about a merged specification is answered only with write access
+
+Where an item is deferred by the Igor's question whether to build a specification merged
+without an approval (`two-phase-workflow`), the deferral SHALL be lifted only by a person with
+write access to the repository: by a comment of theirs on the item, whatever it says, or by
+their handing the item to the Igor through its holder field. No other reply and no edit SHALL
+lift it, whatever *An item handed back is not re-worked until something answers* says.
+
+#### Scenario: A comment with write access lifts the deferral
+
+- **WHEN** the Igor has asked whether to build a merged specification, and a person with write
+  access to the repository comments on the item
+- **THEN** the item is no longer deferred
+
+#### Scenario: A comment without write access leaves the question standing
+
+- **WHEN** the Igor has asked whether to build a merged specification, and a person without
+  write access comments on the item
+- **THEN** the item stays deferred
+
+#### Scenario: An edit to the item leaves the question standing
+
+- **WHEN** the Igor has asked whether to build a merged specification, and the item's body is
+  edited
+- **THEN** the item stays deferred
+
 ## MODIFIED Requirements
 
 ### Requirement: Items with work already in flight are skipped

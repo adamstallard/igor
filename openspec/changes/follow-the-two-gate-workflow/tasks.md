@@ -110,6 +110,11 @@ Code is cited by file and name; line numbers drift.
       `actionableReview` returns nothing. `universalSkip` (5.2) then lets no item through on
       account of a review, and the deferral lift of 5.7 never applies. Do not change
       `staleOwnArtifact` or the catch-up. Tests for each of that requirement's scenarios
+- [ ] 5.10 *The question about a merged specification is answered only with write access*
+      (`work-triage`): the deferral gate (`src/loop.ts`) keeps an item deferred by the question
+      of task 10.3 until a person whom task 4.1's permission read finds to have write access
+      comments on the item, or hands the item to the Igor as 10.3 reads a hand-over. No other
+      comment and no edit lifts that deferral. Tests for each of the requirement's scenarios
 
 ## 6. Phase one
 
@@ -212,7 +217,11 @@ Code is cited by file and name; line numbers drift.
       checks all three before it files any issue, and puts the commit after the read's commit.
       Where one does not hold, the loop resets the tree to the branch's head as it was when the
       step began, and the pull request's body (9.5) gives the reason, and names the task where
-      a pointer had no heading
+      a pointer had no heading. *The archive step is budgeted and confined to `openspec/`*:
+      the step goes through the budget gate like any worker run. Where the gate refuses it, a
+      seat's limit cuts it off, or it changed a path outside `openspec/`, the loop commits
+      nothing from the step, resets the tree as above where the step ran, and has the body say
+      which of the three happened and name each such path
 - [ ] 9.10 *Work a change leaves undone becomes an issue before the archive*: phase two's
       archive step's prompt (9.3) asks the worker, before it archives, to write `follow-up-issues.md` in
       the change's directory, with a `## <title>` heading and a body for each unticked task it
@@ -335,8 +344,8 @@ Code is cited by file and name; line numbers drift.
       newest commit on the branch that carries a read's `Spec-check:` trailer, which task
       13.10 builds. Where there is none, a read is due. Otherwise compare the change's files
       and the decision records as that commit has them with the same files at the branch's
-      head, or at the commit before the head where the head is the archive step's commit
-      (9.3). Where they are the same, the loop starts no read, adds no commit, and may request
+      head. Once the branch's head holds the change under `openspec/changes/archive/`, compare
+      only the decision records. Where the files compared are the same, the loop starts no read, adds no commit, and may request
       review. Where they differ, a read is due, and review is requested only after it is
       recorded
 - [ ] 13.4 A non-closing reference on the `surface-adapter` side (6.4) for each tracker adapter
@@ -439,6 +448,10 @@ Code is cited by file and name; line numbers drift.
 - [ ] 13.23 Tests for each scenario of the requirements that 13.17, 13.18 and 13.20 to 13.22
       name, and of *Review is requested only from those whose review counts*. Tasks 13.12 and
       13.5 test the requirements that 13.16 and 13.19 name
+- [ ] 13.24 Tests for each scenario of *The loop's own checks run nothing from the worker's
+      tree*: 13.10 builds its guard on spec-check's script and on git, and 9.3 its guard on
+      `openspec validate`. Task 9.11 tests *The archive step is budgeted and confined to
+      `openspec/`*
 
 ## 14. The texts people read
 

@@ -536,6 +536,26 @@ the step's changes, and the body SHALL say why, naming any task whose pointer ha
 - **THEN** the step's changes are discarded, and the change is published open
 - **AND** the pull request's body names the task whose pointer matched nothing
 
+### Requirement: The archive step is budgeted and confined to `openspec/`
+
+The loop SHALL put the archive step to the budget gate, as it does any worker run. Where the
+gate does not admit the step, a seat's limit cuts it off, or it changed a path outside
+`openspec/`, the loop SHALL commit nothing from the step and SHALL hand back with the change
+open, as *An archive that is not checked is discarded* has it. The pull request's body SHALL
+say which of the three happened, and name each such path.
+
+#### Scenario: An archive step the budget refuses leaves the change open
+
+- **WHEN** phase two's read is recorded, and the budget gate does not admit the archive step
+- **THEN** no archive is committed, and review is requested with the change still open
+- **AND** the pull request's body says that the budget did not admit the archive step
+
+#### Scenario: An archive step that edits code is discarded whole
+
+- **WHEN** the archive step archives the change and also edits a file under `src/`
+- **THEN** the loop commits nothing from the step, and review is requested with the change open
+- **AND** the pull request's body names that file's path
+
 ### Requirement: Work a change leaves undone becomes an issue before the archive
 
 Where the worker archives the change, it SHALL first write, for each unticked task it wants
@@ -1102,9 +1122,10 @@ review counts*).
 
 ### Requirement: A change its last read still covers gets no new read
 
-A read is due where the branch holds a change and records no read, or where the change's files, or a decision record
-(`openspec/specs/<capability>/decisions.md`), differ on the branch from what the last recorded
-read covered. The commit that phase two's archive step adds SHALL NOT make one due. Where no
+A read is due where the branch holds a change and records no read, or where the change's
+files, or any decision record under `openspec/specs/`, are not on the branch as the last
+recorded read covered them. The archive step moves the change's files, so once its commit is on
+the branch a recorded read SHALL stay current unless a decision record has changed. Where no
 read is due after a worker's run, the loop SHALL start no read and SHALL add no commit for one,
 and review MAY be requested.
 
@@ -1275,6 +1296,20 @@ budget gate admits, and SHALL then hand back as the run that pushed the work wou
 - **WHEN** a read failed for a cause other than the budget, and the loop posted its handoff on
   the item
 - **THEN** no later cycle runs the read until someone answers the handoff
+
+### Requirement: The loop's own checks run nothing from the worker's tree
+
+Where the loop runs spec-check's script or `openspec validate` on a tree a worker wrote, it
+SHALL run the copy installed with the Igor, never one in that tree. Where it runs git there, it
+SHALL use a git directory that the loop keeps outside the tree, and the loop's own git
+configuration, so that no script, hook or setting from the tree runs.
+
+#### Scenario: A script and a hook planted in the tree do not run
+
+- **WHEN** a worker's run left a `scripts/spec_check.py` and a git hook in its tree, and the
+  loop computes the `Spec-check:` value and commits there
+- **THEN** the value is computed by the script installed with the Igor
+- **AND** the planted hook does not run on the loop's commit
 
 ### Requirement: Work whose read failed waits for a person, unreviewed
 
