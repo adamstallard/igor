@@ -404,9 +404,9 @@ The Igor SHALL mint a random *execution id* for each run, distinct from an `igor
 id, write it as the `run` of each citation the run pushes, and record it in the run's row in the execution ledger, `executions/<yyyy-mm-dd>.ndjson`
 on the state branch, with the run's item, time and outcome.
 
-#### Scenario: A citation's run can be found from its run id
+#### Scenario: A citation's run can be found from its execution id
 
-- **WHEN** a review reads a citation's run id
+- **WHEN** a person or a lore review reads a citation's `run`
 - **THEN** the run's row in the execution ledger holds the same execution id, with the run's item,
   time and outcome
 

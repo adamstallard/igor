@@ -1,115 +1,115 @@
 --------------------------- MODULE LoreSearchHolds ---------------------------
 (***************************************************************************)
-(* The holds on one flagged item and their release, as the OpenSpec      *)
-(* change `lore-search` specifies them in `work-triage`'s "An item handed *)
-(* back is not re-worked until something answers" and `graceful-handoff`'s*)
-(* "A handoff states what was done, what remains, and who could continue".*)
+(* The holds on one flagged item and their release, as the OpenSpec change *)
+(* `lore-search` specifies them in `work-triage`'s flagged-hold            *)
+(* requirements and `graceful-handoff`'s state directory.                  *)
 (*                                                                         *)
-(* Processes are the ranks of one role and `igor run`s. Each has a state  *)
-(* directory, named by its opaque state-directory id (decision 116);      *)
-(* several processes may share one, and a copied directory, as from a     *)
-(* volume snapshot, has the same id as its original. Each flagged run     *)
-(* that stops on a question and keeps it, a *keep*, starts a hold of its *)
-(* own (decision 128), unlike a run that settles the question itself:    *)
-(* it adds its hold's entry to the hold record, naming its directory's id *)
-(* and its question file's random name; moves a session-log copy and      *)
-(* writes the question file in its state directory; and appends the      *)
-(* `needs a person` row,                                                  *)
-(* which names the same id. Each is a separate write.                     *)
+(* Processes are the serving processes of one role and `igor run`s. Each   *)
+(* has a state directory, named by its opaque state-directory id; several  *)
+(* processes may share one, and a copied directory, as from a volume       *)
+(* snapshot, has the same id as its original. The model lets two serving   *)
+(* processes of one role run at once, which one-process-per-role (#242)    *)
+(* does not allow, so what holds here holds with fewer interleavings too.  *)
 (*                                                                         *)
-(* A release by an attributable edit by someone with write access        *)
-(* appends `release requested`, which covers the                          *)
-(* holds whose `needs a person` rows came before it. A live process whose *)
-(* directory has a covered hold's id may then delete that hold's          *)
-(* log copy and then its question file, decision 102's order, but only    *)
-(* once the hold's `needs a person` row exists or the run that keeps it   *)
-(* is gone (decision 125), which matters for `igor release` and for a     *)
-(* gone run, since a request covers only holds that have their row. It clears the entry only by deleting the named *)
-(* question file itself (decision 132), then re-reads the record and      *)
-(* appends `released` for that hold. Any process that finds an entry     *)
-(* cleared and no `released` row for its hold appends it, which covers a  *)
-(* crash between the clear and the row. `igor release` acts the same way  *)
-(* against its own directory, with or without a request, and with        *)
-(* decision 121's flag clears an entry whose named file the operator has  *)
-(* found on no directory.                                                  *)
+(* A *keep* is the act of a flagged run that stops on a question and keeps *)
+(* it on its host; it starts a hold of its own. The keeping run adds its   *)
+(* hold's entry to the hold record, naming its directory's id and its      *)
+(* question file's random name; moves a session-log copy and writes the    *)
+(* question file in its state directory; and appends the `needs a person`  *)
+(* row, which names the same id. Each is a separate write.                 *)
+(*                                                                         *)
+(* When a process sees an attributable edit by someone with write access,  *)
+(* it appends `release requested`, which covers the holds whose `needs a   *)
+(* person` rows came before it. A live process whose directory has a       *)
+(* covered hold's id may then delete that hold's log copy and then its     *)
+(* question file, the order the spec sets. A request always comes after    *)
+(* the row; without one, as for `igor release` or a gone run, the process  *)
+(* also waits until the hold's `needs a person` row exists or the run that *)
+(* keeps it is gone. The process clears the entry only after it has itself *)
+(* deleted the named question file, then re-reads the record and appends   *)
+(* `released` for that hold. Any process that finds an entry cleared and   *)
+(* no `released` row for its hold appends it, which covers a crash between *)
+(* the clear and the row. `igor release` acts the same way on the          *)
+(* directory it is run against, with or without a request, and with the    *)
+(* operator's `--files-gone` flag clears an entry whose named file the     *)
+(* operator has found on no directory.                                     *)
 (*                                                                         *)
 (* Every write is its own step, so any interleaving, and a crash between   *)
 (* any two writes, is a state the model reaches. A crash loses only what a *)
-(* process holds in memory, and it restarts at once. A crashed keep        *)
-(* resumes.                                                                *)
+(* process holds in memory, and the process restarts at once; a crashed    *)
+(* keep resumes.                                                           *)
 (*                                                                         *)
-(* A rank that retires part-way through a keep leaves it unfinished, and   *)
-(* the keep then holds the item no longer. Once that rank is gone, any     *)
-(* live process on the rank's directory deletes the keep's files and       *)
-(* clears its entry, with no request (decision 135). A rank retires and is *)
-(* then gone by #179's heartbeat rule, which waits three poll intervals;   *)
-(* the model folds that wait into one step. With decision 131 each         *)
-(* heartbeat names its process's state directory, so a process can tell    *)
-(* whether some other live process still uses a directory. An `igor run`   *)
-(* exits, or is killed part-way through keeping, and is gone.              *)
+(* A serving process *retires* when it stops for good, standing down or    *)
+(* crashing without restarting. It leaves any keep it was part-way through *)
+(* unfinished, and that keep holds the item no longer. A retired serving   *)
+(* process is *gone* once a later serving process of its role has taken    *)
+(* over; the model takes retiring and becoming gone as one step. Once it   *)
+(* is gone, any live process on its directory deletes the unfinished       *)
+(* keep's files and clears its entry, with no request. An `igor run` is    *)
+(* gone once another process can take its run lock, that is, once it has   *)
+(* exited or been killed.                                                  *)
 (*                                                                         *)
 (* The hold record may be lost, and any process rebuilds it from the       *)
-(* ledger's `needs a person` rows (decision 126). The ledger itself is not *)
-(* lost: it is what every process reads holds from.                        *)
+(* ledger's `needs a person` rows. The ledger itself is not lost: it is    *)
+(* what every process reads holds from.                                    *)
 (*                                                                         *)
-(* Each rule the model found the change needs is a TRUE/FALSE constant,    *)
-(* TRUE in the change as specified, and each configuration under negative/ *)
-(* turns one rule off and finds a violation.                               *)
+(* Each rule of the change is a TRUE/FALSE constant, TRUE in the change as *)
+(* specified. Each configuration under negative/ turns one rule off and    *)
+(* finds a violation, except EntryFirst, which the spec requires and no    *)
+(* configuration has yet shown to be needed.                               *)
 (*                                                                         *)
 (* Two further constants are assumptions, not rules. CopyBeforeFiles says  *)
 (* a copied directory holds no question file; DeletedSurvivesCrash says a  *)
 (* process still knows after a crash which named files it deleted. Neither *)
-(* is promised: copying a live state directory is unsupported (decision    *)
-(* 133), and a crash between deleting a named file and clearing its entry  *)
-(* is a known limit the spec leaves to the operator (decision 134).        *)
-(* Without DeletedSurvivesCrash, a rank that retires, or an `igor run`     *)
-(* that exits, between deleting a named file and clearing its entry also   *)
-(* forgets what it deleted, so no process on its directory can clear that  *)
-(* entry.                                                                  *)
+(* is promised: copying a live state directory is unsupported, and a crash *)
+(* between deleting a named file and clearing its entry is a known limit   *)
+(* the spec leaves to the operator. Without DeletedSurvivesCrash, a        *)
+(* serving process that retires, or an `igor run` that exits, between      *)
+(* deleting a named file and clearing its entry also forgets what it       *)
+(* deleted, so no process on its directory can clear that entry.           *)
 (*                                                                         *)
-(* The model checks one rule (decision 140) for the ways the record and    *)
-(* the files can disagree, where it used to have a configuration for each: *)
-(* every mismatch on a directory a live process uses leads to the mismatch *)
-(* notice, which the operator resolves with `igor release`. Three          *)
-(* configurations check that rule, MismatchNoticed, where a mismatch       *)
-(* arises. LoreSearchHoldsCopyAfterWrite.cfg sets CopyBeforeFiles FALSE    *)
-(* and leaves out the two invariants a copy is known to break,             *)
+(* The model checks one rule for every way the record and the files can    *)
+(* disagree: each mismatch on a directory a live process uses leads to the *)
+(* mismatch notice, which the operator resolves with `igor release`. Every *)
+(* configuration in which a mismatch can arise checks that rule,           *)
+(* MismatchNoticed. LoreSearchHoldsCopyAfterWrite.cfg sets CopyBeforeFiles *)
+(* FALSE and leaves out the two invariants a copy is known to break,       *)
 (* ClearedOnlyByDeleting and NeverReleasedWithFiles.                       *)
 (* LoreSearchHoldsCrashBeforeClear.cfg sets DeletedSurvivesCrash FALSE     *)
 (* with no operator, so a crash before a clear leaves the hold for good,   *)
 (* and leaves out ReleaseCompletes, which in the real system the           *)
 (* operator's flag completes. LoreSearchHoldsLostPartWay.cfg loses the     *)
-(* record while a rank may retire part-way.                                *)
+(* record while a serving process may retire part-way.                     *)
 (***************************************************************************)
 EXTENDS Naturals, FiniteSets
 
 CONSTANTS
-    Procs,          \* the processes: ranks and `igor run`s
+    Procs,          \* the processes: serving processes and `igor run`s
     Runs,           \* the subset of Procs that are `igor run`s
     Layout,         \* which processes share a state directory: see DirOf
     Keepers,        \* the processes whose flagged run keeps a hold
     MaxCrashes,     \* how many times processes may crash, in all
     MaxLosses,      \* how many times the hold record may be lost
-    MaxRetires,     \* how many ranks may retire
+    MaxRetires,     \* how many serving processes may retire
     MaxCopies,      \* how many times "d1" may be copied to "d1copy"
     CopyBeforeFiles, \* a copy is taken only while d1 holds no question file
-    EntryFirst,     \* a keep adds its entry before writing any file (decision 127); since decisions 125 and 126, no configuration shows it is needed
-    ClearAfterNeeds,\* an entry is cleared only once its `needs a person` row exists or its run is gone (decision 125)
-    ClearByDeleting,\* an entry is cleared only by deleting its named file (decision 132)
-    RebuildFromLedger, \* a lost record is rebuilt from the `needs a person` rows (decision 126)
+    EntryFirst,     \* a keep adds its entry before writing any file
+    ClearAfterNeeds,\* an entry is cleared only once its `needs a person` row exists or its run is gone
+    ClearByDeleting,\* an entry is cleared only by deleting its named file
+    RebuildFromLedger, \* a lost record is rebuilt from the `needs a person` rows
     ReReadBeforeReleased, \* `released` is appended only after re-reading the entry
     RecoverReleased, \* any process appends a missed `released`
     OwnDirOnly,     \* no process deletes in another's directory
     AnyOnDir,       \* any live process on a directory acts for its holds, not only the one that kept them
     WorkOnlyIfReleased, \* a process works the item only when no hold is open
     DeletedSurvivesCrash, \* assumption, not a rule: that a named file was deleted is kept on the directory, past a crash or a retirement
-        CleanOrphans,   \* once the process keeping a hold is gone before its `needs a person` row, a live process on its directory deletes its files and clears its entry, with no request (decision 135)
-    DetectMismatch, \* each live process compares the record with its own directory and opens the mismatch notice (decision 140)
+    CleanOrphans,   \* once the process keeping a hold is gone before its `needs a person` row, a live process on its directory deletes its files and clears its entry, with no request
+    DetectMismatch, \* each live process compares the record with its own directory and opens the mismatch notice
     OperatorActs    \* the operator may run `igor release`; the liveness configurations leave it out
 
 \* Processes are "r1", "r2", "rc" and "run"; directories are "d1", "d2" and
-\* "d1copy", a copy of "d1" that keeps d1's id. "rc" is the rank whose
-\* directory is the copy. "own": the ranks r1 and r2 have directories of their
+\* "d1copy", a copy of "d1" that keeps d1's id. "rc" is the serving process whose
+\* directory is the copy. "own": the serving processes r1 and r2 have directories of their
 \* own and the `igor run` shares r1's. "shared": r1 and r2 share "d1" and the
 \* `igor run` has "d2".
 Dirs == {"d1", "d2", "d1copy"}
@@ -139,7 +139,7 @@ VARIABLES
     keep,       \* keep[p]: how far p's keep has got, 4 when done; 5 if p keeps nothing
     mayClear,   \* mayClear[p]: holds whose named file p has itself just deleted
     pending,    \* pending[p]: holds whose entry p has cleared and not yet re-read
-    up, gone,   \* up[p]: p is running; gone[p]: p is gone, as #179 judges it
+    up, gone,   \* up[p]: p is running; gone[p]: p is gone, by its lock or by a later serving process
     worked,     \* some process has worked the item again
     delBy,      \* ghost: delBy[d] is who has deleted files on directory d
     clearedBy,  \* ghost: clearedBy[h] is how hold h's entry was cleared
@@ -151,7 +151,7 @@ vars == <<notice, present, lost, entry, needs, released, requested, keep, mayCle
           pending, up, gone, worked, delBy, clearedBy, opMay, crashes, losses,
           retires, copies>>
 
-Ranks == Procs \ Runs
+Serving == Procs \ Runs
 
 Init ==
     /\ present = {}
@@ -173,11 +173,11 @@ Init ==
     /\ crashes = 0 /\ losses = 0 /\ retires = 0 /\ copies = 0
 
 \* A hold is open while it has its `needs a person` row and no `released`
-\* row, which every process reads from the ledger. NotHeld, below, adds the
-\* claim a live run holds on the item while it is part-way through keeping,
-\* which keeps the item from being worked though it is no hold. "Hold" here
-\* is the change's *flagged hold* (decision 139), not #179's "held" for an
-\* item a claim holds.
+\* row, which every process reads from the ledger. "Hold" here always means
+\* the change's *flagged hold*. NotHeld, below, also keeps the item from
+\* being worked while a live run is part-way through a keep: that run still
+\* has the item claimed, as every running worker does, though no hold exists
+\* yet.
 OpenHold == \E h \in Holds : needs[h] /\ ~released[h]
 AnyHold == \E h \in Holds : needs[h]
 
@@ -219,9 +219,9 @@ WriteQ(p) ==
 \* The `needs a person` row, naming the directory's id and the question
 \* file's name: the hold begins. With EntryFirst, where a lost record was
 \* rebuilt without the run's entry, the run adds it again first. The model
-\* takes the two writes as one step (decisions 126 and 137): a crash between
-\* them leaves the entry added and no row, which a retry of this step then
-\* reaches as well.
+\* takes the two writes as one step. A crash between them would leave the
+\* entry added and no row, the same state as after the entry was re-added
+\* first, so this step covers it.
 AppendNeeds(p) ==
     /\ up[p] /\ keep[p] = 3 /\ (EntryFirst \/ entry[p] = "open") /\ ~lost
     /\ needs' = [needs EXCEPT ![p] = TRUE]
@@ -232,9 +232,9 @@ AppendNeeds(p) ==
 
 (* ---------------------------- releasing -------------------------------- *)
 
-\* A rank or an `igor run` sees an attributable edit by someone with write
+\* A serving process or an `igor run` sees an attributable edit by someone with write
 \* access; its `release requested` row covers the holds whose `needs a person`
-\* rows came before it (decision 137). A later hold
+\* rows came before it. A later hold
 \* needs a later edit.
 SeeEdit(p) ==
     /\ up[p] /\ \E h \in Holds : needs[h] /\ h \notin requested
@@ -243,7 +243,7 @@ SeeEdit(p) ==
                    up, gone, worked, delBy, clearedBy, opMay, crashes, losses, retires, copies>>
 
 \* A run gone before appending its `needs a person` row left an entry, and
-\* perhaps files, that the ledger counts as no hold (decision 135).
+\* perhaps files, that the ledger counts as no hold.
 Orphan(h) == CleanOrphans /\ gone[h] /\ ~needs[h]
 
 \* May x act for hold h on its own directory, for a requested release or for
@@ -292,7 +292,7 @@ Deleted(x) ==
 \* With ClearByDeleting, x clears h's entry only after the named file was
 \* deleted as Deleted says; without it, finding no file is enough. An
 \* orphan's run may have written no question file, so its entry is cleared
-\* once none of its files is left (decisions 135 and 141).
+\* once none of its files is left.
 Clear(x, h) ==
     LET d == Where(x, h) IN
     /\ ActsFor(x, h) /\ <<h, "log", d>> \notin present
@@ -351,7 +351,7 @@ OpClear(h) ==
     /\ UNCHANGED <<notice, present, lost, needs, released, requested, keep, mayClear,
                    pending, up, gone, worked, delBy, crashes, losses, retires, copies>>
 
-\* With decision 121's flag, the operator clears an entry whose named file
+\* With the operator's `--files-gone` flag, the operator clears an entry whose named file
 \* they have found on no directory with its id; then `igor release` re-reads.
 OpDrop(h) ==
     /\ OperatorActs /\ ~lost /\ entry[h] = "open" /\ ~released[h]
@@ -379,7 +379,7 @@ LoseRecord ==
                    up, gone, worked, delBy, clearedBy, opMay, crashes, retires, copies>>
 
 \* Rebuild the record from the ledger: an open entry for each hold whose
-\* `needs a person` row exists without a `released` row (decision 126),
+\* `needs a person` row exists without a `released` row,
 \* keeping any entry a keep wrote after the loss. Without RebuildFromLedger,
 \* the rebuilt record holds only those later entries.
 Rebuild(x) ==
@@ -397,7 +397,7 @@ Rebuild(x) ==
 \* Read from the ledger, so a lost record changes nothing: no open hold, and
 \* no live run part-way, since that run holds the item's claim. A gone run's
 \* part-way keep is no hold, so the item may be worked while its files
-\* remain; with CleanOrphans they are cleaned up later (decision 135).
+\* remain; with CleanOrphans they are cleaned up later.
 NotHeld == ~OpenHold /\ ~(\E p \in Procs : up[p] /\ keep[p] \in 1..3)
 
 Work(p) ==
@@ -409,7 +409,7 @@ Work(p) ==
 
 (* ---------------------------- mismatches -------------------------------- *)
 
-\* A mismatch on directory d (decision 140): the flagged-hold record, read
+\* A mismatch on directory d: the flagged-hold record, read
 \* when it is not lost, and the files on d disagree. Either an open entry for
 \* a hold with its `needs a person` row names d's id while its question file
 \* is absent from d, or d holds a file of a hold whose entry is not open. The
@@ -450,7 +450,7 @@ Crash(p) ==
                    worked, delBy, clearedBy, opMay, losses, retires, copies>>
 
 Retire(p) ==
-    /\ up[p] /\ p \in Ranks /\ retires < MaxRetires
+    /\ up[p] /\ p \in Serving /\ retires < MaxRetires
     /\ up' = [up EXCEPT ![p] = FALSE]
     /\ gone' = [gone EXCEPT ![p] = TRUE]
     /\ mayClear' = IF DeletedSurvivesCrash THEN mayClear ELSE [mayClear EXCEPT ![p] = {}]
@@ -509,8 +509,8 @@ TypeOK ==
     /\ keep \in [Procs -> 0..5]
     /\ notice \subseteq Dirs
 
-\* Requirement: "An item handed back is not re-worked until something answers"
-\* (work-triage), decisions 104, 108, 125, 127, 128 and 132.
+\* Requirement: "A flagged hold is released by deleting its files and clearing its entry"
+\* (work-triage).
 \* A hold is never released while its files remain on its own state
 \* directory. A copy's own files are outside this invariant; a release made
 \* on a copy while the original's files remain breaks it, as
@@ -518,51 +518,53 @@ TypeOK ==
 NeverReleasedWithFiles ==
     \A h \in Holds : released[h] => \A k \in Kinds : <<h, k, Home(h)>> \notin present
 
-\* Requirement: "An item handed back is not re-worked until something answers"
-\* (work-triage): "No process and no `igor release` SHALL delete in a state
-\* directory other than its own" (decisions 108, 110 and 120). `igor release`
-\* deletes only on the directory it is run against, which in the model is the
-\* directory each of its deletes names, so it may stand on any of them.
+\* Requirement: "A process acts only in its own state directory" (work-triage). `igor release`
+\* deletes only on the directory it is run against. The model lets it be run
+\* against any directory, so the operator may appear among any directory's
+\* deleters.
 DeletesOnOwnDirOnly ==
     \A d \in Dirs : delBy[d] \subseteq ({p \in Procs : DirOf(p) = d} \cup {Op})
 
-\* Requirement: "An item handed back is not re-worked until something answers"
-\* (work-triage): a flagged-held item SHALL stay flagged-held (decisions 76, 82, 83 and 128).
-\* The model has no expiry, so nothing else could release the item: the
-\* invariant shows that only every open hold's `released` row does, and that
-\* the item stays held while the hold record is lost.
+\* Requirement: "Whether an item is flagged-held is read from the ledger"
+\* (work-triage).
+\* The invariant says the item is worked only when no hold is open, that is,
+\* only once every hold with a `needs a person` row has its `released` row.
+\* The model has no expiry, so no other step releases the item, and the item
+\* stays held while the hold record is lost.
 HeldUntilReleased ==
     worked => ~OpenHold
 
-\* Requirement: the same, decision 132: no process clears an entry by finding
+\* Requirement: "An absent named file keeps its entry open" (work-triage):
+\* no process clears an entry by finding
 \* its named file absent; an entry is cleared by a process that deleted the
 \* file on the hold's own directory, or by the operator's flag.
 ClearedOnlyByDeleting ==
     \A h \in Holds : clearedBy[h] \in {"none", "flag", Home(h)}
 
-\* Requirement: "An item handed back is not re-worked until something answers"
-\* (work-triage), decisions 108, 115, 120 and 125.
+\* Requirement: "A writer's edit requests a release of the earlier flagged holds"
+\* (work-triage).
 \* Liveness: once a release is requested and every keep is done, if the
 \* record is not lost and each requested hold's home directory has a live
 \* process at that moment, every hold the request covers is released. The
 \* formula asks for that process only at that moment; the configurations
-\* keep one there, with at most one rank retiring from a shared directory.
+\* keep one there, with at most one serving process retiring from a shared directory.
 \* The passing configurations that check it lose no record and copy no
 \* directory; a
 \* crash between deleting a named file and clearing its entry is left to the
-\* mismatch notice and the operator's flag (decision 134).
+\* mismatch notice and the operator's flag.
 ReleaseCompletes ==
     (requested # {} /\ (\A p \in Procs : keep[p] \in {4, 5}) /\ ~lost
        /\ \A h \in requested : ~released[h] =>
               \E p \in Procs : up[p] /\ DirOf(p) = Home(h))
         ~> \A h \in requested : released[h]
 
-\* Requirement: the same, decision 135: once the process keeping a hold is
+\* Requirement: "A run gone part-way is cleaned up without a request"
+\* (work-triage): once the process keeping a hold is
 \* gone before appending its `needs a person` row, and its home directory
 \* has a live process, its files are deleted and its entry cleared, with no
 \* release requested. The configurations that check it lose no record: a
 \* lost record drops such an entry, since the rebuild reads only `needs a
-\* person` rows, and the files left are a mismatch (decision 141), which
+\* person` rows, and the files left are a mismatch, which
 \* LoreSearchHoldsLostPartWay.cfg checks MismatchNoticed against.
 OrphanCleaned ==
     \A h \in Holds :
@@ -570,7 +572,8 @@ OrphanCleaned ==
            /\ \E p \in Procs : up[p] /\ DirOf(p) = Home(h))
             ~> (entry[h] = "cleared" /\ \A k \in Kinds : <<h, k, Home(h)>> \notin present)
 
-\* Requirement: the same, decisions 140 and 142: any mismatch the model
+\* Requirement: "Any mismatch between the record and the files opens a notice"
+\* (work-triage): any mismatch the model
 \* reaches on a directory that a live process uses leads to the mismatch
 \* notice being open for it, unless the mismatch ends first, as one does
 \* between a process deleting a named file and clearing its entry. This one
