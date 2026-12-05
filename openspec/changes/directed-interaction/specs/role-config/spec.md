@@ -34,8 +34,7 @@ Inheritance SHALL apply three merge semantics, selected per field:
 #### Scenario: Opening an issue is granted like any action
 
 - **WHEN** the org base allows `[comment, issue]` and a role allows `[comment]`
-- **THEN** the role may not open an issue for a mention, though it still opens one for a chat
-  request, which `work-claiming` has an Igor file without any role action
+- **THEN** the role may not open an issue for a mention
 
 #### Scenario: Role attempting to widen a permission is rejected
 

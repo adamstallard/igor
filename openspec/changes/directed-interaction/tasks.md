@@ -13,13 +13,13 @@
       ([PR 35](https://github.com/adamstallard/igor-throwaway-tests/pull/35), 2026-12-05).
       Discovery's own watermark has the same gap, which
       [#252](https://github.com/adamstallard/igor/issues/252) fixes separately; this task does not. Approvals, reviews by someone
-      else, and line comments were not measured; assume the same
-      delay, which the margin covers ten times over. The source matches `@<account>`, the account's `[bot]` suffix dropped,
+      else, line comments and comment edits were not measured: measure each once before building,
+      and if one lags more than 12 seconds, raise the margin to ten times its lag. The source matches `@<account>`, the account's `[bot]` suffix dropped,
       ignoring case, with no letter, digit or hyphen just before the `@` or just after the
-      account name. Never GitHub search: it
+      account name, and not in a quoted line or in code. Never GitHub search: it
       finds no mention of an App's account
-- [ ] 1.2 Carry provenance on a candidate: requested by whom, and their words, truncated the
-      way a stop receipt is
+- [ ] 1.2 Carry provenance on a candidate: requested by whom, and their words, cut to their first 1,000
+      characters with a link to the whole comment
 - [ ] 1.2a Fetch the mentioning comment for each mention. `dropStopped` fetches only comments
       within the stop window, and stops once it has kept enough candidates, so the comments a
       cycle already holds may not include the mentioning comment; reuse them only where they do
@@ -29,10 +29,13 @@
       mention that has such a reply, a held claim for its answer, a run answering it, or a run a
       stop ended; where
       only an issue links it, post the reply with the issue's link
-- [ ] 1.2d Read a comment that is a stop or a go-ahead under `work-claiming` as that, never as a
-      request. A go-ahead naming a recorded option also chooses it; a stop naming one does not
+- [ ] 1.2d Read a comment that is a stop under `work-claiming` as a stop, never as a request, and
+      a go-ahead that lifts a stop in force as a go-ahead, never as a request. A go-ahead naming a
+      recorded option also chooses it; a stop naming one does not. A go-ahead where no stop is in
+      force is an ordinary mention
 - [ ] 1.2e Read only GitHub, and there only the repositories the role's `sources` name and those
-      holding an open artifact it authored, found from the surface rather than the state branch, so
+      holding an open pull request or issue it opened (for a role whose sources are on Linear,
+      only the latter), found from the surface rather than the state branch, so
       that a lost state branch costs only API calls: list open pull requests and issues by the App's
       bot account with GitHub search's `author:app/<slug>`. Unlike a search for mentions, which 1.1
       rules out, a search by an App's author works: on 2026-12-05,
@@ -42,7 +45,7 @@
 - [ ] 1.2f Hold back answers on a stopped item until it is eligible again, without losing the
       mention
 - [ ] 1.2g In the mentions source, when no seat of the role has headroom, hold back each mention
-      from someone with write access, and reply with the hour and approximate marking a
+      from someone with write access that is not a stop or a go-ahead (1.2d), and reply with the hour and approximate marking a
       handoff would state, only if that
       mention has no such reply yet, some seat's return hour can be stated, the role's
       `allow` has `comment`, and no discovery source returned the item that cycle; that reply does not
@@ -78,10 +81,12 @@
       today is such a case; build the seam and test it with a fake rule
 - [ ] 2.10 Tests: a bot's mention is ignored even with `push: true`; an action a rule forbids
       the requester is declined
-- [ ] 2.11 Normalize a pull request the mentions source finds as a candidate. The adapter turns
-      only issues into candidates today (`search` in `src/github-adapter.ts` keeps only issue
-      nodes). Triage's skip of items with work in flight lets a writer's mention through (task
-      3.2) whether or not the adapter reports that pull request as in flight
+- [ ] 2.11 A mention on the Igor's own pull request enters triage as the item the pull request
+      is for; a mention on any other pull request enters as that pull request, normalized as a
+      candidate, and may only be answered. The adapter turns only issues into candidates today
+      (`search` in `src/github-adapter.ts` keeps only issue nodes), so make it turn a pull request
+      into a candidate too. Triage's skip of items with work in flight lets a writer's mention through (task
+      3.2) whether or not the adapter reports the Igor's own pull request as in flight
 
 ## 3. What a mention may get
 

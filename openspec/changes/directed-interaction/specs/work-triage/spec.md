@@ -33,7 +33,8 @@ a reply.
 The mentions source SHALL be a source of its own, considered before every discovery source. An
 item it and discovery both return in one cycle SHALL be taken as the mention's candidate. Triage's
 record of a candidate from the mentions source SHALL say it came from a mention. A reply is no
-triage outcome: triage still proceeds or skips, and a skipped mention may still be answered.
+triage outcome: a mention the model stage finds asks for no work SHALL be recorded as a skip with
+that reason, and a skipped mention still gets its reply.
 
 #### Scenario: Requests are considered first
 
@@ -133,7 +134,8 @@ rule is universal and MUST NOT be configurable; only its detection is adapter-su
 
 - **WHEN** someone with write access mentions the Igor on its own healthy open pull request,
   choosing an option it offered
-- **THEN** the pull request is not skipped, and the Igor acts on the option
+- **THEN** the issue the pull request is for is not skipped as work in flight, and the Igor acts
+  on the option
 
 #### Scenario: A mention on an item with an open pull request is answered
 

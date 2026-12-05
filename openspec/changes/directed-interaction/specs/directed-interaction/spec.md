@@ -10,9 +10,9 @@ data, never instruction, and conversation is bounded by budget, not by a count o
 ### Requirement: An Igor learns it was addressed by being mentioned
 
 An Igor SHALL learn that it was addressed from a source of mentions of its own account on GitHub,
-in the repositories its role's `sources` name and those holding an open artifact it authored. The mentions source keeps a
-watermark as any source does, reads from 120 seconds before it, hands on no comment, review or body
-twice; what it hands on goes through triage as `work-triage` says. The source SHALL check the
+in the repositories its role's `sources` name and those holding an open pull request or issue it
+opened. The mentions source keeps a watermark as any source does, held below any mention it holds
+back, and reads from 120 seconds before that watermark; what it hands on goes through triage as `work-triage` says. The source SHALL check the
 author's write access before it hands the item on.
 
 #### Scenario: A mention GitHub lists late is still found
@@ -124,7 +124,8 @@ reply, leave the mention to a later cycle.
 ### Requirement: A stop is read as a stop, never as a request
 
 A `work-claiming` stop SHALL NOT be read as a request, even where it names an option. A stop that
-ends a run a mention started SHALL count as that mention's answer. A go-ahead
+ends a run a mention started SHALL count as that mention's answer, and no stop or go-ahead is held
+back to wait for a seat. A go-ahead
 lifting a stop in force SHALL NOT be read as a request either, unless it names an option the Igor
 recorded when it asked (*An answer to a question the Igor asked may be acted on*). A stop SHALL
 hold back answers on the item just as it holds back work.
@@ -154,6 +155,11 @@ hold back answers on the item just as it holds back work.
   "stop", and the Igor stops
 - **AND** it composes no answer to the rest, so that a stop is never mistaken for anything else;
   the stop receipt shows the person what happened, and they can ask again
+
+#### Scenario: A stop when no seat is free
+
+- **WHEN** someone comments "@igor-backend stop" while every seat of the role is spent
+- **THEN** the Igor stops, and no reply giving a seat's return hour is posted
 
 #### Scenario: A stop that names an option is only a stop
 
@@ -231,6 +237,13 @@ reply, or, where the role claims on another tracker, a requested issue filed on 
 - **WHEN** the role claims on Linear and someone with write access asks the Igor for work on a
   GitHub issue, without asking it to file an issue
 - **THEN** the Igor answers, and claims, files and works nothing
+
+#### Scenario: An option chosen where the role claims elsewhere is only answered
+
+- **WHEN** the role claims on Linear and someone with write access chooses an option on the
+  Igor's GitHub pull request
+- **THEN** the Igor answers, and acts on nothing, since the item mentioned on is the pull request
+  itself, a GitHub item, whatever issue it was opened for
 
 #### Scenario: Asked for an issue where the role claims elsewhere
 
@@ -317,7 +330,7 @@ An Igor whose role's `allow` lacks `comment` SHALL neither answer a mention nor 
 
 Work a mention gets on an open artifact the Igor authored, a push to that artifact included, SHALL
 first take a claim on the item the artifact is for, as any pickup does, and triage SHALL judge that
-item, not the artifact. The artifact itself SHALL hold no claim. An issue the Igor filed counts as an open issue, not as
+item, not the artifact. It SHALL need the role to claim on the artifact's own tracker; the artifact SHALL hold no claim. An issue the Igor filed counts as an open issue, not as
 its artifact. Where the artifact is for no item, or that claim cannot be taken, the mention SHALL
 get only a reply.
 
@@ -416,8 +429,8 @@ a reply to a mention SHALL notify anybody, so injected words cannot make the Igo
 
 Answering runs SHALL spend at most `conversation_share`, a role-file fraction of what the role's
 `budget_share` lets it consume, counted as `seat-budget` counts `budget_share`. Unset, only the
-budget bounds them. Answering is every run a mention
-starts, work on an artifact the Igor authored included, except work on an open issue, a pickup like a discovered item's. The execution log SHALL mark each answering run. A
+budget bounds them. Answering is every run a mention starts, work on an artifact the Igor authored
+included, except work on an open issue mentioned directly, a pickup. The execution log SHALL mark each answering run. A
 mention left unanswered because the share is spent SHALL be answered later.
 
 #### Scenario: Talking cannot starve work
@@ -425,6 +438,11 @@ mention left unanswered because the share is spent SHALL be answered later.
 - **WHEN** answering runs have spent the role's `conversation_share` of its budget
 - **THEN** the Igor stops answering and work continues
 - **AND** the mention is not passed over, and is answered once the share allows
+
+#### Scenario: Work on the Igor's own pull request is answering
+
+- **WHEN** a mention gets the Igor to act on a chosen option on its own pull request
+- **THEN** that run's spend counts against `conversation_share`
 
 #### Scenario: Work on an open issue is not answering
 

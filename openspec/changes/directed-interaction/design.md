@@ -22,7 +22,23 @@ measure before any code files issues on Linear.
 Before filing, the Igor looks for an issue that already links the mention, so a mention read
 again after its reply was lost files no second issue. That search was measured only on GitHub;
 task 8.2c measures Linear. If Linear cannot find an issue by a link in its description, the
-fallback is to record each issue filed on Linear for a mention in the execution log, which lives
-on the state branch, and check that record; losing the state branch then loses the record, and a
-duplicate issue is accepted. *Recommended:* measure
+fallback keeps `work-claiming`'s rule that a check made before acting, not a record of handled
+messages, prevents a duplicate; here the check is for the Igor's own reply linking the mention: the Igor posts its reply on GitHub first, saying it is filing an issue, then files it
+and adds the link to the reply. A crash between the two leaves the mention answered and no issue
+filed, which the person can see and ask again. *Recommended:* measure
 before any code files issues on Linear.
+
+### Whether update kinds other than a comment-only review show as late
+
+The mentions source reads from 120 seconds before its watermark because a comment-only review's
+update showed 10 to 12 seconds late. Approvals, reviews by someone other than the pull request's
+author, line comments and comment edits were not measured; task 1.1 says to measure each once
+before its code is written. If one lags longer, the fallback is a larger margin, ten times its
+lag. *Recommended:* measure them before task 1.1 is built.
+
+### Whether a mention left waiting for the conversation share is told so
+
+A mention left unanswered because `conversation_share` is spent waits with nothing posted, while
+`docs/architecture.md` calls silence the worst response. *Recommended:* reply once, linking the
+mention, that the answer waits until the share allows, as the reply for a mention waiting for a
+seat does. Like that one, the new reply would not count as the mention's answer. The alternative is to post nothing until the answer.
