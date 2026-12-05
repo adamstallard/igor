@@ -17,13 +17,16 @@
 - **Rationale: The archive is a second step, after the consistency read.**
   The archive comes after the read because spec-check reads an open change: once the change
   is archived, a read finds no change to cover, and a fix round has no deltas to correct.
-  The worker archives, in a step of its own, because the loop runs nothing from a worker's
-  tree but its own checks. The change is archived at all because an Igor does the author's
-  part of the two-phase workflow that the people who build Igor follow, which the spec-check
-  skill defines. That workflow archives a change in the pull request that completes its
-  implementation. Without the archive, every implementation an Igor wrote would merge with
-  its change still open, for a person to archive afterwards. This repository's rule is that
-  a change is archived when its requirements are met, not when its tasks are ticked.
+  The archive step is a worker's run, and the loop never runs `openspec archive` itself.
+  Before it archives, the worker in that run writes a follow-up issue for each task the
+  change leaves undone. Choosing those tasks and describing the work left means reading the
+  code, which a worker's run does and the loop's own code cannot. An Igor archives a change
+  at all because it does what a person who writes a change does in the two-phase workflow.
+  The spec-check skill defines that workflow, and in it the pull request that completes the
+  implementation also archives the change. Without the archive, every implementation an
+  Igor wrote would merge with its change still open, for a person to archive afterwards.
+  This repository's rule is that a change is archived when its requirements are met, not
+  when its tasks are ticked.
   Evidence: the spec-check skill's `SKILL.md` says, under *The two-phase workflow*, "The change is archived (`openspec archive`) in the pull request that completes the implementation", [shared-skills: spec-check/SKILL.md](https://github.com/adamstallard/shared-skills/blob/main/.agents/skills/spec-check/SKILL.md#the-two-phase-workflow)
   Evidence: `AGENTS.md` says "Archive when every *requirement* is met, not when every task is ticked", [AGENTS.md](../../../AGENTS.md)
 - **Rationale: A spec pull request merged with its approval is built unasked.**
