@@ -159,9 +159,9 @@ does not answer the mention.
 A mention from someone with write access SHALL get work only on an open artifact the Igor authored
 or an open issue with no work in flight, where triage would work it, the role claims on its
 tracker, and nobody else holds or is assigned it. Work SHALL be claimed first, filing an issue or
-acting on an option included. Else it SHALL get only an unclaimed reply, which may carry a short
-change; where the role claims elsewhere, it MAY also get an unclaimed issue filed. It MUST
-NOT widen the role.
+acting on an option included. Any other SHALL get only an unclaimed reply, except that
+where the role claims on another tracker, an issue it asks for MAY be filed there unclaimed. It
+MUST NOT widen the role.
 
 #### Scenario: A mention triage would not work is answered
 
@@ -207,6 +207,13 @@ NOT widen the role.
 
 - **WHEN** someone with write access asks the Igor to file an issue from an item nobody holds
 - **THEN** the Igor claims that item before it files the issue
+
+### Requirement: An answer holds a short change rather than describing it
+
+A reply that answers a mention SHALL contain any change its run worked out that is short enough to
+read, and SHALL describe a longer one instead. A standing instruction to the worker, not a count
+of lines, SHALL judge what is short enough. Because the change then sits in the thread where it
+was asked for, nobody has a draft pull request to close.
 
 #### Scenario: The answer carries the change
 
@@ -334,11 +341,6 @@ mention left unanswered because the share is spent SHALL be answered later.
 - **WHEN** a mention gets an open issue worked
 - **THEN** that run's spend counts as any pickup's, not against `conversation_share`
 
-#### Scenario: A fourth question is answered
-
-- **WHEN** a colleague with write access asks a fourth question on one item
-- **THEN** it is answered, budget permitting
-
 #### Scenario: An unset share leaves only the budget
 
 - **WHEN** no role level sets `conversation_share`
@@ -348,6 +350,18 @@ mention left unanswered because the share is spent SHALL be answered later.
 
 - **WHEN** a run answers a mention
 - **THEN** its entry in the execution log marks it as answering one
+
+### Requirement: Nothing limits the number of answers
+
+Nothing SHALL limit the number of answers an Igor gives to mentions, on one item or in all, by a
+count; only their spend is bounded, by `conversation_share` and the role's budget, because a
+count bounds only a proxy for that spend.
+
+#### Scenario: A fourth question is answered
+
+- **WHEN** a colleague with write access has had three questions answered on one item and asks a
+  fourth
+- **THEN** it is answered, budget permitting, and no count of earlier answers stops it
 
 ### Requirement: Ambiguity is asked about rather than guessed at
 

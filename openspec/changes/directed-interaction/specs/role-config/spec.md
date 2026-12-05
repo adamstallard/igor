@@ -31,6 +31,11 @@ Inheritance SHALL apply three merge semantics, selected per field:
 - **WHEN** the org base allows `[draft-pr, comment]` and a role allows `[comment]`
 - **THEN** the role's effective allow list is `[comment]`
 
+#### Scenario: Opening an issue is granted like any action
+
+- **WHEN** the org base allows `[comment, issue]` and a role allows `[comment]`
+- **THEN** the role may not open an issue
+
 #### Scenario: Role attempting to widen a permission is rejected
 
 - **WHEN** the org base allows `[comment]` and a role allows `[draft-pr, comment]`

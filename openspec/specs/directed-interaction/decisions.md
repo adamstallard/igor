@@ -5,17 +5,37 @@
   A bot account's mention is ignored by the account's type, not by its permission read. The
   collaborator record reports an installed App's bot account as having no write access, yet the
   App writes through its installation, so the record says nothing about what the App can do.
+  Ignoring bots also keeps one Igor from directing another through a mention. This stands until
+  someone needs Igors to question each other.
   Evidence: on 2026-10-04 the collaborator permission endpoint on this repository returned `permission: none` and `push: false` for `dependabot[bot]` and `github-actions[bot]`, two installed Apps, [bdc3dd4](https://github.com/adamstallard/igor/commit/bdc3dd4)
+  Evidence: #156 settles that on GitHub every Igor is a GitHub App, and rules out one Igor's review acting on another Igor's work, [#156](https://github.com/adamstallard/igor/pull/156)
+- **Rationale: A mention narrows what an Igor may do.**
+  An assignee counts as a holder because `work-claiming`'s *An item someone else holds is not
+  claimed* forbids claiming an item assigned to a person, while on GitHub an Igor's claim is its
+  `igor:<role>` label, which names no person, so the requirement names "holds or is assigned"
+  separately.
+  Evidence: the in-force requirement, [work-claiming spec](../work-claiming/spec.md)
 - **Rationale: An answer to a question the Igor asked may be acted on.**
   A reply chooses an option in a comment that mentions the Igor, not by ticking a checkbox in the
   description. Who ticked a box shows only in GraphQL's edit history, while the mentions source
   lists comments over REST, where each one names the author whose write access the Igor checks.
+  A reply that chooses an option but mentions a different Igor than the one that offered it gets
+  only the mentioned Igor's answer, since the mentioned Igor did not author the artifact. For the
+  mentioned Igor's role to do the work, the person opens an issue for that role, or asks for one
+  to be filed. So no Igor acts on another Igor's artifact because a person chose one of its
+  options.
   Evidence: GitHub reports who edited a description only through GraphQL's `userContentEdits`, [GitHub's GraphQL reference](https://docs.github.com/en/graphql/reference/interfaces#comment)
+  Evidence: #156 settles that on GitHub every Igor is a GitHub App, and rules out one Igor's review acting on another Igor's work, [#156](https://github.com/adamstallard/igor/pull/156)
 - **Rationale: A person with write access can have an Igor file an issue.**
-  This entry covers the rule that no copied `@` notifies anybody, which keeps the people a
-  request names from being pinged by an issue they did not ask for. Each copied `@` is followed
-  by U+200B, a zero-width space, rather than wrapped in a code span, which a backtick or blank
-  line in the copied words would end early. `&#64;name`
-  still mentions, since GitHub decodes the entity first. The accepted cost is that the hidden
-  character copies with the text, so a literal search for `@name` misses the issue.
+  The issue goes in the item's own repository, so words from a private repository stay where only
+  its collaborators can read them. Filing grants nothing, since a person with write access could
+  open the issue themselves. Where the role claims on another tracker, the issue goes there
+  instead, as a chat request's issue does under `work-claiming`, so the copied words leave the
+  repository. No `@` in the issue notifies anybody, which keeps the people a
+  request names from being pinged by an issue they did not ask for. Each `@` is followed by
+  U+200B, a zero-width space, rather than the copied words being wrapped in a code span, which a
+  backtick or blank line in them would end early. Writing `@` as `&#64;` does not work either: it
+  still mentions, since GitHub decodes the entity first. The accepted cost is that the hidden character copies with the text,
+  so a literal search for `@name` misses the issue.
+  Evidence: a private repository's issues are visible only to people given access to it, [GitHub's repository visibility docs](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility); write access includes opening issues, [GitHub's repository roles](https://docs.github.com/en/organizations/managing-user-access-to-your-organizations-repositories/managing-repository-roles/repository-roles-for-an-organization)
   Evidence: on 2026-12-05 in adamstallard/igor-throwaway-tests, `&#64;name` rendered a mention link and recorded a `mentioned` event, [issue 23](https://github.com/adamstallard/igor-throwaway-tests/issues/23); `@`, U+200B and the name rendered as plain text with no `mentioned` event, [issue 27](https://github.com/adamstallard/igor-throwaway-tests/issues/27#issuecomment-7445984830); that form, posted by the igor-generalist App, notified nobody, whereas the App's plain `@` on issue 27 notified within about 20 seconds, [issue 28](https://github.com/adamstallard/igor-throwaway-tests/issues/28)

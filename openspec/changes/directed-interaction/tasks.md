@@ -77,8 +77,9 @@
       the in-flight skip, which counts the Igor's own open pull request, so it reaches that pull
       request. For such a mention, the model stage's verdict also says whether it asks for work;
       one that asks for none gets an answer only
-- [ ] 3.3 For an answer only, the worker is told it may not publish and that its answer should
-      carry the change; reply on the item with no claim and no settle interval. When the run
+- [ ] 3.3 For an answer only, the worker is told it may not push, open a pull request or post anything
+      but its reply, and that the reply contains a change short enough to read and describes a
+      longer one; reply on the item with no claim, no claim marker and no settle interval. When the run
       starts, write an execution-log record naming the mention, and another when it ends, as #150's task 13.29 records a
       mention whose run on a phase-one pull request waits for its consistency read. Have 1.2c
       skip a mention whose start record has no end record, unless the process that wrote it is no
