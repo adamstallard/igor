@@ -16,13 +16,6 @@ actions. An org base is advised, not required, to ship with `[draft-pr, comment]
 - **WHEN** a role's `allow` lists `issue`
 - **THEN** the role loads
 
-#### Scenario: A chat request opens its issue without `issue`
-
-- **WHEN** a person in chat asks an Igor for work that has no issue, and the role's `allow` does
-  not list `issue`
-- **THEN** the Igor still opens the issue on the tracker where it takes claims, as `work-claiming`
-  says
-
 ### Requirement: Merge semantics differ by field kind
 
 Inheritance SHALL apply three merge semantics, selected per field:

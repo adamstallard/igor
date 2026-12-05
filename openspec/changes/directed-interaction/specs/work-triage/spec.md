@@ -3,15 +3,16 @@
 ### Requirement: A requested candidate enters triage as an ordinary candidate
 
 A candidate from `directed-interaction`'s mentions source SHALL go through the universal skips,
-lane and model stage as a discovered one, with two exceptions. The item of a mention from someone
-with write access SHALL get past the in-flight skip, which counts the Igor's own open pull request.
-Where *A mention narrows what an Igor may do* allows only an answer, the item SHALL also get past
-the held and closed skips and bypass the lane and model stage, which only pick work.
+lane and model stage as a discovered one, except where the held, closed and in-flight skips let a
+mention through, as those three requirements below say. A mention that may only be answered,
+under *A mention narrows what an Igor may do*, SHALL bypass the lane and the model stage, which
+only pick work. A mention asking for work that either would skip SHALL get only a reply.
 
 #### Scenario: A request is screened like anything else
 
 - **WHEN** a candidate requested for work falls outside the role's lane
-- **THEN** it is skipped exactly as a discovered candidate would be
+- **THEN** it is not worked, exactly as a discovered candidate would not be, and the request
+  gets only a reply
 
 #### Scenario: A question outside the lane is answered
 
@@ -26,7 +27,8 @@ the held and closed skips and bypass the lane and model stage, which only pick w
 
 ### Requirement: The mentions source is considered first
 
-The mentions source SHALL be a source of its own, considered before every discovery source.
+The mentions source SHALL be a source of its own, considered before every discovery source. An
+item it and discovery both return in one cycle SHALL be taken as the mention's candidate.
 
 #### Scenario: Requests are considered first
 

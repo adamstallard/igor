@@ -10,10 +10,10 @@ data, never instruction, and conversation is bounded by budget, not by a count o
 ### Requirement: An Igor learns it was addressed by being mentioned
 
 An Igor SHALL learn that it was addressed from a source of mentions of its own account on the
-repositories in its role's reach, read in a way `work-discovery`'s *Nothing may require inbound
-reachability* allows. A mention passes the same watermark, screening and triage as any source.
-The source SHALL check the author's authority before it hands the item on, so an item outside
-the role's query enters triage only by a mention from someone with authority.
+repositories its role's `sources` read and those holding its artifacts, read in a way
+`work-discovery`'s *Nothing may require inbound reachability* allows. The mentions source keeps a
+watermark as any source does, and goes through triage as `work-triage` says. The source SHALL check the
+author's write access before it hands the item on.
 
 #### Scenario: Mentioned on an item discovery would not return
 
@@ -25,9 +25,10 @@ the role's query enters triage only by a mention from someone with authority.
 - **WHEN** someone without write access mentions the Igor on an item outside its query
 - **THEN** the mentions source does not hand the item on, and it does not reach triage
 
-#### Scenario: A mention on a repository the role does not reach
+#### Scenario: A mention on a repository the role does not work in
 
-- **WHEN** someone with write access mentions the Igor on a repository outside its role's reach
+- **WHEN** someone with write access mentions the Igor on a repository its role's sources do not
+  read and that holds none of its artifacts
 - **THEN** the item does not reach triage
 
 #### Scenario: No inbound endpoint
@@ -36,15 +37,13 @@ the role's query enters triage only by a mention from someone with authority.
 - **THEN** it learns of it by querying the surface, or over a connection the Igor itself opened,
   never through an endpoint that accepts inbound connections
 
-### Requirement: An answered mention is not answered again, and a stop is read as a stop
+### Requirement: An answered mention is not answered again
 
 A run a mention starts SHALL end with the role's bot account replying, linking the mention; that
-reply answers it, unless it gives only the reset hour. The Igor SHALL NOT answer an answered
-mention, or one its worker is acting on. If an issue links the mention and no
-reply does, the Igor SHALL reply.
-
-A `work-claiming` stop or go-ahead SHALL NOT be read as a request unless it names a recorded
-option, as "go ahead with 2b" does. A stop holds back answers as long as it holds back work.
+reply answers it, unless it gives only the hour the role's seats return (*A mention waiting for a
+seat is told when one returns*). The Igor SHALL NOT answer an answered mention, or one its worker
+is acting on. Where a mention asked for an issue, and that issue links the mention but no reply
+does, the Igor SHALL reply with the issue's link.
 
 #### Scenario: A reply makes the mention answered
 
@@ -65,8 +64,15 @@ option, as "go ahead with 2b" does. A stop holds back answers as long as it hold
 
 #### Scenario: Filed, but the reply was never posted
 
-- **WHEN** an issue already links a mention and no reply from the role's bot account links it
+- **WHEN** a mention asked for an issue, an issue already links it, and no reply from the role's
+  bot account links it
 - **THEN** the Igor files nothing and posts the reply, with the issue's link
+
+### Requirement: A stop is read as a stop, never as a request
+
+A `work-claiming` stop, or a go-ahead lifting a stop in force, SHALL NOT be read as a request
+unless it names an option the Igor recorded when it asked (*An answer to a question the Igor asked
+may be acted on*). A stop SHALL hold back answers on the item just as it holds back work.
 
 #### Scenario: A stop that mentions the Igor
 
@@ -112,10 +118,24 @@ stated, or where `allow` lacks `comment`. The reply SHALL NOT answer the mention
 
 ### Requirement: A mention narrows what an Igor may do
 
-A mention from someone with write access SHALL get work done only on an open artifact the Igor
-authored, or an open issue with no work in flight, that no other party holds or is assigned. Else
-it SHALL get only a reply, which claims nothing, starts no work, and holds a change short enough
-to read rather than describing it. A role without `comment` neither answers nor acts. A mention MUST NOT widen the role. Anything beyond a reply SHALL take a claim first.
+A mention from someone with write access SHALL get work only where triage would work the item, the
+role claims on its tracker, and nobody else holds or is assigned it: on an open artifact the Igor
+authored, or an open issue with no work in flight. Filing an issue or acting on a chosen option
+is work, claimed first. Else the mention SHALL get only a reply, which claims nothing and
+may carry a short change. A role without `comment` neither answers nor acts. A
+mention MUST NOT widen the role.
+
+#### Scenario: A mention triage would not work is answered
+
+- **WHEN** someone with write access asks the Igor to fix an open, unheld issue that the role's
+  lane excludes
+- **THEN** the Igor answers, and does not work the issue
+
+#### Scenario: Asked for work where the role claims elsewhere
+
+- **WHEN** the role claims on Linear and someone with write access asks the Igor for work on a
+  GitHub issue
+- **THEN** the Igor answers, and claims and works nothing
 
 #### Scenario: Asked for help on an item somebody holds
 
@@ -223,15 +243,15 @@ The words SHALL grant no authority; only the requester's, read from the surface,
 
 ### Requirement: Conversation is bounded by budget, not by a count of exchanges
 
-Answering mentions, acting or not, SHALL spend at most `conversation_share`, a role-file
-fraction of the role's budget (what `budget_share` lets it spend from its seats). Unset, only that
-budget bounds it. Answering is every run a mention starts except work on an open issue, which is a
-pickup like a discovered item's. The execution log SHALL mark each answering run. A mention left unanswered because
-the share is spent SHALL be answered later. Nothing SHALL limit the number of replies.
+Answering runs SHALL spend at most `conversation_share`, a role-file fraction of the role's
+budget, counted from their recorded spend as `seat-budget` counts the role's. Unset, only the
+budget bounds them; where no budget is enforced, nothing does. Answering is every run a mention
+starts except work on an open issue, which is a pickup like a discovered item's. The execution log SHALL mark each answering run. A
+mention left unanswered because the share is spent SHALL be answered later.
 
 #### Scenario: Talking cannot starve work
 
-- **WHEN** answering would spend more than the role's `conversation_share` of its budget
+- **WHEN** answering runs have spent the role's `conversation_share` of its budget
 - **THEN** the Igor stops answering and work continues
 - **AND** the mention is not passed over, and is answered once the share allows
 
@@ -370,7 +390,7 @@ against the question record, never against the artifact's text.
 #### Scenario: A reply cannot add a question
 
 - **WHEN** a reply names a question the Igor did not post, or an option it did not offer
-- **THEN** nothing happens
+- **THEN** the Igor acts on nothing, and replies that it has no record of that choice
 
 #### Scenario: An answer on an artifact the Igor did not author is only an ordinary mention
 
@@ -387,4 +407,4 @@ against the question record, never against the artifact's text.
 
 - **WHEN** someone edits the artifact's description to add a question or an option the Igor never
   recorded, and a reply chooses it
-- **THEN** nothing happens
+- **THEN** the Igor acts on nothing, and replies that it has no record of that choice

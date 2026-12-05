@@ -2,7 +2,8 @@
 
 - [ ] 1.1 A mentions source, so a mention reaches triage through the existing machinery. It
       lists what changed on each source repository since its watermark (on GitHub,
-      `issues/comments`, `issues` and `pulls/comments`, each with `since`) and matches
+      `issues/comments`, `issues` and `pulls/comments`, each with `since`, and each pull
+      request's review bodies) and matches
       `@<account>` as a whole word, the account's `[bot]` suffix dropped. Never GitHub search: it
       finds no mention of an App's account
 - [ ] 1.2 Carry provenance on a candidate: requested by whom, and their words, truncated the
@@ -24,7 +25,7 @@
 - [ ] 1.2g In the mentions source, when no seat of the role has headroom, hold back each writer's
       mention and reply with the hour the role is back, as a handoff states it, only if that
       mention has no such reply yet and the role's `allow` has `comment`; that reply does not
-      answer the mention
+      answer the mention. Hold the source's watermark below a held mention, as 5.0 does
 - [ ] 1.3 Requests are their own source and are considered first
 - [ ] 1.4 Tests: mentioned outside the query reaches triage; a stranger's mention outside it
       does not; a request is screened like any other candidate; an answered mention is not
@@ -44,9 +45,10 @@
 - [ ] 2.5 Tests for each, including that an item a stranger mentioned is still eligible on its
       own merits, that an organization member without write access is a stranger, and that a
       failed read grants nothing
-- [ ] 2.7 Ignore a mention from a bot account (on GitHub, an author whose `__typename` is `Bot`,
-      as `loginOf` in `src/github-adapter.ts` reads it, and as #150's task 4.0 reads a review's
-      author), whatever its permission read says
+- [ ] 2.7 Ignore a mention from a bot account, whatever its permission read says, as *Authority
+      to instruct is write access on the artifact* requires. On GitHub a bot is an author whose
+      REST `user.type` is `Bot`. GraphQL calls that field `__typename`, and `loginOf` in
+      `src/github-adapter.ts` and #150's task 4.0 read it there
 - [ ] 2.8 Before a requested action the requester's write access does not settle, read whether
       the requester could take it directly, and decline if not. No action a mention can ask for
       today is such a case; build the seam and test it with a fake rule
@@ -122,11 +124,12 @@
 - [ ] 8.3 Decline where the role does not grant the action, and do nothing for a requester
       without write access
 - [ ] 8.4 Where an Igor posts numbered questions with lettered options, write the questions and
-      options to the execution log on the state branch when it posts them
+      options to the execution log on the state branch when it posts them, guarded as 6.1
+      guards a requester's words
 - [ ] 8.5 Act on a reply that mentions the asking Igor and names a recorded option, such as
       `2b`, matched against that record and never against the artifact's text
-- [ ] 8.6 A reply naming a question or option that was not recorded has no effect — including one
-      edited into the description
+- [ ] 8.6 A reply naming a question or option that was not recorded, including one edited into
+      the description, acts on nothing and gets a reply saying the Igor has no record of it
 - [ ] 8.7 A reply mentioning a different Igor gets that Igor's answer only
 - [ ] 8.7a Before building 8.2, post `&#64;` followed by a test account's login in a comment on a
       throwaway repository, and check that the account gets no notification. If it does, write
@@ -139,11 +142,14 @@
 
 - [ ] 9.1 Just before archiving, merge by hand into this change's `MODIFIED` copies the text of
       the two changes that archive before it in
-      [#204](https://github.com/adamstallard/igor/issues/204)'s order and modify the same
-      requirements: the `reserve` key #143 adds, in `role-config`'s *Merge semantics differ by
-      field kind* and *A role declares its sources, lane, behaviour, permissions, and
-      reviewers*; and #242's wording of the scenario *An item the Igor itself holds is still a
-      candidate*, in `work-triage`'s *An item held by another party is never a candidate*.
-      `openspec archive` refuses a copy only for a dropped scenario, and these copies keep every
-      scenario name, so check every sentence and key by eye. Keep each requirement's text under
-      OpenSpec's limit of 500 characters
+      [#204](https://github.com/adamstallard/igor/issues/204)'s order:
+      - from #143, the `reserve` key, into `role-config`'s *Merge semantics differ by field kind*
+        and *A role declares its sources, lane, behaviour, permissions, and reviewers*;
+      - from #143, the scenario *An action outside the vocabulary is refused* that its *Merge
+        semantics* copy holds, into this change's *Merge semantics* copy, adding `issue` to the
+        actions the scenario lists;
+      - from #242, its wording of the scenario *An item the Igor itself holds is still a
+        candidate*, into `work-triage`'s *An item held by another party is never a candidate*.
+
+      `openspec archive` refuses a copy only for a dropped scenario, so check every sentence and
+      key by eye. Keep each requirement's text under OpenSpec's limit of 500 characters
