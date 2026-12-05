@@ -2,50 +2,43 @@
 
 - [x] 1.1 **Taken before anything below is built, and gates the seat probe.** Measure whether a seat
       below every warning threshold emits a `rate_limit_event` at all, and if it does, whether the
-      event carries `utilization` and `unifiedWindows`. Take the capture on the fresh Max seat Adam
-      is buying, before anything else runs on it: one minimal `claude -p … --output-format
-      stream-json --verbose` call under its `setup-token`, with the full stream kept. Record the
-      answer in `design.md` and in `docs/architecture.md` §6.3.3. If no event arrives, the stream
-      reading (sections 2–5) is still built, because a reading that arrives only past a threshold is
-      still worth recording. The seat probe (section 6) is not built as written, and what starts a
-      fresh reserved seat goes back to Adam as `design.md` *A seat probe* describes, since under the
-      line such a seat is not drawn on without a reading. Measured 2026-10-11 on
-      `claude-adam-personal` rather than a fresh seat, since it was below every threshold (43% of
-      the five-hour window, 11% of the week, `allowed`): an event arrives, with `utilization` and
+      event carries `utilization` and `unifiedWindows`: one minimal `claude -p … --output-format
+      stream-json --verbose` call under the seat's `setup-token`, with the full stream kept. Done,
+      on a seat at 43% of its session and 11% of its week: an event arrives, with `utilization` and
       `resetsAt` per window in `unifiedWindows` and none at the top level. The probe is built as
-      written. Captures in `captures/`
-- [x] 1.1a In the same capture, record **when** in a run
-      each `rate_limit_event` arrives relative to the run's first and last API call. This bounds how
-      far past its line one run can carry a seat (`design.md`, *How far past the line one Igor can
-      go*); record the answer there. Measured 2026-10-11 on two captured runs only, one of one API
-      call and one of three: one event per run, right after the first API call's response, none
-      after later calls; so the bound is about two runs per worker (`design.md`). Ordinary worker
-      runs were not captured; 1.1b covers them. The captures keep only their events and five
-      `init` fields (decision 40), so this task, not the captures, records when each event
-      arrived: right after the first API call's response, in both runs. Both captured events read
-      the five-hour window at 43% and the week at 11%, with the same resets
+      written. The captures are in `captures/`, and seat-budget's decision record cites them under
+      *A seat nothing has read is probed on the Igor server with its own token*
+- [x] 1.1a In the same capture, record **when** in a run each `rate_limit_event` arrives
+      relative to the run's first and last API call, which bounds how far past its line one worker
+      can carry a seat. Done, on two captured runs, of one API call and of three: one event per
+      run, right after the first call's response, and none after later calls. Each worker's
+      overshoot is therefore about two runs: the item the gate admits, and nearly all of the run
+      before it, spent after its only reading, as seat-budget's decision record says under *The
+      reserve is untouchable*. The captures keep only their events and five `init` fields, so
+      this task, not the captures, records when each event arrived. Ordinary worker runs are 1.1b
 - [ ] 1.1b On several ordinary worker runs, including one that crosses a warning threshold
       mid-run, record how many `rate_limit_event`s arrive and when. If a run carries an event
-      after its first call, the two-run bound of decision 4 goes back to Adam
+      after its first call, correct the overshoot figure in seat-budget's decision record, under
+      *The reserve is untouchable*
 - [ ] 1.1c When a never-used seat is available, before anything else runs on it, repeat 1.1's
-      capture on it and record in `design.md`, *A seat below every threshold gets an event*,
-      whether a seat with no current instance gets an event. If it does not, what starts a fresh
-      reserved seat goes back to Adam
+      capture on it, and add to seat-budget's decision record, under *A seat nothing has read is
+      probed on the Igor server with its own token*, whether a seat with no current instance gets
+      an event. If it does not, what starts a fresh reserved seat is a question for the owner
 - [ ] 1.2 Keep the capture as a test fixture beside the 2026-09-27 one from §6.3.3, so the parser
       is tested against what the provider sent rather than what was guessed
 - [ ] 1.3 Check that fullness does not fall within an instance: compare the successive readings of
-      one window instance across several runs on one seat, and record in `design.md` whether any
-      later reading is lower. If one is, report it to Adam, since the gate then holds back less
-      than the older reading showed: *A reading bounds its window from below until the window
-      resets* follows the newer reading, save a refusal's 100%
-- [ ] 1.4 Capture an event with `isUsingOverage: true` and record in `design.md` what it means
-      beside `overageStatus` and `overageDisabledReason`. Task 4.2 is not built until this
-      confirms the flag means extra usage is being spent; if it means something else, 4.2 reads
-      the field that does. If there is still no capture when the rest of gate two, this change's
-      implementation, is built, file
-      *A seat spending extra usage has no headroom* as a follow-up issue, move the requirement out
-      of this change's `seat-budget` delta, and tick 4.2 and this task with a pointer to the issue
-      (decision 38)
+      one window instance across several runs on one seat, and record in seat-budget's decision
+      record whether any later reading is lower. If one is, report it to the owner: the gate then
+      admits work that the older, higher reading would have held back, since *A reading bounds its
+      window from below until the window resets* follows the newer reading, except a refusal's 100%
+- [ ] 1.4 Capture an event with `isUsingOverage: true`, and record what it means beside
+      `overageStatus` and `overageDisabledReason` in seat-budget's decision record, under *A seat
+      spending extra usage has no headroom*. Task 4.2 is not built until this confirms the flag
+      means extra usage is being spent; if it means something else, 4.2 reads the field that does.
+      If there is still no capture when the rest of phase two, this change's implementation, is
+      built, file *A seat spending extra usage has no headroom* as a follow-up issue, move the
+      requirement out of this change's `seat-budget` delta, and tick 4.2 and this task with a
+      pointer to the issue
 - [ ] 1.5 Capture a `rejected` event from a real refusal (#57), worker run and triage call, and
       check *A refusal the stream reports is not recorded twice* and 3.3 against it, including
       which window a per-model refusal names
@@ -166,11 +159,14 @@
 
 - [x] 6.0 Before building 6.1-6.3, measure that a probe in the specified configuration, `HOME`
       and working directory both empty, no tools and only the seat's token, still gets a
-      `rate_limit_event`. If it does not, the probe goes back to Adam. Confirmed 2026-10-18 on
-      Claude Code 2.1.303: `design.md`, *A seat probe*, *Measured*
+      `rate_limit_event`. If it does not, the probe is a question for the owner. Done: it gets
+      one, on Claude Code 2.1.303, as seat-budget's decision record says under *A seat nothing has
+      read is probed on the Igor server with its own token*
 - [ ] 6.0a Once #174 (`pinned-skills`) is built, measure that the probe with #174's shared
       arguments, `--plugin-dir` among them, still gets a `rate_limit_event`, and its cost, and
-      record both in `design.md`, *A seat probe*. If it gets no event, the probe goes back to Adam
+      record both in seat-budget's decision record, under *A seat nothing has read is probed on
+      the Igor server with its own token*. If it gets no event, the probe is a question for the
+      owner
 - [ ] 6.1 In the serve loop, select the seats to probe: the deployment declares seats; some window has no unexpired `usage` or `stream` observation; no unexpired row at
       100%; no unexpired overage reading for the window its `rateLimitType` names; no window whose
       newest unreset reading is at or past that window's line (7.1), computed with the seat's own
@@ -181,8 +177,9 @@
       probe is due at that reset, the probe is that post-reset probe, not a second one, unless it
       was excluded. Build
       the overage exclusion only once 1.4 confirms what `isUsingOverage` means. Until #171's code
-      lands, skip a seat that names no token (decision 39). #171's code refuses such a seat, so the
-      skip never fires after that. The change that removes the live read removes it too,
+      lands, skip a seat that names no token, since the requirement probes only a seat that names
+      one. #171's code refuses such a seat, so the
+      skip never fires after that. The change that removes the live read also removes this skip,
       and task 16.4's issue names it
 - [ ] 6.2 Spawn the probe with the environment written out as `claudeWorker` writes a
       worker's (§6.3.2), as the Igor's own Unix user, not through #175's worker user: `sudo` to the
@@ -240,8 +237,9 @@
 - [ ] 6.9 **The probe's directories** (*A seat probe runs where only the Igor can write*). For
       each probe, make two new directories of mode `0700` with `mkdtemp`, each name prefixed with
       the process's id, in
-      `<state dir>/probes/<role>`, the state directory as #216 (`lore-search`) defines
-      it and the role's own directory (proposal, decision 43). Create `<state dir>/probes` and
+      `<state dir>/probes/<role>`: `<state dir>` is the state directory as #216 (`lore-search`)
+      defines it, and `<role>` is the role of the `igor serve` process making the probe, though
+      the probe is made for no role. Create `<state dir>/probes` and
       `<state dir>/probes/<role>` with mode `0700` where either is missing. One new
       directory is the probe's working directory, the other its `HOME`. Remove
       both once the probe exits, and when `igor serve` starts, remove whatever is left in the
@@ -269,8 +267,14 @@
 - [ ] 7.1 `lineFor(reserve, resetsAt, length, now)` — pure, the only place the line is computed:
       `1 − r × clamp((resetsAt − now) ÷ length, 0, 1)`, with `remaining` = 1 where `resetsAt` is
       absent or does not resolve. `r` is `max(seat.reserve, role.reserve ?? 0)` (section 12).
-      Tests: the table in `design.md` (0, 0.3, 0.5 and 1, at each column), clamping before and
-      after the window, an unresolved reset
+      Tests: the table below, clamping before and after the window, an unresolved reset
+
+      | `r` | just after a reset | one day of a week elapsed | halfway | 10% left | at the reset |
+      |---|---|---|---|---|---|
+      | 0 | 100% | 100% | 100% | 100% | 100% |
+      | 0.3 | 70% | 74% | 85% | 97% | 100% |
+      | 0.5 | 50% | 57% | 75% | 95% | 100% |
+      | 1 | 0% | 14% | 50% | 90% | 100% |
 - [ ] 7.2 **Derived path.** Replace the dollar bound in `derivedWindow` (`src/budget.ts`):
       the allowance `(1 − seat.reserve) * capacity.capacityUsd`, `overBound` / `overWhy`, the
       no-figure branch and `remainingUsd`. A window is
@@ -278,9 +282,10 @@
       the reading, its time and the line. A window with no unreset reading is blocked only where
       `r` > 0, with its own verdict and reason, not `no-figure`. A refusal (`bound.spent`) still
       blocks as it does, and its reset still reaches the handoff
-- [ ] 7.3 **Live path.** The live `/usage` read stays (`design.md`, *What is not removed*; task
-      9.1) until the first change built after #171's code lands removes it (decision 37). Replace today's fixed reserve line with
-      decision 1's line, which rises toward the reset, in `seatStatus` / `hasHeadroom`
+- [ ] 7.3 **Live path.** The live `/usage` read stays (task 9.1) until #175 (`worker-user`), the
+      first change built after #171's code lands, removes it in its task 1.10. Replace today's fixed reserve line
+      with the line of *The reserve is untouchable*, which rises toward the reset, in `seatStatus`
+      / `hasHeadroom`
       (`src/budget.ts`): `headroomPercent = line × 100 − percentUsed`, with the live
       reading's reset resolved through `resolveRecentReset` and `remaining` = 1 where it does not
       resolve. Its callers: `chooseSeat`'s live path (its passed-over and chosen reasons),
@@ -368,12 +373,12 @@
       and fixed schedule are used and reported as built-in
 - [ ] 8.7 Test that a long gap between readings raises nothing and records nothing for the gap
 
-## 9. Withdrawing `igor observe` (gate two)
+## 9. Withdrawing `igor observe` (phase two)
 
 - [ ] 9.1 Remove the `observe` command from `src/cli.ts`, and `observeSeat`, `seatToObserve` and
       `reported` from `src/capacity.ts`. Keep `readUsage`, `parseUsage`, `runUsage` and
       `hasSubscription` in `src/budget.ts`: `readAllSeats` still reads live through them, until
-      the first change built after #171's code lands removes them (decision 37)
+      #175, the first change built after #171's code lands, removes them in its task 1.10
 - [ ] 9.2 Remove `test/observe.test.ts`. Keep the `source: 'usage'` fixtures in the other tests:
       they are existing rows, which must still be read
 - [ ] 9.3 Reword the remedies in `src/budget.ts` that send an operator to `igor observe`
@@ -406,10 +411,10 @@ the stream reading, the probe, the line, a role's reserve, and no dollar bound, 
 ## 11. Left open, recorded so they are not lost
 
 - [ ] 11.1 Triage: capture whether `--output-format json`'s single envelope carries
-      `rate_limit_info`, and record the answer in `design.md`
-- [x] 11.2 `MODIFIED`, `RENAMED` and `REMOVED`-plus-`ADDED` deltas for the in-force passages
-      `design.md` lists under *In-force text this overtakes* — written in gate one, on Adam's
-      decisions of 2026-09-27 and 2026-09-28, and archive-tested in a scratch copy
+      `rate_limit_info`, and record the answer in seat-budget's decision record
+- [x] 11.2 `MODIFIED`, `RENAMED` and `REMOVED`-plus-`ADDED` deltas for every in-force
+      `seat-budget` passage the dollar bound made false, written in phase one, the spec's own
+      review, and archive-tested in a scratch copy
 
 ## 12. A role's reserve, and a reserve on any seat
 
@@ -492,7 +497,7 @@ PR #101 (`condition-backoff`) is merged, and its requirements are in force as th
       carries this delta's rules too, in its scenario *A seat probe's refusal counts as a refused
       run*. #171 also carries a
       `MODIFIED` block on *A seat nothing has read is probed on the Igor server with its own
-      token* (proposal, decision 18), so moving *A probe checks the credential too* out of that
+      token*, so moving *A probe checks the credential too* out of that
       requirement has to be matched in #171's block.
       When writing that delta, also update the sentence in `docs/architecture.md` that says one
       probe 401 opens `seat:<id>:credential`
@@ -500,8 +505,9 @@ PR #101 (`condition-backoff`) is merged, and its requirements are in force as th
       `archive/2026-10-10-reset-by-comparison/design.md` link to `docs/architecture.md` §6.3.4 by
       the anchor `#634-…specified-on-143-not-built`. This change renames that heading to
       "— **built**", so both links are broken on this branch. #82's `stopped-scope-visible` and
-      #75's `triage-refusal-calibrates` designs link to it too; tell each. Update the two to the anchor the renamed heading generates, in gate two (the implementation
-      pushed onto this branch)
+      #75's `triage-refusal-calibrates` designs link to it too, so tell the authors of #82 and
+      #75 that their links break. In phase two (the implementation pushed onto this branch),
+      update the two archived designs to the anchor the renamed heading generates
 - [ ] 15.3 The in-force `stuck-conditions` requirement *A condition that recurs stops the affected
       scope from taking new work* says "from pacing" in a scenario, and pacing is withdrawn here; the
       state is "holding back at the line". This change has no block on that requirement, so the
@@ -513,12 +519,16 @@ PR #101 (`condition-backoff`) is merged, and its requirements are in force as th
 - [ ] 16.1 Archive this change in its own commit, in the order issue #204 holds, which puts it
       before `seat-files` (#171). This change goes first because `seat-files`' deltas are written
       against this change's text. Between the two archives, in-force text that only `seat-files` replaces contradicts this
-      change, such as the pool requirement naming `capacity_estimate`, which this change removes
-      (decision 16 lists the passages). Igor's code does not read the specs, so the gap changes
-      no behaviour.
+      change: the pool requirement naming `capacity_estimate`, which this change removes; *A
+      spend with no seat behind it does not happen*, which allows no probe; two `work-triage`
+      passages that treat a seat with no capacity figure as unusable; and the `stuck-conditions`
+      scenario 15.3 names. Igor's code does not read the specs, so the gap changes no behaviour.
       Before archiving, check that each of #171's `MODIFIED` blocks on a requirement this
       change adds or modifies carries this change's current text, since #171's blocks replace
-      them: the four probe requirements decision 18 names, *A role may hold back more of a seat
+      them: *A seat nothing has read is probed on the Igor server with its own token*, *A seat
+      probe is one minimal call on the seat's own token alone*, *A seat is probed at most once an
+      hour, and not for five hours after a probe got no event*, *A seat that could not be used is
+      not probed*, *A role may hold back more of a seat
       than the seat does*, *Seats are named…*, *`budget_share` is a ceiling…* and
       `stuck-conditions`' *A seat's refused credential is a condition on that seat*
 - [ ] 16.2 spec-trace is in force on main (`.github/workflows/spec-trace.yml`), and its CI fails
@@ -530,6 +540,6 @@ PR #101 (`condition-backoff`) is merged, and its requirements are in force as th
       differ by field kind* (among open changes, #140, #150, #153 and #216) carries `reserve` in
       its copy, in the key list and among the monotonic fields. Each of them archives after this
       change, so its block replaces this change's
-- [ ] 16.4 Before archiving, check that #175's task 1.10, which removes the live `/usage` read
-      (decision 37), also removes task 6.1's skip of a seat with no token; where it does not, file
+- [ ] 16.4 Before archiving, check that #175's task 1.10, which removes the live `/usage` read,
+      also removes task 6.1's skip of a seat with no token; where it does not, file
       that as an issue, and tick this task with a pointer to it
