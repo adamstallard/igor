@@ -54,8 +54,8 @@ Questions* lists what is open: facts to measure, and deltas this change lacks.
   the spec-check skill's consistency read has covered the whole change, as #149 decided. In that
   read, a reader that did not write the change checks it against every other spec. A commit
   carrying the read's `Spec-check:` trailer records that the read covered the change. The
-  worker has that reader run inside the worker's own run and signs the result, and the loop
-  requests no review without a signed read.
+  loop starts that reader as a separate run, after the worker's run, and requests no review
+  until such a commit is on the branch.
 - **The in-flight skip gains a second exception.** An Igor's own phase-one artifact carrying a
   current approval or change request is resumed rather than skipped, as an artifact of its own
   that stopped merging already is. So is one past phase one that carries a change request.

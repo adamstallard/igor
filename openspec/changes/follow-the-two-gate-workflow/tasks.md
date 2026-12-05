@@ -263,9 +263,10 @@ Code is cited by file and name; line numbers drift.
 - [ ] 13.2 A claim lost before a revision or phase two publishes commits what exists onto the
       branch, requests no review, leaves a message on the item naming what exists, and leaves the
       title, body and draft state alone
-- [ ] 13.3 Before each hand-back (phase one, each revision, phase two), request review only
-      where the branch's head commit carries a `Spec-check:` trailer that the loop verified,
-      as task 13.10 builds
+- [ ] 13.3 *Each hand-back follows a consistency read*: before each hand-back (phase one, each
+      revision, phase two), request review only where the commit that records the read, which
+      task 13.10 builds, is the branch's head. That is the test for a change not edited after
+      its last read
 - [ ] 13.4 A non-closing reference on the `surface-adapter` side (6.4) for each tracker adapter
 - [ ] 13.5 Tests for each scenario of *An artifact's phase is read from its diff*, *Resuming is not
       a claim of a hand-over*, *A resumed run commits onto the artifact's head* and *Each
@@ -284,22 +285,24 @@ Code is cited by file and name; line numbers drift.
       change's proposal describes. Repeat it: read the permission endpoint's `permission` string
       and `user.permissions.push` for an admin. Cite the result with its date and repository, as
       the entry for *An approval counts on a draft and with the item untouched* does
-- [ ] 13.10 *The worker runs the consistency read and the loop checks its trailer*: for a role
-      whose `workflow` is `two-phase`, the worker's system prompt (`workerSystemPrompt`, as in
-      6.1) asks the worker, in every run (phase one, each revision, phase two), to run
-      spec-check's consistency read on the change before it finishes, and to sign it with the
-      spec-check skill's `scripts/spec_check.py sign`, which prints the `Spec-check:` value.
-      The loop stages the worker's tree in its own index and runs the skill's
-      `scripts/verify-staged.sh` on the value. Where the script accepts the value, the loop
-      puts it as a trailer on the commit it builds from the run's work. With no value, or one
-      the script refuses, the loop publishes the work with no `Spec-check:` trailer, requests
-      no review, and posts a handoff on the item, which defers it, saying that no signed read
-      covers the change. The loop's copy of `verify-staged.sh` comes from the Igor's own
-      installation of the skill, never from the worker's tree. The git commands that stage the
-      tree, and those the script runs, use the Igor's own git directory and configuration. The
-      loop treats a value holding a line break as no value
-- [ ] 13.11 Tests for the scenario of the requirement 13.10 names, and for the scenario of *A run
-      that leaves no signed read is published and handed off*, which the end of 13.10 builds
+- [ ] 13.10 *The loop starts a separate run for the consistency read*: before each hand-back
+      (phase one, each revision, phase two), after the worker's run and after every other step
+      that edits the tree, the loop starts a run whose only instructions are spec-check's
+      consistency read of the change. It consults the budget gate as `runItem` does
+      (`src/loop.ts`), the function that starts a worker's run. The run works on the tree the
+      loop is about to publish. When the run finishes, the loop stages the resulting tree in a
+      git index of the loop's own and runs `scripts/spec_check.py sign`. So that nothing a
+      worker wrote can forge the value, the script is the one in the Igor's own installation
+      of the spec-check skill, never a copy in the tree, and git runs with the Igor's own git
+      directory and configuration. The loop puts the printed `Spec-check:` value as a trailer
+      on a commit of its own, after the commit of the worker's work. That commit holds what
+      the read changed in the tree, or is empty
+- [ ] 13.11 *Work whose read did not finish is published without a review request*: where the
+      budget gate refuses the read's run, the run does not finish, or the script prints no
+      value, the loop publishes the tree as it stands with no `Spec-check:` trailer, requests
+      no review, and posts a handoff on the item saying that no consistency read covers the
+      change
+- [ ] 13.12 Tests for each scenario of the two requirements that 13.10 and 13.11 name
 
 ## 14. The texts people read
 

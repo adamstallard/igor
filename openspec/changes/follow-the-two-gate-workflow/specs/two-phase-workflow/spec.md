@@ -816,8 +816,8 @@ SHALL NOT change the artifact's title, body or draft state.
 Before each hand-back to a person, at phase one, after each revision and at phase two, the loop
 SHALL make sure spec-check's consistency read has covered the whole change on the branch. The
 read SHALL be recorded on the branch by a commit carrying its `Spec-check:` trailer. That commit
-carries the run's work with whatever the read amended, and is empty when there is neither. The loop SHALL request no review while the change on the branch is newer
-than its last read.
+holds whatever the read amended, and is empty when the read amended nothing. The loop SHALL
+request no review while the change on the branch was edited after its last read was recorded.
 
 #### Scenario: A hand-back waits for the read
 
@@ -830,32 +830,40 @@ than its last read.
 - **THEN** review is requested only once an empty commit carrying the read's `Spec-check:`
   trailer is on the branch
 
-### Requirement: The worker runs the consistency read and the loop checks its trailer
+### Requirement: The loop starts a separate run for the consistency read
 
-The worker SHALL run spec-check's consistency read inside its own run and sign it with
-spec-check's script, which prints a `Spec-check:` value into the run's output, where the loop
-reads it. The loop SHALL check with spec-check's verifier that the value matches the worker's
-tree as the run left it and, where it does, put it as a trailer on the commit it builds from
-the run's work.
+Before each hand-back, the loop SHALL start a separate run that only makes spec-check's
+consistency read, through the budget gate as any worker run goes. It SHALL start that run
+after the worker's run and every other step that edits the tree, on the tree it is about to
+publish; what the read changes there is published too. When the run finishes, the loop SHALL
+have spec-check's script compute the `Spec-check:` value for the resulting tree, and SHALL put
+it on the commit that records the read.
 
-#### Scenario: A signed read is put on the run's commit
+#### Scenario: The read runs on the tree to be published
 
-- **WHEN** a phase-one worker runs the consistency read on the change it wrote and signs it, and
-  spec-check's verifier accepts the `Spec-check:` value for the worker's tree as the run left it
-- **THEN** the commit the loop builds from the run's work carries the value as its trailer
+- **WHEN** a phase-one worker's run has ended and the loop has dropped the paths phase one does
+  not publish
+- **THEN** the loop starts a separate run, through the budget gate, that reads the remaining tree
+- **AND** the commit that records the read carries the `Spec-check:` value computed for the tree
+  as the read left it
 
-### Requirement: A run that leaves no signed read is published and handed off
+#### Scenario: A value from the worker's own run is not used
 
-Where a worker's run leaves no `Spec-check:` value, or one that spec-check's verifier refuses,
-the loop SHALL still publish the run's work, with no `Spec-check:` trailer. It SHALL request no
-review, and SHALL post a handoff on the item, which defers it, saying that no signed read covers
-the change.
+- **WHEN** a worker runs spec-check's script inside its own run, and the run's output holds a
+  `Spec-check:` value
+- **THEN** the loop ignores that value, and still starts the read's run
 
-#### Scenario: A run that leaves no signed read is handed off
+### Requirement: Work whose read did not finish is published without a review request
 
-- **WHEN** a revision's worker edits the change and ends its run with no `Spec-check:` value, or
-  with one the verifier refuses
+Where the budget gate refuses the read's run, the run does not finish, or spec-check's script
+finds an error in the change and prints no value, the loop SHALL still publish the tree as it
+then stands, with no `Spec-check:` trailer. It SHALL request no review, and SHALL post a handoff
+on the item saying that no consistency read covers the change. The item then waits for a
+person.
+
+#### Scenario: A refused read leaves the work unreviewed
+
+- **WHEN** a revision's worker has edited the change, and the budget gate refuses the read's run
 - **THEN** the revision is committed onto the branch with no `Spec-check:` trailer, and no
   review is requested
-- **AND** the loop posts a handoff on the item saying that no signed read covers the change, and
-  the item is deferred
+- **AND** the loop posts a handoff on the item saying that no consistency read covers the change

@@ -444,34 +444,6 @@ was to ask in every case.
 
 Until each is decided, the requirements stay as written.
 
-1. **Who runs the consistency read.** *The worker runs the consistency read and the loop checks
-   its trailer* has the worker run the read and sign it. Four things stand against that:
-   - The worker holds no code-host credential (`task-execution`'s *The worker is given an
-     explicit environment holding no credential but its seat's*). The read's brief tells its
-     reader to fetch open pull requests and issues with `gh`, which a worker cannot do.
-   - spec-check binds a signed value to one tree, and the loop changes the tree after the
-     worker's run: phase one drops paths, and phase two runs `openspec archive`. The commit's
-     tree is then not the tree the value names.
-   - Under `signed-publishing` (#153), bug-hunter and the prose pass edit the tree after the
-     worker's run. For a role whose `skills` list names either, no commit would carry a signed
-     read of its own tree.
-   - The two requirements on the read disagree about a run with no work. *Each hand-back
-     follows a consistency read* has a scenario in which an empty commit records the read. The
-     worker's requirement puts the value on the commit built from the run's work, and a run
-     with no work makes no commit.
-
-   The options:
-   - **Keep the worker's read.** The read covers only what the worker's tree holds. This
-     option needs a measurement first: whether spec-check's check of a commit's trailer accepts
-     a commit whose tree differs from the signed one. If it does not, the option fails. The
-     scenario *A read that amends nothing is still recorded* would be deleted. The point about
-     #153's steps stays unsolved.
-   - **The loop starts the read as a run of its own,** with read access to the code host. It
-     runs once, after the last step that edits the tree and before the commit. It would replace
-     *The worker runs the consistency read and the loop checks its trailer* and *A run that
-     leaves no signed read is published and handed off*, and each hand-back would cost one more
-     run.
-   - *Recommend:* the loop's own run. Only then is the signed tree the committed tree.
 2. **Archiving a change that is only part built.** *Phase two archives the change it
    implemented* archives once the worker changed any path outside `openspec/changes/`. A worker
    that built two of ten tasks gets its change archived. That does not match the two-phase
