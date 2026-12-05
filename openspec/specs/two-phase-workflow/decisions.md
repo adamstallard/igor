@@ -18,3 +18,10 @@
   its issue without closing it still keeps the issue in flight. That such a reference closes
   nothing on merge is unmeasured (task 1.3), and this entry does not cover it.
   Evidence: on 2026-09-28, issue #139 carried a `CROSS_REFERENCED_EVENT` from pull request #140, which only mentions it, [adamstallard/igor#139](https://github.com/adamstallard/igor/issues/139)
+- **Rationale: Phase two archives the change it implemented.**
+  An Igor does the author's part of the two-phase workflow that the people who build Igor
+  follow, which the spec-check skill defines. That workflow archives a change in the pull
+  request that completes its implementation, to keep implemented code whose change is still
+  open off the base branch. Without the archive, every implementation an Igor wrote would merge
+  with its change still open, for a person to archive afterwards.
+  Evidence: the workflow's own rule, in the spec-check skill's `SKILL.md` under *The two-phase workflow*, [shared-skills: spec-check/SKILL.md](https://github.com/adamstallard/shared-skills/blob/main/.agents/skills/spec-check/SKILL.md#the-two-phase-workflow)

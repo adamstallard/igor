@@ -431,22 +431,6 @@ has *authority* if the store's `reviewers` names them or they have write access.
      keyword, since the Igor cannot know which a person will merge last.
    - *Recommend:* keep one pull request. The workflow allows it, one diff tells the phase, and
      the review stays in one conversation. Stacking for a large change can be a later change.
-3. **Whether phase two archives the change.** The workflow archives the change in the pull
-   request that completes the implementation, so the base branch never holds implemented code
-   whose change is still open. Archiving (`openspec archive`) moves the change's requirements
-   from `openspec/changes/` into `openspec/specs/`. No requirement here archives: phase two
-   implements the change's tasks and leaves the change open, so merging its artifact leaves the
-   base branch in that state until a person archives.
-   - **Keep: a person archives after the merge.** No requirement changes.
-   - **Phase two archives as its last step,** after the implementation and after bug-hunter
-     where *Phase two runs bug-hunter before publishing and hands back after* runs it. *Phase
-     two implements on the same branch* would gain the step, a scenario for it, and a rule for
-     an archive that `openspec` refuses: publish without it and say so in the body. A change
-     request that arrives after the archive asks for edits to requirements that now sit in
-     `openspec/specs/`, and *A change request at phase two is answered on the same branch*
-     would say so.
-   - *Recommend:* archive in phase two. It is the workflow's rule, and without it every merged
-     Igor implementation leaves an open change behind for a person to archive.
 4. **A spec pull request merged before its code.** The workflow treats this as an allowed
    exception: the code follows in another pull request, which also archives the change, and
    nobody is asked again. This change asks: under *A spec pull request merged before phase two

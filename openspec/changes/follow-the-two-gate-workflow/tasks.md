@@ -162,6 +162,17 @@ Code is cited by file and name; line numbers drift.
 - [ ] 9.7 Tests for each scenario in *Phase two implements on the same branch*, *Phase two runs
       bug-hunter before publishing and hands back after*, *Phase two rewrites the artifact's title
       and body* and *A phase two that implements nothing hands off*
+- [ ] 9.8 *Phase two archives the change it implemented*: where the worker changed a path
+      outside `openspec/changes/`, the Igor's own code runs `openspec archive` on the change in
+      the worker's tree. It runs after the bug-hunter step where the role has one, and before
+      the commit of 9.5 is built, so that commit carries the archive. Where the command fails,
+      put the change back as the worker left it, commit without the archive, and say in the pull
+      request's body that the change is not archived
+- [ ] 9.9 *A change request after the archive is answered where the requirements now sit*: where
+      the change's directory is under `openspec/changes/archive/` on the artifact's branch, the
+      Igor's prompt for a revision tells the worker that the change's requirements now sit in
+      `openspec/specs/`
+- [ ] 9.10 Tests for each scenario of the two requirements 9.8 and 9.9 name
 
 ## 10. Closed and merged specifications
 

@@ -393,6 +393,28 @@ commit on the existing branch. It is a worker run, and goes through the budget g
 - **THEN** the claim is released and nothing is committed onto the branch, as a stop ends any
   run; a stop is not a lost claim
 
+### Requirement: Phase two archives the change it implemented
+
+Where phase two's worker changed a path outside `openspec/changes/`, the Igor SHALL run
+`openspec archive` on the artifact's change, after the bug-hunter step where the role has one
+and before it builds the commit, which SHALL carry the archive with the implementation. Where
+`openspec archive` fails, the Igor SHALL publish the implementation with the change left open,
+as the worker left it, and the body phase two writes SHALL say that the change is not archived.
+
+#### Scenario: Phase two archives the change it implemented
+
+- **WHEN** phase two's worker has implemented the approved change, and `openspec archive` accepts
+  the change
+- **THEN** the commit that carries the implementation also moves the change's directory into
+  `openspec/changes/archive/` and its requirements into `openspec/specs/`
+
+#### Scenario: A refused archive does not stop phase two
+
+- **WHEN** phase two's worker has implemented the approved change, and `openspec archive` fails
+- **THEN** the implementation is published with the change still open under `openspec/changes/`,
+  as the worker left it
+- **AND** the body phase two writes says that the change is not archived
+
 ### Requirement: Phase two runs bug-hunter before publishing and hands back after
 
 Where the role's `skills` list names `bug-hunter`, phase two SHALL run the bug-hunter step that
@@ -520,6 +542,19 @@ updated to describe what the artifact now carries.
 
 - **WHEN** a phase-two revision has been committed
 - **THEN** the title and body describe what the artifact now carries
+
+### Requirement: A change request after the archive is answered where the requirements now sit
+
+Where phase two archived the change, a revision made under *A change request at phase two is
+answered on the same branch* SHALL carry a requested edit to one of the change's requirements at
+the place that requirement now sits on the artifact's branch, under `openspec/specs/`.
+
+#### Scenario: A change request after the archive edits the requirement where it now sits
+
+- **WHEN** phase two archived the change, and someone with authority then requests a change to
+  one of its requirements
+- **THEN** the revision edits that requirement under `openspec/specs/`, as a commit on the same
+  branch
 
 ### Requirement: A spec pull request merged before phase two defers its item
 
