@@ -19,15 +19,15 @@ whatever *An Igor never goes silent on a claimed item* says of where a handoff g
 
 Where the budget gate refuses a run's consistency read or its fix round, a seat's limit cuts
 either off, or the read could not be made, the Igor SHALL release its claim and SHALL post no
-handoff, whatever *An Igor never goes silent on a claimed item* says, and `seat-budget` where
-no seat has headroom. A later cycle SHALL claim again and run the read anew. Before releasing,
-the Igor SHALL still post the handoff that `two-phase-workflow`'s *A wait that no budget reset
-ends is handed off* requires.
+handoff. This overrides *An Igor never goes silent on a claimed item* and `seat-budget`'s
+handoff where no seat has headroom. A later cycle SHALL claim again and run the read anew.
+Only `two-phase-workflow`'s *The wait is silent only where a budget window's reset ends it*
+requires a handoff here.
 
 #### Scenario: A read refused by the budget ends the run without a handoff
 
 - **WHEN** a run's worker commit is on the pull request, and the budget gate does not admit the
-  read's run
+  read's run because the role's seats are spent until a usage window resets
 - **THEN** the Igor releases its claim and posts no handoff, on the item or on the pull request
 
 #### Scenario: A fix round cut off ends the run the same way

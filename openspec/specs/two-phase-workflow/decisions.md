@@ -14,11 +14,12 @@
   second run on it. When such a pull request merges, GitHub leaves the issue open. The adapter on `main` counts such a non-closing mention. GitHub's Development link,
   the linked-issue entry in a pull request's sidebar, is not used for a specification's pull
   request: a linked issue is closed when the pull request merges, which would close the
-  issue with nothing built. The second Evidence line shows the other side, that a reference
+  issue with nothing built. The last Evidence line shows the other side, that a reference
   with `willCloseTarget: false` closes nothing. Issue #151 proposes counting only
   closing links; `surface-adapter`'s *An Igor's own artifact is work in flight by its author
   and branch* keeps the issue counted as in flight under either.
   Evidence: on 2026-09-28, issue #139 carried a `CROSS_REFERENCED_EVENT` from open pull request #140, which mentions it and holds no closing keyword for it, [adamstallard/igor#139](https://github.com/adamstallard/igor/issues/139)
+  Evidence: GitHub's documentation says that merging a linked pull request into the default branch closes its linked issue, [Linking a pull request to an issue](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue)
   Evidence: on 2026-12-05, issue #24 stayed open after pull request #25, whose body holds the line `Answers #24`, merged; the issue has no `ClosedEvent`, the pull request's `closingIssuesReferences` was empty before the merge, and the reference made a `CrossReferencedEvent` with `willCloseTarget: false`, [adamstallard/igor-throwaway-tests#25](https://github.com/adamstallard/igor-throwaway-tests/pull/25)
 - **Rationale: The archive is a second step, after the consistency read.**
   The archive comes after the read because spec-check reads an open change: once the change

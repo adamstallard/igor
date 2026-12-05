@@ -3,7 +3,7 @@
 ### Requirement: A spec-check script that cannot run is an occurrence without a handoff
 
 `two-phase-workflow` names a cure key for a spec-check script that could not run, and has the
-loop write an execution-log entry under it and post no handoff. Each such entry SHALL count as
+loop write an execution-log entry under it, except under `igor run`, and post no handoff. Each such entry SHALL count as
 one occurrence of that cure key, exactly as one handoff with that cure key counts. The key's
 scope SHALL be the role's instance, as this capability defines one: the condition stops new
 items for the role's processes on the host where the script could not run, and on no other
@@ -16,6 +16,13 @@ host.
 - **THEN** the condition for that key opens, and the role's processes on the host that lacks
   the script take no new item
 - **AND** the stop names installing spec-check as its cure
+
+#### Scenario: A loop under `igor run` counts nothing when the script is missing
+
+- **WHEN** a loop that a person started with `igor run`, whose runs name no instance, cannot
+  run spec-check's script
+- **THEN** that loop writes no entry under the key, and each later cycle of it tries the read
+  again
 
 ### Requirement: While a spec-check condition is open, a waiting read is tried only as its probe
 

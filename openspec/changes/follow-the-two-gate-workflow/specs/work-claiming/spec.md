@@ -29,7 +29,8 @@ Where `two-phase-workflow` has a run end with its consistency read still due, be
 budget gate refused the read or its fix round, a seat's limit cut either off, or the read could
 not be made, the Igor SHALL release its claim
 and SHALL NOT say so on the item, whatever *A claim that cannot be kept is given back, out
-loud* says.
+loud* says. This silence covers the release alone, and withholds no handoff that
+`two-phase-workflow` has such a run post.
 
 #### Scenario: A read the budget refused ends the run with a silent release
 

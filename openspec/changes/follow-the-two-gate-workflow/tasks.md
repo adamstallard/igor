@@ -428,7 +428,9 @@ Code is cited by file and name; line numbers drift.
       (13.15), or the script cannot run, the loop posts nothing, records no deferral and
       releases the claim (`graceful-handoff`). Where the script cannot run, it also records
       that in the execution log under a new instance-scoped cure key that names the Igor's
-      spec-check installation; 13.26 has `stuck-conditions` count it. 13.15 then resumes the artifact on later
+      spec-check installation; 13.26 has `stuck-conditions` count it. A loop started with
+      `igor run` writes no such entry (*A loop under `igor run` counts nothing when the
+      script is missing*, tested here). 13.15 then resumes the artifact on later
       cycles. Where the script runs and reports an error in the change, the loop posts a
       handoff on the item that names the error and says that the read could not be
       recorded. That handoff defers the item as any does, which keeps 13.15 from resuming it
@@ -462,9 +464,9 @@ Code is cited by file and name; line numbers drift.
       waiting for its read is resumed for the read*: the read's run and the fix round each
       consult the budget gate as `runItem` does (`src/loop.ts`). Where the gate refuses one,
       or a seat's limit ends one early, the loop resets its tree to the pushed head, requests
-      no review, posts nothing and records no deferral. `planCycle` treats an own open
-      two-phase artifact as resumable where a read is due by the test of 13.3 and no handoff
-      of 13.11 defers its item. For such an artifact the cycle does not run the worker's work
+      no review and records no deferral. It posts nothing, unless 13.37 has it post a handoff. `planCycle`
+      treats an own open two-phase artifact as resumable where a read is due by the test of
+      13.3 and its item is not deferred. For such an artifact the cycle does not run the worker's work
       again: it runs the read, and the fix round where the read reports findings, on
       whichever of the role's seats the gate admits, records the read (13.10) and requests
       review
@@ -488,7 +490,7 @@ Code is cited by file and name; line numbers drift.
 - [ ] 13.19 *A run that ends before its consistency read is recorded posts no handoff*
       (`graceful-handoff`): where 13.15 resets the tree, after a refusal or after a seat's
       limit ended the read or the fix round early, the run releases its claim and posts
-      nothing. The later read takes a claim through `takeClaim` before it starts
+      nothing but a handoff of 13.37. The later read takes a claim through `takeClaim` before it starts
 - [ ] 13.20 *A two-phase artifact is the Igor's own pull request on a two-phase role's item*:
       one predicate, used by 5.1, 5.2 and 13.15, that is true only for an open pull request
       authored by the Igor's own App on a branch 3.7 matches, while the `workflow` that
@@ -630,23 +632,26 @@ Code is cited by file and name; line numbers drift.
 - [ ] 13.36 *A mention on an artifact past phase one is handled as a revision of it*:
       where #140's code starts a run from a mention on an own artifact whose commits carry
       13.32's trailer, `runItem` runs it as the revision 11.2 performs, with the reply going to the
-      mention and no review requested. *The read's run is a worker's run whose prompt is the
+      mention and no review requested, and it writes 13.29's record so that, while a read is
+      left waiting, no second run starts for the mention. *The read's run is a worker's run whose prompt is the
       read's brief alone*: 13.31 builds the prompt; the run goes through `checkBudget` and a
       seat as a worker's does. *A resumed run claims the item and publishes on the same pull
       request*: 8.1 and 9.1 claim the item through `takeClaim`. Tests for each scenario of
       these three requirements, and for the scenarios *Catching up a spec carries the base's
       own changes* and *An unreadable path outside the specification path is dropped*
-- [ ] 13.37 *A wait that no budget reset ends is handed off* and *An archive step that no
-      budget reset admits is handed off too*: where `checkBudget` refuses a read, a fix round
-      or the archive step, 13.15 and 9.3 ask whether any seat serving the role is free of an
-      open stuck condition. Where none is, or no seat serves the role, the loop posts a
-      handoff on the item, composed as `seat-budget`'s handoff for a role with no eligible
-      seat is, which says that no seat serves the role or names each open condition and its
-      cure. Where the seat one of the three is running on stops serving the role, the loop
-      ends that step and posts a handoff on the item that names the seat. In all three steps
-      and both cases the loop records the item's deferral (10.6). After the archive step it
-      also requests review, with the change unarchived. A refusal for spent seats alone
-      stays silent (13.15). Tests for each scenario of both requirements
+- [ ] 13.37 *The wait is silent only where a budget window's reset ends it*: where
+      `checkBudget` refuses a read, a fix round or the archive step, the loop reads from the
+      gate's result why each seat serving the role was passed over. 13.15's silence applies
+      only where at least one was passed over for headroom alone, with a window still to
+      reset. Otherwise, and where a run of one of the three is ended because its seat was
+      removed, the step ends through the path `runItem` takes when the gate refuses a
+      worker's run or its seat is removed. That path posts the handoff and counts the
+      occurrence under its cure key, and this task adds no handoff code beside it. Whether
+      the step ended silently or with that handoff, the loop then resets the tree as 13.15
+      does, and after an archive step it requests review with the change unarchived (9.3).
+      No deferral record is written for such a handoff, by this task or by that path:
+      `work-triage` defers no item for a cause that lies in the Igor's seats. Tests for
+      each scenario of the requirement and for *The read is a new run for the gate*
 - [ ] 13.30 Before archiving this change, edit the two requirements of `role-config` that its
       delta restates in full (the key list and the merge rules) so that they also hold whatever a change archived before this one has added to those
       requirements on `main` by then; #143, which adds the key `reserve`, is one. Issue #204
@@ -754,23 +759,36 @@ when phase two starts.
 ## 15. What the loop's own checks run
 
 - [ ] 15.1 *The loop's own checks run nothing from the worker's tree*: the loop finds
-      spec-check's script at `<skills_dir>/skills/spec-check/scripts/spec_check.py`, where
-      `<skills_dir>` is `IGOR_SKILLS_DIR` from the server's environment, or `/opt/igor/skills`
-      where that is unset. #174 pins the skills a worker loads in the same directory, so the
-      skill is installed once for the loop's checks and for workers. The loop finds `openspec`
-      on the `PATH` of the Igor's own process. 13.3, 13.10 and 9.3 run these two and no other
-      copy
+      spec-check's script at `<skills_dir>/skills/spec-check/scripts/spec_check.py`. Where
+      #174's code is on `main`, `<skills_dir>` is the directory it resolves, and for a
+      two-phase role spec-check joins the skills that `igor run` links into the directory
+      `igor run` assembles, which is `<skills_dir>` for that run. Until #174's code is on
+      `main`, `<skills_dir>` is `IGOR_SKILLS_DIR` from the server's environment, or
+      `/opt/igor/skills` where that is unset: the variable and the default #174 uses.
+      The loop finds `openspec` on the `PATH` of the Igor's own process. 13.3, 13.10 and 9.3
+      run these two and no other copy
 - [ ] 15.2 *A read that could not be made is retried, with nothing posted* and *An Igor
       without `openspec` starts no archive step* say what an Igor lacking either tool does;
-      this task and 15.3 keep a deployed Igor from lacking them. In the `Dockerfile` that
-      #192 adds, so once that file is on `main`: install `@fission-ai/openspec` globally at
-      a pinned version, and the spec-check skill at `/opt/igor/skills/skills/spec-check` from
-      a pinned commit of the shared-skills repository. Extend the check of installed versions
-      that ends that build to `openspec` and to the skill's commit
-- [ ] 15.3 `docs/deployment.md`, under "What the machine needs" and under "Docker": a
-      two-phase role needs `openspec` and the spec-check skill, where 15.1 has the loop look
-      for each, and how to install each on a host that does not run the image. Say what a
-      role does without them. Without spec-check no read is recorded and no review is
-      requested, and after repeated cycles a stuck condition opens that names the cure;
-      while it is open, the role's processes on that host keep running and take no new item.
-      Without `openspec` each change is published unarchived
+      this task and 15.3 keep a deployed Igor from lacking them. In the `runtime` stage of
+      the `Dockerfile` that #192 adds, so once that file is on `main`: install
+      `@fission-ai/openspec` globally, pinned at a version no older than the one spec-check's
+      script requires, and install the spec-check skill into `/opt/igor/skills/skills` with
+      `skills.py install`, the installer the shared-skills repository ships. #174's task 5.1
+      takes three steps for the skills it pins: it clones shared-skills to
+      `/opt/igor/shared-skills` at a pinned commit, writes
+      `/opt/igor/skills/.claude-plugin/plugin.json`, and runs `skills.py install --no-hook`
+      with `SHARED_SKILLS_TARGET=/opt/igor/skills/skills`. Where 5.1 is done, add
+      `spec-check` to its install command and keep no second clone or pin. Where it is not,
+      take the same three steps here for spec-check alone. Add to the end of the `runtime` stage a check that fails
+      the build where `openspec --version` or the skill's commit is not the pinned one
+- [ ] 15.3 `docs/deployment.md`, in three places (the section "What the machine needs",
+      the table of pinned versions that #192 adds, and the section "Docker"): say that a
+      two-phase role needs `openspec` and the
+      spec-check skill, where 15.1 has the loop look for each, and how to install each on a
+      host that does not run the image, in the same steps as any other skill's install.
+      #192's text says that four programs must be on the path; `openspec` makes five, so
+      correct that number. Say what a role does
+      without them. Without spec-check no read is recorded and no review is requested, and
+      after repeated cycles a stuck condition opens that names the cure; while it is open,
+      the role's processes on that host keep running and take no new item. Without
+      `openspec` each change is published unarchived
