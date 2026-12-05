@@ -223,19 +223,20 @@ another process's row for the same item.
 - **THEN** only the process whose row comes first in storage order takes an item
 - **AND** the other takes no item and appends a void row naming its own row
 
-### Requirement: An Igor whose clock is more than 5 minutes off bids for no probe
+### Requirement: An Igor whose clock is more than 2.5 minutes off bids for no probe
 
-An Igor SHALL compare its clock with the `Date` header of the responses from the state branch's
-host. While the two differ by more than 5 minutes it SHALL bid for no probe, though it takes
-other items as usual, and SHALL log at each skipped probe that its clock is off and by how much,
-because every rule here for taking a due probe assumes hosts' clocks agree within 5 minutes.
+Before each probe bid, an Igor SHALL compare its clock with the `Date` header of its latest
+response from GitHub. Beyond 2.5 minutes apart it SHALL bid for no probe, though it takes other
+items, and SHALL write to its own output, not the execution log, how far off its clock is,
+because the rules here assume any two Igors' machines agree within 5 minutes, which holds when
+each is within 2.5 minutes of GitHub.
 
-#### Scenario: An Igor whose clock is 7 minutes off bids for no probe
+#### Scenario: An Igor whose clock is 3 minutes off bids for no probe
 
-- **WHEN** an Igor's clock is 7 minutes behind the `Date` header of the state branch host's
-  responses, and a probe is due in its scope
+- **WHEN** an Igor's clock is 3 minutes behind the `Date` header of its latest response from
+  GitHub, and a probe is due in its scope
 - **THEN** it appends no probe row and takes no probe item
-- **AND** it logs that its clock is 7 minutes off
+- **AND** it writes to its own output that its clock is 3 minutes off
 
 #### Scenario: An Igor whose clock is 1 minute off bids as usual
 

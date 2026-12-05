@@ -42,9 +42,10 @@
       row naming the row it tried to write
 - [ ] 2.6 Apply 2.1 to 2.5 at every caller: both loops in `src/serve.ts`, and the claim, catch-up
       and cycle paths in `src/cli.ts`
-- [ ] 2.7 Compare the Igor's clock with the `Date` header of the state branch host's responses;
-      while they differ by more than 5 minutes, bid for no probe, and log at each skipped probe
-      that the clock is off and by how much
+- [ ] 2.7 In `src/state.ts`, keep the `Date` header of the latest GitHub response; in `probe` in
+      `src/wiring.ts`, before each bid, compare it with the Igor's clock. Beyond 2.5 minutes
+      apart, bid for no probe and write to the process's output, not the execution log, how far
+      off the clock is
 - [ ] 2.8 Refuse to load a role whose claim settle interval exceeds the largest value task 4.3
       records, fixed as a constant in the code, naming that value in the refusal. Do task 4.3
       before this one
