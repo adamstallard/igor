@@ -34,11 +34,21 @@ says.
 - **Whether the probe still gets an event with #174's shared arguments**, `--plugin-dir` among
   them, and at what cost (task 6.0a). If it gets none, a reserved seat that no run reads stays
   unread and is not drawn on, and `igor budget` says that its probe returned nothing.
+- **Whether the stream ever reports one model's weekly window** (task 1.5). No capture holds one.
+  The per-model scenarios of *A worker run's rate-limit event is recorded as a reading of the seat
+  that paid* are built, and fire only once the stream reports such a window. The first owner
+  question below is about a refusal of one.
 - **Whether triage's `--output-format json` envelope carries the reading as `rate_limit_info`**
   (task 11.1). Until it is known, a triage call yields no reading. Its only observation from
   triage is the row that #75's code records for a refused triage call.
 
 ### For the owner
+
+- **A seat probe before workers run as their own user.** Until #175's code runs workers as a
+  separate Unix user, a worker runs as the Igor's own user, so it can write the probe's directories and plant a `.claude`,
+  `CLAUDE.md` or `.mcp.json` between the directory check and the spawn, which would load into a
+  process holding a seat token. Should the probe wait for #175, or run before it with that risk
+  accepted?
 
 - **A refusal of one model's weekly window.** Once the stream's `rejected` event is read (task
   1.5), such a refusal is recorded from the stream as a week reading carrying that model. The gate

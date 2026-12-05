@@ -173,9 +173,9 @@
       reserve, since a probe is made for no role (the crossing probe of 6.8 checks the role's line
       instead); no probe of it recorded by any Igor in the last hour; no
       probe of it this process started still running; and every probe of it in the last five
-      hours got an event. Where a reading expired at a reset the server knows of and 8.1's post-reset
-      probe is due at that reset, the probe is that post-reset probe, not a second one, unless it
-      was excluded. Build
+      hours got an event or was answered with an authentication failure. Where a reading expired at a reset the server knows of and 8.1's post-reset
+      probe is due at that reset, the probe is that post-reset probe, not a second one. Where the
+      post-reset probe is excluded, the ordinary probe is made once no exclusion applies. Build
       the overage exclusion only once 1.4 confirms what `isUsingOverage` means. Until #171's code
       lands, skip a seat that names no token, since the requirement probes only a seat that names
       one. #171's code refuses such a seat, so the
@@ -236,9 +236,9 @@
       before its crossing staying held until the hour has passed
 - [ ] 6.9 **The probe's directories** (*A seat probe runs where only the Igor can write*). For
       each probe, make two new directories of mode `0700` with `mkdtemp`, each name prefixed with
-      the process's id, in
-      `<state dir>/probes/<role>`: `<state dir>` is the state directory as #216 (`lore-search`)
-      defines it, and `<role>` is the role of the `igor serve` process making the probe, though
+      the process's id and start time, in `<state dir>/probes/<role>`. The start time lets a
+      container whose `igor serve` is always PID 1 tell its own probes from a crashed start's. `<state dir>` is the state directory as #216 (`lore-search`)
+      defines it in `graceful-handoff`, and `<role>` is the role of the `igor serve` process making the probe, though
       the probe is made for no role. Create `<state dir>/probes` and
       `<state dir>/probes/<role>` with mode `0700` where either is missing. One new
       directory is the probe's working directory, the other its `HOME`. Remove
@@ -494,8 +494,6 @@ PR #101 (`condition-backoff`) is merged, and its requirements are in force as th
       for #101's cooldown. The delta adds a requirement rather than modifying #101's *A seat's
       refused credential is a condition on that seat*, so #171's block on that requirement need
       not carry these rules
-- [ ] 15.4 Update the sentence in `docs/architecture.md` that says one probe 401 opens
-      `seat:<id>:credential`: it counts as one occurrence, as task 15.1 says
 - [ ] 15.2 `archive/2026-10-24-condition-backoff/design.md` (from #101) and
       `archive/2026-10-10-reset-by-comparison/design.md` link to `docs/architecture.md` §6.3.4 by
       the anchor `#634-…specified-on-143-not-built`. This change renames that heading to
@@ -508,6 +506,8 @@ PR #101 (`condition-backoff`) is merged, and its requirements are in force as th
       state is "holding back at the line". This change has no block on that requirement, so the
       word changes in #171's `MODIFIED` copy of it, which takes effect when #171 archives, after
       this change. Before this change archives, check that the copy says "from holding back at the line"
+- [x] 15.4 Update the sentence in `docs/architecture.md` that says one probe 401 opens
+      `seat:<id>:credential`: it counts as one occurrence, as task 15.1 says
 
 ## 16. Archiving
 

@@ -3,9 +3,12 @@
 ## Rationale
 - **Rationale: A seat's refused credential is a condition on that seat.**
   Nothing on the machine separates a revoked credential from a working one, so the record of runs
-  the provider refused is the only account of a refused credential, and the seat's own reading
-  cannot overrule it.
+  and seat probes the provider refused is the only account of a refused credential, and the
+  seat's own usage reading cannot overrule it. A seat probe that gets a `rate_limit_event` also
+  carries a usage reading, but the event itself shows that the provider accepted the seat's
+  token, so it is the provider's verdict on the credential.
   Evidence: `claude -p '/usage'` exits zero whatever the token is, and `claude auth status` reports the same fields for a valid `setup-token` and for the string `garbage`, measured in adamstallard/igor#56
+  Evidence: a probe on only a seat's `setup-token` got a `rate_limit_event` while its `init` line reported `apiKeySource` as `none`, so the event is the one sign that the token answered, measured on Claude Code 2.1.303 on 2026-10-18, [the measurement](https://github.com/adamstallard/igor/blob/6ce1c6e1a5bbe7434bcb7dcf4d84999471c34aa7/openspec/changes/read-seat-windows-from-the-stream/design.md)
 - **Rationale: A credential refusal is the provider's verdict on a run that did not finish.**
   A run that exited non-zero did not finish. A run that exited zero may have published a pull
   request, so it counts as unfinished only where its envelope, the JSON result the worker prints

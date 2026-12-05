@@ -128,7 +128,7 @@ on that ground.
 
 ### Requirement: A refusal the stream reports is not recorded twice
 
-Where a call's stream, a worker run's or a triage call's, reports it rejected and its terminal
+Where a worker run's stream carries a `rejected` event and the run's terminal
 envelope is also recognised as a usage limit, one observation of the refusal SHALL be recorded,
 from the stream. Where only the envelope reports the refusal, or the stream's `rejected` event
 names a window that is neither the session nor the week, so that no stream observation is recorded,
@@ -244,17 +244,16 @@ is.
 ### Requirement: Every seat probe is recorded as spend on the seat it read
 
 Every seat probe SHALL be recorded on a spend row against the seat it read, marked as a seat probe,
-with its cost (0 if none was reported) and whether a `rate_limit_event` arrived. Spend attribution,
-capacity and reporting SHALL count that row, and any Igor, after a restart too, SHALL compute the
-hourly limit and the five-hour back-off from these rows. The spend row SHALL NOT count toward
-opening or clearing any condition on the seat; a credential check is a separate row, without the
-cost.
+with its cost (0 if none was reported) and whether a `rate_limit_event` arrived. Capacity and
+reporting SHALL count that row, and spend attribution between roles SHALL NOT. Any Igor, after a
+restart too, SHALL compute from these rows the probe limits of the requirement below. The spend row SHALL NOT count toward
+any condition on the seat; a credential check is a separate row, without the cost.
 
 #### Scenario: A probe's cost is recorded
 
 - **WHEN** a seat probe completes
 - **THEN** its reported cost is recorded against the seat it read, as a seat probe
-- **AND** spend attribution, capacity and reporting count it
+- **AND** capacity and reporting count it
 
 #### Scenario: A probe's spend row counts toward no condition
 
@@ -325,8 +324,9 @@ since a probe is made on no role's behalf.
 Where a seat's most recent unreset reading of a window was at or past the line the gate checks for
 the role, and that line has since risen past it, the gate SHALL NOT start work on that reading
 alone: it SHALL probe the seat first and decide on the reading the probe records. Once a probe made
-after the crossing records no observation, the gate SHALL decide on the reading it has. Until one
-is made the seat stays held, recorded as holding back at the line.
+after the crossing records no observation, the gate SHALL decide on the reading it has. While no
+such probe has been made, the seat stays held, reported as holding back until the next probe is
+allowed.
 
 #### Scenario: A crossing is checked before work starts
 
@@ -382,7 +382,7 @@ at most to check its credential, whatever its readings, unless another exclusion
 
 For each seat probe the Igor SHALL create two new, empty directories of mode `0700`, the probe's
 working directory and its `HOME`, in `<state dir>/probes/<role>`, with `<state dir>` the
-Igor's state directory, which #216 defines in `graceful-handoff`, each named with the id of the process making the probe. The Igor
+Igor's state directory, which #216 defines in `graceful-handoff`, each named with the id and start time of the process making the probe. The Igor
 SHALL remove both once the probe exits, and `igor serve` SHALL remove at start any left in its
 role's probe directory by a process no longer running, and no other.
 
@@ -410,7 +410,7 @@ role's probe directory by a process no longer running, and no other.
 
 - **WHEN** Igor is deployed with the shipped systemd unit or container image
 - **THEN** the unit sets `StateDirectory=igor`, so the state directory is `/var/lib/igor`
-- **AND** the image creates `/var/lib/igor` for the user Igor runs as
+- **AND** the image, where one is shipped, creates `/var/lib/igor` for the user Igor runs as
 
 ### Requirement: Every directory above a seat probe is checked before it is spawned
 
@@ -569,8 +569,8 @@ A length so measured SHALL supersede the built-in length, longer or shorter.
 
 ### Requirement: A shorter window length is also taken from ordinary readings
 
-The smallest positive difference between two differing reset instants among a window's observations
-is a passive estimate of its length. It SHALL replace the length in use only where shorter; a
+The smallest positive difference between two differing reset instants among a window's `stream`
+observations is a passive estimate of its length. It SHALL replace the length in use only where shorter; a
 longer one SHALL be reported and not used.
 
 #### Scenario: Unread instances do not stretch the window

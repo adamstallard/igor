@@ -4,12 +4,12 @@
 
 A role file MAY declare `reserve`, as seat-budget's *A role may hold back more of a seat than the
 seat does* defines it. A role MAY declare a larger reserve than it inherits from its parent or
-from `roles/org.yaml`, and SHALL NOT declare a smaller one: such configuration SHALL be refused,
-naming both values and the role each came from. A role declaring none SHALL take its parent's.
+from the org base, and SHALL NOT declare a smaller one: such configuration SHALL be refused,
+naming both values and the role or org base each came from. A role declaring none SHALL take its parent's.
 
 #### Scenario: A child role may raise its inherited reserve
 
-- **WHEN** `roles/org.yaml` declares a reserve of 0.2 and a role extending it declares 0.4
+- **WHEN** the org base declares a reserve of 0.2 and a role extending it declares 0.4
 - **THEN** configuration is valid, and the role's reserve is 0.4
 
 #### Scenario: A child role may not lower its inherited reserve

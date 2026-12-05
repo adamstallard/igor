@@ -5,7 +5,7 @@
 A seat probe refused for authentication SHALL count as one recorded occurrence of
 `seat:<id>:credential`, as a refused run does, so the condition opens only once its occurrences
 recur as *A condition that recurs stops the affected scope from taking new work* requires. A seat
-probe that succeeds SHALL clear the seat's open credential condition at once, without waiting for
+probe that gets a `rate_limit_event` SHALL clear the seat's open credential condition at once, without waiting for
 a cooldown or letting an item through to test it.
 
 #### Scenario: A seat probe's refusal counts as a refused run
