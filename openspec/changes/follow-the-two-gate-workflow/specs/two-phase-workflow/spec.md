@@ -155,14 +155,22 @@ SHALL keep the issue's number. A dropped path's name is shown as code.
 ### Requirement: An Igor's own artifact is work in flight by its author and branch
 
 The tracker adapter SHALL report an item as having work in flight where an open pull request
-authored by this Igor's own App is on a branch the loop names after that item: on GitHub
-`igor/<role>/<n>-<slug>`, or that same name followed by `-build`. It SHALL do so even where it
-does not count a mere mention of the item as work in flight.
+authored by this Igor's own App is on a branch whose name begins as the loop begins that item's
+branches: on GitHub `igor/<role>/<n>-`, with any role's name and the item's number. The adapter
+SHALL NOT compare the rest of the name, which follows the item's title. The adapter SHALL report
+such an item even where it counts no mere mention of the item as work in flight.
 
 #### Scenario: A phase-two artifact on the suffixed branch counts
 
 - **WHEN** the Igor's own open artifact is on the item's branch name with the suffix `-build`
 - **THEN** the item reports work in flight
+
+#### Scenario: A retitled item's artifact still counts
+
+- **WHEN** an item was retitled after the Igor opened its artifact, so that the loop now derives
+  a different branch name from the item
+- **THEN** the item reports work in flight, through the artifact on the branch made under the
+  earlier title
 
 #### Scenario: The artifact counts where a mention does not
 

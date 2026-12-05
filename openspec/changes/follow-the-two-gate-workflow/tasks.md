@@ -43,14 +43,16 @@ Code is cited by file and name; line numbers drift.
 - [ ] 3.6 Tests against fixtures: current, superseded by a revision, not superseded by a
       merge, answered, not answered by an unrelated Igor post or someone else's comment,
       dismissed, comment-only, several authors
-- [ ] 3.7 Where #151 has stopped counting a bare mention as work in flight, `inFlightFrom` still
-      counts an open pull request authored by the Igor's App on the branch `branchFor` names for
-      the item, without a Development link (design, *Decided: how a phase-one pull request stays
-      in flight*). This serves *An Igor's own artifact is work in flight by its author and
-      branch*, which also counts an open pull request of the Igor's App on the name `branchFor`
-      returns with `-build` added at the end. Phase two opens its artifact on that name after
-      a merged spec (10.2)
-
+- [ ] 3.7 *An Igor's own artifact is work in flight by its author and branch*: add to
+      `inFlightFrom` a match that counts an open pull request authored by the Igor's App on
+      any branch whose name begins `igor/<role>/<n>-`, for any role's name and the item's
+      number, whether or not GitHub links the pull request to the issue (design, *Decided: how
+      a phase-one pull request stays in flight*). This keeps the Igor's artifact counted once
+      issue #151's change stops counting a pull request that only mentions the issue. The
+      match compares the name up to the hyphen after the number and nothing after it, because
+      `branchFor` builds the rest from the item's title, which may change. So it needs no
+      separate case for the branch ending in `-build`, on which phase two opens its artifact
+      after a merged spec (10.2)
 ## 4. Authority
 
 - [ ] 4.0 A review whose author's `__typename` is `Bot` has no authority, and is excluded
