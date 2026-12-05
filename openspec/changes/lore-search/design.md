@@ -3,14 +3,22 @@
 ### For the owner
 
 - **Who is the author of a lore entry a run proposes?** Proposing groups candidates by their
-  *dominant author*, the person who contributed most of an entry's provenance, opens one pull
-  request per dominant author and assigns it to that person (`lore-review`'s *Candidates are
-  proposed as pull requests, one per dominant author*). This change names no author for an entry
-  a run reports, and a lesson drawn from miss files has no person behind it. The proposing rule
-  stays in the spec, but nobody is assigned a run entry's pull request until the owner answers;
-  the rest of task 3.9 goes ahead. The alternatives: the person whose answer the entry records,
-  with any other entry going to the assignee of the item whose run reported it; or no author,
-  with the lore repository's code owners reviewing.
+  *dominant author*, the person who contributed most of an entry's provenance, and assigns each
+  pull request to that person (`lore-review`'s *Candidates are proposed as pull requests, one
+  per dominant author*). `lore-from-corrections` makes the correcting party a correction's
+  author, but a promotion or a lesson drawn from miss files has no correcting party. Until the owner answers, the pull request of a lore entry a run proposes goes to the store-level
+  `reviewers`, the fallback the proposing step already has for an author it cannot assign. The
+  alternatives: the person whose answer the entry records, with an entry that records no
+  person's answer going to the assignee of the item whose run reported it; or the store-level
+  `reviewers` for good.
+- **Is the worker trusted to keep a more private answer out of the item?** For a question the
+  Igor pushed to a repository more private than the item, `file-answer` gives a later run the
+  answer, marked not to be quoted in the item (`lore-firing`'s *A later run gets only the answer
+  to a question on a more private repository*). Only the worker's compliance keeps it out of a public pull request or comment, though
+  `task-execution` otherwise has igor's code, not the worker's instructions, enforce what a run
+  may publish. Giving the answer, marked, stands until the owner answers. The alternatives: the loop refuses to
+  publish text holding any line of that answer; or the later run gets only that an answer exists
+  elsewhere, not the answer.
 
 ### Facts a task measures
 

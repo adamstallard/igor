@@ -53,10 +53,10 @@ writer's edit* releases it.
 ### Requirement: A flagged run that stops on a question puts a flagged hold on its item
 
 Each flagged run (`task-execution`) that stops on a question it could not settle SHALL start a
-*flagged hold* of its own, identified by its ledger row whose `reason` begins `needs a person`,
-whether or not its question was kept. The item SHALL be *flagged-held* while any of its flagged
-holds is open, whatever else its handoff carries, even a cure key, which `condition-backoff` sets
-on a handoff caused by the Igor's own setup.
+*flagged hold* of its own, identified by its ledger row that carries the flagged mark and whose `reason` begins `needs a
+person`,
+whether or not its question was kept. The item SHALL be *flagged-held* while any of its flagged holds is open, whatever else its handoff
+carries, even a cure key (`stuck-conditions`).
 
 #### Scenario: A reply does not rerun a flagged item
 
@@ -74,12 +74,34 @@ on a handoff caused by the Igor's own setup.
 - **WHEN** a flagged hold of an item was released, and a later flagged run puts a new one on it
 - **THEN** the item is flagged-held by the new flagged hold, whatever the earlier one's rows say
 
+### Requirement: A flagged-held item is not directed through its holder field
+
+Setting a flagged-held item's holder field to name an Igor SHALL NOT direct it (*A person can
+direct an Igor through the holder field*): the Igor SHALL NOT claim or work it until it is
+released. A writer's edit to the holder field requests a release like any writer's edit, and the
+Igor claims the item once that release completes.
+
+#### Scenario: A triager's label does not start a flagged-held item
+
+- **WHEN** someone with triage but not write access adds the label `igor:reviewer`, the holder
+  field on GitHub, to a flagged-held issue
+- **THEN** the Igor neither claims nor works it, and it stays flagged-held
+
+### Requirement: Only a flagged run's row carries the flagged mark
+
+A flagged run's ledger row SHALL carry `flagged: true`, which no other row SHALL carry, and a row
+without it SHALL start no flagged hold, whatever its `reason` says.
+
+#### Scenario: An unflagged row reading needs a person starts no hold
+
+- **WHEN** an unflagged run's ledger row has a `reason` beginning `needs a person`
+- **THEN** its item is not flagged-held, and a reply re-works it as any handed-back item
+
 ### Requirement: Whether an item is flagged-held is read from the ledger
 
-A flagged hold SHALL be open while its `needs a person` row has no `released` row naming it. The
-Igor SHALL read this from the execution ledger, and an item SHALL stay flagged-held whatever
-becomes of its flagged-hold record: missing, unreadable, or past the 30 days after which other
-handback records expire.
+A flagged hold SHALL be open while its `needs a person` row has no `released` row naming it. The Igor SHALL read this from the execution ledger, and while any ledger file cannot be read it
+SHALL count every item as flagged-held. An item SHALL stay flagged-held whatever becomes of its
+flagged-hold record: missing, unreadable, or past the 30 days other handback records keep.
 
 #### Scenario: A flagged-held item's lost record leaves it flagged-held
 
@@ -159,10 +181,9 @@ SHALL read `needs a person, question not kept` and name no id.
 
 ### Requirement: A flagged hold is released only by the operator or a writer's edit
 
-A flagged-held item's release SHALL start only from `igor release <tracker>/<repo>/<item>` on the
-host, such as `igor release github/acme/api/12`, or from an attributable edit to the item, a
-relabel or a change of assignee or claim holder included, by someone with write access to its repository. A reply
-or a review, or an edit by anyone else or by an author the Igor cannot read, SHALL start none.
+A flagged-held item's release SHALL start only from `igor release` on the host, naming the item, as `igor release github/acme/api/12`, or with `--batch` in place of an item, or from an attributable edit to the item, a
+relabel or a change of assignee or claim holder included, by someone with write access to its repository. Write access is read as `lore-firing` reads it,
+under which a bot, the Igor's own included, has none. A reply, a review, or any other edit SHALL start none.
 
 #### Scenario: The operator releases a flagged-held item on the host
 
@@ -225,7 +246,7 @@ refused delete.
 ### Requirement: An absent named file keeps its entry open
 
 Where the question file an entry names is absent, no process SHALL clear that entry; only the
-operator's `--files-gone` flag does. The exceptions are a hold whose question was not kept, cleared
+operator's `igor release --files-gone` or `--batch` does. The exceptions are a hold whose question was not kept, cleared
 once its session-log copies are deleted, and a run gone part-way.
 
 #### Scenario: A copied state directory that finds nothing releases nothing

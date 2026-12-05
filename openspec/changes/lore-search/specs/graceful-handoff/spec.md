@@ -88,7 +88,8 @@ question and after any line linking an earlier decision the question relates to.
 
 Under each question it asks, the Igor SHALL put a tag line, a line holding only mentions, naming
 the person shared-skills' *A question in a post tags one person who can decide, if there is one*
-names. Where that rule names no one, the question SHALL go untagged; the answer service shows an
+names. Where that rule names no one, the question SHALL go untagged; the *answer service*, the inquisitor skill's session in which a person answers agents'
+questions (shared-skills #128), shows an
 untagged handoff question to the assignee of its issue or pull request.
 
 #### Scenario: A question is tagged for the approver of its related decision
@@ -162,7 +163,7 @@ setting that would let the run proceed, SHALL still be stated.
 
 ### Requirement: A flagged run's handoff asks no question
 
-A flagged run's handoff SHALL ask no question and hold no text of one. Where the run stopped on a
+A flagged run's handoff SHALL ask no question and hold no text of one, whatever other rule would have the handoff say what the run needs from a person. Where the run stopped on a
 question it could not settle, the handoff SHALL give the reason `needs a person`, and the Igor
 SHALL add no label that routes the item to an inquisitor role.
 
@@ -290,9 +291,9 @@ failed write of the question file, which says that copy is missing.
 
 The Igor SHALL create, the first time it uses a state directory, a random *state-directory id* in a
 file directly in it, mode 0600, and keep it. It SHALL create and read that file without following
-a link, and treat a link, a hard-linked, non-regular or unreadable file there as no id. Copying a
-state directory while a process uses it is unsupported: the copy keeps the id, so its files and
-the original's disagree with the entries, a `hold mismatch` (`work-triage`).
+a link, and treat as no id a link there, or a file that has more than one hard link, is not regular or
+cannot be read. Igor SHALL NOT detect a copy of a state directory taken while a process uses it;
+such a copy is unsupported.
 
 #### Scenario: The state-directory id is created once and kept
 

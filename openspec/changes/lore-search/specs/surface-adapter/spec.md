@@ -38,7 +38,7 @@ configuration key: igor takes nothing from it but the check at startup.
 At startup, before discovery, `igor run` and `igor serve` SHALL read `igors/<role>.yaml` from the
 lore repository's default branch and refuse to start where the file is absent or unreadable, or
 any key differs from its own identity or is missing or extra, naming the file and each key at
-fault, because the answer service reads that file to recognise the Igor's handbacks.
+fault, because the inquisitor skill's answer service (shared-skills #128) reads that file to recognise the Igor's handbacks.
 
 #### Scenario: A missing identity file stops the Igor
 

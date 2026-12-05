@@ -153,8 +153,8 @@ it is exactly one of those words.
 
 ### Requirement: A run is flagged when it met a category or lacks its completed report
 
-A run, the whole execution of an item, SHALL be *flagged* when any of its worker runs reports a
-flag listing a category, or ends before the Igor has its *completed report*: its whole report, holding among the rest its citations and its flag, marked by the worker as
+A run, the whole execution of an item, SHALL be *flagged* when any of its worker runs reports a flag that lists any value, a category or
+not, or when a worker run ends before the Igor has that run's *completed report*: its whole report, holding among the rest its citations and its flag, marked by the worker as
 whole, written to the outbox the `worker-user`
 change defines. A report the Igor cannot tell is whole SHALL count as not
 completed. The provider's own reply is no report.

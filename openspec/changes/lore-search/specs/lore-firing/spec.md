@@ -241,10 +241,9 @@ item's run* keeps from firing into the run, nor give any count or mention of one
 ### Requirement: The Igor reads two questions branches with branch-search
 
 For each search, the Igor SHALL run the inquisitor skill's `branch-search`, from the script in its
-worker's pinned skills directory (`pinned-skills`) and with its own credentials, on the item's repository's questions
-branch and on the Igor's lore repository's. It SHALL pass the item's repository as `--item`, adding
-`--linear` for a Linear item, and `--in-scope` (*The Igor passes branch-search the run's in-scope
-entries*), and return each hit as the script labelled it.
+worker's pinned skills directory (`pinned-skills`) and with its own credentials, on the item's repository's questions branch and on the Igor's lore repository's questions branch. It SHALL pass the item's
+repository as `--item`, adding `--linear` for a Linear item, and `--in-scope` (*The Igor passes
+branch-search the run's in-scope entries*), and return each hit as the script labelled it.
 
 #### Scenario: A worker's search gets the item's questions branch from its Igor
 
@@ -261,9 +260,9 @@ entries*), and return each hit as the script labelled it.
 
 ### Requirement: The Igor passes branch-search the run's in-scope entries
 
-The Igor SHALL pass `branch-search` `--in-scope <path>`, a file listing one id per line: each
-entry whose scope covers the run's role, in the store as the run read it, of any status, since
-the list bounds scope, not status. `branch-search` drops each hit that cites an entry the file
+The Igor SHALL pass `branch-search` `--in-scope <path>`, a file listing one id per line, one for each entry in the store as the run read it that meets two
+tests: its scope covers the run's role, and *A project entry does not fire into a more visible
+item's run* does not bar it, whatever its status, since the list bounds scope, not status. `branch-search` drops each hit that cites an entry the file
 does not list, out of scope or absent from the store as read (shared-skills #128).
 
 #### Scenario: A hit citing an out-of-scope entry is not shown
@@ -272,6 +271,20 @@ does not list, out of scope or absent from the store as read (shared-skills #128
   entry scoped to another role, and a worker's search matches it
 - **THEN** the file the Igor passes as `--in-scope` does not list `billing-retries`, and the
   worker receives no hit for that answer
+
+### Requirement: The Igor runs no skill script its worker could have written
+
+Where the worker's user can write the file of `branch-search`, `miss-check` or `file-answer`, or a
+directory above it, as always under `igor run`, whose worker is the Igor's own user, the Igor SHALL
+NOT run that script. It SHALL report a search's branches as not searched, a miss check as failed,
+and an answer it could not file as not given to the later run.
+
+#### Scenario: A writable script is not run with the Igor's credentials
+
+- **WHEN** under `igor run` the worker runs as the Igor's own user, who can write the pinned
+  `branch-search` script
+- **THEN** the Igor runs no `branch-search`, and the search names both questions branches as not
+  searched
 
 ### Requirement: A branch search that fails is named as not searched
 
@@ -320,9 +333,10 @@ its handback named* allows, from the same script with its own credentials, and r
 ### Requirement: The Igor runs a miss check only where its handback named
 
 The Igor SHALL run `miss-check` only when the reply's `Re: ` line links one of its own handbacks on
-the item, the reply's prefix is followed by `question <n>: `, and the Igor's record of that
-handback holds a concerns line for its question number `<n>`. It SHALL run it on the repository that line names,
-the lore repository for `Concerns: lore `. Otherwise the reply SHALL stay input.
+the item, the reply's prefix is followed by `question <n>: `, and the Igor's record of that handback holds question number `<n>`. It SHALL run it on the
+repository the record holds for that question: its concerns line's, the lore repository for
+`Concerns: lore `, or, with no concerns line, the repository whose questions branch the question's file went to. Otherwise the reply
+SHALL stay input.
 
 #### Scenario: A miss check on a repository the question never concerned is not run
 
@@ -338,8 +352,8 @@ the lore repository for `Concerns: lore `. Otherwise the reply SHALL stay input.
 
 #### Scenario: An unnumbered reply stays input
 
-- **WHEN** the reply has no `question <n>: ` after its prefix, or numbers a question whose record
-  holds no concerns line
+- **WHEN** the reply has no `question <n>: ` after its prefix, or numbers a question the record
+  does not hold
 - **THEN** the Igor runs no `miss-check`, and the reply is input to the worker
 
 ### Requirement: A later run gets only the answer to a question on a more private repository
@@ -476,6 +490,12 @@ push the repository refuses, as by a ruleset, SHALL count as failed to push.
 - **WHEN** a repository's ruleset refuses the Igor's push to its `questions` branch
 - **THEN** the run's record counts each file of that push as failed to push
 
+#### Scenario: A questions-branch commit carries shared-skills' message and no trailer
+
+- **WHEN** the Igor pushes a log file to a questions branch
+- **THEN** its commit has the message and author shared-skills sets for that branch, and no
+  trailer
+
 ### Requirement: The Igor fetches a questions branch only to push
 
 Under `igor serve` and `igor run` alike, the Igor SHALL fetch a questions branch only to push to
@@ -562,9 +582,8 @@ one from the Igor's own inquisitor run.
 ### Requirement: The Igor pushes a log file only for a question a handback asked
 
 The Igor SHALL push a log file only for a question that one of its handbacks on the item asked, as
-its handback record shows, or that *A question about a more private repository is asked on its
-own questions branch* sends there. So no log file records the question that stopped a flagged
-run, whose handback asks none.
+its handback record shows, or that *A question about a more private repository is asked on its own questions branch* sends
+to that repository's questions branch. 
 
 #### Scenario: A flagged run's question is logged nowhere
 
@@ -645,10 +664,10 @@ writes no `answers`.
 ### Requirement: The Igor links each asked question's file to its handback
 
 After posting a handback and before pushing, the Igor SHALL write that comment's URL as `asked_in`
-in the file of each question it asks. It SHALL write a GitHub URL only on a branch no more visible
-than the repository the URL points into. It SHALL write a Linear URL only on a private
-repository's branch, as `https://linear.app/<workspace>/issue/<TEAM>-<n>#comment-<8 hex>`.
-Otherwise the file SHALL have no `asked_in`.
+in the file of each question it asks, a Linear comment's as
+`https://linear.app/<workspace>/issue/<TEAM>-<n>#comment-<8 hex>`. The link points at the item, and a file's branch is never more visible than the item (*No
+questions-branch file goes somewhere more visible than its sources*), so a branch never links
+into a place more private than itself.
 
 #### Scenario: A question asked in a handback links it
 
@@ -759,6 +778,11 @@ directory SHALL run `miss-check` or `file-answer` for that question; others repo
 - **THEN** the state branch's handback record holds the question's number and hash, and neither
   `o/secret` nor its concerns line
 - **AND** the Igor's state directory holds both under `handbacks/`
+
+#### Scenario: A process on another state directory reports the question unchecked
+
+- **WHEN** a worker asks for a miss check on such a question, and its Igor's process runs with a state directory other than the one whose `handbacks/` file holds that question's repository
+- **THEN** the Igor runs no `miss-check` and reports the reply not checked
 
 ### Requirement: The Igor pushes an answer only for a question its record holds
 

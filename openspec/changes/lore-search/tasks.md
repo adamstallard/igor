@@ -37,10 +37,13 @@
       run*
 - [ ] 2.5 The Igor runs `branch-search` from the skill version in the worker's pinned skills
       directory (`pinned-skills`), with its own App token, on the item's repository's and the lore
-      repository's questions branches, passing `--in-scope` with the run's in-scope entry ids, and passes the script's JSON output on unchanged; a failed call names its branch as not searched. Tests for the
-      scenarios of *The Igor reads two questions branches with branch-search*, *A branch search
-      that fails is named as not searched*, *igor holds no copy of the questions-branch rules* and
-      *The Igor passes branch-search the run's in-scope entries*, against a stub script
+      repository's questions branches, passing `--in-scope` with the run's in-scope entry ids, and
+      passes the script's JSON output on unchanged; a failed call names its branch as not
+      searched. Tests for the scenarios of *The Igor reads two questions branches with
+      branch-search*, *A branch search that fails is named as not searched*, *igor holds no copy
+      of the questions-branch rules* and *The Igor passes branch-search the run's in-scope
+      entries*, and for *The Igor runs no skill script its worker could have written*, against a
+      stub script
 - [ ] 2.6 The Igor runs `miss-check` for a reply a worker names, reading the reply by its id and
       its handback record (4.4), and `file-answer` for each question it pushed to a more private
       repository. Tests for the scenarios of *The Igor checks a reply's miss file for its
@@ -84,10 +87,11 @@
       the Igor from the comment* to *The Igor names an answered file only from its record*
 - [ ] 3.9 A run's lore entries: proposed as `provisional` where the role allows `propose-lore`,
       checked for visibility and for an id taken out of scope. Tests for each scenario of
-      `lore-review`'s requirements. No role can list `propose-lore` until
-      `lore-from-corrections` adds it to the vocabulary, so until then the tests run against a
-      role fixture that lists it. Whom a run entry's pull request is assigned to waits on
-      `design.md`'s question on its author
+      `lore-review`'s requirements. No role can list `propose-lore` until `lore-from-corrections`
+      adds it to the vocabulary, so until then the tests run against a role fixture that lists it.
+      Until `design.md`'s question on who authors a lore entry a run proposes is answered, that
+      entry's pull request goes to the store-level `reviewers`, as the proposing step does for an
+      author it cannot assign
 
 ## 4. The handback
 
@@ -136,10 +140,10 @@
 - [ ] 5.4 `igor release`'s flags with the names `docs/deployment.md`'s runbook uses:
       `--files-gone`, `--delete-unnamed`, `--batch` and `--directory`. Where the implementation
       names one otherwise, change the guide in the same pull request
-- [ ] 5.5 The three notices, built against `src/conditions.ts`, with keys of a form that opens a
-      condition which neither stops a role, as a `role:`-shaped key would, nor is ignored, as
-      `conditionOf` ignores a key of unknown shape. Tests for each scenario of the
-      `stuck-conditions` requirements
+- [ ] 5.5 The three notices, `question not kept`, `release stuck` and `hold mismatch`, built
+      beside `src/conditions.ts`'s conditions and not as condition keys: rebuilt each cycle,
+      written to no branch, listed by `igor conditions` beside the conditions. Tests for each
+      scenario of the `stuck-conditions` requirements
 - [ ] 5.6 `worker-user`'s task 8.3 gives `deploy/docker-compose.yml` its `STATE_DIRECTORY`
       setting and trees volume. Check that they leave `flagged-questions` writable by the image's
       user and not hidden by the trees volume; change them only by citing that task
@@ -150,16 +154,19 @@
       and, where the role acts on Linear, its Linear app user. Tests for *igor identity prints
       the file a role's setup adds*
 - [ ] 6.2 At startup `igor run` and `igor serve` read `igors/<role>.yaml` from the lore
-      repository's default branch and refuse to start on an absent or unreadable file, or a key missing, extra or different. Tests, through `igor identity`'s output and the startup check, for each scenario of
-      *An Igor's identity is published in a file on the lore repository* and *An Igor refuses to
-      start without its own identity entry*
+      repository's default branch and refuse to start on an absent or unreadable file, or a key
+      missing, extra or different. Tests, through `igor identity`'s output and the startup check,
+      for each scenario of *An Igor's identity is published in a file on the lore repository* and
+      *An Igor refuses to start without its own identity entry*
 
 ## 7. Facts to check before anyone relies on them
 
 - [ ] 7.1 Once `pinned-skills`, `worker-user` and shared-skills #25 and #128 have landed,
       whether a worker running the inquisitor skill reaches filter 1 through `igor lore-search`
-- [ ] 7.2 Whether a worker can read the lore checkout's files directly. If it can, file an
-      issue: it could then see entries outside its role's scope with no search at all
+- [ ] 7.2 Whether a worker under `igor serve` can read the lore checkout's files directly. Under
+      `igor run` it can, since the worker runs as the Igor's own user (`worker-user`), so before
+      this change is archived file an issue: such a worker can see entries outside its role's
+      scope with no search at all
 - [ ] 7.3 Whether a worker allowed only `Bash(igor lore-search)` can feed the command its
       standard input in a form that keeps the text out of shell expansion, such as a quoted
       heredoc. If not, give the command another way to take the text before any worker relies
@@ -192,20 +199,22 @@
 
 ## 8. Before archiving
 
-- [ ] 8.1 #204 archives several changes ahead of this one. Carry the text each of them adds into
-      the requirements this change modifies: into `work-triage`'s *An item handed back is not
-      re-worked until something answers*, #141's write-access rule and #150's actionable-review
-      rule with their scenarios, the flagged-hold exception covering both rules; into
-      `role-config`'s two requirements, #143's `reserve` field and merge rule, #140's
-      `conversation_share` and `issue`, and #150's `workflow` with its scenario; into
-      `task-execution`'s *The worker is given an explicit environment holding no credential but
-      its seat's*, #175's environment; and into *Transcripts and outcomes are captured to the
-      state branch*, #220's withheld transcript. Then state in *A flagged run's handoff asks no
-      question* that it holds over #140's rule that an Igor says what it needs, cite #140's
-      write-access read in *The Igor sets an answer's authority from its author's access*, and run
-      #204's archive check with this change at its place in #204's archive order
-- [ ] 8.2 Point `.github/workflows/tla-lore-search.yml`'s paths and working directory, and the
-      evidence links in `openspec/specs/work-triage/decisions.md`, at the model's archived place,
-      so TLC keeps running on it and the links resolve
+- [ ] 8.1 #204 archives several changes ahead of this one. Carry the text each adds into the
+      requirement of this change that it touches:
+      - `work-triage`'s *An item handed back is not re-worked until something answers*: #141's
+        write-access rule, #150's actionable-review rule and #173's set-downs and cure-key rule,
+        with their scenarios, the flagged-hold exception covering each.
+      - `role-config`'s two requirements: #143's `reserve` field and merge rule, #140's
+        `conversation_share` and `issue`, #150's `workflow` and #153's `skills`.
+      - `task-execution`'s *The worker is given an explicit environment holding no credential but
+        its seat's*: #175's environment, keeping `IGOR_RUN`. If #171 archives first and renames
+        that requirement, modify #171's requirement instead.
+      - *Transcripts and outcomes are captured to the state branch*: #220's withheld transcript.
+
+      Then cite #140's write-access read in *The Igor sets an answer's authority from its author's
+      access*, and #220's reading of a repository's visibility in place of this change's own, and
+      run #204's archive check with this change at its place in #204's archive order
+- [ ] 8.2 Point `.github/workflows/tla-lore-search.yml`'s paths and working directory at the
+      model's archived place, so TLC keeps running on it
 - [ ] 8.3 Archive only after shared-skills #25 and #128 merge, and point each mention of their
       requirements at shared-skills' `openspec/specs/inquisitor/spec.md`
