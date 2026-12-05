@@ -329,12 +329,15 @@ entries in the run's role's scope, as plain text with no model, ranked and cappe
 inquisitor's own rule. An entry scoped to a project whose repository is more private than the
 item's is left out, as it is from firing. It also runs the inquisitor skill's `branch-search`
 script on two `questions` branches, the item's repository's and the lore repository's. Those
-branches hold a file for each logged question and answer; the script labels each hit, and the
-Igor returns the hits with the script's labels unchanged. igor keeps no copy of the rules for
-those files: who may answer, and what an item may see, are the skill's. The skill's scripts
-learn that they run inside an Igor from `IGOR_RUN`, which execution sets to `worker` for a
-worker's run and to `igor` for an inquisitor run the Igor starts itself with no worker, so the
-scripts hold both to a worker's limits.
+branches hold a file for each logged question and answer. The Igor passes the script the ids of
+the entries in the role's scope; the script drops each hit that cites any other entry and labels
+the rest, for instance with whether an answer may be acted on, and the Igor returns the hits
+with those labels unchanged. igor, the program, keeps no copy of the rules for the
+questions-branch files: who may answer, and what an item may see, are the skill's. When the Igor
+spawns a worker it sets `IGOR_RUN=worker`, which tells the skill's scripts that they run for an
+Igor and must keep a worker's limits, such as pushing nothing themselves. An inquisitor run the
+Igor starts itself, to filter a question with no worker, gets `IGOR_RUN=igor` and the same
+limits.
 
 A trigger is `(condition → intervention)`. Interventions come in three kinds:
 
@@ -439,12 +442,15 @@ when the run publishes an artifact or hands the item back. A question file goes 
 organization's question, and never to one more visible than the item. The Igor itself writes the
 fields a worker could forge: where the question was asked from, the link to the handback that
 asked it, and a person's answer, copied whole from their comment, with `authority: decision`
-only where that person has write access to what the question concerns. It pushes a question's or
-answer's file only for a question one of its handbacks asked, which it knows from the hashes of
-each handback's questions that it records on `igor-state`, never from the comment's text. A
-question about a repository more private than the item is not asked in the handback: it is
-logged only on that repository's branch, and the handback says only that the work waits on a
-question recorded elsewhere.
+only where that person has write access to what the question concerns. It pushes an answer's
+file only for a question one of its handbacks asked, which it knows from the hashes of each
+handback's questions that it records on `igor-state`, never from what the answering comment
+quotes. Two comparisons keep a private repository's name private. A question about a repository
+more private than the item is not asked in the handback: its file goes only to that repository's
+branch, and the handback says only that the work waits on a question recorded elsewhere. And
+where a question concerns a repository more private than the lore repository, whose `igor-state`
+branch holds the record, the record leaves out that repository's name, which stays in a file on
+the Igor's host.
 
 A question can have a category: `vulnerability`, `secret` or `personal`. A *flagged* run, one
 whose worker met such a question or ended before the Igor had its completed report, keeps no

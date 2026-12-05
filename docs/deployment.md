@@ -106,7 +106,16 @@ no server: minting a token and calling the API are outbound, and the Igor polls.
        GITHUB_APP_ID=<App ID>
        GITHUB_APP_PRIVATE_KEY_FILE=/etc/igor/<role>.pem
 
-   Start the Igor. If anything is missing or wrong, it refuses to start and names it.
+4. **Publish its identity.** Run `igor identity <role>` on the host as the service user, with
+   `/etc/igor/<role>.env` loaded as for the `check` below.
+   It prints the contents of `igors/<role>.yaml`: the role, the App id, the bot login and the bot
+   account's user id, and the Linear app user's id where the role acts on Linear. Open a pull
+   request adding that file to the lore repository's default branch, and merge it once reviewed.
+   The inquisitor skill's answer session, which a person opens to answer agents' questions, reads
+   that file to tell this Igor's handbacks from anyone else's comments.
+
+   Start the Igor once the pull request is merged. If anything is missing or wrong, including the
+   file on the lore repository's default branch, it refuses to start and names it.
 
 **The credentials come from that environment and nowhere else.** A person running an Igor from
 a shell exports the same three variables. `GITHUB_APP_PRIVATE_KEY`, holding the key itself,
