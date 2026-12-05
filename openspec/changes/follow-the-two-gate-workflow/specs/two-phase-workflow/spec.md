@@ -310,9 +310,8 @@ the moment of the merge.
 
 ### Requirement: An approval counts on a draft and with the item untouched
 
-An approval with no activity on the item itself SHALL still be found. Phase one SHALL open its
-artifact as a draft or ready for review just as any other run of the role would, within the
-role's action space, and an approval on a draft artifact SHALL count as one on an artifact
+The loop SHALL find an approval given on the artifact although the item itself has had no
+activity since phase one. An approval on a draft artifact SHALL count as one on an artifact
 ready for review.
 
 #### Scenario: An approval on a draft starts phase two
@@ -668,15 +667,28 @@ entry.
 
 ### Requirement: Phase two hands back to the role's reviewers
 
-Once phase two has published and replaced the artifact's title and body, the Igor SHALL request
-review from the people the role's `reviewers` setting names, and SHALL release the claim. Being
-asked gives a review no force: whether it counts as an approval or a change request is decided
-by authority (*Authority is read from the code host and fails closed*), as for any reviewer.
+Once phase two's read is recorded and phase two has replaced the artifact's title and body, the
+Igor SHALL request review once, as *Review is requested only from those whose review counts*
+says, and SHALL release the claim.
 
 #### Scenario: Phase two hands back for review
 
-- **WHEN** phase two has published and replaced the title and body
-- **THEN** review is requested from the role's `reviewers`, and the claim is released
+- **WHEN** phase two's read is recorded and the title and body are replaced
+- **THEN** review is requested once, from each of the role's `reviewers` who has authority, and
+  the claim is released
+
+### Requirement: Review is requested only from those whose review counts
+
+Where a first run or phase two requests review, the loop SHALL request it from each person the
+role's `reviewers` setting names who has authority (*Authority is read from the code host and
+fails closed*), and from nobody else. Where none of them has authority, it SHALL request no
+review.
+
+#### Scenario: A role reviewer without authority is not asked
+
+- **WHEN** the role's `reviewers` setting names a person who has no write access and whom the
+  store's `reviewers` does not name
+- **THEN** the loop requests no review from that person
 
 ### Requirement: Phase two rewrites the artifact's title and body
 
@@ -712,6 +724,21 @@ The same approval SHALL NOT be acted on again.
 - **THEN** nothing is published and the title and body are unchanged
 - **AND** a reply on the artifact says nothing was implemented and names the unpublished
   changes, the claim is released, and the same approval is not acted on again
+
+### Requirement: A phase two on a fresh branch that implements nothing hands off on the item
+
+Where phase two runs on a fresh branch after a merged specification and implements nothing, no
+pull request is open to reply on. The Igor SHALL then open none, SHALL post a handoff on the
+item saying that nothing was implemented, and SHALL release its claim. That handoff defers the
+item as any handoff on an item does, whatever started the phase two.
+
+#### Scenario: A phase two that implements nothing does not start again
+
+- **WHEN** phase two runs on a fresh branch after a merged specification, and its worker changes
+  nothing outside `openspec/changes/`
+- **THEN** no pull request is opened, and the Igor posts a handoff on the item
+- **AND** no later cycle starts phase two again until the handoff is answered as `work-triage`
+  has any handoff answered
 
 ### Requirement: A resumed item passes the stop gate and the deferral gate
 
@@ -854,10 +881,12 @@ in it, and SHALL NOT ask twice.
 
 ### Requirement: A hand-over is the go for a spec merged unapproved
 
-Where the Igor's own phase-one artifact merged carrying no actionable approval, and the item's
-holder field names the Igor by a hand-over that `work-claiming` counts as a person's, the Igor
-SHALL neither ask on the item nor defer it. The item's next run SHALL be phase two in every
-respect that *A spec pull request merged with its approval is built unasked* gives.
+Where the Igor's own phase-one artifact merged carrying no actionable approval, and a person
+with write access has handed the item to the Igor through its holder field (on GitHub, by
+adding the Igor's label), the Igor SHALL NOT ask on the item, and SHALL lift the deferral its
+question made where it had already asked. The item's next run SHALL be phase two, on the branch
+and with the title and body that *A spec pull request merged with its approval is built
+unasked* gives.
 
 #### Scenario: A hand-over is the go for a spec merged unapproved
 
@@ -866,6 +895,19 @@ respect that *A spec pull request merged with its approval is built unasked* giv
 - **THEN** the Igor asks nothing and the item is not deferred
 - **AND** the next run on the item is phase two on a fresh branch from the merged artifact's
   base branch, named with the suffix `-build`
+
+#### Scenario: A hand-over made after the question starts the build
+
+- **WHEN** the Igor has asked on an item whether to build its merged specification, and a person
+  with write access then hands the item to the Igor through its holder field
+- **THEN** the next run on the item is phase two
+
+#### Scenario: A hand-over by someone without write access starts nothing
+
+- **WHEN** a person with triage access, which lets them add labels, and no write access adds the
+  Igor's label to the item
+- **THEN** that hand-over starts no build, and the Igor asks its question once, as where nobody
+  handed the item over
 
 ### Requirement: Only a person with write access restarts an item whose spec merged unapproved
 
@@ -911,7 +953,8 @@ access included, the item SHALL NOT be worked, and the Igor SHALL ask nothing mo
 Where the Igor has asked on an item whether to build its merged specification, a comment that
 `work-claiming` reads as a stop SHALL stop the item as `work-claiming` stops any item, from
 whoever may stop one there, and SHALL NOT count as the reply that starts the build. An edit to
-the item's title, body or labels SHALL NOT restart it.
+the item's title or body SHALL NOT restart it. An edit to its labels SHALL restart it only where
+it is the hand-over that *A hand-over is the go for a spec merged unapproved* counts.
 
 #### Scenario: A reply that is a stop starts no build
 
@@ -1034,15 +1077,27 @@ gets no new read* defines it.
 
 ### Requirement: The worker's work is pushed before its read
 
-Before the read, the loop SHALL commit and push the worker's work, opening the pull request on
-a first run, and SHALL request no review then. Once a first run's read is recorded,
-the loop SHALL request review from the people the role's `reviewers` setting names.
+Before the read, the loop SHALL commit and push the worker's work, and SHALL request no review
+with that push. Where the push opens the pull request, the loop SHALL open it as a draft, if
+the role's `allow` lets its runs open one at all. Once that run's read is recorded, the loop
+SHALL mark it ready where `allow` lets the role's runs open ready pull requests, and SHALL
+request review (*Review is requested only from those whose review counts*).
 
 #### Scenario: The pull request exists before its first read
 
 - **WHEN** phase one's worker has finished and no read has run
-- **THEN** the loop opens the pull request with the worker's commit, and requests no review
-  until the read is recorded
+- **THEN** the loop opens the pull request as a draft, with the worker's commit, and requests no
+  review until the read is recorded
+
+#### Scenario: A recorded read marks the pull request ready
+
+- **WHEN** a first run's read is recorded, and the role's `allow` lists `pr`
+- **THEN** the loop marks the pull request ready for review and requests review
+
+#### Scenario: A role that opens only drafts keeps its draft
+
+- **WHEN** a first run's read is recorded, and the role's `allow` lists `draft-pr` and not `pr`
+- **THEN** the pull request stays a draft, and review is requested on it
 
 ### Requirement: A change its last read still covers gets no new read
 
@@ -1071,6 +1126,33 @@ and review MAY be requested.
   change as it stood before the step
 - **THEN** review is requested with no further read
 
+### Requirement: A revision after the archive says that no read covers it
+
+After the archive, a revision that edits a requirement under `openspec/specs/` changes text
+that a consistency read should cover. The spec-check skill's read takes an open change or a
+decision record, and not a capability's spec alone, so the loop cannot have that read made.
+The loop SHALL hand such a revision back as any revision, and its reply on the artifact SHALL
+say that no consistency read covers the edit.
+
+#### Scenario: A requirement edited after the archive is handed back with a warning
+
+- **WHEN** a revision made after the archive edits a requirement under `openspec/specs/`
+- **THEN** the loop starts no read, and asks the change request's author to review again
+- **AND** the Igor's reply on the artifact says that no consistency read covers the edit
+
+### Requirement: A review is not acted on while a read is due
+
+While a read is due on an Igor's own two-phase artifact, the loop SHALL start neither a
+revision nor phase two on it, whatever review it carries. It SHALL run the read first. On a
+later cycle it SHALL act on a review of that artifact only where *A review stays current
+through merges of the base and is answered only by name* still counts the review as current.
+
+#### Scenario: A review given while a read is due starts nothing before the read
+
+- **WHEN** a person reviews an artifact while its read waits for budget
+- **THEN** the loop starts no revision and no phase two until the read is recorded
+- **AND** after the read's commit, the review starts a run only if it is still current
+
 ### Requirement: The loop starts a separate run for the consistency read
 
 Where a read is due, the loop SHALL start a separate run that only makes the read and edits
@@ -1096,9 +1178,10 @@ commit holds only what the fixing run changed, and is empty where there was none
 ### Requirement: The read's run sees open pull requests as files and holds no credential
 
 Before it starts the read's run, the loop SHALL fetch, for each other open pull request of the
-repository, the diff of its paths under `openspec/`, and SHALL save each diff as a file the run
-can read. The run's instructions SHALL present those files as untrusted data. The run SHALL
-hold no code-host credential, as no worker's run does.
+repository, its title, its body and the diff of its paths under `openspec/`, and the title and
+body of each issue the change cites. It SHALL save them as files the run can read, and SHALL
+fetch no comment of a pull request or an issue. The run's instructions SHALL present those
+files as untrusted data. The run SHALL hold no code-host credential, as no worker's run does.
 
 #### Scenario: The read compares the change with an open pull request
 
@@ -1111,6 +1194,12 @@ hold no code-host credential, as no worker's run does.
 
 - **WHEN** the change's own pull request is open while the read runs
 - **THEN** no file holds that pull request's diff
+
+#### Scenario: Comments are not given to the read
+
+- **WHEN** another open pull request holds review comments
+- **THEN** the read's files hold that pull request's title, body and diff, and none of its
+  comments
 
 ### Requirement: Findings get one fix round, and what remains is reported
 
@@ -1161,10 +1250,10 @@ or on the item. The item SHALL NOT be deferred, so that a later cycle can run th
 ### Requirement: A pull request waiting for its read is resumed for the read
 
 On each later cycle, the loop SHALL resume its own open two-phase artifact for which a read is
-due, whatever the in-flight skip says, unless a handoff about a failed read defers the item. On
-that artifact it SHALL NOT run the worker's work again. It SHALL run the read, and the fix
-round where the read reports findings, on any of the role's seats the gate admits, and SHALL
-request review once the read is recorded.
+due, whatever the in-flight skip says, unless a handoff about a failed read defers the item. It
+SHALL take an ordinary claim on the item and SHALL NOT run the worker's work again. It SHALL
+run the read, and the fix round where the read reports findings, on any of the role's seats the
+budget gate admits, and SHALL then hand back as the run that pushed the work would have.
 
 #### Scenario: The read runs when the budget returns
 

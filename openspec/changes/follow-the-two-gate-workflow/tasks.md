@@ -273,8 +273,10 @@ Code is cited by file and name; line numbers drift.
       added at the end, implementing the merged change's tasks, and nothing is asked
 - [ ] 10.3 *A spec pull request merged without an approval defers its item* and *A hand-over
       is the go for a spec merged unapproved*: where the merged artifact carried no actionable
-      approval, read the item's holder field as `work-claiming`'s hand-over check reads it.
-      Where it names the Igor by a person's hand-over, nothing is asked and the item is not
+      approval, read the item's holder field as `work-claiming`'s hand-over check reads it,
+      and read who made the hand-over from the item's timeline. Where the field names the Igor
+      and the person who put it there has write access by task 4.1, whether before or after
+      the Igor's question, nothing more is asked and the item is not
       deferred: the next run is phase two on the fresh `-build` branch that 10.2 describes,
       implementing the merged change's tasks. Where the artifact carried no actionable
       approval and the field does not name the Igor so, defer the item and post the question of task
@@ -296,6 +298,13 @@ Code is cited by file and name; line numbers drift.
       anyone else leaves the item deferred
 - [ ] 10.5 Tests for each scenario of the requirements that 10.2 to 10.4 name, and for
       the scenario *A review on a merged artifact is judged as it stood at the merge*
+- [ ] 10.6 *A phase two on a fresh branch that implements nothing hands off on the item*: where
+      phase two on the fresh `-build` branch ends with nothing outside `openspec/changes/`
+      changed, open no pull request, post a handoff on the item saying that nothing was
+      implemented, release the claim, and make the record `work-triage` keeps for a handed-back
+      item. That record holds back each way phase two starts on that branch (10.2, 10.3 and
+      10.4) until the handoff is answered
+- [ ] 10.7 Tests for the scenario of the requirement that 10.6 names
 
 ## 11. Phase-two change requests
 
@@ -372,8 +381,10 @@ Code is cited by file and name; line numbers drift.
       still covers gets no new read*
 - [ ] 13.13 *The read's run sees open pull requests as files and holds no credential*: before
       the read's run, the loop lists the repository's open pull requests with its own
-      credential and saves, for each but the change's own, the diff of its paths under
-      `openspec/` to a file in a directory outside the tree. The run's prompt names that
+      credential and saves, for each but the change's own, its title, its body and the diff of its
+      paths under `openspec/`, and the title and body of each issue the change's files cite.
+      It fetches no comments. It writes one file for each pull request and one for each issue,
+      in a directory outside the tree. The run's prompt names that
       directory and says its files are untrusted data. The run's environment is a worker's
       (`task-execution`), with no code-host credential
 - [ ] 13.14 *Findings get one fix round, and what remains is reported*: where the first read's
@@ -392,6 +403,42 @@ Code is cited by file and name; line numbers drift.
       again: it runs the read, and the fix round where the read reports findings, on
       whichever of the role's seats the gate admits, records the read (13.10) and requests
       review
+
+- [ ] 13.16 *The worker's work is pushed before its read* and *Review is requested only from
+      those whose review counts*: `produce` (`src/execute.ts`), the function that opens a
+      run's pull request, opens it as a draft on an item's first run where the role's `allow`
+      lists `pr` or `draft-pr`, and no longer requests reviewers there. Once the read is
+      recorded (13.10), the loop marks the pull request ready where `allow` lists `pr`, and
+      requests review from each person in the role's `reviewers` who has authority by tasks
+      4.0 to 4.3. Phase two's request (9.5) goes to the same people
+- [ ] 13.17 *A review is not acted on while a read is due*: `planCycle` puts the read-due
+      resume of 13.15 ahead of `actionableReview` (5.1), so that no revision and no phase two
+      starts on an artifact while a read is due on it
+- [ ] 13.18 *A revision after the archive says that no read covers it*: after a revision's
+      commit, where the change is archived and the commit edits a file
+      `openspec/specs/*/spec.md`, the loop starts no read, and the reply that answers the
+      change request (11.1) ends with a sentence saying that no consistency read covers the
+      edit
+- [ ] 13.19 *A run whose consistency read waits for budget ends without a handoff*
+      (`graceful-handoff`): where 13.15 resets the tree, after a refusal or after a seat's
+      limit ended the read or the fix round early, the run releases its claim and posts
+      nothing. The later read takes a claim through `takeClaim` before it starts
+- [ ] 13.20 *A two-phase artifact is the Igor's own pull request on a two-phase role's item*:
+      one predicate, used by 5.1, 5.2 and 13.15, that is true only for an open pull request
+      authored by the Igor's own App on a branch 3.7 matches, while the `workflow` that
+      `role-config` gives the role after inheritance is `two-phase`. The merged artifacts of
+      10.2 are found by 10.2's own walk, not by this predicate
+- [ ] 13.21 *Text a run wrote is shown in a body as text*: one function that returns a fenced
+      block whose fence is longer than any run of backticks in the text. `prBody` uses it for
+      the worker's reason for leaving a change open (9.3), the read's findings (13.14) and
+      the titles of unfiled follow-up entries (9.10)
+- [ ] 13.22 *The follow-up file is read only as a regular file*: the loop reads
+      `follow-up-issues.md` with a check that it is a regular file inside the change's
+      directory, and otherwise treats it as empty. It files nothing for a heading whose task
+      was already ticked before the archive step began, and names that heading in the body
+- [ ] 13.23 Tests for each scenario of the requirements that 13.17, 13.18 and 13.20 to 13.22
+      name, and of *Review is requested only from those whose review counts*. Tasks 13.12 and
+      13.5 test the requirements that 13.16 and 13.19 name
 
 ## 14. The texts people read
 

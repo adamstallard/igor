@@ -13,3 +13,22 @@ its handoff, posted before it releases the claim, and it SHALL post no handoff o
   `two-phase-workflow`'s *A revision that changes nothing is answered and handed off* and *A
   phase two that implements nothing hands off* require
 - **AND** no separate handoff is posted on the item
+
+### Requirement: A run whose consistency read waits for budget ends without a handoff
+
+Where the budget gate refuses a run's consistency read or the fix round (`two-phase-workflow`),
+or a seat's limit cuts either off, the Igor SHALL release its claim on the item and SHALL post
+no handoff, on the item or on the pull request, whatever *An Igor never goes silent on a claimed
+item* says. Nothing is lost and nobody need act: the worker's work is on the pull request, and
+the loop itself runs the read on a later cycle, under a new claim.
+
+#### Scenario: A read refused by the budget ends the run without a handoff
+
+- **WHEN** a run's worker commit is on the pull request, and the budget gate does not admit the
+  read's run
+- **THEN** the Igor releases its claim and posts no handoff, on the item or on the pull request
+
+#### Scenario: A fix round cut off ends the run the same way
+
+- **WHEN** a seat's limit cuts off the fix round
+- **THEN** the Igor releases its claim and posts nothing
