@@ -368,15 +368,19 @@ checkout needed.
 A *flagged run* is one whose worker met a question with a category, or ended before the Igor had
 its completed report. When such a run stops on a question it could not settle, it hands the item
 back without asking the question in the handback, and the item is *flagged-held*: Igor does not
-work it again until it is released. The question is kept on the host instead, in
+work it again, nor answer a mention on it, until it is released. The question is kept on the host instead, in
 `flagged-questions/<tracker>/<repo>/<item>/` under the state directory (`/var/lib/igor` under
 systemd and Docker, otherwise `$XDG_STATE_HOME/igor`, which is `~/.local/state/igor` when
 `XDG_STATE_HOME` is unset), as a randomly named `.md` file with the run's session-log copies
-beside it, whose names start with the same random name. Only the host has them; nothing of the
-question goes to any branch. On the state branch, Igor keeps a record of flagged holds, with one
+beside it, whose names start with the same random name. Only the host has them; nothing of the question goes to any branch. Under `igor run`, where workers run as your own user and could read those files, Igor keeps no
+question file and no session-log copy, and the ledger row says only that the question was not
+kept. The item is held all the same, and its entry in the record below names a file that was
+never written. On the state branch, Igor keeps a record of flagged holds, with one
 entry for each hold naming its state directory's id and its question file's random name.
 
-To release an item, read its question file, then on that host:
+To release an item, read its question file, then on that host; under `igor run` there is no file
+to read, so ask the item's people what it needs, then run the same command on the machine that ran
+it:
 
 ```bash
 igor release github/acme/api/12

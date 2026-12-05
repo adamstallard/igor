@@ -1,21 +1,5 @@
 ## Open Questions
 
-### For the owner
-
-- **Does a flagged-held item get answer runs?** `directed-interaction` (#140), which archives before this change, answers a mention by someone
-  with write access on any item with a model run that does not claim the item and posts a reply.
-  On a flagged-held item that run can meet the sensitive question that put the item on hold, and
-  no flagged-run rule limits a reply's text. Until the owner decides, nothing keeps such runs off
-  a flagged-held item. The alternatives: a flagged-held item gets no answer run until released, a
-  rule this change adds to `work-triage` and #140 cites; or answer runs go ahead under the
-  flagged-run rules.
-- **Is a flagged question safe on a host where workers run as the Igor's user?** Under `igor run`
-  the worker is the Igor's own user, so a later worker, on any item, can read every file under
-  `flagged-questions` and `handbacks/` on that host, with the questions, session-log copies and
-  private repository names they hold. Until the owner decides, those files are kept as on any
-  host. The alternatives: under `igor run`, keep no question or session-log copy on the host, saying only, in the handoff and the ledger
-  row, that a question was not kept; or refuse flagged work under `igor run`.
-
 ### Facts a task measures
 
 Each entry's task measures the fact before anything resting on it is built.

@@ -180,7 +180,8 @@ SHALL add no label that hands the item to another role, such as the inquisitor r
 A flagged run that stops on a question SHALL write
 `flagged-questions/<tracker>/<repo>/<item>/<name>.md` under the state directory, with the
 `<tracker>/<repo>/<item>` of the item's transcript path and a random `<name>`, mode 0600, owned by the Igor's user, in
-directories of mode 0700. The Igor SHALL NOT push, post or publish the file or its text.
+directories of mode 0700. The Igor SHALL NOT push, post or publish the file or its text. Under `igor run` the run writes no
+such file (*Under igor run a flagged run keeps nothing on the host*).
 
 #### Scenario: A flagged run's question is kept on the host, never pushed
 
@@ -305,6 +306,29 @@ is unsupported: both copies keep the one id file, so each takes the other's flag
 
 - **WHEN** the state directory's id file is a symbolic link
 - **THEN** the Igor treats the directory as having no id
+
+### Requirement: Under igor run a flagged run keeps nothing on the host
+
+Under `igor run`, where every worker runs as the Igor's own user and could read a kept file, a
+flagged run that stops on a question SHALL write no question file, delete every session-log copy
+`pinned-skills` (#174) made of its execution, add its hold's entry as under `igor serve`, naming a
+file name never written, and give its ledger row the `reason` `needs a person, question not kept`.
+It SHALL open no `question not kept` notice: nothing failed for an operator to fix.
+
+#### Scenario: A flagged run under igor run keeps no question
+
+- **WHEN** a flagged run under `igor run` stops on a `personal` question
+- **THEN** no file under `flagged-questions` holds it, and no copy of the execution's session logs
+  is left on the host
+- **AND** its handoff gives the reason `needs a person`, its ledger row gives `needs a person,
+  question not kept`, and no `question not kept` notice opens
+
+#### Scenario: A hold under igor run is held and released like any other
+
+- **WHEN** a flagged run under `igor run` has stopped on a question
+- **THEN** the record holds its entry, naming the state directory's id, and the item is
+  flagged-held until `igor release` or a writer's edit releases it, clearing the entry as for any
+  hold whose question was not kept
 
 ### Requirement: A question that cannot be kept does not stop the handoff
 

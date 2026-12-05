@@ -460,8 +460,10 @@ whose worker met such a question or ended before the Igor had its completed repo
 transcript, publishes no excerpt of its result, keeps only fixed words in its ledger row and
 handback, and pushes nothing to a `questions` branch. Where it stopped on a question, its
 handback asks nothing, and the Igor keeps the question in a file on its own host, under
-`flagged-questions/` in its state directory, with the execution's session-log copies beside it.
-The item is then *flagged-held*: a reply does not release it; `igor release` on the host does,
+`flagged-questions/` in its state directory, with the execution's session-log copies beside it. Under `igor run` the worker shares the
+Igor's user and could read those files, so the Igor keeps neither file, and its ledger row says only that the question was not kept.
+The item is then *flagged-held*: no run works it, not even an answer run on a mention, and a
+reply does not release it; `igor release` on the host does,
 and so does an edit by someone with write access, where the Igor can read who made the edit. The
 flagged-hold record on `igor-state` names, for each hold, only its state directory's random id
 and its question file's random name, and a lost record is rebuilt from the ledger. A process

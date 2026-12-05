@@ -78,9 +78,14 @@ carries, even a cure key (`stuck-conditions`).
 
 No run SHALL claim or work a flagged-held item until all its open flagged holds are released, as
 *A flagged hold is released only by the operator or a writer's edit* sets out, whatever starts it:
-the run #141 starts on a writer's reply, or the one `task-execution` starts to update the Igor's
-pull request. An answer run, which `directed-interaction` (#140) starts on a mention to post a
-reply, neither claims nor works the item, so this rule does not cover it.
+the run #141 starts on a writer's reply, the one `task-execution` starts to update the Igor's pull
+request, or the answer run `directed-interaction` (#140) starts on a mention. Any of them could
+meet the question the item is held for.
+
+#### Scenario: A mention on a flagged-held item starts no answer run
+
+- **WHEN** someone with write access mentions the Igor on a flagged-held item
+- **THEN** no answer run starts on it until the item is released
 
 #### Scenario: An Igor's unmergeable pull request on a flagged-held item is not brought up to date
 

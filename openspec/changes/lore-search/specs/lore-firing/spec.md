@@ -796,10 +796,10 @@ and as `answered_by` SHALL get its login with `[bot]` added.
 ### Requirement: A more private question's repository stays on the host
 
 Where a handback question concerns a repository more private than the lore repository, the
-handback record SHALL hold neither that repository, the concerns line nor the question's hash. The
-Igor SHALL keep all three in a file per handback comment under `handbacks/` in its state directory,
-following no link, as *Igor opens no link under flagged-questions* does. Where that file cannot be written, the run's ledger row SHALL say no process can run `miss-check`
-or `file-answer` for the question.
+handback record SHALL hold neither that repository, the concerns line nor the hash. The Igor SHALL
+keep the three in a file per handback comment under `handbacks/` in its state directory, following
+no link, except under `igor run`, where a later worker could read it and no miss check runs. Where
+no file is written, the run's ledger row SHALL say no process can check the question.
 
 #### Scenario: A private repository's name stays off a public state branch
 
@@ -812,7 +812,7 @@ or `file-answer` for the question.
 
 - **WHEN** a handback's question concerns the private `o/secret`, and the Igor cannot write its
   `handbacks/` file
-- **THEN** the run's record says that question can be checked by no process
+- **THEN** the run's ledger row says that question can be checked by no process
 
 ### Requirement: Only the process holding a private question's repository checks it
 
