@@ -527,9 +527,9 @@ PR #101 (`condition-backoff`) is merged, and its requirements are in force as th
       it removes or renames
 - [ ] 16.3 Before archiving, check that every other change modifying role-config's *A role
       declares its sources, lane, behaviour, permissions, and reviewers* or *Merge semantics
-      differ by field kind* (among open changes, #153, #140, #216 and, for the second only,
-      `lore-from-corrections`)
-      carries `reserve` in its copy, since a later block replaces this change's
+      differ by field kind* (among open changes, #140, #150, #153 and #216) carries `reserve` in
+      its copy, in the key list and among the monotonic fields. Each of them archives after this
+      change, so its block replaces this change's
 - [ ] 16.4 Before archiving, check that #175's task 1.10, which removes the live `/usage` read
       (decision 37), also removes task 6.1's skip of a seat with no token; where it does not, file
       that as an issue, and tick this task with a pointer to it

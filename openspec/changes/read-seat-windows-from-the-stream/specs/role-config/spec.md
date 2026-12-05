@@ -31,8 +31,11 @@ Its reserve merges as a monotonic field of *Merge semantics differ by field kind
 A role file SHALL support: `extends`, `seat`, `sources`, `lane`, `instructions`, `allow`,
 `commands`, `budget_share`, `reserve`, and `reviewers`. Each `sources` entry MUST name a
 `tracker` and carry that tracker's own query verbatim. Entries failing validation SHALL be
-rejected rather than loaded. `commands` names the shell commands a worker may run, is the only
-thing that lets one run anything at all, and is declared on the role and nowhere else.
+rejected.
+
+`commands` names the shell commands a worker may run, and nothing else lets a worker run a
+command. It is declared only in role files and the bases they extend, never in the repository the
+worker is working.
 
 #### Scenario: Well-formed role accepted
 
@@ -54,12 +57,12 @@ thing that lets one run anything at all, and is declared on the role and nowhere
 
 Inheritance SHALL merge each field by kind:
 
-- **Monotonic** for permissions and limits (`allow`, `commands`, `budget_share`, `reserve`, repositories
-  and surfaces in reach): a role MAY narrow any, `reserve` by raising it, and MUST NOT widen them.
-- **Override** for settings (`seat`, poll, settle and cooldown intervals): the most specific wins.
-- **Append** for `instructions` and `lane`: levels accumulate, lanes conjoined.
-
-An `allow` action outside its closed set SHALL be refused at load.
+- **Monotonic** for permission-shaped fields (`allow`, `commands`, `budget_share`, `reserve`, and
+  the repositories and surfaces a role reaches): a role MAY restrict what it inherits (raise
+  `reserve`) and MUST NOT widen it (lower `reserve`).
+- **Override** for settings (`seat`, and the poll, settle and cooldown intervals): the most
+  specific level wins.
+- **Append** for `instructions` and `lane`: levels accumulate, with lane constraints conjoined.
 
 #### Scenario: Role narrows a permission
 
@@ -76,12 +79,6 @@ An `allow` action outside its closed set SHALL be refused at load.
 - **WHEN** the org base permits the command `npm test` and a role also declares `npm install`
 - **THEN** validation fails, for the reason widening `allow` fails: a role that can grant
   itself a command can grant itself every command
-
-#### Scenario: An action outside the vocabulary is refused
-
-- **WHEN** a role's `allow` lists `unassign`
-- **THEN** the role is refused at load, and the refusal names the valid actions, the closed set
-  `allow` takes: `comment`, `review-comment`, `draft-pr`, `pr` and `label`
 
 #### Scenario: Setting overridden
 
