@@ -12,7 +12,7 @@
       Slack and `age` patterns.
 - [x] 1.5 `rememberUrlCredentials`: a user name with no password, or an empty one, is
       registered only with its host, as `<user>@<host>` written, percent-decoded and
-      percent-encoded, and with the whole URL, never bare (decision 14).
+      percent-encoded. The whole URL is registered too, and the bare name never.
 
 ## 2. Every write
 
@@ -59,9 +59,11 @@
 - [x] 3.7 Linear time: 64 KiB of `sk-ant-api03-`, `ghp_` or `github_pat_` repeated, each nearly a
       token, is redacted in under 200 ms, so no pattern backtracks over the text.
 - [x] 3.8 Measure a real fine-grained `github_pat_` token's length and character set, and
-      correct the pattern if it differs from 82 letters, digits or `_` (decision 12). Moved to
-      issue #218, which outlives this change.
+      correct the pattern if it differs from 82 letters, digits or `_`. Not done here:
+      moved to issue #218, which outlives this change.
 - [ ] 3.9 Check that curl, git and npm, quoting a proxy URL's credential in an error, quote its
-      host with it, as decision 14 assumes. Record what each prints under decision 14 in the
-      proposal; where one quotes the credential without its host, add that tool to decision 14's
-      accepted limits, or raise it with Adam if the miss matters
+      host with it, as *A proxy user name with no password is registered only with its host*
+      assumes. Record what each prints as Evidence in that requirement's Rationale entry in
+      `openspec/specs/task-execution/decisions.md`, and delete question 6 from `design.md`.
+      Where one quotes the credential without its host, name that tool among the entry's
+      limits, or raise it with Adam if the miss matters.

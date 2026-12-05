@@ -36,8 +36,8 @@ import { crc32 } from 'node:zlib'
  * length, and an Anthropic key with its type and version. Any other secret the Igor never held
  * is not redacted. Such a secret usually reaches the Igor's text from the repository it works
  * on or the item it reads, where anyone who can read the state branch or the post can already
- * read it. The cases where a secret Igor never held does reach its text from elsewhere are listed
- * under Still open in `openspec/changes/redact-state-branch/proposal.md`.
+ * read it. It reaches the Igor's text from elsewhere when a worker prints a host file, or a
+ * variable whose name holds none of `TOKEN`, `KEY`, `SECRET`, `PASSWORD` and `CREDENTIAL`.
  */
 
 export const REDACTED = '[redacted]'
@@ -109,11 +109,10 @@ export function rememberKey(pem: string): void {
  *
  * **Don't register such a user name bare**, by its shape or any other test. It is usually a
  * person's login, often equal to a GitHub owner, and would then be redacted from item ids,
- * state-branch keys and posted links. A test of its shape errs both ways: decision 14 in
- * `openspec/changes/redact-state-branch/proposal.md` records a length and plain-name test taking
+ * state-branch keys and posted links. A test of its shape errs both ways:
+ * `openspec/specs/task-execution/decisions.md` records a length and plain-name test taking
  * real logins for tokens and single-case tokens for names. No item id holds `<user>@<host>`, and
- * a tool that quotes a proxy's credential is expected to quote its host with it (task 3.9 checks
- * that).
+ * a tool that quotes a proxy's credential is expected to quote its host with it.
  */
 export function rememberUrlCredentials(url: string): void {
   const authority = /^(?:[a-z][a-z0-9+.-]*:\/\/)?([^/?#]*)/i.exec(url)?.[1] ?? ''
