@@ -36,11 +36,11 @@
       filter 1 does* and *igor lore-search keeps a project entry from a more visible item's
       run*
 - [ ] 2.5 The Igor runs `branch-search` from the skill version in the worker's pinned skills
-      directory (`pinned-skills`), with its own App token, on the item's repository's and the
-      lore repository's questions branches, and passes the JSON on unchanged; a failed call
-      names its branch as not searched. Tests for the scenarios of *The Igor reads two questions
-      branches with branch-search*, *A branch search that fails is named as not searched* and
-      *igor holds no copy of the questions-branch rules*, against a stub script
+      directory (`pinned-skills`), with its own App token, on the item's repository's and the lore
+      repository's questions branches, passing `--in-scope` with the run's in-scope entry ids, and passes the script's JSON output on unchanged; a failed call names its branch as not searched. Tests for the
+      scenarios of *The Igor reads two questions branches with branch-search*, *A branch search
+      that fails is named as not searched*, *igor holds no copy of the questions-branch rules* and
+      *The Igor passes branch-search the run's in-scope entries*, against a stub script
 - [ ] 2.6 The Igor runs `miss-check` for a reply a worker names, reading the reply by its id and
       its handback record (4.4), and `file-answer` for each question it pushed to a more private
       repository. Tests for the scenarios of *The Igor checks a reply's miss file for its
@@ -86,7 +86,8 @@
       checked for visibility and for an id taken out of scope. Tests for each scenario of
       `lore-review`'s requirements. No role can list `propose-lore` until
       `lore-from-corrections` adds it to the vocabulary, so until then the tests run against a
-      role fixture that lists it
+      role fixture that lists it. Whom a run entry's pull request is assigned to waits on
+      `design.md`'s question on its author
 
 ## 4. The handback
 
@@ -100,8 +101,11 @@
 - [ ] 4.3 Each question is posted exactly as its file holds it. A test for *A handback posts
       each question as its file holds it*
 - [ ] 4.4 The handback record on the state branch: comment id and time; per question its number,
-      hash, concerns line, repository, and pushed file's date and suffix; no text. Tests for *The
-      Igor records each handback's questions without their text*
+      hash, concerns line, repository, and pushed file's date and suffix; no text. A question's
+      repository and concerns line go under `handbacks/` in the state directory instead where that
+      repository is more private than the lore repository. Tests for *The Igor records each
+      handback's questions without their text* and *A more private question's repository stays on
+      the host*
 - [ ] 4.5 A question about a more private repository is pushed to that repository's questions
       branch and not asked in the handback. Tests for *A question about a more private
       repository is asked on its own questions branch*
@@ -142,10 +146,13 @@
 
 ## 6. Identity
 
-- [ ] 6.1 At startup the Igor writes its App id, bot login, bot user id and, where it acts on
-      Linear, its Linear app user's id to the state branch under its role, rewriting only a
-      changed value. Tests for *An Igor records its identity for
-      the answer service*
+- [ ] 6.1 `igor identity <role>` prints `igors/<role>.yaml`'s contents from the App's credentials
+      and, where the role acts on Linear, its Linear app user. Tests for *igor identity prints
+      the file a role's setup adds*
+- [ ] 6.2 At startup `igor run` and `igor serve` read `igors/<role>.yaml` from the lore
+      repository's default branch and refuse to start on an absent or unreadable file, or a key missing, extra or different. Tests, through `igor identity`'s output and the startup check, for each scenario of
+      *An Igor's identity is published in a file on the lore repository* and *An Igor refuses to
+      start without its own identity entry*
 
 ## 7. Facts to check before anyone relies on them
 

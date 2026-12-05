@@ -172,8 +172,10 @@ completed. The provider's own reply is no report.
 
 ### Requirement: Every model step of an execution counts as a worker run
 
-Each model step igor runs in an execution after its first worker run, such as one that writes a
-pull request body, SHALL send a completed report as a worker does and count as a worker run.
+Each model step igor runs in an execution besides its worker runs, such as one that writes a
+pull request body, SHALL send a completed report as a worker does and count as a worker run,
+except a step that runs a prompt fixed in igor's code and is given no text of the item, its
+repository or an earlier run.
 Every rule for a flagged run SHALL cover the whole execution, any summary of an earlier worker run
 included.
 
@@ -195,6 +197,12 @@ included.
 - **WHEN** a worker run completes its report without the flag, and the step that writes the pull
   request body ends before the Igor has that step's completed report
 - **THEN** the execution is flagged
+
+#### Scenario: A fixed-prompt step on no item text is not a worker run
+
+- **WHEN** after a worker run, igor runs a model step whose prompt is fixed in its code and holds
+  no text of the item, its repository or the worker run, and that step sends no report
+- **THEN** the execution is not flagged for that step
 
 ### Requirement: A flagged run writes no transcript
 

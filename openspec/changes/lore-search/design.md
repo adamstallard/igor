@@ -2,48 +2,15 @@
 
 ### For the owner
 
-- **How does a process tell that a requested release cannot finish because no running process
-  uses the hold's state directory?** The spec counts a release stuck when its entry names a
-  state directory other than the role's serving process's (`work-triage`'s *A requested release
-  that cannot finish opens a notice*), and that rule stands until the owner answers. The
-  alternative is to have `one-process-per-role` record each serving process's state-directory id
-  in its serving record; its weakness is that an `igor run`, which keeps no serving record,
-  would still go unseen.
-- **Where does an Igor publish its identity for the answer service?** The spec has each Igor
-  write its App id, bot login and bot user id to the state branch (`surface-adapter`'s *An Igor
-  records its identity for the answer service*), and that rule stands until the owner answers.
-  Its weakness: anyone who can push to the lore repository can also write that branch, and so
-  could list an App of their own as an Igor's. The alternatives are a file a person adds by pull
-  request at setup, or no record, with the answer service (shared-skills #128) trusting the Apps
-  that the lore repository's owner owns.
-- **Does `propose-lore` cover every lore entry a run reports?** `lore-from-corrections` defines
-  it as turning a person's correction into a candidate entry; this change also gates a run's
-  promotions and lessons from misses on it (`lore-review`'s *The Igor proposes a run's lore
-  entries as provisional*), and that rule stands until the owner answers. The alternatives are a
-  separate action for a run's own entries, or proposing only corrections. Whichever stands, the
-  entry's provenance must name an author: the lore-review spec in force opens one pull request
-  per dominant author.
-- **May the handback record name a private repository on a public state branch?** It keeps each
-  question's repository so a later run can find its file (`lore-firing`'s *The Igor records each
-  handback's questions without their text*), and that rule stands until the owner answers. A
-  question about a private repository then has that repository's name on the lore repository's
-  state branch. Where the role works that repository, igor #220 keeps the lore repository
-  private; where it does not, the state branch may be public. The alternatives are keeping such
-  a question's repository only on the host, or asking no such question.
-- **May a questions-branch hit show what an out-of-scope entry says?** The lore repository's
-  questions branch serves every role, and igor passes `branch-search`'s output on unchanged
-  (`lore-firing`'s *igor holds no copy of the questions-branch rules*), so a hit may quote an
-  answer that cites an entry outside the run's role's scope. Passing the output on unchanged
-  stands until the owner answers. The alternatives are having the skill filter hits by a scope
-  igor passes it, or searching only the item's repository's questions branch.
-- **Must the model steps igor runs itself send a completed report?** Every model step after an
-  execution's first worker run counts as a worker run (`task-execution`'s *Every model step of
-  an execution counts as a worker run*), so a step that sends no whole-marked report flags the
-  run. The steps #153 and #175 add, such as the first call of the prose skill and the calls that
-  sign a commit's trailers, send none, so every execution that runs them is flagged: no
-  transcript and no pull request summary. Counting every step stands until the owner answers.
-  The alternatives are having those steps send one, or exempting steps that run igor's own fixed
-  prompts.
+- **Who is the author of a lore entry a run proposes?** Proposing groups candidates by their
+  *dominant author*, the person who contributed most of an entry's provenance, opens one pull
+  request per dominant author and assigns it to that person (`lore-review`'s *Candidates are
+  proposed as pull requests, one per dominant author*). This change names no author for an entry
+  a run reports, and a lesson drawn from miss files has no person behind it. The proposing rule
+  stays in the spec, but nobody is assigned a run entry's pull request until the owner answers;
+  the rest of task 3.9 goes ahead. The alternatives: the person whose answer the entry records,
+  with any other entry going to the assignee of the item whose run reported it; or no author,
+  with the lore repository's code owners reviewing.
 
 ### Facts a task measures
 

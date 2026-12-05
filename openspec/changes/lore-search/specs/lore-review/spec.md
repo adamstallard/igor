@@ -54,11 +54,11 @@ its question concerns, the promoted log file, or the miss files it draws on.
 
 ### Requirement: The Igor proposes a run's lore entries as provisional
 
-Where its role's `allow` lists `propose-lore` (`lore-from-corrections`), the Igor SHALL open a pull
-request adding each reported entry as a `provisional` entry at `entries/<id>.md`, with the fields
-the lore store requires and an id passing its id rule, where *A public destination refuses
-privately-sourced entries* allows it. The entry's source is its provenance; for a promoted log file that is every repository its
-`repository` and `asked_from` keys name and its `asked_in` URL points into.
+Where its role's `allow` lists `propose-lore` (`lore-from-corrections`), the Igor SHALL propose
+each entry its run reports, of any kind, as a `provisional` entry at `entries/<id>.md`, grouped
+as proposing groups any candidate, where *A public destination refuses privately-sourced
+entries* allows it. An entry's provenance is the repositories it was drawn from: for a promoted
+log file, those its `repository` and `asked_from` name and its `asked_in` points into.
 
 #### Scenario: A run's entry is proposed as provisional
 
@@ -71,6 +71,13 @@ privately-sourced entries* allows it. The entry's source is its provenance; for 
 - **WHEN** a run reports an entry whose source is the private `o/api`, and the lore repository is
   public
 - **THEN** the Igor opens no pull request for it, and the run's record counts it as not proposed
+
+#### Scenario: propose-lore covers a lesson from misses
+
+- **WHEN** a role allows `propose-lore`, and its run reports a lesson drawn from miss files on the
+  private lore repository's questions branch
+- **THEN** the Igor opens a pull request adding the entry as `provisional`
+- **AND** the entry's provenance is the repositories those miss files concern
 
 #### Scenario: A role without propose-lore proposes nothing
 

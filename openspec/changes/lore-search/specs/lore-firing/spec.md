@@ -243,19 +243,35 @@ item's run* keeps from firing into the run, nor give any count or mention of one
 For each search, the Igor SHALL run the inquisitor skill's `branch-search`, from the script in its
 worker's pinned skills directory (`pinned-skills`) and with its own credentials, on the item's repository's questions
 branch and on the Igor's lore repository's. It SHALL pass the item's repository as `--item`, adding
-`--linear` for a Linear item, and return each hit as the script labelled it.
+`--linear` for a Linear item, and `--in-scope` (*The Igor passes branch-search the run's in-scope
+entries*), and return each hit as the script labelled it.
 
 #### Scenario: A worker's search gets the item's questions branch from its Igor
 
 - **WHEN** a worker on an item of `o/api` runs `igor lore-search`
-- **THEN** the Igor runs `branch-search` with `--item o/api` on the questions branches of `o/api`
-  and of its lore repository, with its own credentials
+- **THEN** the Igor runs `branch-search` with `--item o/api` and `--in-scope`, once on the
+  questions branch of `o/api` and once on that of the Igor's lore repository, with its own
+  credentials
 - **AND** the worker receives each hit as the script labelled it, having fetched nothing itself
 
 #### Scenario: A Linear item's search passes --linear
 
 - **WHEN** a worker on a Linear item whose work runs in `o/web` runs `igor lore-search`
-- **THEN** the Igor runs `branch-search` with `--item o/web --linear`
+- **THEN** the Igor runs `branch-search` with `--item o/web --linear` and `--in-scope`
+
+### Requirement: The Igor passes branch-search the run's in-scope entries
+
+The Igor SHALL pass `branch-search` `--in-scope <path>`, a file listing one id per line: each
+entry whose scope covers the run's role, in the store as the run read it, of any status, since
+the list bounds scope, not status. `branch-search` drops each hit that cites an entry the file
+does not list, out of scope or absent from the store as read (shared-skills #128).
+
+#### Scenario: A hit citing an out-of-scope entry is not shown
+
+- **WHEN** the lore repository's questions branch holds an answer citing `billing-retries`, an
+  entry scoped to another role, and a worker's search matches it
+- **THEN** the file the Igor passes as `--in-scope` does not list `billing-retries`, and the
+  worker receives no hit for that answer
 
 ### Requirement: A branch search that fails is named as not searched
 
@@ -657,8 +673,8 @@ Linear file SHALL have none, since a Linear mention names no GitHub login.
 
 When it posts a handback, the Igor SHALL record on the state branch, under the item, the
 comment's id and time and, per question, its number among the handback's list items, its hash,
-its concerns line or that it had none, the repository its file was for, and any pushed file's date
-and suffix. The record SHALL hold no question text, and it, never the comment, says what the Igor
+its concerns line or that it had none, the repository its file was for, except where *A more private question's repository stays on the host* moves those two to the
+host, and any pushed file's date and suffix. The record SHALL hold no question text, and it, never the comment, says what the Igor
 asked.
 
 #### Scenario: The Igor's handback record holds no question text
@@ -707,11 +723,11 @@ Igor SHALL write the comment's whole text, line breaks kept, as the answer, and 
 
 ### Requirement: The Igor sets an answer's authority from its author's access
 
-The Igor SHALL set `authority: decision` only when the answering comment's author is a person with
-write access to what the question concerns, read through GitHub's API with its own credentials,
-and `input` otherwise, for a bot account or a permission it cannot read. For a bot's comment,
-even a relay's `User says: ` post of a person's words, `answered_by` SHALL be the bot's login with
-`[bot]` added.
+The Igor SHALL set `authority: decision` only where the answering comment's author has write
+access to what the question concerns, read with its own credentials as `permissions.push` from
+GitHub's collaborator permission endpoint, and `input` otherwise, an unreadable permission
+included. A bot account SHALL count as having no write access, whatever the endpoint reports,
+and as `answered_by` SHALL get its login with `[bot]` added.
 
 #### Scenario: A writer's answer is a decision
 
@@ -728,6 +744,21 @@ even a relay's `User says: ` post of a person's words, `answered_by` SHALL be th
 - **WHEN** the Igor cannot read the commenter's permission on the repository the question
   concerns
 - **THEN** the pushed file holds `authority: input`
+
+### Requirement: A more private question's repository stays on the host
+
+Where a handback question concerns a repository more private than the lore repository, the
+handback record SHALL hold neither that repository nor the concerns line. The Igor SHALL keep
+both, by comment id and question number, in a file under `handbacks/` in its state directory,
+opened as *Igor opens no link under flagged-questions* says. Only a process with that state
+directory SHALL run `miss-check` or `file-answer` for that question; others report it unchecked.
+
+#### Scenario: A private repository's name stays off a public state branch
+
+- **WHEN** a handback's question concerns the private `o/secret`, and the lore repository is public
+- **THEN** the state branch's handback record holds the question's number and hash, and neither
+  `o/secret` nor its concerns line
+- **AND** the Igor's state directory holds both under `handbacks/`
 
 ### Requirement: The Igor pushes an answer only for a question its record holds
 
