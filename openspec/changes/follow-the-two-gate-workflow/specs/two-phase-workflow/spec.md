@@ -153,12 +153,12 @@ cycle that records the read SHALL post the reply, unless a person's stop ended t
 
 ### Requirement: Only a handoff that defers the item answers a mention whose read is due
 
-While the read of a run that a mention started is still due, a handoff the Igor posts on the
-mention's item SHALL link the mention only where `work-triage` defers the item for that
-handoff until a person answers. Such a handoff is the reply to the mention, as
-`directed-interaction` has it, and no reply follows the read. Any other SHALL NOT link it.
-Once the read is recorded, a handoff the Igor posts on the item in place of a reply it could
-not post SHALL link the mention, and is then its reply.
+While the read of a run that a mention started is still due, a handoff on the mention's item
+SHALL link the mention only where `work-triage` defers the item for it until a person
+answers. Such a handoff is the reply to the mention, and no reply follows the read. No other
+SHALL link it, although `directed-interaction` has a run's handoff link its mention. Once the
+read is recorded, a handoff posted because posting the reply failed SHALL link it, and is
+its reply.
 
 #### Scenario: A handoff from such a run does not answer the mention
 
@@ -1469,30 +1469,41 @@ failed.
 
 ### Requirement: A run records what it still owes when it pushes its work
 
-When a run pushes its worker's work on a two-phase artifact, it SHALL write in the execution
-log what it still owes: whom it is to ask for review, each reply it owes, and the worker's
-text for the pull request's body. The entry that *A request for review that could not be made
-is made on a later cycle* has a run write SHALL close that record.
+When a run pushes its worker's work onto a two-phase artifact, it SHALL write in the execution
+log its kind (first run, revision, phase two or mention's run) and the identifier of each
+review it answers or mention it owes a reply: no worker's text and no person's name. A run
+that reaches its last step SHALL write the entry of *A request for review that could not be
+made is made on a later cycle*, also where it asks nobody, which closes the record. A commit
+after a lost claim SHALL write none.
 
 #### Scenario: A revision's record names the change request it answers
 
 - **WHEN** a revision's run pushes its worker's work
-- **THEN** its record names the change request it answers, and that review's author as the
-  one to ask again
+- **THEN** its record says that the run is a revision and holds the identifier of the change
+  request it answers, and no login and no text of the worker's
+
+#### Scenario: A commit after a lost claim leaves no record
+
+- **WHEN** a claim is lost during phase two and the loop commits what exists onto the artifact
+- **THEN** no record is written, so no later cycle finishes anything for that commit, and the
+  item waits for a person as `task-execution` has it
 
 ### Requirement: A run that ended between its read and its review request is finished later
 
 On each cycle the loop SHALL resume an own open two-phase artifact on which no read is due
 and whose newest record of *A run records what it still owes when it pushes its work* is not
-closed. It SHALL claim the item as a worker's run does, SHALL run no worker's work again, and
-SHALL do what that run had left to do.
+closed, before it acts on any review of that artifact. It SHALL claim the item as a worker's
+run does, SHALL run no worker's work again, and SHALL take each step of a run of that kind
+that the artifact does not show as done, looking up by the record's identifiers whom to ask
+and what to answer.
 
 #### Scenario: A phase-one run killed after its read is finished by a later cycle
 
 - **WHEN** phase one's run recorded its read and its process was killed before it marked the
   pull request ready
 - **THEN** a later cycle claims the item, marks the pull request ready where the role's `allow`
-  lists `pr`, requests review from those the record names, and writes the review-request entry
+  lists `pr`, requests review from the role's reviewers with authority, and writes the
+  review-request entry
 - **AND** it starts no worker run and no read
 
 #### Scenario: At phase two the archive step and the new body come first
@@ -1500,25 +1511,33 @@ SHALL do what that run had left to do.
 - **WHEN** phase two's run was killed after its read was recorded and before the archive
   step, and the worker's recorded answer is that every requirement is met
 - **THEN** the later cycle runs the archive step, replaces the title and body as phase two
-  does, taking the worker's text from the record, and then requests review
+  does, without the worker's summary, and then requests review
 
 #### Scenario: A revision that was cut short still answers its change request
 
 - **WHEN** a revision's run was killed after its read was recorded and before its reply
-- **THEN** the later cycle posts the reply the record owes, naming the change request, and
-  asks that review's author to review again
+- **THEN** the later cycle looks up each change request by the identifier in the record,
+  posts the reply that names them, and asks each one's author to review again
+
+#### Scenario: A reply already posted is not posted twice
+
+- **WHEN** a revision's run was killed after it posted its reply and before its review request
+- **THEN** the later cycle finds that reply on the artifact, posts none, and asks the change
+  request's author to review again
 
 #### Scenario: A mention's run that was cut short gets its reply and no review request
 
-- **WHEN** a mention's run was killed after its read was recorded and before its reply, and
-  its record names the mention and nobody to ask
-- **THEN** the later cycle replies to the mention and requests no review
+- **WHEN** a mention's run was killed after its read was recorded and before its reply
+- **THEN** the later cycle replies to the mention the record identifies, unless the item
+  shows a handoff that already answered it, and requests no review
 
-#### Scenario: The body says that the read's findings may be missing
+#### Scenario: The body opens by saying that the run was cut short
 
-- **WHEN** the killed run recorded its read and had not yet rewritten the body
-- **THEN** the body the later cycle writes says that the run ended before it wrote here, so
-  any finding of its read is not shown
+- **WHEN** a run of any kind was killed after its read's commit, which records only that the
+  read ran, and before it wrote the read's findings into the body
+- **THEN** the later cycle puts first in the body one sentence that says both things: the run
+  ended before it wrote here, and the worker's summary and any finding of its read are
+  therefore not shown
 - **AND** it carries no line of *Where the code host offers no draft, the pull request opens
   ready and unreviewed*
 
@@ -1526,7 +1545,15 @@ SHALL do what that run had left to do.
 
 - **WHEN** a revision's worker changed only code, so that its push made no read due, and its
   process was killed before the review request
-- **THEN** a later cycle claims the item and does what the record owes, with no read between
+- **THEN** a later cycle claims the item and does what the run had left to do, with no read
+  between
+
+#### Scenario: A review that arrived meanwhile waits for the finish
+
+- **WHEN** an artifact has an open record and no read due, and a person with authority has
+  requested changes on it since the run was killed
+- **THEN** the cycle finishes the killed run first, and the change request starts its
+  revision on a later cycle
 
 #### Scenario: A commit that no open record covers starts nothing
 
@@ -1585,7 +1612,7 @@ while a read is due. The cycle that requests review SHALL first remove that line
 Where the code host refuses a draft because the repository offers none, and the role's
 `allow` lists `draft-pr` and not `pr`, the loop SHALL open no pull request, and the Igor SHALL
 hand off on the item, saying that the repository offers no draft pull requests and naming the
-pushed branch. The loop SHALL record the handoff under the cure key `role:<role>:drafts@<repository>`.
+pushed branch. The loop SHALL record the handoff under the cure key `role:<role>:drafts`, and the repository with it.
 
 #### Scenario: A role that may open only drafts hands off where there are none
 
@@ -1593,7 +1620,8 @@ pushed branch. The loop SHALL record the handoff under the cure key `role:<role>
   because the repository offers none
 - **THEN** no pull request is opened, and the Igor hands off on the item, saying that the
   repository offers no draft pull requests and naming the branch it pushed
-- **AND** the handoff is recorded under the cure key that names the role and the repository
+- **AND** the handoff is recorded under the cure key that names the role, together with the
+  repository's name
 
 ### Requirement: A stop or a lost claim after the worker's push ends the run where it stands
 
@@ -1616,7 +1644,8 @@ Only where the item passes the stop gate and the deferral gate, and nobody holds
 it, this Igor included, SHALL the loop resume an artifact for its read, finish a run (*A run
 that ended between its read and its review request is finished later*), or request review on
 a later cycle. The role's lane, its filter on which items it takes, SHALL NOT apply to any
-of the three, and none SHALL make a triage call or hold back its item's source's watermark.
+of the three, and none SHALL make a triage call or hold
+back a watermark, whatever `work-discovery` says.
 
 #### Scenario: A stopped item's read waits
 
@@ -2015,7 +2044,8 @@ step's run fails on its seat, the Igor SHALL do for the item what `seat-budget` 
   conditions on the role's seats then stop the role from taking items
 - **THEN** no cycle tries that read except as a probe, as `stuck-conditions`' *While a
   condition stops the role, a resume is tried only as its probe* has it
-- **AND** the gate is asked nothing for it, so nothing is posted on its item
+- **AND** on a cycle where that read is not the probe, the loop does not put it to the budget
+  gate, so there is no refusal and nothing is posted on its item
 
 #### Scenario: An archive step no seat can run leaves the change unarchived
 
