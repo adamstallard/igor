@@ -1,27 +1,11 @@
-## MODIFIED Requirements
+## ADDED Requirements
 
-### Requirement: An Igor claims before it starts
+### Requirement: A reply to a mention takes no claim
 
-Every pickup SHALL take a claim on the tracker before any work begins. An Igor MUST NOT produce
-an artifact for an item it has not claimed, except a reply to a mention, or an issue the Igor
-files at a mention's request, where `directed-interaction` lets it go unclaimed. Neither is a
-pickup. This rule MUST NOT be
-configurable.
-
-#### Scenario: Claim precedes work
-
-- **WHEN** triage returns proceed for an item
-- **THEN** a claim is taken before the worker is invoked
-
-#### Scenario: Unclaimed work refused
-
-- **WHEN** a claim cannot be taken for any reason
-- **THEN** no work is performed on that item
-
-#### Scenario: Rule not overridable
-
-- **WHEN** configuration attempts to disable claiming
-- **THEN** validation fails, because claiming is the coordination mechanism the system exists to provide
+Whatever *An Igor claims before it starts* says of producing an artifact for an unclaimed item,
+an Igor SHALL take no claim for a reply to a mention, or for an issue it files at a mention's
+request where the role claims on another tracker, as `directed-interaction` allows. Neither is a
+pickup.
 
 #### Scenario: An answer is posted unclaimed
 

@@ -30,8 +30,9 @@
   The issue goes in the item's own repository, so words from a private repository stay where only
   its collaborators can read them. Filing grants nothing, since a person with write access could
   open the issue themselves. Where the role claims on another tracker, the issue goes there
-  instead, as a chat request's issue does under `work-claiming`, so the copied words leave the
-  repository. No `@` in the issue notifies anybody, which keeps the people a
+  instead, the tracker where `work-claiming` files a chat request's issue. The copied words then
+  leave the repository; whether that is acceptable for a private repository is open in the
+  change's design.md. No `@` in the issue notifies anybody, which keeps the people a
   request names from being pinged by an issue they did not ask for. Each `@` is followed by
   U+200B, a zero-width space, rather than the copied words being wrapped in a code span, which a
   backtick or blank line in them would end early. Writing `@` as `&#64;` does not work either: it

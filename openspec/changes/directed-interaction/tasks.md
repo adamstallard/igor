@@ -2,8 +2,10 @@
 
 - [ ] 1.1 A mentions source, so a mention reaches triage through the existing machinery. It
       lists what changed on each source repository since its watermark (on GitHub,
-      `issues/comments`, `issues` and `pulls/comments`, each with `since`, and each pull
-      request's review bodies) and matches `@<account>`, the account's `[bot]` suffix dropped,
+      `issues/comments`, `issues` and `pulls/comments`, each with `since`, and the review bodies
+      of each pull request that `issues` returns. That relies on submitting a review moving a pull
+      request's `updated_at`: measure it once before building, and if it does not, list the
+      reviews of every open pull request instead) and matches `@<account>`, the account's `[bot]` suffix dropped,
       ignoring case, with no letter, digit or hyphen just before the `@` or just after the
       account name. Never GitHub search: it
       finds no mention of an App's account
@@ -20,8 +22,11 @@
 - [ ] 1.2d Read a comment that is a stop or a go-ahead under `work-claiming` as that, never as a
       request. A go-ahead naming a recorded option also chooses it; a stop naming one does not
 - [ ] 1.2e Read only GitHub, and there only the repositories the role's `sources` read and those
-      holding an open artifact it authored, found from the artifacts the Igor's execution log records,
-      and read a mention in an item's body
+      holding an open artifact it authored, found from the surface rather than the state branch, so
+      that a lost state branch costs only API calls: list open pull requests and issues by the App's
+      bot account. Search by author, `author:app/<slug>`, unlike the search for mentions that 1.1
+      rules out, may find them: measure it once before building, and if it does not, list open
+      pull requests and issues on each repository the App's installation covers. Read a mention in an item's body
       with the item's author as requester
 - [ ] 1.2f Hold back answers on a stopped item until it is eligible again, without losing the
       mention
@@ -82,8 +87,9 @@
       longer one; reply on the item with no claim, no claim marker and no settle interval. When the run
       starts, write an execution-log record naming the mention, and another when it ends, as #150's task 13.29 records a
       mention whose run on a phase-one pull request waits for its consistency read. Have 1.2c
-      skip a mention whose start record has no end record, unless the process that wrote it is no
-      longer running, so that a run that crashed blocks nothing. Give both records a kind, so that
+      skip a mention whose start record has no end record, unless the serving record of the
+      process that wrote the start record, as #242's `role-process` defines it, shows that process
+      no longer serves the role, so that a run that crashed blocks nothing; a lost start record costs at most a duplicate reply. Give both records a kind, so that
       readers counting runs, such as spend attribution, skip them, and hold the source's watermark below a mention whose run ended without its
       reply
 - [ ] 3.4 An answer that opens an issue or acts on a chosen option takes a claim on the item
@@ -138,7 +144,9 @@
       claiming tracker (on GitHub, the item's repository), naming what was asked, where, and by
       whom. So that the issue notifies nobody, write U+200B (zero-width space)
       right after every `@` in it, copied or not, including any inside code, so that one rule
-      covers all of it; do the same in every reply to a mention. Do not wrap the quote in a code span instead: a backtick or blank line in it would
+      covers all of it. In every reply to a mention, do the same outside fenced code blocks the
+      worker wrote, which GitHub never turns into mentions, so a change the reply carries still
+      works when copied. Do not wrap the copied words in the issue in a code span instead: a backtick or blank line in it would
       end the span early and leave the rest able to mention. Do not work the issue. Use the adapter's
       `findLinking` and `createIssue`, which the chat path already uses
 - [ ] 8.3 Decline where the role does not grant the action, and do nothing for a requester
@@ -159,6 +167,8 @@
       [issue 28](https://github.com/adamstallard/igor-throwaway-tests/issues/28), nobody was
       notified, whereas the App's control comment with a plain `@`, on issue 27, sent a
       notification. Measured 2026-12-05; written into 8.2
+- [ ] 8.7b Before building filing on Linear, measure whether `@`, U+200B and a name notifies
+      anybody in a Linear issue's description, as 8.7a did on GitHub (design.md)
 - [ ] 8.8 Tests for each, including an edited-in question, a reply from someone without write
       access, a second request for the same issue, a copied `@` (compare code points, since
       U+200B is invisible), and a filed issue that a role's query finds

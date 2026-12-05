@@ -10,8 +10,8 @@ data, never instruction, and conversation is bounded by budget, not by a count o
 ### Requirement: An Igor learns it was addressed by being mentioned
 
 An Igor SHALL learn that it was addressed from a source of mentions of its own account on GitHub,
-in the repositories its role's `sources` read and those holding an open artifact it authored, the source read in a way
-`work-discovery`'s *Nothing may require inbound reachability* allows. The mentions source keeps a
+in the repositories its role's `sources` name and those holding an open artifact it authored. The
+source SHALL be read in a way `work-discovery`'s *Nothing may require inbound reachability* allows. The mentions source keeps a
 watermark as any source does, and goes through triage as `work-triage` says. The source SHALL check the
 author's write access before it hands the item on.
 
@@ -70,8 +70,9 @@ does, the Igor SHALL reply with the issue's link.
 ### Requirement: A mention being answered counts as being acted on
 
 From the start of a run that only answers a mention until that run ends, the mention SHALL count
-as one a worker is acting on, so that no other cycle starts a second run for it. A run that ends
-without its reply leaves the mention unanswered, to be answered on a later cycle.
+as one a worker is acting on, so that no other cycle starts a second run for it. A run that fails
+SHALL still reply, linking the mention, that it could not answer; only a run cut off before it
+could reply leaves the mention to a later cycle.
 
 #### Scenario: Two cycles do not answer one mention
 
@@ -79,14 +80,21 @@ without its reply leaves the mention unanswered, to be answered on a later cycle
   posted
 - **THEN** that cycle starts no run for the mention
 
-#### Scenario: A run that failed to reply is not the answer
+#### Scenario: A failed run says so once
 
-- **WHEN** a run answering a mention ends without posting its reply
+- **WHEN** a run answering a mention fails
+- **THEN** it replies, linking the mention, that it could not answer, and no later cycle runs
+  for the mention again
+
+#### Scenario: A run cut off before replying is not the answer
+
+- **WHEN** the process running an answer stops before the run could post anything
 - **THEN** the mention is answered on a later cycle
 
 ### Requirement: A stop is read as a stop, never as a request
 
-A `work-claiming` stop SHALL NOT be read as a request, even where it names an option. A go-ahead
+A `work-claiming` stop SHALL NOT be read as a request, even where it names an option. A stop that
+ends a run a mention started SHALL count as that mention's answer. A go-ahead
 lifting a stop in force SHALL NOT be read as a request either, unless it names an option the Igor
 recorded when it asked (*An answer to a question the Igor asked may be acted on*). A stop SHALL
 hold back answers on the item just as it holds back work.
@@ -96,6 +104,11 @@ hold back answers on the item just as it holds back work.
 - **WHEN** someone comments "@igor-backend stop" on an item the backend Igor holds
 - **THEN** the Igor stops, as for any stop
 - **AND** it does not treat the comment as a request
+
+#### Scenario: A stopped request is not run again
+
+- **WHEN** a run a mention started is stopped, and the stop's cooldown later ends
+- **THEN** no run starts for that mention again
 
 #### Scenario: A stop that names an option is only a stop
 
@@ -159,8 +172,8 @@ does not answer the mention.
 A mention from someone with write access SHALL get work only on an open artifact the Igor authored
 or an open issue with no work in flight, where triage would work it, the role claims on its
 tracker, and nobody else holds or is assigned it. Work SHALL be claimed first, filing an issue or
-acting on an option included. Any other SHALL get only an unclaimed reply, except that
-where the role claims on another tracker, an issue it asks for MAY be filed there unclaimed. It
+acting on an option included. Any other mention SHALL get only an unclaimed reply,
+but where the role claims on another tracker, a requested issue SHALL be filed there, unclaimed. It
 MUST NOT widen the role.
 
 #### Scenario: A mention triage would not work is answered
@@ -220,6 +233,11 @@ was asked for, nobody has a draft pull request to close.
 - **WHEN** the investigation produces a change small enough to read
 - **THEN** the reply contains it, rather than describing that a change exists
 
+#### Scenario: A longer change is described
+
+- **WHEN** the investigation produces a change too long to read in a comment
+- **THEN** the reply describes the change instead of pasting it
+
 ### Requirement: A role that may not comment does nothing for a mention
 
 An Igor whose role's `allow` lacks `comment` SHALL neither answer a mention nor act on one.
@@ -233,8 +251,8 @@ An Igor whose role's `allow` lacks `comment` SHALL neither answer a mention nor 
 ### Requirement: Work on an Igor's own artifact claims the item the artifact is for
 
 Work a mention gets on an open artifact the Igor authored, a push to that artifact included, SHALL
-first take a claim on the item the artifact is for, as any pickup does. The artifact itself SHALL
-hold no claim. Where the artifact is for no item, or that claim cannot be taken, the mention SHALL
+first take a claim on the item the artifact is for, as any pickup does, and triage SHALL judge that
+item, not the artifact. The artifact itself SHALL hold no claim. Where the artifact is for no item, or that claim cannot be taken, the mention SHALL
 get only a reply.
 
 #### Scenario: Acting on an option claims the artifact's issue
@@ -324,10 +342,10 @@ a reply to a mention SHALL notify anybody, so injected words cannot make the Igo
 
 ### Requirement: Conversation is bounded by budget, not by a count of exchanges
 
-Answering runs SHALL spend at most `conversation_share`, a role-file fraction of the role's
-budget, counted from their recorded spend as `seat-budget` counts the role's. Unset, only the
+Answering runs SHALL spend at most `conversation_share`, a role-file fraction of what the role's
+`budget_share` lets it consume, counted as `seat-budget` counts `budget_share`. Unset, only the
 budget bounds them. Answering is every run a mention
-starts, work on an artifact the Igor authored included, except work on an open issue, which is a pickup like a discovered item's. The execution log SHALL mark each answering run. A
+starts, work on an artifact the Igor authored included, except work on an open issue, a pickup like a discovered item's. The execution log SHALL mark each answering run. A
 mention left unanswered because the share is spent SHALL be answered later.
 
 #### Scenario: Talking cannot starve work

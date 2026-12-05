@@ -32,7 +32,8 @@ a reply.
 
 The mentions source SHALL be a source of its own, considered before every discovery source. An
 item it and discovery both return in one cycle SHALL be taken as the mention's candidate. Triage's
-record of a candidate from the mentions source SHALL say it came from a mention.
+record of a candidate from the mentions source SHALL say it came from a mention. A reply is no
+triage outcome: triage still proceeds or skips, and a skipped mention may still be answered.
 
 #### Scenario: Requests are considered first
 
