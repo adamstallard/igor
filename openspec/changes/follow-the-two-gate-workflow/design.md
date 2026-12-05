@@ -6,12 +6,15 @@
   returns one decisive review per author and names the commit each was submitted against. If it
   does not, task 3.1 reads the reviews from REST instead and keeps each author's latest decisive
   one.
-- **Unmeasured: `Answers #n` closes nothing on merge** (task 1.3). The event it creates was
-  measured; the merge was not. If merging closes the issue, the adapter's non-closing reference
-  becomes a plain mention of the issue's URL, and task 1.3 measures that form instead.
 - **Unmeasured: the cost of review data in discovery** (task 3.4). Task 3.4 records the
   figures before and after, and the owner decides from them. The fallback reads reviews only for
   an Igor's own open artifacts, in a second request.
-- **Unmeasured: an App marking its own draft ready** (task 7.5). The design assumes the App's
-  installation token may run GraphQL's `markPullRequestReadyForReview`. If it may not, a pull
-  request opened as a draft stays one, and the body says that a person must mark it ready.
+
+## Measured
+
+- **An App's installation token may mark a draft pull request ready** (task 7.5). On
+  2026-12-05 the `igor-generalist` App ran GraphQL's `markPullRequestReadyForReview` on draft
+  pull request [igor-throwaway-tests#26](https://github.com/adamstallard/igor-throwaway-tests/pull/26),
+  and the timeline shows a `ReadyForReviewEvent` by that App. A person had opened that draft,
+  not the App, so the App needed only its write access to the repository. The design takes
+  it that the App may mark a draft it opened itself ready too, which was not tried.

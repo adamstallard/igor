@@ -9,9 +9,10 @@ Code is cited by file and name; line numbers drift.
 - [ ] 1.2 Confirm `latestOpinionatedReviews` returns one review per author, excluding comment-only
       and dismissed reviews, and that `commit { oid }` names the commit each review was submitted
       against
-- [ ] 1.3 Confirm that `Answers #n` in a pull request body closes nothing on merge, and still
+- [x] 1.3 Confirm that `Answers #n` in a pull request body closes nothing on merge, and still
       produces the `CROSS_REFERENCED_EVENT` that `inFlightFrom` reads. The event was measured on
-      2026-09-28 (issue #139 ← PR #140); the merge half has not been measured
+      2026-09-28 (issue #139 ← PR #140), and the merge on 2026-12-05 (igor-throwaway-tests
+      issue #24 ← PR #25); `openspec/specs/two-phase-workflow/decisions.md` holds both
 
 ## 2. The role setting
 
@@ -98,7 +99,7 @@ Code is cited by file and name; line numbers drift.
 - [ ] 5.5 Record a resume decision at the universal stage, as a catch-up is recorded
       (`src/loop.ts`)
 - [ ] 5.6 Tests: approved → resumed; approved while a draft → resumed; changes requested →
-      resumed; awaiting review → skipped; an approval past phase one → skipped; somebody else's → skipped;
+      resumed; awaiting review → skipped; an approval after phase two published → skipped; somebody else's → skipped;
       stopped, held by another party or excluded by the lane → not resumed; an item older than
       the lane's `age` constraint allows → resumed; approval found with
       the item's `updatedAt` untouched
@@ -169,8 +170,8 @@ Code is cited by file and name; line numbers drift.
 - [ ] 7.4 Tests, including that neither operation creates a branch
 - [ ] 7.5 A `CodeHost` operation that marks a draft pull request ready for review
       (`src/github.ts`). REST's `PATCH /pulls` cannot; GraphQL's
-      `markPullRequestReadyForReview` can. Before building on it, confirm on a scratch
-      repository that the App's installation token may run that mutation (`design.md`)
+      `markPullRequestReadyForReview` can, and an App's installation token may run it
+      (`design.md`, *Measured*)
 
 ## 8. Revising on a change request
 
@@ -351,7 +352,10 @@ Code is cited by file and name; line numbers drift.
       title, body and draft state alone. *The message a lost claim leaves on a two-phase item
       defers it*: the loop makes for that message the deferral record it makes for a handoff
       on an item (10.6). Where phase two runs on a fresh `-build` branch with no pull request
-      open, the loss is handled as a lost claim is in a role that is not two-phase: a draft
+      open, there is no branch to commit onto, so the whole of this task gives way to the one-phase
+      handling of a lost claim: the work is
+      offered as `task-execution`'s *Work finished before a claim is lost is offered, not
+      discarded* has it
 - [ ] 13.3 *Each review request follows a consistency read* and *A change its last read still covers
       gets no new read*: before each review request (phase one, each revision, phase two), run
       `scripts/spec_check.py sign --read subagent`, from the Igor's own installation of
@@ -371,15 +375,15 @@ Code is cited by file and name; line numbers drift.
 - [ ] 13.7 Write a dropped path's name as code wherever the Igor posts it: in the handoff and
       any other message on the item and in replies on the pull request, as well as in the body.
       Cover a name holding a backtick or a line break
-- [ ] 13.8 Where task 1.2, 1.3 or 7.5 measures something other than its entry under
+- [ ] 13.8 Where task 1.2 measures something other than its entry under
       `design.md`'s *Open Questions* assumes, rewrite each requirement that rests on that fact
       to the fallback the entry gives, before building on it. Task 3.4's figures change no
       requirement by themselves
-- [x] 13.9 In `openspec/specs/two-phase-workflow/decisions.md`, the Rationale entry for
-      *Authority is read from the code host and fails closed* cites a measurement of the
-      permission endpoint's `permission` string and `user.permissions.push` for an admin, with
-      its date and repository. Measured 2026-12-05 for an admin; a maintainer's string is not
-      measured, and nothing is built on it
+- [x] 13.9 Measure the permission endpoint's `permission` string and `user.permissions.push`
+      for an admin. Measured 2026-12-05 on `adamstallard/igor`: the string is `admin` and
+      `push` is true. A maintainer's string is not measured, and nothing is built on it. The
+      rule that rests on this is `surface-adapter`'s *A tracker adapter reads whether a party
+      may write to a repository*, which #140 adds with its own decision-record entry
 - [ ] 13.10 *The loop starts a separate run for the consistency read*: the loop commits and
       pushes the worker's work first, opening the pull request on a first run, and requests no
       review. Where a read is due (13.3), it then starts a run whose only instructions are
@@ -473,7 +477,8 @@ Code is cited by file and name; line numbers drift.
       where an archive is discarded (9.3)
 - [ ] 13.22 *The follow-up file is read only as a regular file*: the loop reads
       `follow-up-issues.md` with a check that it is a regular file inside the change's
-      directory, and otherwise treats it as empty. Task 9.4 decides what is filed
+      directory with no second hard link, and otherwise treats it as empty. Task 9.10 decides
+      what is filed
 - [ ] 13.23 Tests for each scenario of the requirements that 13.17, 13.18 and 13.20 to 13.22
       name, and of *Review is requested only from those whose review counts*. Tasks 13.12 and
       13.5 test the requirements that 13.16 and 13.19 name
@@ -481,13 +486,16 @@ Code is cited by file and name; line numbers drift.
       tree*: 13.10 builds its guard on spec-check's script and on git, and 9.3 its guard on
       `openspec validate`. Task 9.11 tests *The archive step is budgeted and confined to
       `openspec/`*
-- [ ] 13.25 *A request for review that could not be made is made on a later cycle*: each
-      cycle, for each own open two-phase artifact on which no read is due by 13.3, read the
-      permission (4.1) of each person in the role's `reviewers` for whom the pull
-      request's timeline shows, after the last read's commit, neither a review request nor
-      a review, and request review
-      from each whom tasks 4.0 to 4.3 accept. Take no claim and start no run for it. Tests for
-      both scenarios
+- [ ] 13.25 *A request for review that could not be made is made on a later cycle*: a run
+      that gets to its review request writes an execution-log entry naming the head commit
+      and the people it was to ask (the role's `reviewers` after a first run or phase two,
+      the answered reviews' authors after a revision, nobody after a mention's run). Each
+      cycle, for each own open two-phase artifact on which no read is due by 13.3, whose
+      item is not deferred and whose head commit has such an entry, read the permission
+      (4.1) of each person the entry names for whom the pull request's timeline shows,
+      after that commit, neither a review request nor a review, and request review from
+      each whom tasks 4.0 to 4.3 accept. Take no claim and start no run for it. Tests for
+      each scenario
 - [ ] 13.26 *A spec-check script that cannot run is an occurrence without a handoff*
       (`stuck-conditions`): where conditions are rebuilt from the execution log, count each
       record 13.11 writes under its cure key as one occurrence of that key, as a handoff's
@@ -545,26 +553,32 @@ Code is cited by file and name; line numbers drift.
       name of 10.2, is already a ref in the repository, the loop tries the name with `-2`,
       `-3` and so on added. Extend 3.7's pattern so that it matches a numbered name. *An Igor without `openspec`
       starts no archive step*: 9.3 checks for the `openspec` binary first; without it the
-      loop starts no step, `prBody` gives the reason, and the loop records a cure key naming
-      the Igor's `openspec` installation, which 13.26 counts as it counts the spec-check
-      one. *Each worker's commit under `openspec/` carries a `Spec-check:` trailer*: where
-      the script cannot run at the worker's commit, the loop records 13.11's cure key at
-      once and starts no read. *Text a run wrote is shown in a body as text*: 13.21's
-      function also fences each path a run changed, wherever a body or a reply names one.
+      loop starts no step, and `prBody` gives the reason. *Each worker's commit under `openspec/` carries a `Spec-check:` trailer*: where
+      the script cannot run at the worker's commit, the loop writes 13.11's execution-log
+      entry then, without waiting for the read's step, and starts no read. *A path a run changed is shown as code*: 13.7's
+      code span is used for each path a run changed, wherever a body, a reply or a handoff
+      names one, with a test for its scenario. `prBody` counts the pull requests 13.13 left
+      out of the read, and how many of them for an unread permission.
       Tests for each scenario of the worker's-answer, branch-name and missing-`openspec`
-      requirements; earlier tasks test the other two
+      requirements; 13.27 tests the `Spec-check:` trailer requirement
 - [ ] 13.33 *An approval of a specification that holds other paths is answered, not built*
       and *After that reply, the next approval starts phase two*: where 3.5 reads an own
       open artifact as past phase one, no commit on the branch carries 13.32's
       `Requirements-met` trailer, and `actionableReview` finds an approval, the loop looks
       among its own replies on the artifact for the fixed line of task 14.6. Where there is
       none, the loop posts the reply of 14.6 itself, with no claim, no claim message and no
-      worker run; the reply carries 3.5's line naming the approval it answers, and all the
-      paths in one fenced block made by 13.21's function. Where the fixed line is there,
+      worker run; the reply carries 3.5's line naming the approval it answers, and the
+      paths one to a line, each in 13.7's code span. Where the fixed line is there,
       `planCycle` resumes the item for phase two (9.1) on the branch as it stands. An
       artifact whose other paths were removed is at phase one, and the loop treats it as any
-      phase-one artifact. 13.32 records a final message that holds neither line of 14.5 as
-      `no`, so every phase-two commit carries the trailer. Tests for each scenario of both
+      phase-one artifact. Where a worker's final message ends with neither line of 14.5, 13.32 writes
+      `Requirements-met: no`, and 13.2's commit after a claim lost at phase two carries
+      `no` too. So each commit of a phase-two worker's work carries the trailer, which is
+      how this task tells that phase two has published. The loop strips 14.6's fixed line from every
+      text a worker wrote before posting it, as 3.5 and 10.3 strip theirs. *A reply that answers a review is posted whatever the role allows*:
+      the three replies it names skip the `allow` check for `comment`. *A two-phase reply
+      or review request the loop makes itself needs no claim* (`work-claiming`): this
+      reply and 13.25's request post no claim. Tests for each scenario of these four
       requirements, and for the `work-triage` scenario *An approval where phase two has not
       published is not skipped*
 - [ ] 13.30 Before archiving this change, edit its two `role-config` copies (the key list and
@@ -652,17 +666,17 @@ when phase two starts.
       ```text
       Not met: <reason>
       ```
-- [ ] 14.6 The reply of 13.33. The first block is what a person reads, with one fenced block
-      holding the paths where `<paths>` stands. The second is the fixed line 13.33 looks
+- [ ] 14.6 The reply of 13.33. The first block is what a person reads, with the paths where
+      `<paths>` stands, one to a line, each as a code span. The second is the fixed line 13.33 looks
       for, an HTML comment that GitHub does not show, placed beneath the first block in the
       same comment; it is not open to rewording:
 
       ```text
-      This pull request now changes files outside the specification. I did not write these files:
+      No build of mine has run on this pull request, and it now changes these files outside the specification:
 
       <paths>
 
-      I have not started the build. Remove the files and approve again, and I build from the specification alone. Or approve again as it stands, and I build on top of them.
+      I have not started the build. Take those changes off the branch and approve again, and I build from the specification alone. Or approve again as it stands, and I build on top of them.
       ```
 
       ```text

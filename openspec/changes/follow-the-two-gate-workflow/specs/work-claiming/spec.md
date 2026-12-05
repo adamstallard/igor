@@ -70,3 +70,16 @@ direct an Igor through the holder field* has it, with no write access asked.
 - **WHEN** a person adds the Igor's label to an item after the Igor's implementation for it
   merged
 - **THEN** the Igor claims the item on the next cycle that finds it, and starts work
+
+### Requirement: A two-phase reply or review request the loop makes itself needs no claim
+
+Whatever *An Igor claims before it starts* says of producing an artifact for an unclaimed
+item, the loop SHALL take no claim for two things `two-phase-workflow` has it do between
+runs: answering an approval of a specification that holds other paths, and asking, on a
+later cycle, a reviewer it could not ask when the run ended.
+
+#### Scenario: The late request for review takes no claim
+
+- **WHEN** a cycle requests review from a role reviewer whose permission could not be read
+  before
+- **THEN** it posts no claim on the item

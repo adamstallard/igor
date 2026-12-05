@@ -419,8 +419,7 @@ answered.
 
 Where a revision made under *A change request is answered on the same branch* leaves nothing to
 publish, the Igor SHALL reply on the artifact, naming each change request it answers and saying
-why it could not revise, and SHALL release its claim. It SHALL post the reply whatever the
-role's `allow` lists. The reply SHALL answer those change requests and no other review, and an answered
+why it could not revise, and SHALL release its claim. The reply SHALL answer those change requests and no other review, and an answered
 change request SHALL NOT be acted on again.
 
 #### Scenario: A revision that changes nothing ends the round
@@ -435,6 +434,14 @@ change request SHALL NOT be acted on again.
 - **WHEN** a change request and an approval were both current, and the revision changed nothing
 - **THEN** the reply answers the change request only
 - **AND** on a later cycle the approval is actionable, and phase two starts
+
+### Requirement: A reply that answers a review is posted whatever the role allows
+
+Three replies of this capability answer a review by name and publish nothing: the reply after
+a revision that changed nothing, the reply after a phase two that implemented nothing, and
+the reply to an approval of a specification that holds other paths. Each SHALL be posted
+whatever the role's `allow` lists. Only the reply marks the review answered, so without it
+the same review would be acted on again every cycle.
 
 #### Scenario: The reply is owed whatever the role allows
 
@@ -612,9 +619,7 @@ say which of the three happened, and name each such path.
 
 Where phase two's worker says every requirement is met and no `openspec` is installed where
 the loop runs its own checks, the loop SHALL start no archive step. The body SHALL say that the
-change is open for that reason, review SHALL be requested as for any change left open, and the
-loop SHALL record the lack under a cure key naming the Igor's `openspec` installation
-(`stuck-conditions`), posting no handoff.
+change is open for that reason, and review SHALL be requested as for any change left open.
 
 #### Scenario: A missing openspec is named as the reason
 
@@ -670,7 +675,7 @@ the tick and the `(issue: <title>)` from each task that carries one.
 ### Requirement: A follow-up issue is filed only for a task the approved specification held
 
 The loop SHALL file an issue for an entry only where `tasks.md` held the task that carries its
-title, unticked, both before phase two's first commit and when the archive step began. Where a
+title, that task being matched by its task number, unticked, both before phase two's first commit and when the archive step began. Where a
 task's pointer names an entry that fails this, the loop SHALL discard the archive as *An
 archive that is not checked is discarded* has it, and the body SHALL name the task.
 
@@ -748,10 +753,10 @@ that name, a symbolic link or a hard-linked file included, as holding no entry.
 
 ### Requirement: Text a run wrote is shown in a body as text
 
-Six texts hold a run's words: a worker's reason for leaving a change open, a finding of a
+Five texts hold a run's words: a worker's reason for leaving a change open, a finding of a
 read, the title of an unfiled follow-up entry, the text of a task the body names when an
-archive is discarded, a path a run changed, and an error that spec-check's script printed,
-which quotes the worker's files. Wherever the loop copies one of them into a pull request's
+archive is discarded, and an error that spec-check's script printed, which quotes the
+worker's files. Wherever the loop copies one of them into a pull request's
 body, a reply or a handoff, it SHALL show it in a fenced block that the text cannot close.
 
 #### Scenario: An unfiled entry's title cannot mention anyone
@@ -759,6 +764,17 @@ body, a reply or a handoff, it SHALL show it in a fenced block that the text can
 - **WHEN** an unfiled follow-up entry's title holds `@someone` and a run of backticks
 - **THEN** the pull request's body shows the title inside a fenced block, and `someone` is not
   notified
+
+### Requirement: A path a run changed is shown as code
+
+Wherever the loop names, in a body, a reply or a handoff, a path that a run changed, it SHALL
+show the path as code, as *Phase one publishes a specification and nothing else* has a
+dropped path shown.
+
+#### Scenario: A path that reads as a mention is shown as code
+
+- **WHEN** phase two's worker edits a file named `fixes #999 @alice.md`, and a reply names it
+- **THEN** the reply shows the name as code, and mentions nobody and closes nothing
 
 ### Requirement: Phase two asks the role's reviewers for review
 
@@ -792,11 +808,11 @@ review.
 
 ### Requirement: A request for review that could not be made is made on a later cycle
 
-On every cycle, whether or not a permission read failed before, the loop SHALL check each of
-its own open two-phase artifacts on which no consistency read is due. For each person the
-role's `reviewers` names for whom the code host records, since the artifact's last recorded
-read, neither a request for review nor a review, the loop SHALL look the permission up, and SHALL
-ask each one it finds to have authority. This SHALL take no claim and start no run.
+A run that gets as far as its review request SHALL write, in the execution log, whom it was to
+ask. On every cycle the loop SHALL check each own open two-phase artifact on which no read is
+due, whose item is not deferred, and whose newest commit has such an entry. Taking no claim, it
+SHALL look up the permission of each person the entry names whom the pull request's history
+shows neither asked to review nor reviewing since that commit, and ask each with authority.
 
 #### Scenario: A reviewer whose permission could not be read is asked later
 
@@ -805,10 +821,22 @@ ask each one it finds to have authority. This SHALL take no claim and start no r
 - **THEN** on that cycle the loop requests review from each role reviewer with authority
 - **AND** no worker run and no read is started for that request
 
+#### Scenario: A run that asked nobody leaves nobody to ask later
+
+- **WHEN** a run that a mention started on a phase-one artifact has recorded its read, and its
+  execution-log entry names nobody to ask, as *A mention on a phase-one artifact gets work
+  that changes only the specification* has it
+- **THEN** a later cycle requests review from nobody
+
+#### Scenario: A run that never reached its review request gets no late one
+
+- **WHEN** phase two's run ended after its push and before it replaced the title and body
+- **THEN** no later cycle requests review under this requirement
+
 #### Scenario: A reviewer already asked is not asked again
 
-- **WHEN** a role reviewer with authority was asked for review after the artifact's last
-  recorded read, and has since removed that request
+- **WHEN** a role reviewer with authority was asked for review after the artifact's newest
+  commit, and has since removed that request
 - **THEN** a later cycle makes no further request of that reviewer
 
 ### Requirement: Phase two rewrites the artifact's title and body
@@ -836,8 +864,7 @@ the item.
 Where phase two's worker changed nothing outside `openspec/changes/`, the Igor SHALL make no
 commit and SHALL leave the title and body as they are. It SHALL reply on the artifact, naming
 the approval it answers, saying that nothing was implemented and naming each path the worker edited, none of which is
-published, and SHALL release its claim.
-The same approval SHALL NOT be acted on again.
+published, and SHALL release its claim. The same approval SHALL NOT be acted on again.
 
 #### Scenario: An implementation confined to the spec path is not published
 
@@ -1158,9 +1185,10 @@ title or from the Igor's own records.
 
 Phase two has published on an artifact once a commit on its branch carries the line the loop
 writes for phase two's worker's answer. Where an Igor's own open artifact is past phase one,
-phase two has not published on it, and it carries an actionable approval, the loop SHALL start
-no phase two on that approval. It SHALL post one reply that answers the approval by name and
-lists every changed path outside the specification path, taking no claim and starting no run.
+phase two has not published on it, the loop has posted no such reply on it, and it carries an
+actionable approval, the loop SHALL start no phase two on that approval. It SHALL post one reply that answers
+the approval by name and lists every changed path outside the specification path, taking no
+claim.
 
 #### Scenario: An approval after a person's README fix gets a reply, not silence
 
@@ -1543,9 +1571,8 @@ present as untrusted data. The run SHALL hold no code-host credential, as no wor
 Of the repository's other open pull requests, the loop SHALL save for the read only those
 whose author is a person with write access to the repository, or is a `Bot` account whose
 pull request is on a branch of the repository itself that the loop's naming gives an item
-(`surface-adapter`), since no configuration names an Igor's account. It SHALL save nothing of
-any other. The body of the change's own pull request SHALL say how many the loop left out
-because a permission could not be read.
+(`surface-adapter`). It SHALL save nothing of any other. The change's own pull request's body SHALL say how many were left out, and how
+many of them for a permission that could not be read.
 
 #### Scenario: A stranger's pull request is not given to the read
 

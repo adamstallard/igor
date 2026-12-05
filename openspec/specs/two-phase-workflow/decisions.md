@@ -11,17 +11,16 @@
   `CROSS_REFERENCED_EVENT` that `inFlightFrom` reads (the adapter function that decides whether
   an issue has work in flight), so a phase-one pull request that refers to
   its issue without a closing keyword leaves the issue counted as in flight, and triage starts no
-  second run on it. Whether GitHub leaves the issue open when such a pull request merges is
-  unmeasured, and this entry gives no evidence for it or for the specification marker.
+  second run on it. When such a pull request merges, GitHub leaves the issue open. The marker in the
+  title, which says the pull request is a specification, is a choice of wording and rests on
+  no measurement.
   Evidence: on 2026-09-28, issue #139 carried a `CROSS_REFERENCED_EVENT` from open pull request #140, which mentions it and holds no closing keyword for it, [adamstallard/igor#139](https://github.com/adamstallard/igor/issues/139)
+  Evidence: on 2026-12-05, issue #24 stayed open after pull request #25, whose body holds the line `Answers #24`, merged; the issue has no `ClosedEvent`, the pull request's `closingIssuesReferences` was empty before the merge, and the reference made a `CrossReferencedEvent` with `willCloseTarget: false`, [adamstallard/igor-throwaway-tests#25](https://github.com/adamstallard/igor-throwaway-tests/pull/25)
 - **Rationale: The archive is a second step, after the consistency read.**
   The archive comes after the read because spec-check reads an open change: once the change
   is archived, a read finds no change to cover, and a fix round has no deltas to correct.
-  The archive step is a worker's run, and the loop never runs `openspec archive` itself.
-  Before it archives, the worker in that run writes a follow-up issue for each task the
-  change leaves undone. Choosing those tasks and describing the work left means reading the
-  code, which a worker's run does and the loop's own code cannot. An Igor archives a change
-  at all because it does what a person who writes a change does in the two-phase workflow.
+  An Igor follows the
+  same two-phase workflow as a person who writes a change, and in that workflow the author archives.
   The spec-check skill defines that workflow, and in it the pull request that completes the
   implementation also archives the change. Without the archive, every implementation an
   Igor wrote would merge with its change still open, for a person to archive afterwards.

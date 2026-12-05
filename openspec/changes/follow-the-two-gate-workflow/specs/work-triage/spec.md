@@ -102,13 +102,12 @@ starts.
   `two-phase-workflow` says a consistency read of it is due
 - **THEN** the item is a candidate, for the read alone
 
-#### Scenario: An approval past phase one is still skipped
+#### Scenario: An approval after phase two published is still skipped
 
-- **WHEN** an item's in-flight artifact is this Igor's own and changes paths outside
-  `openspec/changes/`, as it does once phase two has published, and carries an actionable
-  approval
-- **THEN** it is skipped, because nothing is left for the Igor to do after phase two but merge,
-  which a person does
+- **WHEN** an item's in-flight artifact is this Igor's own, phase two has published on it as
+  `two-phase-workflow` defines that, and a person with authority approves it
+- **THEN** it is skipped: no review is actionable for that phase but a change request, because
+  nothing is left for the Igor to do after phase two but merge, which a person does
 
 #### Scenario: An approval where phase two has not published is not skipped
 
