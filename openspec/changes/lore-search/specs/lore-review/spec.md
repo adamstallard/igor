@@ -83,3 +83,34 @@ log file, those its `repository` and `asked_from` name and its `asked_in` points
 
 - **WHEN** a role's `allow` does not list `propose-lore`, and its run reports an entry
 - **THEN** the Igor opens no pull request, and the run's record counts it as not proposed
+
+### Requirement: A run entry's author is whose answer it records
+
+The Igor SHALL assign the pull request of an entry a run proposes to the person whose answer the
+entry records, the answering comment's author, and name that person as its provenance author.
+Where the entry records no person's answer, as a lesson drawn from miss files, or that person
+cannot be assigned, it SHALL use the assignee of the item whose run reported it. Where neither can
+be assigned, *Assignment is verified rather than assumed* sends it to the store-level `reviewers`.
+
+#### Scenario: A promoted answer goes to the person who answered
+
+- **WHEN** a run reports a promotion of a log file whose answer `alice` gave
+- **THEN** the entry's provenance names `alice` as its author, and its pull request is assigned
+  to `alice`
+
+#### Scenario: A lesson from misses goes to the item's assignee
+
+- **WHEN** a run on an issue assigned to `bob` reports a lesson drawn from miss files
+- **THEN** the entry's author is `bob`, and its pull request is assigned to `bob`
+
+#### Scenario: An author who cannot be assigned falls back to the reviewers
+
+- **WHEN** a run on an issue with no assignee reports a lesson drawn from miss files
+- **THEN** its pull request goes to the store-level `reviewers`, and the substitution is reported
+  in the pull request as that requirement says
+
+#### Scenario: An answerer who cannot be assigned falls back to the item's assignee
+
+- **WHEN** a run on an issue assigned to `bob` reports a promotion of an answer `carol` gave, and
+  `carol` is not a collaborator on the lore repository
+- **THEN** the entry's pull request is assigned to `bob`

@@ -86,12 +86,15 @@
       each scenario of the four `lore-firing` requirements from *A person's answer is written by
       the Igor from the comment* to *The Igor names an answered file only from its record*
 - [ ] 3.9 A run's lore entries: proposed as `provisional` where the role allows `propose-lore`,
-      checked for visibility and for an id taken out of scope. Tests for each scenario of
-      `lore-review`'s requirements. No role can list `propose-lore` until `lore-from-corrections`
-      adds it to the vocabulary, so until then the tests run against a role fixture that lists it.
-      Until `design.md`'s question on who authors a lore entry a run proposes is answered, that
-      entry's pull request goes to the store-level `reviewers`, as the proposing step does for an
-      author it cannot assign
+      checked for visibility and for an id an out-of-scope entry already holds, with the author *A
+      run entry's author is whose answer it records* names. Tests for each scenario of the
+      `lore-review` requirements this change adds. No role can list `propose-lore` until
+      `lore-from-corrections` adds it to the vocabulary, so until then the tests run against a
+      role fixture that lists it
+- [ ] 3.10 Before publishing a pull request, comment or handback for a run that `file-answer` gave
+      a more private answer, the Igor compares the text's non-blank trimmed lines with the
+      answer's and refuses on any match. Tests for *The loop publishes no line of a more private
+      answer*
 
 ## 4. The handback
 

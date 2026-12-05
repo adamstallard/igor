@@ -376,6 +376,21 @@ repository, not to be quoted in the item. The run SHALL see nothing else of that
 - **WHEN** `file-answer` prints `{"version": 1, "answer": null}` for that file
 - **THEN** the Igor passes the worker nothing from `o/api`
 
+### Requirement: The loop publishes no line of a more private answer
+
+Where `file-answer` gave a run an answer from a repository more private than the item, the Igor
+SHALL publish no pull request, comment or handback for that run holding a line of that answer,
+comparing non-blank lines with leading and trailing whitespace removed. It SHALL hand the item back
+instead, saying only that the output held text from a more private repository, and the run's
+record SHALL note the refusal without the line.
+
+#### Scenario: A pull request quoting a private answer is not published
+
+- **WHEN** a run on an issue of the public `o/web` got the answer `Use the v2 endpoint.` from the
+  private `o/api`, and its pull request body holds that line
+- **THEN** the Igor publishes no pull request, and hands the item back saying only that the output
+  held text from a more private repository
+
 ### Requirement: An Igor publishes the citations its worker reports
 
 A *citation* records that an `active` lore entry answered a question. During a run the worker
