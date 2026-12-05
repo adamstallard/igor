@@ -20,3 +20,17 @@ hand-over* say.
 - **WHEN** after the question, someone with write access removes the Igor's label and adds it
   again
 - **THEN** the Igor works the item
+
+#### Scenario: A label re-added without write access does not start work
+
+- **WHEN** after the question, someone without write access removes the Igor's label and adds it
+  again
+- **THEN** the Igor does not start work, and the item stays deferred
+
+#### Scenario: A writer's reply under an old label makes the item an ordinary candidate
+
+- **WHEN** someone with write access replies after the question while the label added before the
+  close is still on the issue
+- **THEN** the item goes through triage like any candidate whose holder field names only the
+  Igor, and is worked if triage accepts it
+- **AND** the old label does not start work without triage

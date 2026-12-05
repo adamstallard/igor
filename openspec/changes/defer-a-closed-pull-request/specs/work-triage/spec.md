@@ -87,9 +87,8 @@ request's branch can still hold the name the Igor's branch naming would give it.
 
 The Igor SHALL post the question that *A pull request closed without merging defers its item, and
 asks why* requires without claiming the item, as it posts the comment *An item handed to an Igor
-waits for work already in flight* requires, because the question starts no work. It SHALL post it
-only in a cycle whose model stage runs, as a cycle with no seat to pay for triage posts nothing to
-any candidate.
+waits for work already in flight* requires, because the question starts no work. It SHALL NOT post
+it in a cycle where the budget gate, asked whether the role has a seat, names none.
 
 #### Scenario: The question is posted without a claim
 
@@ -98,9 +97,15 @@ any candidate.
 
 #### Scenario: A cycle with no seat to pay for triage posts no question
 
-- **WHEN** an Igor's pull request for an item was closed without merging, and the model stage
-  does not run because no seat can pay for it
+- **WHEN** an Igor's pull request for an item was closed without merging, and the budget gate
+  names no seat for the role
 - **THEN** no question is posted that cycle, and the item is not worked
+
+#### Scenario: The question is posted though no candidate reaches the model stage
+
+- **WHEN** the closed pull request's item is the cycle's only candidate, so that it is held before
+  the model stage and no candidate reaches it, and the budget gate names a seat for the role
+- **THEN** the question is posted
 
 ### Requirement: Only a writer answers a deferral
 
@@ -145,19 +150,32 @@ read shows write access. A stop, as `work-claiming` defines one, SHALL NOT answe
 
 ### Requirement: On Linear, a workspace member who is not a guest is a writer
 
-Where an item's tracker gives it no repository, as on Linear, *Only a writer answers a deferral*
-SHALL count a member of the tracker's workspace who is not a guest as having write access, for a
-reply and an edit alike, and nobody else. The Linear adapter reports it.
+Where an item lives on a tracker other than the code host, as on Linear, *Only a writer answers a deferral*
+SHALL count a member of the tracker's workspace who is neither a guest nor an app user as having
+write access, for a reply and an edit alike, and nobody else. The Linear adapter reports who
+counts.
 
-#### Scenario: A workspace member answers on Linear
+#### Scenario: A workspace member's reply answers on Linear
 
-- **WHEN** a member of the Linear workspace who is not a guest comments on a deferred Linear issue
+- **WHEN** a member of the Linear workspace who is neither a guest nor an app user comments on a deferred Linear issue
 - **THEN** the comment answers the deferral
 
 #### Scenario: A guest does not answer on Linear
 
 - **WHEN** a guest of the Linear workspace comments on a deferred Linear issue
 - **THEN** the item stays deferred
+
+#### Scenario: An app user does not answer on Linear
+
+- **WHEN** an app user of the Linear workspace, such as another Igor, comments on a deferred
+  Linear issue
+- **THEN** the item stays deferred
+
+#### Scenario: A workspace member's edit answers on Linear
+
+- **WHEN** a member of the Linear workspace who is neither a guest nor an app user edits a
+  deferred Linear issue, and Linear's history of the issue names that member
+- **THEN** the edit answers the deferral
 
 ## MODIFIED Requirements
 

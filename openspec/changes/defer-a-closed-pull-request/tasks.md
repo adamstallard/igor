@@ -8,7 +8,8 @@
       Read every cross-reference, paging past the first 20 the query reads today
 - [ ] 1.2 Do this only for a candidate, after the skips for a closed item, for an item another
       party holds and for work in flight
-- [ ] 1.3 Post the question without a claim, and only in a cycle whose model stage runs. Until it
+- [ ] 1.3 Post the question without a claim, and not in a cycle where the budget gate, asked
+      whether the role has a seat, names none. Until it
       is posted, the close alone keeps the item from being worked, and a failed post is retried
       on a later cycle
 - [ ] 1.4 A merged pull request, or one opened by anybody else, is not a close
@@ -30,8 +31,9 @@
       changes nothing
 - [ ] 2.3 A hand-over standing when the close is found does not start work: the Igor asks its
       question instead. A writer who removes the label and adds it again after the
-      question answers the question: the addition is a `LabeledEvent` whose actor is a writer
-      (task 3.2)
+      question answers the question. The removal is a stop and answers nothing (task 3.2); the
+      addition is a new hand-over made after the question, so it starts work as *A hand-over
+      from before a close does not restart a closed pull request's item* allows
 - [ ] 2.4 A restarted item opens its pull request on a branch the repository does not already
       hold, by adding `-2` to the name `branchFor` gives, or the lowest higher number free. Write
       that function here: the open change `follow-the-two-gate-workflow`, built after this one,
@@ -55,10 +57,13 @@
       An App's installation token reads all of these, with the same results as the repository
       owner's reads (measured 2026-12-05,
       [igor-throwaway-tests#29](https://github.com/adamstallard/igor-throwaway-tests/issues/29)).
-      A null editor or actor is an edit no record attributes
-- [ ] 3.3 On Linear, report the member being checked as having write access where that member's
-      `guest` field is false. A failed read of the member, or one that returns no user, is no
-      write access
+      A null editor or actor is an edit no record attributes. An `UnlabeledEvent` removing the
+      Igor's own label is a stop (`work-claiming`), which answers nothing
+- [ ] 3.3 On Linear, report the author of a reply or edit as having write access where that
+      user's `guest` and `app` fields are both false, and attribute an edit by the `actor` of the
+      issue's history entry. A failed read of the user, or one that returns no user, is no write
+      access. No Linear adapter exists on `main`, so neither this task nor test 5.8 can be built
+      yet; the change that adds a Linear adapter builds both
 - [ ] 3.4 Apply 3.1 to 3.3 to the handed-back deferrals `src/deferred.ts` keeps, as well as to a
       close
 
