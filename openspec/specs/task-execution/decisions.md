@@ -4,7 +4,7 @@
 - **Constraint: a change that lets text a worker or an error wrote reach a chat post also adds credential redaction to that post.**
   Because: chat posts are sent as written, which is safe only while none holds such text.
   Evidence: the Igor's only chat post is `Tracked in <issue link>`, https://github.com/adamstallard/igor/blob/7d969cd/src/chat.ts#L81
-  Holds while: the requirement *Credential redaction runs nowhere else* leaves chat posts as written.
+  Holds while: the requirement *File contents, names, chat posts and the process log are left as written* leaves chat posts as written.
   Paths: src/chat.ts
 
 ## Rationale
@@ -19,7 +19,7 @@
   Evidence: the Igor renews an installation token halfway to its expiry, https://github.com/adamstallard/igor/blob/86809cb/src/app.ts#L331
 
 - **Rationale: A credential-named environment variable is matched by its value, unless its name marks a path.**
-  A variable whose name ends in `_FILE` or `_PATH` holds a path, which is no secret, so matching it would protect nothing and would remove the path from every record and post that quotes it. A variable under any other credential name may hold a secret, so it is matched even where it holds none: a variable named `MONKEY` is matched, since its name contains `KEY`. Where an item id holds such a harmless value, the id is redacted when it is written. `deferred.json` is keyed by item id, so the deferral of the item with that id is then never found, and the item is worked again each poll. That repeated work costs less than a secret left in a record, which stays public.
+  A variable whose name ends in `_FILE` or `_PATH` holds a path, which is no secret, so matching it would protect nothing and would remove the path from every record and post that quotes it. A variable under any other credential name may hold a secret, so it is matched even where it holds none: a variable named `MONKEY` is matched, since its name contains `KEY`.
   Evidence: the Igor reads the path of its App's key file from the variable `GITHUB_APP_PRIVATE_KEY_FILE`, https://github.com/adamstallard/igor/blob/7d969cd/src/app.ts#L33
 
 - **Rationale: A proxy user name with no password is registered only with its host.**
@@ -35,7 +35,7 @@
 - **Rationale: Credential redaction also matches tokens by their exact shape.**
   Patterns are a backstop for a token the Igor never held; every secret it holds is matched by value before it can leak. Only shapes exact enough to leave ordinary text alone are matched. Patterns for private key blocks, URL credentials, JWTs, and AWS, Slack and `age` keys were turned down because they redacted ordinary text and still missed ways of writing a key.
   GitHub documents the checksum of a `gh[pousr]_` token and only the prefix of a fine-grained token, so the 82-character body is the length a secret scanner matches, not a length GitHub states. No source gives an Anthropic key's whole shape: the pattern takes the type and two-digit version that the same scanner's rules show, and its floor of 40 characters is a lower bound, under the length those rules match.
-  A secret matched neither by value nor by one of these shapes is written and posted as it is. Four cases are accepted. A worker, the Claude Code process an Igor starts to work one item, runs as the Igor's own user, so it can print a file on the host, such as an SSH key or `~/.netrc`. A variable in the Igor's environment can hold a secret under a name with no credential word, as `DATABASE_URL` does. Claude Code sets `CLAUDE_CODE_MESSAGING_TOKEN` inside the worker, where the Igor never sees its value. And a worker on a private repository can quote a secret from it in a record on a state branch that is public.
+  A secret matched neither by value nor by one of these shapes is written and posted as it is. Broader patterns would redact ordinary text, so four cases are left. A worker, the Claude Code process an Igor starts to work one item, runs as the Igor's own user, so it can print a file on the host, such as an SSH key or `~/.netrc`. A variable in the Igor's environment can hold a secret under a name that is not matched: `DATABASE_URL` holds no credential word, and npm's `_authToken` holds one only in lower case. Claude Code sets `CLAUDE_CODE_MESSAGING_TOKEN` inside the worker, where the Igor never sees its value. And a state branch in a public repository can hold the records of work on a private one, so a worker can quote the private repository's secret in a public record.
   Evidence: those patterns changed three texts among this repository's commit messages, docs and specs and real state-branch records, none of which holds a secret, https://github.com/adamstallard/igor/commit/649c725
   Evidence: a key-block pattern backtracked for seconds on a header followed by padding, and its replacement scan took a mentioned header followed by an ordinary line for a key, https://github.com/adamstallard/igor/commit/dac4f1e
   Evidence: the last six characters of a GitHub token are a CRC32 checksum of the rest, in base62 with leading zeros, https://github.blog/engineering/platform-security/behind-githubs-new-authentication-token-formats/
@@ -46,7 +46,7 @@
   The state branch is as visible as its repository, and an error message can quote a token or a URL with credentials in it: a git command echoing its remote, or a provider's reply. Redaction sits in the two functions every state-branch write goes through and in the functions every post goes through, never at each caller, because a caller that forgets publishes the secret, and a record a later change adds is then redacted with no code of its own. The commit message is redacted too, since anyone who can read the file can read it.
   Evidence: state-branch records carried error text as it came, a quoted token or URL credential included, #213
 
-- **Rationale: Credential redaction runs nowhere else.**
+- **Rationale: File contents, names, chat posts and the process log are left as written.**
   The contents of a file committed to any branch but the state branch are sent as written because they are the work itself. A branch name or file path is sent as written because, redacted, it no longer names its branch or file. A chat post is sent as written because the Igor's only one is `Tracked in <issue link>`, which holds nothing a worker or an error wrote. The Igor's process log is written to stdout and stderr, which the service unit sends to the host's journal, so the log reaches no repository.
   Evidence: the Igor's only chat post is `Tracked in <issue link>`, https://github.com/adamstallard/igor/blob/7d969cd/src/chat.ts#L81
   Evidence: the service unit sends stdout and stderr to the journal, https://github.com/adamstallard/igor/blob/7d969cd/deploy/igor.service#L64

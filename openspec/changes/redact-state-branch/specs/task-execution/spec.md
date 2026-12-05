@@ -4,9 +4,9 @@
 
 *Credential redaction*, the one rule applied wherever a change says text is redacted, SHALL replace
 with `[redacted]` every registered secret, matched as written, JSON-escaped and URL-encoded,
-wherever it appears, longest first, and every token of a listed shape. A value shorter than 8
-characters is not registered. The registry is held only in memory, never written or logged. Five
-requirements follow on what is matched, then two on where the rule runs.
+wherever it appears, longest first, and every token of a listed shape. No value shorter than 8
+characters is registered, even one a later requirement names. The set of registered secrets is held
+only in memory, never written or logged.
 
 #### Scenario: The longer of two registered secrets is replaced whole
 
@@ -26,7 +26,8 @@ requirements follow on what is matched, then two on where the rule runs.
 #### Scenario: Text holding no secret is unchanged
 
 - **WHEN** credential redaction runs over this repository's commit messages, docs and specs,
-  and over state-branch records an Igor wrote, with nothing registered
+  and over state-branch records an Igor wrote, with nothing registered and no credential-named
+  variable in the environment
 - **THEN** it changes none of them
 
 ### Requirement: Every secret the Igor obtains is registered before it can be quoted
@@ -276,11 +277,10 @@ like any other, though the signature then no longer verifies the text.
   run, quotes an Anthropic key
 - **THEN** the envelope written to `refusals/` holds `[redacted]` where the token was
 
-### Requirement: Credential redaction runs nowhere else
+### Requirement: File contents, names, chat posts and the process log are left as written
 
-Credential redaction SHALL NOT run over anything the Igor sends or writes but what *Every write to
-the state branch, and every text the Igor posts, is redacted* names. Each of these is left as
-written:
+The Igor SHALL send or write each of these as it is, unless another requirement says it is
+redacted:
 
 - the contents of files it commits to any branch but the state branch;
 - branch names, and file paths on any branch;
