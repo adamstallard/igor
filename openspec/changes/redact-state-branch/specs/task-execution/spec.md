@@ -26,8 +26,9 @@ only in memory, never written or logged.
 #### Scenario: Text holding no secret is unchanged
 
 - **WHEN** credential redaction runs over this repository's commit messages, docs and specs,
-  and over state-branch records an Igor wrote, with nothing registered and no credential-named
-  variable in the environment
+  and over state-branch records a running Igor wrote, with nothing registered and no credential-named
+  variable and none of the proxy variables (`HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, `NO_PROXY`)
+  in the environment
 - **THEN** it changes none of them
 
 ### Requirement: Every secret the Igor obtains is registered before it can be quoted
@@ -103,6 +104,12 @@ treated as one such value, in case a proxy URL was written into it.
   worker's environment has been built yet, and a failed merge's git error quoting that URL is
   recorded as the reason the run failed
 - **THEN** the run's row on the state branch holds `[redacted]` where the URL was
+
+#### Scenario: A proxy URL under another variable name is redacted
+
+- **WHEN** `https_proxy`, `ALL_PROXY` or `NO_PROXY` in the Igor's environment holds
+  `http://user:<password>@proxy:3128`, and text quotes the password
+- **THEN** credential redaction replaces the password with `[redacted]`
 
 ### Requirement: A proxy value that does not parse as a URL is still registered
 
