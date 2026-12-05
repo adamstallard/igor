@@ -509,9 +509,10 @@ archive` on the change. The loop SHALL NOT run that command.
 
 ### Requirement: An archive that is not checked is discarded
 
-The loop SHALL check the archive step's tree with `openspec validate` and SHALL commit the
-archive after the read's commit. Where the check fails or cannot run, or the step ended with
-the change not archived, the loop SHALL discard the step's changes, so that the change is
+The loop SHALL check the archive step's tree with `openspec validate`. Where the check passes,
+it SHALL commit the archive after the read's commit, or after the commit of phase two's
+implementation where no read was due. Where the check fails or cannot run, or the step ended
+with the change not archived, the loop SHALL discard the step's changes, so that the change is
 published open, and the pull request's body SHALL say why.
 
 #### Scenario: A worker that cannot run openspec leaves the change open
@@ -660,8 +661,8 @@ the item.
 
 Where phase two's worker changed nothing outside `openspec/changes/`, the Igor SHALL make no
 commit and SHALL leave the title and body as they are. It SHALL reply on the artifact, naming
-the approval it answers, saying that nothing was implemented and naming each change of the worker's that was not
-publish, and SHALL release its claim.
+the approval it answers, saying that nothing was implemented and naming each path the worker edited, none of which is
+published, and SHALL release its claim.
 The same approval SHALL NOT be acted on again.
 
 #### Scenario: An implementation confined to the spec path is not published
@@ -956,8 +957,8 @@ the worker's removals as well as its edits.
 Before each hand-back, that is each request for a person's review, at phase one, after each
 revision and at phase two, the loop SHALL make sure spec-check's consistency read has covered
 the change on the branch. The read SHALL be recorded by a commit of its own carrying its `Spec-check:`
-trailer. A read is due while the change's files on the branch differ from those its last
-recorded read covered, and the loop SHALL request no review while one is due.
+trailer. The loop SHALL request no review while a read is due, as *A change its last read still covers
+gets no new read* defines it.
 
 #### Scenario: A hand-back waits for the read
 
@@ -980,7 +981,8 @@ recorded read covered, and the loop SHALL request no review while one is due.
 ### Requirement: The worker's work is pushed before its read
 
 Before the read, the loop SHALL commit and push the worker's work, opening the pull request on
-a first run, and SHALL request no review then.
+a first run, and SHALL request no review then. Once a first run's read is recorded,
+the loop SHALL request review from the people the role's `reviewers` setting names.
 
 #### Scenario: The pull request exists before its first read
 
@@ -990,9 +992,11 @@ a first run, and SHALL request no review then.
 
 ### Requirement: A change its last read still covers gets no new read
 
-Where no read is due after a worker's run, the loop SHALL start no read and SHALL add no commit
-for one, and review MAY be requested. The commit that phase two's archive step adds SHALL NOT
-make a read due.
+A read is due where the branch records none, or where the change's files, or a decision record
+(`openspec/specs/<capability>/decisions.md`), differ on the branch from what the last recorded
+read covered. The commit that phase two's archive step adds SHALL NOT make one due. Where no
+read is due after a worker's run, the loop SHALL start no read and SHALL add no commit for one,
+and review MAY be requested.
 
 #### Scenario: A revision that changes no file adds no commit
 

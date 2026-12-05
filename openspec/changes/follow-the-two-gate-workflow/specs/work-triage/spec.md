@@ -47,9 +47,10 @@ so that the deferral no longer holds the item.
 ### Requirement: Items with work already in flight are skipped
 
 Triage SHALL skip any item the adapter reports as having work already in flight, unless the
-in-flight artifact is the Igor's own and cannot merge, or is the Igor's own two-phase artifact
-carrying an actionable review: at phase one an approval or a change request, and
-past phase one a change request. This rule is universal and MUST NOT be configurable; only its
+in-flight artifact is the Igor's own and one of three things holds: it cannot merge; it is a
+two-phase artifact carrying an actionable review (at phase one an approval or a change request,
+past phase one a change request); or it is a two-phase artifact for which `two-phase-workflow`
+says a consistency read is due. This rule is universal and MUST NOT be configurable; only its
 detection is adapter-supplied.
 
 #### Scenario: Item with an open linked artifact skipped
@@ -101,6 +102,12 @@ detection is adapter-supplied.
 - **WHEN** an item's in-flight artifact is this Igor's own phase-one artifact and carries no
   actionable review
 - **THEN** it is skipped, as work in flight
+
+#### Scenario: A specification of one's own whose read is due is a candidate
+
+- **WHEN** an item's only open artifact is this Igor's own two-phase pull request, and
+  `two-phase-workflow` says a consistency read of it is due
+- **THEN** the item is a candidate, for the read alone
 
 #### Scenario: An approval past phase one is still skipped
 

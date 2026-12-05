@@ -22,13 +22,10 @@
 - **Rationale: The archive is a second step, after the consistency read.**
   An Igor does the author's part of the two-phase workflow that the people who build Igor
   follow, which the spec-check skill defines. That workflow archives a change in the pull
-  request that completes its implementation, to keep implemented code whose change is still
-  open off the base branch. Without the archive, every implementation an Igor wrote would merge
+  request that completes its implementation. Without the archive, every implementation an Igor wrote would merge
   with its change still open, for a person to archive afterwards. This repository's
   rule for when to archive is that a change is archived when its requirements are met, not
-  when its tasks are ticked, since its tasks are a plan and a plan can be wrong. The worker
-  makes that judgement because its run is the one that read the code against the requirements.
-  The archive comes after the read because the read is made of an open change.
+  when its tasks are ticked.
   Evidence: the spec-check skill's `SKILL.md` says, under *The two-phase workflow*, "The change is archived (`openspec archive`) in the pull request that completes the implementation", [shared-skills: spec-check/SKILL.md](https://github.com/adamstallard/shared-skills/blob/main/.agents/skills/spec-check/SKILL.md#the-two-phase-workflow)
   Evidence: `AGENTS.md` says "Archive when every *requirement* is met, not when every task is ticked", [AGENTS.md](../../../AGENTS.md)
 - **Rationale: A spec pull request merged with its approval is built unasked.**

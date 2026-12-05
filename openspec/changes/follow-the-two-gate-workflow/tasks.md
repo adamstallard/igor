@@ -64,8 +64,9 @@ Code is cited by file and name; line numbers drift.
       `GET /repos/{repo}/collaborators/{login}/permission`, reading `user.permissions.push` and
       never the `permission` string. This read is shared with `directed-interaction`, which needs
       it and has not built it. Put it where both can call it (`src/github.ts`)
-- [ ] 4.2 Authority is the store's `reviewers` (`src/config.ts`) or that boolean. Role-level
-      `reviewers` (`src/role.ts`) do not count (settled question 4)
+- [ ] 4.2 Authority is being named in the `reviewers` list of the store's configuration
+      (`src/config.ts`), or having write access by task 4.1's `user.permissions.push`. Role-level
+      `reviewers` (`src/role.ts`) do not count
 - [ ] 4.3 A read that fails is no authority, for that author, for that cycle
 - [ ] 4.4 Tests: writer, store reviewer without write, neither, unreadable, admin (whose
       `permission` string is `admin` and not `write`), and a `Bot` author with write access
@@ -86,7 +87,7 @@ Code is cited by file and name; line numbers drift.
       artifact goes to `toCatchUp` first and is resumed on a later cycle
 - [ ] 5.4 *A resumed item passes the stop gate and the deferral gate*: put `toResume` through
       the stop gate and the deferral gate as `toCatchUp` goes (`src/loop.ts`), then through the
-      lane (settled question 9). The lane's `age` constraint is not applied to a resumed item;
+      lane. The lane's `age` constraint is not applied to a resumed item;
       every other lane constraint is. A resumed item does not hold its source's watermark back,
       and no triage call is made for it
 - [ ] 5.5 Record a resume decision at the universal stage, as a catch-up is recorded
@@ -250,7 +251,7 @@ Code is cited by file and name; line numbers drift.
       the change's directory is under `openspec/changes/archive/` on the artifact's branch, the
       Igor's prompt for a revision tells the worker that the change's requirements now sit in
       `openspec/specs/`
-- [ ] 9.9 Tests for each scenario of the two requirements that 9.3 and 9.8 name
+- [ ] 9.9 Tests for each scenario of the requirement that 9.8 names
 
 ## 10. Closed and merged specifications
 
@@ -291,9 +292,7 @@ Code is cited by file and name; line numbers drift.
       comment. An edit to the item's title, body or labels restarts nothing. A comment from
       anyone else leaves the item deferred
 - [ ] 10.5 Tests for each scenario of the requirements that 10.2 to 10.4 name, and for
-      the merged-spec scenario under each of *An approving review from someone with authority
-      is the go signal* and *A review stays current through merges of the base and is answered
-      only by name*
+      the scenario *A review on a merged artifact is judged as it stood at the merge*
 
 ## 11. Phase-two change requests
 
@@ -320,12 +319,14 @@ Code is cited by file and name; line numbers drift.
       branch, requests no review, leaves a message on the item naming what exists, and leaves the
       title, body and draft state alone
 - [ ] 13.3 *Each hand-back follows a consistency read* and *A change its last read still covers
-      gets no new read*: before each hand-back (phase one, each revision, phase two), compare
-      the change's files at the branch's head with those at the newest commit that carries a
-      read's `Spec-check:` trailer, which task 13.10 builds. Where they are the same, the loop
-      starts no read, adds no commit, and may request review. A commit the archive step made
-      (9.3) is left out of the comparison. Where they differ, it requests
-      review only after a new read is recorded
+      gets no new read*: before each hand-back (phase one, each revision, phase two), find the
+      newest commit on the branch that carries a read's `Spec-check:` trailer, which task
+      13.10 builds. Where there is none, a read is due. Otherwise compare the change's files
+      and the decision records as that commit has them with the same files at the branch's
+      head, or at the commit before the head where the head is the archive step's commit
+      (9.3). Where they are the same, the loop starts no read, adds no commit, and may request
+      review. Where they differ, a read is due, and review is requested only after it is
+      recorded
 - [ ] 13.4 A non-closing reference on the `surface-adapter` side (6.4) for each tracker adapter
 - [ ] 13.5 Tests for every scenario of *An artifact's phase is read from its diff*, *A resumed
       run commits onto the artifact's head* and *Each hand-back follows a consistency read*,
@@ -363,7 +364,9 @@ Code is cited by file and name; line numbers drift.
       the loop resets the tree to the pushed head, adds no read commit, requests no review,
       and posts a handoff on the item saying that no consistency read covers the change. That
       handoff defers the item as any does, which keeps 13.15 from resuming it
-- [ ] 13.12 Tests for each scenario of the requirements that 13.10, 13.11 and 13.13 to 13.15 name
+- [ ] 13.12 Tests for each scenario of the requirements that 13.10, 13.11 and 13.13 to 13.15
+      name, and of *The worker's work is pushed before its read* and *A change its last read
+      still covers gets no new read*
 - [ ] 13.13 *The read's run sees open pull requests as files and holds no credential*: before
       the read's run, the loop lists the repository's open pull requests with its own
       credential and saves, for each but the change's own, the diff of its paths under
