@@ -1,5 +1,12 @@
 # stuck-conditions: constraints, rejected alternatives and rationale
 
+## Rejected
+- **Rejected: a conditional probe-row append, refused if the state branch moved since the read that decided.**
+  Facing: a probe-row write the store accepts at midnight after its Igor gave up on it can be filed ahead of a row already read as deciding, and give a second probe.
+  Lost because: every write to the state branch by any role moves its one ref, and two concurrent writes to different paths conflict on that ref, so on a busy fleet a probe append would be refused for unrelated writes and each retry would need a new deciding read, [the 409 measurement in adamstallard/igor#179](https://github.com/adamstallard/igor/blob/7eacf627c5762dbee331011f60538a39d9c7acaf/openspec/changes/concurrent-instances/proposal.md#L136-L139).
+  Instead: the oldest unended probe row decides on a re-read after the probe settle interval, and a second probe at midnight is accepted, at the cost of one worker run.
+  Paths: src/conditions.ts, src/wiring.ts, src/state.ts
+
 ## Rationale
 - **Rationale: A seat's refused credential is a condition on that seat.**
   Nothing on the machine separates a revoked credential from a working one, so the record of runs
@@ -23,3 +30,23 @@
   clears the condition, because a clear on request would serve an operator who believes they
   fixed the credential and has not, and the seat would go straight back to failing items.
   Evidence: budget reporting showed a stopped seat as having an unreadable credential when its usage reading failed, bug-hunter finding 1 on adamstallard/igor#65
+- **Rationale: Exactly one Igor takes a due probe, decided by the log after it writes.**
+  An Igor that takes the item on the read that found the probe due races every other Igor that
+  read the log before either probe row landed, and both take an item. A re-read made as soon as
+  the Igor's own row lands can miss a row still in flight that lands ahead of it at midnight, so
+  the re-read waits the probe settle interval. The newest unended row cannot decide. A stale
+  re-read, missing later rows, shows one Igor its own row as the newest. Another Igor, reading
+  the whole log, sees its own later row as the newest, and both take an item. An Igor whose
+  append failed takes no item, because its row may never have landed, and another Igor's row
+  may have decided meanwhile.
+  Evidence: two Igors racing for one probe both took an item, in a test that failed on `main` and that the reviewing agent could not refute, candidate 4 of [adamstallard/igor#226](https://github.com/adamstallard/igor/issues/226)
+  Evidence: TLC finds a violation of `ExactlyOneProbe` in the change's model with each of these rules turned off, in the configurations `NoReread.cfg`, `NoSettle.cfg`, `NoOldestDecides.cfg` and `NoFailedTakesNone.cfg`, which [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs and requires to fail
+- **Rationale: An Igor that bid for a probe and takes no item voids its row.**
+  A row nobody works would hold the scope until it lapses. One such row is the loser's, when it
+  names an item other than the winner's: the winner's run row ends only rows naming its item,
+  so after a run that neither meets nor clears the condition, the loser's row holds the scope
+  and the next probe never comes. Another is a row whose append its Igor was told failed, but
+  which landed. A void names its row by identifier, not by item, because two Igors that cover
+  the same work pick the same item, and a void by item from the loser would end the winner's
+  probe and let another Igor probe beside it.
+  Evidence: TLC finds a violation in the change's model with each of these rules turned off: of `HeldOnlyByItsProbe` in `NoVoidLoser.cfg` and `NoVoidFailed.cfg`, of `DueProbed` in `NoVoidLoserLiveness.cfg`, and of `ExactlyOneProbe` in `NoVoidById.cfg`, which [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs and requires to fail

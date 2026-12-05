@@ -37,7 +37,8 @@ on and any later one another host wrote, and SHALL fail as a whole if any cannot
 A probe row names one condition's key, the item and an identifier unique to the row. An item that
 would probe several conditions SHALL probe them one at a time, in the order of their keys. The Igor
 SHALL append its probe row for the next key only once its row for the previous key decides, and
-SHALL take the item only once its row decides for every key.
+SHALL take the item only once its row decides for every key, because two Igors bidding for two keys at
+once can each win one, so that both take no item and void their rows, again at every probe.
 
 #### Scenario: One item probing two conditions
 
