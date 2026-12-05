@@ -191,36 +191,47 @@ Code is cited by file and name; line numbers drift.
       unchanged
 - [ ] 9.2 The worker is asked to implement the tasks of the change on the branch. The approving
       review's comments are data. No path filter applies, and the role's action space does
-- [ ] 9.3 *Phase two archives the change it implemented*: phase two's system prompt
-      (`workerSystemPrompt`, `src/execute.ts`) asks the worker to run `openspec archive` on the
-      change in its own tree once it judges that every requirement of the change is met,
-      whatever tasks are ticked, and otherwise to say in its final message which requirement is
-      not met. The loop never runs `openspec archive`. Where the worker's tree holds the change
-      under `openspec/changes/archive/`, the loop runs `openspec validate` on the tree, with
-      the `openspec` the Igor itself has installed. Where it passes, the commit of the worker's
-      work carries the archive. Where it fails, the loop commits the tree with the archive
-      moved back as the worker found it, and the pull request's body (9.5) names the failure.
-      Where the change is still open, that body says so and quotes the worker's reason as
-      untrusted text
+- [ ] 9.3 *Phase two's worker says whether the change is ready to archive*, *The archive is a
+      second step, after the consistency read* and *An archive that is not checked is
+      discarded*: phase two's system prompt (`workerSystemPrompt`, `src/execute.ts`) asks the
+      worker to leave the change open, and to end its final message by saying either that
+      every requirement of the change is met, whatever tasks are ticked, or which requirement
+      is not. Where the message names one, or says neither, the loop starts no archive step,
+      and the pull request's body (9.5) says that the change is open and shows the worker's
+      reason in a fenced block whose fence is longer than any run of backticks in the text, with each `@` written so that it notifies nobody. Where the message says every requirement is met, the loop starts the
+      archive step once the consistency read and the fix round are done (13.10, 13.14), or
+      straight after the worker's commit where no read is due (13.3). The archive step is a
+      new worker run on the same tree, with a fresh prompt that asks for two things: the
+      follow-up file of 9.10, then `openspec archive` on the change. The loop never runs that
+      command itself. Where the step ends with the change under `openspec/changes/archive/`,
+      the loop runs `openspec validate` on the tree with the `openspec` the Igor itself has
+      installed. Where it passes, the loop commits the archive after the read's commit. Where
+      it fails or cannot run, or the step ended with the change not archived, whatever the
+      cause, the loop resets the tree to the commit before the step, and the body names the
+      reason
 - [ ] 9.10 *Work a change leaves undone becomes an issue before the archive*: phase two's
-      system prompt also asks the worker, before it archives, to write `follow-up-issues.md` in
+      archive step's prompt (9.3) asks the worker, before it archives, to write `follow-up-issues.md` in
       the change's directory, with a `## <title>` heading and a body for each unticked task it
       wants carried on, to tick each such task with `(issue: <title>)` appended, and to delete
       each unticked task it judges no longer needed. The loop removes the file from the
-      tree in every case, so it is never committed. Where the worker did not archive, or
-      `openspec validate` failed (9.3), no issue is filed, and each task ticked with
-      `(issue: <title>)` loses its tick and that pointer. Otherwise, before the commit is
-      built, the loop files through the tracker adapter one issue for each heading whose title
-      exactly one ticked task carries, and replaces that task's `(issue: <title>)` in the
-      archived `tasks.md` with the issue's link. Every other heading is left unfiled and named
-      in the pull request's body, and each task that carries its title loses its tick and its
-      `(issue: <title>)`. This serves *A follow-up issue is filed for a task, after the
-      archive is checked*. For *A follow-up issue notifies nobody and is filed once*, the
-      loop writes each `@` in a title or body so that it notifies nobody, and ends each
-      issue's body with the non-closing reference to the item (6.4). Where the
-      Igor's own App already has an open issue whose title is the heading's and whose body
-      ends with that reference, the loop uses that issue's link for the heading's task and
-      files no second issue
+      tree in every case, so it is never committed. No issue is filed where the worker did not
+      archive, where `openspec validate` failed (9.3), or where the role's `allow` does not
+      list `issue` and the file holds an entry (*Follow-up issues are filed only where the
+      role allows opening an issue*). In each of those cases the change is published open,
+      each task ticked with `(issue: <title>)` loses its tick and that pointer, and in the
+      last case the body lists each entry's title. The word `issue` in `allow` is the action
+      #140 adds; build this task after #140's code is on `main`. In every other case, before
+      the archive is committed, the loop files through the tracker adapter one issue for each heading
+      whose title exactly one ticked task carries, and replaces that task's `(issue: <title>)`
+      in the archived `tasks.md` with the issue's link. Every other heading is left unfiled
+      and named in the pull request's body, and each task that carries its title loses its
+      tick and its `(issue: <title>)`. This serves *A follow-up issue is filed for a task,
+      after the archive is checked*. For *A follow-up issue notifies nobody and is filed
+      once*, the loop writes each `@` in a title or body so that it notifies nobody, and ends
+      each issue's body with the non-closing reference to the item (6.4). Where an open issue
+      that the Igor's own App authored already exists whose title is the heading's and whose body ends with
+      that reference, the loop uses that issue's link for the heading's task and files no
+      second issue
 - [ ] 9.11 Tests for each scenario of the requirements that 9.3 and 9.10 name
 - [ ] 9.4 Nothing outside `openspec/changes/` means no commit, an unchanged title and body, a
       reply on the pull request naming the approval it answers, and a release that does not

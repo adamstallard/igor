@@ -452,50 +452,72 @@ commit on the existing branch. It is a worker run, and goes through the budget g
 - **THEN** the claim is released and nothing is committed onto the branch, as a stop ends any
   run; a stop is not a lost claim
 
-### Requirement: Phase two archives the change it implemented
+### Requirement: Phase two's worker says whether the change is ready to archive
 
-The loop's instructions to phase two's worker SHALL ask it to run `openspec archive` on the
-change, in its own tree, once it judges that every requirement of the change is met; ticked
-tasks are not the test. The loop SHALL neither run that command nor make that judgement. It
-SHALL check the archive with `openspec validate` and commit it with the implementation. Where
-the change stays open, the pull request's body SHALL say so, with the reason.
-
-#### Scenario: The worker archives a change whose requirements are met
-
-- **WHEN** phase two's worker has implemented the approved change, judges that every one of its
-  requirements is met, and runs `openspec archive` in its own tree
-- **THEN** the loop checks the tree with `openspec validate`
-- **AND** the commit that carries the implementation also carries the change's directory under
-  `openspec/changes/archive/` and its requirements under `openspec/specs/`
+The loop's instructions to phase two's worker SHALL ask it to leave the change open, and to end
+by saying whether it judges that every requirement of the change is met; ticked tasks are not
+the test. The loop SHALL NOT make that judgement. Where the worker names a requirement as unmet,
+or says neither, the loop SHALL NOT have the change archived, and the pull request's body SHALL
+say that the change is open, with the worker's reason.
 
 #### Scenario: A change the worker leaves open is published open
 
-- **WHEN** phase two's worker has implemented part of the approved change, does not archive it,
-  and says which requirement is not met
-- **THEN** the loop does not run `openspec archive`
+- **WHEN** phase two's worker has implemented part of the approved change and says which
+  requirement is not met
+- **THEN** the loop does not have the change archived
 - **AND** the implementation is published with the change still under `openspec/changes/`, and
   the pull request's body says that the change is still open and gives the worker's reason
-
-#### Scenario: A worker that cannot run openspec leaves the change open
-
-- **WHEN** the list of commands the role lets its worker run (`commands`) does not include
-  `openspec`
-- **THEN** the change is not archived, and the implementation is published with the change
-  still open
-- **AND** the pull request's body says that the change is still open, with what the worker said
-  about it
-
-#### Scenario: An archive that fails validation is left out
-
-- **WHEN** the worker archives the change and `openspec validate` fails on its tree
-- **THEN** the implementation is published with the change still open under `openspec/changes/`
-- **AND** the pull request's body says so, naming the failed validation
 
 #### Scenario: Ticked tasks alone do not archive a change
 
 - **WHEN** every task of the change is ticked, and the worker judges that one of its
   requirements is not met
 - **THEN** the change is not archived
+
+### Requirement: The archive is a second step, after the consistency read
+
+Where the worker judged every requirement met, the loop SHALL start the archive step once any
+consistency read that is due, and the worker run that fixes its findings, are done. The archive
+step is a new worker run on the same tree. It is asked to write the follow-up file that *Work a
+change leaves undone becomes an issue before the archive* describes, and then to run `openspec
+archive` on the change. The loop SHALL NOT run that command.
+
+#### Scenario: The worker archives after the read
+
+- **WHEN** phase two's worker judged every requirement met, and the read's commit is on the
+  branch
+- **THEN** the loop starts a new worker run that is asked to run `openspec archive`
+- **AND** a commit after the read's commit carries the change's directory under
+  `openspec/changes/archive/` and its requirements under `openspec/specs/`
+
+#### Scenario: A phase two that needs no read archives after the worker's run
+
+- **WHEN** phase two's worker changed only code and judged every requirement met, so that no
+  read is due
+- **THEN** the loop starts the archive step after the worker's run, and commits the archive
+  after the worker's commit
+
+### Requirement: An archive that is not checked is discarded
+
+The loop SHALL check the archive step's tree with `openspec validate` and SHALL commit the
+archive after the read's commit. Where the check fails or cannot run, or the step ended with
+the change not archived, the loop SHALL discard the step's changes, so that the change is
+published open, and the pull request's body SHALL say why.
+
+#### Scenario: A worker that cannot run openspec leaves the change open
+
+- **WHEN** the archive step ends with the change not archived, because the role's list of
+  commands a worker may run (`commands`) does not include `openspec`
+- **THEN** the step's changes are discarded, and the implementation stays published with the
+  change open
+- **AND** the pull request's body says that the change is open because the archive step did not
+  archive it
+
+#### Scenario: An archive that fails validation is left out
+
+- **WHEN** the archive step has run and `openspec validate` fails on its tree
+- **THEN** the implementation is published with the change still open under `openspec/changes/`
+- **AND** the pull request's body says so, naming the failed validation
 
 ### Requirement: Work a change leaves undone becomes an issue before the archive
 
@@ -551,6 +573,26 @@ it SHALL name that entry in the pull request's body.
 - **WHEN** two ticked tasks carry `(issue: <title>)` with the same title
 - **THEN** no issue is filed for that entry, the pull request's body names it, and both tasks
   are unticked in the archived `tasks.md`
+
+### Requirement: Follow-up issues are filed only where the role allows opening an issue
+
+The loop SHALL file a follow-up issue only where the role's `allow` lists `issue`. Where it
+does not and `follow-up-issues.md` holds an entry, the loop SHALL file nothing and SHALL publish
+the change open, as after a failed validation, and the pull request's body SHALL list each
+entry's title.
+
+#### Scenario: A role that may not open issues leaves the change open
+
+- **WHEN** the archive step leaves one entry in `follow-up-issues.md`, and the role's `allow`
+  does not list `issue`
+- **THEN** no issue is filed, and the change is published open with the entry's task unticked
+- **AND** the pull request's body lists the entry's title
+
+#### Scenario: A role that may open issues has them filed
+
+- **WHEN** the archive step leaves one entry that one ticked task names, validation passes, and
+  the role's `allow` lists `issue`
+- **THEN** one issue is filed for the entry
 
 ### Requirement: A follow-up issue notifies nobody and is filed once
 
@@ -908,9 +950,9 @@ request no review while the change on the branch was edited after its last read 
 
 ### Requirement: A change its last read still covers gets no new read
 
-Where a worker's run leaves every file of the change on the branch as the last recorded
-consistency read left it, the loop SHALL start no read and SHALL add no commit for one. The
-last recorded read still covers the change, so a review MAY be requested without a new one.
+Where no read is due after a worker's run, the loop SHALL start no read and SHALL add no commit
+for one, and review MAY be requested. The commit that phase two's archive step adds SHALL NOT
+make a read due.
 
 #### Scenario: A revision that changes no file adds no commit
 
@@ -924,6 +966,12 @@ last recorded read still covers the change, so a review MAY be requested without
 - **WHEN** phase two's worker changes code and leaves every file of the change as the last
   recorded read left it
 - **THEN** the loop starts no read, and review is requested on the worker's commit
+
+#### Scenario: The archive needs no read of its own
+
+- **WHEN** the archive step has moved the change's files, and the read's commit covers the
+  change as it stood before the step
+- **THEN** review is requested with no further read
 
 ### Requirement: The loop starts a separate run for the consistency read
 
