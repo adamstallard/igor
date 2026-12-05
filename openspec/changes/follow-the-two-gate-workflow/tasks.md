@@ -185,7 +185,8 @@ Code is cited by file and name; line numbers drift.
       (`README.md`)
 - [ ] 12.2 `docs/architecture.md` §5.0.4: the second exception to the in-flight skip, and why the
       phase is read from the artifact. §5.4: authority is the store-level `reviewers` plus write
-      access, and role-level `reviewers` say whom to ask
+      access, role-level `reviewers` say whom to ask, and a `Bot` account's review, another
+      Igor's included, has no authority
 - [ ] 12.3 When the change is archived, move into
       `openspec/specs/two-phase-workflow/decisions.md` each reason in `design.md` that has
       evidence, and each rejected alternative, as the spec-check skill's `SKILL.md` says under *Current-state passes*
@@ -205,3 +206,17 @@ Code is cited by file and name; line numbers drift.
 - [ ] 13.5 Tests for each scenario of *An artifact's phase is read from its diff*, *Resuming is not
       a claim of a hand-over*, *A resumed run commits onto the artifact's head* and *Each
       hand-back follows a consistency read*
+- [ ] 13.6 Give a scenario to each rule that has none: the read at phase one and at phase two;
+      the phase never being read from the state branch, the Igor's cache of its own records; what
+      counts as an item's first run (*An artifact's phase is read from its diff*); a resumed
+      run's removals; and the claim a revision takes
+- [ ] 13.7 Write a dropped path's name as code wherever the Igor posts it: in the handoff and
+      any other message on the item and in replies on the pull request, as well as in the body.
+      Cover a name holding a backtick or a line break
+- [ ] 13.8 Where task 1.2, task 1.3 or the confirmation in 3.5 turns out other than `design.md`
+      assumes, rewrite the requirements that rest on it before building on them
+- [ ] 13.9 In `openspec/specs/two-phase-workflow/decisions.md`, the Rationale entry for
+      *Authority is read from the code host and fails closed* cites a measurement that another
+      change's proposal describes. Repeat it: read the permission endpoint's `permission` string
+      and `user.permissions.push` for an admin. Cite the result with its date and repository, as
+      the entry for *An approval counts on a draft and with the item untouched* does

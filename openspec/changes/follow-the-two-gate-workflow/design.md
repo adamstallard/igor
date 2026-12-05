@@ -283,10 +283,10 @@ phase two take an ordinary claim (settled question 11). Because they continue th
 artifact as a catch-up does, that claim gets the catch-up's exemption: it does not count as a
 claim of the hand-over, and its release leaves the person's holder entry in place.
 
-### A hand-off that answers on the artifact defers nothing
+### A handoff that answers on the artifact defers nothing
 
 A revision or phase two that changes nothing replies on the artifact and releases its claim. A
-hand-off on the item would defer it, and a deferred item is skipped until someone replies on the
+handoff on the item would defer it, and a deferred item is skipped until someone replies on the
 item or edits it. A review on the pull request does neither. So if the reply deferred the
 item, an approval standing beside a change request the Igor could not act on would never start
 phase two.
@@ -493,8 +493,9 @@ has *authority* if the store's `reviewers` names them or they have write access.
 - **Unmeasured: `Answers #n` closes nothing on merge** (task 1.3). The event it creates was
   measured; the merge was not. If merging closes the issue, the adapter's non-closing reference
   becomes a plain mention of the issue's URL, and task 1.3 measures that form instead.
-- **Unmeasured: the cost of review data in discovery** (task 3.4). If it is too high, reviews are
-  read only for an Igor's own open phase-one artifacts, in a second request.
+- **Unmeasured: the cost of review data in discovery** (task 3.4). Task 3.4 records the
+  figures before and after, and the owner decides from them. The fallback reads reviews only for
+  an Igor's own open artifacts, in a second request.
 - **Unmeasured: telling a clean merge of the base from one with a resolved conflict** (task 3.5).
   The design assumes the loop can tell by merging the commit's two parents again in its own
   clone and comparing the result with the commit's tree. If it cannot, every merge of the base
@@ -526,9 +527,76 @@ written.
     Igor hands the item off saying so.
   - **The loop starts a separate run for the read,** through the budget gate, after the
     worker's. The requirement would say so, and each hand-back would cost one more run.
-  - *Recommend:* the worker runs it, as `signed-publishing` (#153) has the loop verify what a
-    worker signed and not produce it.
+      - *Recommend:* the worker runs the read. `signed-publishing` (#153) works the same way: the
+    worker signs, and the loop only verifies the signature and copies its value onto the commit.
+- **A handoff on the item while the artifact is open.** A revision or phase two that changes
+  nothing replies on the artifact and defers nothing. A run that hands off on the item for
+  another reason, such as a catch-up conflict nobody could resolve, does defer the item. *A
+  resumed item passes the stop gate and the deferral gate* sends a resumed item through the
+  deferral gate, which a deferred item fails. So a later approval or change request is never
+  acted on, and nobody is told. Either an actionable review on the Igor's own artifact lifts the
+  deferral, or the rule stays and the handoff says that a reply on the item is needed.
+  *Recommend:* an actionable review lifts the deferral.
+- **A lane that excludes by age.** A role's `lane` can exclude items older than a number of
+  days (`age` with `max_days`, in `role-config`), and *A resumed item passes the stop gate and
+  the deferral gate* applies the lane to a resumed item. An item whose spec waited for review
+  past that age is excluded when the approval arrives, and the approver is told nothing. Either
+  a resumed item is exempt from the lane's `age` constraint, or the Igor replies on the artifact
+  that the lane now excludes the item. *Recommend:* exempt a resumed item from `age`, and from
+  no other lane constraint.
+- **Decision records at phase one.** The spec-check skill keeps a capability's decision record
+  at `openspec/specs/<capability>/decisions.md` and has a spec pull request edit it. That path
+  is outside `openspec/changes/**`, so phase one drops the edit, and a person who pushes one
+  moves the artifact past phase one, where an approval starts nothing. Either phase one's
+  confinement and the phase reading also admit decision records, or records wait for phase two.
+  *Recommend:* admit them, in *Phase one publishes a specification and nothing else*, *An
+  artifact's phase is read from its diff* and `task-execution`'s carry rule.
+- **Five requirements in force that this change contradicts without a delta,** in three places:
+  - `work-claiming`'s *An item handed to an Igor waits for work already in flight* and *Giving
+    a claim back never takes back a person's hand-over* exempt only a catch-up, where *Resuming
+    is not a claim of a hand-over* also exempts a revision and phase two.
+  - `task-execution`'s *Work finished before a claim is lost is offered, not discarded*
+    publishes a loss as a draft, where *A resumed run commits onto the artifact's head* leaves
+    the draft state alone.
+  - `graceful-handoff`'s *An Igor never goes silent on a claimed item* and `work-triage`'s *An
+    item handed back is not re-worked until something answers* put a handoff on the item and
+    defer it, where a revision or phase two that changes nothing replies on the artifact and
+    defers nothing.
 
+  Stating each exception takes a MODIFIED delta. #242, #173, #216 and #141 each modify at least
+  one of the five, so issue #204's archive order would need a place for this change before or
+  after each of them. *Recommend:* add the five deltas and place the change in #204.
+- **`signed-publishing` (#153) as a dependency.** *Phase two runs bug-hunter before publishing
+  and hands back after* reads the role's `skills` key, which only #153 adds; in force, a role
+  file naming `skills` is refused. Either this change declares `Builds on:` #153 and archives
+  after it, where issue #204's order has it archive before #153, or the requirement moves to
+  #153. *Recommend:* move it. #153 already has a requirement for when a role's skill steps run,
+  phase two's included, so this change's requirement would add nothing beside it.
+- **A merged spec's question.** *A spec pull request merged before phase two defers its item*
+  leaves three points open. In force, anyone's reply or an edit lifts a deferral, and the
+  requirement does not say what the item does then. "Once" cannot rest on the deferral record:
+  that record is a cache, and after losing it the Igor would ask again. And the requirement
+  does not say whether a `Bot` account with write access can give the reply. *Recommend:* a
+  reply restarts the item only when its author is a person, not a `Bot` account, and has write
+  access; any other reply leaves the item deferred; and before asking, the Igor looks among the
+  item's comments for a question it already posted, and does not ask twice.
+- **A role whose `workflow` changes while its artifact is open,** and a one-phase role's
+  artifact that happens to hold only `openspec/changes/`. Neither has a stated treatment.
+  *Recommend:* the phase rules apply to an artifact only while its role's `workflow`, after
+  inheritance, is `two-phase`. Otherwise it is treated as a one-phase role's artifact: skipped
+  as work in flight, and caught up when it cannot merge.
+- **Whether a phase-one revision rewrites the body.** This change leaves the body alone and
+  names dropped paths in the reply. `signed-publishing` (#153) and `review-evidence` (#190)
+  rewrite the description on every revision. *Recommend:* follow #153 and #190, and keep the
+  dropped paths of every run in the rewritten body.
+- **A closed spec pull request is never resumed.** Only open pull requests are in flight, so
+  the requirement of that name states what already holds. *Recommend:* keep it. It costs one
+  scenario and stops an implementation loosening the rule.
+- **The wording of what people read.** `tasks.md` describes four texts and does not carry them
+  word for word: the question asked after a merged spec, the title marker, the body's opening,
+  and the sentence a resumed run's claim message adds to name the artifact. *Recommend:* the
+  owner writes the question, the change's author writes the other three, and the tasks carry
+  all four in fenced blocks.
 
 ## Interactions with open work
 
@@ -540,10 +608,12 @@ written.
   and it is the review that counts. Where #139's bug-hunter decisions are answered by mention
   at phase two, that is #140's "answer to a question the Igor asked", on the same pull request,
   and nothing here changes it.
-- **#140, #153 and #216 rewrite `role-config`'s key list and its Override list.** None of them
-  includes `workflow`, which this change adds to both, so whichever archives last must keep it.
-- **#120 `rename-arrives-whole`.** It refuses a run with an unreadable path, and left phase one's
-  case to this change: phase one drops such a path outside `openspec/changes/` and names it.
+- **#140, #143, #153 and #216 rewrite `role-config`'s key list and its Override list.** None of
+  them includes `workflow`, which this change adds to both, so whichever archives last must keep it.
+- **#120 `rename-arrives-whole`.** It refuses a run that leaves a path whose content the loop
+  cannot read, a phase-one run included, and says the two changes' authors are to settle the
+  phase-one case. This change drops such a path where it lies outside `openspec/changes/`, and
+  names it. The two disagree on that case until one is amended.
 - **#141 `closed-pr-defers`.** A closed spec pull request is an Igor's own pull request closed
   without merging, so #141's rule covers it with nothing added: defer, ask once, and restart
   only on an answer from someone with write access. This change adds only what #141 can't say

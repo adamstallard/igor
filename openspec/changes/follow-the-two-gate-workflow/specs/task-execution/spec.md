@@ -3,7 +3,8 @@
 ### Requirement: The artifact carries every change the worker made, including removals
 
 An artifact SHALL carry every change execution read out of the working tree — files added,
-modified and removed. A removal SHALL NOT be dropped, and a change consisting only of removals
+files modified, and files removed — whether the artifact is being opened, brought up to
+date with its base, or committed onto by a revision or phase two. A removal SHALL NOT be dropped, and a change consisting only of removals
 SHALL be published rather than refused.
 
 The one exception is phase one of the two-phase workflow, its revisions included, where the

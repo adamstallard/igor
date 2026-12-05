@@ -110,6 +110,18 @@ a dropped path's name, or the item's title as a commit message.
 - **WHEN** a phase-one artifact is merged before phase two runs
 - **THEN** the item stays open
 
+### Requirement: An Igor's own artifact is work in flight by its author and branch
+
+The tracker adapter SHALL report an item as having work in flight where an open pull request
+authored by this Igor's own App is on the branch the loop names after that item, on GitHub
+`igor/<role>/<n>-<slug>`. It SHALL do so whether or not it counts a mention of the item.
+
+#### Scenario: The artifact counts where a mention does not
+
+- **WHEN** the adapter does not count a bare mention as work in flight, and the Igor's own
+  phase-one artifact is open on the item's branch
+- **THEN** the item reports work in flight, and no second specification is opened
+
 ### Requirement: Phase one ends with a release, not a completion
 
 When phase one publishes, the Igor SHALL release its claim on the item and leave the item open, as
@@ -129,13 +141,13 @@ phase two's artifact merges, and only where the adapter's linkage is one that cl
 
 ### Requirement: An approving review from someone with authority is the go signal
 
-Phase two SHALL start only on an **actionable approval** on the Igor's own open phase-one
-artifact: an approval that is its reviewer's latest decisive review (one that approves or
+While the Igor's own phase-one artifact is open, phase two SHALL start only on an **actionable
+approval** on it: an approval that is its reviewer's latest decisive review (one that approves or
 requests changes), from a reviewer with authority, current and unanswered, with no actionable
 change request beside it. A change request is actionable on the same terms.
 
-Nothing else SHALL start phase two, including a comment, a mention, a comment-only review, a
-dismissed review, and any text in a review's body.
+Nothing else SHALL start phase two then: no comment, mention, comment-only review or dismissed
+review, and no text in a review's body.
 
 #### Scenario: An approval from someone with write access starts phase two
 
@@ -176,6 +188,14 @@ dismissed review, and any text in a review's body.
 - **WHEN** an approval lands on a phase-one-shaped artifact another party opened
 - **THEN** the Igor does not act on it
 
+#### Scenario: A merged spec is the one exception
+
+- **WHEN** the Igor's phase-one artifact was merged, the Igor said so on the item, and someone
+  with write access replied there
+- **THEN** the item's next run is phase two with no approval, on a fresh branch, in a new
+  artifact
+
+
 ### Requirement: Authority is read from the code host and fails closed
 
 Authority SHALL mean being named in the store's `reviewers` or having write access to the
@@ -204,6 +224,17 @@ whatever its access. A review without authority SHALL be ignored, with no reply.
 
 - **WHEN** the reviewer's permission cannot be read
 - **THEN** phase two does not start in that cycle
+
+#### Scenario: A store reviewer whose permission cannot be read has no authority
+
+- **WHEN** someone the store's `reviewers` names approves, and their permission cannot be read
+- **THEN** phase two does not start in that cycle
+
+#### Scenario: An admin has authority
+
+- **WHEN** a repository admin whom the store's `reviewers` does not name approves
+- **THEN** phase two starts
+
 
 ### Requirement: A review stays current through merges of the base and is answered only by name
 
@@ -294,9 +325,9 @@ again, and release the claim.
 
 Where a revision made under *A change request is answered on the same branch* leaves nothing to
 publish, the Igor SHALL reply on the artifact, naming each change request it answers and saying
-why it could not revise, and SHALL release its claim. That reply is the hand-off, and the item
-SHALL NOT be deferred. It answers those change requests and no other review, so none of them
-SHALL be acted on again.
+why it could not revise, and SHALL release its claim. That reply is the handoff, and the item
+SHALL NOT be deferred. It answers those change requests and no other review, and an answered
+change request SHALL NOT be acted on again.
 
 #### Scenario: A revision that changes nothing ends the round
 
@@ -310,6 +341,12 @@ SHALL be acted on again.
 - **WHEN** a change request and an approval were both current, and the revision changed nothing
 - **THEN** the reply answers the change request only
 - **AND** on a later cycle the approval is actionable, and phase two starts
+
+#### Scenario: The reply is owed whatever the role allows
+
+- **WHEN** a revision changed nothing, and the role's `allow` does not list `comment`
+- **THEN** the reply is still posted on the artifact
+
 
 ### Requirement: Phase two implements on the same branch
 
@@ -488,7 +525,7 @@ updated to describe what the artifact now carries.
 
 Where the Igor's own phase-one artifact is merged before phase two published, the Igor SHALL NOT
 start another phase one for the item. It SHALL say on the item, once, that the specification was
-merged with nothing built, ask whether to build it, and defer the item as a hand-off does. After
+merged with nothing built and that a reply starts the build, and defer the item as a handoff does. After
 any reply on the item from someone with write access, the item's next run SHALL be phase two on
 a fresh branch, implementing the merged change in a new artifact.
 
@@ -496,7 +533,7 @@ a fresh branch, implementing the merged change in a new artifact.
 
 - **WHEN** an item's phase-one artifact was merged and the item is rediscovered
 - **THEN** no second phase-one artifact is opened
-- **AND** the Igor asks once whether to build it
+- **AND** the Igor says once, on the item, that a reply starts the build
 
 #### Scenario: A reply from someone with write access restarts it
 
@@ -558,15 +595,28 @@ SHALL NOT change the artifact's title, body or draft state.
 - **THEN** what exists is committed onto the branch, and a message names it
 - **AND** no review is requested, and the title, body and draft state are unchanged
 
+#### Scenario: A lost claim during a phase-one revision stays confined
+
+- **WHEN** a phase-one revision's claim is lost after its worker changed one file under
+  `openspec/changes/` and one under `src/`
+- **THEN** the commit onto the branch carries the first file and not the second
+
+
 ### Requirement: Each hand-back follows a consistency read
 
 Before each hand-back to a person, at phase one, after each revision and at phase two, the loop
 SHALL make sure spec-check's consistency read has covered the whole change on the branch. The
-read SHALL be recorded on the branch by a commit carrying its `Spec-check:` trailer, which holds
-whatever the read amended, even when that is nothing. The loop SHALL request no review while the change on the branch is newer
+read SHALL be recorded on the branch by a commit carrying its `Spec-check:` trailer. That commit
+holds whatever the read amended, and is empty when the read amended nothing. The loop SHALL request no review while the change on the branch is newer
 than its last read.
 
 #### Scenario: A hand-back waits for the read
 
 - **WHEN** a revision has edited the change and no consistency read covers the edit
 - **THEN** no review is requested until a read covers the edit and its commit is on the branch
+
+#### Scenario: A read that amends nothing is still recorded
+
+- **WHEN** the read covers the change on the branch and amends nothing
+- **THEN** review is requested only once an empty commit carrying the read's `Spec-check:`
+  trailer is on the branch
