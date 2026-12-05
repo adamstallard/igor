@@ -84,13 +84,20 @@ Inheritance SHALL merge the fields below in three ways, by kind:
   and the repositories and surfaces a role reaches): a role MAY restrict what it inherits and
   MUST NOT widen it.
 - **Override** for settings (`seat`, `workflow`, poll interval, settle interval, cooldown):
-  the most specific level wins.
+  the most specific level that sets one wins: the role itself, or else the base nearest it
+  along `extends`.
 - **Append** for `instructions` and `lane`: levels accumulate, with lane constraints conjoined.
 
 #### Scenario: Role narrows a permission
 
 - **WHEN** the org base allows `[draft-pr, comment]` and a role allows `[comment]`
 - **THEN** the role's effective allow list is `[comment]`
+
+#### Scenario: Opening an issue is granted like any action
+
+- **WHEN** the org base's `allow` is `[comment, issue]` and a role's is `[comment]`
+- **THEN** the role may not open an issue; nothing treats `issue` differently from an action
+  such as `draft-pr`, which a role that lists its own `allow` holds only by listing it
 
 #### Scenario: Role attempting to widen a permission is rejected
 
