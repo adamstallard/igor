@@ -97,17 +97,16 @@ Inheritance SHALL merge each field by kind:
 
 ### Requirement: Timing values are configurable with stated defaults
 
-Every interval SHALL be configurable and SHALL have a default: a **settle interval** of 10
-seconds before a claim is verified, and a **cooldown** of 1 hour before a stopped item returns to
-the pool.
+Every interval, save those below, SHALL be configurable and SHALL have a default: a **claim settle
+interval** of 10 seconds, and a **cooldown** of 1 hour before a stopped item returns to the pool. Each default SHALL be recorded as a starting point.
 
-These defaults are starting points to tune against observation, not derived values, and SHALL be
-recorded as such rather than presented as reasoned. The seat probe's intervals in `seat-budget`
-are the exception, fixed in code.
+Fixed in code are the condition probe's append deadline and probe settle interval, both in
+`stuck-conditions`, and the seat probe's intervals. A role whose claim settle
+interval exceeds the bound `stuck-conditions` sets is refused at load.
 
 #### Scenario: Default applied when unset
 
-- **WHEN** a role does not set the settle interval
+- **WHEN** a role does not set the claim settle interval
 - **THEN** the inherited or default value is used
 - **AND** the effective value is visible via `role explain`
 
