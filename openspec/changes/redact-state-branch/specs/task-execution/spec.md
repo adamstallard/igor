@@ -94,8 +94,8 @@ never where the value is shorter than 8 characters.
 Each time it runs, credential redaction SHALL read `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY` and
 `NO_PROXY` from the Igor's environment, under each name in capitals and in lower case, and register
 each value's password, user info and whole URL by the rules of *A proxy user name with no password
-is registered only with its host*. A proxy URL the Igor forwards to a worker's environment SHALL be
-registered the same way. `NO_PROXY` lists hosts, and is read in case a proxy URL was written into it.
+is registered only with its host*. `NO_PROXY` lists hosts; its whole value is
+treated as one such value, in case a proxy URL was written into it.
 
 #### Scenario: A proxy URL in a git error is redacted before any worker runs
 
@@ -138,8 +138,8 @@ as git prints it in an error.
 
 ### Requirement: A proxy user name with no password is registered only with its host
 
-From a proxy URL, its password, its user info where that password is not empty, and the whole URL
-SHALL be registered. A user name with no password, or with
+Where a proxy URL holds user info, these SHALL be registered: its password, its user info where
+that password is not empty, and the whole URL. A user name with no password, or with
 an empty password (`user:`), SHALL be registered only in these forms, never bare: `<user>@<host>`,
 with the name as written, percent-decoded and percent-encoded and the host without its port; where
 the password is empty, also `<user>:@<host>`; and the whole URL.

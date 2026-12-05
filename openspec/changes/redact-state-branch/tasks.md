@@ -20,8 +20,8 @@
 - [x] 1.7 `redact` reads the proxy variables from the Igor's environment on each call and
       registers each URL's credentials, so a proxy URL is known before the first worker's
       environment is built. A value that holds an `@`, and is no bare name ending at it, is
-      also registered whole, as written and with `?` for each control character, which is how
-      git prints it, for the case where it does not parse.
+      also registered whole, as written and with `?` for each control character but tab and
+      newline, which is how git prints it. That covers a value that does not parse.
 
 ## 2. Every write
 
@@ -85,10 +85,11 @@
       in that output, an accepted limit. Each result is on an *Evidence* line of that
       requirement's Rationale entry in `openspec/specs/task-execution/decisions.md`.
 - [x] 3.10 Measure whether git, gh, curl or npm print a Basic authorization header, which holds
-      a credential in base64, in output the Igor records or posts. Result: the Igor itself
-      runs git and gh, with no trace or verbose setting, and neither prints the header that
-      way. A worker or an operator can make it appear: git prints it with `GIT_TRACE_CURL=1`
-      and `GIT_TRACE_REDACT=0` set together, and `curl -v` prints it. A registered secret is
-      not matched in base64. That is an accepted limit, which the Rationale entry of
-      *Credential redaction replaces every credential the Igor knows* states with its
-      evidence.
+      a credential in base64, in output the Igor records or posts. Result: the Igor's own git
+      and gh, which it runs with no trace or verbose setting, do not print the header, and
+      npm printed it at no log level. A worker can make git or curl print it, and so can an
+      operator who starts the Igor with git's trace variables set: git prints it with
+      `GIT_TRACE_CURL=1` and `GIT_TRACE_REDACT=0` set together, and `curl -v` prints it. A
+      registered secret is not matched in base64. That is an accepted limit, which the
+      Rationale entry of *Credential redaction replaces every credential the Igor knows*
+      states with its evidence.
