@@ -26,8 +26,8 @@ release. Each part of the workflow runs into something built for that shape.
 
 ## What Changes
 
-Everything below applies only to a role that opts in. `design.md`'s *Open Questions* lists the
-facts still to measure and the decisions still to make.
+The behaviour in this section applies only to a role that opts in. `design.md`'s *Open
+Questions* lists what is open: facts to measure, and deltas this change lacks.
 
 - **A role opts in with `workflow: two-phase`.** A role without it behaves exactly as today.
 - **Phase one publishes a specification and nothing else.** The worker is asked for an OpenSpec
@@ -53,7 +53,9 @@ facts still to measure and the decisions still to make.
   person, at phase one, after each revision and at phase two, the loop makes sure
   the spec-check skill's consistency read has covered the whole change, as #149 decided. In that
   read, a reader that did not write the change checks it against every other spec. A commit
-  carrying the read's `Spec-check:` trailer records it. `design.md` asks who runs the read.
+  carrying the read's `Spec-check:` trailer records that the read covered the change. The
+  worker has that reader run inside the worker's own run and signs the result, and the loop
+  requests no review without a signed read.
 - **The in-flight skip gains a second exception.** An Igor's own phase-one artifact carrying a
   current approval or change request is resumed rather than skipped, as an artifact of its own
   that stopped merging already is. So is one past phase one that carries a change request.
@@ -62,8 +64,11 @@ Also specified, each as its own requirement so it can be dropped at review, and 
 a question in `design.md` (questions 6 and 7):
 
 - A change request at phase two is answered the same way, without the phase-one confinement.
-- A spec pull request merged before phase two ran defers its item and asks why, as a closed one
-  does under #141.
+- Where a spec pull request merged before phase two ran, and carried an actionable approval
+  (an approving review from a person with authority, current and unanswered at the merge), the
+  Igor implements it unasked, in a new pull request on a fresh branch. Otherwise the Igor
+  defers the item and asks whether to build, as #141's rule has it do for a pull request closed
+  without merging.
 
 Explicitly out of scope:
 

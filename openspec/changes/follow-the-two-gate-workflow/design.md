@@ -398,65 +398,6 @@ was to ask in every case.
 
 ## Open Questions
 
-### Where this change differs from the two-phase workflow
-
-The people who build Igor follow the two-phase workflow that the shared spec-check skill defines
-(`SKILL.md`, *The two-phase workflow*). In five places an Igor under this change would act
-differently from a person following it. Each is a decision for the repository's owner. Until
-the owner decides, the requirements stay as this change wrote them, which is the first option
-under each question.
-
-Below, the *artifact* is the Igor's pull request and the *item* is the issue it works. A person
-has *authority* if the store's `reviewers` names them or they have write access.
-
-1. **What ends phase one.** The workflow ends phase one when a person approves the spec "in a
-   review of its pull request or by saying so". This change accepts only the review: *An
-   approving review from someone with authority is the go signal*, whose scenario *A comment
-   saying go is not a go* refuses the second form.
-   - **Keep the review as the only signal.** No requirement changes.
-   - **Also accept a statement:** a comment on the artifact or the item, from a person with
-     authority, saying to build. *An approving review from someone with authority is the go
-     signal* would say which comments count, and its scenario *A comment saying go is not a go*
-     would be reversed. *A review stays current through merges of the base and is answered only
-     by name* would say when such a comment is superseded and answered. The loop would also have
-     to decide what a comment's words mean. Only `directed-interaction` (#140) specifies how
-     the loop reads a comment, so this change would have to wait for #140.
-   - *Recommend:* keep the review. It is structured data, so no text a worker or a commenter
-     writes can start an implementation.
-2. **How the code arrives.** The workflow lets the implementer choose: push the code onto the
-   spec's pull request, or open one or more implementation pull requests stacked on it. This
-   change always pushes onto the spec's pull request: *Phase two implements on the same branch*,
-   with its scenario *Phase two lands on the spec's branch*.
-   - **Keep one pull request.** No requirement changes.
-   - **Let phase two open stacked pull requests.** *Phase two implements on the same branch*
-     would be rewritten, and renamed, so that phase two opens a new artifact whose base is the
-     spec's branch. The spec's artifact would then keep a spec-only diff after its code exists,
-     so *An artifact's phase is read from its diff* would need another way to tell the phase.
-     Three rules would each have to say which pull request they act on: *Phase two rewrites the
-     artifact's title and body*, *A change request at phase two is answered on the same branch*,
-     and the two exceptions this change adds to `work-triage`'s *Items with work already in
-     flight are skipped*. A new rule would say which stacked pull request carries the closing
-     keyword, since the Igor cannot know which a person will merge last.
-   - *Recommend:* keep one pull request. The workflow allows it, one diff tells the phase, and
-     the review stays in one conversation. Stacking for a large change can be a later change.
-5. **What phase two does to the pull request's body.** The shared prose skill (`SKILL.md`,
-   *Posting*) has the agent that pushes an implementation onto a spec's pull request update the
-   title only. It writes a new body only when the next reviewer has not read the pull request
-   before. This change replaces the title and the body every time, whoever reviews next:
-   *Phase two rewrites the artifact's title and body*.
-   - **Keep replacing both.** No requirement changes.
-   - **Replace the title, and in the body only what would be false.** The "specification only"
-     opening would go, and the body's reference to the item would change from the form that
-     closes nothing to the tracker adapter's linkage, on GitHub `Closes #n`. *Phase two
-     rewrites the artifact's title and body* and its scenarios would say so. *A change request
-     at phase two is answered on the same branch* would stop updating the body. The note that
-     the item was edited between the phases would move from the body to the reply the Igor
-     posts on the artifact when it hands back.
-   - *Recommend:* keep replacing both. A phase-one body describes the run that wrote the spec:
-     the paths that run changed outside `openspec/changes/` and did not publish, and an excerpt
-     of its transcript. Neither tells a phase-two reviewer about the code, and the role's
-     `reviewers`, whom phase two asks, are often not the person who approved the spec.
-
 ### Facts still to measure
 
 - **Unmeasured: one review per author** (task 1.2). The design assumes `latestOpinionatedReviews`
@@ -475,21 +416,8 @@ has *authority* if the store's `reviewers` names them or they have write access.
   supersedes a review, and the reviewer approves again after each catch-up. That costs the
   reviewer time, and it never starts phase two on a spec nobody approved.
 
-### Gaps the requirements leave
+### Deltas this change lacks
 
-Each is a decision for the repository's owner. Until it is made, the requirements stay as
-written.
-
-- **A claim lost during phase two leaves nothing to resume the item.** *A resumed run commits
-  onto the artifact's head* commits what exists. That moves the artifact past phase one and
-  supersedes the approval, and an approval past phase one starts nothing. Only a person's change
-  request, or a person finishing the code, moves the item on.
-    - **Keep the requirement as written.** The item waits for a person, and the message on the
-    item names what exists.
-  - **Commit nothing where phase two loses its claim,** so the approval stays actionable and a
-    later cycle runs phase two again. That requirement would keep its rule for revisions only,
-    and the lost run's work would be discarded.
-    - *Recommend:* keep the requirement. The partial work stays where the reviewer can see it.
 - **Five requirements in force that this change contradicts without a delta,** in three places:
   - `work-claiming`'s *An item handed to an Igor waits for work already in flight* and *Giving
     a claim back never takes back a person's hand-over* exempt only a catch-up, where *Resuming
@@ -502,12 +430,15 @@ written.
     defer it, where a revision or phase two that changes nothing replies on the artifact and
     defers nothing.
 
-  Stating each exception takes a MODIFIED delta. #242, #173, #216 and #141 each modify at least
-  one of the five, so issue #204's archive order would need a place for this change before or
-  after each of them. *Recommend:* add the five deltas and place the change in #204.
-- **A closed spec pull request is never resumed.** Only open pull requests are in flight, so
-  the requirement of that name states what already holds. *Recommend:* keep it. It costs one
-  scenario and stops an implementation loosening the rule.
+  Each exception takes a MODIFIED delta that copies the whole text of the requirement in force
+  and adds this change's exception to it. That the five deltas are to be added is settled.
+  Nobody has written them into this change, and they are needed before it is approved.
+
+  Four other open changes, in pull requests #242, #173, #216 and #141, each modify at least one
+  of the five. A MODIFIED delta replaces a requirement's whole text when its change is
+  archived, so whichever change is archived later has to carry the earlier one's text. Issue
+  #204 keeps the order in which the open changes are archived, and has to place this change
+  relative to each of the four.
 
 ## Interactions with open work
 
