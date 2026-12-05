@@ -434,6 +434,12 @@ with it, or a person cited it in the answer session. Citation files sit on the l
 where that branch holds none an Igor pushed during the period the review covers, and otherwise
 as a lower bound, since a flagged run, described below, pushes none.
 
+Deliberately not built with retrieval. Recording counts is cheap and can begin immediately;
+acting on them requires history to act on, and a threshold guessed before any data would be a
+number nobody could later argue with.
+
+### 3.4.2 What a run publishes, and flagged holds — **built**
+
 During a run the worker pushes nothing. It reports its citations, the files it would log on a
 `questions` branch (question files, and the miss files the inquisitor skill reads to tell
 whether a reply may be acted on), and any lore entry it would propose; the Igor publishes them
@@ -469,10 +475,6 @@ when a release is stuck, a question could not be kept, or the record and the fil
 `docs/deployment.md` has their runbook. A TLA+ model, `openspec/changes/lore-search/model/`,
 checked by the `tla-lore-search` workflow, shows that no hold is released while its files remain
 and that every disagreement opens a notice.
-
-Deliberately not built with retrieval. Recording counts is cheap and can begin immediately;
-acting on them requires history to act on, and a threshold guessed before any data would be a
-number nobody could later argue with.
 
 ### 3.5 Consolidation — backfill **scoped**, ongoing **planned**
 
@@ -803,8 +805,9 @@ leaves no pull request, so nothing downstream stops the item returning — and t
 comment itself lifts the item above the watermark, which is what makes it return. The record is
 what keeps the Igor quiet until a reply or an edit answers it, and losing it costs one repeated
 handoff. An item a flagged run handed back over a question is the exception: a reply does not
-answer it, and it is known from the ledger's `needs a person` rows, not from this record, so
-losing the record costs nothing (§3.4.1).
+answer it, only `igor release` on the host or an edit by someone with write access does. Such an
+item is known from its flagged ledger row, whose reason reads `needs a person`, not from
+`deferred.json`, so losing `deferred.json` costs nothing for it (§3.4.2).
 
 **Reconciliation keeps one there too, in `reconcile.json`, and it is what makes running on every
 merge affordable.** `reconcile` used to read the destination's whole pull request history each
