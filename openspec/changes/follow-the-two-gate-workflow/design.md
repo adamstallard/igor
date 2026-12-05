@@ -444,17 +444,6 @@ was to ask in every case.
 
 Until each is decided, the requirements stay as written.
 
-2. **Archiving a change that is only part built.** *Phase two archives the change it
-   implemented* archives once the worker changed any path outside `openspec/changes/`. A worker
-   that built two of ten tasks gets its change archived. That does not match the two-phase
-   workflow people follow (the spec-check skill's `SKILL.md`), which archives in the pull
-   request that completes the implementation.
-   - **Keep:** archive whenever phase two publishes a path outside `openspec/changes/`.
-   - **Archive only where every task in the change's `tasks.md` is ticked** in the worker's
-     tree. Otherwise publish with the change open, and say so in the pull request's body. A
-     person then finishes the work and archives, or requests changes.
-   - *Recommend:* the second. The loop can count ticks, and a reviewer then sees an open change
-     beside unfinished work.
 3. **The name of the fresh branch after a merged spec.** The requirements that build a merged
    spec say "a fresh branch" and give it no name. The loop names a branch after its item
    (`igor/<role>/<n>-<slug>`), and the merged spec's branch may still hold that name. *An
@@ -465,16 +454,6 @@ Until each is decided, the requirements stay as written.
      in-flight requirement would also count.
    - **Delete the merged branch and use its name again.**
    - *Recommend:* the suffix. Deleting a branch a person merged is not the Igor's to do.
-4. **Naming the bug-hunter step ahead of #153.** *Phase two archives the change it implemented*
-   says the archive follows "the bug-hunter step where the role has one". Only #153 defines
-   that step, and the order in issue #204 archives #153 after this change. Until #153
-   archives, `openspec/specs/` would name a step it does not hold. Issue #204 calls that citing
-   ahead, and allows it only by the owner's leave.
-   - **The owner gives that leave,** recorded in #204.
-   - **The clause moves to #153,** which would say that its steps run before phase two's
-     archive.
-   - *Recommend:* the leave. A reader looking for the order of bug-hunter and the archive looks
-     in the archive's requirement.
 
 ## Interactions with open work
 
@@ -508,9 +487,10 @@ Until each is decided, the requirements stay as written.
   unchanged. Nothing here depends on #146 landing first.
 - **#153 `signed-publishing`.** #153 owns three things: when the steps that a role's `skills`
   list adds to a run are run, phase two's bug-hunter step included; the trailers every commit
-  carries; and the signed replies. Issue #139 leaves all three to #153. This change says only
-  that phase two runs `openspec archive` after the bug-hunter step, where the role has one.
-  Nothing here depends on #153 landing first.
+  carries; and the signed replies. Issue #139 leaves all three to #153. Phase two's worker
+  archives the change inside its own run, before any step of the kind #153 adds, so those
+  steps run on a tree that already holds the archive. Nothing here depends on #153 landing
+  first, and #153's text needs no change for it.
 - **#125 `carry-only-what-happened`.** It states its rule over paths, and phase one's confinement
   is stated over paths too. They are independent filters on the same list. Confinement runs after #125's rule.
 - **`budget-pacing`, #143.** Phase two and revisions are ordinary spends through the gate, and

@@ -23,8 +23,11 @@
   follow, which the spec-check skill defines. That workflow archives a change in the pull
   request that completes its implementation, to keep implemented code whose change is still
   open off the base branch. Without the archive, every implementation an Igor wrote would merge
-  with its change still open, for a person to archive afterwards.
+  with its change still open, for a person to archive afterwards. This repository's
+  rule for when to archive is that a change is archived when its requirements are met, not
+  when its tasks are ticked, since its tasks are a plan and a plan can be wrong.
   Evidence: the spec-check skill's `SKILL.md` says, under *The two-phase workflow*, "The change is archived (`openspec archive`) in the pull request that completes the implementation", [shared-skills: spec-check/SKILL.md](https://github.com/adamstallard/shared-skills/blob/main/.agents/skills/spec-check/SKILL.md#the-two-phase-workflow)
+  Evidence: `AGENTS.md` says "Archive when every *requirement* is met, not when every task is ticked", [AGENTS.md](../../../AGENTS.md)
 - **Rationale: A spec pull request merged with its approval is built unasked.**
   The two-phase workflow ends phase one when a person approves the spec, and lets the spec's
   pull request merge before its code as an exception, for which it names no second approval.
@@ -39,3 +42,8 @@
   artifact past phase one, where an approval starts nothing, because the phase is read from the
   diff and any path outside `openspec/changes/` reads there as implementation.
   Evidence: the spec-check skill's `SKILL.md` says, under *Decision records*, "The record is at `openspec/specs/<capability>/decisions.md`" and "Edit it in the pull request. A pull request that adds or changes decision records (for capabilities it concerns) makes each open change with a delta spec for those capabilities due for a consistency read before review", [shared-skills: spec-check/SKILL.md](https://github.com/adamstallard/shared-skills/blob/main/.agents/skills/spec-check/SKILL.md#decision-records)
+- **Rationale: Work a change leaves undone becomes an issue before the archive.**
+  An archived change is no longer listed among the open changes, so a task left unticked in it
+  reminds nobody. Filing each such task as an issue, and ticking the task with a pointer to
+  that issue, keeps the work where it will be found.
+  Evidence: `AGENTS.md` says "Work that outlives a change becomes an issue before the change is archived" and "File it, then tick the task with a pointer to the issue", [AGENTS.md](../../../AGENTS.md)

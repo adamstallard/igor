@@ -463,25 +463,65 @@ commit on the existing branch. It is a worker run, and goes through the budget g
 
 ### Requirement: Phase two archives the change it implemented
 
-Where phase two's worker changed a path outside `openspec/changes/`, the Igor SHALL run
-`openspec archive` on the artifact's change, after the bug-hunter step where the role has one
-and before it builds the commit, which SHALL carry the archive with the implementation. Where
-`openspec archive` fails, the Igor SHALL publish the implementation with the change left open,
-as the worker left it, and the body phase two writes SHALL say that the change is not archived.
+The loop's instructions to phase two's worker SHALL ask it to run `openspec archive` on the
+change, in its own tree, once it judges that every requirement of the change is met; ticked
+tasks are not the test. The loop SHALL neither run that command nor make that judgement. It
+SHALL check the archive with `openspec validate` and commit it with the implementation. Where
+the change stays open, the pull request's body SHALL say so, with the reason.
 
-#### Scenario: Phase two archives the change it implemented
+#### Scenario: The worker archives a change whose requirements are met
 
-- **WHEN** phase two's worker has implemented the approved change, and `openspec archive` accepts
-  the change
-- **THEN** the commit that carries the implementation also moves the change's directory into
-  `openspec/changes/archive/` and its requirements into `openspec/specs/`
+- **WHEN** phase two's worker has implemented the approved change, judges that every one of its
+  requirements is met, and runs `openspec archive` in its own tree
+- **THEN** the loop checks the tree with `openspec validate`
+- **AND** the commit that carries the implementation also carries the change's directory under
+  `openspec/changes/archive/` and its requirements under `openspec/specs/`
 
-#### Scenario: A refused archive does not stop phase two
+#### Scenario: A change the worker leaves open is published open
 
-- **WHEN** phase two's worker has implemented the approved change, and `openspec archive` fails
-- **THEN** the implementation is published with the change still open under `openspec/changes/`,
-  as the worker left it
-- **AND** the body phase two writes says that the change is not archived
+- **WHEN** phase two's worker has implemented part of the approved change, does not archive it,
+  and says which requirement is not met
+- **THEN** the loop does not run `openspec archive`
+- **AND** the implementation is published with the change still under `openspec/changes/`, and
+  the pull request's body says that the change is still open and gives the worker's reason
+
+#### Scenario: An archive that fails validation is left out
+
+- **WHEN** the worker archives the change and `openspec validate` fails on its tree
+- **THEN** the implementation is published with the change still open under `openspec/changes/`
+- **AND** the pull request's body says so, naming the failed validation
+
+#### Scenario: Ticked tasks alone do not archive a change
+
+- **WHEN** every task of the change is ticked, and the worker judges that one of its
+  requirements is not met
+- **THEN** the change is not archived
+
+### Requirement: Work a change leaves undone becomes an issue before the archive
+
+Where the worker archives the change, it SHALL first write, for each unticked task it wants
+carried on, an issue's title and body in `follow-up-issues.md` in the change's directory, and
+tick the task with `(issue: <title>)`. It SHALL remove each unticked task it judges no longer
+needed from `tasks.md`, with no reason. Before the loop builds the commit, it SHALL file one
+issue per entry, replace each `(issue: <title>)` with that issue's link, and remove the file.
+
+#### Scenario: An unticked task carried on gets an issue and a pointer
+
+- **WHEN** the worker archives a change with one unticked task that it wants carried on, having
+  written that task's title and body in the file and ticked the task with `(issue: <title>)`
+- **THEN** the loop files one issue with that title and body
+- **AND** in the archived `tasks.md` the task is ticked and links to that issue, and the file is
+  not in the commit
+
+#### Scenario: A task no longer needed is removed
+
+- **WHEN** the worker judges an unticked task no longer needed
+- **THEN** the archived `tasks.md` does not hold that task, and no issue is filed for it
+
+#### Scenario: A change left open files no issues
+
+- **WHEN** the worker does not archive the change
+- **THEN** no issue is filed from the file, and the file is removed from the tree
 
 ### Requirement: Phase two hands back to the role's reviewers
 

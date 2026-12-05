@@ -180,14 +180,28 @@ Code is cited by file and name; line numbers drift.
       unchanged
 - [ ] 9.2 The worker is asked to implement the tasks of the change on the branch. The approving
       review's comments are data. No path filter applies, and the role's action space does
-- [ ] 9.3 *Phase two archives the change it implemented*: where the worker changed a path
-      outside `openspec/changes/`, the loop runs `openspec archive` on the change in the
-      worker's tree, with the `openspec` the Igor itself has installed and never one the tree
-      holds. Where #153's bug-hunter step is in the code, the archive runs after it, and
-      otherwise straight after the worker's run. It runs before phase two's commit is built,
-      the commit 9.5 follows, so that commit carries the archive. Where the command fails,
-      put the change back as the worker left it, commit without the archive, and say in the pull
-      request's body that the change is not archived
+- [ ] 9.3 *Phase two archives the change it implemented*: phase two's system prompt
+      (`workerSystemPrompt`, `src/execute.ts`) asks the worker to run `openspec archive` on the
+      change in its own tree once it judges that every requirement of the change is met,
+      whatever tasks are ticked, and otherwise to say in its final message which requirement is
+      not met. The loop never runs `openspec archive`. Where the worker's tree holds the change
+      under `openspec/changes/archive/`, the loop runs `openspec validate` on the tree, with
+      the `openspec` the Igor itself has installed. Where it passes, the commit of the worker's
+      work carries the archive. Where it fails, the loop commits the tree with the archive
+      moved back as the worker found it, and the pull request's body (9.5) names the failure.
+      Where the change is still open, that body says so and quotes the worker's reason as
+      untrusted text
+- [ ] 9.10 *Work a change leaves undone becomes an issue before the archive*: phase two's
+      system prompt also asks the worker, before it archives, to write `follow-up-issues.md` in
+      the change's directory, with a `## <title>` heading and a body for each unticked task it
+      wants carried on, to tick each such task with `(issue: <title>)` appended, and to delete
+      each unticked task it judges no longer needed. Before the commit is built, the loop files
+      one issue per heading through the tracker adapter, replaces each `(issue: <title>)` in
+      the archived `tasks.md` with the issue's link, and removes the file from the tree,
+      whether or not the worker archived. Where the worker did not archive, no issue is filed.
+      A heading that matches no ticked task, or a title shared by two, is left unfiled and
+      named in the pull request's body
+- [ ] 9.11 Tests for each scenario of the two requirements that 9.3 and 9.10 name
 - [ ] 9.4 Nothing outside `openspec/changes/` means no commit, an unchanged title and body, a
       reply on the pull request naming the approval it answers, and a release that does not
       defer the item
