@@ -69,62 +69,14 @@ re-worked until something answers* says.
   edited
 - **THEN** the item stays deferred
 
-## MODIFIED Requirements
+### Requirement: An own two-phase artifact with a review or a read waiting is not skipped as in flight
 
-### Requirement: Items with work already in flight are skipped
-
-Triage SHALL skip an item the adapter reports work in flight on, except where: someone with
-write access mentioned the Igor on it, and it gets what `directed-interaction`'s *A mention
-narrows what an Igor may do* allows; the artifact in flight is the Igor's own and cannot merge;
-or it is the Igor's own two-phase artifact with an actionable review (at phase one an approval
-or change request, later a change request) or a consistency read due. The rule is universal and
-MUST NOT be configurable; only its detection is adapter-supplied.
-
-#### Scenario: Item with an open linked artifact skipped
-
-- **WHEN** an item already has work in flight against it
-- **THEN** triage skips it
-- **AND** the reason recorded identifies work in flight
-
-#### Scenario: Rediscovery after completion does not duplicate work
-
-- **WHEN** an Igor has completed an item, unassigned itself, and the item is rediscovered
-- **THEN** the open artifact is detected and the item is skipped
-- **AND** no second artifact is produced
-
-#### Scenario: Rule not overridable by configuration
-
-- **WHEN** a role or org base attempts to disable the in-flight skip
-- **THEN** validation fails, because duplicating work in review is never an organizational preference
-
-#### Scenario: An Igor's own artifact that cannot merge is a candidate
-
-- **WHEN** an item's in-flight artifact was produced by this Igor and no longer merges
-- **THEN** it is not skipped
-
-#### Scenario: A healthy artifact of one's own is still skipped
-
-- **WHEN** an item's in-flight artifact was produced by this Igor and merges cleanly
-- **THEN** it is skipped, as before
-
-#### Scenario: Somebody else's conflicting artifact is not adopted
-
-- **WHEN** an item's in-flight artifact was produced by another party and cannot merge
-- **THEN** it is skipped, because it is theirs
-
-#### Scenario: A writer's mention on the Igor's own pull request passes
-
-- **WHEN** someone with write access mentions the Igor on its own healthy open pull request,
-  choosing an option the Igor offered in that pull request's description
-- **THEN** the pull request is not skipped, and the Igor acts on the option
-
-#### Scenario: A mention on an item with an open pull request is answered
-
-- **WHEN** someone with write access asks the Igor "can you look at this?" on an issue that has
-  an open pull request
-- **THEN** the Igor answers the mention
-- **AND** it neither claims nor works the item, because the issue has work in flight and
-  `directed-interaction` then allows only an answer
+Whatever *Items with work already in flight are skipped* says, triage SHALL NOT skip an item
+for work in flight where the artifact in flight is the triaging Igor's own two-phase artifact,
+and that artifact either carries a review `two-phase-workflow` counts as actionable for its
+phase, or is due the consistency read that `two-phase-workflow` defines. The item is then a
+candidate, and passes the gates `two-phase-workflow` gives a resumed item before any run
+starts.
 
 #### Scenario: An approved specification of one's own is a candidate
 

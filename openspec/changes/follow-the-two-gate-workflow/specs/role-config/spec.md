@@ -38,12 +38,12 @@ the effective value and where it came from.
 ### Requirement: A role declares its sources, lane, behaviour, permissions, and reviewers
 
 A role file SHALL support: `extends`, `seat`, `sources`, `lane`, `instructions`, `allow`,
-`commands`, `budget_share`, `conversation_share` (the share of budget that answering mentions may spend),
-`reviewers` and `workflow`. Each `sources` entry MUST name a `tracker` and carry its tracker's query verbatim.
-Entries failing validation SHALL be rejected.
+`commands`, `budget_share`, `conversation_share`, `reviewers` and `workflow`. Each `sources`
+entry MUST name a `tracker` and hold that tracker's query, sent to it unchanged. A role whose
+`sources` entry fails validation SHALL NOT load.
 
-Only `commands` lets the worker, the process an Igor runs an item in, run a shell command. It is
-declared only in role files and their bases, never in the repository worked on.
+Only `commands` lets the worker, the process that runs an item, run a shell command.
+`commands` is declared in a role file or a base, never in the repository worked on.
 
 #### Scenario: Well-formed role accepted
 
@@ -73,13 +73,13 @@ declared only in role files and their bases, never in the repository worked on.
 
 ### Requirement: Merge semantics differ by field kind
 
-Inheritance SHALL apply three merge semantics, selected per field:
+Inheritance SHALL merge the fields below in three ways, by kind:
 
-- **Monotonic** for permission-shaped fields (`allow`, `commands`, `budget_share`,
-  `conversation_share`, and the repositories and surfaces the role can reach): a role MAY restrict
-  what it inherits and MUST NOT widen it.
-- **Override** for settings (`seat`, `workflow`, poll interval, settle interval, cooldown): the
-  most specific level wins.
+- **Monotonic** for permissions (`allow`, `commands`, `budget_share`, `conversation_share`,
+  and the repositories and surfaces a role reaches): a role MAY restrict what it inherits and
+  MUST NOT widen it.
+- **Override** for settings (`seat`, `workflow`, poll interval, settle interval, cooldown):
+  the most specific level wins.
 - **Append** for `instructions` and `lane`: levels accumulate, with lane constraints conjoined.
 
 #### Scenario: Role narrows a permission
