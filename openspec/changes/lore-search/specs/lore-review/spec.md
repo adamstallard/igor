@@ -57,8 +57,8 @@ its question concerns, the promoted log file, or the miss files it draws on.
 Where its role's `allow` lists `propose-lore` (`lore-from-corrections`), the Igor SHALL propose
 each entry its run reports, of any kind, as a `provisional` entry at `entries/<id>.md`, grouped
 as proposing groups any candidate, where *A public destination refuses privately-sourced
-entries* allows it. An entry's provenance is the repositories it was drawn from: for a promoted
-log file, those its `repository` and `asked_from` name and its `asked_in` points into.
+entries* allows it. An entry's source repositories are those it was drawn from: for a promoted log file, those its
+`repository` and `asked_from` name and its `asked_in` points into.
 
 #### Scenario: A run's entry is proposed as provisional
 
@@ -77,20 +77,21 @@ log file, those its `repository` and `asked_from` name and its `asked_in` points
 - **WHEN** a role allows `propose-lore`, and its run reports a lesson drawn from miss files on the
   private lore repository's questions branch
 - **THEN** the Igor opens a pull request adding the entry as `provisional`
-- **AND** the entry's provenance is the repositories those miss files concern
+- **AND** the entry's source repositories are those the miss files concern
 
 #### Scenario: A role without propose-lore proposes nothing
 
 - **WHEN** a role's `allow` does not list `propose-lore`, and its run reports an entry
 - **THEN** the Igor opens no pull request, and the run's record counts it as not proposed
 
-### Requirement: A run entry's author is whose answer it records
+### Requirement: A run entry goes to whoever gave the answer it records
 
-The Igor SHALL assign the pull request of an entry a run proposes to the person whose answer the
-entry records, the answering comment's author, and name that person as its provenance author.
+The Igor SHALL assign the pull request of an entry a run proposes to the author of the answering
+comment the entry records, and name that person as its provenance author.
 Where the entry records no person's answer, as a lesson drawn from miss files, or that person
-cannot be assigned, it SHALL use the assignee of the item whose run reported it. Where neither can
-be assigned, *Assignment is verified rather than assumed* sends it to the store-level `reviewers`.
+cannot be assigned, it SHALL assign the pull request to the assignee of the item whose run
+reported it. Where no one in that order can be assigned, *Assignment is verified rather than assumed* sends it
+to the store-level `reviewers`.
 
 #### Scenario: A promoted answer goes to the person who answered
 
@@ -101,16 +102,28 @@ be assigned, *Assignment is verified rather than assumed* sends it to the store-
 #### Scenario: A lesson from misses goes to the item's assignee
 
 - **WHEN** a run on an issue assigned to `bob` reports a lesson drawn from miss files
-- **THEN** the entry's author is `bob`, and its pull request is assigned to `bob`
+- **THEN** its pull request is assigned to `bob`, and its provenance does not name `bob` as author
 
-#### Scenario: An author who cannot be assigned falls back to the reviewers
+#### Scenario: An item with no assignee falls back to the reviewers
 
 - **WHEN** a run on an issue with no assignee reports a lesson drawn from miss files
 - **THEN** its pull request goes to the store-level `reviewers`, and the substitution is reported
-  in the pull request as that requirement says
+  in the pull request as *Assignment is verified rather than assumed* says
 
 #### Scenario: An answerer who cannot be assigned falls back to the item's assignee
 
 - **WHEN** a run on an issue assigned to `bob` reports a promotion of an answer `carol` gave, and
   `carol` is not a collaborator on the lore repository
 - **THEN** the entry's pull request is assigned to `bob`
+
+### Requirement: A lesson from misses names the Igor as its provenance author
+
+The provenance author of an entry a run proposes that records no person's answer SHALL be the
+`bot_login` of the Igor's identity file (`surface-adapter`), never the person its pull request is
+assigned to.
+
+#### Scenario: A lesson from misses is authored by the Igor
+
+- **WHEN** the `reviewer` Igor, whose `bot_login` is `igor-acme-reviewer[bot]`, proposes a lesson
+  drawn from miss files on an issue assigned to `bob`
+- **THEN** the entry's provenance list has one item, whose `author` is `igor-acme-reviewer[bot]`

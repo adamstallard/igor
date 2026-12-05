@@ -57,9 +57,10 @@ of mentions; or in text followed by a line holding only `(not a question)`.
 ### Requirement: Each handoff question names what it concerns
 
 Directly after each question, the Igor SHALL write `Concerns: owner/repo`, naming the repository
-the question concerns, or `Concerns: lore owner/repo`, naming the Igor's lore repository for a
-question about an organization or project. It SHALL leave the line out where that repository is
-more private than the item's.
+the question concerns, or `Concerns: lore owner/repo` for a question about an organization or project, naming the Igor's
+lore repository, which then counts as the repository the question concerns.
+Where that repository is more private than the item's, the question is not in the handoff, as
+`lore-firing`'s *A question about a more private repository is asked on its own questions branch* says.
 
 #### Scenario: A handoff names the repository a question concerns
 
@@ -68,9 +69,8 @@ more private than the item's.
 
 #### Scenario: A more private lore repository is not named
 
-- **WHEN** a handoff on an item of a public repository asks a question about an organization
-  whose lore repository is private
-- **THEN** the question has no concerns line
+- **WHEN** a handoff on an item of a public repository asks a question about an organization, and the Igor's lore repository is private
+- **THEN** the handoff holds neither the question nor a concerns line
 
 ### Requirement: A handoff question keeps its person-required line
 

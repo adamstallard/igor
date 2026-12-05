@@ -55,9 +55,11 @@
 ## 3. What a run publishes
 
 - [ ] 3.1 Define the worker's report, written to the outbox the `worker-user` change (#175)
-      defines: citations by entry id, questions-branch files, lore entries, the category flag,
-      and the mark that the report is whole. Every worker sends it on every run, whether or not
-      its role runs the inquisitor
+      defines: citations by entry id, questions-branch files, lore entries, the category flag, and
+      the mark that the report is whole. Every worker sends it on every run, whether or not its
+      role runs the inquisitor, and so does each other model step igor runs in an execution, such
+      as the prose and bug-hunter steps of `signed-publishing` (#153) once it lands (*Every model
+      step of an execution counts as a worker run*)
 - [ ] 3.2 The Igor mints an execution id and records it in the run's ledger row. A test for *A
       citation's run can be found from its execution id*
 - [ ] 3.3 Citations: the Igor pushes allowed citations in shared-skills' citation format,
@@ -86,8 +88,9 @@
       each scenario of the four `lore-firing` requirements from *A person's answer is written by
       the Igor from the comment* to *The Igor names an answered file only from its record*
 - [ ] 3.9 A run's lore entries: proposed as `provisional` where the role allows `propose-lore`,
-      checked for visibility and for an id an out-of-scope entry already holds, with the author *A
-      run entry's author is whose answer it records* names. Tests for each scenario of the
+      checked for visibility and for an id an out-of-scope entry already holds, assigned and
+      authored as *A run entry goes to whoever gave the answer it records* and *A lesson from
+      misses names the Igor as its provenance author* say. Tests for each scenario of the
       `lore-review` requirements this change adds. No role can list `propose-lore` until
       `lore-from-corrections` adds it to the vocabulary, so until then the tests run against a
       role fixture that lists it
@@ -133,13 +136,14 @@
       link. Tests for each scenario of the `graceful-handoff` requirements from *A flagged run's
       handoff states its reason only in fixed words* to *A question that cannot be kept does not
       stop the handoff*
-- [ ] 5.3 Flagged holds: the record, entries, rebuild from the ledger, release by
-      `igor release` or a writer's edit, deletes in a process's own directory, a run gone
-      part-way judged by the serving process's start id or the `igor run`'s run lock
-      (`pinned-skills`), the stuck and mismatch notices. Tests for each scenario of the
-      `work-triage` requirements. Keep to the TLA+ model in `model/`, which the
-      `tla-lore-search` workflow runs: the tests and code keep to its invariants, and build the
-      mismatch comparison, not a rule for each case
+- [ ] 5.3 Flagged holds: the record, entries, rebuild from the ledger, release by `igor release`
+      or a writer's edit, deletes in a process's own directory, whether a run is gone part-way,
+      judged by the serving process's start id or the `igor run`'s run lock (`pinned-skills`), and
+      what opens the `release stuck` and `hold mismatch` notices, which 5.5 builds. Tests for each
+      scenario of the `work-triage` requirements and of the `work-claiming` requirement this
+      change modifies. Keep to the TLA+ model in `model/`, which the `tla-lore-search` workflow
+      runs: the tests and code keep to its invariants, and build one comparison of the record with
+      the ledger, not a rule for each kind of mismatch
 - [ ] 5.4 `igor release`'s flags with the names `docs/deployment.md`'s runbook uses:
       `--files-gone`, `--delete-unnamed`, `--batch` and `--directory`. Where the implementation
       names one otherwise, change the guide in the same pull request

@@ -274,9 +274,7 @@ does not list, out of scope or absent from the store as read (shared-skills #128
 
 ### Requirement: The Igor runs no skill script its worker could have written
 
-Where the worker's user can write the file of `branch-search`, `miss-check` or `file-answer`, or a
-directory above it, as always under `igor run`, whose worker is the Igor's own user, the Igor SHALL
-NOT run that script. It SHALL report a search's branches as not searched, a miss check as failed,
+Where the worker's user can write the file of `branch-search`, `miss-check` or `file-answer`, or a directory above it, the Igor SHALL NOT run that script. It SHALL report a search's branches as not searched, a miss check as failed,
 and an answer it could not file as not given to the later run.
 
 #### Scenario: A writable script is not run with the Igor's credentials
@@ -577,10 +575,9 @@ question about an organization or project, to its lore repository's.
 
 ### Requirement: A run's file may hold no answer and back no reply
 
-The Igor SHALL refuse a file from a run in which the run wrote any of an answer, `authority`,
-`answered_by`, `recorded_in`, `asked_from`, `asked_in`, `answers`, `handled` or `closes`, and a
-miss file that holds `said_by` or is *hash-only*, with empty frontmatter and no body. Each rule SHALL hold for a worker's file and for
-one from the Igor's own inquisitor run.
+The Igor SHALL refuse a file from a run where the run wrote into it any of an answer, `authority`,
+`answered_by`, `recorded_in`, `asked_from`, `asked_in`, `answers`, `handled` or `closes`. It SHALL also refuse a miss file that holds
+`said_by`, and one that is *hash-only*: empty frontmatter and no body. 
 
 #### Scenario: A worker's file claiming an answer is refused
 
@@ -783,9 +780,8 @@ and as `answered_by` SHALL get its login with `[bot]` added.
 
 Where a handback question concerns a repository more private than the lore repository, the
 handback record SHALL hold neither that repository nor the concerns line. The Igor SHALL keep
-both, by comment id and question number, in a file under `handbacks/` in its state directory,
-opened as *Igor opens no link under flagged-questions* says. Only a process with that state
-directory SHALL run `miss-check` or `file-answer` for that question; others report it unchecked.
+both, by comment id and question number, in a file under `handbacks/` in its state directory, following no link, under the same rule as *Igor opens no link under flagged-questions*. Where that file cannot be written, the run's
+record SHALL say its question can be checked by no process.
 
 #### Scenario: A private repository's name stays off a public state branch
 
@@ -794,10 +790,23 @@ directory SHALL run `miss-check` or `file-answer` for that question; others repo
   `o/secret` nor its concerns line
 - **AND** the Igor's state directory holds both under `handbacks/`
 
+### Requirement: Only the process holding a private question's repository checks it
+
+Only a process whose state directory holds a more private question's `handbacks/` file SHALL run
+`miss-check` or `file-answer` for it. Others SHALL report each as when the script is not run
+(*The Igor runs no skill script its worker could have written*).
+
 #### Scenario: A process on another state directory reports the question unchecked
 
-- **WHEN** a worker asks for a miss check on such a question, and its Igor's process runs with a state directory other than the one whose `handbacks/` file holds that question's repository
-- **THEN** the Igor runs no `miss-check` and reports the reply not checked
+- **WHEN** a worker asks for a miss check on a question whose repository is held in another state
+  directory's `handbacks/` file
+- **THEN** the Igor runs no `miss-check` and reports the miss check as failed
+
+#### Scenario: A process on another state directory gives no answer to the later run
+
+- **WHEN** a later run on the item starts in a process other than the one whose state directory's
+  `handbacks/` file holds its question's repository
+- **THEN** the Igor runs no `file-answer`, and reports the answer as not given to the later run
 
 ### Requirement: The Igor pushes an answer only for a question its record holds
 

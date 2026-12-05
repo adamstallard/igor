@@ -81,10 +81,16 @@ the host; and the exact `igor release` command, with any flag, that clears it.
 
 `igor conditions` SHALL list each open notice once, with no scope, count or probe time, saying
 that it stops nothing and clears when no item is affected, naming its runbook section and no item.
-Where the ledger or a flagged-hold record it is rebuilt from cannot be read, it SHALL say so.
+Where the ledger or a flagged-hold record a notice is rebuilt from cannot be read, it SHALL say so
+in place of the notices rebuilt from it.
 
 #### Scenario: A notice says it stops nothing and names no item
 
 - **WHEN** the `release stuck` notice is open for one item
 - **THEN** `igor conditions` lists it with no scope, count or probe time, says it stops nothing and
   clears when no item is affected, names its runbook section, and names no item
+
+#### Scenario: An unreadable ledger is reported with the notices
+
+- **WHEN** the ledger the notices are rebuilt from cannot be read
+- **THEN** `igor conditions` says the ledger cannot be read, in place of the notices rebuilt from it

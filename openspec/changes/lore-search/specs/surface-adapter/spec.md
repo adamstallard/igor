@@ -3,8 +3,7 @@
 ### Requirement: An Igor's identity is published in a file on the lore repository
 
 Each Igor's identity SHALL be the file `igors/<role>.yaml` on the lore repository's default
-branch, added or changed only through a reviewed pull request at setup; igor does not check how
-it got there. It SHALL hold exactly these keys, as plain YAML: `role`; `app_id`, the App's
+branch. It SHALL hold exactly these keys, as plain YAML: `role`; `app_id`, the App's
 numeric id; `bot_login`, the bot account's login with `[bot]`; `bot_user_id`, that account's
 numeric user id; and, only where the Igor acts on Linear, `linear_app_user_id`, a string.
 

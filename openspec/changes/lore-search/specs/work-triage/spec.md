@@ -206,8 +206,9 @@ under which a bot, the Igor's own included, has none. A reply, a review, or any 
 
 A process of the role that sees an attributable edit by a writer SHALL append a ledger row whose
 `reason` is `release requested`, unless one is recorded for that edit. That row SHALL cover the
-flagged holds whose `needs a person` rows came before it. How write access and an edit's author
-are read is #141's rule.
+flagged holds whose `needs a person` rows came before it. Write access is read as *A flagged hold
+is released only by the operator or a writer's edit* says; how an edit's author is read is the rule of
+#141 (`defer-a-closed-pull-request`).
 
 #### Scenario: A process on the directory deletes on a release another process saw
 
