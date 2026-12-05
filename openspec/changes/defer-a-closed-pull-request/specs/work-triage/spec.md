@@ -3,15 +3,16 @@
 ### Requirement: A pull request closed without merging defers its item, and asks why
 
 Where a candidate item has a pull request this Igor opened from a run on it, closed without being
-merged, the Igor SHALL ask on the item what the close meant, once per such pull request, and SHALL
-NOT work the item until a reply or edit that *Only a writer answers a deferral* accepts follows that
-question, as read from the item, never from the record of handed-back items. A close does not say
-why, and a retry would re-propose what the reviewer just closed.
+merged, the Igor SHALL NOT work the item until a reply or edit that *Only a writer answers a
+deferral* accepts follows the close, and SHALL ask on the item what the close meant, once per such
+pull request, unless one already does. It SHALL read this from the item, never from the record of
+handed-back items. A close does not say why, and a retry would re-propose what the reviewer just
+closed.
 
 #### Scenario: A closed pull request is not retried unanswered
 
 - **WHEN** an Igor's pull request for an item was closed without merging, and nothing has
-  answered the Igor's question since it was posted
+  answered the deferral since the close
 - **THEN** the item is not worked again
 
 #### Scenario: A closed pull request is not work in flight
@@ -30,14 +31,14 @@ why, and a retry would re-propose what the reviewer just closed.
 
 #### Scenario: An answer restarts it
 
-- **WHEN** someone with write access replies on the item after the question, or edits the item
+- **WHEN** someone with write access replies on the item after the close, or edits the item
   after it
 - **THEN** the item may be worked again, although the closed pull request is still linked to it
 
 #### Scenario: A lost record does not restart it
 
-- **WHEN** the record of handed-back items, `deferred.json`, is missing or pruned, and nothing has answered the
-  Igor's question
+- **WHEN** the record of handed-back items, `deferred.json`, is missing or pruned, and nothing
+  has answered the deferral since the close
 - **THEN** the item is not worked again, and the question is not asked again
 
 #### Scenario: A question that could not be posted is posted later
@@ -80,11 +81,10 @@ why, and a retry would re-propose what the reviewer just closed.
 ### Requirement: A closed pull request brings its item back to triage
 
 Each cycle, the Igor SHALL find its own pull requests closed without merging and not yet handled,
-and SHALL consider as a candidate the item whose number that pull request's branch name carries,
-whatever the watermark says, because closing a pull request that does not say it closes the item
-leaves the item's `updatedAt` unchanged. A close is handled once its question is posted or its item
-is found not to be a candidate. A `--plan` preview SHALL NOT change what a later search for closes
-finds.
+and SHALL consider as a candidate the item the adapter links each one to, whatever discovery's
+watermark says, because closing a pull request that does not say it closes the item leaves the
+item's `updatedAt` unchanged. A close is handled once its question is posted or its item is found
+not to be a candidate. A `--plan` preview SHALL NOT change what a later search for closes finds.
 
 #### Scenario: A close of a pull request that only mentions its item is found
 

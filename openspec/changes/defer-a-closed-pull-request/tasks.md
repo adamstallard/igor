@@ -18,21 +18,24 @@
 - [ ] 1.5 Each cycle, in each repository the role publishes to, list the closed pull requests
       the Igor's account opened on `igor/<role>/` branches, sorted by update time, newest first.
       The state branch holds, per role and repository, a recorded time T and a list of handled
-      pull request numbers. Each list starts at the clock time L its request is made, and goes
+      pull request numbers. Each API listing starts at the clock time L its request is made, and goes
       back to the first pull request updated more than 120 seconds before T. It keeps the
       unmerged ones closed after T minus 120 seconds that are not yet handled: not on the
       handled list, and with no question on their item (task 2.2). A close is handled once its
       question is posted, or once triage found its item closed, held by someone else or with
-      somebody else's open pull request; its number then joins the handled list. Once every
+      somebody else's open pull request, or found its item gone, as when it was deleted or moved
+      to another repository; its number then joins the handled list. Once every
       kept close is handled, T becomes L, and the handled list keeps only pull requests closed
       after L minus 120 seconds; otherwise T stays and the list keeps every number. The 120
       seconds of overlap are there because GitHub can show a change only seconds after the time
       stamped on it: a review's `updated_at` appeared 10 to 12 seconds late (#252). A close's
-      delay has not been measured, and 120 seconds is ten times the review's. With no time recorded, as on a first run or after the record is lost, the list
+      delay has not been measured, and 120 seconds is ten times the review's; task 4.2 measures it.
+      On GitHub the adapter links a pull request to its item by the item number in its branch
+      name, as in 1.1. With no time recorded, as on a first run or after the record is lost, the list
       looks back over the window discovery uses on a first run (*A first run does not face the
       whole backlog*).
-      A `--plan` preview writes no recorded time. Take each
-      kept pull request's item number from its branch name, as in 1.1, and add the item to the
+      A `--plan` preview writes no recorded time. Add each
+      kept pull request's item to the
       cycle's candidates whatever the watermark says. This is one request per repository per
       cycle, unless more pull requests changed than one page holds
 
@@ -48,13 +51,16 @@
       ```
 
 - [ ] 2.2 Read the deferral from the item's own comments, not from `deferred.json`: the item is
-      deferred while the Igor's question naming that pull request has no answer after it, and
-      the question is posted only where no such question exists. A pruned or lost record then
+      deferred while nothing on the item answers after the close of the Igor's pull request (task
+      2.1), and the question is posted only where the Igor has not yet asked about that pull
+      request and nothing has answered. A pruned or lost record then
       changes nothing
-- [ ] 2.3 A hand-over standing when the close is found does not start work: the Igor asks its
-      question instead. A writer who removes the label and adds it again after the
-      question answers the question. The removal is a stop and answers nothing (task 3.2); the
-      addition is a new hand-over made after the question, so it starts work as *A hand-over
+- [ ] 2.3 A hand-over made before the close does not start work: the Igor asks its
+      question instead. A writer who, after the close, removes the Igor's `igor:<role>` label
+      and adds it again answers the deferral, whether or not the question is posted yet, and
+      the question is then not posted. The removal is a stop and
+      answers nothing (task 3.2); the addition is a new hand-over made after the close, so it
+      starts work as *A hand-over
       from before a close does not restart a closed pull request's item* allows
 - [ ] 2.4 A restarted item opens its pull request on a branch the repository does not already
       hold, by adding `-2` to the name `branchFor` gives, or the lowest higher number free. Write
@@ -99,6 +105,10 @@ wording there, are recorded in #251 for the change that adds a Linear adapter.
       [#31](https://github.com/adamstallard/igor-throwaway-tests/issues/31)). Task 1.5 is the
       trigger this result calls for
 
+- [ ] 4.2 Close ten unmerged pull requests and poll the closed list, sorted by update time, to
+      measure how long after each `closed_at` the close appears there. If the largest delay is
+      over 12 seconds, set task 1.5's overlap to ten times it
+
 ## 5. Tests
 
 Each test carries `@scenario <capability>: <Scenario name>` for each scenario it checks.
@@ -126,3 +136,15 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
 - [ ] 6.2 At archive, reword `work-triage`'s Purpose, which says an item handed back stays out
       until "answered by anyone", to say a writer answers, and to name the deferral of an item whose
       Igor pull request was closed unmerged
+- [ ] 6.3 Before archive, rewrite citations to requirements that changes archived earlier
+      renamed or removed:
+      - `seat-files` (#171) renames *The model stage does not run where no seat can pay for it*
+        to *Triage's model call is made only where a seat can pay for it*. Change the citation
+        in *The question about a closed pull request needs no claim* to the new name. #171 also
+        drops the mode in which no seats are declared, so delete this change's scenario
+        *Without declared seats the question is posted*
+      - `one-process-per-role` (#242) copies the scenario "once that pull request closes, the
+        label directs the Igor as for any hand-over" into *A claim that cannot be kept is given
+        back, out loud*. Add that requirement to the list that *A hand-over from before a close
+        does not restart a closed pull request's item* holds over, beside the three already
+        there
