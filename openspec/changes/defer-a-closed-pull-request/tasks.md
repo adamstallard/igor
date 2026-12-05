@@ -5,7 +5,9 @@
       name starts with the loop's branch prefix, the role and the item's number
       (`igor/<role>/<number>-`). Match that prefix, not the whole name `branchFor` gives, since
       `branchFor` takes its slug from the item's current title, which may have changed.
-      Read every cross-reference, paging past the first 20 the query reads today
+      Read every cross-reference, paging past the first 20 the query reads today. The first page
+      comes with the timeline read triage already makes; each further page is a request of its
+      own, made only for an item with more than 20 cross-references
 - [ ] 1.2 Do this only for a candidate, after the skips for a closed item, for an item another
       party holds and for work in flight
 - [ ] 1.3 Post the question without a claim, and not in a cycle where the budget gate, asked
@@ -15,9 +17,12 @@
 - [ ] 1.4 A merged pull request, or one opened by anybody else, is not a close
 - [ ] 1.5 Each cycle, in each repository the role publishes to, list the closed pull requests
       the Igor's account opened on `igor/<role>/` branches, sorted by update time, newest first.
-      Stop at the first updated before the start of the last list that completed, and keep the
-      unmerged ones closed after that start. Record each completed list's start time on the state
-      branch; with none recorded, the first list records its start and keeps nothing. Take each
+      The state branch holds one recorded time per role and repository. The list stops at the
+      first pull request updated before that time, and keeps the unmerged ones closed after it
+      that have no question yet. Once every kept close has its question, the recorded time moves
+      to this list's start; otherwise it stays. With no time recorded, the first list records its
+      own start and keeps nothing, so a close from before the Igor's first search is never found.
+      A `--plan` preview writes no recorded time. Take each
       kept pull request's item number from its branch name, as in 1.1, and add the item to the
       cycle's candidates whatever the watermark says. This is one request per repository per
       cycle, unless more pull requests changed than one page holds
@@ -32,6 +37,9 @@
       working on this. Should it try a different approach? Someone with write access can reply
       here to restart its work, or close this issue to drop it.
       ```
+
+      On a Linear item, the last sentence reads "Any workspace member except guests and apps can
+      reply here to restart its work, or close this issue to drop it."
 
 - [ ] 2.2 Read the deferral from the item's own comments, not from `deferred.json`: the item is
       deferred while the Igor's question naming that pull request has no answer after it, and
@@ -106,7 +114,9 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
 - [ ] 5.7 A label added while the Igor's pull request was open does not restart the item once that
       pull request closes unmerged; the label removed and added again by a writer after the
       question does
-- [ ] 5.8 On Linear, a non-guest workspace member's reply answers a deferral and a guest's does not
+- [ ] 5.8 On Linear, a reply or attributed edit from a workspace member who is neither a guest nor
+      an app user answers a deferral, and one from a guest, an app user or a user the adapter
+      cannot read does not
 
 ## 6. Docs
 
