@@ -553,6 +553,20 @@ Code is cited by file and name; line numbers drift.
       function also fences each path a run changed, wherever a body or a reply names one.
       Tests for each scenario of the worker's-answer, branch-name and missing-`openspec`
       requirements; earlier tasks test the other two
+- [ ] 13.33 *An approval of a specification that holds other paths is answered, not built*
+      and *After that reply, the next approval starts phase two*: where 3.5 reads an own
+      open artifact as past phase one, no commit on the branch carries 13.32's
+      `Requirements-met` trailer, and `actionableReview` finds an approval, the loop looks
+      among its own replies on the artifact for the fixed line of task 14.6. Where there is
+      none, the loop posts the reply of 14.6 itself, with no claim, no claim message and no
+      worker run; the reply carries 3.5's line naming the approval it answers, and all the
+      paths in one fenced block made by 13.21's function. Where the fixed line is there,
+      `planCycle` resumes the item for phase two (9.1) on the branch as it stands. An
+      artifact whose other paths were removed is at phase one, and the loop treats it as any
+      phase-one artifact. 13.32 records a final message that holds neither line of 14.5 as
+      `no`, so every phase-two commit carries the trailer. Tests for each scenario of both
+      requirements, and for the `work-triage` scenario *An approval where phase two has not
+      published is not skipped*
 - [ ] 13.30 Before archiving this change, edit its two `role-config` copies (the key list and
       the merge rules) so that they also hold what #143 added to those requirements on
       `main`: the key `reserve`, and the scenario *An action outside the vocabulary is
@@ -637,4 +651,20 @@ when phase two starts.
 
       ```text
       Not met: <reason>
+      ```
+- [ ] 14.6 The reply of 13.33. The first block is what a person reads, with one fenced block
+      holding the paths where `<paths>` stands. The second is the fixed line 13.33 looks
+      for, an HTML comment that GitHub does not show, placed beneath the first block in the
+      same comment; it is not open to rewording:
+
+      ```text
+      This pull request now changes files outside the specification. I did not write these files:
+
+      <paths>
+
+      I have not started the build. Remove the files and approve again, and I build from the specification alone. Or approve again as it stands, and I build on top of them.
+      ```
+
+      ```text
+      <!-- igor:spec-moved-on -->
       ```

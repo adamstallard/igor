@@ -1154,6 +1154,46 @@ title or from the Igor's own records.
 - **WHEN** a person pushes a change under `src/` onto a phase-one artifact's branch
 - **THEN** the artifact is past phase one
 
+### Requirement: An approval of a specification that holds other paths is answered, not built
+
+Phase two has published on an artifact once a commit on its branch carries the line the loop
+writes for phase two's worker's answer. Where an Igor's own open artifact is past phase one,
+phase two has not published on it, and it carries an actionable approval, the loop SHALL start
+no phase two on that approval. It SHALL post one reply that answers the approval by name and
+lists every changed path outside the specification path, taking no claim and starting no run.
+
+#### Scenario: An approval after a person's README fix gets a reply, not silence
+
+- **WHEN** a person pushes a change to `README.md` onto the Igor's phase-one artifact, and a
+  person with authority then approves the artifact
+- **THEN** the loop replies on the artifact, listing `README.md`, and starts no phase two
+
+#### Scenario: The same approval gets no second reply
+
+- **WHEN** the loop has answered an approval with that reply, and a later cycle finds no newer
+  review on the artifact
+- **THEN** the loop posts nothing more, since the approval is answered and no longer actionable
+
+### Requirement: After that reply, the next approval starts phase two
+
+Where the loop has posted that reply on an artifact, an actionable approval submitted after
+the reply SHALL start phase two on the artifact as it stands, with the other paths still on
+it. Where the other paths are removed instead, the artifact is at phase one again, and the
+commit that removed them supersedes every earlier approval, so there too a new approval is
+what starts phase two. The reply SHALL say both.
+
+#### Scenario: A second approval starts the build with the path still there
+
+- **WHEN** a person with authority approves the artifact after the loop's reply, and
+  `README.md` is still among its changed paths
+- **THEN** phase two starts on the artifact as it stands
+
+#### Scenario: Removing the path and approving again starts the build
+
+- **WHEN** a person removes `README.md` from the branch after the loop's reply, and a person
+  with authority then approves the artifact
+- **THEN** phase two starts
+
 ### Requirement: An item's first run is one with no artifact of the Igor's open or merged
 
 An item's first run SHALL be a run on an item for which the Igor has opened no two-phase
