@@ -76,10 +76,11 @@ carries, even a cure key (`stuck-conditions`).
 
 ### Requirement: No run works a flagged-held item until it is released
 
-No run SHALL claim or work a flagged-held item until all its open flagged holds are released in a way *A flagged hold is released only by the
-operator or a writer's edit* allows, whatever other requirement would
-start a run, such as a
-writer's reply under #141 or bringing the Igor's own pull request up to date (`task-execution`).
+No run SHALL claim or work a flagged-held item until all its open flagged holds are released, as
+*A flagged hold is released only by the operator or a writer's edit* sets out, whatever starts it:
+the run #141 starts on a writer's reply, or the one `task-execution` starts to update the Igor's
+pull request. An answer run, which `directed-interaction` (#140) starts on a mention to post a
+reply, neither claims nor works the item, so this rule does not cover it.
 
 #### Scenario: An Igor's unmergeable pull request on a flagged-held item is not brought up to date
 
