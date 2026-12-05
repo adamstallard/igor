@@ -71,6 +71,31 @@ and what followed it, never from the record of handed-back items.
 - **WHEN** the item itself is closed
 - **THEN** it leaves discovery, and nothing is asked
 
+### Requirement: A closed pull request brings its item back to triage
+
+Each cycle, the Igor SHALL find its own pull requests closed without merging since its last
+completed search for them, or since its first search where none completed, and SHALL consider
+as a candidate the item whose number each one's branch name carries, whatever discovery's
+watermark says, because closing a pull request that does not say it closes the item leaves the
+item's `updatedAt` unchanged.
+
+#### Scenario: A close of a pull request that only mentions its item is found
+
+- **WHEN** the Igor's pull request says `Answers #31` and is closed without merging, and nothing
+  else moves #31's `updatedAt`
+- **THEN** the next cycle considers #31, and the Igor asks on #31 what the close meant
+
+#### Scenario: A close of a pull request that closes its item is found
+
+- **WHEN** the Igor's pull request says `Closes #30` and is closed without merging
+- **THEN** the next cycle considers #30, and the Igor asks on #30 what the close meant
+
+#### Scenario: A close missed while the Igor was stopped is found
+
+- **WHEN** the Igor's pull request was closed without merging while the Igor was not running
+- **THEN** the first cycle after the Igor starts again considers the pull request's item, since
+  the close came after the Igor's last completed search
+
 ### Requirement: A restarted item does not publish onto a closed pull request's branch
 
 Where an item is worked again after its pull request was closed without merging, the run SHALL

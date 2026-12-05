@@ -13,6 +13,14 @@
       is posted, the close alone keeps the item from being worked, and a failed post is retried
       on a later cycle
 - [ ] 1.4 A merged pull request, or one opened by anybody else, is not a close
+- [ ] 1.5 Each cycle, in each repository the role publishes to, list the closed pull requests
+      the Igor's account opened on `igor/<role>/` branches, sorted by update time, newest first.
+      Stop at the first updated before the start of the last list that completed, and keep the
+      unmerged ones closed after that start. Record each completed list's start time on the state
+      branch; with none recorded, the first list records its start and keeps nothing. Take each
+      kept pull request's item number from its branch name, as in 1.1, and add the item to the
+      cycle's candidates whatever the watermark says. This is one request per repository per
+      cycle, unless more pull requests changed than one page holds
 
 ## 2. Asking, and deferring
 
@@ -69,9 +77,15 @@
 
 ## 4. Before building
 
-- [ ] 4.1 Check whether closing a pull request that references an open issue moves the issue's
-      `updatedAt`, and so brings it back past the watermark. If it does not, the question is asked only when something else brings the item back, and
-      design.md's question on this says what follows
+- [x] 4.1 Check whether closing a pull request that references an open issue moves the issue's
+      `updatedAt`, and so brings it back past the watermark. It does only for a closing
+      reference: closing a pull request with `Closes #30` moved #30's `updatedAt`, and closing
+      one with `Answers #31` left #31's unchanged. REST and GraphQL agreed, and the close adds no
+      timeline event to the issue, so the close cannot be found from the issue's own events: the
+      `CrossReferencedEvent` already there only changes its `source.state` to `CLOSED` (measured 2026-12-05,
+      [igor-throwaway-tests#30](https://github.com/adamstallard/igor-throwaway-tests/issues/30),
+      [#31](https://github.com/adamstallard/igor-throwaway-tests/issues/31)). Task 1.5 is the
+      trigger this result calls for
 
 ## 5. Tests
 
