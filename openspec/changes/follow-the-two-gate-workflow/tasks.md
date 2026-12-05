@@ -96,12 +96,13 @@ Code is cited by file and name; line numbers drift.
       stopped, held by another party or excluded by the lane → not resumed; an item older than
       the lane's `age` constraint allows → resumed; approval found with
       the item's `updatedAt` untouched
-- [ ] 5.7 *An actionable review lifts a deferral of its item*: at the deferral gate that 5.4
+- [ ] 5.7 *An actionable review answers a handoff* (`work-triage`): at the deferral gate that 5.4
       puts `toResume` through (`src/loop.ts`), a deferred item passes where the open artifact
       the Igor itself opened for it carries an actionable review submitted after the handoff
       that deferred the item. Compare the `submittedAt` that task 3.1 reads for the review with
       the time of that handoff, and keep that time in the deferral record if it holds none
-- [ ] 5.8 Tests for both scenarios of *An actionable review lifts a deferral of its item*
+- [ ] 5.8 Tests for each scenario of *An actionable review answers a handoff* and *A two-phase reply on
+      the pull request defers nothing*
 - [ ] 5.9 *The phase rules bind only while the role's workflow is two-phase*: `planCycle`
       (`src/loop.ts`) passes the effective `workflow` of the Igor's role, as task 2.2 parses it
       (`src/role.ts`), to `actionableReview` (5.1). Unless the value is `two-phase`,
@@ -312,13 +313,12 @@ Code is cited by file and name; line numbers drift.
       starts no read, adds no commit, and may request review. Where they differ, it requests
       review only after a new read is recorded
 - [ ] 13.4 A non-closing reference on the `surface-adapter` side (6.4) for each tracker adapter
-- [ ] 13.5 Tests for each scenario of *An artifact's phase is read from its diff*, *Resuming is not
-      a claim of a hand-over*, *A resumed run commits onto the artifact's head* and *Each
-      hand-back follows a consistency read*
-- [ ] 13.6 Give a scenario to each rule that has none: the read at phase one and at phase two;
-      the phase never being read from the state branch, the Igor's cache of its own records; what
-      counts as an item's first run (*An artifact's phase is read from its diff*); a resumed
-      run's removals; and the claim a revision takes
+- [ ] 13.5 Tests for every scenario of *An artifact's phase is read from its diff*, *A resumed
+      run commits onto the artifact's head* and *Each hand-back follows a consistency read*,
+      and of the requirements this change adds to `work-claiming`, `task-execution` and
+      `graceful-handoff`. Task 5.8 tests those it adds to `work-triage`
+- [ ] 13.6 Tests for every scenario of *An Igor's own artifact is work in flight by its author
+      and branch* (`surface-adapter`)
 - [ ] 13.7 Write a dropped path's name as code wherever the Igor posts it: in the handoff and
       any other message on the item and in replies on the pull request, as well as in the body.
       Cover a name holding a backtick or a line break

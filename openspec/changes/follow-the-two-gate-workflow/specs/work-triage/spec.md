@@ -1,3 +1,47 @@
+## ADDED Requirements
+
+### Requirement: A two-phase reply on the pull request defers nothing
+
+Where a revision or phase two of the two-phase workflow (`two-phase-workflow`) leaves nothing to
+publish and the Igor replies on its pull request, the Igor SHALL NOT make the record that keeps
+a handed-back item from being worked again.
+
+#### Scenario: A two-phase reply on the artifact defers nothing
+
+- **WHEN** a revision of the Igor's two-phase artifact changes nothing, and the Igor replies on
+  the artifact saying so
+- **THEN** the item is not recorded as handed back
+
+### Requirement: An actionable review answers a handoff
+
+Where an item is deferred by a handoff on the item and the Igor's own two-phase artifact for it
+is open, a review that `two-phase-workflow` counts as actionable, submitted on that artifact
+after the handoff, SHALL count as an answer to that handoff for as long as it stays actionable,
+so that the deferral no longer holds the item.
+
+#### Scenario: An actionable review answers a handoff
+
+- **WHEN** an item was handed back with a message on the item while the Igor's own two-phase
+  artifact for it is open, and a person then submits a review on that artifact that
+  `two-phase-workflow` counts as actionable
+- **THEN** the deferral no longer holds the item, although nobody replied on the item or
+  edited it
+
+#### Scenario: A review after a handoff lifts the deferral
+
+- **WHEN** a run handed the item off with a message on the item, which deferred it, and a person
+  with authority then approves the Igor's open phase-one artifact
+- **THEN** the item passes the deferral gate though nobody replied on the item
+- **AND** phase two starts once the item passes the other gates a resumed item goes through
+
+#### Scenario: A review from before the handoff does not lift it
+
+- **WHEN** phase two failed and handed the item off with a message on the item, having committed
+  nothing and replied to nothing on the artifact, so that the approval that started it is still
+  actionable
+- **THEN** the item stays deferred until someone replies on the item, edits it, or submits an
+  actionable review on the artifact after the handoff
+
 ## MODIFIED Requirements
 
 ### Requirement: Items with work already in flight are skipped
@@ -71,78 +115,3 @@ detection is adapter-supplied.
 - **WHEN** an item's in-flight artifact is this Igor's own, past phase one, and carries an
   actionable change request
 - **THEN** it is not skipped, and is resumed for a revision of the implementation
-
-### Requirement: An item handed back is not re-worked until something answers
-
-Where an Igor has handed an item back rather than producing something, that outcome SHALL be
-recorded, and the item SHALL NOT be worked again while nothing has answered it. An answer is a
-reply from anyone other than the Igor, or an edit to the item itself. The item SHALL NOT be
-suppressed where the cause was a fact about the Igor rather than the item, such as a seat whose
-token is unset, a command its allowlist refuses, a capacity never observed, or an exhausted budget.
-
-The two-phase workflow (`two-phase-workflow`) makes three exceptions:
-
-- Where a revision or phase two leaves nothing to publish, the Igor replies on its pull
-  request, and the Igor SHALL NOT record the item as handed back.
-- A review that `two-phase-workflow` counts as actionable, on the Igor's own open pull request
-  and submitted after the handoff, SHALL count as an answer.
-- Where the Igor has asked on an item whether to build its merged specification, a reply SHALL
-  count as an answer only where a person with write access wrote it and `work-claiming` does
-  not read it as a stop. A `Bot` account's reply never counts. An edit
-  to the item SHALL NOT count as one.
-
-#### Scenario: A handed-back item does not return unanswered
-
-- **WHEN** an item was handed back and nothing has been said on it since, and the item itself
-  is unchanged
-- **THEN** it is not worked again
-
-#### Scenario: The Igor's own handoff does not make an item fresh
-
-- **WHEN** the only activity since the handoff is the Igor's own message
-- **THEN** that alone does not make the item workable again
-
-#### Scenario: A reply lifts the suppression
-
-- **WHEN** anyone other than the Igor comments on a handed-back item
-- **THEN** it is worked again
-
-#### Scenario: An edit lifts the suppression
-
-- **WHEN** a handed-back item is retitled, rewritten, relabelled, or its holder changes
-- **THEN** it is worked again, whether or not anyone commented
-
-#### Scenario: Running out of budget is not a decision about the item
-
-- **WHEN** an item was handed back because the budget was exhausted
-- **THEN** it is not suppressed, because nothing about the item produced that outcome
-
-#### Scenario: A seat that could not be read is no more a decision about the item
-
-- **WHEN** an item was handed back because the worker could not start, its seat's token unset
-- **THEN** it is not suppressed, on the same grounds: the Igor's configuration produced that
-  outcome, and the next item would meet it identically
-
-#### Scenario: The record is a cache, not a source of truth
-
-- **WHEN** the record is missing or unreadable
-- **THEN** the item is worked again rather than the cycle failing
-
-#### Scenario: A two-phase reply on the artifact defers nothing
-
-- **WHEN** a revision of the Igor's two-phase artifact changes nothing, and the Igor replies on
-  the artifact saying so
-- **THEN** the item is not recorded as handed back
-
-#### Scenario: An actionable review answers a handoff
-
-- **WHEN** an item was handed back with a message on the item while the Igor's own two-phase
-  artifact for it is open, and a person whose review `two-phase-workflow` counts then submits a
-  review on that artifact that it counts as actionable
-- **THEN** the item is worked again, although nobody replied on the item or edited it
-
-#### Scenario: A question about a merged specification is answered only by a writer
-
-- **WHEN** the Igor has asked on an item whether to build its merged specification, and someone
-  without write access, or a `Bot` account, replies
-- **THEN** the item is not worked again

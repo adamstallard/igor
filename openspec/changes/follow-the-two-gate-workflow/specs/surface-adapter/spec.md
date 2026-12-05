@@ -1,3 +1,32 @@
+## ADDED Requirements
+
+### Requirement: An Igor's own artifact is work in flight by its author and branch
+
+The tracker adapter SHALL report an item as having work in flight where an open pull request
+authored by this Igor's own App is on a branch whose name starts with the prefix the loop gives
+every branch it makes for that item. On GitHub the prefix is `igor/<role>/<n>-`: `<n>` is the
+item's number, and `<role>` and the rest of the name SHALL NOT be compared. The adapter SHALL
+report such an item whether or not it counts a pull request that only mentions the item.
+
+#### Scenario: A phase-two artifact on the suffixed branch counts
+
+- **WHEN** the Igor's own open pull request is on a branch that starts with the item's prefix
+  and ends in `-build`, the name `two-phase-workflow` gives a build after a merged spec
+- **THEN** the item reports work in flight
+
+#### Scenario: A retitled item's artifact still counts
+
+- **WHEN** an item was retitled after the Igor opened its artifact, so that the loop now derives
+  a different branch name from the item
+- **THEN** the item reports work in flight, through the artifact on the branch made under the
+  earlier title
+
+#### Scenario: The artifact counts where a mention does not
+
+- **WHEN** the adapter does not count a bare mention as work in flight, and the Igor's own
+  phase-one artifact is open on the item's branch
+- **THEN** the item reports work in flight, so triage skips it
+
 ## MODIFIED Requirements
 
 ### Requirement: Linkage between artifact and item is adapter-supplied

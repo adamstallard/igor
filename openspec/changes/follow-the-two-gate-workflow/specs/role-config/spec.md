@@ -42,9 +42,8 @@ A role file SHALL support: `extends`, `seat`, `sources`, `lane`, `instructions`,
 `tracker` and carry that tracker's own query verbatim. Entries failing validation SHALL be
 rejected rather than loaded.
 
-`commands` names the shell commands a worker may run, and is the only thing that lets one
-run anything at all. It is declared only in role files and their bases, never in the repository
-the worker is working.
+`commands` names the shell commands a worker may run, and is the only thing that lets a worker
+run any. It is declared only in role files and their bases, never in the repository worked on.
 
 #### Scenario: Well-formed role accepted
 

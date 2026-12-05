@@ -152,32 +152,6 @@ SHALL keep the issue's number. A dropped path's name is shown as code.
 - **WHEN** a phase-one artifact is merged before phase two runs
 - **THEN** the item stays open
 
-### Requirement: An Igor's own artifact is work in flight by its author and branch
-
-The tracker adapter SHALL report an item as having work in flight where an open pull request
-authored by this Igor's own App is on a branch whose name begins as the loop begins that item's
-branches: on GitHub `igor/<role>/<n>-`, with any role's name and the item's number. The adapter
-SHALL NOT compare the rest of the name, which follows the item's title. The adapter SHALL report
-such an item even where it counts no mere mention of the item as work in flight.
-
-#### Scenario: A phase-two artifact on the suffixed branch counts
-
-- **WHEN** the Igor's own open artifact is on the item's branch name with the suffix `-build`
-- **THEN** the item reports work in flight
-
-#### Scenario: A retitled item's artifact still counts
-
-- **WHEN** an item was retitled after the Igor opened its artifact, so that the loop now derives
-  a different branch name from the item
-- **THEN** the item reports work in flight, through the artifact on the branch made under the
-  earlier title
-
-#### Scenario: The artifact counts where a mention does not
-
-- **WHEN** the adapter does not count a bare mention as work in flight, and the Igor's own
-  phase-one artifact is open on the item's branch
-- **THEN** the item reports work in flight, and no second specification is opened
-
 ### Requirement: Phase one ends with a release, not a completion
 
 When phase one publishes, the Igor SHALL release its claim on the item and leave the item open, as
@@ -382,8 +356,7 @@ again, and release the claim.
 ### Requirement: A phase-one revision rewrites the artifact's body
 
 Where a revision of an artifact at phase one commits, the Igor SHALL replace the artifact's body
-with one describing the specification as revised, unless the run lost its claim: *A resumed run
-commits onto the artifact's head* then leaves the body alone. The new body SHALL meet what *A
+with one describing the specification as revised, unless the run lost its claim: `task-execution` then has the body left alone. The new body SHALL meet what *A
 phase-one artifact says it is a specification and closes nothing* requires of a body, and SHALL
 name each path that phase one or any revision of the artifact dropped. The title SHALL stay as
 it is.
@@ -412,8 +385,7 @@ it is.
 
 Where a revision made under *A change request is answered on the same branch* leaves nothing to
 publish, the Igor SHALL reply on the artifact, naming each change request it answers and saying
-why it could not revise, and SHALL release its claim. That reply is the handoff, and the item
-SHALL NOT be deferred. It answers those change requests and no other review, and an answered
+why it could not revise, and SHALL release its claim. The reply SHALL answer those change requests and no other review, and an answered
 change request SHALL NOT be acted on again.
 
 #### Scenario: A revision that changes nothing ends the round
@@ -636,8 +608,8 @@ the item.
 
 Where phase two's worker changed nothing outside `openspec/changes/`, the Igor SHALL make no
 commit and SHALL leave the title and body as they are. It SHALL reply on the artifact, naming
-the approval it answers, saying that nothing was implemented and naming each change it did not
-publish, and SHALL release its claim without deferring the item.
+the approval it answers, saying that nothing was implemented and naming each change of the worker's that was not
+publish, and SHALL release its claim.
 The same approval SHALL NOT be acted on again.
 
 #### Scenario: An implementation confined to the spec path is not published
@@ -693,28 +665,6 @@ made for it, and it SHALL NOT hold its source's watermark back.
 - **AND** where that merge resolved no conflict, the approval is still current, and phase two
   starts on a later cycle
 - **AND** where a conflict was resolved, phase two waits for a new approval
-
-### Requirement: An actionable review lifts a deferral of its item
-
-Where an item is deferred by a handoff message on the item itself, and the Igor's own artifact
-for it is open, at phase one or past it, an actionable review submitted on that artifact after
-the handoff SHALL let the item pass the deferral gate for as long as the review stays
-actionable, although nobody has replied on the item or edited it.
-
-#### Scenario: A review after a handoff lifts the deferral
-
-- **WHEN** a run handed the item off with a message on the item, which deferred it, and a person
-  with authority then approves the Igor's open phase-one artifact
-- **THEN** the item passes the deferral gate though nobody replied on the item
-- **AND** phase two starts once the item passes the other gates a resumed item goes through
-
-#### Scenario: A review from before the handoff does not lift it
-
-- **WHEN** phase two failed and handed the item off with a message on the item, having committed
-  nothing and replied to nothing on the artifact, so that the approval that started it is still
-  actionable
-- **THEN** the item stays deferred until someone replies on the item, edits it, or submits an
-  actionable review on the artifact after the handoff
 
 ### Requirement: A closed spec pull request is never resumed
 
@@ -912,40 +862,15 @@ that cannot merge still runs.
   actionable approval, whenever that approval was submitted
 - **THEN** the item is resumed for phase two in that cycle
 
-### Requirement: Resuming is not a claim of a hand-over
-
-Where a person hands an item to the Igor while its own phase-one artifact is open, the ordinary
-claim a revision or phase two takes SHALL be treated as a catch-up's is: `work-claiming` does not
-count it as a claim of the hand-over, and its release SHALL leave the person's holder entry in
-place.
-
-#### Scenario: A hand-over during review does not block resuming
-
-- **WHEN** a person adds the Igor's `igor:<role>` label while its spec awaits review, and the
-  spec is approved
-- **THEN** phase two runs
-- **AND** the label is still on the item after phase two releases its claim
-
 ### Requirement: A resumed run commits onto the artifact's head
 
 A revision and phase two SHALL build their commit on the head of the artifact's branch, carrying
-the worker's removals as well as its edits. Where such a run loses its claim before publishing, as `task-execution` says a claim
-is lost, it SHALL commit what exists onto that branch, a phase-one revision still confined as
-phase one is. It SHALL request no review, leave a message on the item naming what exists, and
-SHALL NOT change the artifact's title, body or draft state.
+the worker's removals as well as its edits.
 
-#### Scenario: A lost claim during phase two keeps the pull request as it was
+#### Scenario: A resumed run carries a removal
 
-- **WHEN** phase two's claim is lost after its worker finished
-- **THEN** what exists is committed onto the branch, and a message names it
-- **AND** no review is requested, and the title, body and draft state are unchanged
-
-#### Scenario: A lost claim during a phase-one revision stays confined
-
-- **WHEN** a phase-one revision's claim is lost after its worker changed one file under
-  `openspec/changes/` and one under `src/`
-- **THEN** the commit onto the branch carries the first file and not the second
-
+- **WHEN** phase two's worker deletes a file that the artifact's branch holds
+- **THEN** phase two's commit sits on the branch's head and removes that file
 
 ### Requirement: Each hand-back follows a consistency read
 
