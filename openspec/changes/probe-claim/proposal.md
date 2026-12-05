@@ -27,7 +27,9 @@ is claimed and a worker spent against a fault that is probably still there.
 
 ### Modified Capabilities
 
-- `stuck-conditions`: adds eight requirements on who takes a due probe.
+- `stuck-conditions`: adds nine requirements on who takes a due probe.
+- `role-config`: makes the probe's append deadline and probe settle interval, fixed in code, the
+  exception to its rule that every interval is configurable.
 
 ## Impact
 
@@ -35,7 +37,9 @@ is claimed and a worker spent against a fault that is probably still there.
   and its callers in `src/serve.ts` and `src/cli.ts`; `appendRecord` and `readLog` in
   `src/state.ts`, for the append deadline and a read of every partition from yesterday on that
   bypasses the cache.
-- **Other changes:** cites only requirements already in force and modifies none.
+- **Other changes:** this change cites only requirements already in force. It modifies one,
+  `role-config`'s *Timing values are configurable with stated defaults*, which #242 also
+  modifies; #242 archives later, so its copy must keep this change's exception (task 4.5).
   [#204](https://github.com/adamstallard/igor/issues/204), which states the whole archive
   order, lists this change next, just after #101 (already archived), so that this change is not
   queued behind changes it has nothing to do with. #171 (`seat-files`) and #175 modify other

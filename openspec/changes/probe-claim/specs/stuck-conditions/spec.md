@@ -23,7 +23,8 @@ on and any later one another host wrote, and SHALL fail as a whole if any cannot
 
 #### Scenario: A partition that cannot be read fails the read
 
-- **WHEN** one of the partitions from yesterday on cannot be read during the read that decides
+- **WHEN** one of the partitions from yesterday on, or the list of partitions, cannot be read
+  during the read that decides
 - **THEN** the read fails as a whole, and the Igor takes no item and appends a void row naming
   its row
 
@@ -50,17 +51,26 @@ once can each win one, so that both take no item and void their rows, again at e
 
 ### Requirement: A probe row ends with its run, its own void row or its lapse
 
-A probe row ends with a run row for its item written after it, a void row naming its identifier
-saying it will produce no run, or its lapse under the one lapse rule every Igor in the scope
-applies. A probe row decides when it is the oldest unended one for its key newer than the condition's
-last occurrence, in storage order, and SHALL hold the scope from then until it ends; while it does,
-no other probe row for its key decides, save one that lands ahead of it at midnight.
+A probe row ends with a later run row for its item, a void row naming its identifier, or its
+lapse under the one lapse rule every Igor in the scope applies. It decides when it is the oldest
+unended probe row for its key newer than the condition's last occurrence, in storage order. It
+SHALL hold the scope until it ends, and SHALL hold it for no Igor whose read comes after its end
+landed; meanwhile no other probe row for its key decides, save one landing ahead of it at
+midnight.
 
 #### Scenario: How a probe row ends is the probe's outcome
 
 - **WHEN** a probe row that decided ends
-- **THEN** how it ended is the probe's outcome that *A condition's scope is its cure's scope* and
-  *A condition clears by not recurring, and a probe is what observes that* wait for
+- **THEN** how it ended is the probe's outcome, which both *A condition is rebuilt from the execution
+  log alone* and *A condition clears by not recurring, and a probe is what observes that* wait
+  for
+
+#### Scenario: An end accepted late into yesterday's partition is read
+
+- **WHEN** an Igor has read yesterday's partition before a void row or run row, stamped just
+  before midnight, is accepted into it
+- **THEN** that Igor's next read of the log shows the row, and reads the probe row it ends as
+  ended
 
 #### Scenario: A row whose Igor died lapses
 
@@ -70,12 +80,11 @@ no other probe row for its key decides, save one that lands ahead of it at midni
 
 ### Requirement: A probe's append deadline and settle interval are fixed in code
 
-The append deadline is how long an Igor waits for a probe row's append, retries too, before
-treating it as failed; this requirement sets none for other appends, nor bars one. The probe settle
-interval is the longer of twice the append deadline and the deadline plus 5 minutes, and is not the
-claim settle interval `role-config` configures for `work-claiming`. Both SHALL be fixed in code,
-not configured, as an exception to `role-config`'s *Timing values are configurable with stated
-defaults*.
+The append deadline is how long an Igor waits for a probe row's append, retries included,
+before treating it as failed; other appends get none here. The probe settle interval, apart from
+`work-claiming`'s, is the longer of twice the deadline, a margin for error in measuring it, and
+the deadline plus the 5 minutes of clock skew assumed between hosts. Both SHALL be fixed in
+code, not configured; `role-config` makes them its exception.
 
 #### Scenario: An append past its deadline counts as failed
 
@@ -134,13 +143,6 @@ deciding.
 - **WHEN** an Igor's probe row is the oldest that has not ended, and another Igor's row lands after
   it in storage order
 - **THEN** the first Igor's row still decides, for every Igor that reads both
-
-#### Scenario: The midnight gap
-
-- **WHEN** at midnight a write that the store accepts after its Igor gave up on it lands
-  ahead of a row already read as deciding
-- **THEN** this requirement does not promise that only one Igor takes an item for that probe
-- **AND** it does not say by what path a second Igor would take one
 
 ### Requirement: An Igor that bid for a probe and takes no item voids its row
 
@@ -213,3 +215,17 @@ longer miss rows that had landed.
   an item some Igor in it would take
 - **THEN** one Igor takes a probe item, once appends no longer fail, pass their deadline or land
   ahead at midnight, claims are no longer lost, and reads no longer miss rows that had landed
+
+### Requirement: Every bid for a probe is decided on its own
+
+Processes of one role are one Igor under `role-config`, yet two of them can bid for one probe,
+as `igor run` can beside the process serving its role. Each process SHALL bid as these
+requirements have an Igor bid, and SHALL count as its own only the probe row it appended, never
+another process's row for the same item.
+
+#### Scenario: Two processes of one role find the probe due together
+
+- **WHEN** `igor run backend` and the process serving `backend` both read the probe as due, and
+  each appends a probe row
+- **THEN** only the process whose row comes first in storage order takes an item
+- **AND** the other takes no item and appends a void row naming its own row

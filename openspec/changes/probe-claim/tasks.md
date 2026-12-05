@@ -13,6 +13,10 @@
       earlier probe row naming its item, as now
 - [ ] 1.4 Expose, beside `conditionOf`, which probe row holds the scope, so the caller can tell
       whether it is its own
+- [ ] 1.5 Make `readLog` cache only partitions older than the reader's yesterday, so every read
+      of the log shows a void or run row accepted late into yesterday's partition, and correct
+      `docs/architecture.md`, which says a past day's partition never changes. Task 2.3 still
+      bypasses the cache for the deciding read, so that its every partition is read fresh
 
 ## 2. Taking the probe
 
@@ -26,9 +30,9 @@
       to the longer of twice that deadline and the deadline plus 5 minutes.
       Do task 4.1, the measurement of an append to the state branch (the git branch the log is
       written to), before this one, since the deadline is set from it
-- [ ] 2.3 The read in 2.1 reads every partition from yesterday on fresh, by the reader's clock and
-      a later day's included, bypassing `readLog`'s cache of past days, which may still serve
-      earlier days; where any partition's read fails,
+- [ ] 2.3 The read in 2.1 reads every partition from yesterday on fresh, by the reader's clock, and
+      any partition dated after the reader's today, bypassing `readLog`'s cache of past days; where the list of
+      partitions cannot be read, the read fails too; where any partition's read fails,
       it fails as a whole, rather than return a shorter log that looks whole, and the caller
       voids its rows
 - [ ] 2.4 Every path that appended a probe row and takes no item appends a void row naming it: a
@@ -69,11 +73,18 @@
       - #175 and #171: their copies of *A condition clears by not recurring, and a probe is what
         observes that* and of the scenario *A probe is taken once* name the midnight gap, and
         call the probe row a bid that may lose
+      - #217 (`redact-state-branch`): an Igor matches its own probe row, and a void row to the
+        probe row it names, by the identifier and item as the log holds them after redaction,
+        the same way it looks up deferrals and watermarks by their redacted ids
       - #242: its retry of every state write the branch refused leaves out a probe row's append,
-        which stops at its deadline, and its copy of *Timing values are configurable with stated
-        defaults* names the probe's append deadline and settle interval among the timings fixed
-        in code
+        which stops at its deadline; its copy of *Timing values are configurable with stated
+        defaults* keeps this change's exception for the probe's append deadline and settle
+        interval; and its design decision 25, which leaves a probe keepalive and a 30-minute
+        maximum poll interval to this change, drops them. This change needs neither: the
+        worker's run ceiling ends a live run before `SWEEP_AFTER_MS` lapses its probe row
 - [ ] 4.6 Before archiving, file an issue for the two questions `design.md` argues rather than
       measures: how the midnight gap gives a second probe, and whether bidding in key order always
       lets some Igor win every key it bids for, which a model with several conditions could check;
       tick this task with a pointer to it
+- [ ] 4.7 At archive, move `model/` to `openspec/specs/stuck-conditions/model/`, where spec-check
+      keeps a capability's models, and point `.github/workflows/tla-probe-claim.yml` at it

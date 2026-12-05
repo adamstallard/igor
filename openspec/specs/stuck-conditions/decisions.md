@@ -2,9 +2,9 @@
 
 ## Rejected
 - **Rejected: a conditional probe-row append, refused if the state branch moved since the read that decided.**
-  Facing: a probe-row write the store accepts at midnight after its Igor gave up on it can be filed ahead of a row already read as deciding, and give a second probe.
+  Facing: a probe-row write stamped just before midnight, which the store accepts into the earlier day's partition after its Igor gave up on it, is filed ahead of a row already read as deciding, and may give a second probe by a path not yet established.
   Lost because: every write to the state branch by any role moves its one ref, and two concurrent writes to different paths conflict on that ref, so on a busy fleet a probe append would be refused for unrelated writes and each retry would need a new deciding read, [the 409 measurement in adamstallard/igor#179](https://github.com/adamstallard/igor/blob/7eacf627c5762dbee331011f60538a39d9c7acaf/openspec/changes/concurrent-instances/proposal.md#L136-L139).
-  Instead: the oldest unended probe row decides on a re-read after the probe settle interval, and a second probe at midnight is accepted, at the cost of one worker run.
+  Instead: the oldest unended probe row decides on a re-read after the probe settle interval, and a second probe at midnight, should one follow, is accepted at the cost of an extra worker run against a fault that is probably still there.
   Paths: src/conditions.ts, src/wiring.ts, src/state.ts
 
 ## Rationale
