@@ -205,13 +205,20 @@ Code is cited by file and name; line numbers drift.
       system prompt also asks the worker, before it archives, to write `follow-up-issues.md` in
       the change's directory, with a `## <title>` heading and a body for each unticked task it
       wants carried on, to tick each such task with `(issue: <title>)` appended, and to delete
-      each unticked task it judges no longer needed. Before the commit is built, the loop files
-      one issue per heading through the tracker adapter, replaces each `(issue: <title>)` in
-      the archived `tasks.md` with the issue's link, and removes the file from the tree,
-      whether or not the worker archived. Where the worker did not archive, no issue is filed.
-      A heading that matches no ticked task, or a title shared by two, is left unfiled and
-      named in the pull request's body
-- [ ] 9.11 Tests for each scenario of the two requirements that 9.3 and 9.10 name
+      each unticked task it judges no longer needed. The loop removes the file from the
+      tree in every case, so it is never committed. Where the worker did not archive, or
+      `openspec validate` failed (9.3), no issue is filed. Otherwise, before the commit is
+      built, the loop files through the tracker adapter one issue for each heading whose title
+      exactly one ticked task carries, and replaces that task's `(issue: <title>)` in the
+      archived `tasks.md` with the issue's link. Every other heading is left unfiled and named
+      in the pull request's body, and each task that carries its title loses its tick and its
+      `(issue: <title>)`. This serves *A follow-up issue is filed for a task, after the
+      archive is checked*. For *A follow-up issue notifies nobody and is filed once*, the
+      loop writes each `@` in a title or body so that it notifies nobody, and ends each
+      issue's body with a link to the pull request. Where an open issue by the Igor's own App
+      already has a heading's title and ends with that link, the loop puts that issue's link
+      on the task and files no second issue
+- [ ] 9.11 Tests for each scenario of the requirements that 9.3 and 9.10 name
 - [ ] 9.4 Nothing outside `openspec/changes/` means no commit, an unchanged title and body, a
       reply on the pull request naming the approval it answers, and a release that does not
       defer the item
@@ -382,7 +389,7 @@ when phase two starts.
       ```text
       The specification for this issue was merged in #<number> before any of it was built, and without an approving review. Should I build it?
 
-      Any reply here from a person with write access starts the build, whatever it says. To have nothing built, close this issue instead of replying.
+      Any reply here from a person with write access starts the build, whatever it says, unless it opens with "stop". To have nothing built, close this issue.
       ```
 
       ```text

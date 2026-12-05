@@ -825,7 +825,8 @@ access included, the item SHALL NOT be worked, and the Igor SHALL ask nothing mo
 - **WHEN** a person with write access replies on the item that nothing more is wanted, and leaves
   the item open
 - **THEN** the next run on it is still phase two, because the loop reads no meaning into the reply
-- **AND** only closing the item keeps the change from being built
+- **AND** the change is then built unless the item is closed, or stopped as `work-claiming`
+  stops any item
 
 #### Scenario: A reply without write access leaves the item deferred
 
@@ -841,6 +842,24 @@ access included, the item SHALL NOT be worked, and the Igor SHALL ask nothing mo
 
 - **WHEN** a `Bot` account with write access replies on the item
 - **THEN** the item is not worked
+
+### Requirement: Neither a stop nor an edit restarts an item whose spec merged unapproved
+
+Where the Igor has asked on an item whether to build its merged specification, a comment that
+`work-claiming` reads as a stop SHALL stop the item as `work-claiming` stops any item, from
+whoever may stop one there, and SHALL NOT count as the reply that starts the build. An edit to
+the item's title, body or labels SHALL NOT restart it.
+
+#### Scenario: A reply that is a stop starts no build
+
+- **WHEN** a person with write access replies on the item with a comment that opens with "stop"
+- **THEN** no phase two starts, and the item is not worked while the stop stands
+
+#### Scenario: An edit to the item leaves it deferred
+
+- **WHEN** someone edits the item's title, body or labels after the question, and nobody has
+  replied
+- **THEN** the item is not worked, and the Igor posts nothing more
 
 ### Requirement: An artifact's phase is read from its diff
 

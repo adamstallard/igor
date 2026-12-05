@@ -87,8 +87,9 @@ The two-phase workflow (`two-phase-workflow`) makes three exceptions:
 - A review that `two-phase-workflow` counts as actionable, on the Igor's own open pull request
   and submitted after the handoff, SHALL count as an answer.
 - Where the Igor has asked on an item whether to build its merged specification, a reply SHALL
-  count as an answer only from a person with write access, never from a `Bot` account. An edit
-  to the item counts as before.
+  count as an answer only where a person with write access wrote it and `work-claiming` does
+  not read it as a stop. A `Bot` account's reply never counts. An edit
+  to the item SHALL NOT count as one.
 
 #### Scenario: A handed-back item does not return unanswered
 
