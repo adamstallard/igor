@@ -21,7 +21,7 @@
   App can no longer post there can never take a reply. Without an end record marking it
   unanswerable, it would hold the mentions source's watermark for good, and every later read
   would cover everything since; the cycle's report names it so a person learns of it.
-  Evidence: a Linear item takes its work repository's visibility as a destination, and the Igor withholds every hit from a more private questions branch, [#216](https://github.com/adamstallard/igor/pull/216)
+  Evidence: #216, not in force until it archives, would withhold from every run any lore more private than the run's item, [#216](https://github.com/adamstallard/igor/pull/216)
   Evidence: a source keeps a watermark so seen items are not reconsidered forever, [work-discovery spec](../work-discovery/spec.md)
 - **Rationale: An Igor learns it was addressed by being mentioned.**
   The mentions source reads from 120 seconds before its watermark, because GitHub lists a pull
@@ -53,7 +53,7 @@
   waiting for that run to finish or for a bound on how long it can last, and a re-read of the
   records before every run starts. Those cost rules, and state in the TLA+ model, for no user,
   since a served role's mentions are already answered by its serving process.
-  Evidence: `igor run` is a dev tool, the docs say not to point it at a served role, and nothing else coordinates the two, [#242 decision 3](https://github.com/adamstallard/igor/pull/242)
+  Evidence: #242's decision 3, which archives before this change, makes `igor run` a dev tool, has the docs say not to point it at a served role, and adds no other coordination between `igor run` and a serving process, [#242](https://github.com/adamstallard/igor/pull/242)
 - **Rationale: A mention waiting while its role is paused is told so.**
   An answering run is a new run, so a rule that stops the role's new runs stops it too, and the
   mention waits. A condition, for one, stops a role because its fault would repeat on every

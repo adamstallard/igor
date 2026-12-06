@@ -86,9 +86,9 @@ mentions the mentions source would hand on, posting nothing and writing no recor
 
 A run a mention starts SHALL end with the role's bot account replying, linking the mention, except
 where a stop ends it or *A mention being answered counts as being acted on* leaves the mention to a
-later cycle, or the mention can no longer take a reply. Then the run's end record SHALL mark the
-mention unanswerable, which releases the watermark, and the cycle's report SHALL name it. A handoff
-message linking the mention counts as that reply.
+later cycle. Where the mention can no longer take a reply, the run's end record SHALL instead mark
+it unanswerable, so the mentions source stops holding its watermark below it, and the cycle's
+report SHALL name it. A handoff message linking the mention counts as that reply.
 
 #### Scenario: A finished run replies
 
@@ -155,7 +155,7 @@ answer.
 
 #### Scenario: A failed run says so once
 
-- **WHEN** a run answering a mention fails
+- **WHEN** a run answering a mention fails for any reason but a spent seat budget
 - **THEN** it replies, linking the mention, that it could not answer and that the person may
   mention the Igor again once the fault is fixed
 - **AND** no later cycle runs for the mention again

@@ -9,6 +9,17 @@ is drastic. `conversation_share` bounds what an exchange spends, and a stop ends
 bounds its noise. *Recommended:* nothing for now, since no requirement of this change waits on
 the answer.
 
+### Which conditions a mention's run can probe
+
+A condition clears when its probe item runs without hitting the condition's fault again, and
+the earliest held mention is the probe. An answer-only run often runs no commands, and on a
+fork's pull request it runs none by rule, so it cannot hit a condition about a refused command:
+that condition clears without being cured, and reopens only once the fault has recurred as many
+times as `stuck-conditions` needs to raise a condition. *Recommended:* let a mention probe only
+a condition its run could hit, such as an unset seat token. For a refused-command condition,
+keep holding mentions until a discovered item probes it; a role with no discovered items then
+holds its mentions until a person cures the fault and the condition's next probe finds it gone.
+
 ### Whether a role that claims on Linear asks numbered questions
 
 A role that claims on Linear opens its pull requests on GitHub. An option chosen there gets only

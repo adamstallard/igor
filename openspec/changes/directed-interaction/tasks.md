@@ -253,7 +253,9 @@
       right after every `@` in it, copied or not, including any inside code, so that one rule
       covers all of it. In every reply to a mention, do the same outside fenced code blocks and
       inline code spans, which GitHub never turns into mentions, so a change the reply carries still works when
-      copied. Find the fences by GitHub's own GFM rules, including `~~~` fences and fences inside
+      copied. Find code spans by GFM's rules, as for the fences below (a run of backticks closed by a run
+      of the same length, possibly across a line break); wherever the implementation cannot
+      tell whether an `@` is inside a span, write U+200B after it. Find the fences by GitHub's own GFM rules, including `~~~` fences and fences inside
       blockquotes and list items; a fence line inside an HTML block, such as one `<details>`
       opens, is raw HTML and no fence, so U+200B goes after an `@` there. Treat an unclosed fence as no fence and write U+200B inside it
       too: GFM would run it to the end of its container, but the margin costs only that rare
@@ -271,9 +273,11 @@
 - [ ] 8.3 Decline where the role does not grant the action, and do nothing for a requester
       without write access
 - [ ] 8.4 Where an Igor posts numbered questions with lettered options, write the questions and
-      options to the execution log on the state branch when it posts them, holding a digest of
-      each question's and option's text instead of the text in the case where 6.1 keeps a
-      requester's words off the state branch (a private repository's, on a public state branch), in a record with a kind, so that readers counting runs, such as spend attribution, skip it
+      options to the execution log on the state branch when it posts them, with each
+      question's and option's text. Where 6.1 keeps a requester's words off the state branch (a
+      private repository's, on a public state branch), write a keyed digest of each text instead:
+      an HMAC with a key the Igor keeps off the state branch, since short option texts are easy
+      to guess from an unkeyed digest. Put them in a record with a kind, so that readers counting runs, such as spend attribution, skip it
 - [ ] 8.5 Act on a reply that mentions the asking Igor and names a recorded option, such as
       `2b`, matched against that record and never against the artifact's text
 - [ ] 8.6 A reply naming a question or option that was not recorded, including one edited into

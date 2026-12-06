@@ -69,20 +69,20 @@ mention of an App's account.
 
 ### Requirement: A tracker adapter reads whether a party may write to a repository
 
-A tracker adapter for a surface with repositories SHALL report whether a party has write access to a repository, from the
-surface's own permission record: on GitHub, `user.permissions.push` from the collaborator
-permission endpoint, never the `permission` string. A read that fails SHALL report no write
-access.
+A tracker adapter for a surface with repositories SHALL report whether a party has write access to
+a repository, from the surface's own permission record: on GitHub, `user.permissions.push` from the
+collaborator permission endpoint, never the `permission` string. A read that fails SHALL report
+that it could not read, a result distinct from no write access that grants no authority.
 
 #### Scenario: An admin has write access
 
-- **WHEN** the endpoint reports `permission: admin` and `permissions.push: true` for an admin
+- **WHEN** the endpoint reports `permission: admin` and `user.permissions.push: true` for an admin
 - **THEN** the adapter reports write access, though the `permission` string is not `write`
 
-#### Scenario: A failed read reports no write access
+#### Scenario: A failed read is reported as a failed read
 
 - **WHEN** the permission endpoint returns an error
-- **THEN** the adapter reports no write access
+- **THEN** the adapter reports that it could not read, not that the party lacks write access
 
 ### Requirement: A tracker adapter opens an issue and finds one that links a comment
 
