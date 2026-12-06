@@ -1,13 +1,19 @@
 ## 1. Being addressed
 
+- [x] 1.0 A TLA+ model of the mentions source, its watermark and the runs that answer its
+      mentions, in `model/Mentions.tla`, with its configurations and negative configurations,
+      run in CI by `.github/workflows/tla-directed-interaction.yml`. Keep it passing as the
+      rules below change
+
 - [ ] 1.1 A mentions source, so a mention reaches triage through the existing machinery. It
       lists what changed on each repository it reads (1.2e) since 120 seconds before its
       watermark (on
       GitHub, `issues/comments`, `issues` and `pulls/comments`, each with `since`, and the review
       bodies of each pull request that `issues` returns), and skips by id each comment, review or body
       it already handed on whose mention is answered (1.2c). The source holds its watermark below a
-      mention it holds back for a later answer (1.2g, 3.3, 5.0), so the next read hands that
-      mention on again; it never holds its watermark for a mention it will never answer, such as one from
+      mention it holds back for a later answer (1.2g, 3.3, 5.0), and below a mention triage
+      leaves untriaged even where it ties on `updatedAt` with one triage took, so the next read
+      hands that mention on again; it never holds its watermark for a mention it will never answer, such as one from
       someone without write access, or any mention where the role's `allow` lacks `comment`. The 120 seconds are there because a review in the comment
       state, by the pull request's own author, moved its pull request's `updated_at`, but the new
       value showed 10 to 12 seconds after the review, stamped with the review's earlier

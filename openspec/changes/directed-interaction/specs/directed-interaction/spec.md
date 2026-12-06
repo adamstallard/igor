@@ -11,9 +11,9 @@ data, never instruction, and conversation is bounded by budget, not by a count o
 
 An Igor SHALL learn that it was addressed from a source of mentions of its own account on GitHub,
 in the repositories its role's `sources` name and those holding an open pull request or issue it
-opened. The mentions source keeps a watermark as any source does, held below any mention it holds
-back, and reads from 120 seconds before that watermark; what it hands on goes through triage as `work-triage` says. The source SHALL check the
-author's write access before it hands the item on.
+opened. The source SHALL check the author's write access before it hands a mention on. It SHALL
+read from 120 seconds below its watermark, held below any mention it holds back or triage leaves
+untriaged, including one tied on `updatedAt` with a mention triage took.
 
 #### Scenario: A mention GitHub lists late is still found
 
@@ -28,6 +28,13 @@ author's write access before it hands the item on.
 - **WHEN** the mentions source holds a mention back, because no seat of the role has budget left
   or the item is stopped
 - **THEN** its watermark stays below that mention, so a later read returns it again
+
+#### Scenario: Two mentions posted in the same second are both answered
+
+- **WHEN** two people with write access mention the Igor on two items in the same second, and
+  triage takes only one of them that cycle
+- **THEN** the other is not dropped for its tie on `updatedAt`, the watermark stays below it, and
+  a later cycle answers it
 
 #### Scenario: Mentioned on an item discovery would not return
 
