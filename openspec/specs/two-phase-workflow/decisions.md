@@ -103,8 +103,9 @@
   treated as a record whose write fails. In either case the run pushes nothing and has
   failed before it published, so the Igor does for the item what it does after any such run. A write
   refused only because the state branch moved is made again first.
-  After such a run the Igor posts its handoff, and *An item whose run could not write its
-  record is deferred* keeps the worker from running again until the handoff is answered.
+  After such a run the Igor posts its handoff. Where the state branch refused the write
+  outright, *An item whose run could not write its record is deferred* keeps the worker
+  from running again until the handoff is answered.
   Rejected: pushing without a record, which lets a run publish while the state branch
   cannot be written, and leaves its pushed work with no reply and no review request if
   the run is then cut short; posting the handoff and keeping the item a candidate, which
@@ -182,22 +183,25 @@
   `work-triage` defers a handed-back item only where the failure was the item's. Where
   the cause is the Igor's own setup, it leaves the item a candidate, and a state branch
   that refuses writes is such a cause. Left a candidate, the item would have its whole
-  worker run again on every cycle while the branch refuses writes, so this requirement
-  states the hold itself. The record of a deferral is a file on that same branch, so the
+  worker run again after each restart and in each other process, so this requirement
+  defers the item in its own words, where `work-triage` would not. The item is deferred
+  only where the handoff was posted, so that no item waits for an answer to a message
+  nobody received.
+  Rejected: leaving the item a candidate, for the repeated runs described.
+  Evidence: `work-triage` in force says that a handed-back item "SHALL NOT be suppressed where the cause was a fact about the Igor rather than the item".
+- **Rationale: A deferral that cannot be written is kept in memory.**
+  The record of a deferral is a file on the branch that refused the run's record, so the
   process keeps the record in memory when that write is refused too.
   Memory is lost at a restart and is not shared, so a restarted process, or another
   process of the role, can run the item once more before it defers it too: one repeated run for each
   restart and each other process, until the record can be written. A single cycle run
   by hand is a new process each time and so repeats the run each time; the person who
-  started it sees the failure. The item is deferred
-  only where the handoff was posted, so that no item waits for an answer to a message
-  nobody received.
-  Rejected: leaving the item a candidate, since the whole worker would then run again on
-  every cycle; and finding the hold from the handoff comment on the item. That would
+  started it sees the failure.
+  Rejected: finding the hold from the handoff comment on the item. That would
   survive a restart, but triage would then have to read every candidate's comments for
   such a handoff. The loop does find one hold that way, its own question on a merged
   specification, but it looks for that on the one pull request concerned.
-  Evidence: `work-triage` in force says that a handed-back item "SHALL NOT be suppressed where the cause was a fact about the Igor rather than the item", and `src/deferred.ts` at commit 7d969cd6 writes the deferral record to `deferred.json` on the state branch.
+  Evidence: `src/deferred.ts` at commit 7d969cd6 writes the deferral record to `deferred.json` on the state branch.
 - **Rationale: A mention whose read waits for a seat is told when one returns.**
   `directed-interaction` tells a mention that waits for a seat the hour a seat is back. A
   mention whose run has pushed and whose read waits for a seat is waiting in the same
@@ -232,31 +236,39 @@
   conditions are rebuilt from the execution log, which is the thing that cannot be
   written. The process therefore stops the role's new runs itself, in memory, says so in
   its cycle report, and lifts the stop when one of its writes lands.
-  Rejected: deferring item by item, which costs a worker's run for every item; and
+  Rejected: deferring item by item alone, which costs a worker's run for every item; and
   reporting the failure in the cycle report without stopping, which spends those runs
   all the same.
   Evidence: `stuck-conditions` in force says "A condition SHALL be rebuilt from the execution log on the state branch, with no condition state stored apart from that log".
 - **Rationale: A record write that only lost races or went unanswered defers nothing.**
-  A lost race and an unanswered call end by themselves, and no answer from a person cures
-  either. Such a failure costs the run and leaves the item a candidate. Only a write the
+  A lost race, a server error and a rate limit end by themselves, and no answer from a
+  person cures any of them. Such a failure costs the run and leaves the item a candidate.
+  The handoff is still posted, since `graceful-handoff` lets no claimed item be released
+  in silence, and it says the item will be tried again. Only a write the
   state branch refuses for another reason, such as a permission, defers the item.
   Rejected: deferring after any failed write, which leaves an item waiting for a person
   who has nothing to fix.
-  Evidence: the decision record of `work-discovery` in [adamstallard/igor#106](https://github.com/adamstallard/igor/pull/106) says that "a write to the state branch conflicts on that branch's ref whichever path it writes", so every writer to that branch can cost the record's write a race.
+  Evidence: the decision record of `work-discovery` in [adamstallard/igor#106](https://github.com/adamstallard/igor/pull/106) at commit 0d246977 says that "a write to the state branch conflicts on that branch's ref whichever path it writes", so every writer to that branch can cost the record's write a race.
 - **Rationale: A refused text of a worker's second work leaves the first work to be published.**
   Where a run starts its worker a second time, the first work is already committed and
   has texts of its own. A second work that cannot be published should not cost the first,
   so the first work's texts go through the step before the worker starts again, while the
-  work tree the step may read is still as the first work left it. A refused text of the
+  work tree the step may read is as the first work left it, or restored to that where a
+  check that ran in between wrote into it. The cost is that those texts are thrown away
+  whenever the second work is published, since the second work's texts then describe
+  the whole run. A refused text of the
   second work then leaves the first to be pushed with an account of it.
   Rejected: pushing nothing of either, which throws away work that could be published.
-  Evidence: [adamstallard/igor#189](https://github.com/adamstallard/igor/pull/189) at commit 288c579a has a run whose second start of the worker (its "second run") cannot be published "publish the first run's changes as read before the second run".
+  Evidence: [adamstallard/igor#189](https://github.com/adamstallard/igor/pull/189) at commit 288c579a says that a run whose second start of the worker (its "second run") cannot finish is to "publish the first run's changes as read before the second run".
 - **Rationale: A read that a seat admits is admitted with its fix round.**
   A refused fix round discards its read, and a later cycle makes the read again. A seat
   that admits a read and then refuses the fix round therefore spends a read on every try
   and never finishes one. The gate admits the read, its fix round and the read after it
-  together, as it does for a mention's two shares, and the seat's headroom can be overrun
-  by the last two.
+  together, as a mention's two shares do once they admit a read. Another seat with
+  headroom takes the fix round and the second read where there is one; otherwise the
+  read's seat does, and those two calls can spend into the reserve `seat-budget` keeps
+  on it and past the role's `budget_share`. A seat the provider reports as spent still
+  refuses, since the call would be refused there anyway.
   Rejected: resuming at the fix round on a later cycle, which needs a third kind of
   resume and a test that nothing moved on the branch since the read; and leaving the
   repeated reads.

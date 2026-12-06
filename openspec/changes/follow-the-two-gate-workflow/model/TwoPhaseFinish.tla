@@ -51,8 +51,9 @@
 (* call; the bounds on what answering a mention may spend (a call   *)
 (* that such a bound refuses waits, as does a call the gate refuses); a   *)
 (* report that is written and cannot be fetched later; a lost race on any *)
-(* state-branch write but the record's, and more lost races than the      *)
-(* change's tries allow; the fix round,                                   *)
+(* state-branch write but the record's, a write the code host does not    *)
+(* answer, a failed write of an entry that closes a record, and more lost *)
+(* races than the change's tries allow; the fix round,                                   *)
 (* whose edit is part of the read's commit;                               *)
 (* a read that falls due again after the archive; a merge of the base or  *)
 (* a person's push between a kill and the finish; a kill between the push *)
@@ -520,7 +521,7 @@ RaceCostsNoRun == ~discarded
 \* its findings.
 ReportKept == \A n \in readDone : n \in reports \/ n \in lost
 
-\* *A cycle that finishes a run takes each read's findings from its report*:
+\* *A cycle that resumes or finishes a run takes each read's findings from its report*:
 \* a body says that a read's findings are not shown only where that read's
 \* report is missing, which in the model means that its write failed.
 FindingsMissingOnlyWithoutReport ==
