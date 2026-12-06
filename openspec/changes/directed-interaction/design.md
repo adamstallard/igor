@@ -9,6 +9,32 @@ is drastic. `conversation_share` bounds what an exchange spends, and a stop ends
 bounds its noise. *Recommended:* nothing for now, since no requirement of this change waits on
 the answer.
 
+### Whether a mention waits at #143's line
+
+`budget-pacing`, an open change, has a role decline new work while it has spent more than its
+pace line allows. The plan was to add an exclusion to *A mention waiting while its role is paused
+is told so*, which does not yet name the pace line, so that mentions are answered while a role is
+ahead of pace. But #143, third in #204's order and so archived before this change, deletes
+`budget-pacing` and folds pacing into its reserve line. A seat's owner, the person whose
+subscription it is, keeps back a share of the seat, and that one line both protects that share
+and paces spending; a role whose every seat is at or past its line has no seat it can spend.
+Under #143, a role ahead of pace is therefore a role at a seat's line. That state falls under *A
+mention waiting for a seat is told when one returns*, not the pause, and answering at or past the
+line would spend the owner's reserve. *Recommended:* a mention waits at #143's line as for a spent seat, with the seat-hour reply, and
+task 9.1 is extended to carry #143's term "a seat it can spend" into that requirement's "no seat
+of the role has headroom".
+
+### Whether an unclaimed answer run can be a condition's probe
+
+#228, second in #204's order, lets a scope take its one probe item only where its claim on the
+item holds. An answer-only run takes no claim (*`work-claiming`*'s exception for a reply to a
+mention), so under #228 a mention that gets only an answer can never be the probe, and the held-mention probe works
+only for a mention whose run claims work. #228's claim condition is one of three checks that together keep two
+Igors from taking the same probe. The other two read the execution log after the Igor writes its
+probe row: the earliest probe row for the condition must be the Igor's own, and no run may have
+already settled the condition during the cooldown. *Recommended:* exempt an answer-only probe from the
+claim check only, since the other two still keep a second Igor from probing.
+
 ### Whether a role that claims on Linear asks numbered questions
 
 A role that claims on Linear opens its pull requests on GitHub. An option chosen there gets only
@@ -59,11 +85,6 @@ repository is written to a public state branch* covers the transcript.
 
 A reply on a public repository can repeat lore the worker was given, and `lore-firing` in force
 filters lore by scope alone, the roles an entry applies to, with no check of how private the
-entry's source is. This closes when #216 archives, provided #216 then carries a requirement that
-withholds every lore entry, of any scope, whose sources are more private than the run's item. At
-f94e8cfc, the latest commit on #216's branch when this was written, #216 withholds two kinds of
-lore only: entries scoped `project:` (*A project entry does not fire into a more visible item's
-run*), and hits from a questions branch, the answers to earlier questions that a search returns
-(*The Igor withholds every hit from a more private questions branch*). So #216 still owes the
-rule for entries of every other scope. If #216 archives without it, this limit stays open, and
-whoever archives #216 reports that here.
+entry's source is. This closes when #216 archives: its *No entry reaches a run more visible than
+its sources* withholds every lore entry, of any scope, from a run whose item's repository is
+more visible than even one of the entry's sources.

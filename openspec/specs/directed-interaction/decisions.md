@@ -14,14 +14,14 @@
   repository is public. A worker cannot be relied on not to repeat what it read, so a worker
   answering there must not be shown lore, the notes a role's lore store gives its runs, more
   private than the item. That guard belongs to `lore-firing`, for every run, a mention's run
-  included, so this requirement says nothing of what a reply may carry. #216 is to add that guard,
-  and archives after this change in #204's order; until #216 archives carrying a rule for lore
-  of every scope, nothing withholds that lore, a known limit in this change's design.
+  included, so this requirement says nothing of what a reply may carry. #216 adds that guard,
+  and archives after this change in #204's order; until it archives, nothing withholds that
+  lore, a known limit in this change's design.
   A mention whose item was deleted or transferred, whose repository was archived, or whose role's
   App can no longer post there can never take a reply. Without an end record marking it
   unanswerable, it would hold the mentions source's watermark for good, and every later read
   would cover everything since; the cycle's report names it so a person learns of it.
-  Evidence: #216, not in force until it archives, withholds `project:` entries and questions-branch hits more private than the run's item, and owes the same for lore of every other scope, [#216](https://github.com/adamstallard/igor/pull/216)
+  Evidence: #216's *No entry reaches a run more visible than its sources*, not in force until #216 archives, withholds every lore entry, of any scope, from a run whose item's repository is more visible than even one of the entry's sources, [#216](https://github.com/adamstallard/igor/pull/216)
   Evidence: a source keeps a watermark so seen items are not reconsidered forever, [work-discovery spec](../work-discovery/spec.md)
 - **Rationale: An Igor learns it was addressed by being mentioned.**
   The mentions source reads from 120 seconds before its watermark, because GitHub lists a pull
@@ -61,14 +61,9 @@
   conditions alone, so another change's rule that stops new runs can rely on it rather than add
   its own hold. The one reply tells the person why nothing is
   coming and, where the condition names a cure, what would fix it; a second reply each cycle
-  would only add noise to a thread nobody can unblock by waiting. Pacing is to be excluded,
-  though the requirement does not yet say so. `budget-pacing` has a role decline new work while
-  the role has spent more than its pace line allows, a wait `budget-pacing` calls working as
-  intended. Unlike a condition, that wait repeats no fault, so an answer run harms nothing but
-  spend, and `conversation_share`, the role-file fraction of its budget that answering may use,
-  already bounds that. So mentions are answered while a role is ahead of pace. Whoever archives
-  the second of this change and `budget-pacing` writes that exclusion into this requirement. A condition clears through a probe item after its cooldown (or, for one
-  that carries a discriminator, such as which credential failed, when that changes). The source
+  would only add noise, since nobody in the thread can make the condition clear sooner. A condition without a discriminator, such as which credential failed,
+  clears only through a probe item after its cooldown; one with a discriminator also clears
+  when its value changes, but the argument below is about the first kind. The source
   holds back every mention the role would answer, so for a role whose only incoming work is
   mentions, nothing but a held mention could ever be the probe; without one, that role's
   condition would never clear. So the earliest held mention is the probe, provided its run could

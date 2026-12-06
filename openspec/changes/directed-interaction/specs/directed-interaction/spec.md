@@ -359,8 +359,9 @@ once to each held mention, linking it, that the role is paused, giving the rule'
 - **THEN** the earliest mention held for it whose run could hit the condition's fault, such as an
   unset seat token, is answered as the condition's one probe item, and the
   condition clears or stays by that run's outcome, as `stuck-conditions` says of a probe
-- **AND** where that run fails on a fault with a cure key, its end record records the cure key,
-  as a handoff would, so the fault counts as recurring and the condition stays
+- **AND** where that run fails on a fault with a cure key, the cure key goes on the run's row in
+  the execution log, as on a pickup run's row, since `stuck-conditions` rebuilds a condition
+  from those rows; so the fault counts as recurring and the condition stays
 
 #### Scenario: A mention does not probe a condition its run cannot hit
 
@@ -428,7 +429,9 @@ reply, or, where the role claims on another tracker, a requested issue filed on 
 
 #### Scenario: An answer that acts takes a claim first
 
-- **WHEN** someone with write access asks the Igor to file an issue from an item nobody holds
+- **WHEN** the role claims on GitHub, and someone with write access, in a mention on an open
+  issue that triage would work and that nobody holds or is assigned, asks the Igor to file an
+  issue
 - **THEN** the Igor claims that item before it files the issue
 
 ### Requirement: An answer holds a short change rather than describing it
@@ -653,8 +656,8 @@ The share SHALL be checked after triage judges a mention, so a mention that tria
 an open issue never waits for it. Where answering has spent the role's `conversation_share`, the
 Igor SHALL reply once to each mention left waiting, linking it and saying it waits for the share,
 unless such a reply already links it. That reply does not answer the mention, and posting that
-fixed text is not an answering run. A waiting mention SHALL keep its triage verdict, not be triaged
-again.
+fixed text is not an answering run. A waiting mention SHALL keep its triage verdict, with no new
+model call.
 
 #### Scenario: The wait for the share is told
 
@@ -779,9 +782,10 @@ issue SHALL NOT work it; the issue enters discovery like any other. A role whose
 
 #### Scenario: Asked to file an issue by someone with write access
 
-- **WHEN** someone with write access mentions an Igor on a pull request the Igor authored and
-  asks for an issue
-- **THEN** the Igor opens one in that repository, naming what was asked, where, and by whom
+- **WHEN** the role claims on GitHub, and someone with write access mentions an Igor on an open
+  pull request the Igor authored for an issue, and asks for an issue
+- **THEN** the Igor opens one in the repository of the issue the pull request is for, the
+  item's repository, naming what was asked, where, and by whom
 - **AND** it does not begin the work
 
 #### Scenario: An issue already links the mention

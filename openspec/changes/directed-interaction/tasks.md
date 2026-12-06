@@ -78,7 +78,9 @@
       rule is a stuck condition, once its cooldown has passed, answer the earliest held mention whose run could hit the condition's
       fault, such as an unset seat token, as the condition's one probe item, so a role whose only incoming work is
       mentions can clear its condition. An answer-only run that fails on a fault with a cure key
-      records that key in its end record, as a handoff would, so the fault counts as recurring
+      puts that key on its run row, since the rebuild of a condition reads
+      its cure key from run rows, and not on its start or end record, which carry a kind that
+      every reader counting runs, that rebuild included, skips. That way the fault counts as recurring
       and the condition stays. A run that
       runs no commands, such as one on a fork's pull request (2.0a), cannot hit a condition about a
       refused command, so such a mention never probes one; where no held mention could, the
@@ -314,6 +316,10 @@
         and *A role declares its sources, lane, behaviour, permissions, and reviewers*;
       - from #242, its wording of the scenario *An item the Igor itself holds is still a
         candidate*, into `work-triage`'s *An item held by another party is never a candidate*;
+      - from #242 too, unless it by then modifies `role-config` itself, its role-file key
+        `workers`: list it as a key in *A role declares its sources, lane, behaviour,
+        permissions, and reviewers*, rewording that requirement to stay within 500
+        characters, and as an override setting in *Merge semantics differ by field kind*;
       - from #171, its wording of `work-triage`'s *A candidate left untriaged is not a candidate
         triage decided about* (held seats, not a held pool), into this change's copy of that
         requirement, keeping both of this change's exceptions: the reset-time and pause replies in its
@@ -342,14 +348,7 @@
       removes the link rule and its scenario *A private repository's words stay off a public
       state branch*, and one of *An answer to a question the Igor asked may be acted on* that
       removes the digest rule and its scenario *A question on a private repository keeps its
-      text off a public state branch*; #204's list of what each change owes
-      should say so
+      text off a public state branch*. #204's list of what each change owes says so
 - [ ] 9.2 When archiving, point `.github/workflows/tla-directed-interaction.yml` at the
       archived change's `model/` directory, both its path filters and its working directory, so
       the workflow does not fail on the push that moves the change
-
-- [ ] 9.4 `budget-pacing` has no place yet in [#204](https://github.com/adamstallard/igor/issues/204)'s
-      order. If it archives before this change, add to *A mention waiting while its role is
-      paused is told so*, before archiving, that a role which has spent more than its pace line
-      allows is not paused, and its mentions are answered. If it archives after, `budget-pacing`
-      owes that same addition
