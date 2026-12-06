@@ -363,10 +363,12 @@ Code is cited by file and name; line numbers drift.
       role's specification pull request refers to its issue with `Answers #123`, which
       closes nothing, and that phase two's rewritten body of that pull request (or the body
       of the `-build` pull request) carries `Closes #123`
-- [ ] 12.4 `docs/architecture.md` §6.3 and §6.5, where they say a person's reserve is never
-      spent and is checked first: add that a read's fix round, the read after it and a step's
-      calls before a push may spend into the reserve of the seat the run before them used, as
-      `seat-budget`'s *A call admitted with the run before it may spend into the reserve* has it
+- [ ] 12.4 `docs/architecture.md` §6.5 and §6.5.1, where they say a person's reserve is
+      never spent, that a role may never consume more than its share, and that the reserve is
+      checked first: add that a read's fix round, the read after it and a step's calls before a
+      push may spend past a reserve and the role's `budget_share`: the fix round and the read
+      after it on the read's seat, and a step's calls on its worker's latest seat, as `seat-budget`'s *A call admitted with the run before it may spend into the
+      reserve* has it
 
 ## 13. Hand-over, lost claims and review requests
 
@@ -770,13 +772,13 @@ Code is cited by file and name; line numbers drift.
       **Further rules.** Every write this task, 13.10 and 13.29 make to the state branch
       that is refused because the branch or the file changed since it was read (a moved
       ref or a `sha` mismatch; both are tried again), or that the code host leaves
-      unanswered (no status, a 5xx, a 408, a 429 or a rate-limit 403), is tried again: four tries in all, the first included. Each further try first reads the branch's head, counts the write as landed where the head already holds it (an unanswered write can have landed), and otherwise writes on that head; a try after a rate-limit answer waits the time that answer names; where that is over a minute no further try is made, and the write has failed as after its last try. The test for a landed write looks for the row or entry the write would add, and for the file it would write, each compared in the form the write would store, redacted or withheld as it would be. Where pull request #207's `noteHandoff` and `writeStateOver` are on `main` when this is built, they take this rule for `deferred.json`: four tries, the unanswered answers retried as well as a 409 or 422, and the head read before each further try. A write refused for any other reason has failed at once. Where the write of the transcript or of
+      unanswered (no status, a 5xx, a 408, a 429 or a rate-limit 403), is tried again: four tries in all, the first included. Each further try first reads the branch's head, counts the write as landed where the head already holds it (an unanswered write can have landed), and otherwise writes on that head; a try after a rate-limit answer waits the time that answer names; where that is over a minute no further try is made, and the write has failed as after its last try. The test for a landed write looks for the row or entry the write would add, and for the file it would write, each compared in the form the write would store, redacted or withheld as it would be. Where pull request #207's `noteHandoff` and `writeStateOver` are on `main` when this is built, they take this rule for `deferred.json`: four tries, the unanswered answers retried, and also a 409, and a 422 only for a write naming no `sha`, and the head read before each further try. A write refused for any other reason has failed at once. Where the write of the transcript or of
       the row still fails, or fails for another reason, `runItem` pushes nothing. Where the write failed only after its last try,
       `runItem` posts the handoff of a run that fails before it publishes with `next: 'retry'`, the value `src/handoff.ts` takes for a run that will be tried again, so that the handoff closes with that file's existing sentence for a retry and no new sentence is written; for a mention's run that handoff links no mention, and #140's reply that the run could not answer is not posted; nothing is deferred and the item stays a
-      candidate. Where the post of the handoff failed, after either kind of failed write, the cycle does not move the source's watermark past the item. Where the write failed at once, `runItem`
+      candidate. Where the post of the handoff failed, after either kind of failed write, the cycle does not move the source's watermark past the item; where #221's `passesMark` is on `main`, it holds the mark for such a run as it does for an item the stop kept from starting. Where the write failed at once, `runItem`
       posts the handoff of a run that fails before it publishes, defers the item where
       that handoff's post landed, and sets an in-memory stop on the role: `planCycle`
-      starts no worker's run for the role, a mention's run and a revision included, while 13.15's resume and the finishing resume go on, save the case the stop's test write covers below. The stop is checked where `planCycle` checks a stuck condition that stops the role, after triage's earlier stages and before its model stage: a candidate that reaches the model stage gets no model call and is left untriaged with the stop as the reason, so it holds its watermark, and an item that triage chose and that had not started when the stop was set holds its watermark the same way. Where pull request #221's `passesMark` is on `main` when this is built, the stop is passed to it as a condition is, so that it holds the mark for such an item. Build what the next two sentences describe after #140's code is on `main`. While the stop stands, `planCycle` passes it to the code that builds #140's *A mention waiting while its role is paused is told so* as a rule that stops the role's new runs, with 14.13's words as the cause it gives. Holding each mention back, the one reply to each, and not counting that reply as an answer are that code's, not this task's. The summary the process logs for each cycle while the stop stands (what pull requests #82 and #208 call the cycle's report) carries 14.14's lines; and, while the stop stands, each cycle of that process makes one test write to the state branch, and lifts the stop only when that write lands; another state-branch write that lands does not lift it. While the stop stands, a finishing resume whose only remaining step is an entry on the run's record is not started: the process makes that entry as its test write. The test write is such an entry where there is one, else the deferral where the process holds one in memory, and otherwise an
+      starts no worker's run for the role, a mention's run, a revision and a catch-up's conflict worker included, while 13.15's resume and the finishing resume go on, save the case the stop's test write covers below. The stop is checked where `planCycle` checks a stuck condition that stops the role, after triage's earlier stages and before its model stage: a candidate that reaches the model stage gets no model call and is left untriaged with the stop as the reason, so it holds its watermark, and an item that triage chose and that had not started when the stop was set holds its watermark the same way. Where pull request #221's `passesMark` is on `main` when this is built, the stop is passed to it as a condition is, so that it holds the mark for such an item. Build the hand-over in the next sentence after #140's code is on `main`; nothing else in this paragraph waits for it. While the stop stands, `planCycle` passes it to the code that builds #140's *A mention waiting while its role is paused is told so* as a rule that stops the role's new runs, with 14.13's words as the cause it gives. Holding each mention back, the one reply to each, and not counting that reply as an answer are that code's, not this task's. The summary the process logs for each cycle while the stop stands (what pull requests #82 and #208 call the cycle's report) carries 14.14's lines; and, while the stop stands, each cycle of that process makes one test write to the state branch, and lifts the stop only when that write lands; another state-branch write that lands does not lift it. While the stop stands, a finishing resume whose only remaining step is an entry on the run's record is not started: the process makes that entry as its test write. The test write is such an entry where there is one, else the deferral where the process holds one in memory, and otherwise an
       execution-log row of a kind of its own, which is not a run and which no reader counts toward spend, a recurrence or a condition. That row lands only as the stop lifts, and says that the role was stopped and from when. A failed write of an entry that closes or adds to a row, made after the push, ends the cycle, releases the claim and defers nothing; where it was refused outright it sets the stop as a refused row does, as does a refused write of a read's report, of a stored text or of `deferred.json`, and the finishing resume makes the failed entry again. Where `deferred.json` cannot be written either, the process keeps the
       deferral in memory and writes it in the first later cycle in which a state-branch
       write lands. Where the handoff's post failed, nothing is deferred. A failed write of the transcript or of the row comes after the worker ran. Pull request #173's breaker
@@ -791,7 +793,7 @@ Code is cited by file and name; line numbers drift.
       archive step among them, is
       passed to `budgetGate` as answering for that mention's requester, so #140's
       `conversation_share` and `requester_share` bound them, and 13.37 sorts a refusal by
-      either bound as one that ends without a person. `budgetGate` admits a read together with its fix round and the read after that: it chooses a seat for each of the other two as for any call, and where it chooses none, and the read's seat is refused only for a reserve (the seat's, or the role's where a change in force gives a role one) or for the role's `budget_share`, it admits the call on that seat; neither bound refuses the other two. A seat at 100% of a window, and any other rule that stops a seat, still refuses them. `budgetGate` is still called for them, so that each call is given its seat and its spend is recorded against that seat and both bounds. Where either bound refuses the read, the loop posts #140's
+      either bound as one that ends without a person. `budgetGate` admits a read together with its fix round and the read after that: it chooses a seat for each of the other two as for any call, and where it chooses none, and the read's seat is refused only for a reserve (the seat's, or the role's where a change in force gives a role one) or for the role's `budget_share`, it admits the call on that seat; neither bound refuses the other two, nor a step's call before the push of a commit that the read, its fix round or the read after it makes. A seat at 100% of a window, and any other rule that stops a seat, still refuses them. `budgetGate` is still called for them, so that each call is given its seat and its spend is recorded against that seat and both bounds. Where either bound refuses the read, the loop posts #140's
       reply that tells a mention its answer waits for the share, under #140's
       conditions for that reply, counting as already given only a reply posted since the
       run's push, and a later cycle runs the read. The refusal can fall on 13.15's resume, which holds
@@ -904,6 +906,16 @@ Code is cited by file and name; line numbers drift.
       settle a condition*", since #228 moves into the second the rule that the next item
       may probe at once. Where this change is archived before #228 is on `main`, #228
       makes the same edit in the spec in force.
+- [ ] 13.42 Build *The stop's test write is a write the process owes* with 13.38's **Further
+      rules**, which choose the test write, and `graceful-handoff`'s *A refused step before a
+      read's commit ends the run as a refused read does* with 13.38's step admission. After #140's code is on `main`, build *`igor run`
+      makes no read or finish of a mention's run*, *A mention that a later cycle cannot reply
+      to is marked unanswerable* and, in `stuck-conditions`, *Mentions are not held for the
+      drafts condition*: `planCycle` under `igor run` skips each resume whose newest record
+      row is of the kind mention's run; a later cycle whose owed reply the code host refuses,
+      because the mention can take none, writes #140's unanswerable mark; and the code that
+      holds #140's paused mentions holds none for the drafts condition and offers none as its
+      probe. Tests for each scenario of those requirements
 
 ## 14. The texts people read
 
@@ -1046,7 +1058,7 @@ when phase two starts.
       status and error message for the refused write; the rest may be changed by the
       owner, not by whoever builds this:
       ```text
-      role <role> is stopped: the state branch refused a write (<status> <message>).
+      role <role> is stopped in this process: the state branch refused a write (<status> <message>).
       It starts work again when its test write to the state branch lands.
       ```
 

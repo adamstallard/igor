@@ -151,6 +151,19 @@ cycle that records the read SHALL post the reply, unless a person's stop ended t
 - **THEN** the read is still made once the stop gate lets the item through, and the cycle that
   records it posts no reply to the mention
 
+### Requirement: A mention that a later cycle cannot reply to is marked unanswerable
+
+Where the cycle that records the read of a mention's run cannot post the reply it owes
+because the mention can no longer take a reply, that cycle SHALL mark the mention
+unanswerable, as `directed-interaction` has the record written at a run's end mark a
+mention unanswerable.
+
+#### Scenario: A reply owed on a locked conversation releases the watermark
+
+- **WHEN** a later cycle records the read of a mention's run, and the mention's conversation
+  can no longer take a reply
+- **THEN** the cycle marks the mention unanswerable, and the mention holds no watermark back
+
 ### Requirement: Only a handoff that defers the item answers a mention whose read is due
 
 While the read of a run that a mention started is still due, a handoff on the mention's item
@@ -797,8 +810,9 @@ SHALL file no second one.
 
 ### Requirement: The follow-up file is a file read from the worker
 
-The loop takes `follow-up-issues.md` from the worker's outbox, so `task-execution`'s *Every file
-read from the worker is a regular file with one link* SHALL apply to it. Where that
+The loop takes `follow-up-issues.md` from the worker's outbox as a declaration, so what
+`task-execution` says of a declaration, *Every file read from the worker is a regular file
+with one link* included, SHALL apply to it. Where that
 requirement stops the run, the loop SHALL discard the archive step's changes, add no commit and
 request no review. The Igor SHALL post a handoff on the item that names the file, and release
 its claim. Commits already pushed stay on the pull request.
@@ -1645,9 +1659,9 @@ setup. Without a posted handoff the item SHALL stay a candidate.
 Where the write of a run's transcript or record failed only after its last try, the run
 SHALL push nothing and the Igor SHALL post the handoff it posts where the item will be
 tried again. The Igor SHALL NOT defer the item, whatever `work-triage` says of an item handed
-back. For a mention's run, that handoff SHALL link no mention, so that
-it is not the mention's answer, and the Igor SHALL post no reply saying that it could not
-answer, whatever `directed-interaction` says of a run that fails.
+back. For a mention's run, that handoff SHALL link no mention, and the Igor SHALL post no reply saying that it could not
+answer, whatever `directed-interaction` says of a mention's run that fails or that ends with
+its reply.
 
 #### Scenario: Four lost races cost the run and not the item
 
@@ -1665,12 +1679,12 @@ answer, whatever `directed-interaction` says of a run that fails.
 
 ### Requirement: A refused state-branch write stops the role's new runs
 
-Where the state branch refused a write outright, so that it failed at once under *A
-state-branch write that lost a race is made again*, the process that made the write SHALL
-make one write each cycle to test the branch, and until one lands SHALL start no first run,
-phase two, revision, mention's run or worker resolving a catch-up's conflict. It SHALL keep
-this stop in memory, and SHALL log in each cycle's summary that the role is stopped, why,
-and what lifts it.
+Where the state branch refused a write for a reason that *A state-branch write that lost a
+race is made again* does not retry, the process that made the write SHALL make one write each
+cycle to test the branch, and until one lands SHALL start no first run, phase two, revision,
+mention's run or worker resolving a catch-up's conflict. It SHALL keep this stop in memory,
+so a restart drops it, and SHALL log in each cycle's summary that the role is stopped in that
+process, why, and what lifts it.
 
 #### Scenario: The second item does not cost a worker run
 
@@ -1682,16 +1696,31 @@ and what lifts it.
 
 #### Scenario: A finish goes on under the stop and a revision does not
 
-- **WHEN** a role is stopped in that way, one of its pull requests has a run to finish, and
+- **WHEN** a role is stopped in that way, one of its pull requests has a run to finish that
+  owes more than the entry that closes its record, and
   another has a change request that would start a revision
 - **THEN** the process finishes the first run, and starts no worker on the second
 
 #### Scenario: A test write that lands lifts the stop
 
 - **WHEN** a role is stopped in that way, and the test write the process makes on a later
-  cycle (an entry a run still owes its record, a deferral it holds in memory, or a log row
-  that records the stop) lands
+  cycle lands
 - **THEN** the role takes items again from that cycle on
+
+### Requirement: The stop's test write is a write the process owes
+
+The test write of *A refused state-branch write stops the role's new runs* SHALL be the
+entry that closes a run's record, the oldest where several runs owe one, else a deferral the
+process holds in memory, else a log row of its own that records the stop. A finishing resume
+that owes nothing but that closing entry SHALL NOT start while the stop stands, since the
+test write makes the entry.
+
+#### Scenario: An owed closing entry is the test write
+
+- **WHEN** a role is stopped in that way, and a run's record still lacks only its closing
+  entry
+- **THEN** the process starts no finishing resume for that run, and makes the closing entry
+  as its test write
 
 ### Requirement: A role stopped by a refused write is paused for its mentions
 
@@ -1712,8 +1741,8 @@ While the stop of *A refused state-branch write stops the role's new runs* stand
 leave each candidate that reaches the model stage untriaged with the stop as the reason,
 which holds its source's watermark as `work-triage` has it. An item that triage chose
 but had not started when the stop was set SHALL hold its watermark as an item that a
-cycle chose and did not take holds it, though `work-discovery` does not list the
-stop as a cause.
+cycle chose and did not take holds it, whether or not `work-discovery` lists that
+cause.
 
 #### Scenario: Candidates under the stop cost no triage call
 
@@ -1732,8 +1761,8 @@ stop as a cause.
 Where a run pushed nothing because the write of its transcript or record failed, at once or
 after its last try, and its handoff could not be posted, the watermark of the item's source SHALL NOT pass
 the item in that cycle, so that the next cycle finds it a candidate, as `work-discovery`
-has for an item a cycle chose and did not take, though such a failure is not among the
-causes it lists for that.
+has for an item a cycle chose and did not take, whether or not `work-discovery` lists
+such a failure among its causes for holding a watermark.
 
 #### Scenario: An item whose handoff could not be posted is offered again
 
@@ -1947,8 +1976,8 @@ tells the mention anything waits for that share.
 ### Requirement: A read that a mention's bounds admit is admitted with its fix round
 
 `conversation_share` and `requester_share` SHALL NOT refuse the fix round of a read they
-admitted for a mention's run, the read that follows that fix round, or a step's call before
-the push of the commit either of those two makes, whatever
+admitted for a mention's run, the read that follows that fix round, or the call of a step
+that a change in force puts before the push of a commit such a read or fix round makes, whatever
 `directed-interaction` says of the most that answering may spend. Their spend SHALL still count
 against both shares.
 
@@ -1959,6 +1988,12 @@ against both shares.
 - **THEN** the fix round and the read after it run all the same, and their spend counts
   against the bound
 - **AND** the read is kept: no later cycle makes it again
+
+#### Scenario: A step before the read's commit is not refused by the requester's bound
+
+- **WHEN** a change in force puts a step before the push of a read's commit, `requester_share`
+  admitted the read of a mention's run, and the read's spend used up what the bound allows
+- **THEN** the step's call runs all the same, and the read's commit is pushed
 
 ### Requirement: A read that a seat admits is admitted with its fix round
 
@@ -2098,9 +2133,10 @@ read's run, a fix round and an archive step count as workers here.
 #### Scenario: A step after a fix round runs on the read's seat
 
 - **WHEN** a change in force puts a step before the push of a read's commit, a read's fix
-  round has ended, and the read's seat is then refused only for a reserve
-- **THEN** the gate admits the step's call on the read's seat, and the read's commit is
-  pushed
+  round has ended on the read's seat, and the gate then chooses no seat, that seat being
+  refused only for a reserve
+- **THEN** the gate admits the step's call on that seat, where the fix round ran, and the
+  read's commit is pushed
 
 ### Requirement: A step the gate still refuses costs the run and not the item
 
@@ -2847,6 +2883,19 @@ directory the loop commits through SHALL be one it keeps outside the tree.
   loop computes the `Spec-check:` value and commits there
 - **THEN** the value is computed by the script installed with the Igor
 - **AND** the planted hook does not run on the loop's commit
+
+### Requirement: `igor run` makes no read or finish of a mention's run
+
+Under `igor run`, the loop SHALL make no consistency read and no finish of a run that a
+mention started, so that the reply such a run owes is posted by the role's `igor serve` process,
+as `directed-interaction` has `igor run` reply to no mention.
+
+#### Scenario: A mention's read waits for the serving process
+
+- **WHEN** a mention's run left its read for a later cycle, and a person runs `igor run` for
+  the role
+- **THEN** that loop makes no read for the mention's run, and the role's `igor serve`
+  process makes it and posts the reply
 
 ### Requirement: A read that could not be made is retried, with nothing posted
 

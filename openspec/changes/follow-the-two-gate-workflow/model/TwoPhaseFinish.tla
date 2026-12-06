@@ -75,7 +75,11 @@
 (*                                                                         *)
 (* Each rule the change adopts is a constant, TRUE in the change as       *)
 (* specified. Each configuration under negative/ sets one FALSE, and TLC  *)
-(* must then find a violation, which shows that rule is needed.           *)
+(* must then find a violation, which shows that rule is needed. Two do    *)
+(* less: negative/NoStopRole.cfg and negative/NoHoldWatermark.cfg break   *)
+(* invariants that only negate a flag set where their constant is FALSE,  *)
+(* so their violations show that the rule is wired into the model, not    *)
+(* that it is needed.                                                     *)
 (***************************************************************************)
 EXTENDS Naturals, FiniteSets, TLC
 

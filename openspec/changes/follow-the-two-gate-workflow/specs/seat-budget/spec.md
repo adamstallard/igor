@@ -2,12 +2,12 @@
 
 ### Requirement: A call admitted with the run before it may spend into the reserve
 
-Where the budget gate chooses no seat for a consistency read's fix round or the read after
-it, it SHALL admit the call on that read's seat, and for a step's call between a worker's
-end and its commit's push, on that worker's latest start's seat, if nothing there
-refuses it but a reserve or the role's `budget_share`. For these calls alone, this
-overrides each rule here that keeps a reserve unspent or holds a role to its
-`budget_share`. A seat at 100% of a window SHALL still refuse these calls.
+Where the budget gate chooses no seat for a read's fix round, the read after it, or the call
+of a step a change in force puts between a worker's end and its commit's push, it SHALL admit
+the call on the read's seat, or for a step on its worker's latest seat, if only a reserve or
+the role's `budget_share` refuses it there. For these calls alone, this overrides each rule
+here that keeps a reserve unspent or holds a role to its `budget_share`. A seat at 100% of a
+window SHALL still refuse them.
 
 #### Scenario: A fix round spends into the reserve
 

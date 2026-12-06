@@ -159,6 +159,19 @@ no second condition and clears nothing.
 - **AND** where its repository is one that refuses drafts, the build's pull request is
   refused like any other, which is a recurrence of the condition
 
+### Requirement: Mentions are not held for the drafts condition
+
+The condition under `role:<role>:drafts` SHALL hold back no mention and SHALL take no
+mention as its probe, whatever `directed-interaction`'s *A mention waiting while its role is
+paused is told so* says. A mention's run that opens a pull request, as one asking for work
+on an issue does, and is refused a draft is a recurrence of the drafts condition.
+
+#### Scenario: A mention is answered while the drafts condition is open
+
+- **WHEN** that condition is open, and someone with write access mentions the Igor on a pull
+  request the role opened
+- **THEN** the mention is answered as usual, and is not the condition's probe
+
 ### Requirement: The drafts condition's probe is a new issue, from a refusing repository first
 
 The probe of the condition under `role:<role>:drafts` SHALL be a run of the kind
