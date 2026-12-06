@@ -258,6 +258,31 @@ own only the probe row it appended, never another bid's row for the same item.
 - **THEN** only the process whose row comes first in storage order takes an item
 - **AND** the other takes no item and appends a void row naming its own row
 
+### Requirement: Which probe runs settle a condition
+
+A probe item's run meets its condition where the condition recurs in it, and counts as clearing
+where it observes the scope without the condition recurring. A run that observes nothing and a
+voided probe item with no run row do neither. Over one cooldown's probe items, the condition SHALL
+clear only where one counts as clearing and none meets it, and the scope SHALL stop for a longer
+cooldown where one meets it. A run that does neither settles nothing, and the next item may probe.
+
+#### Scenario: A probe run that observes nothing settles nothing
+
+- **WHEN** a condition's probe item runs and its run observes nothing, as when it has no worker
+- **THEN** the condition neither clears nor stops its scope again, and the next item may probe
+
+#### Scenario: A voided probe item settles nothing
+
+- **WHEN** an Igor took a condition's probe item, ended it with no run row and voided its probe row
+- **THEN** the condition neither clears nor stops its scope again, and the next item may probe
+
+#### Scenario: A meeting probe run outweighs a clearing one
+
+- **WHEN** at midnight two probe items run for one condition, as the midnight exception in *Exactly
+  one Igor takes a due probe, decided by the log after it writes* allows, and one run counts as
+  clearing while the other meets the condition
+- **THEN** the condition does not clear, and the scope stops for a longer cooldown
+
 ### Requirement: An Igor whose clock is more than 2.5 minutes off bids for no probe
 
 Before each probe bid, an Igor SHALL compare the `Date` header of its latest response from GitHub
@@ -331,9 +356,8 @@ so every reader counting runs, such as spend attribution, skips them.
 A condition SHALL clear by not recurring, with no outside sign of the cure. After a cooldown the
 scope SHALL take exactly one item, the next, as its probe, save that at midnight another Igor may
 take a second probe item under *Exactly one Igor takes a due probe, decided by the log after it
-writes*. The condition SHALL clear if no probe item meets it, else the scope SHALL stop for a longer
-cooldown. A condition with a discriminator SHALL also clear the moment its scope yields a new
-discriminator.
+writes*. *Which probe runs settle a condition* says how its probe items' runs settle it. A condition
+with a discriminator SHALL also clear the moment its scope yields a new discriminator.
 
 #### Scenario: A cured condition clears itself
 

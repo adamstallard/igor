@@ -3,8 +3,8 @@
 ## Rejected
 - **Rejected: a conditional probe-row append, refused if the state branch moved since the read that decided.**
   Facing: a probe-row write stamped just before midnight, which the store accepts into the earlier day's partition after its Igor gave up on it, is filed ahead of a row already read as deciding, and may give a second probe by a path not yet established.
-  Lost because: every write to the state branch by any role moves its one ref, and two concurrent writes to different paths conflict on that ref, so on a busy fleet a probe append would be refused for unrelated writes and each retry would need a new deciding read, [the 409 measurement in adamstallard/igor#179](https://github.com/adamstallard/igor/blob/7eacf627c5762dbee331011f60538a39d9c7acaf/openspec/changes/concurrent-instances/proposal.md#L136-L139).
-  Instead: the oldest unended probe row decides on a re-read after the probe settle interval, and a second probe at midnight, should one follow, is accepted at the cost of an extra worker run against a fault that is probably still there; revisit this if the log ever shows a double probe, two probe rows for one cooldown that each led to a run.
+  Lost because: every write to the state branch by any role moves its one ref, and two concurrent writes to different paths conflict on that ref, so on a busy fleet a probe append would be refused for unrelated writes and each retry would need a new reread, [the 409 measurement in adamstallard/igor#179](https://github.com/adamstallard/igor/blob/7eacf627c5762dbee331011f60538a39d9c7acaf/openspec/changes/concurrent-instances/proposal.md#L136-L139).
+  Instead: the oldest unended probe row decides on a reread after the probe settle interval, and a second probe at midnight, should one follow, is accepted at the cost of one extra worker run; revisit this if the log ever shows a double probe, two probe rows for one cooldown that each led to a run.
   Paths: src/conditions.ts, src/wiring.ts, src/state.ts
 
 - **Rejected: a designated prober, such as the lowest-named role, as the only Igor that takes a scope's probe.**
@@ -43,13 +43,13 @@
   Evidence: budget reporting showed a stopped seat as having an unreadable credential when its usage reading failed, bug-hunter finding 1 on adamstallard/igor#65
 - **Rationale: Exactly one Igor takes a due probe, decided by the log after it writes.**
   An Igor that takes the item on the read that found the probe due races every other Igor that
-  read the log before either probe row landed, and both take an item. A re-read made as soon as
-  the Igor's own row lands can miss a row still in flight that lands ahead of it at midnight, so
-  the re-read waits the probe settle interval. The newest unended row cannot decide. A stale
-  re-read, missing later rows, shows one Igor its own row as the newest. Another Igor, reading
-  the whole log, sees its own later row as the newest, and both take an item. An Igor whose
-  append failed takes no item, because its row may never have landed, and another Igor's row
-  may have decided meanwhile.
+  read the log before either probe row landed, and both take an item. A reread made as soon as the
+  Igor's own row lands can miss a row still in flight that lands ahead of it at midnight, so the
+  reread waits the probe settle interval. A rule that let the newest unended row decide would
+  fail: a stale reread, missing rows that landed after the Igor's own, shows that Igor its own row
+  as the newest, while another Igor, reading the whole log, sees its own later row as the newest,
+  and both take an item. An Igor whose append failed takes no item, because its row may never have
+  landed, and another Igor's row may have decided meanwhile.
   Evidence: two Igors racing for one probe both took an item, in a test that failed on `main` and that the reviewing agent could not refute, candidate 4 of [adamstallard/igor#226](https://github.com/adamstallard/igor/issues/226)
   Evidence: TLC finds a violation of `ExactlyOneProbe` in the change's model with each of these rules turned off, in the configurations `NoReread.cfg`, `NoSettle.cfg`, `NoOldestDecides.cfg` and `NoFailedTakesNone.cfg`, which [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs and requires to fail
 - **Rationale: An Igor that bid for a probe and takes no item voids its row.**
@@ -72,11 +72,13 @@
 - **Rationale: An Igor's reread after its probe row lands is fresh, in storage order.**
   Every Igor appends through GitHub's contents API and reads the log back through it. A read that
   missed a row another client had landed would leave an older probe row out of storage order, so
-  two Igors could each see their own row as deciding. The deciding read comes a probe settle
-  interval, at least 5 minutes, after the reader's own row lands, and so after every row that
-  could land ahead of it. Every measured read, made 0.49 to 5 seconds after the write, showed it,
-  so a read made 5 minutes after leaves a wide margin. The measurement covers one host, one small
-  repository and one file, and no read earlier than half a second after the write returned.
+  two Igors could each see their own row as deciding. The reread comes a probe settle interval
+  after the reader's own row lands. That interval is at least the append deadline plus 5 minutes,
+  and a row that could land ahead of the reader's begins at most 5 minutes after it and lands
+  within the deadline, so every such row has landed. Every measured read, made 0.49 to 5 seconds
+  after the write, showed it, so a read made 5 minutes after leaves a wide margin. The measurement
+  covers one host, one small repository and one file, and no read earlier than half a second after
+  the write returned.
   Evidence: on 2026-12-05, in `adamstallard/igor-throwaway-tests` on a branch since deleted, so the result is checked by repeating these steps, two clients (a user's token and the `igor-generalist` App's) took turns as writer over 60 trials; each write was `appendRecord`'s own append, a GET for content and sha then a PUT with that sha; the other client then read the file through the contents API at the branch ref, through a directory listing compared with the PUT's blob sha as `readLog` does, and through `git/ref/heads/<branch>`, compared with the commit the PUT made, first 0.49 to 0.89 seconds after the PUT returned and again at 1 and 5 seconds; every read showed the write, 0 misses in 180 reads per method, and no append was lost, [GitHub REST: create or update file contents](https://docs.github.com/en/rest/repos/contents#create-or-update-file-contents)
 - **Rationale: A condition is rebuilt from the execution log alone.**
   A lock file per condition, created only if absent, would decide a probe in one step, but it is

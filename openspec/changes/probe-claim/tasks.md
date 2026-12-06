@@ -71,7 +71,7 @@
       has landed once the deadline plus 5 minutes have passed since that other row landed.
       ```
 - [x] 4.2 Measure whether a read through GitHub's contents API returns every write another client
-      has landed, which the deciding read relies on. It does, in 60 of 60 trials; the
+      has landed, which the reread relies on. It does, in 60 of 60 trials; the
       Rationale entry for *An Igor's reread after its probe row lands is fresh, in storage order* in
       `openspec/specs/stuck-conditions/decisions.md` holds the measurement and its limits
 - [ ] 4.3 Once 4.1 sets the append deadline, check that `SWEEP_AFTER_MS` still exceeds by 5 minutes
@@ -98,6 +98,16 @@
         change for #150: a probe run that neither meets nor clears the condition, such as a run that
         observes nothing, ends its probe row with its run row, and the next item may probe at once,
         as the scenario *A probe row nobody is taking does not hold the scope* shows
+      - #150 also owes this: #150 lets a role resume one of its own artifacts, such as a draft pull
+        request, and counts that resume as taking the drafts condition's probe item. That resume
+        bids with a probe row and waits for the reread like any other probe item, so that two
+        processes cannot each resume as the probe
+      - #173 (`pre-worker-breaker`): it keeps its workerless and cure-key run rows so that they end
+        a probe, by item, as the probe code from #101, the change that added probes, reads them.
+        Under this change a run row ends only the probe rows it names, so those rows name the
+        identifiers of the probe rows they end, as *A probe row names its bid, and a void row the
+        probe row it ends* requires. A probe row that no run row names is left holding the scope
+        until it lapses
       - #143 (`read-seat-windows-from-the-stream`): its copy of *Timing values are configurable
         with stated defaults* keeps this change's exceptions as well as #143's own exception for
         the seat probe's intervals; and its edit to `openspec/specs/stuck-conditions/decisions.md`
