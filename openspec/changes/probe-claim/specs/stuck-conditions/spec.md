@@ -1,5 +1,18 @@
 ## ADDED Requirements
 
+### Requirement: A probe row names its bid, and a void row the probe row it ends
+
+A probe row is the row an Igor appends to the execution log to bid for a condition's probe. It SHALL
+name one condition's key, the item the Igor would take as the probe and an identifier unique to the
+row. A void row is the row an Igor appends to end a probe row of its own, and SHALL name that probe
+row's identifier.
+
+#### Scenario: A void row names the probe row it ends
+
+- **WHEN** an Igor appends a probe row for a role's condition key and item X, and later voids it
+- **THEN** the probe row names that key, X and the row's identifier
+- **AND** the void row names that identifier
+
 ### Requirement: The read that decides a probe is fresh, in storage order
 
 Storage order is the order a fresh read of the log returns rows: UTC-day partitions, earlier
@@ -39,12 +52,6 @@ void lands, or its lapse under the one lapse rule every Igor in the scope applie
 it is the oldest unended probe row for its key newer than the condition's last occurrence, in
 storage order. It SHALL hold the scope until it ends, and for no Igor reading after its end
 landed; meanwhile no other probe row for its key decides, save one landing ahead at midnight.
-
-#### Scenario: How a probe row ends is the probe's outcome
-
-- **WHEN** a probe row that decided has not yet ended
-- **THEN** the condition neither clears nor stops its scope again, and no other probe item is
-  taken, until the run row or void row that ends it is in the log, or it lapses
 
 #### Scenario: An end accepted late into yesterday's partition is read
 
@@ -161,6 +168,17 @@ tried to write. A void row SHALL end no probe row but the one it names.
   its void row landed
 - **THEN** none of those rows holds the scope, and the next item may probe
 
+### Requirement: An Igor that took a probe item and ends with no run row voids its row
+
+An Igor that took a probe item and ends it without appending a run row SHALL append a void row
+naming its probe row, so that the row stops holding the scope before its lapse: as when its claim
+announcement fails, its worker cannot start, or a stop arrives before the worker runs.
+
+#### Scenario: A probe item whose worker cannot start voids its row
+
+- **WHEN** an Igor's probe row decided and it took the item, and the item's worker cannot start
+- **THEN** it appends a void row naming its probe row, and the row no longer holds the scope
+
 ### Requirement: Every Igor in a scope judges a probe row's lapse alike, from the log
 
 Every Igor in the scope SHALL decide a probe row's lapse by the same rule, read from the log;
@@ -182,11 +200,10 @@ from the event the rule counts from, such as its append: the assumed clock skew 
 
 ### Requirement: An item that would probe several conditions bids for them one at a time
 
-A probe row names one condition's key, the item and an identifier unique to the row. An item that
-would probe several conditions SHALL probe them one at a time, in key order, because two Igors
-bidding for two keys at once can each win one key, void both rows and split the same way at every
-probe. The Igor SHALL append its row for the next key only once its row for the previous key
-decides, and SHALL take the item only once its row for each key decides.
+An Igor whose item would probe several conditions SHALL bid for them one at a time, in key order,
+because two Igors bidding for two keys at once can each win one key, then each void both of its
+rows, and split the same way at every probe. It SHALL append its row for the next key only once its
+row for the previous key decides, and SHALL take the item only once its row for each key decides.
 
 #### Scenario: One item probing two conditions
 

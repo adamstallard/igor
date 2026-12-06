@@ -6,3 +6,8 @@
   Evidence: the probe's lapse and the tree sweep share one constant, [`SWEEP_AFTER_MS` in src/sweep.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/sweep.ts#L25)
   Holds while: the probe's lapse bound is `SWEEP_AFTER_MS`.
   Paths: src/sweep.ts
+- **Constraint: a change that removes the worker's run ceiling gives the probe a lapse rule of its own, which every Igor in the stuck condition's scope, the role or seat it stops, applies alike from the log.**
+  Because: a probe row lapses once older than `SWEEP_AFTER_MS`, which is the run ceiling plus an hour; without a ceiling the constant has nothing to be derived from, so a live probe row has no bound and a dead one holds the scope for good.
+  Evidence: the lapse bound is the run ceiling plus an hour, [`SWEEP_AFTER_MS` in src/sweep.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/sweep.ts#L25)
+  Holds while: the probe's lapse bound is derived from the worker's run ceiling.
+  Paths: src/sweep.ts, src/conditions.ts, src/execute.ts

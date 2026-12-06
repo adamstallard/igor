@@ -1,12 +1,5 @@
 # stuck-conditions: constraints, rejected alternatives and rationale
 
-## Constraints
-- **Constraint: a change that removes the worker's run ceiling gives the probe a lapse rule of its own, which every Igor in the scope applies alike from the log.**
-  Because: a probe row lapses once older than the run ceiling plus an hour, so without the ceiling a live probe row has no bound and a dead one holds the scope for good.
-  Evidence: the lapse bound is the run ceiling plus an hour, [`SWEEP_AFTER_MS` in src/sweep.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/sweep.ts#L25)
-  Holds while: the probe's lapse bound is derived from the worker's run ceiling.
-  Paths: src/sweep.ts, src/conditions.ts, src/execute.ts
-
 ## Rejected
 - **Rejected: a conditional probe-row append, refused if the state branch moved since the read that decided.**
   Facing: a probe-row write stamped just before midnight, which the store accepts into the earlier day's partition after its Igor gave up on it, is filed ahead of a row already read as deciding, and may give a second probe by a path not yet established.

@@ -99,14 +99,17 @@
         its window, writes no probe row: a seat probe takes no item, and a probe row would hold
         a stopped scope as if an item were being probed
       - #242: its retry of every state write the branch refused leaves out a probe row's append,
-        which stops at its deadline; its copy of `work-claiming`'s *A claim is verified after a
-        settle interval* says "claim settle interval", as this change's does, so the claim's interval
-        stays named apart from the probe settle interval; its copy of *Timing values are configurable with stated
-        defaults* keeps this change's exception for the probe's append deadline and settle
-        interval; and its design decision 25, which leaves a probe keepalive and a 30-minute
-        maximum poll interval to this change, drops them. This change needs neither if task
-        4.3 finds that `SWEEP_AFTER_MS` outlasts a live probe row by 5 minutes; if it does not,
-        the probe needs a lapse rule of its own before this change archives
+        which stops at its deadline. Its copy of *Timing values are configurable with stated
+        defaults* keeps this change's exception for the probe's append deadline and settle interval.
+        Both changes copy `work-claiming`'s *A claim is verified after a settle interval*, so
+        whichever archives second carries the other's edit: if #242 archives second, its copy says
+        "claim settle interval", keeping the claim's interval named apart from the probe settle
+        interval; if this change archives second, its copy first takes in #242's rule that the
+        claim's re-read looks for a stop said since the item was read. And #242's design decision
+        25, which leaves a probe keepalive and a 30-minute maximum poll interval to this change,
+        drops them. This change needs neither the keepalive nor that poll interval if task 4.3 finds
+        that `SWEEP_AFTER_MS` outlasts a live probe row by 5 minutes; if it does not, the probe
+        needs a lapse rule of its own before this change archives
 - [ ] 4.5 Before archiving, file an issue for the question `design.md` leaves open, by what path
       the midnight gap can give a second probe; tick this task with a pointer to it
 - [ ] 4.6 At archive, move this change's `model/` directory to `openspec/specs/stuck-conditions/model/`, where spec-check
