@@ -18,9 +18,8 @@
   Facing: a worker restating, in the item's repository, an answer it was given from a more private
   repository, which the line check (*The loop publishes no line of an answer more private than the item's repository*) does not
   catch.
-  Lost because: after the line check and the dropped excerpt ([lore-firing's *A run given an answer from a repository more private than its item's publishes no excerpt of its result*](spec.md)), the risk left is an honest worker,
-  one not steered by the item's text, restating private detail or copying an answer line too
-  short to compare, while a hold would stop
+  Lost because: after the line check and the dropped excerpt ([lore-firing's *A run given an answer from a repository more private than its item's publishes no excerpt of its result*](spec.md)), the risk left is the worker
+  restating private detail in its own words, while a hold would stop
   every such run, even one that restates nothing.
   Instead: the run publishes, under the line check and with no excerpt of its result.
   Paths: src/execute.ts
@@ -33,11 +32,13 @@
   tokens under the Metadata read permission every App holds.
   Evidence: [GitHub's permissions required for GitHub Apps, Metadata](https://docs.github.com/en/rest/authentication/permissions-required-for-github-apps?apiVersion=2022-11-28#repository-permissions-for-metadata)
 - **Rationale: The loop publishes no line of an answer more private than the item's repository.**
-  The check compares the answer's lines with each line the run would publish, and only answer
-  lines with at least 20 characters left once Markdown markup and whitespace are removed. A
-  shorter answer line, or one of markup alone, such as `---` or `- [ ]`, carries no meaningful
-  excerpt of the answer, so a published line equal to it is no sign the answer was copied.
-  The threshold of 20 is a judgment, not a measurement.
+  The check compares each answer line with at least 6 characters left once Markdown markup and
+  whitespace are removed, except a line already in the item's repository at the run's base
+  commit or in the item's own thread. What the item's repository's readers can already read
+  cannot leak to them, so publishing it again reveals nothing new. Any other line of 6 or more
+  characters can be a real excerpt, such as a private host and port. A line of markup alone,
+  such as `---` or `- [ ]`, carries no text of the answer, and a line under 6 characters, such as
+  `Yes.`, carries too little to be one. The floor of 6 is a judgment, not a measurement.
   Evidence: [CommonMark's thematic breaks](https://spec.commonmark.org/0.31.2/#thematic-breaks) and [GitHub Flavored Markdown's task list items](https://github.github.com/gfm/#task-list-items-extension-), where `---` and `- [ ]` are markup with no text of their own
 - **Rationale: A run given an answer from a repository more private than its item's publishes no excerpt of its result.**
   lore-firing's *The Igor withholds every hit from a more private questions branch* keeps from a

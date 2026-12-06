@@ -55,12 +55,6 @@ on miss checks, and
 
 ### Known limits
 
-- **A short line of an answer more private than the item's repository can be published.** The
-  line check, *The loop publishes no line of an answer more private than the item's repository*,
-  which refuses output holding a line of such an answer copied whole, compares only answer lines with 20 or more characters left once whitespace and markup are removed, so a short line
-  copied whole, such as a private host name with its port, or a version, is not refused. That
-  is the cost of a threshold that keeps markup lines from refusing a run's output.
-
 - **An answer to a Linear question whose file fails to push reaches no later run.** The Igor
   pushes a question's file only after posting the handback, whose URL the file links, so when
   posting it cannot tell that a push its checks allow will then fail, as on a network error or a
@@ -92,16 +86,16 @@ on miss checks, and
   `file-answer` has given a run an answer from a repository more private than the item's
   repository, the worker itself writes the run's commits, its comments and the work its handback
   reports. The Igor refuses to publish any of them that holds a line of the answer copied whole,
-  counting only answer lines with 20 or more characters left once markup and whitespace are
-  removed (*The loop publishes no line of an answer more private than the item's repository*),
+  comparing against the output each answer line with 6 or more characters left once markup and
+  whitespace are removed, other than one the item's repository's readers can already read (*The loop publishes no line of an answer more private than the item's repository*),
   and leaves the run's result out of the
   pull request body. The worker can still restate the answer in its own words in the item's
   repository, whose readers may not see the repository the answer came from. Against that stands only
   the note passed with the answer, that it comes from a more private repository and is not to be
   quoted in the item; it does not forbid restating. The answer is given so that the public work
-  can use it. With compared lines refused and the result left out of the pull request body, the risks
-  left are a short answer line copied whole, the Known limit above, and an honest worker, one not
-  steered by the item's text, restating private detail. Why
+  can use it. With output that repeats a compared answer line refused, and the result left out of the pull
+  request body, the risk left is the worker restating private detail in its own words, whether
+  or not the item's text steered it. Why
   the run gets the answer, and why such runs are not held for a person, is in the Rationale and
   Rejected entries of `lore-firing`'s decision record.
 - **A steered worker can get a question file about a personal or secret matter pushed.** The

@@ -529,11 +529,11 @@ repository, not to be quoted in the item. The run SHALL see nothing else of that
 ### Requirement: The loop publishes no line of an answer more private than the item's repository
 
 Where `file-answer` gave a run an answer more private than the item's repository, the Igor SHALL
-publish no pull request, comment, handback or questions-branch file with a line equal to one of the
-answer's once both are stripped of whitespace and Markdown markup. Only answer lines of 20 or more
-characters left SHALL be compared. It SHALL hand the item back with the sole reason that the output
-held text from a more private repository, and the run's record SHALL note the refusal without the
-line.
+publish no pull request, comment, handback or questions-branch file with a line equal to an
+answer line that *Which answer lines the line check compares* names, both stripped of whitespace
+and Markdown markup.
+Where a line matches, it SHALL hand the item back with the sole reason that the output held text from a more private
+repository, and the run's record SHALL note the refusal without the line.
 
 #### Scenario: A pull request quoting a private answer is not published
 
@@ -542,12 +542,33 @@ line.
 - **THEN** the Igor publishes no pull request, and hands the item back giving as its reason only that the output held text from a more private repository
 - **AND** the run's record notes the refusal and does not hold `Use the v2 endpoint for every call.`
 
-#### Scenario: A short or markup-only line of the answer does not refuse
+#### Scenario: A private host and port is refused
 
-- **WHEN** a run got from the private `o/api` an answer holding the lines `---`, `- [ ] done` and
+- **WHEN** a run on an issue of the public `o/web` got from the private `o/api` an answer holding
+  the line `db-7:5432`, the private database's host and port, and its pull request body holds that line
+- **THEN** the Igor publishes no pull request and hands the item back
+
+#### Scenario: A markup-only or very short line of the answer does not refuse
+
+- **WHEN** a run got from the private `o/api` an answer holding the lines `---`, `- [ ]` and
   `Yes.`, and its pull request body holds each of them
-- **THEN** none of them stops the pull request, since none has 20 characters left once markup
-  and whitespace are removed
+- **THEN** none of them stops the pull request, since none has 6 characters left once markup and
+  whitespace are removed
+
+### Requirement: Which answer lines the line check compares
+
+The line check of *The loop publishes no line of an answer more private than the item's
+repository* SHALL compare each answer line with 6 or more characters left once stripped of
+whitespace and Markdown markup, except one that, stripped the same way, equals a line of a file in
+the item's repository at the run's base commit or of the item's own text or comments, since the
+item's repository's readers can already read it.
+
+#### Scenario: A line already in the repository is not refused
+
+- **WHEN** a run on an issue of the public `o/web` got from the private `o/api` an answer holding
+  the line `Run npm test before pushing.`, which `o/web`'s `CONTRIBUTING.md` holds at the run's
+  base commit, and its pull request body holds that line
+- **THEN** that line does not stop the pull request
 
 ### Requirement: A run given an answer from a repository more private than its item's publishes no excerpt of its result
 
@@ -578,7 +599,7 @@ place of a transcript.
 - **WHEN** a run on an issue of the public `o/web` got an answer from the private `o/api`, and a
   later cycle resumes it to record a review that #150's budget gate had deferred
 - **THEN** the pull request body that cycle writes holds no excerpt of the worker's result
-- **AND** that cycle publishes nothing holding an answer line of 20 or more characters, once stripped, copied whole
+- **AND** that cycle publishes nothing holding a line the line check compares, copied whole
 
 ### Requirement: An Igor publishes the citations its worker reports
 

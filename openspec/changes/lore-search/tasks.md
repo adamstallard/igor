@@ -122,8 +122,10 @@
       text it would publish. The markup removed is list markers, checkboxes, heading `#`s,
       blockquote `>`s, emphasis and strikethrough marks, backticks, table pipes and rules, and a
       link's or image's square brackets and parentheses, keeping both its text and its URL. Where a line of that text equals an answer
-      line with 20 or more characters left, it publishes nothing and hands the item back; shorter
-      answer lines are not compared. Separately,
+      line with 6 or more characters left, it publishes none of that output and hands the item back. It
+      compares no shorter answer line, and none that equals, stripped the same way, a line of a
+      file in the item's repository at the run's base commit or of the item's text or comments.
+      Tests for *Which answer lines the line check compares*. Separately,
       where the answer is more private than the lore repository, whose visibility the state branch
       has, the Igor writes the run's ledger row, action log and transcript without their content,
       as #220's guard writes them on a mismatch, but keeps an action log of names only and a
