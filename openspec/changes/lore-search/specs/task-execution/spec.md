@@ -40,8 +40,8 @@ questions-branch files a run reports are outside the list: `lore-firing` alone g
 Execution SHALL record the worker transcript, the reported cost, and the outcome. These SHALL
 be written to the state branch, never to the destination's default branch. The exceptions are
 a flagged run's transcript (*A flagged run writes no transcript*) and the transcript of a run that
-`lore-firing`'s *A run given a more private answer writes no transcript* covers: each path holds
-only the withheld line.
+`lore-firing`'s *A run given a more private answer writes to the state branch only as a flagged run does* covers: each path holds only
+the line *A flagged run writes no transcript* sets.
 
 #### Scenario: Transcript persisted off the main line
 

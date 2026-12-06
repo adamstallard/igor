@@ -104,7 +104,7 @@ A handback on a Linear item that asks a question SHALL end with this line, after
 comment on a Linear item as an answer (*A comment on a Linear item is not taken as an answer*):
 
 ```text
-igor reads answers to these questions only from GitHub, not from replies on this Linear issue. Answer each one through the inquisitor's answer service, which records it on the question's questions branch.
+igor reads answers to these questions only from GitHub, not from people's replies on this Linear issue. Answer each one through the inquisitor's answer service, which records it on the question's questions branch.
 ```
 
 #### Scenario: A Linear handback names where to answer

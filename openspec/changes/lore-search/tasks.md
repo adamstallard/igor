@@ -21,8 +21,12 @@
 - [ ] 2.3 `igor lore-search`: offered to every worker whatever its role's `commands`, reading its
       input on standard input, refusing empty input, and reaching the Igor on the channel *A run's search channel is kept to its worker* sets: under `igor
       serve`, a Unix socket of the Igor's user and the run's slot group, mode 0660, answering only
-      a peer whose uid is the run's slot user's, read as 7.13 settles. Role validation never rejects a role on the grounds that its own `commands` lists the
-      command and so widens the `commands` it inherits. Tests for each scenario of *An Igor runs its worker's lore
+      a peer whose uid is the run's slot user's, read as 7.13 settles. The socket sits in the run's
+      own home directory, which the worker's environment already names, so `igor lore-search`
+      finds it with no new variable; if building it shows the Igor cannot create it there,
+      record in design.md the place chosen and how the command finds it. Role validation accepts a role whose own `commands` lists `igor lore-search` though the
+      role it inherits from does not, an exception to role-config's rule that a role never widens
+      the `commands` it inherits. Tests for each scenario of *An Igor runs its worker's lore
       searches*, *A run's search channel is kept to its worker*, *Search results never arrive as
       injected lore*, and `role-config`'s scenarios naming the command
 - [ ] 2.4 The lore search: whole-word, case-ignored matching of the question's terms against
@@ -97,9 +101,9 @@
 - [ ] 3.10 Before publishing a pull request, comment, handback or questions-branch file for a run
       that `file-answer` gave an answer from a repository more private than the item's, the Igor
       compares the text's non-blank trimmed lines with the answer's and refuses on any match. A
-      run given an answer from a repository more private than the lore repository writes no
-      transcript: the publishing check compares with the item's repository, the transcript check
-      with the lore repository. Tests for *The loop publishes no line of a more private answer* and *A run given a more private answer writes no transcript*
+      run given an answer from a repository more private than the lore repository writes to the
+      state branch only as a flagged run does: the publishing check compares with the item's repository, the transcript check
+      with the lore repository. Tests for *The loop publishes no line of a more private answer* and *A run given a more private answer writes to the state branch only as a flagged run does*
 
 - [ ] 3.11 A Linear item's repository is the one igor runs its work in, and a Linear item counts
       as private. Tests for *The item's repository is where its work runs*, once #161 gives igor a

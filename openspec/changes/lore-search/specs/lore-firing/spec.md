@@ -309,6 +309,13 @@ search SHALL still return its hits.
 - **THEN** the results say that the item's repository's questions branch was not searched
 - **AND** they still hold the lore hits and the other branch's hits
 
+#### Scenario: A branch search that cannot start is named as not searched
+
+- **WHEN** the host has no Python, so the Igor's `branch-search` call cannot start
+- **THEN** the results say that both questions branches were not searched, and still hold the lore
+  hits
+
+
 ### Requirement: igor holds no copy of the questions-branch search rules
 
 igor SHALL NOT match, label, rank or filter questions-branch files itself, except as *The Igor
@@ -826,12 +833,10 @@ Igor SHALL write the comment's whole text, line breaks kept, as the answer, and 
 
 ### Requirement: A comment on a Linear item is not taken as an answer
 
-The Igor SHALL take no comment on a Linear item as a person's answer, since nothing yet says who
-is a writer on Linear (igor #251), and SHALL push no answer written from one. The Igor SHALL
-bring a later run an answer to a Linear handback's question only as the answer file the answer
-service pushes to the question's questions branch, returned by `branch-search`. An `Inquisitor: `
-reply SHALL be checked as *The Igor checks a reply's miss file
-for its worker* says.
+The Igor SHALL take no comment on a Linear item as a person's answer, since an answer's authority comes
+from its author's write access, which nothing reads for a Linear user (igor #251 covers
+deferrals), and SHALL push no answer written from one. The Igor SHALL bring a later run an answer to a Linear handback's question only as the answer file the answer
+service pushes to the question's questions branch, returned by `branch-search`.
 
 #### Scenario: A reply on a Linear handback is not written as an answer
 
@@ -902,19 +907,19 @@ check the question.
   `handbacks/` file
 - **THEN** the run's ledger row says that question can be checked by no process
 
-### Requirement: A run given a more private answer writes no transcript
+### Requirement: A run given a more private answer writes to the state branch only as a flagged run does
 
 Where `file-answer`, the skill script that gives a later run a person's answer, gave a run an
-answer from a repository more private than the lore repository, whose visibility its state branch
-shares,
-the run SHALL write no transcript to the state branch, as *A flagged run writes no transcript*
-(`task-execution`) sets for a flagged run, since its transcript holds that answer.
+answer from a repository more private than the lore repository, whose visibility the Igor's state
+branch shares, the Igor SHALL write to the state branch for that run only what it writes for a
+flagged run (`task-execution`): no transcript, an action log of names only and a ledger row of names and fixed words, since its
+transcript, log and commands can hold that answer.
 
 #### Scenario: A private answer stays out of a public state branch's transcript
 
 - **WHEN** `file-answer` gives a later run on an item of the public `o/web` the answer to a question
   on the private `o/api`, and the lore repository is public
-- **THEN** that run's transcript path holds only the withheld line
+- **THEN** that run's transcript path holds only the line *A flagged run writes no transcript* sets
 
 ### Requirement: Only the process holding a private question's handbacks file answers it
 

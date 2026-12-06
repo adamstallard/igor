@@ -28,7 +28,8 @@
   must then say the branch was not read rather than report it as empty.
   Evidence: [the deployment guide's prerequisites](../../../docs/deployment.md)
 - **Rationale: An Igor runs its worker's lore searches.**
-      A worker's Bash runs only its role's `commands` and `igor lore-search`, so a skill's script runs
-  in a worker only where its role lists it, and the lore search reaches every worker through the
-  Igor instead.
+          The inquisitor skill's scripts search with credentials, and a worker holds none but its seat's
+  token, while its Bash runs only its role's `commands`. So the Igor runs the scripts with its own
+  credentials and hands the worker their results.
   Evidence: [`allowedTools` built from `role.commands` in `src/execute.ts`](../../../src/execute.ts)
+  Evidence: [task-execution's *The worker is given an explicit environment holding no credential but its seat's*](../task-execution/spec.md)

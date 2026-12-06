@@ -387,8 +387,9 @@ igor release backend github/acme/api/12
 ```
 
 Its first argument is the role whose Igor holds the item, which the item's `igor:<role>` label
-names on GitHub and its delegate on Linear. `igor release` reads and writes the state branch as that role's App, with the credentials `igor run <role>` uses, so the service user needs no `gh` login. It prints the id of the state directory it runs against and deletes that item's files there. An
-edit by someone with write access to the item's repository also starts its release, which Igor then
+names on GitHub; on Linear, name the role of the Igor its delegate field names. On a Linear item, an edit does not release a hold, so
+`igor release` is the only way. `igor release` reads and writes the state branch as that role's App, with the credentials `igor run <role>` uses, so it works when run as the service user, which has no `gh` login. It prints the id of the state directory it runs against and deletes that item's files there. On
+GitHub, an edit by someone with write access to the item's repository also starts its release, which Igor then
 carries out as for `igor release`: a relabel, a change of assignee or of the `igor:<role>` holder
 label, or an edit to its title or body, counted only where the tracker names who made it. A reply never releases it. Where `igor release` says other state
 directories still hold files, find the hosts whose directories have those ids, since `igor
