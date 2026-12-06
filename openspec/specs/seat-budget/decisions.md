@@ -6,8 +6,7 @@
   limits, the five-hour session and the seven-day week. Igor's seats hold `setup-token`
   credentials, and neither `/usage` nor the usage endpoint reports a window to a `setup-token`.
   Every worker run's output stream already carries a `rate_limit_event`: a reading of how full
-  each window is and when it resets. It covers the whole seat, including the use of its owner, the
-  person whose subscription it is. Without this rule such a seat has no reading until the provider
+  each window is and when it resets. Without this rule such a seat has no reading until the provider
   first refuses one of its runs for a usage limit.
   Evidence: a worker run's stream carried the event, and the usage endpoint refused the token, [docs/architecture.md §6.3.3](../../../docs/architecture.md#633-a-seat-token-is-measured-from-the-workers-own-stream)
   Evidence: `claude -p /usage` under a `setup-token` printed a local cost summary and no window, measured on Claude Code 2.1.303 on 2026-10-18, [the measurement](https://github.com/adamstallard/igor/blob/6ce1c6e1a5bbe7434bcb7dcf4d84999471c34aa7/openspec/changes/read-seat-windows-from-the-stream/design.md)

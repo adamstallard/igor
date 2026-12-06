@@ -97,14 +97,13 @@ Inheritance SHALL merge each field by kind:
 
 ### Requirement: Timing values are configurable with stated defaults
 
-Every interval not fixed in code SHALL be configurable and SHALL have a default; a scenario lists
-each with its key. Each default SHALL be marked, where the code sets it, as a starting point, not
-a derived value.
+Every interval SHALL be configurable and SHALL have a default, except those `stuck-conditions` and
+`seat-budget` fix in code, which a scenario names; `stuck-conditions` also caps the claim settle
+interval. An unstated default gets guessed differently each time, so the defaults include a claim
+settle interval of 10 seconds and a cooldown of 1 hour before a stopped item returns to the pool.
 
-Fixed in code are a condition probe's append deadline and probe settle interval, in
-`stuck-conditions`, and the seat probe's three intervals, in `seat-budget`. A claim settle
-interval above the largest value `stuck-conditions` allows is refused at load, so a live probe row
-cannot lapse.
+These are starting points to tune against observation, not derived values, and SHALL be recorded as
+such.
 
 #### Scenario: Default applied when unset
 
@@ -115,11 +114,29 @@ cannot lapse.
 #### Scenario: Each configurable interval has a key and a default
 
 - **WHEN** a role and its bases set none of `settle_seconds`, `poll_minutes` and
-  `cooldown_minutes`, the only configurable intervals
+  `cooldown_minutes`, and the configuration's `conditions` sets neither `cooldown_minutes` nor
+  `max_cooldown_minutes`
 - **THEN** its claim settle interval, the wait before a claim is verified, is 10 seconds
 - **AND** its poll interval is 10 minutes
 - **AND** its cooldown, the wait before an item stopped as `work-claiming`'s *Stop is
   unconditional and open to anyone* describes returns to the pool, is 1 hour
+- **AND** the cooldown of a condition, `stuck-conditions`' wait before an item tests it, is 15
+  minutes, with a ceiling of 6 hours
+
+#### Scenario: The intervals fixed in code are named
+
+- **WHEN** an operator looks for the intervals no configuration sets
+- **THEN** they are a condition probe's append deadline and probe settle interval, which
+  `stuck-conditions` fixes, and the seat probe's hourly limit, five-hour back-off and ten-minute
+  post-reset delay, which `seat-budget` fixes
+- **AND** the condition cooldown and its ceiling, which `stuck-conditions` also governs, stay
+  configurable under `conditions`
+
+#### Scenario: The claim settle interval is capped
+
+- **WHEN** a role sets `settle_seconds` above the largest claim settle interval `stuck-conditions`
+  allows, so that a live probe row could lapse
+- **THEN** configuration is refused at load
 
 #### Scenario: The seat probe's intervals are not configuration
 

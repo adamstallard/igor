@@ -135,14 +135,20 @@ on that ground. No configuration SHALL let a seat spend extra usage.
 
 Where a worker run's stream carries a `rejected` event and the run's terminal
 envelope is also recognised as a usage limit, one observation of the refusal SHALL be recorded,
-from the stream. Where only the envelope reports the refusal, or the stream's `rejected` event
-names a window that is neither the session nor the week, so that no stream observation is recorded,
-the refusal SHALL be recorded from the envelope.
+from the stream. Wherever no stream observation of the refusal is recorded, as where only the
+envelope reports it, or the stream's `rejected` event cannot be read or names a window that is
+neither the session nor the week, the refusal SHALL be recorded from the envelope.
 
 #### Scenario: One refusal, one row
 
 - **WHEN** a run's stream carries a `rejected` event and `usageLimit` also recognises its envelope
 - **THEN** exactly one observation of the refusal is recorded, from the stream
+
+#### Scenario: An unreadable rejected event leaves the envelope to record the refusal
+
+- **WHEN** a run's stream carries a `rejected` event missing fields the parser needs, and
+  `usageLimit` recognises its envelope
+- **THEN** one observation of the refusal is recorded, from the envelope
 
 #### Scenario: A refusal of a window the stream does not record is recorded from the envelope
 
@@ -275,6 +281,12 @@ any condition on the seat; a credential check is a separate row, without the cos
 - **WHEN** a seat probe completes
 - **THEN** its reported cost is recorded against the seat it read, as a seat probe
 - **AND** capacity and reporting count it
+- **AND** no role's share of the seat's spend counts it
+
+#### Scenario: A restart keeps the probe limits
+
+- **WHEN** an Igor restarts less than an hour after a probe of a seat was recorded
+- **THEN** it does not probe that seat until an hour after the recorded probe
 
 #### Scenario: A probe's spend row counts toward no condition
 
@@ -283,11 +295,11 @@ any condition on the seat; a credential check is a separate row, without the cos
 
 ### Requirement: A seat is probed at most once an hour, and not for five hours after a probe got no event
 
-A seat SHALL NOT be probed more than once an hour, counted from the most recent probe of it any
-Igor recorded, nor while a probe this process started on it is still running; two Igors starting at
-once may both probe. A probe that receives no readable `rate_limit_event` SHALL record no
-observation, and the seat SHALL NOT be probed again for five hours, unless it was answered with an
-authentication failure. A failed probe SHALL NOT be retried at once, only when those limits allow.
+A seat SHALL NOT be probed more than once an hour, counted from the most recent probe of it any Igor
+recorded, nor while a probe this process started on it is still running; two Igors starting at once
+may both probe. A probe that receives no readable `rate_limit_event` SHALL record no observation,
+and the seat SHALL NOT be probed again for five hours, unless it was answered with an authentication
+failure or the seat's credential condition is open.
 
 #### Scenario: No event, no observation, no loop
 
@@ -344,10 +356,9 @@ since a probe is made on no role's behalf.
 
 Where a seat's most recent unreset reading of a window was at or past the line the gate checks for
 the role, and that line has since risen past it, the gate SHALL NOT start work on that reading
-alone: it SHALL probe the seat first and decide on the reading the probe records. Once a probe made
-after the crossing records no observation, the gate SHALL decide on the reading it has. While no
-such probe has been made, the seat stays held, reported as holding back until the next probe is
-allowed.
+alone: it SHALL probe the seat first, the *crossing probe*, and decide on the reading it records.
+Where that probe records no observation, or the seat names no token, the gate SHALL decide on the
+reading it has. Until the probe is made, the seat stays held, reported as holding back.
 
 #### Scenario: A crossing is checked before work starts
 
@@ -365,6 +376,13 @@ allowed.
 - **WHEN** the probe made at a crossing records no observation
 - **THEN** the gate decides on the reading it already had
 
+#### Scenario: A seat naming no token is not held at its crossing
+
+- **WHEN** a seat that names no token reaches a crossing
+- **THEN** no probe is made on it
+- **AND** the gate decides on the reading it already had, which the line has risen past, so work
+  may start on the seat
+
 #### Scenario: A seat probed just before its crossing waits for the hour
 
 - **WHEN** a seat was probed less than an hour before its line crossed its reading
@@ -376,8 +394,8 @@ allowed.
 A probe answered with a 401 SHALL be recorded as an execution-log row with the key
 `seat:<id>:credential` and a full hash of the credential. While the seat's credential condition
 is open, a probe that gets a `rate_limit_event` SHALL be recorded as a check of that key finding
-the condition not holding, and the seat SHALL be probed once an hour, whether or not it has an
-unexpired reading, unless a refusal, overage or line exclusion holds it.
+the condition not holding, and a seat that names a token SHALL be probed once an hour, whether or
+not it has an unexpired reading, unless a refusal, overage or line exclusion holds it.
 
 #### Scenario: A probe the provider refuses for its credential counts toward the condition
 
@@ -399,11 +417,17 @@ unexpired reading, unless a refusal, overage or line exclusion holds it.
 - **THEN** it is not probed again
 - **AND** once an hour has passed it is probed again, with no five-hour back-off
 
+#### Scenario: A stopped credential's probe that gets no event waits only the hour
+
+- **WHEN** a seat's credential condition is open, and a probe of it exits with an error, getting
+  neither a `rate_limit_event` nor an authentication failure
+- **THEN** the seat is probed again once an hour has passed, not after five hours
+
 ### Requirement: A seat probe runs where only the Igor can write
 
 For each seat probe the Igor SHALL create two new, empty directories of mode `0700`, the probe's
-working directory and its `HOME`, in `<state dir>/probes/<role>`, with `<state dir>` the
-Igor's state directory, which #216 defines in `graceful-handoff`, each named with the id and start time of the process making the probe. The Igor
+working directory and its `HOME`, in `<state dir>/probes/<role>` under the Igor's state directory,
+each named with the id and start time of the process making the probe. The Igor
 SHALL remove both once the probe exits, and `igor serve` SHALL remove at start any left in its
 role's probe directory by a process no longer running, and no other.
 
@@ -413,6 +437,12 @@ role's probe directory by a process no longer running, and no other.
 - **THEN** the probe's working directory and its `HOME` are new directories of mode `0700` in
   `<state dir>/probes/<role>`, which under the shipped unit is in `/var/lib/igor/probes`
 - **AND** neither is under the system's temporary directory
+
+#### Scenario: The state directory is found from the environment
+
+- **WHEN** `igor serve` probes a seat
+- **THEN** its state directory is `$STATE_DIRECTORY` where that is set, and otherwise
+  `$XDG_STATE_HOME/igor`, or `~/.local/state/igor` where `XDG_STATE_HOME` is unset
 
 #### Scenario: A probe's directories do not outlive it
 
@@ -486,11 +516,11 @@ other reason, has none.
 
 ### Requirement: Observations arrive irregularly, and a gap is waiting, not a fault
 
-No behaviour SHALL require that a reading of a seat was taken at a particular time or interval,
-save the post-reset probe, whose skipping only delays measuring a window's length. A
-gap between readings SHALL NOT be treated as an error, nor filled by interpolating or repeating a
-reading, including a gap past a reset that leaves a reserved seat waiting for its next reading.
-Every observation carries the instant it was taken.
+No behaviour SHALL require that a reading of a seat was taken at a particular time or interval, save
+the post-reset probe, whose skipping only delays measuring a window's length, and the crossing
+probe, which a held seat waits for. A gap between readings SHALL NOT be treated as an error, nor
+filled by interpolating or repeating a reading, including a gap past a reset that leaves a reserved
+seat waiting for its next reading. Every observation carries the instant it was taken.
 
 #### Scenario: A gap is not a fault
 
@@ -537,11 +567,11 @@ boundary; at first use an instance SHALL be placed only from its own reset, one 
 
 ### Requirement: A seat probe just after a reset measures its window
 
-Per seat and window type, the Igor server SHALL make a seat probe ten minutes after a reset it
-knows of: until that type's length and schedule are measured, then about weekly. The new reset less
-the old is the length on a fixed schedule, and the new reset less the probe's time is the length at
-first use; whichever equals the built-in or last measured length names the schedule and the length.
-A length so measured SHALL supersede the built-in length, longer or shorter.
+Per seat and window type, the Igor server SHALL make a seat probe, the *post-reset probe*, ten
+minutes after a reset it knows of: until that type's length and schedule are measured, then about
+weekly. The new reset less the old is the length on a fixed schedule; the new reset less the probe's
+time is the length at first use. Whichever equals the built-in or last measured length names the
+schedule; where neither does, a later probe at another delay settles it.
 
 #### Scenario: A post-reset probe finds a fixed schedule
 
@@ -587,6 +617,11 @@ A length so measured SHALL supersede the built-in length, longer or shorter.
 - **WHEN** post-reset probes after two resets, at different delays, measure a session length
   longer than five hours
 - **THEN** that length is used, and reported as measured after a reset
+
+#### Scenario: A measured length supersedes the built-in one, longer or shorter
+
+- **WHEN** post-reset probes measure a window's length, longer or shorter than its built-in length
+- **THEN** the measured length supersedes the built-in one
 
 ### Requirement: A shorter window length is also taken from ordinary readings
 
@@ -988,6 +1023,8 @@ from the probe and any read of the seat's windows, no call is made on a seat pas
 - **WHEN** a seat declares a reserve of 0.5 and has no unreset reading of its week
 - **THEN** it is passed over
 - **AND** the reason given is that nothing has read it
+- **AND** no call is made on it for that role but a seat probe or a live `/usage` read of its
+  windows
 - **AND** it is left to the seat probe
 
 #### Scenario: A role's reserve needs a reading even on a reserve-0 seat

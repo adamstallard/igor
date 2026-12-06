@@ -46,6 +46,11 @@
       asks how old a reading may be before the line distrusts it, with this change's reasoning: a reading bounds its window from below until its reset, so it needs no
       age limit (*A reading bounds its window from below until the window resets*), and remove the *Still open* line naming #69 from `docs/architecture.md` §6.3.4.
       If 1.3 finds a lower reading, leave #69 open
+- [ ] 1.7 Check that a seat's reading counts its owner's own use: probe a seat, spend from it in
+      the owner's own session on another device, probe again, and record whether the second
+      reading rose by that spend. Record the result as Evidence on seat-budget's *A worker run's
+      rate-limit event is recorded as a reading of the seat that paid* entry. If it did not rise,
+      the reserve line does not see the owner's use, and the reserve's design goes back to review
 
 
 ## 2. Parsing, in `src/execute.ts`
@@ -224,24 +229,32 @@
       and the credential's full hash, which counts as one occurrence of the seat's credential
       condition, opening it at #101's recurrence threshold. While the condition is open, a probe that gets a `rate_limit_event` appends a check row of `seat:<id>:credential` that found the
       condition not holding (`met: false`), which clears it. A 401 is not "no
-      event": the five-hour back-off does not follow it. A seat whose credential condition is open is selected by
+      event": the five-hour back-off does not follow it, nor does it follow any probe of a seat
+      whose credential condition is open. A seat whose credential condition is open is selected by
       6.1 as a clearing check whatever its readings, still under the hourly limit and the refusal,
       overage and line exclusions. Tests: a 401 records one occurrence and no reading, and enough of them open the condition; a success clears
-      it and records its reading; a stopped seat is not re-probed within the hour
+      it and records its reading; a stopped seat is not re-probed within the hour; a stopped
+      seat's probe that errors is followed by another after an hour, not five. A report of when
+      the condition will next be tested names the end of its cooldown, or the seat's next hourly
+      probe where that is sooner and the seat names a token. Tests: the two report scenarios of
+      `stuck-conditions`' *A seat probe counts toward its seat's credential condition, and clears
+      it when it gets an event*
 - [ ] 6.8 **A seat is probed at its crossing before it is drawn on again**.
       Where the gate (7.2, 7.3) finds that the line has risen past a seat's most recent unreset
       reading, and that reading was at or past the line when taken, it starts no work on the seat
       and selects it for a probe (6.1); the next gate call decides on the probe's reading. A probe
-      that records nothing leaves the gate deciding on the old reading. The hourly limit (6.6)
-      holds a seat probed within the hour. Tests: the four scenarios of *A seat is probed at its
+      that records nothing, and a seat that names no token, leave the gate deciding on the old
+      reading. A seat probed within the hour
+      stays held, not drawn on, until the hourly limit (6.6) allows the next probe. Tests: the five scenarios of *A seat is probed at its
       crossing before it is drawn on again*, and *A refused crossing probe does not shut the seat
       out*, where 6.9's directory check refuses the probe, in *Every directory above a seat probe
       is checked before it is spawned*
 - [ ] 6.9 **The probe's directories** (*A seat probe runs where only the Igor can write*). For
       each probe, make two new directories of mode `0700` with `mkdtemp`, each name prefixed with
       the process's id and start time, in `<state dir>/probes/<role>`. The start time lets a
-      container whose `igor serve` is always PID 1 tell its own probes from a crashed start's. `<state dir>` is the state directory as #216 (`lore-search`)
-      defines it in `graceful-handoff`, and `<role>` is the role of the `igor serve` process making the probe, though
+      container whose `igor serve` is always PID 1 tell its own probes from a crashed start's. `<state dir>` is the state directory as the
+      scenario *The state directory is found from the environment* finds it, as #216
+      (`lore-search`) also defines it in `graceful-handoff`, and `<role>` is the role of the `igor serve` process making the probe, though
       the probe is made for no role. Until #175's code runs workers as a separate Unix user, a
       worker runs as the Igor's user and could plant a file in any directory the check walks,
       from the probe's two up to `<state dir>`, between the check and the spawn; build and run the probe anyway, since such a worker can already read
@@ -556,7 +569,10 @@ PR #101 (`condition-backoff`) is merged, and its requirements are in force as th
       that as an issue, and tick this task with a pointer to it
 - [ ] 16.5 Before archiving, check that #242's copy of `role-config`'s *Timing values are
       configurable with stated defaults*, which archives after this change and replaces it, keeps
-      the seat probe's intervals as the exception fixed in code
+      the seat probe's intervals as the exception fixed in code. Check too that this change's copy
+      still names, in its scenario *The intervals fixed in code are named*, #228's append deadline
+      and probe settle interval, and in *The claim settle interval is capped* #228's cap, as #228's
+      current text states them
 - [ ] 16.6 Until #171 archives, `stuck-conditions`' *A condition clears by not recurring, and a
       probe is what observes that* names no seat-probe route for clearing a credential
       condition, though this change adds one. #171's block on *A seat's refused credential is a

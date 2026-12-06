@@ -43,6 +43,12 @@ says.
   (task 11.1). Until it is known, a triage call yields no reading. Its only observation from
   triage is the row that #75's code records for a refused triage call.
 
+- **Whether a seat's reading counts its owner's own use** from other devices (task 1.7). The
+  provider's usage limits are per subscription, and the reserve line is designed on the reading
+  being the whole seat's. No capture yet shows that the reading counts the owner's use. Until one
+  does, the line treats the reading as the whole seat's. If task 1.7 finds that it does not count
+  the owner's use, the line cannot see that use, and the reserve's design goes back to review.
+
 ### Not yet decided
 
 - **Which readings combine into a reported capacity on a shared seat.** The reported capacity

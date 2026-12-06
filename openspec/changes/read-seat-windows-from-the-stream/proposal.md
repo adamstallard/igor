@@ -1,5 +1,12 @@
 # Read seat windows from the stream
 
+Builds on: probe-claim (adamstallard/igor#228)
+
+This change archives after #228. #228 caps the claim settle interval and fixes a condition probe's
+append deadline and probe settle interval in code. This change's copy of `role-config`'s *Timing
+values are configurable with stated defaults* starts from #228's text and adds the seat probe's
+intervals to what is fixed in code.
+
 ## Why
 
 Every worker run's output stream carries a reading of how full the windows (usage limits) of the

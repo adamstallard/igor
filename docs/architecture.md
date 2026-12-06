@@ -1444,9 +1444,10 @@ before the next reading shows either. So each Igor process can overshoot the lin
 runs. Igors sharing a seat do not coordinate, so N processes on one seat can overshoot by about 2N
 runs; a coordination marker is taken up once a reserved seat is actually shared by several.
 
-**A refusal counts as a reading.** A refusal is a 100% observation of its window until that
-window resets, and an input to the line: #39's row for a refused run, and #75's for a refused
-triage call. Unlike a stream reading, it needs no `rate_limit_event`.
+**A refusal counts as a reading.** When the provider refuses a run for a usage limit, Igor records
+the refusal, from the run's envelope as #39 built, as a 100% observation of the refused window
+until that window resets. The gate checks it against the line as it checks any reading. Unlike a
+stream reading, it needs no `rate_limit_event`.
 
 **A probe counts toward and clears the seat's credential condition.** That condition,
 `seat:<id>:credential`, is rebuilt from the execution log, and a run the provider refuses for its
