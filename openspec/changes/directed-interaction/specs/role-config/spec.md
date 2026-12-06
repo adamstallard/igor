@@ -21,7 +21,7 @@ actions. An org base is advised, not required, to ship with `[draft-pr, comment]
 Inheritance SHALL apply three merge semantics, selected per field:
 
 - **Monotonic** for permission-shaped fields (`allow`, `commands`, `budget_share`,
-  `conversation_share`, repositories and surfaces in reach): a role MAY restrict what it inherits and MUST NOT widen it.
+  `conversation_share`, `requester_share`, repositories and surfaces in reach): a role MAY restrict what it inherits and MUST NOT widen it.
 - **Override** for settings (`seat`, poll interval, settle interval, cooldown): the most specific
   level wins.
 - **Append** for `instructions` and `lane`: levels accumulate, with lane constraints conjoined.
@@ -63,6 +63,11 @@ Inheritance SHALL apply three merge semantics, selected per field:
 - **THEN** the effective lane still excludes `Human`
 - **AND** no role-level declaration can remove it, because lane constraints are conjoined
 
+#### Scenario: A requester share cannot exceed what is inherited
+
+- **WHEN** the org base sets `requester_share: 0.25` and a role sets `requester_share: 0.5`
+- **THEN** validation fails, as for any widened permission
+
 #### Scenario: A conversation share cannot exceed what is inherited
 
 - **WHEN** the org base sets `conversation_share: 0.1` and a role sets `conversation_share: 0.3`
@@ -71,8 +76,7 @@ Inheritance SHALL apply three merge semantics, selected per field:
 ### Requirement: A role declares its sources, lane, behaviour, permissions, and reviewers
 
 A role file SHALL support: `extends`, `seat`, `sources`, `lane`, `instructions`, `allow`,
-`commands`, `budget_share`, `conversation_share` (what answering mentions may spend), and
-`reviewers`. Each `sources` entry MUST name a `tracker` and carry its tracker's query verbatim.
+`commands`, `budget_share`, `conversation_share`, `requester_share` and `reviewers`. Each `sources` entry MUST name a `tracker` and carry its tracker's query verbatim.
 Entries failing validation SHALL be rejected.
 
 Only `commands` lets the worker, the process an Igor runs an item in, run a shell command. It is
@@ -93,6 +97,11 @@ declared only in role files and their bases, never in the repository worked on.
 
 - **WHEN** a `sources` entry omits `tracker`
 - **THEN** validation fails, because a query cannot be dispatched without knowing who executes it
+
+#### Scenario: A role may declare a requester share
+
+- **WHEN** a role declares `requester_share: 0.25` and inherits none
+- **THEN** the role loads, with that share
 
 #### Scenario: A role may declare a conversation share
 

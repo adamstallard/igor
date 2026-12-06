@@ -61,9 +61,18 @@
 
 ## 2. Authority
 
-- [ ] 2.0 Before building 2.1, confirm once that an App installation token can read the
-      collaborator permission endpoint; the evidence for the read predates #156's decision that every Igor on GitHub is a GitHub App.
-      Have the cycle report count mentions dropped because the permission read failed
+- [x] 2.0 Confirm once that an App installation token can read the collaborator permission
+      endpoint. Done on 2026-12-05, in the run that tested edit attribution on
+      [issue 29 of igor-throwaway-tests](https://github.com/adamstallard/igor-throwaway-tests/issues/29):
+      the igor-generalist App's installation token called
+      `GET /repos/adamstallard/igor-throwaway-tests/collaborators/adamstallard/permission` and got
+      `permission: admin`. Only an admin was read; a collaborator with write access only and a
+      non-collaborator were not, and whether `user.permissions.push` came back was not recorded,
+      so 2.0c is open
+- [ ] 2.0c Before relying on 2.1, read the endpoint once with the installation token for a
+      collaborator with write access only and for a non-collaborator, and record each response's
+      `user.permissions.push`
+- [ ] 2.0b Have the cycle report count mentions dropped because the permission read failed
 - [ ] 2.0a Have a run answering a mention on a pull request from a fork run none of the role's
       `commands` on its head
 - [ ] 2.1 Read write access from `user.permissions.push`, never from the coarse `permission`
@@ -148,16 +157,22 @@
 
 - [ ] 5.0 Mark each run that answered a mention in the execution log (every run a mention starts,
       except work on an open issue), and hold the mentions
-      source's watermark below a mention left unanswered because the share was spent
+      source's watermark below a mention left unanswered because the share, or its requester's part
+      of it, was spent
 - [ ] 5.0a Check the share after triage judges a mention, so a mention that triage hands to work on
       an open issue is never held for it. Reply once to each mention from someone with write access left
-      waiting because the share is spent, linking it and saying the answer waits until the share
+      waiting because the share, or its requester's part of it, is spent, linking it and saying the answer waits until the share
       allows, only if no such reply links it yet and the role's `allow` has `comment`; that reply
       does not answer the mention, and posting it is not an answering run
 - [ ] 5.1 A `conversation_share` key in the role file, merged monotonically: the fraction of
       the role's budget, what its `budget_share` lets it spend from its seats in their current
       window, that answering mentions may spend
+- [ ] 5.1a A `requester_share` key in the role file, merged monotonically: the fraction of
+      `conversation_share` that answering one person's mentions may spend in the same window
 - [ ] 5.2 Conversation stops before work does when the fraction is spent
+- [ ] 5.2a Answering one person stops when their `requester_share` is spent, while others are
+      still answered; their waiting mention gets 5.0a's reply, holds the watermark as 5.0
+      says, and is answered once their part allows
 - [ ] 5.3 Test that a fourth question on one item is answered, budget permitting
 
 ## 6. The record

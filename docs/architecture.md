@@ -1125,8 +1125,9 @@ already have, and the audit trail makes a successful steer discoverable afterwar
 
 - **Reply only when explicitly addressed**, never to every comment on a claimed item.
 - **Cap conversational spend** as a fraction of the role's budget, so talking cannot starve
-  work. Cap nothing else, not even the number of replies: a colleague's fourth question is often
-  the useful one.
+  work, and cap one person's part of that conversational spend, so one enthusiastic person cannot
+  use it all. Cap nothing else, not even the number of replies: a limit such as three replies
+  would cut off a colleague whose fourth question is often the useful one.
 - **No free-form Igor-to-Igor conversation.** Agent exchange is structured — claims,
   handoffs, stand-downs. Two Igors in a polite loop would burn a week's allowance in an
   afternoon.
@@ -1163,7 +1164,6 @@ rather than invisible.
 
 No task in `directed-interaction` builds these. Building them is #162, which removes this list.
 
-- **Cap requests per requester per period**, so one enthusiastic person cannot consume a seat.
 - **Out-of-lane requests are declined with a route** — "not my lane, `igor-backend` covers it"
   — which also makes the fleet legible to people who have no idea which Igor does what.
 - **Beyond the reset-time reply, a request that waits for budget goes back to its requester**

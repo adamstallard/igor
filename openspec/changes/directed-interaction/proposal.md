@@ -108,7 +108,8 @@ to reply to.
   `work-triage` says lifts the hold, such as a reply or an edit.
 - **Conversation is bounded by budget, not by a count of exchanges.** A role file declares
   `conversation_share`, the fraction of the role's budget that answering may spend, so talking
-  cannot starve work.
+  cannot starve work, and `requester_share`, the part of `conversation_share` that answering one
+  person's mentions may spend, so one enthusiastic person cannot use it all.
 
   There is deliberately no "three replies and stop". Once strangers get no reply and
   Igor-to-Igor exchange is structured, the only conversation partner left is a colleague with
@@ -187,7 +188,7 @@ Explicitly out of scope:
   of an item with work in flight; only one that gets an answer only passes the skips of held and
   closed items. While no seat has headroom, no comment is posted on a candidate but one: the reply
   to a mention held back for a seat, giving the hour a seat is back.
-- `role-config`: `allow` gains `issue`, and a role file gains `conversation_share`.
+- `role-config`: `allow` gains `issue`, and a role file gains `conversation_share` and `requester_share`.
 - `work-claiming`: a reply to a mention is posted without a claim.
 - `surface-adapter`: an adapter finds the comments, reviews and item bodies that mention the Igor, with their author as
   the requester; reads whether a party may write to a repository; and opens an issue or finds

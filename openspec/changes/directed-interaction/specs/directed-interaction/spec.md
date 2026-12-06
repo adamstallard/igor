@@ -537,11 +537,33 @@ does not answer the mention, and posting it is not an answering run.
 - **WHEN** the share is spent and the role's `allow` lacks `comment`
 - **THEN** nothing is posted for the mention
 
+### Requirement: One requester's answers are bounded by spend
+
+Answering runs, as *Conversation is bounded by budget* defines them, for mentions from one person
+SHALL spend at most `requester_share`, a role-file fraction of `conversation_share`, counted over
+the window `conversation_share` is counted in. Unset, only `conversation_share` bounds them. A
+mention left unanswered because its requester's part is spent SHALL be answered later, and SHALL
+get the reply, under the same conditions, that *A mention waiting for the conversation share is
+told so* gives.
+
+#### Scenario: One person cannot use the whole share
+
+- **WHEN** one person's mentions have spent the role's `requester_share` of its
+  `conversation_share`, and another person with write access mentions the Igor
+- **THEN** the other person's mention is answered
+- **AND** the first person's next mention waits, is told so once, and is answered once their part
+  allows
+
+#### Scenario: An unset requester share leaves only the conversation share
+
+- **WHEN** no role level sets `requester_share`
+- **THEN** one person's answers are bounded only by `conversation_share`
+
 ### Requirement: Nothing limits the number of answers
 
 Nothing SHALL limit the number of answers an Igor gives to mentions, on one item or in all, by a
-count; only their spend is bounded, by `conversation_share` and the role's budget, because a
-count bounds only a proxy for that spend.
+count; only their spend is bounded, by `requester_share`, `conversation_share` and the role's
+budget, because a count bounds only a proxy for that spend.
 
 #### Scenario: A fourth question is answered
 
