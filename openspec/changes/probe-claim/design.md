@@ -20,21 +20,6 @@ Task 4.3 measures the lapse bound's margin, the one question below.
   the bound allows, once task 4.1 has set the probe row's append deadline; the probe settle interval
   follows from that deadline. Igor refuses a role whose claim settle interval exceeds that largest
   value, and names the value in the refusal (*A role whose claim settle interval would break the
-  lapse margin is refused*).
-
-## Decisions
-
-- **A second probe at midnight is judged, not prevented.** *Exactly one Igor takes a due probe,
-  decided by the log after it writes* allows a second taker where, at midnight, a row accepted
-  late lands ahead of a row already read as deciding. Which path could give one is unproven: Igor
-  A's row, which A gave up on, lands ahead of Igor B's, but A takes no item; a third Igor that
-  rereads before A's void lands sees A's row deciding, not its own; and A's void may fail to
-  append, leaving A's row to hold the scope until it lapses. The change does not need the answer.
-  *A cooldown's probe items are judged once no probe row can still land* stops new bids once a run
-  row of the cooldown has met the condition or counted as clearing, and holds the judgement a probe
-  settle interval past that row. Every bid begun before it has then landed or been given up, so
-  any second probe item is judged with the first, and a given-up row that lands later takes no
-  item and reopens nothing. `ProbeClaimJudge.tla` checks this, written for any number of bids and
-  checked for three: each bid's row may land anywhere in storage order, which allows more than one
-  probe item. `JudgedTogether` holds there, and fails in `NoWaitJudge.cfg`, which judges without
-  waiting.
+  lapse margin is refused*). If the measured parts leave no claim settle interval that keeps the
+  margin, a probe row cannot lapse at `SWEEP_AFTER_MS`, and the probe needs a lapse rule of its own
+  before this change archives; task 4.4's entry for #242 already says so.

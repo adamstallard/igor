@@ -34,10 +34,13 @@
 (* clearing and none met the condition. With JudgeTogether FALSE, the     *)
 (* condition is read from the log at each state, and the newest run row   *)
 (* that met it or counted as clearing decides, which is the rule Igor's   *)
-(* `conditionOf` function on main applies. Either way the judgement waits *)
-(* until at least one probe item has ended and every probe item's row has *)
-(* ended; with Wait TRUE, as specified, it also waits until no bid is     *)
-(* still in flight, which the probe settle interval ensures.              *)
+(* `conditionOf` function on main applies; the judgement is still         *)
+(* recorded, but does not clear the condition. The Judge step waits until *)
+(* a run row has met the condition or counted as clearing, and until      *)
+(* every probe item whose probe row is in the log has had that row ended. *)
+(* With Wait TRUE, as specified, it also waits until no bid is still in   *)
+(* flight. The model has no clock: Wait stands for the probe settle       *)
+(* interval the spec requires, assumed here, not checked.                 *)
 (**************************************************************************)
 EXTENDS Naturals, Sequences, FiniteSets, TLC
 
@@ -122,11 +125,13 @@ Max(S) == CHOOSE m \in S : \A n \in S : n <= m
 
 (* ---- Judging ---------------------------------------------------------- *)
 
-\* The probe items are judged once at least one has ended, every probe item's
-\* row in the log has ended and, with Wait, no bid is still in flight.
+\* The probe items are judged once a run row met the condition or counted as
+\* clearing, every probe item's row in the log has ended and, with Wait, no bid
+\* is still in flight. A run that observed nothing, or a void, settles nothing,
+\* and the next item may probe; this model leaves that next probe out.
 Judge ==
     /\ ~judged
-    /\ \E p \in Probes : pc[p] = "ended"
+    /\ Settling(log) # {}
     /\ ItemsOpen(log) = {}
     /\ Wait => \A p \in Probes : pc[p] # "bidding"
     /\ judged' = TRUE

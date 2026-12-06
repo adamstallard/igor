@@ -90,8 +90,8 @@ landed; meanwhile no other probe row for its key decides, save one landing ahead
 ### Requirement: A probe's append deadline and probe settle interval are fixed in code
 
 The append deadline is how long an Igor waits for a probe row's append, retries included, before
-treating it as failed; other appends get none here. The probe settle interval, distinct from `work-
-claiming`'s, is the longer of twice the deadline and the deadline plus the 5 minutes of skew allowed
+treating it as failed; no other append has one. The probe settle interval, distinct from
+`work-claiming`'s, is the longer of twice the deadline and the deadline plus the 5 minutes of skew allowed
 between hosts. Both SHALL be fixed in code, not configured, because every Igor's probe settle
 interval must cover every other Igor's deadline plus that skew, which per-role values would not
 ensure.
@@ -127,12 +127,11 @@ ensure.
 
 ### Requirement: Exactly one Igor takes a due probe, decided by the log after it writes
 
-An Igor that finds a condition's probe due SHALL append a probe row and, a probe settle interval
-after it lands, reread the log. It SHALL take the item only if that read shows its row deciding,
-and then SHALL take it unless its append failed or may have failed, its claim is lost, or its row
-does not decide for every key. No other Igor in the scope SHALL take an item for that probe, save
-where, at midnight, a write accepted after its Igor gave up lands ahead of a row already read as
-deciding.
+An Igor that finds a probe due SHALL append a probe row and reread the log a probe settle interval
+after it lands. It SHALL take the item if that read shows its row deciding, for each key, and no
+meeting or clearing run row of the cooldown, and its claim on the item holds; and SHALL NOT if any
+of that fails, or its append failed or timed out. No other Igor SHALL take an item for that probe,
+save one where, at midnight, a row its Igor gave up on lands ahead of one already read as deciding.
 
 #### Scenario: Two Igors find the probe due together
 
@@ -321,9 +320,9 @@ given up before the judgement takes no item, even where it lands after.
 
 #### Scenario: No bid follows a settling run row
 
-- **WHEN** a probe item's run row in a cooldown has counted as clearing, and the condition has not
-  yet been judged
-- **THEN** no Igor bids for that condition's probe
+- **WHEN** a probe item's run row in a cooldown has met the condition or counted as clearing
+- **THEN** no Igor bids for that cooldown's probe, and an Igor whose bid began on an earlier read,
+  and whose reread comes after that row landed, takes no item and voids its row
 
 #### Scenario: A row given up before judging does not reopen it
 

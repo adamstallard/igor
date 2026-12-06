@@ -87,7 +87,12 @@
   counted as clearing, waiting a probe settle interval past that row leaves every bid landed or
   given up. A given-up bid takes no item by *An Igor that bid for a probe and takes no item voids
   its row*, a rule, not a finding of the model. Whether a second probe item can happen at midnight
-  is unproven; with this wait, the judgement is right either way.
+  is unproven. Three paths to a second taker were looked at, and none is shown to give one. Igor
+  A's row, which A gave up on, lands ahead of Igor B's, already read as deciding, but A takes no
+  item. A third Igor that rereads before A's void lands sees A's row deciding, not its own. And A's
+  void may fail to append, which gives no second item but holds the scope until A's row lapses.
+  Since the judgement waits for every bid, a second probe item, if one can happen, is judged with
+  the first.
   Evidence: in `ProbeClaimJudge.tla`, `JudgedTogether` requires that once the probe items are judged, no probe item's row is open in any later state and the log gives the same verdict. TLC finds it holds for three bids, each landing at any position in storage order and taking an item or given up and landing late at any time, in `ProbeClaimJudge.cfg`, and finds a violation where judging does not wait for bids still in flight, in `NoWaitJudge.cfg`: a bid's row lands after the judgement, ahead of rows already in the log, and takes an item. [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs both, and requires the second to fail
 - **Rationale: An Igor's reread after its probe row lands is fresh, in storage order.**
   Every Igor appends through GitHub's contents API and reads the log back through it. A read that
@@ -114,7 +119,7 @@
   check keeps any two bidding Igors' clocks within those 5 minutes. Where both hold, no Igor reads
   a live row as lapsed. A row near its bound is then dead, and the worst an Igor that still counts
   it as holding does is take no item.
-  Evidence: the lapse bound is the run ceiling plus an hour, counted from the row's own time, [`SWEEP_AFTER_MS` in src/sweep.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/sweep.ts#L25)
+  Evidence: the lapse bound is the run ceiling plus an hour, counted from the time its writer stamped in the row, [`SWEEP_AFTER_MS` in src/sweep.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/sweep.ts#L25), and the age is the row's own time subtracted from now, [`probeRunning` in src/conditions.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/conditions.ts#L248-L257)
 - **Rationale: An item that would probe several conditions bids for them one at a time.**
   Igors that bid for every key at once and judge their rows only once all have landed can each
   win one key, void every row, and do the same at the next probe without end, so no probe is
