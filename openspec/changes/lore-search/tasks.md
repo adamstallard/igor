@@ -40,9 +40,11 @@
       can replace the socket's path with a link to an Igor-owned file, such as the App key, before
       the Igor sets the socket's group and mode. `igor
       lore-search` finds it with no new variable, from what the worker's environment holds; record
-      in design.md the place chosen and how the command finds it. Role validation accepts a role whose own `commands` lists `igor lore-search` though the
-      role it inherits from does not, as a role written before every worker was offered the command
-      may, an exception to role-config's rule that a role never widens the `commands` it inherits. Tests for each scenario of *An Igor runs its worker's lore
+      in design.md the place chosen and how the command finds it. A worker off the Igor's host,
+      which #242 allows, gets no channel from this change; a change that runs a worker on another host
+      gives it a channel only that worker and the Igor can reach. Role validation accepts a role whose own `commands` lists `igor lore-search` though the
+      role it inherits from does not, since a role written before every worker was offered the
+      command may list it; this is an exception to role-config's rule that a role never widens the `commands` it inherits. Tests for each scenario of *An Igor runs its worker's lore
       searches*, *A run's search channel is kept to its worker*, *Search results never arrive as
       injected lore*, and `role-config`'s scenarios naming the command
 - [ ] 2.4 The lore search: whole-word, case-ignored matching of the question's terms against
@@ -121,7 +123,7 @@
       has, the Igor writes the run's ledger row, action log and transcript without their content,
       as #220's guard writes them on a mismatch, but keeps an action log of names only and a
       refusal record of the limit and reset time only, as for a flagged run. A run both flagged and
-      given such an answer writes only 5.1's line. It raises none of #220's conditions, which alert
+      given an answer more private than the lore repository writes only the flagged run's line from task 5.1. The Igor raises none of #220's conditions, which alert
       the operator to a store whose visibility no longer fits its repositories, since no
       repository's visibility has changed. In place of the transcript, the Igor writes this line to the run's transcript path.
       Its wording is the repository owner's, so it may not be reworded:
@@ -132,9 +134,7 @@
 
       The pull request body of a run given an answer from a repository more private than the
       item's repository carries no excerpt of the worker's result and no link to a transcript, as
-      a flagged run's body carries none. Tests for *The loop publishes no line of a more private answer*, *A run given an answer from a repository more private than its item's publishes no excerpt of its result*, *A run given a more private
-      answer writes its records without their content*, *A run given a more private answer keeps a flagged run's log, ledger row and refusal record* and *A run given a more private answer writes a fixed
-      line in place of its transcript*
+      a flagged run's body carries none. Tests for *The loop publishes no line of an answer more private than the item's repository*, *A run given an answer from a repository more private than its item's publishes no excerpt of its result*, *A run given an answer more private than the lore repository writes its records without their content*, *A run given an answer more private than the lore repository keeps a flagged run's log, ledger row and refusal record* and *A run given an answer more private than the lore repository writes a fixed line in place of its transcript*
 
 - [ ] 3.11 A Linear item's repository is the one igor runs its work in. Every visibility
       comparison uses that repository's visibility where the item is a destination, and counts the item as private where it
@@ -320,8 +320,8 @@
         that requirement, modify #171's requirement instead.
       - `task-execution`'s *Transcripts and outcomes are captured to the state branch*: #220's
         rule that a mismatch withholds a transcript, keeping beside it this change's two other cases
-        of a withheld transcript: the flagged run's line and the line for a run given a more
-        private answer.
+        of a withheld transcript: the flagged run's line and the line for a run given an answer
+        more private than the lore repository.
 
       Then cite #140's write-access read in *The Igor sets an answer's authority from its author's access*
       and in `work-triage`'s *A flagged hold is released only by the operator or a writer's edit*, and cite #220's reading of a repository's visibility wherever this change reads one, in place of

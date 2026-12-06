@@ -54,6 +54,17 @@ of mentions; or in text followed by a line holding only `(not a question)`.
 - **THEN** the question is the only item under "Open questions", and a `(not a question)` line
   follows the quote
 
+#### Scenario: A question mark inside a URL needs no region
+
+- **WHEN** a handoff's prose links `https://example.com/search?q=lore`, in a paragraph or a list item
+- **THEN** that `?` needs no question label, no deferral label and no `(not a question)` line
+
+#### Scenario: A deferred question holds no line of mentions
+
+- **WHEN** a handoff lists `Should the cache be shared?` under "Not in this change"
+- **THEN** that list item holds no line of mentions, the line *A handoff question tags who can
+  decide it* calls a tag line, so no one is asked to answer it
+
 ### Requirement: Each handoff question names what it concerns
 
 Directly after each question, the Igor SHALL write `Concerns: owner/repo`, naming the repository

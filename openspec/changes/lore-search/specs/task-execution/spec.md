@@ -40,12 +40,12 @@ questions-branch files a run reports are outside the list: `lore-firing` alone g
 Execution SHALL record the worker transcript, the reported cost, and the outcome. These SHALL
 be written to the state branch, never to the destination's default branch. Transcripts of
 two kinds of run are not recorded: in place of each, its state-branch path holds only a fixed line, set
-by *A flagged run writes no transcript* for a flagged run and by *A run given a more private answer
-writes a fixed line in place of its transcript* for a run given such an answer.
+by *A flagged run writes no transcript* for a flagged run and by *A run given an answer more private than the lore repository writes a fixed line in place of its transcript* for such a run.
 
 #### Scenario: Transcript persisted off the main line
 
-- **WHEN** execution completes for a run that is neither flagged nor given a more private answer
+- **WHEN** execution completes for a run that is neither flagged nor given an answer more private
+  than the lore repository
 - **THEN** the transcript and outcome are written to the state branch
 - **AND** the default branch is unchanged
 
@@ -248,9 +248,9 @@ log." Its outcome, its cost and its ledger row SHALL still be written.
   the withheld line
 - **AND** its outcome, cost and ledger row are written
 
-### Requirement: A run given a more private answer writes a fixed line in place of its transcript
+### Requirement: A run given an answer more private than the lore repository writes a fixed line in place of its transcript
 
-Where `lore-firing`'s *A run given a more private answer writes its records without their content* covers a run that is not flagged, the Igor SHALL write to
+Where `lore-firing`'s *A run given an answer more private than the lore repository writes its records without their content* covers a run that is not flagged, the Igor SHALL write to
 the run's transcript path, in place of its transcript, only this line, which points to the run's action log
 on the state branch:
 
@@ -258,15 +258,16 @@ on the state branch:
 Transcript withheld: this run was given an answer from a more private repository. See the action log.
 ```
 
-#### Scenario: A run given a more private answer names why its transcript is withheld
+#### Scenario: A run given an answer more private than the lore repository names why its transcript is withheld
 
 - **WHEN** `file-answer` gives a run on an item of the public `o/web` the answer to a question on
   the private `o/api`, and the lore repository is public
 - **THEN** the run's transcript path holds only the line above
 
-#### Scenario: A flagged run given a more private answer keeps the flagged line
+#### Scenario: A flagged run given an answer more private than the lore repository keeps the flagged line
 
-- **WHEN** a run that `file-answer` gave a more private answer is also flagged
+- **WHEN** a run that `file-answer` gave an answer more private than the lore repository is also
+  flagged
 - **THEN** its transcript path holds only the line *A flagged run writes no transcript* sets
 
 ### Requirement: A flagged run publishes no excerpt of its result
@@ -282,10 +283,10 @@ a transcript.
 ### Requirement: A flagged run's refusal record keeps only its reason
 
 A *refusal record*, written under `refusals/` on the state branch when the provider's reply names a
-usage limit, SHALL keep for a flagged run only the limit and reset time the Igor read, or else that the provider
-refused. `lore-firing` applies this rule, and the ledger-row and action-log rules, to a run given a more
-private answer, which is otherwise not flagged. Any other run's refusal record
-SHALL keep the provider's whole reply, redacted as #217 redacts every write to the state branch.
+usage limit, SHALL keep for a flagged run only the limit and reset time the Igor read, or that the provider
+refused. `lore-firing` applies this rule, and the flagged-run ledger-row and names-only log rules, to an unflagged run given
+an answer more private than the lore repository. Any other run's refusal record
+SHALL keep the provider's whole reply, redacted as #217 redacts state-branch writes.
 
 #### Scenario: A refusal on a flagged run keeps only its reason
 
@@ -300,7 +301,8 @@ SHALL keep the provider's whole reply, redacted as #217 redacts every write to t
 
 #### Scenario: A refusal on any other run keeps the provider's reply
 
-- **WHEN** the provider refuses a run that is neither flagged nor given a more private answer
+- **WHEN** the provider refuses a run that is neither flagged nor given an answer more private than
+  the lore repository
 - **THEN** its refusal record holds the provider's whole reply, redacted
 
 ### Requirement: A flagged run's ledger row keeps only names and fixed words

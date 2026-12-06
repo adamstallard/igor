@@ -191,11 +191,11 @@ source and public for the lore repository.
   lore repository is public
 - **THEN** the Igor does not propose it
 
-### Requirement: A run given a private answer counts that answer's repository as a source
+### Requirement: A run's answer from a repository more private than the item's counts as a source of its entries
 
 The source repositories of every entry a run proposes SHALL include the repository of any answer
-`file-answer` gave the run, since a lesson can carry a private answer reworded, which `lore-firing`'s
-*The loop publishes no line of a more private answer* does not catch.
+`file-answer` gave the run, which is always more private than the item's, since a lesson can carry a private answer reworded, which `lore-firing`'s
+*The loop publishes no line of an answer more private than the item's repository* does not catch.
 
 #### Scenario: An entry from a run given a private answer is not proposed to a public lore repository
 

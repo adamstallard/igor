@@ -81,11 +81,11 @@ on miss checks, and
   kept and that left no session-log copy leaves no file for the `hold mismatch` notice to find.
   It is accepted as rare and mostly self-healing: a rerun of the item meets the same question
   and is flagged-held again.
-- **A worker's own words after a more private answer are checked only line by line.** When
+- **In a run given an answer more private than the item's repository, the worker's own rewording of it is not caught.** When
   `file-answer` has given a run an answer from a repository more private than the item's
   repository, the worker itself writes the run's commits, its comments and the work its handback
   reports. The Igor refuses to publish any of them that holds a line of the answer copied whole
-  (*The loop publishes no line of a more private answer*), and leaves the run's result out of the
+  (*The loop publishes no line of an answer more private than the item's repository*), and leaves the run's result out of the
   pull request body. The worker can still restate the answer in its own words in the item's
   repository, whose readers may not see the repository the answer came from. Against that stands only
   the note passed with the answer, that it comes from a more private repository and is not to be

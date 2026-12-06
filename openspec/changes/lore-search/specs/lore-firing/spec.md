@@ -171,8 +171,8 @@ inquisitor run the Igor starts itself with no worker.
 ### Requirement: A Linear item takes its work repository's visibility as a destination and stays private as a source
 
 Where igor compares a Linear item's visibility, the item SHALL take its work repository's
-visibility as a destination, where a run's output or question ends up: in what a run on it may be shown or given, in what its handback may
-ask, and as the level *The loop publishes no line of a more private answer* checks an answer's
+visibility as a destination, where a run's output or question ends up: in what a run on it may be
+shown or given, what its handback may ask, and as the level *The loop publishes no line of an answer more private than the item's repository* checks an answer's
 repository against. As a source, it SHALL count as private, as *A Linear item's words take the most
 private level in its run's files* says.
 
@@ -271,11 +271,10 @@ no citation.
 
 ### Requirement: A run's search channel is kept to its worker
 
-Under `igor serve`, a run's search channel SHALL be a Unix socket of mode 0660, owned by the
-Igor's user and the group of the run's slot user, and the Igor SHALL answer on it only a peer whose
-user, as the socket reports it, is that slot user, since
-#242's *On its own host, each worker slot runs as a worker user of its own* gives each concurrent
-worker its own user and group. Under `igor run` the worker is the Igor's own user, so the channel is not kept apart.
+Under `igor serve`, no process but the run's own worker and the Igor SHALL reach a run's search
+channel, on the Igor's host or off it. On the Igor's host the channel SHALL be a Unix socket of mode
+0660, owned by the Igor's user and the group of the run's slot user, the user #242 gives each
+worker there, and the Igor SHALL answer on it only a peer the socket reports as that slot user. Under `igor run` the channel is not kept apart.
 
 #### Scenario: No other process reaches a run's search channel
 
@@ -519,7 +518,7 @@ repository, not to be quoted in the item. The run SHALL see nothing else of that
 - **WHEN** `file-answer` prints `{"version": 1, "answer": null}` for that file
 - **THEN** the Igor passes the worker nothing from `o/api`
 
-### Requirement: The loop publishes no line of a more private answer
+### Requirement: The loop publishes no line of an answer more private than the item's repository
 
 Where `file-answer` gave a run an answer from a repository more private than the item, the Igor
 SHALL publish no pull request, comment, handback or questions-branch file for that run holding a
@@ -538,9 +537,9 @@ record SHALL note the refusal without the line.
 ### Requirement: A run given an answer from a repository more private than its item's publishes no excerpt of its result
 
 The pull request body of a run that `file-answer` gave an answer from a repository more private
-than the item's repository, the repository it publishes to, SHALL carry no excerpt of the worker's result
+than the item's repository, which it publishes to, SHALL carry no excerpt of the worker's result
 and no link to a transcript, as `task-execution`'s *A flagged run publishes no excerpt of its
-result* sets for a flagged run, since *The loop publishes no line of a more private answer*
+result* sets for a flagged run, since *The loop publishes no line of an answer more private than the item's repository*
 refuses only a line of the answer copied whole, and an excerpt can hold it reworded.
 
 #### Scenario: A pull request after a private answer holds no excerpt
@@ -1048,19 +1047,19 @@ worker's user can traverse the state directory and must not read a private repos
 - **WHEN** the Igor writes a handback's file under `handbacks/`
 - **THEN** the file has mode 0600, and `handbacks/` and each directory under it mode 0700
 
-### Requirement: A run given a more private answer writes its records without their content
+### Requirement: A run given an answer more private than the lore repository writes its records without their content
 
-Where `file-answer` gave a run an answer from a repository more private than the lore
-repository, whose visibility the state branch shares, the Igor SHALL write the run's
-records without their content, as `visibility-guard`'s (#220) *Nothing from a private repository
-is written to a public state branch* writes a run's, except as *A run given a more private answer keeps a flagged run's log, ledger row and refusal record* says. It SHALL open none of that guard's conditions: no visibility changed.
+Where `file-answer` gave a run an answer more private than the lore repository, whose
+visibility the state branch shares, the Igor SHALL write the run's records without their
+content, as #220's *Nothing from a private repository
+is written to a public state branch* writes a run's, except as *A run given an answer more private than the lore repository keeps a flagged run's log, ledger row and refusal record* says. It SHALL raise none of #220's guard conditions: no visibility changed.
 
 #### Scenario: A private answer stays out of a public state branch's transcript
 
 - **WHEN** `file-answer` gives a later run on an item of the public `o/web` the answer to a question
   on the private `o/api`, and the lore repository is public
 - **THEN** that run's transcript path holds only the fixed line `task-execution` sets for a run
-  given a more private answer
+  given an answer more private than the lore repository
 - **AND** no `visibility-guard` condition opens
 
 #### Scenario: A private answer stays out of a public state branch's log and ledger
@@ -1071,9 +1070,9 @@ is written to a public state branch* writes a run's, except as *A run given a mo
   such as the run's cost and outcome, which `visibility-guard`'s *What a run's content is* does not
   count as content
 
-### Requirement: A run given a more private answer keeps a flagged run's log, ledger row and refusal record
+### Requirement: A run given an answer more private than the lore repository keeps a flagged run's log, ledger row and refusal record
 
-A run that *A run given a more private answer writes its records without their content* covers SHALL keep an action log of
+A run that *A run given an answer more private than the lore repository writes its records without their content* covers SHALL keep an action log of
 names only, since its transcript line ends `See the action log.` and `visibility-guard` alone
 would keep no log. Its ledger row and refusal record SHALL keep only what `task-execution` keeps
 for a flagged run's, since a denied command or a provider's whole reply can hold the answer.

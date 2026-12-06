@@ -14,13 +14,13 @@
   repository's readers can see hashes of questions about private repositories they cannot read,
   the trade-off every visibility comparison in igor makes by comparing levels, not readers.
   Paths: src/handoff.ts
-- **Rejected: Holding every run given a more private answer for a person before it publishes.**
+- **Rejected: Holding every run given an answer more private than the item's repository for a person before it publishes.**
   Facing: a worker restating, in the item's repository, an answer it was given from a more private
-  repository, which the line check, *The loop publishes no line of a more private answer*, does not
+  repository, which the line check (*The loop publishes no line of an answer more private than the item's repository*) does not
   catch.
-  Lost because: after the line check and the dropped excerpt, the risk left is an honest worker
+  Lost because: after the line check and the dropped excerpt ([lore-firing's *A run given an answer from a repository more private than its item's publishes no excerpt of its result*](spec.md)), the risk left is an honest worker
   restating private detail it was told came from a more private repository, while a hold would stop
-  every such run, including those that restate nothing, [lore-firing's *A run given an answer from a repository more private than its item's publishes no excerpt of its result*](spec.md), which drops the excerpt.
+  every such run, even one that restates nothing.
   Instead: the run publishes, under the line check and with no excerpt of its result.
   Paths: src/execute.ts
 
@@ -37,7 +37,7 @@
   `file-answer` gives a later run the answer to a question the Igor asked on a repository more
   private than the item's repository, the work repository where the run publishes its pull
   request, comments and handback. So the run holds text the item's repository's readers may not see.
-  *The loop publishes no line of a more private answer* refuses only a line of the answer copied
+  *The loop publishes no line of an answer more private than the item's repository* refuses only a line of the answer copied
   whole, so the Igor's excerpt of the worker's result could carry it reworded. This follows a flagged run, whose
   pull request carries no excerpt because its result may hold a sensitive question's text.
   Evidence: [lore-firing's *A later run gets only the answer to a question on a more private repository*](spec.md)
