@@ -37,8 +37,8 @@
       run*
 - [ ] 2.5 The Igor runs the inquisitor skill's `branch-search` from the copy in the worker's
       pinned skills directory (the `pinned-skills` change), with its own App token, on the item's
-      repository's and the lore repository's questions branches, passing `--item` and, for a
-      Linear item, `--linear`, and hands the script's JSON output to the worker unchanged apart
+      repository's and the lore repository's questions branches, passing `--item` and never
+      `--linear`, which would count a Linear item as private where it is a destination, and hands the script's JSON output to the worker unchanged apart
       from the hits it withholds. Where a call fails, the results name that branch as not searched
       and keep the other branch's hits. Against a stub script, write tests for the scenarios of
       *The Igor reads two questions branches with branch-search*, *A branch search that fails is
@@ -105,9 +105,11 @@
       state branch only as a flagged run does: the publishing check compares with the item's repository, the transcript check
       with the lore repository. Tests for *The loop publishes no line of a more private answer* and *A run given a more private answer writes to the state branch only as a flagged run does*
 
-- [ ] 3.11 A Linear item's repository is the one igor runs its work in, and a Linear item counts
-      as private. Tests for *The item's repository is where its work runs*, once #161 gives igor a
-      Linear item to run
+- [ ] 3.11 A Linear item's repository is the one igor runs its work in. Every visibility
+      comparison uses that repository's visibility where the item is a destination, and counts
+      the item as private where it is a source. Tests for *The item's repository is where its work runs* and *A Linear
+      item is as visible as its work repository as a destination and private as a source*, once
+      #161 gives igor a Linear item to run
 
 ## 4. The handback
 

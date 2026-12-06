@@ -111,8 +111,8 @@ igor reads answers to these questions only from GitHub, not from people's replie
 
 #### Scenario: A Linear handback names where to answer
 
-- **WHEN** an Igor outside `igor run` hands back a Linear issue with a question asked, whose file
-  would go to the item's repository's questions branch
+- **WHEN** an Igor outside `igor run` hands back a Linear issue whose work igor runs in the
+  private `o/api`, with a question asked whose file would go to `o/api`'s questions branch
 - **THEN** the handback's last line is the line above, word for word
 
 #### Scenario: A handback whose every question is marked does not name the answer service
@@ -135,10 +135,18 @@ No later igor run can read an answer to this question.
 
 #### Scenario: A question filed on a third repository's branch is marked
 
-- **WHEN** an Igor hands back a Linear issue whose work igor runs in `o/web`, asking a question
-  whose file would go to `o/api`'s questions branch
+- **WHEN** an Igor hands back a Linear issue whose work igor runs in the private `o/web`, asking a
+  question whose file would go to the private `o/api`'s questions branch
 - **THEN** that question carries the line above, and a question whose file would go to `o/web`'s
   branch does not
+
+#### Scenario: A question whose file would be withheld for visibility is marked
+
+- **WHEN** an Igor hands back a Linear issue whose work igor runs in the public `o/web`, asking a
+  question about `o/web`
+- **THEN** that question carries the line above, since a Linear item's question file goes to no
+  public branch (`lore-firing`'s *A Linear item takes its work repository's visibility as a
+  destination and stays private as a source*)
 
 #### Scenario: A question whose file would be refused is marked
 

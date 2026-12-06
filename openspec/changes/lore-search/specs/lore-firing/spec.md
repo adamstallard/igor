@@ -97,14 +97,34 @@ repository and as public for the item's.
 ### Requirement: The item's repository is where its work runs
 
 A run's *item's repository* SHALL be the GitHub repository holding its item or, for a Linear
-issue, the repository igor runs the item's work in; a Linear item SHALL count as private wherever igor compares an item's visibility. An agent
+issue, the repository igor runs the item's work in. An agent
 works *during an Igor's run* when it works for an Igor under its role: as its worker, or as an
 inquisitor run the Igor starts itself with no worker.
 
 #### Scenario: A Linear item's repository is the one its work runs in
 
 - **WHEN** an Igor works a Linear issue, and igor runs that work in `o/web`
-- **THEN** the item's repository is `o/web`, and the item counts as private
+- **THEN** the item's repository is `o/web`
+
+### Requirement: A Linear item takes its work repository's visibility as a destination and stays private as a source
+
+Where igor compares a Linear item's visibility, the item SHALL take its work repository's
+visibility as a destination: what a run on it may be shown or given, what its handback may ask,
+and what *The loop publishes no line of a more private answer* compares with. As a source, its own words reaching another place, such as
+its questions' files or a run entry drawn from it, it SHALL count as private.
+
+#### Scenario: A Linear run on a public repository is shown no private lore branch
+
+- **WHEN** igor runs a Linear issue's work in the public `o/web`, and the lore repository is private
+- **THEN** the worker receives no hit from the lore repository's questions branch
+
+#### Scenario: A Linear question's file stays off a public branch
+
+- **WHEN** igor runs a Linear issue's work in the public `o/web`, and the worker reports the log file,
+  the questions-branch file recording it, for a handback question about `o/web`
+- **THEN** the Igor pushes nothing for it, and the run's record counts one withheld file
+
+
 
 ### Requirement: A search during a run keeps to the role's scope
 
@@ -255,7 +275,7 @@ item's run* keeps from firing into the run, nor give any count or mention of one
 For each search, the Igor SHALL run the inquisitor skill's `branch-search`, from the script in its
 worker's pinned skills directory (`pinned-skills`) and with its own credentials, once on the item's repository's questions branch and once on the Igor's lore repository's, naming
 each as shared-skills #128 sets. On both calls it SHALL pass the item's repository as `--item`,
-adding `--linear` for a Linear item, and return each hit to the worker as the script labelled it.
+and never `--linear`, and return each hit to the worker as the script labelled it.
 
 #### Scenario: A worker's search gets the item's questions branch from its Igor
 
@@ -265,11 +285,11 @@ adding `--linear` for a Linear item, and return each hit to the worker as the sc
   credentials
 - **AND** the worker receives each hit as the script labelled it, having fetched nothing itself
 
-#### Scenario: A Linear item's search passes --linear
+#### Scenario: A Linear item's search passes its work repository
 
 - **WHEN** a worker on a Linear item whose work runs in `o/web` runs `igor lore-search`
-- **THEN** the Igor runs `branch-search` on both questions branches, each call with `--item o/web
-  --linear`
+- **THEN** the Igor runs `branch-search` on both questions branches, each call with `--item o/web`
+  and no `--linear`, so the script judges hits by `o/web`'s visibility
 
 ### Requirement: The Igor runs no skill script its worker could have written
 

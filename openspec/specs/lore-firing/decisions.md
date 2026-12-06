@@ -34,3 +34,12 @@
   credentials and hands the worker their results.
   Evidence: [`allowedTools` built from `role.commands` in `src/execute.ts`](../../../src/execute.ts)
   Evidence: [task-execution's *The worker is given an explicit environment holding no credential but its seat's*](../task-execution/spec.md)
+- **Rationale: A Linear item takes its work repository's visibility as a destination and stays private as a source.**
+    What a run may see is bounded by where its output is published. A Linear item's run publishes
+  its pull request, and the comments on it, in its work repository, so what the run is shown or
+  given, what its handback asks and what its line check compares with take that repository's
+  visibility; the handback asks no more than the run may see. The item's own words count as
+  private, since a Linear workspace is closed to non-members, so a file holding them goes to no
+  public branch.
+  Evidence: [lore-firing's *The item's repository is where its work runs*](spec.md)
+  Evidence: decision 16 of [igor #247](https://github.com/adamstallard/igor/issues/247), settled on 2026-12-05 by the orchestrating session, the agent session that coordinates the repository's open changes for its owner
