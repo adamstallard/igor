@@ -108,7 +108,7 @@ inquisitor run the Igor starts itself with no worker.
 
 ### Requirement: A search during a run keeps to the role's scope
 
-A search made during an Igor's run SHALL return no entry whose scope does not cover the run's
+A search the Igor makes for a run SHALL return no entry whose scope does not cover the run's
 role, nor give any count or mention of one. An entry's scope *covers* a
 role when it is `global`, `role:` naming that role, or `project:` naming a repository that role
 works.
@@ -665,6 +665,11 @@ whenever shared-skills' *Every miss file is named by one hash* gives it, its `fi
 - **WHEN** a worker reports a file at a path the questions branch already holds
 - **THEN** the Igor pushes nothing for it, and the file on the branch is unchanged
 
+#### Scenario: A file naming a repository not in owner/repo form is refused
+
+- **WHEN** a worker reports a log file whose `repository` is `api`, with no owner
+- **THEN** the Igor pushes nothing for it, and the run's record counts one refused file
+
 #### Scenario: A worker's miss file named from a hit's path is accepted
 
 - **WHEN** a worker reports `misses/<hash>.md`, the hash taken from the word `file` and the `path`
@@ -691,6 +696,12 @@ public for the branch's repository and as private for the others.
 - **WHEN** the Igor would push an answer file to a public repository's questions branch, and a
   file it answers was asked from a private repository
 - **THEN** the Igor does not push it, and the run's record counts one withheld file
+
+#### Scenario: An unreadable visibility withholds a questions-branch file
+
+- **WHEN** the Igor cannot read the visibility of the questions branch's repository, and the
+  item's repository is private
+- **THEN** the Igor does not push the file, and the run's record counts one withheld file
 
 ### Requirement: The Igor sets where a pushed file was asked from
 
@@ -848,9 +859,12 @@ check the question.
 
 #### Scenario: A private repository's name stays off a public state branch
 
-- **WHEN** a handback's question concerns the private `o/secret`, and the lore repository is public
-- **THEN** the state branch's handback record holds the question file's date and suffix, no
-  number, since it is asked on `o/secret`'s questions branch, not in the handback, and neither its hash nor `o/secret`
+- **WHEN** a handback's question on an item of a public repository concerns the private
+  `o/secret`, and the lore repository is public
+- **THEN** the state branch's handback record holds the question file's date and suffix, and
+  neither its hash nor `o/secret`
+- **AND** the record holds no number for the question, since it is asked on `o/secret`'s questions
+  branch, not in the handback
 - **AND** the Igor's state directory holds `o/secret` and the hash under `handbacks/`
 
 #### Scenario: Under igor run a more private question's details are kept nowhere
@@ -883,8 +897,9 @@ the run SHALL write no transcript to the state branch, as *A flagged run writes 
 
 ### Requirement: Only the process holding a private question's handbacks file answers it
 
-A question about a repository more private than the lore repository is kept in a `handbacks/`
-file. Only a process whose state directory holds that file SHALL run `file-answer` for it. Any
+Where a question concerns a repository more private than the lore repository, its repository,
+concerns line and hash are kept, if at all, in a `handbacks/` file (*A more private question's
+repository stays on the host*). Only a process whose state directory holds that file SHALL run `file-answer` for it. Any
 other process SHALL tell the later run that the answer was not given, as when the script is not run
 (*The Igor runs no skill script its worker could have written*).
 

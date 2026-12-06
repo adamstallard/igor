@@ -378,15 +378,16 @@ kept. The item is held all the same, and its entry in the record below names a f
 never written. On the state branch, Igor keeps a record of flagged holds, with one
 entry for each hold naming its state directory's id and its question file's random name.
 
-To release an item, read its question file, then on that host; under `igor run` there is no file
-to read, so ask the item's people what it needs, then run the same command on the machine that ran
-it:
+To release an item, read its question file on the host that holds it, then run this there. Under
+`igor run` there is no file to read: ask the item's people what it needs, then run it on the
+machine that ran it:
 
 ```bash
-igor release github/acme/api/12
+igor release backend github/acme/api/12
 ```
 
-It prints the id of the state directory it runs against and deletes that item's files there. An
+Its first argument is the role whose Igor holds the item, which the item's `igor:<role>` label
+names on GitHub and its delegate on Linear. `igor release` reads and writes the state branch as that role's App, with the credentials `igor run <role>` uses, so the service user needs no `gh` login. It prints the id of the state directory it runs against and deletes that item's files there. An
 edit by someone with write access to the item's repository also starts its release, which Igor then
 carries out as for `igor release`: a relabel, a change of assignee or of the `igor:<role>` holder
 label, or an edit to its title or body, counted only where the tracker names who made it. A reply never releases it. Where `igor release` says other state
@@ -415,10 +416,11 @@ The Igor's log names the item and the path it could not write. Usually the state
 not writable by the service user, or its id file is missing, unreadable or a link. Fix that
 first. Any session-log copies the run did move are in the item's directory.
 
-Then release the item with `igor release <tracker>/<repo>/<item>`. If the log says the run had
-no state-directory id, its hold has no entry and nothing on disk to delete, and a hold mismatch opens for it as well; release it with `igor release <tracker>/<repo>/<item>`,
-with no flag, on any host, since no state directory holds anything of it; an edit by someone with
-write access also releases it.
+Then release the item with `igor release <role> <tracker>/<repo>/<item>` on the host whose state
+directory holds those copies. If the log says the run had no state-directory id, its hold has no
+entry and nothing on disk to delete, and a hold mismatch opens for it as well. Run the same command
+on any host, since no state directory holds anything of it; an edit by someone with write access
+also releases it.
 
 ### Notice: release stuck
 
@@ -429,12 +431,12 @@ The Igor's log names the item, the state-directory id and, for a refused delete,
 delete is refused when a file or a directory on its path is a link, a file has more than one
 hard link or is not a regular file, or the file name the hold records is not one Igor writes.
 In each case something other than Igor changed the directory or the record: read what is at
-the path and remove it yourself. Then run `igor release <tracker>/<repo>/<item>` on that host,
+the path and remove it yourself. Then run `igor release <role> <tracker>/<repo>/<item>` on that host,
 which deletes the rest; if what you removed was the question file itself, add `--files-gone`.
 
-For a hold in another state directory, run `igor release <tracker>/<repo>/<item>` on the host whose
+For a hold whose state directory the serving process does not use, run `igor release <role> <tracker>/<repo>/<item>` on the host whose
 state directory has that id. If that directory no longer exists, say so by releasing every hold
-that named it at once, from any host, with `igor release --batch --directory <id>`.
+that named it at once, from any host, with `igor release <role> --batch --directory <id>`.
 
 ### Notice: hold mismatch
 
@@ -445,18 +447,20 @@ The Igor's log says which of three things it found:
   clearing its entry, a lost record was rebuilt after a release, or the directory is a copy
   taken before the file was written. Check that no state directory with that id still has the
   file, looking under `flagged-questions/` on each host whose `igor release` prints that id,
-  then run `igor release <tracker>/<repo>/<item> --files-gone`. To clear every hold of this kind
-  on this host's state directory at once, run `igor release --batch`; copying a live state
-  directory is unsupported, so the batch takes a file absent here as absent everywhere. It
+  then run `igor release <role> <tracker>/<repo>/<item> --files-gone`. To clear every hold of this kind
+  on this host's state directory at once, run `igor release <role> --batch`; copying a live state
+  directory is unsupported, so no other directory has this id, and the batch takes a file absent
+  here as absent everywhere. It
   leaves out any hold whose session-log copies remain, since those copies hold the question's
   text and you have not read them.
 - **Files are there that no hold names.** The hold was released through a copy of this
   directory, which left this directory's files behind; the directory took a new id after its id
   file was lost; or the record was lost while a run was part-way through keeping its question,
   and was rebuilt from the ledger before that run had written its row. Read any question file
-  among them, then run `igor release <tracker>/<repo>/<item> --delete-unnamed` on that host.
+  among them, then run `igor release <role> <tracker>/<repo>/<item> --delete-unnamed` on the host whose
+  state directory holds them.
 - **A hold has no entry at all.** The ledger has its `needs a person` row, but the record has
-  no entry for it, because its run had no state-directory id. There is nothing on disk to delete; run `igor release <tracker>/<repo>/<item>` on any host.
+  no entry for it, because its run had no state-directory id. There is nothing on disk to delete; run `igor release <role> <tracker>/<repo>/<item>` on any host.
 
 A batch release never touches a hold whose question file still exists: those are released one
 item at a time, after you have read the file.

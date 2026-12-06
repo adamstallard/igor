@@ -155,6 +155,16 @@ entry's most private source (*A run entry's source repositories are those it was
 - **WHEN** a role's `allow` does not list `propose-lore`, and its run reports an entry
 - **THEN** the Igor opens no pull request, and the run's record counts it as not proposed
 
+### Requirement: A flagged run proposes no lore entry
+
+The Igor SHALL propose no lore entry a flagged run (`task-execution`) reports, and the run's record
+SHALL count each as not proposed.
+
+#### Scenario: A flagged run's lore entry is not proposed
+
+- **WHEN** a role allows `propose-lore`, and a flagged run reports a lore entry
+- **THEN** the Igor opens no pull request for it, and the run's record counts it as not proposed
+
 ### Requirement: A run entry's source repositories are those it was drawn from
 
 The source repositories of an entry a run proposes SHALL be, for a promoted log file, those its
@@ -166,6 +176,12 @@ a source and public for the destination.
 
 - **WHEN** a run reports a lesson drawn from miss files about the private `o/api`, and the lore
   repository is public
+- **THEN** the Igor does not propose it
+
+#### Scenario: An unreadable source visibility keeps an entry from a public lore repository
+
+- **WHEN** a run reports an entry drawn from `o/api`, whose visibility the Igor cannot read, and the
+  lore repository is public
 - **THEN** the Igor does not propose it
 
 ### Requirement: A run entry goes to whoever gave the answer it records

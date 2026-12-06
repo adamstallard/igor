@@ -28,8 +28,7 @@
   must then say the branch was not read rather than report it as empty.
   Evidence: [the deployment guide's prerequisites](../../../docs/deployment.md)
 - **Rationale: An Igor runs its worker's lore searches.**
-  The Igor runs each search because the alternative was for skills to declare their scripts safe
-  for a worker and for the worker to get a read-only lore snapshot to search, and that snapshot
-  would hold entries outside its role's scope that the Igor's own search keeps from it. A worker's Bash runs only its role's `commands` and `igor lore-search`, so nothing but the Igor runs the
-  skill's scripts.
+      A worker's Bash runs only its role's `commands` and `igor lore-search`, so a skill's script runs
+  in a worker only where its role lists it, and the lore search reaches every worker through the
+  Igor instead.
   Evidence: [`allowedTools` built from `role.commands` in `src/execute.ts`](../../../src/execute.ts)

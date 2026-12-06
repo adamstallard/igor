@@ -22,6 +22,11 @@ on miss checks, and
 - **Can a Node program open each path component without following a link, race-free?** (task
   7.9) If not, the Igor counts every write under `flagged-questions` as failed, so each flagged
   run's question is not kept and opens the `question not kept` notice.
+- **How does the Igor read the uid of the process that connects to a run's search channel?**
+  (task 7.13) The Igor checks that uid so it answers only the run's own worker, and Node's `net`
+  gives no way to read it. On a platform where neither `node:ffi` nor a native addon can read it,
+  no worker under `igor serve` there is offered `igor lore-search` until the Igor answers only
+  that worker some other way.
 - **Is the state-directory id created only once by two processes starting together?** (task
   7.10) If not, a directory can get two ids, one from each process. The flagged-hold entries the
   first process writes then name an id the second does not have, so the second finds those files
@@ -45,6 +50,10 @@ on miss checks, and
   then `igor lore-search` searches lore entries only, and filter 1 finds no decision record.
 
 ### Known limits
+
+- **Under `igor run` a worker can read entries outside its role's scope.** It runs as the Igor's
+  own user, so it can read the lore checkout without searching (task 7.2). The scope rule covers
+  the searches the Igor makes for a run.
 
 - **Copying a used state directory is unsupported.** Each copy holds an identical id file, so a
   process on each takes the other's flagged-hold entries for its own, and nothing detects the

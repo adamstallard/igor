@@ -296,7 +296,7 @@ block, even where the file is a pipe.
 
 #### Scenario: A path component that climbs is refused
 
-- **WHEN** the operator runs `igor release github/acme/../12`
+- **WHEN** the operator runs `igor release backend github/acme/../12`
 - **THEN** the Igor refuses the path and deletes nothing
 
 ### Requirement: A refused move or delete is recorded only on the host

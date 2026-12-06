@@ -20,8 +20,9 @@
       returns no entry that is not active* and *A search hit is not a firing*
 - [ ] 2.3 `igor lore-search`: offered to every worker whatever its role's `commands`, reading its
       input on standard input, refusing empty input, and reaching the Igor on the channel *A run's search channel is kept to its worker* sets: under `igor
-      serve`, a Unix socket of the Igor's user and the run's slot group, mode 0660. Role validation never rejects a role whose own `commands` lists the command for widening
-      the `commands` it inherits. Tests for each scenario of *An Igor runs its worker's lore
+      serve`, a Unix socket of the Igor's user and the run's slot group, mode 0660, answering only
+      a peer whose uid is the run's slot user's, read as 7.13 settles. Role validation never rejects a role on the grounds that its own `commands` lists the
+      command and so widens the `commands` it inherits. Tests for each scenario of *An Igor runs its worker's lore
       searches*, *A run's search channel is kept to its worker*, *Search results never arrive as
       injected lore*, and `role-config`'s scenarios naming the command
 - [ ] 2.4 The lore search: whole-word, case-ignored matching of the question's terms against
@@ -91,9 +92,12 @@
       `lore-review` requirements this change adds. No role can list `propose-lore` until
       `lore-from-corrections` adds it to the vocabulary, so until then the tests run against a
       role fixture that lists it
-- [ ] 3.10 Before publishing a pull request, comment or handback for a run that `file-answer` gave
-      a more private answer, the Igor compares the text's non-blank trimmed lines with the
-      answer's and refuses on any match. Such a run also writes no transcript. Tests for *The loop publishes no line of a more private answer* and *A run given a more private answer writes no transcript*
+- [ ] 3.10 Before publishing a pull request, comment, handback or questions-branch file for a run
+      that `file-answer` gave an answer from a repository more private than the item's, the Igor
+      compares the text's non-blank trimmed lines with the answer's and refuses on any match. A
+      run given an answer from a repository more private than the lore repository writes no
+      transcript: the publishing check compares with the item's repository, the transcript check
+      with the lore repository. Tests for *The loop publishes no line of a more private answer* and *A run given a more private answer writes no transcript*
 
 - [ ] 3.11 A Linear item's repository is the one igor runs its work in, and a Linear item counts
       as private. Tests for *The item's repository is where its work runs*, once #161 gives igor a
@@ -145,8 +149,9 @@
       change modifies. Keep to the TLA+ model in `model/`, which the `tla-lore-search` workflow
       runs: the tests and code keep to its invariants, and build one comparison of the record with
       the ledger, not a rule for each kind of mismatch
-- [ ] 5.4 `igor release`'s flags with the names `docs/deployment.md`'s runbook uses:
-      `--files-gone`, `--delete-unnamed`, `--batch` and `--directory`. Where the implementation
+- [ ] 5.4 `igor release`'s role argument, through which it acts as that role's App, and its
+      flags with the names `docs/deployment.md`'s runbook uses: `--files-gone`,
+      `--delete-unnamed`, `--batch` and `--directory`. Where the implementation
       names one otherwise, change the guide in the same pull request
 - [ ] 5.5 The three notices, `question not kept`, `release stuck` and `hold mismatch`, built
       beside `src/conditions.ts`'s conditions and not as condition keys: rebuilt each cycle,
@@ -227,6 +232,17 @@
 - [ ] 7.12 Record the form of a Linear comment's URL, which *The Igor links each asked question's
       file to its handback* assumes, and correct that requirement where the measured form differs,
       before #161 builds the Linear adapter
+- [ ] 7.13 How the Igor reads the uid of a search-channel peer, which Node 26's `net` gives no
+      way to read. Measured on 2026-12-05 on macOS with Node 26.3.0: `getpeereid` from
+      `/usr/lib/libSystem.B.dylib`, called through the experimental `node:ffi` module under
+      `--experimental-ffi` on the accepted socket's descriptor, returned the connecting process's
+      uid. That descriptor came from `socket._handle.fd`, which Node does not document. On Linux
+      the call is `getsockopt` with `SO_PEERCRED`, reading `uid` from `struct ucred`
+      ([unix(7)](https://man7.org/linux/man-pages/man7/unix.7.html)); measure it on a Linux host.
+      Then choose between `node:ffi`, which means running igor under `--experimental-ffi`, and a
+      small native addon calling `getpeereid` on macOS and `getsockopt` on Linux, and record the choice and the measurements in
+      design.md. `igor run` needs neither: its worker runs as the Igor's own user, so a uid check could not
+      tell the two apart
 
 ## 8. Before archiving
 

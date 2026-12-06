@@ -409,6 +409,18 @@ the state directories whose entries remain.
 - **THEN** it prints S1's id, S1's hold is released, the item stays flagged-held, and it names S2's
   id as still holding files
 
+### Requirement: igor release acts as the App of the role holding the item
+
+`igor release` SHALL take as its first argument the role whose Igor holds the item, as `igor run`
+takes its role, and SHALL read and write the state branch as that role's App, with the credentials
+`igor run` uses for that role, never a person's `gh` login.
+
+#### Scenario: igor release writes as the role's App
+
+- **WHEN** the operator runs `igor release backend github/acme/api/12` on a host whose service user
+  has no `gh` login
+- **THEN** `backend`'s App writes the hold's `released` row to the state branch
+
 ### Requirement: igor release's flags clear what no file holds
 
 With `--files-gone`, which the operator passes after checking that no state directory with the id
