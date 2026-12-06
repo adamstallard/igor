@@ -21,10 +21,13 @@
 (* bid's probe row either lands within the append deadline, anywhere in   *)
 (* storage order, and its Igor takes a probe item, which is the worst     *)
 (* case the midnight gap allows; or the bid is given up and takes none.   *)
-(* That a given-up bid takes no item is the change's rule "An Igor that   *)
-(* bid for a probe and takes no item voids its row", which ProbeClaim.tla *)
-(* checks; here it is assumed. A given-up row may still land late,        *)
-(* anywhere and at any time, and its Igor then voids it.                  *)
+(* With TakeRule TRUE, as specified, a bid takes an item only while the   *)
+(* log shows no run row that met the condition or counted as clearing, as *)
+(* its reread checks. That a given-up bid takes no item is the scenario   *)
+(* "A failed append takes no item" of the change's requirement "An Igor   *)
+(* that bid for a probe and takes no item voids its row", which           *)
+(* ProbeClaim.tla checks; here it is assumed. A given-up row may still    *)
+(* land late, anywhere and at any time, and its Igor then voids it.       *)
 (*                                                                        *)
 (* A probe item ends with one row naming its probe row. That row is       *)
 (* either a void row, or a run row with one of three outcomes: the run    *)
@@ -63,6 +66,8 @@ CONSTANTS
     Judges,          \* the attempts to judge the cooldown, as model values
     JudgeTogether,   \* clear only by the judgement of all probe items
     Wait,            \* the probe settle interval outlasts every bid in flight
+    TakeRule,        \* a reread showing a run row that met the condition or
+                     \* counted as clearing takes no item
     JudgeRow         \* a judgement is a row appended to the log
 
 Outs == {"met", "clear", "nothing", "void"}
@@ -127,6 +132,7 @@ Init ==
 \* ahead of rows already landed, and its Igor takes a probe item.
 Take(p) ==
     /\ pc[p] = "bidding"
+    /\ TakeRule => Settling(log) = {}
     /\ \E k \in 1..Len(log)+1 : log' = Insert(log, k, Row("probe", p, "none", {}))
     /\ pc' = [pc EXCEPT ![p] = "taken"]
     /\ UNCHANGED <<waited, jpc, jrow>>
@@ -239,11 +245,18 @@ JudgementsAgree ==
 
 \* Requirements "A cooldown's probe items are judged once no probe row can
 \* still land" and "A cooldown's judgement is a row in the execution log", with
-\* their scenarios "A row given up before judging does not reopen it", "A probe
-\* row landing after the judgement row ends nothing" and "A judgement row that
-\* fails to land is written again": a reader that finds the cooldown judged
-\* finds it judged, with the same verdict, at every later step, whatever rows
-\* land after.
+\* their scenarios "A row given up before judging does not reopen it" and "A
+\* probe row landing after the judgement row ends nothing": a reader that finds
+\* the cooldown judged finds it judged, with the same verdict, at every later
+\* step, whatever rows land after. With JudgeRow TRUE, the judged part holds
+\* trivially, since a judgement row once in the log stays there; only the
+\* verdict could change, if a late judgement row lands first in storage order,
+\* and JudgementsAgree checks that too. What this property rules out shows in
+\* NoJudgeRowJudge.cfg, where no judgement row is written. The model has no
+\* notion of scope: that an unlisted probe row holds no scope is assumed, by
+\* counting only the probe rows the judgement row lists. The scenario "A
+\* judgement row that fails to land is written again" is liveness, which this
+\* model does not check: the model allows every attempt to be lost.
 NeverReopened ==
     [][Judged(log) => (Judged(log') /\ JVerdict(log') = JVerdict(log))]_vars
 ==============================================================================

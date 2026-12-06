@@ -314,10 +314,10 @@ given up before the judgement takes no item, even where it lands after.
 
 #### Scenario: A late probe row is judged with the others
 
-- **WHEN** at midnight two Igors bid for one condition's probe, Igor B's probe item's run row
-  counts as clearing, and Igor A's probe row, which takes a probe item, has not yet landed
-- **THEN** the condition is not judged until a probe settle interval after B's run row landed, and
-  A's probe item is judged with B's
+- **WHEN** at midnight Igor A's probe row lands late, ahead of Igor B's, both Igors take probe
+  items for one condition, and B's run row, counting as clearing, lands while A's item still runs
+- **THEN** the condition is not judged until both a probe settle interval has passed since B's run
+  row landed and A's probe row has ended, and A's probe item is judged with B's
 
 #### Scenario: No bid follows a settling run row
 
@@ -428,8 +428,8 @@ so every reader counting runs, such as spend attribution, skips them.
 - **WHEN** a condition's cooldown has passed and one Igor's probe row decides, under *Exactly one
   Igor takes a due probe, decided by the log after it writes*
 - **THEN** no other Igor takes a probe item for that condition until that probe row has ended, by a
-  run row or void row in the log or by its lapse, save where that requirement, in this spec,
-  allows a second taker at midnight
+  run row or void row naming it or by its lapse, save where that requirement allows a second taker
+  at midnight
 
 #### Scenario: The count survives the process
 
