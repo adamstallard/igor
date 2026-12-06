@@ -51,6 +51,17 @@
   answer*, does not catch. So the run's pull request body carries no excerpt of its result; the
   worker's own words are still checked only line by line, a Known limit in `lore-search`'s design.
   Evidence: [lore-firing's *A question about a more private repository is asked on its own questions branch*](spec.md), whose handback says the work waits on a question recorded elsewhere
+- **Rationale: No entry reaches a run more visible than its sources.**
+  What a run may be shown is bounded by where its output is published, so an entry drawn from a
+  private repository must not reach a run whose work repository is public, whatever the entry's
+  scope. Scope says which roles an entry is for, not who may read where it came from. The
+  repositories an entry was drawn from are those its provenance `url`s point into. An entry with
+  no `url` stands on the lore repository: a person wrote it there, and its words are already open
+  to that repository's readers whatever they drew on, or a run proposed it there, which happens
+  only where the lore repository is at least as private as the run's sources.
+  Evidence: [lore-review's *A public destination refuses privately-sourced entries*](../lore-review/spec.md), the same bound applied where an entry is proposed
+  Evidence: [lore-review's *The Igor proposes a run's lore entries as provisional*](../lore-review/spec.md), which proposes no run entry to a lore repository more visible than its sources
+  Evidence: [`checkProvenanceVisibility` in `src/propose.ts`](../../../src/propose.ts), which reads an entry's source repositories from its provenance `url`s
 - **Rationale: A branch search that fails is named as not searched.**
   The Igor itself starts the inquisitor skill's Python script `branch-search`, with its own
   credentials, rather than the worker. A host may lack Python, though the deployment guide's

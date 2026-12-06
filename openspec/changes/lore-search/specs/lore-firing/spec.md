@@ -94,6 +94,46 @@ repository and as public for the item's.
 - **AND** a run works an item in a public repository
 - **THEN** an `active` entry scoped `project:api` does not fire into that run
 
+### Requirement: No entry reaches a run more visible than its sources
+
+No lore entry, of any scope, SHALL fire into or be returned by `igor lore-search` to a run whose
+item's repository, its destination as *A Linear item takes its work repository's visibility as a
+destination and stays private as a source* defines, is more visible than even one of its sources:
+the repositories its provenance items' `url`s point into, or the lore repository where no item
+has a `url`. An unreadable source visibility, or a `url` naming no repository, SHALL count as
+private.
+
+#### Scenario: A global entry from a private repository is withheld from a public item's run
+
+- **WHEN** a run works an item in the public `o/web`, and an `active` `global` entry's provenance
+  `url` points into the private `o/api`
+- **THEN** the entry does not fire into the run and does not count toward the firing budget
+- **AND** `igor lore-search` returns no hit for it to that run
+
+#### Scenario: An entry with no source URL takes the lore repository's visibility
+
+- **WHEN** an `active` `role:` entry's provenance holds only authorship items, written by a person
+  with no `url`, the lore repository is private, and a run works an item in the public `o/web`
+- **THEN** the entry does not fire into the run
+
+#### Scenario: One private source among several withholds an entry
+
+- **WHEN** a run works an item in the public `o/web`, and an `active` entry's provenance `url`s
+  point into the public `o/docs` and the private `o/api`
+- **THEN** the entry does not fire into the run
+
+#### Scenario: An entry whose source cannot be read is withheld
+
+- **WHEN** a run works an item in the public `o/web`, and the Igor cannot read the visibility of
+  the repository an `active` entry's provenance `url` points into
+- **THEN** the entry does not fire into the run
+
+#### Scenario: An entry fires into a run as private as its sources
+
+- **WHEN** a run works an item in the private `o/web`, and an `active` `global` entry's provenance
+  `url` points into the private `o/api`
+- **THEN** the entry fires into the run
+
 ### Requirement: The item's repository is where its work runs
 
 A run's *item's repository* SHALL be the GitHub repository holding its item or, for a Linear

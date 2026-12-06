@@ -11,6 +11,11 @@
       repository the scope names, before the firing budget is applied. One function in
       `src/firing.ts` decides it, and 2.4 calls the same function. Tests for each scenario of
       *A project entry does not fire into a more visible item's run*
+- [ ] 1.5 Firing and `igor lore-search` drop any entry with even one source more private than the
+      item's repository, in the same function as 1.4. An entry's sources need no new field: they
+      are the repositories its provenance `url`s point into, read as `repoOf` in
+      `src/propose.ts` reads them, or the lore repository where no provenance item has a `url`. Tests for each scenario of
+      *No entry reaches a run more visible than its sources*
 
 ## 2. The search igor runs for its workers
 
