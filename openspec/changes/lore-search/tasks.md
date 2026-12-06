@@ -48,7 +48,7 @@
       searches*, *A run's search channel is kept to its worker*, *Search results never arrive as
       injected lore*, and `role-config`'s scenarios naming the command
 - [ ] 2.4 The lore search: whole-word, case-ignored matching of the question's terms against
-      each entry's `claim`, `conditions` and body, ranked and capped as filter 1 does, dropping
+      each entry's `claim`, the `prose` field of its `conditions` and its body, ranked and capped as the inquisitor skill's filter 1 does, dropping
       an entry the single function of 1.4 and 1.5 keeps from firing. Tests for the scenarios of *igor
       lore-search matches lore as plain text*, *igor lore-search ranks and caps its lore hits as
       the inquisitor skill's first filter does* and *igor lore-search returns no entry kept from firing for

@@ -276,11 +276,19 @@ channel only that worker. On the Igor's host the channel SHALL be a Unix socket 
 0660, owned by the Igor's user and the group of the run's slot user, the user #242 gives each
 worker there, and the Igor SHALL answer on it only a peer the socket reports as that slot user. Under `igor run` it also answers other processes of its own user.
 
-#### Scenario: No other process reaches a run's search channel
+#### Scenario: Under igor serve no other process is answered on a run's search channel
 
-- **WHEN** under `igor serve` a worker of another run, or another process of the Igor's own user,
-  such as the worker of an `igor run` started as that user on the same host, sends a request on this run's search channel
+- **WHEN** a run is under `igor serve`, and a worker of another run, or another process of the
+  Igor's own user, such as the worker of a separate `igor run` started as that user on the same
+  host, sends a request on this run's search channel
 - **THEN** the Igor answers nothing on it
+
+#### Scenario: A run's search socket admits only its slot group
+
+- **WHEN** under `igor serve` the Igor opens the search channel of a run whose worker is the slot
+  user `igor-w2`, on the Igor's host
+- **THEN** the channel is a Unix socket of mode 0660, owned by the Igor's user and `igor-w2`'s group
+- **AND** the worker user of another slot cannot connect to it
 
 #### Scenario: Under igor run the search channel is not kept apart
 
@@ -294,7 +302,7 @@ worker there, and the Igor SHALL answer on it only a peer the socket reports as 
 The command SHALL search for the question's terms in the store's entries as the run read it. A
 question's terms are its words, split at each character that is no Unicode letter or digit,
 lowercased, each counted once. A term SHALL match where it equals a whole word of an entry's
-`claim`, `conditions` or body, case ignored. No model or embedding SHALL take part.
+`claim`, the `prose` field of its `conditions`, or its body, case ignored; `paths` globs are not searched. No model or embedding SHALL take part.
 
 #### Scenario: The search matches whole words, case ignored
 

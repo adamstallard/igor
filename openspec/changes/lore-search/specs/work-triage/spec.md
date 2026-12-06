@@ -267,6 +267,12 @@ that #150 counts as answering a handoff, or any other edit SHALL start none.
   its editor
 - **THEN** that node starts no release
 
+#### Scenario: The Igor's own relabel starts no release
+
+- **WHEN** the Igor gives back its claim on a flagged-held GitHub item, removing its `igor:<role>`
+  label
+- **THEN** that relabel, by the Igor's bot, starts no release, and the item stays flagged-held
+
 ### Requirement: A released item is a candidate again whatever the watermark says
 
 Once an item's last open flagged hold is released, that release SHALL count as the answer *An item handed back is not re-worked until something
