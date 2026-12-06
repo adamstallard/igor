@@ -1,7 +1,6 @@
 ## Open Questions
 
-Task 4.3 measures the lapse bound's margin, the first question below. The reviewer decides the
-second.
+Task 4.3 measures the lapse bound's margin, the one question below.
 
 - **Whether the probe's lapse bound, `SWEEP_AFTER_MS`, still exceeds a live row's longest life by 5
   minutes.** *Every Igor in a scope judges a probe row's lapse alike, from the log* requires that
@@ -24,14 +23,3 @@ second.
   lapse margin is refused*). If the measured parts leave no claim settle interval that keeps the
   margin, a probe row cannot lapse at `SWEEP_AFTER_MS`, and the probe needs a lapse rule of its own
   before this change archives; task 4.4's entry for #242 already says so.
-- **Whether judging needs both of its guards.** Two rules keep a probe item from being taken
-  after the cooldown is judged. *A cooldown's probe items are judged once no probe row can still
-  land* holds the judgement a probe settle interval past the first meeting or clearing run row.
-  *Exactly one Igor takes a due probe, decided by the log after it writes* has a bid's reread take
-  no item where it shows such a run row. Under the second rule alone, a probe item can be taken
-  only by a reread that came before that run row landed. A reread comes after its Igor's own probe
-  row lands, so the item's probe row is already in the log, and judging once every probe row in the log has ended counts the item. In
-  `ProbeClaimJudge.tla`, `JudgedTogether` holds with either rule turned off alone
-  (`ProbeClaimJudgeNoWait.cfg`, `ProbeClaimJudgeNoTake.cfg`), and fails only with both off
-  (`negative/NoWaitJudge.cfg`). The reviewer decides whether to cut one. Keeping both protects
-  against a fault in either, and the change keeps both until the reviewer decides.

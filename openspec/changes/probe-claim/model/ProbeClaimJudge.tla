@@ -1,10 +1,11 @@
 ---------------------------- MODULE ProbeClaimJudge ----------------------------
 (**************************************************************************)
 (* How a condition's probe items settle it when more than one is taken in *)
-(* one cooldown. The OpenSpec change `probe-claim` allows that, and three *)
+(* one cooldown. The OpenSpec change `probe-claim` allows that, and four  *)
 (* of its requirements specify how they are judged: "A condition's probe  *)
 (* items are judged together", "A cooldown's probe items are judged once  *)
-(* no probe row can still land" and "A cooldown's judgement is a row in   *)
+(* no probe row can still land", "A judging read is made after the probe  *)
+(* settle interval and is fresh" and "A cooldown's judgement is a row in  *)
 (* the execution log".                                                    *)
 (*                                                                        *)
 (* More than one probe item in a cooldown can come only from the midnight *)
@@ -42,15 +43,18 @@
 (* is in flight. With Wait FALSE it can become true while a bid is in     *)
 (* flight.                                                                *)
 (*                                                                        *)
-(* Once waited holds and every probe row in the log has ended, an Igor    *)
-(* judges: it reads the verdict from the log and appends a judgement row  *)
-(* naming the verdict and every probe row it read. Each attempt in Judges *)
-(* is one Igor's judgement, or a retry at a later cycle; an attempt's     *)
-(* append may land at once, land late, anywhere in storage order, or      *)
-(* never land. While an attempt is left, one can start whenever the log   *)
-(* shows no judgement row. The first judgement row in storage order is    *)
-(* the judgement. With JudgeRow FALSE, no judgement row is written, and   *)
-(* every reader judges from the log each time it reads.                   *)
+(* Once waited holds, an Igor may read the log to judge. With FreshRead   *)
+(* TRUE, as specified, the read shows every row landed before it; with    *)
+(* FreshRead FALSE it may miss any of them. Where the read shows every    *)
+(* probe row in it ended, a run row that met the condition or counted as  *)
+(* clearing, and no judgement row, the Igor judges: it takes the verdict  *)
+(* from the read and appends a judgement row naming the verdict and every *)
+(* probe row the read showed. Each attempt in Judges is one Igor's        *)
+(* judgement, or a retry at a later cycle, so at most that many attempts  *)
+(* start; an attempt's append may land at once, land late, anywhere in    *)
+(* storage order, or never land. The first judgement row in storage order *)
+(* is the judgement. With JudgeRow FALSE, no judgement row is written,    *)
+(* and every reader judges from the log each time it reads.               *)
 (*                                                                        *)
 (* Every property reads only the log and waited, never an Igor's own      *)
 (* state. With JudgeTogether TRUE, as specified, the condition is cleared *)
@@ -68,7 +72,8 @@ CONSTANTS
     Wait,            \* the probe settle interval outlasts every bid in flight
     TakeRule,        \* a reread showing a run row that met the condition or
                      \* counted as clearing takes no item
-    JudgeRow         \* a judgement is a row appended to the log
+    JudgeRow,        \* a judgement is a row appended to the log
+    FreshRead        \* the judging read shows every row landed before it
 
 Outs == {"met", "clear", "nothing", "void"}
 
@@ -102,12 +107,19 @@ Verdict(lg) == IF Met(lg) THEN "stop" ELSE IF Clear(lg) THEN "clear" ELSE "none"
 Min(S) == CHOOSE m \in S : \A n \in S : m <= n
 Max(S) == CHOOSE m \in S : \A n \in S : n <= m
 
-\* Whether the log, read once waited holds, can be judged.
-Ready(lg) == waited /\ Open(lg) = {} /\ Settling(lg) # {}
+\* Whether a read of the log shows the cooldown ready to judge.
+Ready(lg) == Open(lg) = {} /\ Settling(lg) # {}
+
+\* The rows of lg at the positions in S, in storage order: what a read that
+\* misses the other rows shows.
+Pick(lg, S) ==
+    LET f[i \in 0..Len(lg)] ==
+          IF i = 0 THEN <<>> ELSE IF i \in S THEN Append(f[i-1], lg[i]) ELSE f[i-1]
+    IN f[Len(lg)]
 
 \* The judgement as a reader of the log finds it. With JudgeRow it is the
 \* first judgement row in storage order; without, the reader judges afresh.
-Judged(lg) == IF JudgeRow THEN Idx(lg, "judge") # {} ELSE Ready(lg)
+Judged(lg) == IF JudgeRow THEN Idx(lg, "judge") # {} ELSE waited /\ Ready(lg)
 JRow(lg) == lg[Min(Idx(lg, "judge"))]
 JVerdict(lg) == IF JudgeRow THEN JRow(lg).out ELSE Verdict(lg)
 \* The probe rows the judgement counts.
@@ -176,14 +188,21 @@ Elapse ==
     /\ UNCHANGED <<log, pc, jpc, jrow>>
 
 \* An Igor, or a later cycle, reads the log, finds no judgement row, and
-\* begins appending one.
+\* begins appending one. It reads only once a probe settle interval has
+\* passed (waited). With FreshRead, as specified, its read shows every row
+\* landed before it; with FreshRead FALSE it may miss any of them. The model
+\* has one condition and one cooldown, so its judgement row leaves out the
+\* condition key and the occurrence row that the spec's judgement row names.
 StartJudge(j) ==
     /\ JudgeRow
     /\ jpc[j] = "idle"
-    /\ Ready(log)
-    /\ Idx(log, "judge") = {}
-    /\ jpc' = [jpc EXCEPT ![j] = "appending"]
-    /\ jrow' = [jrow EXCEPT ![j] = Row("judge", "none", Verdict(log), Ids(log))]
+    /\ waited
+    /\ \E S \in IF FreshRead THEN {1..Len(log)} ELSE SUBSET (1..Len(log)) :
+         LET view == Pick(log, S) IN
+         /\ Ready(view)
+         /\ Idx(view, "judge") = {}
+         /\ jpc' = [jpc EXCEPT ![j] = "appending"]
+         /\ jrow' = [jrow EXCEPT ![j] = Row("judge", "none", Verdict(view), Ids(view))]
     /\ UNCHANGED <<log, pc, waited>>
 
 \* The judgement row lands, at once or late, anywhere in storage order.
@@ -226,11 +245,14 @@ TypeOK ==
 \* a probe row the judgement counts has not ended, nor once a run row in the
 \* log met the condition.
 \*
-\* Requirement "A cooldown's probe items are judged once no probe row can still
-\* land", with its scenario "A late probe row is judged with the others", whose
-\* timing is waited, assumed: once judged, no run row in the log names a probe
-\* row the judgement does not count. So no probe item was taken after the
-\* judging read, and the log still gives the judgement's verdict.
+\* Requirements "A cooldown's probe items are judged once no probe row can
+\* still land", with its scenario "A late probe row is judged with the others",
+\* whose probe settle interval the variable waited stands for, assumed rather
+\* than checked; and "A judging read is made after the probe settle interval
+\* and is fresh", with its scenario "A judging read shows a probe row landed
+\* before it": once judged, no run row in the log names a probe row the
+\* judgement does not count, so no probe item taken after the judging read has
+\* a run, and the log still gives the judgement's verdict.
 JudgedTogether ==
     /\ Cleared(log) => ({p \in Counted(log) : ~Ended(log, p)} = {} /\ ~Met(log))
     /\ Judged(log) =>

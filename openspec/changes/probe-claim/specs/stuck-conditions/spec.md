@@ -278,12 +278,12 @@ clearing settle it.
 
 ### Requirement: A condition's probe items are judged together
 
-For a condition that clears by a probe, the probe items taken in one cooldown SHALL be judged
-together once all their probe rows have ended, even where a meeting run's row lands first: its new
-occurrence must not make the others read as runs already under way. The condition SHALL clear where
-at least one of their runs counts as clearing and none meets it; where one meets it, the scope SHALL
-stop for a longer cooldown. Other runs and a changed discriminator settle as their own requirements
-say.
+For a condition cleared by a probe, a cooldown's probe items SHALL be judged together once every
+probe row of the cooldown in the log has ended, even where a meeting run's row, a new occurrence,
+lands first: the others stay the cooldown's probe items. The condition SHALL clear where at least
+one of their runs counts as clearing and none meets it; where one meets it, the scope SHALL stop for
+a longer cooldown. Runs other than these, and a changed discriminator, settle by their own
+requirements.
 
 #### Scenario: A meeting probe run outweighs a clearing one
 
@@ -331,21 +331,47 @@ given up before the judgement takes no item, even where it lands after.
   lands after that, ahead of rows already read
 - **THEN** that Igor takes no item and voids the row, and the judgement stands
 
+### Requirement: A judging read is made after the probe settle interval and is fresh
+
+An Igor SHALL judge a cooldown only from a read made at least a probe settle interval after the
+cooldown's first meeting or clearing run row landed. That read SHALL show every row landed before
+it, in storage order, read as *An Igor's reread after its probe row lands is fresh, in storage
+order* requires of a bidder's reread, and SHALL judge nothing where the partition list or a
+partition it must read is unreadable.
+
+#### Scenario: A judging read shows a probe row landed before it
+
+- **WHEN** a probe row of a cooldown has landed and its item still runs, and an Igor makes its
+  judging read
+- **THEN** the read shows that probe row, and the Igor judges nothing until it has ended
+
+#### Scenario: A read before the probe settle interval judges nothing
+
+- **WHEN** an Igor reads the log before a probe settle interval has passed since the cooldown's
+  first meeting or clearing run row landed
+- **THEN** it judges nothing from that read
+
+#### Scenario: A judging read that fails judges nothing
+
+- **WHEN** an Igor's judging read cannot read a partition dated, by the Igor's own clock,
+  yesterday or later
+- **THEN** it judges nothing, and appends no judgement row
+
 ### Requirement: A cooldown's judgement is a row in the execution log
 
-The Igor that judges a cooldown's probe items SHALL append a judgement row naming the verdict and
-every probe row of the cooldown it read. A probe row of the cooldown that row does not list
-landed after that read; it SHALL be treated as given up, holding no scope, taking no item. Where
-the judgement row's append fails or is given up, an Igor that later finds no judgement row SHALL
-judge again. Every Igor SHALL take the judgement from the first judgement row of the
-cooldown in storage order.
+The Igor that judges a cooldown SHALL append a judgement row naming the condition key, the
+occurrence row that started the cooldown, the verdict and every probe row of that cooldown it read.
+Any other probe row of that cooldown landed after that read, and SHALL be treated as given up,
+holding no scope, taking no item. Where the append fails or is given up, an Igor later finding none
+SHALL judge again. Every Igor SHALL take the cooldown's judgement from its first judgement row in
+storage order.
 
 #### Scenario: A judgement row lists the probe rows it judged
 
 - **WHEN** an Igor judges a cooldown whose log shows two probe rows, one ended by a clearing run row
   and one by a void row
-- **THEN** it appends a judgement row naming the verdict, that the condition clears, and both probe
-  rows
+- **THEN** it appends a judgement row naming the condition key, the occurrence row that started the
+  cooldown, the verdict, that the condition clears, and both probe rows
 
 #### Scenario: A probe row landing after the judgement row ends nothing
 

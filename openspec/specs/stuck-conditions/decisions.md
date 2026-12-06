@@ -83,9 +83,14 @@
   A probe row can land late, at midnight, ahead of rows already read, and a late row that takes a
   probe item adds a run to the cooldown. Judging as soon as the probe items' rows in the log have
   ended would let that run land after the judgement and reopen it: a clearing judgement would stand
-  beside a run that met the condition. Once no Igor bids after a run row that met the condition or
-  counted as clearing, waiting a probe settle interval past that row leaves every bid landed or
-  given up. A given-up bid takes no item by *An Igor that bid for a probe and takes no item voids
+  beside a run that met the condition. Two guards keep that from happening, each designed for its
+  own part of the danger, though the model shows that either alone keeps the judgement right. The
+  take rule, the reread's check in *Exactly one Igor takes a due probe, decided by the log after
+  it writes*, stops new takers: no bid takes an item once a run row that met the condition or
+  counted as clearing is in the log. The wait makes the judging read safe against rows still
+  landing: a probe settle interval past that run row, every bid has landed or been given up, and
+  *A judging read is made after the probe settle interval and is fresh* has the read show every row
+  landed before it. A given-up bid takes no item by *An Igor that bid for a probe and takes no item voids
   its row*, a rule, not a finding of the model. Whether a second probe item can happen at midnight
   is unproven. Three paths to a second taker were looked at, and none is shown to give one. Igor
   A's row, which A gave up on, lands ahead of Igor B's, already read as deciding, but A takes no
@@ -93,15 +98,23 @@
   void may fail to append, which gives no second item but holds the scope until A's row lapses.
   Since the judgement waits for every bid, a second probe item, if one can happen, is judged with
   the first.
-  Evidence: in `ProbeClaimJudge.tla`, `JudgedTogether` requires, reading only the log, that once the cooldown is judged no run row names a probe row the judgement does not count, and the log still gives the judgement's verdict. Each of three bids either lands anywhere in storage order and takes an item, or is given up and may land late at any time. TLC finds `JudgedTogether` holds with every rule on, in `ProbeClaimJudge.cfg`; with this wait off, in `ProbeClaimJudgeNoWait.cfg`, where the reread of *Exactly one Igor takes a due probe, decided by the log after it writes* still takes no item after a meeting or clearing run row; and with that reread rule off, in `ProbeClaimJudgeNoTake.cfg`, where the wait stays. It fails only with both off, in `negative/NoWaitJudge.cfg`: a bid's row lands after the judgement and takes an item. So the model shows that one of the two is needed, not this wait in particular; `design.md` of the change `probe-claim` leaves open whether to keep both. [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs all four, and requires the last to fail
+  Evidence: in `ProbeClaimJudge.tla`, `JudgedTogether` requires, reading only the log, that once the cooldown is judged no run row names a probe row the judgement does not count, and the log still gives the judgement's verdict. Each of three bids either lands anywhere in storage order and takes an item, or is given up and may land late at any time. TLC finds `JudgedTogether` holds with every rule on, in `ProbeClaimJudge.cfg`; with this wait off, in `ProbeClaimJudgeNoWait.cfg`, where the reread of *Exactly one Igor takes a due probe, decided by the log after it writes* still takes no item after a meeting or clearing run row; and with that reread rule off, in `ProbeClaimJudgeNoTake.cfg`, where the wait stays. It fails only with both off, in `negative/NoWaitJudge.cfg`: a bid's row lands after the judgement and takes an item. So the model shows that one of the two is needed, not this wait in particular: with the take rule on, a fresh judging read made before the wait already counts every probe item. The change keeps both, as a guard against a fault in either. [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs all four, and requires the last to fail
+- **Rationale: A judging read is made after the probe settle interval and is fresh.**
+  A judgement counts the probe rows its read shows. A read that missed a landed probe row whose item
+  still runs would judge the cooldown without it, and that item's run row would land after the
+  judgement. So the judging read meets the same freshness rule as a bidder's reread, and judges
+  nothing where that reread would fail. It is made a probe settle interval after the cooldown's
+  first meeting or clearing run row, the wait whose role the entry for *A cooldown's probe items
+  are judged once no probe row can still land* gives.
+  Evidence: in `ProbeClaimJudge.tla`, TLC finds a violation of `JudgedTogether` where the judging read may miss rows that landed before it, in `negative/NoFreshReadJudge.cfg`: the read misses a probe row whose item still runs, and that item's run row names a probe row the judgement does not count. With the read fresh and made once the wait has passed, `JudgedTogether` holds, in `ProbeClaimJudge.cfg`. The model shows only the freshness part needed: with the take rule on, a fresh read made before the wait judges right too (`ProbeClaimJudgeNoWait.cfg`), so the wait's part rests on the role the entry for *A cooldown's probe items are judged once no probe row can still land* gives it. [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs both, and requires the first to fail
 - **Rationale: A cooldown's judgement is a row in the execution log.**
   *A condition is rebuilt from the execution log alone* leaves no other place to keep a judgement.
   Without a row, every reader judges afresh, and a given-up probe row that lands after the
   judgement, ahead in storage order, looks like an open probe item until its void lands, or until
   it lapses if the void fails: the judgement is reopened for every reader in that window. Storage
   order cannot tell that row from a probe row that landed before the judgement, since it can land
-  ahead, and timestamps never order rows. A judgement row that lists the probe rows it judged tells
-  them apart: any probe row of the cooldown it does not list landed after the judging read, when no
+  ahead, and timestamps never order rows. A judgement row that names the condition key, the
+  occurrence row that started the cooldown and the probe rows it judged tells the two apart: any probe row of the cooldown the judgement row does not list landed after the judging read, when no
   bid could still take an item. A judgement row's append can fail, be given up or land late, so the
   next reader that finds none judges again, and two rows can land. Both are read from logs in which
   every bid has landed or been given up and every probe item has ended, so no run row is still to
