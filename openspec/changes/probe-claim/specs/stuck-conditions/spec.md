@@ -2,11 +2,12 @@
 
 ### Requirement: A probe row names its bid, and a void row the probe row it ends
 
-A probe row is the row an Igor appends to the execution log to bid for a condition's probe. It SHALL
-name one condition's key, the condition's last occurrence row as its bid read it, the item it would
-take and an identifier unique to the row, and belongs to that occurrence's cooldown whatever its
-storage order. A void row, appended to end an Igor's own probe row, SHALL name that row's
-identifier. A probe item's run row SHALL name each probe row the bid that took it appended.
+A probe row is a row an Igor appends to bid for a condition's probe, one per key its item probes.
+It SHALL name that key, the condition's last occurrence row as the bid read it, the item and a
+unique identifier, and SHALL count in that occurrence's cooldown whatever its storage order. A void
+row SHALL name the identifier of the Igor's own probe row it ends. A probe item's run row SHALL
+name, and so end, each probe row of the bid that took the item, and SHALL count in their
+cooldowns.
 
 #### Scenario: A void row names the probe row it ends
 

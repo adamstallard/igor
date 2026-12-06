@@ -2,8 +2,11 @@
 
 - [ ] 1.1 Give every probe row an identifier unique to it, and have a void row carry the
       identifier of the row it ends
-- [ ] 1.2 In `probeRunning`, the probe row that holds the scope is the oldest probe row for the
-      key, newer than the last occurrence, that has not ended or lapsed, in storage order. Read
+- [ ] 1.2 In `probeRunning`, which answers for one condition key, the probe row that holds the
+      condition's scope, stopping work there while the probe runs, is found among the probe rows
+      whose named occurrence row (task 2.13) is the condition's last occurrence row: the oldest of
+      them, in storage order, that has not ended or lapsed.
+      Read
       storage order as each partition's line order, earlier days first, and accept that it can
       differ from the order the store accepted the rows at midnight, where a row stamped before
       midnight can be accepted after a row already in the next day's file. This replaces the walk that answers from the newest probe row
@@ -74,7 +77,7 @@
       settle interval, by the judging Igor's clock, after its first read that showed a meeting or
       clearing run row of the cooldown, and judge nothing from it where task 2.3's read would
       fail. Tests: *A judging read shows a probe row landed before it*, *A read before the probe
-      settle interval judges nothing* and *A judging read that fails judges nothing* and *A judging read that fails judges nothing*
+      settle interval judges nothing* and *A judging read that fails judges nothing*
 - [ ] 2.13 A probe row names the occurrence row its bid read as current, and belongs to that
       occurrence's cooldown whatever its storage order: `conditionOf` picks the deciding probe
       row, judges, and lists probe rows by the occurrence they name, not by where they sit after
