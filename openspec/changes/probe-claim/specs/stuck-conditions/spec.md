@@ -173,9 +173,8 @@ tried to write. A void row SHALL end no probe row but the one it names.
 
 #### Scenario: A probe row nobody is taking does not hold the scope
 
-- **WHEN** the probe that decided ends with a run that neither meets the condition again nor
-  clears it, or with its void row, and other Igors' probe rows are still in the log, each with
-  its void row landed
+- **WHEN** the probe row that decided has ended, and other Igors' probe rows for the same
+  condition are still in the log, each with its void row landed
 - **THEN** none of those rows holds the scope, and the next item may probe
 
 ### Requirement: An Igor that took a probe item and ends with no run row voids its row
@@ -211,9 +210,10 @@ from the event the rule counts from, such as its append: the assumed clock skew 
 ### Requirement: An item that would probe several conditions bids for them one at a time
 
 An Igor whose item would probe several conditions SHALL bid for them one at a time, in key order,
-because two Igors bidding for two keys at once can each win one key, then each void both of its
-rows, and split the same way at every probe. It SHALL append its row for the next key only once its
-row for the previous key decides, and SHALL take the item only once its row for each key decides.
+ascending by the bytes of each key, because two Igors bidding for two keys at once can each win one
+key, then each void both of its rows, and split the same way at every probe, so that no probe is
+ever taken. It SHALL append its row for the next key only once its row for the previous key decides,
+winning that key, and SHALL take the item only once its row for each key decides.
 
 #### Scenario: One item probing two conditions
 
