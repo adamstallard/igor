@@ -157,22 +157,23 @@ Where a later cycle has to post the reply a mention's run owes, as the cycle tha
 its read or one that finishes the run, and cannot post it because the mention can no longer take a
 reply, that cycle SHALL post no handoff in its place, SHALL mark the mention unanswerable, as the
 record written at the end of a mention's run marks one in `directed-interaction`, and SHALL name it in the
-cycle's report.
+summary the process logs for the cycle.
 
 #### Scenario: A reply owed on a locked conversation releases the watermark
 
 - **WHEN** a later cycle records the read of a mention's run, and the mention's conversation
   can no longer take a reply
-- **THEN** the cycle marks the mention unanswerable, and the mention holds no watermark back
+- **THEN** the cycle marks the mention unanswerable, posts no handoff in its place, and names
+  the mention in the summary it logs for the cycle
+- **AND** the mention no longer holds the mentions source's watermark back, as
+  `directed-interaction` has a mention marked unanswerable release it
 
 ### Requirement: Only a handoff that defers the item answers a mention whose read is due
 
 While the read of a run that a mention started is still due, a handoff on the mention's item
 SHALL link the mention only where `work-triage` defers the item for it until a person
-answers. Such a handoff is the reply to the mention, and no reply follows the read. No other
-SHALL link it, although `directed-interaction` has a run's handoff link its mention. Once the
-read is recorded, a handoff posted because posting the reply failed SHALL link it, and is
-its reply.
+answers. Such a handoff is the reply to the mention, and no reply follows the read. No other handoff
+SHALL link it, although `directed-interaction` has a run's handoff link its mention.
 
 #### Scenario: A handoff from such a run does not answer the mention
 
@@ -195,8 +196,9 @@ its reply.
 From the start of a run that a mention started on the Igor's own two-phase artifact, the
 mention SHALL count as one a worker is acting on, so that
 `directed-interaction` starts no second run for it while the run's consistency read is still
-to be made. The counting ends at the first of three: a reply or handoff of the Igor's that answers the mention, a stop
-said while the run or its read is pending, or the run's end with nothing pushed.
+to be made. The counting ends at the first of four: a reply or handoff of the Igor's that answers the mention, a stop
+said while the run or its read is pending, the run's end with nothing pushed, or the mention
+being marked unanswerable.
 
 #### Scenario: A mention whose read the budget refused is not worked twice
 
@@ -893,7 +895,8 @@ A run that gets as far as its review request SHALL write, in the execution log, 
 commit and whom it was to ask. On every cycle the loop SHALL check each own open two-phase
 artifact on which no read is due, whose item is neither deferred nor claimed, and whose head
 commit an entry names. Taking no claim, it SHALL ask each person with authority whom the
-entry names and who, since that commit, was not asked to review and submitted no review.
+entry names and who, since that commit, was not asked to review and submitted no review; a
+request the code host refused counts as asked.
 
 #### Scenario: A reviewer whose permission could not be read is asked later
 
@@ -1661,9 +1664,8 @@ setup. Without a posted handoff the item SHALL stay a candidate.
 Where the write of a run's transcript or record failed only after its last try, the run
 SHALL push nothing and the Igor SHALL post the handoff it posts where the item will be
 tried again. The Igor SHALL NOT defer the item, whatever `work-triage` says of an item handed
-back. For a mention's run, that handoff SHALL link no mention, and the Igor SHALL post no reply saying that it could not
-answer, whatever `directed-interaction` says of a mention's run that fails or that ends with
-its reply.
+back. For a mention's run, that handoff SHALL link no mention, whatever `directed-interaction`
+says of a mention's run that ends with its reply.
 
 #### Scenario: Four lost races cost the run and not the item
 
@@ -2133,13 +2135,12 @@ read's run, a fix round and an archive step count as workers here.
   reserve, and the role's step makes a model call for the run's description
 - **THEN** the gate admits the call on that seat, and the run goes on to its push
 
-#### Scenario: A step after a fix round runs on the fix round's seat
+#### Scenario: A step after the read that follows a fix round runs on that read's seat
 
-- **WHEN** a change in force puts a step before the push of a read's commit, a read's fix
-  round has ended on the read's seat, and the gate then chooses no seat, that seat being
+- **WHEN** a change in force puts a step before the push of a read's commit, the read made
+  after a fix round has ended on a seat, and the gate then chooses no seat, that seat being
   refused only for a reserve
-- **THEN** the gate admits the step's call on that seat, where the fix round ran, and the
-  read's commit is pushed
+- **THEN** the gate admits the step's call on that seat, and the read's commit is pushed
 
 ### Requirement: A step the gate still refuses costs the run and not the item
 
@@ -2164,13 +2165,13 @@ after a read or fix round, as a refusal of that read or fix round.
 - **THEN** the run pushes the first work's commit with its passed texts and nothing of
   the second work, and posts no handoff on the item
 
-#### Scenario: A refused call after a fix round ends as a refused fix round does
+#### Scenario: A refused call after a read ends as a refused read does
 
-- **WHEN** a change in force puts a step before the push of a read's commit, a read's fix
-  round has ended, and the gate refuses a call of that step because the seat is at 100% of
-  a window
-- **THEN** the attempt is discarded and nothing is posted, as *A read the budget does not
-  admit waits, with nothing posted* has it for a refused fix round
+- **WHEN** a change in force puts a step before the push of a read's commit, the read made
+  after a fix round has ended, and the gate refuses a call of that step because the seat is
+  at 100% of a window
+- **THEN** the read and its pending commit are discarded and nothing is posted, as *A read
+  the budget does not admit waits, with nothing posted* has it for a refused read
 
 ### Requirement: A step that a stop or a lost claim ends has not refused the text
 

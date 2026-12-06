@@ -576,8 +576,11 @@ RaceCostsNoRun == ~discarded
 \* record's write failed outright takes no Start until Lift, where the write it
 \* makes to test the branch lands. Resume and Finish are not held back. The spec
 \* holds back a finish that owes only its closing entry and makes that entry
-\* the test write; the model leaves this out, so Lift closes no record. The
-\* model thus allows more than the spec does, and what it proves still holds. The model sets the stop only at the record's write before the push. The
+\* the test write; the model has neither that hold nor that entry, so Lift
+\* closes no record and no invariant here covers a test write that closes one.
+\* The spec sets the stop at any refused write a run makes; the model sets it
+\* only at the record's write before the push, the one write after which a
+\* push could follow, so NoRunWhileStopped covers that write alone. The
 \* requirement gives the stop to that run's process and keeps it in memory, so a process killed in a step loses it and another process holds none: either can start
 \* a run, and sets a stop of its own when that run's record is refused in turn. The
 \* configuration that turns StopRole off shows what the rule prevents.

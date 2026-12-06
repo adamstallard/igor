@@ -184,8 +184,9 @@ Code is cited by file and name; line numbers drift.
 - [ ] 7.2 A `CodeHost` operation that edits a pull request's title and body
       (`PATCH /repos/{repo}/pulls/{n}`), beside `openPullRequest` (`src/github.ts`)
 - [ ] 7.3 Re-request review from named people through `requestReviewers` (`src/github.ts`).
-      A request the code host refuses still counts as made, so no later cycle repeats it, since the
-      host would refuse it again, as it does for a person who cannot review. Where pull
+      A request the code host refuses still counts as made, so no later cycle repeats it, since
+      the host would refuse it again, as it refuses a person who cannot review. The run adds
+      each login so refused to its review-request entry, which 13.25 reads. Where pull
       request #205, which makes this `requestReviewers` return the host's reason for a
       refusal, is on `main`, that reason goes in the cycle's report
 - [ ] 7.4 Tests, including that neither operation creates a branch
@@ -371,19 +372,28 @@ Code is cited by file and name; line numbers drift.
       never spent, that a role may never consume more than its share, and that the reserve is
       checked first: add that a read's fix round, the read after it and a step's calls before a
       push may spend past a reserve and the role's `budget_share`: the fix round and the read
-      after it on the read's seat, and a step's calls on its worker's latest seat, as `seat-budget`'s *A call admitted with the run before it may spend into the
+      after it on the seat of the read before the fix round, and a step's calls on the seat of the
+      last read, fix round or worker before the step, as `seat-budget`'s *A call admitted with the run before it may spend into the
       reserve* has it
 
 - [ ] 12.5 `docs/architecture.md` §6.4 and §5.0.2: add to §6.4 that a run whose consistency
       read waits, or whose read or fix round the budget refuses, releases its claim with no
       handoff, because the pull request already shows the work and a later cycle makes the
-      read. Add to §5.0.2 that a two-phase run does not push while its transcript or record
+      read. The exception is a run every seat of which is under a stuck condition: it posts
+      the handoff that condition requires. Write the release with no handoff as the exception to §6.4's rule that exhaustion produces a posted
+      state-of-work. Retitle §5.0.2 and qualify its opening paragraph, which say correctness
+      never depends on state, and add to it that a two-phase run does not push while its transcript or record
       cannot be written to the state branch, and that a deferral that cannot be written is
       kept in the process's memory
 ## 13. Hand-over, lost claims and review requests
 
 - [ ] 13.1 A resumed revision or phase two claims as a catch-up does when a person's holder entry
-      names the Igor, and its release leaves that entry in place
+      names the Igor, and its release leaves that entry in place. *A hand-over during an open
+      two-phase artifact is told what a close does*: in place of the wait comment, post one
+      comment on a hand-over made while the Igor's own two-phase artifact is open, naming the
+      artifact and worded as #141's comment for a hand-over waiting on the Igor's own pull
+      request: through #141's code where #141 is on `main`, else with the same wording built
+      here. Tests for its scenario
 - [ ] 13.2 A claim lost before a revision or phase two publishes commits what exists onto the
       branch, requests no review, leaves a message on the item naming what exists, and leaves the
       title, body and draft state alone. *The message a lost claim leaves on a two-phase item
@@ -523,7 +533,9 @@ Code is cited by file and name; line numbers drift.
       where an archive is discarded (9.3)
 - [ ] 13.22 *The follow-up file is a file read from the worker*: the loop reads
       `follow-up-issues.md` through the check that #175's code makes on every file read from
-      the worker, before it tests 9.3's three conditions. Where the check stops the run,
+      the worker, and the code that keeps or restores the outbox's revert declarations (#189's
+      write-back, where #189 is on `main`) keeps or restores this file as it does them. The loop does this before it tests 9.3's three
+      conditions. Where the check stops the run,
       the loop resets the tree to the pushed head, commits no archive, requests no review,
       and posts a handoff on the item naming the file. Build this after #175's code is on
       `main`. Tests for both scenarios
@@ -542,7 +554,8 @@ Code is cited by file and name; line numbers drift.
       cycle, for each own open two-phase artifact on which no read is due by 13.3, whose
       item is not deferred and whose head commit has such an entry, read the permission
       (4.1) of each person the entry names for whom the pull request's timeline shows,
-      after that commit, neither a review request nor a review, and request review from
+      after that commit, neither a review request nor a review, and whom the entry does not
+      list as refused (7.3), and request review from
       each whom tasks 4.0 to 4.3 accept. Take no claim and start no run for it. Tests for
       each scenario
 - [ ] 13.26 *A spec-check script that cannot run is an occurrence without a handoff*
@@ -803,7 +816,7 @@ Code is cited by file and name; line numbers drift.
       archive step among them, is
       passed to `budgetGate` as answering for that mention's requester, so #140's
       `conversation_share` and `requester_share` bound them, and 13.37 sorts a refusal by
-      either bound as one that ends without a person. `budgetGate` ties a read to its fix round and the read after that: it chooses a seat for each of those two as for any call, and where it chooses none, and the read's seat is refused only for a reserve (the seat's, or the role's where a change in force gives a role one) or for the role's `budget_share`, it admits the call on that seat (where #143 is on `main`, a seat that #143 holds until it reads the seat again after the line crossed its last reading counts as refused for a reserve); neither `conversation_share` nor `requester_share` refuses the other two, nor a step's call before the push of a commit that the read, its fix round or the read after it makes. A seat at 100% of a window, and any other rule that stops a seat, still refuses them. `budgetGate` is still called for them, so that each call is given its seat and its spend is recorded against that seat and both bounds. Where either bound refuses the read, the loop posts #140's
+      either bound as one that ends without a person. `budgetGate` ties a read to its fix round and the read after that: it chooses a seat for each of those two as for any call, and where it chooses none, and the read's seat is refused only for a reserve (the seat's, or the role's where a change in force gives a role one) or for the role's `budget_share`, it admits the call on that seat. Where #143 is on `main`, a seat counts as refused for a reserve while #143 holds it after its line crossed the seat's last reading, until #143 reads the seat again; a seat #143 passes over for want of any reading still refuses, since nothing then shows it is under 100% of its window. Neither `conversation_share` nor `requester_share` refuses the fix round or the read after it, nor a step's call before the push of a commit that the read, its fix round or the read after it makes. A seat at 100% of a window still refuses them, and so does an open stuck condition on the seat or any rule other than a reserve or `budget_share` that keeps the gate off a seat. `budgetGate` is still called for them, so that each call is given its seat and its spend is recorded against that seat and both bounds. Where either bound refuses the read, the loop posts #140's
       reply that tells a mention its answer waits for the share, under #140's
       conditions for that reply, counting as already given only a reply posted since the
       run's push, and a later cycle runs the read. The refusal can fall on 13.15's resume, which holds
@@ -859,8 +872,9 @@ Code is cited by file and name; line numbers drift.
       `planCycle` still offers every resume and every build after a merged specification,
       and takes as its probe only the first run on an issue: the next candidate from a
       repository the entries name, or, where no such repository has a candidate, the next candidate of any
-      repository. Only that run's opened pull request clears it; where the probe's run ends with
-      nothing to publish, `conditionOf` counts from that run's row a cooldown as long as the
+      repository. Only that run's opened pull request clears it; where the probe's run opens no pull request and has no draft refused (nothing to publish,
+      or a record it could not write), `conditionOf` counts a cooldown from that run's row, or where it
+      has none from the row appended when the item was taken as the probe, as long as the
       one that preceded this probe, before the next probe. The condition's report
       names each repository those entries name and the two cures the requirement gives: adding `pr` to the role's `allow`, or
       enabling drafts on the repository. Tests for every scenario of the six
@@ -921,14 +935,16 @@ Code is cited by file and name; line numbers drift.
       read's commit ends the run as a refused read does* with 13.38's step admission. Where
       pull request #206's `wentSilent` is on `main`, mark each run that releases its claim
       with no message, as `graceful-handoff`'s and `work-claiming`'s rules for a read still due
-      have it do, so that `wentSilent` prints no warning for it. After #140's code is on `main`, build *`igor run` makes no
+      have it do, so that `wentSilent` prints no warning for it; and set `spoke`, the flag `wentSilent` reads to tell that a run said something on its item, for a run whose message ending its claim is a reply or handoff that landed on its own pull request. After #140's code is on `main`, build *`igor run` makes no
       read or finish of a mention's run*, *A mention that a later cycle cannot reply to is
       marked unanswerable* and, in `stuck-conditions`, *The drafts condition holds back only a
       mention that would start a first run*: `planCycle` under `igor run` skips each resume
-      whose newest record row is of the kind mention's run; a later cycle whose owed reply the
+      whose newest record row names a mention the run owes a reply, whatever kind of run the row
+      records; a later cycle whose owed reply the
       code host refuses, because the mention can take none, writes #140's unanswerable mark
       and names the mention in the cycle's report; and the code that holds #140's paused
-      mentions holds for the drafts condition only a mention whose run would be a first run,
+      mentions holds for the drafts condition only a mention on an item with no open or merged
+      two-phase artifact of the Igor's, judged before triage,
       and offers none as its probe. Tests for each scenario of those requirements
 
 ## 14. The texts people read

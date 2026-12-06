@@ -161,11 +161,11 @@ no second condition and clears nothing.
 
 ### Requirement: The drafts condition holds back only a mention that would start a first run
 
-The condition under `role:<role>:drafts` SHALL hold back only a mention whose run would be
-an item's first run, until the condition clears, and SHALL take no mention as its probe.
-`directed-interaction`'s *A mention waiting while its role is paused is told so* would hold
-back every mention and might take one as the probe; each mention held still gets its
-paused reply.
+The condition under `role:<role>:drafts` SHALL hold back only a mention on an item for which
+the Igor has opened no two-phase artifact that is open or merged, until the condition clears.
+It SHALL take no mention as its probe, though `directed-interaction`'s *A mention waiting
+while its role is paused is told so* makes a held mention a condition's probe. Each mention it
+holds SHALL still get that requirement's paused reply.
 
 #### Scenario: A mention is answered while the drafts condition is open
 
@@ -176,8 +176,9 @@ paused reply.
 #### Scenario: A mention asking for work on a fresh issue waits
 
 - **WHEN** that condition is open, and someone with write access mentions the Igor on an
-  issue with no artifact of the role's, asking for work
-- **THEN** the mention is held back as a first run is, and is not the condition's probe
+  issue on which the Igor has opened no two-phase artifact that is open or merged
+- **THEN** the mention is held back as a first run is, gets the paused reply, and is not the
+  condition's probe
 
 ### Requirement: The drafts condition's probe is a new issue, from a refusing repository first
 

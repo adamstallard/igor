@@ -14,14 +14,31 @@ stop cancels a hand-over*).
 - **WHEN** a person adds `igor:frontend` to an issue while the `frontend` Igor's own phase-one
   pull request for it awaits review, and that pull request is then approved
 - **THEN** the Igor claims the issue for phase two, as `two-phase-workflow` says
-- **AND** that claim draws no comment about work in flight, and the label stays on the issue
-  when the Igor releases the claim
+- **AND** the claim for phase two draws no comment; the hand-over's one comment is the one
+  *A hand-over during an open two-phase artifact is told what a close does* requires
+- **AND** the label stays on the issue when the Igor releases the claim
 
 #### Scenario: A resumed two-phase run gives its claim back and keeps a person's label
 
 - **WHEN** an Igor runs a revision or phase two on its own two-phase pull request, on an issue
   whose `igor:<role>` label a person added, and the run ends other than by a stop
 - **THEN** the label is still on the issue afterwards
+
+### Requirement: A hand-over during an open two-phase artifact is told what a close does
+
+Where a person hands an item to an Igor while the Igor's own two-phase artifact for it is open,
+the Igor SHALL post one comment on the item that names that artifact. The comment SHALL say
+what `defer-a-closed-pull-request`'s *A hand-over waiting on the Igor's own pull request says a
+close is asked about* adds to the wait comment: that if the artifact is closed without merging,
+the Igor asks what the close meant rather than starting again. The Igor SHALL post no other
+comment about the hand-over.
+
+#### Scenario: A hand-over during phase one is told about a close
+
+- **WHEN** a person adds `igor:frontend` to an issue while the `frontend` Igor's own phase-one
+  pull request for it awaits review
+- **THEN** the Igor posts one comment naming that pull request and saying that if it is closed
+  without merging, the Igor asks what the close meant rather than starting again
 
 ### Requirement: A run that ends with its consistency read still due releases without a message
 
