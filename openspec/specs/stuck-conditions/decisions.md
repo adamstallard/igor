@@ -61,6 +61,14 @@
   the same item, and a void by item from the loser would end the winner's probe and let another
   Igor probe beside it.
   Evidence: TLC finds a violation in the change's model with each of these rules turned off: of `HeldOnlyByItsProbe` in `NoVoidLoser.cfg` and `NoVoidFailed.cfg`, of `DueProbed` in `NoVoidLoserLiveness.cfg`, and of `ExactlyOneProbe` in `NoVoidById.cfg`, which [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs and requires to fail
+- **Rationale: An Igor that took a probe item and ends with no run row voids its row.**
+  A probe row ends with a run row naming it. So when an Igor takes a probe item and stops with no
+  run row, as when the comment announcing its claim fails to post, its worker cannot start, or a
+  stop arrives before the worker runs, its row is one nobody works, holding the scope until it
+  lapses, about an hour past the run ceiling. The requirement writes down what Igor's code on main
+  already does in each of these cases, so that a rewrite of the probe keeps it.
+  Evidence: TLC finds a violation of `HeldOnlyByItsProbe` in the change's model with this rule turned off, in `NoVoidAbandoned.cfg`, and none with it on in `ProbeClaim.cfg`, `ProbeClaimRounds.cfg`, `ProbeClaimLiveness.cfg` and `ProbeClaimLivenessLosses.cfg`, each of which lets one probe item end with no run row, which [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs
+  Evidence: the probe row is voided where a probe item ends with no worker execution, [`serve.ts` on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/serve.ts#L183)
 - **Rationale: The read that decides a probe is fresh, in storage order.**
   Every Igor appends through GitHub's contents API and reads the log back through it. A read
   that missed a row another client had landed would leave an older probe row out of storage
