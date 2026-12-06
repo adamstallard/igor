@@ -32,6 +32,7 @@
   the fault lasts, and the person would never learn of it; retrying it once the fault is gone
   would need the mentions source to tell when that is. Only a spent seat budget is known to end
   on its own, at the seat's reset, so a run that failed on it posts nothing and is retried.
+  Evidence: a used-up seat's window resets so it can be spent again, [seat-budget spec](../seat-budget/spec.md)
   Evidence: decided on 2026-12-05 in the review of this change, [#140](https://github.com/adamstallard/igor/pull/140)
 - **Rationale: A mention narrows what an Igor may do.**
   An assignee counts as a holder because `work-claiming`'s *An item someone else holds is not

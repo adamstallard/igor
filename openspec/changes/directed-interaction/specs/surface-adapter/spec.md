@@ -15,6 +15,11 @@ normalized fields, and the time the comment, review or body holding it last chan
 - **THEN** the adapter returns the issue, with that comment's id, link, author, author's numeric
   id and text as its requester
 
+#### Scenario: A mention's candidate carries its own time
+
+- **WHEN** a comment mentioning the Igor last changed at 10:00, and its item last changed at 10:05
+- **THEN** the mention's candidate has 10:00 as its `updatedAt`
+
 #### Scenario: Two mentions on one item in one read
 
 - **WHEN** two people mention the Igor on one issue between two reads

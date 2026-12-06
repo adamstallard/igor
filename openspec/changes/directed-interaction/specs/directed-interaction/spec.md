@@ -13,7 +13,8 @@ An Igor SHALL learn that it was addressed from a source of mentions of its own a
 in the repositories its role's `sources` name and those holding an open pull request or issue it
 opened. The source SHALL check the author's write access before it hands a mention on. It SHALL
 read from 120 seconds below its watermark, which SHALL stay below every mention it handed on that
-the role would answer, until that mention is answered.
+the role would answer, until that mention is answered, whatever `work-discovery` says of skipped
+items.
 
 #### Scenario: A mention GitHub lists late is still found
 
@@ -215,16 +216,24 @@ Igor recorded when it asked. A stop SHALL hold back answers on the item just as 
 ### Requirement: A mention waiting for a seat is told when one returns
 
 Where no seat of the role has headroom, or the role has spent its `budget_share`, the mentions
-source SHALL hold back each mention it would answer, save a stop and a go-ahead's lifting of one,
-until neither holds, and SHALL reply, linking it, with the earliest hour a seat is back (its reset
-time), marked approximate as `seat-budget` would. It SHALL NOT post that reply where such a reply
-already links the mention, or where no hour can be stated. That reply does not answer the mention.
+source SHALL hold back each mention it would answer, save a stop and a go-ahead lifting a stop,
+until neither holds, and SHALL reply, linking it, with the earliest hour a seat is back, marked
+approximate as `seat-budget` would. It SHALL NOT post that reply where one already links the
+mention, or where no hour can be stated, as for a spent `budget_share`. That reply does not answer
+the mention.
 
-#### Scenario: The reset time is given
+#### Scenario: The hour a seat is back is given
 
 - **WHEN** someone with write access mentions the Igor while every seat of its role is spent
-- **THEN** the mentions source holds the mention back and replies, linking it, with the hour the
-  role is back
+- **THEN** the mentions source holds the mention back and replies, linking it, with the hour a
+  seat is back
+
+#### Scenario: A dry run posts no wait reply
+
+- **WHEN** `igor run --plan` finds a mention it would hold back for a seat or for the
+  conversation share
+- **THEN** it reports the reply it would post, and posts nothing, as `role-config`'s dry run
+  requires
 
 #### Scenario: The reset time is given while discovery returns the item
 
@@ -727,10 +736,11 @@ repository's collaborators can read them.
 ### Requirement: An answer to a question the Igor asked may be acted on
 
 An Igor MAY ask numbered questions, options lettered, in the description of an artifact it
-authored, writing each question and its options to the execution log as a question record.
-Where a reply from someone with write access mentions the asker and names a question and option,
-such as `2b`, the asker SHALL act on that option within its role, only where *A mention narrows what an Igor may do* allows work. The choice SHALL be matched
-against the question record, never against the artifact's text.
+authored, recording each question and option in the execution log: its text, or a digest of it
+where a requester's words would be kept off the state branch. Where a reply from someone with write
+access mentions the Igor and names an option, such as `2b`, the Igor SHALL act on it within its
+role where *A mention narrows what an Igor may do* allows work, matched against the record, never
+the artifact alone.
 
 #### Scenario: The question goes in the description
 
@@ -786,3 +796,11 @@ against the question record, never against the artifact's text.
 - **WHEN** someone edits the artifact's description to add a question or an option the Igor never
   recorded, and a reply mentioning the Igor chooses it
 - **THEN** the Igor acts on nothing, and replies that it has no record of that choice
+
+#### Scenario: A question on a private repository keeps its text off a public state branch
+
+- **WHEN** an Igor asks questions on a private repository's artifact, and the state branch is in
+  a public repository
+- **THEN** the question record holds a digest of each question's and option's text in place of
+  the text, and the Igor acts on a chosen option only where the artifact's text for it matches
+  its digest

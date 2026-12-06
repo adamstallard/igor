@@ -209,6 +209,11 @@
 ## 7. Documentation
 
 - [ ] 7.1 `README.md`: how to ask an Igor for something, and who it listens to
+- [ ] 7.1a Where `docs/architecture.md` §5.4 states rules this change replaces, rewrite it to
+      this change's: no cap on exchanges per thread or on clarifying questions, authority as
+      write access on the artifact (a lore store's `reviewers` without write access are not
+      authority), bot accounts ignored
+      rather than bounded like people, and an out-of-lane request answered rather than declined
 - [ ] 7.2 Record in `docs/architecture.md` that GitHub's moderation cannot restrain an Igor,
       which holds write access, so locking a conversation does not reach it, and that what bounds
       a runaway exchange there is open (`design.md`)
@@ -276,8 +281,10 @@
         candidate*, into `work-triage`'s *An item held by another party is never a candidate*;
       - from #171, its wording of `work-triage`'s *A candidate left untriaged is not a candidate
         triage decided about* (held seats, not a held pool), into this change's copy of that
-        requirement, keeping this change's exception in its scenario *Nothing is posted to an
-        item nobody claimed*.
+        requirement, keeping both of this change's exceptions: the reset-time reply in its
+        scenario *Nothing is posted to an item nobody claimed*, and the sentence that keeps a
+        mention's candidate when it ties on `updatedAt`, dropping only other candidates, with
+        its scenario *A mention's tie is not conceded*.
 
       #216 adds a `work-triage` requirement, *No run works a flagged-held item until it is
       released*: an item held for a question that #216 flags gets no run, this change's answer
