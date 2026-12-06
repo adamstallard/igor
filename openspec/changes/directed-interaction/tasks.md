@@ -309,11 +309,18 @@
 
 ## 9. Archiving
 
-- [ ] 9.1 Just before archiving, merge by hand into this change's `MODIFIED` copies the text of
-      the three changes that archive before it in
-      [#204](https://github.com/adamstallard/igor/issues/204)'s order:
+- [ ] 9.1 Just before archiving, merge by hand into this change's `MODIFIED` copies, and into
+      its `ADDED` requirement *A mention waiting for a seat is told when one returns*, the text of the three changes that archive
+      before it in [#204](https://github.com/adamstallard/igor/issues/204)'s order:
       - from #143, the `reserve` key, into `role-config`'s *Merge semantics differ by field kind*
         and *A role declares its sources, lane, behaviour, permissions, and reviewers*;
+      - from #143 too, its term "a seat it can spend", into the `ADDED` *A mention waiting for
+        a seat is told when one returns*, in place of "no seat of the role has headroom". A
+        mention then waits while every seat of the role is at or past its line, the limit #143
+        sets from the share of the seat its owner keeps back, as for a spent seat. That line
+        rises through the window, so the reply gives the earlier of a seat's reset and the
+        instant its line rises past its reading, marked approximate as #143's *A handoff for a
+        window the line shut states its crossing, marked approximate* does;
       - from #242, its wording of the scenario *An item the Igor itself holds is still a
         candidate*, into `work-triage`'s *An item held by another party is never a candidate*;
       - from #242 too, unless it by then modifies `role-config` itself, its role-file key
@@ -349,6 +356,16 @@
       state branch*, and one of *An answer to a question the Igor asked may be acted on* that
       removes the digest rule and its scenario *A question on a private repository keeps its
       text off a public state branch*. #204's list of what each change owes says so
+- [ ] 9.4 #228 archives before this change in
+      [#204](https://github.com/adamstallard/igor/issues/204)'s order, and lets a scope take its
+      one probe item only where its claim on the item holds. An answer-only run takes no claim,
+      so #228 owes an exemption for an answer-only probe from that claim check alone, keeping
+      its other two checks: the earliest probe row for the condition, the execution-log row an
+      Igor writes to bid for the probe, is the Igor's own, and no run settled the condition
+      during the cooldown. Without it, a held mention that gets only an answer can never be a
+      condition's probe (1.2h). Before archiving, check that #228's text carries the
+      exemption; where it does not, add it here, as a `MODIFIED` copy of the `stuck-conditions`
+      requirement holding that claim check
 - [ ] 9.2 When archiving, point `.github/workflows/tla-directed-interaction.yml` at the
       archived change's `model/` directory, both its path filters and its working directory, so
       the workflow does not fail on the push that moves the change

@@ -37,6 +37,11 @@
   query and lane: triage cannot judge such an item without a seat, so it holds discovery's
   watermark below it and is a candidate again each cycle. The person who mentioned the Igor
   there would hear nothing until a seat was back and the reply no longer mattered.
+  Under #143, which archives before this change, a seat's owner, the person whose subscription
+  it is, keeps back a share of it, and a seat at or past the line that share sets is not one the
+  role can spend. While every seat of the role is at or past its line, a mention waits as for a
+  spent seat, with the same reply, since answering would spend the share the owners keep back.
+  The line rises through the window, so the hour in that reply can come before the seat's reset.
   Evidence: a candidate left untriaged holds its source's watermark back, [work-triage spec](../work-triage/spec.md)
 - **Rationale: A mention being answered counts as being acted on.**
   A failed run's reply counts as the mention's answer, so the mention stops being acted on once
@@ -70,7 +75,12 @@
   hit the condition's fault: a run with no commands cannot hit a refused-command condition, and
   would finish without testing the fault, clearing the condition uncured. A refused-command condition on a role whose held mentions cannot
   hit it then waits for a discovered item, or for a person to cure the fault, since clearing it
-  uncured would only restart the failures it stopped.
+  uncured would only restart the failures it stopped. #228, which archives before this change,
+  lets a scope take its probe item only where its claim on the item holds, and an answer-only
+  run takes no claim; #228 owes an exemption for an answer-only probe from that check alone. Its
+  other two checks, that the earliest probe row, the execution-log row an Igor writes to bid for
+  the probe, is the Igor's own, and that no run settled the
+  condition during the cooldown, still keep a second Igor from probing.
   Evidence: a condition stops its scope taking new items and says what would cure it, and clears only after a cooldown through one probe item, [stuck-conditions spec](../stuck-conditions/spec.md)
 - **Rationale: A mention narrows what an Igor may do.**
   An assignee counts as a holder because `work-claiming`'s *An item someone else holds is not
