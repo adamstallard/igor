@@ -674,7 +674,9 @@ Code is cited by file and name; line numbers drift.
       unarchived (9.3). A later resume asks the gate before it claims (13.15), so the
       handoff is not repeated. Tests for each scenario of the requirement and for *The read
       is a new run for the gate*
-- [ ] 13.38 Twenty-nine requirements: *An item the stop kept from starting holds its
+- [ ] 13.38 Thirty-two requirements: *A step's calls are admitted with the worker's
+      run*, *A step the gate still refuses costs the run and not the item*, *A mention that
+      arrives while its role is stopped is told once that the role is paused*, *An item the stop kept from starting holds its
       watermark back*, *A step that a stop or a lost claim ends has not refused the text*, *A share that refuses a mention's archive step
       does not make it wait*, *A record write that only lost races or went
       unanswered defers nothing*, *A refused record write stops the role's new runs*, *A refused text of a worker's second work leaves the first work to be published*, *A read that
@@ -769,7 +771,7 @@ Code is cited by file and name; line numbers drift.
       candidate and holds its source's watermark back as the next sentence's item does. Where the write failed at once, `runItem`
       posts the handoff of a run that fails before it publishes, defers the item where
       that handoff's post landed, and sets an in-memory stop on the role: `planCycle`
-      starts no worker's run for the role, a mention's run and a revision included, while 13.15's resume and the finishing resume go on; an item it chose and did not start for the stop holds its source's watermark back through the code that holds it back for an item a stuck condition kept the cycle from taking; the summary the process logs for the cycle
+      starts no worker's run for the role, a mention's run and a revision included (a mention the stop holds back gets #140's reply that the role is paused; the loop posts it only where it finds no such reply of its own linking the mention, and the mention holds the mentions source's watermark back), while 13.15's resume and the finishing resume go on; an item triage chose and `planCycle` did not start because of the stop holds its source's watermark back through the code that holds it back for an item a stuck condition kept the cycle from taking; the summary the process logs for the cycle
       names the stop, its cause and that a landed state-branch write lifts it; and, while the stop stands, each cycle of that process tries one state-branch write and lifts the stop when
       it lands: the deferral where the process holds one in memory, and otherwise an
       execution-log row of a kind of its own, which is not a run and which no reader counts toward spend, a recurrence or a condition. That row lands only as the stop lifts, and says that the role was stopped and from when. A failed write of an entry that closes or adds to a row, made after the push, ends the cycle and releases the claim; it sets no stop and defers nothing, and the finishing resume makes it again. Where `deferred.json` cannot be written either, the process keeps the
@@ -786,7 +788,7 @@ Code is cited by file and name; line numbers drift.
       archive step among them, is
       passed to `checkBudget` as answering for that mention's requester, so #140's
       `conversation_share` and `requester_share` bound them, and 13.37 sorts a refusal by
-      either bound as one that ends without a person. `checkBudget` admits a read together with its fix round and the read after that: it chooses a seat for each of the other two as for any call, and where it would choose none only because every seat is at its line or the role's `budget_share` of it is used, it admits the call on the read's seat; neither bound refuses the other two. A seat at 100% of a window, and any other rule that stops a seat, still refuses them. `checkBudget` is still called for them, so that each call is given its seat and its spend is recorded against that seat and both bounds. Where either bound refuses the read, the loop posts #140's
+      either bound as one that ends without a person. `checkBudget` admits a read together with its fix round and the read after that: it chooses a seat for each of the other two as for any call, and where it would choose none only because no seat has headroom above its reserve or the role's `budget_share` is used, it admits the call on the read's seat; neither bound refuses the other two. A seat at 100% of a window, and any other rule that stops a seat, still refuses them. `checkBudget` is still called for them, so that each call is given its seat and its spend is recorded against that seat and both bounds. Where either bound refuses the read, the loop posts #140's
       reply that tells a mention its answer waits for the share, under #140's
       conditions for that reply, counting as already given only a reply posted since the
       run's push, and a later cycle runs the read. The refusal can fall on 13.15's resume, which holds
@@ -801,7 +803,7 @@ Code is cited by file and name; line numbers drift.
       text that makes no model call. Where the function holds a step, `runItem` writes the
       two passed texts to the state branch in the transcript's commit, through the code
       that writes a transcript, so that they are redacted or withheld as it is; a text kept off
-      the state branch counts as missing. A step that a stop or a lost claim ends before it passed or refused a text is neither case below: `runItem` goes on as 13.2 has it for a lost claim and as `task-execution`'s stop handling has it for a person's stop. Where the function refuses a text and allows no further
+      the state branch counts as missing. A model call a step in the function makes is passed to `checkBudget` as a call of that worker's run: `checkBudget` chooses a seat as for any call, and where it would choose none only because no seat has headroom above its reserve or the role's `budget_share` is used, it admits the call on the worker's seat. Where it still refuses, the function has neither refused a text nor met a step that cannot be run: `runItem` pushes nothing, writes the transcript and the ordinary run row as for any failed run, posts the handoff with the sentence that the item will be tried again, and defers nothing. A step that a stop or a lost claim ends before it passed or refused a text is neither case below either: `runItem` goes on as 13.2 has it for a lost claim and as `task-execution`'s stop handling has it for a person's stop. Where the function refuses a text and allows no further
       try, or a step in it cannot be run, `runItem` stores neither text, appends no row for what the run owes and pushes nothing; it writes the transcript and the ordinary run row as for any failed run, posts the handoff of a run
       that fails before it publishes, and defers the item where that post landed. The function takes the worker's texts once for each time the worker's work is committed in a run: on `main` that is once. This task builds `runItem` to take the works in order: it calls the function for a work before the worker is started again, does not start it again where the function refuses that work's text, and, where the function refuses a text of a later work or cannot be run for it, stores the earlier work's texts, writes the row and pushes the earlier work's commit alone. A change that starts the worker again in one run (pull request #189) supplies the second start; this task's tests reach that path with a test step and a second start injected into `runItem`. For a role with a
       step, 14.8's line and 14.10's reply are never written: 14.12's lines stand in.
@@ -818,7 +820,7 @@ Code is cited by file and name; line numbers drift.
       stand-in check.
       Extend 5.2's `universalSkip` to admit the finishing resume. Its claim is exempt from
       the hand-over wait, as `work-claiming`'s delta makes every resume's claim. Tests for
-      each scenario of the twenty-nine requirements, for *A run stopped during its archive step
+      each scenario of the thirty-two requirements, for *A run stopped during its archive step
       is not finished while the stop stands*, *A run still going is not resumed beside
       itself* and *A read that waits for budget holds no watermark back*, and for
       `work-triage`'s *A specification of one's own whose run ended unfinished is a
@@ -1097,7 +1099,7 @@ when phase two starts.
       that arrives meanwhile. Each rule that task 13.38 builds is a constant of the model,
       and each invariant's comment names the requirement it checks. The task is to build
       13.15, 13.37 and 13.38 so that each constant's rule holds in the code: the row before the push, and no push where the row cannot be written; the read's report
-      before the read's commit; a write of the row that lost a race made again;
+      before the read's commit; a write of the row that lost a race made again; no new run by a process whose row the state branch refused until a write of its own lands; the watermark held back for an item that stop kept from starting;
       the finish only where the row's commit is on the branch; no archive step by a resume of either kind
       once the last body is written; the claim before any step;
       the look for a reply before posting one; the record's commit in the last body; the

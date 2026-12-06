@@ -20,18 +20,6 @@
   after a draft is refused for any reason is a choice pull request #189 puts to this
   project's owner; this change does not make that retry.
 
-### Choices the owner has not made
-
-- **A publishing step that the budget gate refuses.** Under pull request #153 several
-  signing calls follow the worker before anything is pushed. Where the budget gate refuses
-  one of them because the worker's run used up the seat, the step cannot be run, and *A
-  run whose text its step refuses has failed before it published* has the run push
-  nothing, post its handoff and defer the item until a person answers. No person is
-  needed: the step could run once the seat's usage window resets. The choices are to admit the step's calls with the
-  worker's run, as a fix round is admitted with its read; to push nothing, post no
-  handoff and leave the item a candidate; or to keep the handoff and the deferral. Until
-  the owner chooses, the specs state the last.
-
 ## What a change that adds a publishing step has to provide
 
 No change in force gives a role's publishing a step that can refuse text, so the
@@ -68,7 +56,10 @@ finished by a later cycle to publish signed text, #153 has to provide these:
 - the stuck-condition keys under which its check cannot run, and a stuck condition of
   #153's own that stops the role where #153's step cannot be run for a cause that needs
   a person, since otherwise each further item costs a worker's whole run before it is
-  deferred. This holds whichever way the choice above goes;
+  deferred;
+- its step's model calls passed to the budget gate as calls of the worker's run, so that
+  the gate admits them with that run as *A step's calls are admitted with the worker's
+  run* has it;
 - a description and a reply for a first work, written and signed before a second start
   of the worker, where #189 is in force too;
 - a statement that where #153's check before a model step finds a person's stop or a

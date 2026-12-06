@@ -273,3 +273,27 @@
   resume and a test that nothing moved on the branch since the read; and leaving the
   repeated reads.
   Evidence: at commit [bd6239e6](https://github.com/adamstallard/igor/pull/150/commits/bd6239e6) of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150), the change's requirement *A read the budget does not admit waits, with nothing posted* has the loop "discard the attempt, with any edit the fix round made" where the gate refuses a fix round.
+- **Rationale: A step's calls are admitted with the worker's run.**
+  A step that runs after the worker and before the push makes model calls of its own. A
+  gate that admitted the worker and then refuses the step leaves finished work that
+  cannot be published, and a later cycle has to run the whole worker again to get back
+  to the same step. The gate therefore admits the step's calls with the worker's run, on
+  another seat with headroom where there is one and on the worker's seat otherwise,
+  on which those calls can spend into the reserve and past the role's `budget_share`. A seat at 100% of a window still refuses,
+  since the provider would refuse the call. That refusal ends when the window resets,
+  so *A step the gate still refuses costs the run and not the item* has it cost the
+  run and defer nothing.
+  Rejected: letting the gate refuse the step as it refuses any call, for the repeated
+  worker runs described. For a seat that still refuses: handing the item back and
+  deferring it until a person answers, though no person is needed; and pushing nothing
+  with no handoff, which `graceful-handoff` forbids for a claimed item.
+  Evidence: at commit [9594a11b](https://github.com/adamstallard/igor/pull/150/commits/9594a11b) of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150), the change's requirement *A run whose text its step refuses has failed before it published* has a run whose step "cannot be run" push nothing and its item deferred, and a step the gate refuses was such a step.
+- **Rationale: A mention that arrives while its role is stopped is told once that the role is paused.**
+  A person who mentions the Igor is waiting for an answer, and a stop kept in one
+  process's memory shows nowhere they can look. The mention gets one reply saying the
+  role is paused, which is what `directed-interaction` gives a mention whose role is
+  paused, and it is answered after the stop lifts.
+  Rejected: holding the mention back in silence, with the process's log as the only
+  notice; and answering it all the same, which starts a run whose record the state
+  branch refuses.
+  Evidence: [adamstallard/igor#140](https://github.com/adamstallard/igor/pull/140) at commit 17cac618 recommends, under the heading "What a mention gets while its role is stopped by a condition or ahead of pace", to "hold the mention back as a spent seat does and reply once", with a reply that says the role is paused.

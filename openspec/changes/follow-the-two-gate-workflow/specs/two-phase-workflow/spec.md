@@ -1685,6 +1685,23 @@ finish go on.
   of a deferral it holds in memory or of a log row that records the stop, lands
 - **THEN** the role takes items again from that cycle on
 
+### Requirement: A mention that arrives while its role is stopped is told once that the role is paused
+
+Where the stop of *A refused record write stops the role's new runs* keeps a process from
+starting a mention's run, the Igor SHALL give the mention, once, the reply
+`directed-interaction` gives a mention whose role is paused, and SHALL keep the mention
+to answer on a later cycle, with its source's watermark held back. That reply leaves the
+mention unanswered.
+
+#### Scenario: A mention during the stop gets one reply
+
+- **WHEN** a role is stopped in that way, and a person with write access mentions the Igor
+  on one of its pull requests
+- **THEN** the Igor replies once, linking the mention, that the role is paused, and starts
+  no run for it
+- **AND** a later cycle of the stopped process posts no second such reply, and the mention
+  is answered once the stop has lifted
+
 ### Requirement: An item the stop kept from starting holds its watermark back
 
 An item that triage chose and the cycle did not start because of the stop of *A refused
@@ -1896,7 +1913,7 @@ that read SHALL still count against both shares.
 
 Where the budget gate admits a consistency read on a seat, it SHALL choose a seat for that
 read's fix round, and for the read after the fix round, as for any call. Where it would
-choose none only because seats are at the reserve `seat-budget` keeps, or the role's
+choose none only because no seat has headroom above its reserve, or the role's
 `budget_share` is used, it SHALL admit them on the read's seat, whatever `seat-budget` says
 of the reserve. It SHALL still refuse them on a seat at 100% of a window, and wherever
 another rule stops a seat.
@@ -2012,6 +2029,36 @@ its step refuses has failed before it published* says.
 
 - **WHEN** the step refuses the first work's description with no further try allowed
 - **THEN** the worker is not started again, and the run has failed before it published
+
+### Requirement: A step's calls are admitted with the worker's run
+
+Where the budget gate admitted a worker's run, and a step that can refuse that run's text
+then makes model calls for it, the gate SHALL choose a seat for each call as for any call. Where it would
+choose none only because no seat has headroom above its reserve, or the role's
+`budget_share` is used, it SHALL admit the call on the worker's seat, whatever `seat-budget`
+says of the reserve and of `budget_share`. A seat at 100% of a window, or one another rule stops, still
+refuses the call.
+
+#### Scenario: A step runs though the worker used up the seat's headroom
+
+- **WHEN** a worker's run used up the headroom of the role's only seat, and the role's step
+  then makes a model call for the run's description
+- **THEN** the gate admits the call on that seat, and the run goes on to its push
+
+### Requirement: A step the gate still refuses costs the run and not the item
+
+Where the budget gate still refuses a call of a step that can refuse a run's text, the
+step SHALL count neither as
+one that refused the text nor as one that cannot be run. The run SHALL push nothing and the
+Igor SHALL post its handoff, saying that the item will be tried again. The Igor SHALL NOT
+defer the item, whatever `work-triage` says of an item handed back.
+
+#### Scenario: A seat at its limit during the step defers nothing
+
+- **WHEN** a worker's run has ended, and the gate refuses the step's call because the seat
+  is at 100% of a window
+- **THEN** the run pushes nothing, the handoff says the item will be tried again, and a
+  cycle after the window resets takes the item with no person's answer
 
 ### Requirement: A step that a stop or a lost claim ends has not refused the text
 
