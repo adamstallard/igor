@@ -316,12 +316,11 @@ the mention.
 
 ### Requirement: A mention waiting while its role is paused is told so
 
-Where a rule in force other than a spent seat or `budget_share` stops the role's new runs, such as
-a `stuck-conditions` condition, the mentions source SHALL hold back each mention the role would
-answer, save a stop and a go-ahead lifting a stop, until runs may start again; once a condition's
-cooldown has passed, the earliest mention it holds SHALL be its probe. It SHALL reply once, linking
-the mention, that the role is paused, with the cause where the rule gives one, and SHALL NOT reply
-again.
+Where a rule in force other than a spent seat or `budget_share` stops the role's new runs, the
+mentions source SHALL hold back each mention the role would answer, except a stop and a go-ahead
+lifting a stop, until the rule lifts. After a `stuck-conditions` condition's cooldown, the earliest
+held mention whose run could hit its fault SHALL be the condition's probe. The source SHALL reply
+once to each held mention, linking it, that the role is paused, giving the rule's cause if any.
 
 #### Scenario: A paused role says what would cure it
 
@@ -350,8 +349,17 @@ again.
 #### Scenario: A held mention is the condition's probe
 
 - **WHEN** the condition's cooldown has passed, and mentions are held back for it
-- **THEN** the earliest mention held for it is answered as the condition's one probe item, and the
+- **THEN** the earliest mention held for it whose run could hit the condition's fault, such as an
+  unset seat token, is answered as the condition's one probe item, and the
   condition clears or stays by that run's outcome, as `stuck-conditions` says of a probe
+
+#### Scenario: A mention does not probe a condition its run cannot hit
+
+- **WHEN** a condition about a refused command stops the role, its cooldown has passed, and every
+  held mention is on a pull request from a fork, where *An answer runs no commands on a fork's
+  code* lets its run run no commands
+- **THEN** no held mention is its probe, and the mentions stay held until a discovered item
+  probes the condition and it clears
 
 #### Scenario: A mention held for a pause is answered once the pause ends
 

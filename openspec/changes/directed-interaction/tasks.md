@@ -74,9 +74,13 @@
       the role or on every seat it could answer on, hold back each mention the role would answer, with 1.2g's
       exceptions for a stop and for a go-ahead lifting a stop, and keep the watermark below it
       (1.1). Reply once, linking the mention, that the role is paused, with the cause where the
-      rule gives one, such as what a condition's cure key says would cure it; never post a second such reply to that mention. Once the
-      condition's cooldown has passed, answer the earliest mention held as the condition's one probe
-      item, so a role whose only incoming work is mentions can clear its condition
+      rule gives one, such as what a condition's cure key says would cure it; never post a second such reply to that mention. Where the
+      rule is a stuck condition, once its cooldown has passed, answer the earliest held mention whose run could hit the condition's
+      fault, such as an unset seat token, as the condition's one probe
+      item, so a role whose only incoming work is mentions can clear its condition. A run that
+      runs no commands, such as one on a fork's pull request (2.0a), cannot hit a condition about a
+      refused command, so such a mention never probes one; where no held mention could, the
+      condition waits for a discovered item to probe it
 - [ ] 1.3 Requests are their own source and are considered first
 - [ ] 1.4 Tests: mentioned outside the query reaches triage; a stranger's mention outside it
       does not; a request is screened like any other candidate; an answered mention is not

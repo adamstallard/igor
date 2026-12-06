@@ -9,17 +9,6 @@ is drastic. `conversation_share` bounds what an exchange spends, and a stop ends
 bounds its noise. *Recommended:* nothing for now, since no requirement of this change waits on
 the answer.
 
-### Which conditions a mention's run can probe
-
-A condition clears when its probe item runs without hitting the condition's fault again, and
-the earliest held mention is the probe. An answer-only run often runs no commands, and on a
-fork's pull request it runs none by rule, so it cannot hit a condition about a refused command:
-that condition clears without being cured, and reopens only once the fault has recurred as many
-times as `stuck-conditions` needs to raise a condition. *Recommended:* let a mention probe only
-a condition its run could hit, such as an unset seat token. For a refused-command condition,
-keep holding mentions until a discovered item probes it; a role with no discovered items then
-holds its mentions until a person cures the fault and the condition's next probe finds it gone.
-
 ### Whether a role that claims on Linear asks numbered questions
 
 A role that claims on Linear opens its pull requests on GitHub. An option chosen there gets only
@@ -54,3 +43,21 @@ update showed 10 to 12 seconds late. Approvals, reviews by someone other than th
 author, line comments and comment edits were not measured; task 1.1 says to measure each once
 before its code is written. If one lags longer, the fallback is a larger margin, ten times its
 lag. *Recommended:* measure them before task 1.1 is built.
+
+## Known Limits
+
+### A private repository's mention words reach the state branch in a worker's transcript
+
+An answering run's transcript goes to the state branch, as `task-execution` records every
+worker's, and it carries the mention's words. On a public state branch, a private repository's
+words then become public, though *A requested item records who asked and what they said* puts a
+link in place of those words in the run's entry, its record in the execution log; the transcript
+is a separate file that requirement does not cover. This closes when #220 archives: its *Nothing from a private
+repository is written to a public state branch* covers the transcript.
+
+### Lore more private than the item can reach a public reply
+
+A reply on a public repository can repeat lore the worker was given, and `lore-firing` in force
+filters lore by scope alone, the roles an entry applies to, with no check of how private the
+entry's source is. This closes when #216 archives: its `lore-firing` requirements
+withhold from every run any lore more private than the run's item.
