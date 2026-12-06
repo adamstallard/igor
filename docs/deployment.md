@@ -9,7 +9,7 @@ credentials, and the handful of things that go wrong.
 
 ## What the machine needs
 
-Igor shells out rather than reimplementing, so four things must be on the path:
+Igor shells out rather than reimplementing, so five things must be on the path:
 
 | | for |
 |---|---|
@@ -17,6 +17,7 @@ Igor shells out rather than reimplementing, so four things must be on the path:
 | `gh` | the tracker and the code host |
 | `claude` | triage, execution, and reading a seat's usage |
 | `node` 26+ | Igor itself |
+| `python3` | the inquisitor skill's scripts, which run under it. Without it Igor still runs, but its lore search skips the questions branches, where people's answers to agents' questions are kept; it cannot confirm an automated `Inquisitor: ` reply, so workers ignore such replies; and a later run never gets the answer to a question filed on a repository more private than the one being worked |
 
 The floor is 26 rather than something older because Igor resolves provider reset phrases with
 `Temporal`, which 26 is the first release to ship unflagged.
@@ -106,7 +107,18 @@ no server: minting a token and calling the API are outbound, and the Igor polls.
        GITHUB_APP_ID=<App ID>
        GITHUB_APP_PRIVATE_KEY_FILE=/etc/igor/<role>.pem
 
-   Start the Igor. If anything is missing or wrong, it refuses to start and names it.
+4. **Publish its identity.** Run `igor identity <role>` on the host as the service user, with
+   `/etc/igor/<role>.env` loaded as for the `check` below.
+   It prints the contents of `igors/<role>.yaml`: the role, the App id, the bot login and the bot
+   account's user id, and the Linear app user's id where the role acts on Linear. Open a pull
+   request adding that output, unchanged, as that file on the lore repository's default branch,
+   and merge it once reviewed. Igor refuses to start on any other form: no reordered key, comment, quoting or
+   blank line.
+   The inquisitor skill's answer session, which a person opens to answer agents' questions, reads
+   that file to tell this Igor's handbacks from anyone else's comments.
+
+   Start the Igor once the pull request is merged. If anything is missing or wrong, including the
+   file on the lore repository's default branch, it refuses to start and names it.
 
 **The credentials come from that environment and nowhere else.** A person running an Igor from
 a shell exports the same three variables. `GITHUB_APP_PRIVATE_KEY`, holding the key itself,
@@ -351,6 +363,126 @@ the provider named in a field of its own and did not stop for it. Each file's `o
 which it was, and `matched` which fields named the limit — `result` alone is the worker's own
 prose, which a crash on an item about rate limits trips too. Readable with `git show`, no
 checkout needed.
+
+## Flagged holds and their notices
+
+A *flagged run* is one whose worker met a question with a category, or ended before the Igor had
+its completed report. When such a run stops on a question it could not settle, it hands the item
+back without asking the question in the handback, and the item is *flagged-held*: Igor does not
+work it again, nor answer a mention on it, until it is released. The question is kept on the host instead, in
+`flagged-questions/<tracker>/<repo>/<item>/` under the state directory (`/var/lib/igor` under
+systemd and Docker, otherwise `$XDG_STATE_HOME/igor`, which is `~/.local/state/igor` when
+`XDG_STATE_HOME` is unset), as a randomly named `.md` file with the run's session-log copies
+beside it, whose names start with the same random name. Only the host has them; nothing of the question goes to any branch. Under `igor run`, where workers run as your own user and could read those files, Igor keeps no
+question file and no session-log copy, and the ledger row says only that the question was not
+kept. The item is held all the same, and its entry in the record below names a file that was
+never written. On the state branch, Igor keeps a record of flagged holds, with one
+entry for each hold naming its state directory's id and its question file's random name.
+
+To release an item, read its question file on the host that holds it, then run this there. Under
+`igor run` there is no file to read: ask the item's author and assignees what it needs, then run
+the command on the machine where `igor run` worked the item, as your own user. Under systemd, run
+it as the service user with the role's env file loaded and the service's state directory set; a
+shell sets neither:
+
+```bash
+sudo -u igor sh -c 'set -a; . /etc/igor/backend.env; STATE_DIRECTORY=/var/lib/igor igor release backend github/acme/api/12'
+```
+
+Under Docker, run it in the role's container, whose environment already holds the role's
+credentials and `STATE_DIRECTORY`; `maintenance` here is the role's service in the compose file:
+
+```bash
+docker compose -f deploy/docker-compose.yml exec maintenance igor release maintenance github/acme/api/12
+```
+
+`igor release`'s first argument is the role whose Igor flagged-held the item. The Igor gave back its claim when it
+handed the item back, so the item's `igor:<role>` label or Linear delegate is gone; the role is
+the one whose App posted the handback comment. On a Linear item, an edit does not release a hold as it can on GitHub (below), so
+`igor release` is the only way. `igor release` reads and writes the state branch as that role's App, with the credentials `igor run <role>` uses, so it works when run as the service user, which has no `gh` login. It prints the id of the state directory it runs against and deletes that item's files there. On
+GitHub, an edit by someone with write access to the item's repository also starts its release, which Igor then
+carries out as for `igor release`: a relabel, a change of assignee or of the `igor:<role>` holder
+label, or an edit to its title or body, counted only where the tracker names who made it. A reply never releases it. Where `igor release` says other state
+directories still hold files, find the hosts whose directories have those ids, since `igor
+release` prints its own directory's id on each host, and run it there.
+
+`igor conditions <role>` can list three notices about flagged holds, each with more than one
+cause. Some causes are seen only on the host of the state directory involved, since only it can
+look there: a release stuck on a delete refused in that directory, and a hold mismatch over a
+missing or unnamed file in it. The other causes show from any host: a question not kept; a release stuck because the role's serving
+process, the long-running `igor serve` process that works the role, uses another state
+directory; and a hold mismatch where the ledger has a hold that the record has no entry for. So
+run `igor conditions <role>` on each host, the same way as `igor release` above for your setup:
+as the service user with the env file and `STATE_DIRECTORY` under systemd, in the role's container
+under Docker, or as your own user under `igor run`. It then reads the state directory the Igor
+uses: `STATE_DIRECTORY` under systemd or in the container, or under `igor run` your own,
+`$XDG_STATE_HOME/igor` or `~/.local/state/igor`. Like `igor release`, it takes the role as its first argument and reads the state branch
+as that role's App, with the credentials `igor run <role>` uses, so it needs no `gh` login. No
+notice stops any work, and each names its section below. The
+Igor's log on the host names the items and state-directory ids behind each one; the notices
+themselves name no item.
+
+Copying a state directory while an Igor uses it, as by restoring a volume snapshot beside the
+original, is not supported. If it happens, it shows up as a hold mismatch.
+
+### Notice: question not kept
+
+A flagged run could not write its question file, so the question is not on the host. Its
+ledger row reads `needs a person, question not kept`.
+
+The Igor's log names the item and the path it could not write. Usually the state directory is
+not writable by the service user, or its id file is missing, unreadable or a link. Fix that
+first. Any session-log copies the run did move are in the item's directory.
+
+Then release the item with `igor release <role> <tracker>/<repo>/<item>` on the host whose state
+directory holds those copies. If the log says the run had no state-directory id, its hold has no
+entry and nothing on disk to delete, and a hold mismatch opens for it as well. Run the same command
+on any host, since no state directory holds anything of it; an edit by someone with write access
+also releases it.
+
+### Notice: release stuck
+
+A release was asked for and cannot finish, for one of two reasons. A delete was refused, or the
+role's serving process runs with a state directory other than the one the hold names.
+
+The Igor's log names the item, the state-directory id and, for a refused delete, the path. The `refused-paths` file in the state directory where the delete
+was refused holds the item and the path too. A
+delete is refused when a file or a directory on its path is a link, a file has more than one
+hard link or is not a regular file, or the file name the hold records is not one Igor writes.
+In each case something other than Igor changed the directory or the record: read what is at
+the path and remove it yourself. Then run `igor release <role> <tracker>/<repo>/<item>` on that host,
+which deletes the rest; if what you removed was the question file itself, add `--files-gone`.
+
+For a hold whose state directory the serving process does not use, run `igor release <role> <tracker>/<repo>/<item>` on the host whose
+state directory has that id. If that directory no longer exists, say so by releasing every hold
+that named it at once, from any host, with `igor release <role> --batch --directory <id>`.
+
+### Notice: hold mismatch
+
+The record of flagged holds on the state branch and the files in a state directory disagree.
+The Igor's log says which of three things it found:
+
+- **A hold names a question file that is not there.** A crash came between deleting the file and
+  clearing its entry, a lost record was rebuilt after a release, or the directory is a copy
+  taken before the file was written. Check that no state directory with that id still has the
+  file, looking under `flagged-questions/` on each host whose `igor release` prints that id,
+  then run `igor release <role> <tracker>/<repo>/<item> --files-gone`. To clear every hold of this kind
+  on this host's state directory at once, run `igor release <role> --batch`; copying a live state
+  directory is unsupported, so no other directory has this id, and the batch takes a file absent
+  here as absent everywhere. It
+  leaves out any hold whose session-log copies remain, since those copies hold the question's
+  text and you have not read them.
+- **Files are there that no hold names.** The hold was released through a copy of this
+  directory, which left this directory's files behind; the directory took a new id after its id
+  file was lost; or the record was lost while a run was part-way through keeping its question,
+  and was rebuilt from the ledger before that run had written its row. Read any question file
+  among them, then run `igor release <role> <tracker>/<repo>/<item> --delete-unnamed` on the host whose
+  state directory holds them.
+- **A hold has no entry at all.** The ledger has its `needs a person` row, but the record has
+  no entry for it, because its run had no state-directory id. There is nothing on disk to delete; run `igor release <role> <tracker>/<repo>/<item>` on any host.
+
+A batch release never touches a hold whose question file still exists: those are released one
+item at a time, after you have read the file.
 
 ## When something is wrong
 

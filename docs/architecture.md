@@ -311,9 +311,35 @@ and names `propose` as the next step, and `promote --by <you>` repairs one that 
 without a pull request, recording whoever ran it as the approver.
 
 
-Firing is **unbidden**. The worker never issues a query or elects to search; matching
-entries are injected before it runs. This is the property that distinguishes the design
-from RAG, and it sits entirely on the *condition* side — the payload mechanism is ordinary.
+Firing is **unbidden**. The worker never has to issue a query: matching entries are injected
+before it runs. This is the property that distinguishes the design from RAG, and it sits
+entirely on the *condition* side — the payload mechanism is ordinary.
+
+Every worker may also run `igor lore-search`, a command that hands a question to its Igor, for
+example to find an entry that firing did not inject because the role's in-scope entries exceed
+the firing budget. The inquisitor skill, which an agent runs before asking a person a question,
+uses it for its first filter, which looks for an answer already recorded. The worker writes the
+question to the command's standard input; its Igor runs the search and returns the results as
+data, never in the channel that carries injected lore. The search runs in the Igor, not in the
+worker: the worker's shell runs only the commands its role lists, with `igor lore-search` always
+among them, and the worker holds no GitHub credential.
+
+The Igor searches two kinds of place. It matches the question's words against the `active`
+entries in the run's role's scope, as plain text with no model, ranked and capped at 20 by the
+inquisitor's own rule. An entry is left out, as it is from firing, where any of its sources is
+more private than the repository of the item the run works, or where its project scope names a
+repository more private than the item's. An entry's sources are the repositories named by the
+`source` fields of its provenance items, the records of where it came from; igor never reads them
+from a provenance item's `url`. Where no provenance item has a `source`, the lore repository is
+the entry's source. It also runs the inquisitor skill's `branch-search`
+script on two `questions` branches, the item's repository's and the lore repository's. Those branches hold a file for each logged question and one for each answer. The script labels each hit, for
+instance with whether an answer may be acted on. The Igor withholds every hit from a branch whose
+repository is more private than the item's, and returns the rest with those labels unchanged. igor, the program, keeps no copy of the skill's labelling rules: who may answer is the skill's
+to decide, and igor adds only the visibility filter just described. When the Igor
+spawns a worker it sets `IGOR_RUN=worker`, which tells the skill's scripts that they run for an
+Igor and must keep a worker's limits, such as pushing nothing themselves. An inquisitor run the
+Igor starts itself, to filter a question with no worker, gets `IGOR_RUN=igor` and the same
+limits.
 
 A trigger is `(condition → intervention)`. Interventions come in three kinds:
 
@@ -400,9 +426,60 @@ the thing review exists to gate, so they belong in the review queue as proposals
 firing history attached. The rule is a threshold and a window, and there is no basis for
 choosing either yet: it needs firing history from a real store, which does not exist.
 
+**A search hit is not a firing.** Search hits are not recorded as firings or counted anywhere.
+
+A *citation* is a separate signal from a firing, and adds nothing to the fire count. It records
+that a lore entry answered a question before the question reached a person: the inquisitor skill,
+which checks for a recorded answer before an agent asks a person, found the answer in that entry.
+Citation files sit on the lore repository's `questions` branch in that skill's format. Their
+reader is the proposal step that igor issue #250 plans, which would read each entry's fire count
+and citations to propose retiring or promoting it.
+
 Deliberately not built with retrieval. Recording counts is cheap and can begin immediately;
 acting on them requires history to act on, and a threshold guessed before any data would be a
 number nobody could later argue with.
+
+### 3.4.2 What a run publishes, and flagged holds — **built**
+
+During a run the worker pushes nothing. It reports its citations, the files it would log on a
+`questions` branch (question files, and the miss files the inquisitor skill reads to tell
+whether a reply may be acted on), and any lore entry it would propose; the Igor publishes them
+when the run publishes an artifact or hands the item back. A question file goes to the
+`questions` branch of the repository its question concerns, or the lore repository's for an
+organization's question, and never to one more visible than the item. The Igor itself writes the
+fields a worker could forge: where the question was asked from, the link to the handback that
+asked it, and a person's answer, copied whole from their comment, with `authority: decision`
+only where that person has write access to what the question concerns. It pushes an answer's
+file only for a question one of its handbacks asked, which it knows from the hashes of each
+handback's questions that it records on `igor-state`, never from what the answering comment
+quotes. Two comparisons keep a private repository's name private. A question about a repository
+more private than the item is not asked in the handback: its file goes only to that repository's
+branch, and the handback says only that the work waits on a question recorded elsewhere. And
+where a question concerns a repository more private than the lore repository, whose `igor-state`
+branch holds the record, the record leaves out that repository's name, which stays in a file on
+the Igor's host under `igor serve`. Under `igor run` no file is kept, since a later worker runs as
+the same user and could read it, so no later run can fetch that question's answer.
+
+A question can have a category: `vulnerability`, `secret` or `personal`. A *flagged* run, one
+whose worker met such a question or ended before the Igor had its completed report, keeps no
+transcript, publishes no excerpt of its result, keeps only fixed words in its ledger row and
+handback, and pushes nothing to a `questions` branch. Where it stopped on a question, its
+handback asks nothing, and the Igor keeps the question in a file on its own host, under
+`flagged-questions/` in its state directory, with the execution's session-log copies beside it. Under `igor run` the worker shares the
+Igor's user and could read those files, so the Igor keeps neither the question file nor any session-log copy, and its ledger row says only that the question was not kept.
+The item is then *flagged-held*: no run works it, not even an answer run on a mention, and a
+reply does not release it; `igor release` on the host does,
+and so does an edit by someone with write access, such as a relabel or an edit to the title or
+body, counted only where the tracker names who made it. The
+flagged-hold record on `igor-state` names, for each hold, only its state directory's random id
+and its question file's random name, and a lost record is rebuilt from the ledger. A process
+deletes only in its own state directory, opening every path there without following a link, and
+clears a hold's entry only after it has itself deleted the file the entry names, or at the
+operator's `igor release --files-gone`. Three notices, which stop no work, tell the operator
+when a release is stuck, a question could not be kept, or the record and the files disagree;
+`docs/deployment.md` has their runbook. A TLA+ model, `openspec/changes/lore-search/model/`,
+checked by the `tla-lore-search` workflow, shows that no hold is released while its files remain
+and that every disagreement it models, on a state directory its own process uses, opens a notice.
 
 ### 3.5 Consolidation — backfill **scoped**, ongoing **planned**
 
@@ -510,7 +587,7 @@ This also resolves a cost problem: recognition is high-frequency, and moving it 
 model means polling and triage consume electricity rather than a subscription seat's
 rolling allowance, leaving the whole budget for actual work.
 
-**What survives:** unbidden firing, from the worker's perspective — it never elects to
+**What survives:** unbidden firing, from the worker's perspective — it never has to
 search, it receives context that already contains what matters.
 
 **What is lost:** introspective conditions. You can recognize *situations* ("this context
@@ -732,7 +809,10 @@ Items handed back live there as well, in `deferred.json`. A handoff releases the
 leaves no pull request, so nothing downstream stops the item returning — and the handoff
 comment itself lifts the item above the watermark, which is what makes it return. The record is
 what keeps the Igor quiet until a reply or an edit answers it, and losing it costs one repeated
-handoff.
+handoff. An item a flagged run handed back over a question is the exception: a reply does not
+answer it, only `igor release` on the host or an edit by someone with write access does. Such an
+item is known from its flagged ledger row, whose reason reads `needs a person`, not from
+`deferred.json`, so losing `deferred.json` costs nothing for it (§3.4.2).
 
 **Reconciliation keeps one there too, in `reconcile.json`, and it is what makes running on every
 merge affordable.** `reconcile` used to read the destination's whole pull request history each
@@ -1285,7 +1365,7 @@ and the seat that is drawn down are the same one. Reading usage already worked t
 spending did not, and the two agreed only while one seat was declared.
 
 The worker is given a search path, a home directory, the host's proxy and certificate settings,
-and that one token. Nothing else — no `GH_TOKEN`, no other seat's. It needs none of them: it
+`IGOR_RUN`, which tells the inquisitor skill that it is running in an Igor's worker, and that one token. Nothing else — no `GH_TOKEN`, no other seat's. It needs none of them: it
 edits files in a disposable tree, and claiming, commenting, branching and publishing all happen
 afterwards in the loop with the loop's own credentials. An inherited environment is a set of
 credentials the worker cannot use and an injected item can ask it to print.

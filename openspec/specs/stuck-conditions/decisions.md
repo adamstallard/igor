@@ -23,3 +23,12 @@
   clears the condition, because a clear on request would serve an operator who believes they
   fixed the credential and has not, and the seat would go straight back to failing items.
   Evidence: budget reporting showed a stopped seat as having an unreadable credential when its usage reading failed, bug-hunter finding 1 on adamstallard/igor#65
+- **Rationale: igor conditions names the role whose ledger it reads.**
+  Run as a person with their own `gh` login, it would look in that person's state directory, not
+  the service's, and could not read the Igor-only flagged-question files in the service's. Run as
+  the service user, it has no `gh` login to read the ledger. Taking the role, as `igor release`
+  does, solves both: it reads the ledger as the role's App, so the operator can run it as the
+  service user. Without the role argument, no command would list the notices rebuilt from one
+  host's state directory, `hold mismatch` over a file there and `release stuck` on a refused
+  delete; only the serving process's log would name their items.
+  Evidence: [the deployment guide](../../../docs/deployment.md), which tells the operator not to log `gh` in as the service user, so a command run as that user has only the App's credentials
