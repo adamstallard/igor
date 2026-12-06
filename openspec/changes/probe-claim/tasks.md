@@ -13,7 +13,7 @@
 - [ ] 1.2a The lapse 1.2 uses is `SWEEP_AFTER_MS`, as now. Tests: a row older than it has lapsed
       and a younger one has not
 - [ ] 1.3 A void row ends only the probe row whose identifier it carries, wherever it lands; a
-      probe's run row carries its probe row's identifier, and ends only that row
+      probe's run row carries the identifier of each probe row of its bid, and ends only those
 - [ ] 1.4 Expose, beside `conditionOf`, which probe row holds the scope, so the caller can tell
       whether it is its own
 - [ ] 1.5 Make `readLog` cache only partitions older than the reader's yesterday, so every read
@@ -79,11 +79,13 @@
       fail. Tests: *A judging read shows a probe row landed before it*, *A read before the probe
       settle interval judges nothing* and *A judging read that fails judges nothing*
 - [ ] 2.13 A probe row names the occurrence row its bid read as current, and belongs to that
-      occurrence's cooldown whatever its storage order: `conditionOf` picks the deciding probe
-      row, judges, and lists probe rows by the occurrence they name, not by where they sit after
-      the last occurrence.
+      occurrence's cooldown whatever its storage order. `conditionOf` takes each probe row's
+      cooldown from the occurrence row it names, not from where it sits after the last
+      occurrence, both to pick the deciding probe row and to judge and list probe rows.
       Tests: *A probe row filed after a new occurrence stays in its own cooldown*
-- [ ] 2.14 Give every run row and `check` row an identifier unique to the row when it is written;
+- [ ] 2.14 Give every run row and `check` row an identifier unique to the row when it is written,
+      in the append path every writer shares, so that rows other changes add, such as #143's
+      `check` row and #173's run rows, carry one too;
       on `main` a `SpendRecord` (`src/budget.ts`) carries `at`, `kind`, `seat`, `role`, `costUsd`,
       `cures`, `denials`, `tokenFingerprint`, `workerless`, `item`, `key`, `met`,
       `discriminator` and `void`, and no identifier. A probe row names its occurrence row by that

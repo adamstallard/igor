@@ -77,7 +77,7 @@
   where it sits after the last occurrence would put that row in the new cooldown: the earlier
   cooldown would be judged without it, and its run would count in a cooldown it was never a probe
   of. Naming the occurrence its bid read ties the row to its own cooldown whatever its storage
-  order, and the judgement row lists probe rows of its own occurrence only.
+  order, and the judgement row lists the probe rows of its own cooldown only.
   Evidence: in `ProbeClaimMember.tla`, a meeting run row of occurrence 0's probe items starts occurrence 1, and rows land anywhere in storage order. `JudgedWithOwnCooldown` says a reader that finds a cooldown ready to judge judges it from the probe rows naming its occurrence. Where membership comes from the occurrence a row names, in `ProbeClaimMember.cfg`, the property holds by definition, so its passing is no evidence for the rule. The evidence is that TLC finds a violation where membership comes from storage order, in `negative/NoOccurrenceMember.cfg`: a meeting run row lands ahead of another probe item's row of the same occurrence, and the reader judges that occurrence's cooldown without it. [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs both, and requires the second to fail
 - **Rationale: A condition's probe items are judged together.**
   The change allows two probe items to run for one condition at midnight, where a probe row lands
@@ -147,9 +147,11 @@
   would split the next cooldown's probe rows between two occurrence rows. Timestamps never order
   rows, so the rule picks the occurrence row by storage order, and counts probe rows naming either
   in its cooldown so that membership does not depend on which one a reader picked. No model checks
-  this rule: `ProbeClaim.tla` never has two meeting run rows of one cooldown, as its header
-  explains, so the rule rests on task 2.14's tests of *Two meeting run rows at midnight start one
-  cooldown* and *A meeting run row accepted late ahead of the occurrence row replaces it*.
+  the rule for two meeting run rows: `ProbeClaim.tla` never has two of one cooldown, and
+  `ProbeClaimMember.tla` assumes, rather than checks, that a probe row naming either counts in the
+  cooldown the first starts, as their headers explain. So that rule rests on task 2.14's tests of
+  *Two meeting run rows at midnight start one cooldown* and *A meeting run row accepted late ahead
+  of the occurrence row replaces it*.
   Evidence: the `SpendRecord` interface in [src/budget.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/budget.ts#L243-L275) has no identifier field
 - **Rationale: An Igor's reread after its probe row lands is fresh, in storage order.**
   Every Igor appends through GitHub's contents API and reads the log back through it. A read that

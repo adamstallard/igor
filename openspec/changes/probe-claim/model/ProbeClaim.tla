@@ -245,7 +245,12 @@ Start(i) ==
 \*   - rows older than the last occurrence are never read again, so the log is
 \*     cut to start at the last occurrence. An append in flight from before the
 \*     cut has issue = 0 and may land at position 1, ahead of the last
-\*     occurrence, where no reader looks, so the model drops it;
+\*     occurrence. Any other row there is never read again, and the model
+\*     drops this one too. A reader would read a meeting run row landing
+\*     there, as the occurrence row, but the dropped append is never one:
+\*     it would be a second meeting run row of the cooldown the last
+\*     occurrence ended, and the header explains why no cooldown here has
+\*     two;
 \*   - with nothing in flight and every probe row ended (`quiet`), the log is
 \*     cut to the last occurrence and any run that cleared it.
 Land(f) ==

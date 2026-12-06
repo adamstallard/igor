@@ -36,7 +36,11 @@
 (* property holds by definition, and what the model shows is that         *)
 (* NoOccurrenceMember.cfg, with membership from storage order, fails it.  *)
 (* The model checks only membership: it has no judgement rows, and leaves *)
-(* out which probe row decides.                                           *)
+(* out which probe row decides. Two meeting run rows of occurrence 0 can  *)
+(* both land, but a probe row's occ is the number 0 or 1, not the id of   *)
+(* a row. So the model cannot express a probe row naming one meeting run  *)
+(* row or the other, and assumes, without checking, that either counts in *)
+(* occurrence 1's cooldown.                                               *)
 (**************************************************************************)
 EXTENDS Naturals, Sequences, FiniteSets, TLC
 

@@ -2,12 +2,11 @@
 
 ### Requirement: A probe row names its bid, and a void row the probe row it ends
 
-A probe row is a row an Igor appends to bid for a condition's probe, one per key its item probes.
-It SHALL name that key, the condition's last occurrence row as the bid read it, the item and a
-unique identifier, and SHALL count in that occurrence's cooldown whatever its storage order. A void
-row SHALL name the identifier of the Igor's own probe row it ends. A probe item's run row SHALL
-name, and so end, each probe row of the bid that took the item, and SHALL count in their
-cooldowns.
+A probe row is what an Igor appends to bid for a probe, one per key its item probes. It SHALL name
+that key, the occurrence row of the condition's current cooldown as its bid read it, the item and a
+unique identifier, and SHALL count in that cooldown whatever its storage order. A void row SHALL
+name the identifier of the Igor's own probe row it ends. A probe item's run row SHALL name, and so
+end, each probe row of the bid that took the item, and SHALL count in the cooldowns those rows name.
 
 #### Scenario: A void row names the probe row it ends
 
@@ -35,16 +34,18 @@ Every run row and `check` row SHALL be written with an identifier unique to the 
 can meet the condition and so be an occurrence row, and a probe row SHALL name its occurrence row by
 it. Of a cooldown's probe items' run rows that meet the condition, the first in storage order SHALL
 be the occurrence row starting the next cooldown. A later one in storage order SHALL count as no
-further recurrence, and a probe row naming it SHALL count in the cooldown the first starts.
+further recurrence, and a row naming it SHALL count in the cooldown the first starts.
 
 #### Scenario: A run row and a check row carry identifiers
 
-- **WHEN** an Igor appends a run row, and another appends a `check` row
+- **WHEN** an Igor appends a run row, and another appends a `check` row, a row recording an
+  observation of the condition that spent no item
 - **THEN** each carries an identifier no other row in the log carries
 
 #### Scenario: A probe row names its occurrence row's identifier
 
-- **WHEN** an Igor bids for a condition's probe, and the last occurrence row it reads is a run row
+- **WHEN** an Igor bids for a condition's probe, and the occurrence row starting the current
+  cooldown, as it reads the log, is a run row
 - **THEN** its probe row names that run row's identifier
 
 #### Scenario: Two meeting run rows at midnight start one cooldown
@@ -98,12 +99,12 @@ unreadable.
 
 ### Requirement: A probe row ends with its run, its own void row or its lapse
 
-A probe row ends with a later run row naming it, a void row naming it wherever it lands, a
-judgement row of its cooldown omitting it, or its lapse under the shared lapse rule. It decides
-while it is the oldest unended probe row, in storage order, for its key and its occurrence, and that
-occurrence is the condition's last. It SHALL hold the scope until it ends, but not for an Igor that
-reads its end; until it ends, no other probe row for its key decides, save one the midnight
-exception allows.
+A probe row ends with a later run row naming it, a void row naming it wherever it lands, a judgement
+row of its cooldown that leaves it out, or its lapse under the shared lapse rule. It decides while
+it is the oldest unended probe row in storage order for its key and its cooldown, and that cooldown
+is current. It SHALL hold the scope for its key until it ends, ceasing for an Igor that reads its
+end; meanwhile no other probe row for its key decides, save a given-up one landing ahead at
+midnight.
 
 #### Scenario: An end accepted late into yesterday's partition is read
 
@@ -403,12 +404,12 @@ and the Igor SHALL judge nothing from it where the partition list or a partition
 
 ### Requirement: A cooldown's judgement is a row in the execution log
 
-The Igor that judges a cooldown SHALL append a judgement row naming the condition key, the
-occurrence row that started the cooldown, the verdict and every probe row naming that occurrence
-its fresh read showed; any other such row landed after that read, and SHALL be treated as given up,
-holding no scope, taking no item. Where the append fails or is given up, an Igor later finding none
-SHALL judge again. Every Igor SHALL take the cooldown's judgement from its first judgement row in
-storage order.
+A cooldown's judge SHALL append a judgement row naming the condition key, the occurrence row that
+started the cooldown, the verdict and every probe row of the cooldown its fresh read showed. An
+unlisted probe row of the cooldown landed after that read, and SHALL be treated as given up, holding
+no scope, taking no item. Where the append fails or is given up, an Igor later finding none SHALL
+judge again. Every Igor SHALL take the cooldown's judgement from its first judgement row in storage
+order.
 
 #### Scenario: A judgement row lists the probe rows it judged
 
