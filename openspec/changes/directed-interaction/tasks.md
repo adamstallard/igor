@@ -30,6 +30,15 @@
       ignoring case, with no letter, digit or hyphen just before the `@` or just after the
       account name, and not in a quoted line or in code. Never GitHub search: it
       finds no mention of an App's account
+- [ ] 1.1a When the mentions source has no watermark, on a role's first start or after the
+      state branch is lost, alongside `work-discovery`'s look-back read, list the open issues
+      and pull requests in each repository it reads (1.2e), read each one's body, comments and
+      review bodies for mentions of the Igor (1.1's matching), and hand on each mention by
+      someone with write access that no reply counting under 1.2c links; a reply giving only
+      the hour seats return, or saying the role is paused or waits for the share, does not
+      count. Hand them on as a read since the watermark would. A mention on an item closed
+      meanwhile is not found: the item no longer takes work. Never GitHub search, as in 1.1. Accept the one
+      duplicate reply a run in flight when its records were lost can cause; do not guard it
 - [ ] 1.2 Carry provenance on a candidate: requested by whom, and their words, cut to their first 1,000
       characters with a link to the whole comment
 - [ ] 1.2a Fetch the mentioning comment for each mention. `dropStopped` fetches only comments
@@ -208,13 +217,15 @@
 ## 5. Budget
 
 - [ ] 5.0 Mark each run that answered a mention in the execution log (every run a mention starts,
-      except work on an open issue), and hold the mentions
+      except a pickup working an open issue; a run that claims an issue only to file another
+      is answering), and hold the mentions
       source's watermark below a mention left unanswered because the share, or its requester's part
       of it, was spent. Keep that mention's triage verdict in the execution log, so that the verdict survives a restart, and so that a cycle that
       hands the mention on again makes no second model call for it. Still run triage's held,
       closed and in-flight skips on it again when it is finally taken up, before its run starts, since the item may have changed while it waited
-- [ ] 5.0a Check the share after triage judges a mention, so a mention that triage hands to work on
-      an open issue is never held for it. Reply once to each mention from someone with write access left
+- [ ] 5.0a Check the share after triage judges a mention, so a mention that triage hands on as a
+      pickup of an open issue is never held for the share, while a mention asking only for
+      another issue to be filed from that open issue is. Reply once to each mention from someone with write access left
       waiting because the share, or its requester's part of it, is spent, linking it and saying the answer waits until the share
       allows, only if no such reply links it yet and the role's `allow` has `comment`; that reply
       does not answer the mention, and posting it is not an answering run

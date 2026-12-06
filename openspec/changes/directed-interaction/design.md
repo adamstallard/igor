@@ -9,19 +9,6 @@ is drastic. `conversation_share` bounds what an exchange spends, and a stop ends
 bounds its noise. *Recommended:* nothing for now, since no requirement of this change waits on
 the answer.
 
-### What losing the state branch may cost a waiting mention
-
-`work-discovery` says losing discovery state, such as the state branch, costs only redundant API
-calls and triage. Here it costs more. An answering run writes a start record when it begins and an
-end record when it finishes; with both lost while a run is still answering, the next cycle sees the
-mention unanswered and starts a second run, so two replies appear. And a mentions source that lost
-its watermark starts again from its first read, which reaches back only a fixed span, so a mention
-that waited longer than that, for a seat, a pause or the conversation share, is never found again
-and never answered. *Recommended:* accept the duplicate reply, and have such a source also list the
-role's open items that mention the Igor with no reply from it linking the mention, back as far as
-the oldest item the role still holds or authored, so nothing waiting is lost; how it lists them
-without GitHub search is for the design to settle.
-
 ### Whether a role that claims on Linear asks numbered questions
 
 A role that claims on Linear opens its pull requests on GitHub. An option chosen there gets only

@@ -52,6 +52,18 @@
   would need the mentions source to tell when that is. Only a spent seat budget is known to end
   on its own, at the seat's reset, so a run that failed on it posts nothing and is retried.
   Evidence: a used-up seat's window resets so it can be spent again, [seat-budget spec](../seat-budget/spec.md)
+- **Rationale: A mentions source with no watermark finds what still waits.**
+  `work-discovery` says losing discovery state costs only redundant API calls and triage. A
+  mentions source with no watermark reads back only `work-discovery`'s look-back window, so a
+  mention that waited longer than that, for a seat, a pause or the conversation share, would never
+  be answered. Listing the open items in the repositories the source reads finds every mention
+  still waiting on an open item, because an answered one is linked by a reply that answers it,
+  and the replies that only say a mention waits do not. A first start cannot be told from a lost
+  state branch, since neither leaves state, so the listing runs on both; an unanswered mention by
+  someone with write access is still a request however old. One duplicate
+  reply from a run in flight when its records were lost is accepted, since guarding it would need
+  state that survives the loss.
+  Evidence: losing discovery state must cost only redundant API calls and triage, [work-discovery spec](../work-discovery/spec.md)
 - **Rationale: `igor run` answers no mention.**
   `igor run` is a dev tool. Letting it answer mentions would mean coordinating it with a served
   role: a start record naming the host `igor run` runs on, a serving process on another host

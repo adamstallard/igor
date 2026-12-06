@@ -65,6 +65,39 @@ says of skips.
   source's watermark past, and the mention is not yet answered
 - **THEN** the mentions source's watermark stays below the mention until it is answered
 
+### Requirement: A mentions source with no watermark finds what still waits
+
+A mentions source with no watermark, whether starting for the first time or after the state branch
+is lost, SHALL, besides its first read, list the open items in the repositories it reads, and hand
+on each mention of the Igor in them, by someone with write access, that no reply answering it
+links, as *An answered mention is not answered again* says of a reply. A mention whose run's
+records were lost before its end record was written MAY get a second reply.
+
+#### Scenario: A mention that waited is found after the state branch is lost
+
+- **WHEN** a mention has waited a day for a seat, and the state branch is then lost
+- **THEN** the mentions source, starting with no watermark, finds the mention on its open item
+  and hands it on, since the only reply linking it gives the hour a seat is back, which does not
+  answer it
+
+#### Scenario: A role's first start answers an old mention
+
+- **WHEN** a role starts for the first time, and an open item in a repository it reads holds a
+  week-old mention of its Igor by someone with write access, with no reply from the Igor
+- **THEN** the mentions source hands that mention on
+
+#### Scenario: An answered mention is not found again
+
+- **WHEN** the state branch is lost, and an open item holds a mention that a reply from the Igor
+  answering it links
+- **THEN** the mentions source does not hand that mention on
+
+#### Scenario: A run whose records were lost may reply twice
+
+- **WHEN** a run is answering a mention, and the state branch is lost before the run's end record
+  is written
+- **THEN** a later cycle may answer the mention again, and the item may show two replies
+
 ### Requirement: `igor run` answers no mention
 
 `igor run` SHALL take, triage and reply to no mention, so a role's mentions are answered by its
@@ -620,11 +653,11 @@ a reply to a mention SHALL notify anybody, so injected words cannot make the Igo
 ### Requirement: Conversation is bounded by budget, not by a count of exchanges
 
 Answering runs SHALL spend at most `conversation_share`, a role-file fraction of what
-`budget_share` allows, or of what its seats allow without one, counted as `seat-budget` counts
-spend. A `conversation_share` of 0 SHALL be refused at load. Answering is every run a mention
-starts, including work on an artifact the Igor authored but not a pickup of the issue a mention is
-on. The execution log SHALL mark each answering run. A mention waiting because the share is spent
-SHALL be answered later.
+`budget_share` allows, or of its seats' allowance without a `budget_share`, as `seat-budget` counts
+spend. A share of 0 SHALL be refused at load. Answering is every run a mention starts, filing an
+issue and work on an artifact the Igor authored included, but not a pickup of the issue a mention
+is on. The execution log SHALL mark each answering run. A mention waiting for the share SHALL be
+answered later.
 
 #### Scenario: A conversation share of 0 is refused
 
@@ -643,6 +676,13 @@ SHALL be answered later.
 - **WHEN** a mention gets the Igor to act on a chosen option on its own pull request
 - **THEN** that run's spend counts against `conversation_share`
 
+#### Scenario: Filing an issue from an open issue is answering
+
+- **WHEN** a mention on an open issue asks the Igor to file an issue, and the Igor claims the open
+  issue only to file another from it
+- **THEN** that run's spend counts against `conversation_share`, and where the share is spent the
+  mention waits for it
+
 #### Scenario: Work on an open issue is not answering
 
 - **WHEN** a mention gets an open issue worked
@@ -660,12 +700,11 @@ SHALL be answered later.
 
 ### Requirement: A mention waiting for the conversation share is told so
 
-The share SHALL be checked after triage judges a mention, so a mention that triage hands to work on
-an open issue never waits for it. Where answering has spent the role's `conversation_share`, the
-Igor SHALL reply once to each mention left waiting, linking it and saying it waits for the share,
-unless such a reply already links it. That reply does not answer the mention, and posting that
-fixed text is not an answering run. A waiting mention SHALL keep its triage verdict, with no new
-model call.
+The share SHALL be checked after triage judges a mention, so a pickup of an open issue never waits
+for it. Where answering has spent the role's `conversation_share`, the Igor SHALL reply once, where
+the role may comment, to each mention left waiting, linking it and saying it waits for the share,
+unless such a reply links it. That reply does not answer the mention, and posting it is not an
+answering run. A waiting mention SHALL keep its triage verdict, with no new model call.
 
 #### Scenario: The wait for the share is told
 
