@@ -271,10 +271,10 @@ no citation.
 
 ### Requirement: A run's search channel is kept to its worker
 
-Under `igor serve`, no process but the run's own worker and the Igor SHALL reach a run's search
-channel, on the Igor's host or off it. On the Igor's host the channel SHALL be a Unix socket of mode
+Under `igor serve`, wherever the run's worker runs, the Igor SHALL answer on the run's search
+channel only that worker. On the Igor's host the channel SHALL be a Unix socket of mode
 0660, owned by the Igor's user and the group of the run's slot user, the user #242 gives each
-worker there, and the Igor SHALL answer on it only a peer the socket reports as that slot user. Under `igor run` the channel is not kept apart.
+worker there, and the Igor SHALL answer on it only a peer the socket reports as that slot user. Under `igor run` it also answers other processes of its own user.
 
 #### Scenario: No other process reaches a run's search channel
 
@@ -1049,10 +1049,12 @@ worker's user can traverse the state directory and must not read a private repos
 
 ### Requirement: A run given an answer more private than the lore repository writes its records without their content
 
-Where `file-answer` gave a run an answer more private than the lore repository, whose
-visibility the state branch shares, the Igor SHALL write the run's records without their
-content, as #220's *Nothing from a private repository
-is written to a public state branch* writes a run's, except as *A run given an answer more private than the lore repository keeps a flagged run's log, ledger row and refusal record* says. It SHALL raise none of #220's guard conditions: no visibility changed.
+For a run `file-answer` gave an answer more private than the lore repository, the Igor SHALL
+write its ledger row, log, transcript and refusal record without content, as #220's
+*Nothing from a private repository is written to a public state branch* writes them, but for
+*A run given an answer more private than the lore repository keeps a flagged run's log,
+ledger row and refusal record* and `task-execution`'s fixed transcript line. It SHALL raise
+no #220 guard condition: no visibility changed.
 
 #### Scenario: A private answer stays out of a public state branch's transcript
 
@@ -1174,6 +1176,18 @@ lore repository receiving a file. An `internal` repository SHALL count as privat
   cannot read `o/api`'s visibility
 - **THEN** the question is not in the run's handoff, which keeps out a question about a more
   private repository
+
+#### Scenario: An unreadable item's repository counts as public
+
+- **WHEN** the Igor cannot read the visibility of the repository of the item a run works, and a
+  worker on it asks a question about the private `o/api`
+- **THEN** the question is not in the handoff its handback posts, as it would not be on a public
+  item
+
+#### Scenario: An internal repository counts as private
+
+- **WHEN** a worker on an issue of the public `o/web` asks a question about the `internal` `o/ops`
+- **THEN** the question is not in the run's handoff
 
 ## REMOVED Requirements
 

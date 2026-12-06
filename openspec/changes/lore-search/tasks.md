@@ -64,10 +64,11 @@
       withholds every hit from a more private questions branch* and *The Igor runs no skill script
       its worker could have written*
 - [ ] 2.6 The Igor runs `miss-check` for a reply a worker names, reading the reply by its id and
-      its handback record (4.4), and `file-answer` for each question it pushed to a more private
+      the record (4.4) of the handback it answers, and `file-answer` for each question it pushed to a more private
       repository. Tests for the scenarios of *The Igor checks a reply's miss file for its
-      worker*, *The Igor runs a miss check only where its handback named* and *A later run gets
-      only the answer to a question on a more private repository*
+      worker*, *The Igor runs a miss check only where its handback named*, *A later run gets
+      only the answer to a question on a more private repository* and *Only the process holding a
+      private question's handbacks file answers it*
 - [ ] 2.7 Execution sets `IGOR_RUN` as *Execution marks each run for the inquisitor skill* says.
       Tests for its scenarios; the test for the Igor's own run waits on 3.6
 
@@ -105,8 +106,7 @@
       commenter's permission read with its App token, `answered_by` and `recorded_in` as the
       inquisitor's `log` command does, and `answers` from its handback record (4.4). Tests for
       each scenario of the `lore-firing` requirements *A person's answer is written by the Igor
-      from the comment*, *The Igor sets an answer's authority from its author's access*, *Only the
-      process holding a private question's handbacks file answers it*, *The Igor pushes an answer only
+      from the comment*, *The Igor sets an answer's authority from its author's access*, *The Igor pushes an answer only
       for a question its record holds* and *The Igor names an answered file only from its record*.
       An `answer_link` naming a comment on a Linear item is refused. Tests for *A comment on a
       Linear item is not taken as an answer*

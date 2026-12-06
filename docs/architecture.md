@@ -465,7 +465,7 @@ transcript, publishes no excerpt of its result, keeps only fixed words in its le
 handback, and pushes nothing to a `questions` branch. Where it stopped on a question, its
 handback asks nothing, and the Igor keeps the question in a file on its own host, under
 `flagged-questions/` in its state directory, with the execution's session-log copies beside it. Under `igor run` the worker shares the
-Igor's user and could read those files, so the Igor keeps neither file, and its ledger row says only that the question was not kept.
+Igor's user and could read those files, so the Igor keeps neither the question file nor any session-log copy, and its ledger row says only that the question was not kept.
 The item is then *flagged-held*: no run works it, not even an answer run on a mention, and a
 reply does not release it; `igor release` on the host does,
 and so does an edit by someone with write access, such as a relabel or an edit to the title or
@@ -478,7 +478,7 @@ operator's `igor release --files-gone`. Three notices, which stop no work, tell 
 when a release is stuck, a question could not be kept, or the record and the files disagree;
 `docs/deployment.md` has their runbook. A TLA+ model, `openspec/changes/lore-search/model/`,
 checked by the `tla-lore-search` workflow, shows that no hold is released while its files remain
-and that every disagreement opens a notice.
+and that every disagreement it models, on a state directory its own process uses, opens a notice.
 
 ### 3.5 Consolidation — backfill **scoped**, ongoing **planned**
 
@@ -1364,7 +1364,7 @@ and the seat that is drawn down are the same one. Reading usage already worked t
 spending did not, and the two agreed only while one seat was declared.
 
 The worker is given a search path, a home directory, the host's proxy and certificate settings,
-and that one token. Nothing else — no `GH_TOKEN`, no other seat's. It needs none of them: it
+`IGOR_RUN`, which tells the inquisitor skill that it is running in an Igor's worker, and that one token. Nothing else — no `GH_TOKEN`, no other seat's. It needs none of them: it
 edits files in a disposable tree, and claiming, commenting, branching and publishing all happen
 afterwards in the loop with the loop's own credentials. An inherited environment is a set of
 credentials the worker cannot use and an injected item can ask it to print.

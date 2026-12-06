@@ -28,8 +28,9 @@ on miss checks, and
 - **How does the Igor read the uid of the process that connects to a run's search channel?**
   (task 7.13) The Igor checks that uid so it answers only the run's own worker, and Node's `net`
   gives no way to read it. If neither `node:ffi` nor a native addon can read it on a platform,
-  *An Igor runs its worker's lore searches* is changed, before anything is built on it, to say
-  what a worker under `igor serve` on that platform is told in place of search results.
+  the Igor can answer no worker's search there. Before anything is built on that requirement, *A
+  run's search channel is kept to its worker* is then changed to say what a worker under `igor
+  serve` on that platform is told instead of search results.
 - **Is the state-directory id created only once by two processes starting together?** (task
   7.10) If not, a directory can get two ids, one from each process. The flagged-hold entries the
   first process writes then name an id the second does not have, so the second finds those files
