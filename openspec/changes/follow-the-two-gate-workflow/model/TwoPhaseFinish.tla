@@ -48,7 +48,8 @@
 (* words must pass a step, which a later cycle publishes with no model    *)
 (* call; the bounds on what answering a mention may spend (a call   *)
 (* that such a bound refuses waits, as does a call the gate refuses); a   *)
-(* report that is written and cannot be fetched later; the fix round,     *)
+(* report that is written and cannot be fetched later; the retry of a     *)
+(* state-branch write that lost a race; the fix round,                    *)
 (* whose edit is part of the read's commit;                               *)
 (* a read that falls due again after the archive; a merge of the base or  *)
 (* a person's push between a kill and the finish; a kill between the push *)
@@ -106,9 +107,9 @@ VARIABLES
     readDone,   \* runs whose read is recorded
     archived,   \* the OpenSpec change is archived on the branch
     archives,   \* archive commits made
-    body,       \* "old", "full", "cut", or "nofindings" where a later cycle,
-                \* one that made the read itself included, has no report to
-                \* take the read's findings from
+    body,       \* "old", "full", "cut", or "nofindings" where a later cycle
+                \* that did not make the read itself has no report to take
+                \* the read's findings from
     mark,       \* the run whose commit the body carries, or 0
     everFull,   \* runs whose full body was written
     replies,    \* replies posted for each run
@@ -124,12 +125,13 @@ VARIABLES
     ended,      \* runs that reached their last step and released the claim
     wasted,     \* a later cycle started on a run that had ended
     reports,    \* runs whose read's report is on the state branch
-    lost        \* runs whose read's report could not be written
+    lost,       \* runs whose read's report could not be written
+    own         \* TRUE where the process made the run's read in this cycle
 
 vars == <<claim, pc, cur, later, saw, runs, rec, pushed, readDone, archived,
           archives, body, mark, everFull, replies, ready, asked, review,
           reviews, endedBy, kills, refusals, failed, stale, ended, wasted,
-          reports, lost>>
+          reports, lost, own>>
 
 Replies == Kind \in {"revision", "mention"}
 Requests == Kind # "mention"
@@ -163,6 +165,7 @@ Init ==
     /\ wasted = FALSE
     /\ reports = {}
     /\ lost = {}
+    /\ own = [p \in Procs |-> FALSE]
 
 \* A commit that is not a merge of the base ends a review that was current.
 Ended(r) == IF r = "current" THEN "ended" ELSE r
@@ -188,6 +191,7 @@ Start(p) ==
     /\ cur' = [cur EXCEPT ![p] = runs + 1]
     /\ later' = [later EXCEPT ![p] = FALSE]
     /\ pc' = [pc EXCEPT ![p] = IF RecordFirst THEN "record" ELSE "push"]
+    /\ own' = [own EXCEPT ![p] = FALSE]
     /\ UNCHANGED <<saw, rec, pushed, readDone, archived, archives, body, mark,
                    everFull, replies, ready, asked, review, reviews, endedBy, kills, failed,
                    refusals, stale, ended, wasted, reports, lost>>
@@ -212,7 +216,7 @@ Record(p) ==
                   /\ UNCHANGED claim
     /\ UNCHANGED <<cur, later, saw, runs, pushed, readDone, archived,
                    archives, body, mark, everFull, replies, ready, asked,
-                   review, reviews, endedBy, kills, refusals, stale, ended, wasted, reports, lost>>
+                   review, reviews, endedBy, kills, refusals, stale, ended, wasted, reports, lost, own>>
 
 Push(p) ==
     /\ pc[p] = "push"
@@ -222,7 +226,7 @@ Push(p) ==
     /\ pc' = [pc EXCEPT ![p] = IF RecordFirst THEN "read" ELSE "record"]
     /\ UNCHANGED <<claim, cur, later, saw, runs, rec, readDone, archived,
                    archives, body, mark, everFull, replies, ready, asked,
-                   reviews, kills, failed, refusals, stale, ended, wasted, reports, lost>>
+                   reviews, kills, failed, refusals, stale, ended, wasted, reports, lost, own>>
 
 AfterRead == IF Kind = "phase2" THEN "archive" ELSE "body"
 
@@ -244,12 +248,13 @@ Read(p) ==
                      \/ lost' = lost \cup {cur[p]} /\ UNCHANGED reports
              ELSE /\ pc' = [pc EXCEPT ![p] = "report"]
                   /\ UNCHANGED <<reports, lost>>
+          /\ own' = [own EXCEPT ![p] = TRUE]
           /\ UNCHANGED <<claim, refusals>>
        \/ /\ refusals < MaxRefusals
           /\ refusals' = refusals + 1
           /\ claim' = IF claim = p THEN None ELSE claim
           /\ pc' = [pc EXCEPT ![p] = "idle"]
-          /\ UNCHANGED <<readDone, review, endedBy, reports, lost>>
+          /\ UNCHANGED <<readDone, review, endedBy, reports, lost, own>>
     /\ UNCHANGED <<cur, later, saw, runs, rec, pushed, archived, archives, body,
                    mark, everFull, replies, ready, asked, reviews, kills, failed, stale, ended, wasted>>
 
@@ -261,7 +266,7 @@ Report(p) ==
     /\ pc' = [pc EXCEPT ![p] = AfterRead]
     /\ UNCHANGED <<claim, cur, later, saw, runs, rec, pushed, readDone, archived,
                    archives, body, mark, everFull, replies, ready, asked, review,
-                   reviews, endedBy, kills, refusals, failed, stale, ended, wasted>>
+                   reviews, endedBy, kills, refusals, failed, stale, ended, wasted, own>>
 
 \* The archive step commits, or the gate refuses it and review is requested
 \* with the change unarchived. A change already archived is left alone.
@@ -283,7 +288,7 @@ Archive(p) ==
           /\ UNCHANGED <<archived, archives, review, endedBy, refusals, stale>>
     /\ pc' = [pc EXCEPT ![p] = "body"]
     /\ UNCHANGED <<claim, cur, later, saw, runs, rec, pushed, readDone, body,
-                   mark, everFull, replies, ready, asked, reviews, kills, failed, ended, wasted, reports, lost>>
+                   mark, everFull, replies, ready, asked, reviews, kills, failed, ended, wasted, reports, lost, own>>
 
 AfterBody == IF Replies THEN "look" ELSE IF Requests THEN "ready" ELSE "close"
 
@@ -295,12 +300,12 @@ Body(p) ==
     /\ \/ /\ \/ /\ BodyMarker /\ mark = cur[p]
                 /\ UNCHANGED <<body, mark, everFull>>
              \/ /\ ~(BodyMarker /\ mark = cur[p])
-                /\ ~later[p] \/ cur[p] \in reports
+                /\ ~later[p] \/ own[p] \/ cur[p] \in reports
                 /\ body' = "full"
                 /\ mark' = cur[p]
                 /\ everFull' = everFull \cup {cur[p]}
              \/ /\ ~(BodyMarker /\ mark = cur[p])
-                /\ later[p] /\ cur[p] \notin reports
+                /\ later[p] /\ ~own[p] /\ cur[p] \notin reports
                 /\ body' = "nofindings"
                 /\ mark' = cur[p]
                 /\ UNCHANGED everFull
@@ -312,7 +317,7 @@ Body(p) ==
           /\ pc' = [pc EXCEPT ![p] = AfterBody]
     /\ UNCHANGED <<claim, refusals, cur, later, saw, runs, rec, pushed, readDone, archived,
                    archives, replies, ready, asked, review, reviews, endedBy, kills,
-                   failed, stale, ended, wasted, reports, lost>>
+                   failed, stale, ended, wasted, reports, lost, own>>
 
 \* Looking for the reply and posting it are two steps.
 Look(p) ==
@@ -321,7 +326,7 @@ Look(p) ==
           /\ pc' = [pc EXCEPT ![p] = "reply"]
     /\ UNCHANGED <<claim, refusals, cur, later, runs, rec, pushed, readDone, archived,
                    archives, body, mark, everFull, replies, ready, asked,
-                   review, reviews, endedBy, kills, failed, stale, ended, wasted, reports, lost>>
+                   review, reviews, endedBy, kills, failed, stale, ended, wasted, reports, lost, own>>
 
 Reply(p) ==
     /\ pc[p] = "reply"
@@ -331,7 +336,7 @@ Reply(p) ==
                                ELSE "close"]
     /\ UNCHANGED <<claim, cur, later, saw, runs, rec, pushed, readDone, archived,
                    archives, body, mark, everFull, ready, asked, review,
-                   reviews, endedBy, kills, failed, refusals, stale, ended, wasted, reports, lost>>
+                   reviews, endedBy, kills, failed, refusals, stale, ended, wasted, reports, lost, own>>
 
 Ready(p) ==
     /\ pc[p] = "ready"
@@ -339,7 +344,7 @@ Ready(p) ==
     /\ pc' = [pc EXCEPT ![p] = "request"]
     /\ UNCHANGED <<claim, cur, later, saw, runs, rec, pushed, readDone, archived,
                    archives, body, mark, everFull, replies, asked, review,
-                   reviews, endedBy, kills, failed, refusals, stale, ended, wasted, reports, lost>>
+                   reviews, endedBy, kills, failed, refusals, stale, ended, wasted, reports, lost, own>>
 
 \* The review request: the role's reviewers, and the outside person where one
 \* of the run's commits ended their review.
@@ -350,7 +355,7 @@ Request(p) ==
     /\ pc' = [pc EXCEPT ![p] = "close"]
     /\ UNCHANGED <<claim, cur, later, saw, runs, rec, pushed, readDone, archived,
                    archives, body, mark, everFull, replies, ready, review,
-                   reviews, endedBy, kills, failed, refusals, stale, ended, wasted, reports, lost>>
+                   reviews, endedBy, kills, failed, refusals, stale, ended, wasted, reports, lost, own>>
 
 \* The entry that closes the record, and the release of the claim.
 Close(p) ==
@@ -362,7 +367,7 @@ Close(p) ==
     /\ ended' = ended \cup {cur[p]}
     /\ UNCHANGED <<cur, later, saw, runs, pushed, readDone, archived, archives,
                    body, mark, everFull, replies, ready, asked, review, reviews, endedBy,
-                   kills, failed, refusals, stale, wasted, reports, lost>>
+                   kills, failed, refusals, stale, wasted, reports, lost, own>>
 
 \* A later cycle resumes the run for a read that is due.
 Resume(p) ==
@@ -371,6 +376,7 @@ Resume(p) ==
     /\ cur' = [cur EXCEPT ![p] = runs]
     /\ later' = [later EXCEPT ![p] = TRUE]
     /\ pc' = [pc EXCEPT ![p] = "read"]
+    /\ own' = [own EXCEPT ![p] = FALSE]
     /\ UNCHANGED <<saw, runs, rec, pushed, readDone, archived, archives, body,
                    mark, everFull, replies, ready, asked, review, reviews, endedBy,
                    kills, failed, refusals, stale, ended, wasted, reports, lost>>
@@ -383,6 +389,7 @@ Finish(p) ==
     /\ later' = [later EXCEPT ![p] = TRUE]
     /\ pc' = [pc EXCEPT ![p] = AfterRead]
     /\ wasted' = (wasted \/ runs \in ended)
+    /\ own' = [own EXCEPT ![p] = FALSE]
     /\ UNCHANGED <<saw, runs, rec, pushed, readDone, archived, archives, body,
                    mark, everFull, replies, ready, asked, review, reviews, endedBy,
                    kills, failed, refusals, stale, ended, reports, lost>>
@@ -395,7 +402,7 @@ Kill(p) ==
     /\ UNCHANGED <<cur, later, saw, runs, rec, pushed, readDone, archived,
                    archives, body, mark, everFull, replies, ready, asked,
                    review, reviews, endedBy, refusals, failed, stale, ended, wasted,
-                   reports, lost>>
+                   reports, lost, own>>
 
 \* The outside person, who has authority, reviews what is on the branch.
 Review ==
@@ -405,7 +412,7 @@ Review ==
     /\ endedBy' = "none"
     /\ UNCHANGED <<claim, pc, cur, later, saw, runs, rec, pushed, readDone,
                    archived, archives, body, mark, everFull, replies, ready,
-                   asked, kills, failed, refusals, stale, ended, wasted, reports, lost>>
+                   asked, kills, failed, refusals, stale, ended, wasted, reports, lost, own>>
 
 Next ==
     \/ \E p \in Procs :
@@ -433,6 +440,7 @@ TypeOK ==
     /\ pushed \subseteq Runs /\ readDone \subseteq Runs
     /\ body \in {"old", "full", "cut", "nofindings"}
     /\ reports \subseteq Runs /\ lost \subseteq Runs
+    /\ own \in [Procs -> BOOLEAN]
     /\ review \in {"none", "current", "ended"}
     /\ asked \subseteq {"role", "outsider"}
     /\ failed \in 0..MaxFailedWrites

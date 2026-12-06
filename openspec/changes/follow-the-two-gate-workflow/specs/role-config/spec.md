@@ -44,8 +44,8 @@ lists `pr` or `draft-pr`. The refusal SHALL name `allow` and both actions.
 
 A role file SHALL support: `extends`, `seat`, `sources`, `lane`, `instructions`, `allow`,
 `commands`, `budget_share`, `conversation_share`, `requester_share`, `reviewers` and
-`workflow`. Each `sources` entry MUST name a `tracker` and hold its query, which is sent
-unchanged; an entry that fails validation SHALL refuse its role.
+`workflow`. Each `sources` entry MUST name a `tracker` and carry its tracker's query
+verbatim. A `sources` entry failing validation SHALL be rejected.
 
 The worker may run only the shell commands the role's `commands` allow. Igor SHALL read
 `commands` from role files and their bases, never from the repository worked on.
@@ -86,7 +86,7 @@ The worker may run only the shell commands the role's `commands` allow. Igor SHA
 Inheritance SHALL merge fields by kind:
 
 - **Monotonic** for permissions (`allow`, `commands`, `budget_share`, `conversation_share`,
-  `requester_share`, the repositories and surfaces that `sources` puts in reach): a role
+  `requester_share`, repositories and surfaces in reach): a role
   MAY restrict what it inherits and MUST NOT widen it.
 - **Override** for settings (`seat`, `workflow`, the poll, settle and cooldown intervals):
   the nearest level wins.

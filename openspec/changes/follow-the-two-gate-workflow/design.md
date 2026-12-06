@@ -20,24 +20,69 @@
   after a draft is refused for any reason is a choice pull request #189 puts to this
   project's owner; this change does not make that retry.
 
-### What a change that adds a publishing step has to provide
+### Choices the owner has not made
 
-Nothing here is a choice for this change to make. No change in force gives a role's
-publishing a step that its words must pass, so the two requirements on stored text apply
-to no role yet. Pull request #153, which is open, proposes such a step: a model step that
-writes and signs the description and the reply. For a run finished by a later cycle to
-publish signed text, #153 has to provide four things those requirements rest on:
+Each of these is open. Where the specs hold one option until the owner chooses, the bullet
+says which.
+
+- **How the hold after a failed record write is kept.** `work-triage` in force defers a
+  handed-back item only where the failure was the item's. Where the cause is the Igor's
+  own setup, it leaves the item a candidate, since deferring that item would not spare the
+  next one. A state branch that refuses writes is such a cause, and the deferral record is
+  itself a file on that branch. Held in the specs for now: the item is held back whatever
+  the cause, and the process keeps the deferral record in memory when the state branch
+  refuses that write too. Memory is lost at a restart and is not shared, so a restarted
+  process, or another process of the role, can run the item one more time before it
+  holds the item as well. The other options: accept that the worker runs again on every
+  cycle; or find the hold from the handoff comment on the item, as the loop already finds
+  its own question on a merged specification by a fixed line in its comment.
+- **A run whose text a publishing step refuses before the push.** The section below says
+  what such a step is. Held in the specs for now: the run pushes nothing and has failed
+  before it published. The other options: the run pushes all the same and writes task
+  14.12's line for the refused text, as a later cycle does; or it pushes nothing where the
+  description is refused, and pushes with that line where the reply is.
+- **A fix round refused after its read was admitted.** This concerns a mention's run. Its
+  requester's `requester_share` of a usage window can admit the consistency read and then
+  refuse the fix round. The loop then discards the read with the fix round, and a later
+  cycle makes the read again against the same share. Where the read alone uses up that
+  share of each window, the mention is never answered. Held in the specs for now: nothing
+  prevents it. The other option: a read that is admitted is admitted with its fix round.
+
+## What a change that adds a publishing step has to provide
+
+No change in force gives a role's publishing a step that can refuse text, so the
+requirements on stored text apply to no role yet. Pull request #153, which is open,
+proposes one: a model step that writes and signs the description and the reply. For a run
+finished by a later cycle to publish signed text, #153 has to provide these:
 
 - a step that runs on the description and on the reply inside the function task 13.38
   adds, which `runItem` calls before it writes the record and pushes, so that both texts
   are stored before the record;
+- redaction before signing in that step: a stored text that is redacted after it was
+  signed, on its way to the state branch, no longer passes its check;
+- for a mention's run on a two-phase artifact, the files #153 calls goals, in which the
+  worker says what each text must cover, for the reply and for the description, as #153
+  has a revision's worker write them;
 - a check of a stored text that makes no model call, which a later cycle runs before it
   publishes the text;
-- no handoff of its own where that check fails on a later cycle, since this change then
-  writes task 14.12's line and goes on to the review request;
+- where that check fails on a later cycle, no return of the text to a model step, no record
+  of the item as failed and no handoff, since this change then writes task 14.12's line and
+  goes on to the review request;
+- an exception, in its rule that the description is exactly one signed span and in its
+  rule that a description is rewritten and signed again, for task 14.12's line, which is
+  written unsigned where that span would be;
 - lists of the texts the loop writes without signing that include the texts of tasks 14.7
-  to 14.12, the HTML comment at the top of the body that holds the record's commit, and
-  a read's findings.
+  to 14.12, the HTML comment at the top of the body that holds the record's commit, a
+  read's findings, and the three other texts *Text a run wrote is shown in a body as text*
+  names;
+- the stuck-condition keys under which its check cannot run.
+
+Three other open pull requests touch the same function. #216's check that no line of a
+more private answer is published is a second step that can refuse text, and has to provide
+the same for its check. #189 can run the worker a second time after a failed check of its
+own; that second run has to end before the function returns, so that the texts stored are
+those of the last run whose changes are pushed. #190 refuses a description that holds the
+marker it puts before its evidence section; that test has to run inside the function.
 
 ## Measured
 

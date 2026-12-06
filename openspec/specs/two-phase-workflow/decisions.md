@@ -103,8 +103,8 @@
   treated as a record whose write fails. In either case the run pushes nothing and has
   failed before it published, so the Igor does for the item what it does after any such run. A write
   refused only because the state branch moved is made again first.
-  After such a run the Igor posts its handoff and the item is deferred, so the worker does
-  not run again until a person answers.
+  After such a run the Igor posts its handoff, and *An item whose run could not write its
+  record is held back* keeps the worker from running again until a person answers.
   Rejected: pushing without a record, which lets a run publish while the state branch
   cannot be written, and leaves its pushed work with no reply and no review request if
   the run is then cut short; posting the handoff and keeping the item a candidate, which
@@ -121,14 +121,18 @@
   Evidence: at commit 800e3792 the change had a later cycle write the body "as an unbroken run does" and make no read, and named no place it could take the read's findings from; [`design.md` at commit 800e3792](https://github.com/adamstallard/igor/blob/800e37929fc8e414da960031a49bd047cf2756bb/openspec/changes/follow-the-two-gate-workflow/design.md) records the case.
 - **Rationale: The steps that follow a mention's run are answering too.**
   A mention started them, so the bounds on what answering mentions may spend cover them,
-  up to the entry that closes the run's record. A mention whose read waits for such a
-  bound is told that its answer waits, since `directed-interaction` already tells every
-  mention that waits for a share, and under pull request #143 a share frees only when a
-  usage window resets, which can take a week.
+  up to the entry that closes the run's record.
   Rejected: counting only the mention's own run, which lets a mention spend past its bound
-  through the read, the fix round and the archive step; a silent wait, which is an
-  exception to `directed-interaction` and can leave a person a week without a word; and
-  replying first and reading later, where the reply describes work no read has covered.
+  through the read, the fix round and the archive step.
+  Evidence: at commit 800e3792 the change's requirements on the read named the budget gate and no bound of `directed-interaction`'s, so a read after a mention's run was refused by neither `conversation_share` nor `requester_share`; [`design.md` at commit 800e3792](https://github.com/adamstallard/igor/blob/800e37929fc8e414da960031a49bd047cf2756bb/openspec/changes/follow-the-two-gate-workflow/design.md) records the case.
+- **Rationale: A mention whose read waits for a share is told that it waits.**
+  `directed-interaction` tells a mention that waits for `conversation_share` or
+  `requester_share` that its answer waits, and the mention is told. A mention whose run has pushed and whose read then waits is waiting in
+  the same way, so it gets the same reply, under the same conditions. The wait is silent
+  only where `directed-interaction` is silent too, as for a role at its `budget_share`.
+  Rejected: a silent wait, which is an exception to `directed-interaction` and leaves a
+  person without a word for as long as the bound or the seat takes to free; and replying
+  first and reading later, where the reply describes work no read has covered.
   Evidence: `directed-interaction`'s requirement *One requester's answers are bounded by spend*, in [adamstallard/igor#140](https://github.com/adamstallard/igor/pull/140), says that a mention left unanswered because its requester's part is spent "SHALL get the reply" that *A mention waiting for the conversation share is told so* gives.
 - **Rationale: Text that must pass a step is passed before the push and stored.**
   A change can add a step that a role's words must pass before they are published, as pull
@@ -143,7 +147,7 @@
   worker's words after every wait for budget; and publishing the transcript's words as
   quoted text that skips the step, which shows readers text that the role's own rule
   keeps unpublished until it has passed.
-  Evidence: in [adamstallard/igor#153](https://github.com/adamstallard/igor/pull/153), `signed-publishing` has its step write the text from a goals file in the worker's outbox and says the code "SHALL count a missing or empty goals file as a failed attempt"; a later cycle has no outbox.
+  Evidence: in [adamstallard/igor#153](https://github.com/adamstallard/igor/pull/153) at commit 140c50b8, `signed-publishing` has its step write the text from a goals file in the worker's outbox and says the code "SHALL count a missing or empty goals file as a failed attempt"; a later cycle has no outbox.
 - **Rationale: A stored text that is missing or fails its check is replaced by a line.**
   A text that had to pass a step is never published without it, so where the stored text
   cannot be used the cycle writes a line saying so, for that text alone, and still
@@ -153,7 +157,7 @@
   the finish leave out its archive step.
   Rejected: the finish waiting for the condition to clear, which holds back the review
   request for work already pushed.
-  Evidence: `stuck-conditions`' requirement *A finish leaves out what an open condition says is broken* has a finish go on to its review request without its archive step under such a condition; this entry applies that rule to the check of a stored text.
+  Evidence: the requirement *A finish leaves out what an open condition says is broken*, which the change `follow-the-two-gate-workflow` adds to `stuck-conditions` for a worker that cannot be spawned and a script that cannot run, has a finish go on to its review request without its archive step; this entry applies the same reasoning to the check of a stored text.
 - **Rationale: The worker's work is pushed before its read.**
   The work is pushed, and so can be seen, before its consistency read is recorded. Where
   the code host offers drafts, a first pull request therefore opens as one, whatever the
@@ -172,3 +176,21 @@
   request started nothing and nobody was told; and refusing all work on it until the files
   are removed.
   Evidence: a consistency read of the change `follow-the-two-gate-workflow` in [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) found that, with the files deciding, an approval of a specification holding a person's other file started no build and drew no reply; the read's report is not published, and its finding was settled on 2026-12-05.
+- **Rationale: An item whose run could not write its record is held back.**
+  `work-triage` defers a handed-back item only where the failure was the item's. Where
+  the cause is the Igor's own setup, it leaves the item a candidate, and a state branch
+  that refuses writes is such a cause. Left a candidate, the item would have its whole
+  worker run again on every cycle while the branch refuses writes, so this requirement
+  states the hold itself. The record of a deferral is a file on that same branch, so the
+  process keeps the record in memory when that write is refused too.
+  Rejected: leaving the item a candidate, for the cost named above; and finding the hold
+  from the handoff comment on the item, which needs a new deferring case in triage.
+  Evidence: `work-triage` in force says that a handed-back item "SHALL NOT be suppressed where the cause was a fact about the Igor rather than the item", and `src/deferred.ts` at commit 7d969cd6 writes the deferral record to `deferred.json` on the state branch.
+- **Rationale: A mention whose read waits for a seat is told when one returns.**
+  `directed-interaction` tells a mention that waits for a seat the hour a seat is back. A
+  mention whose run has pushed and whose read waits for a seat is waiting in the same
+  way, so it gets the same reply. Where a seat and a share both refuse, the seat's reply
+  is given, since `directed-interaction` checks the seat first.
+  Rejected: a silent wait, which leaves the person without a word until a usage window
+  resets.
+  Evidence: `directed-interaction`'s requirement *A mention waiting for a seat is told when one returns*, in [adamstallard/igor#140](https://github.com/adamstallard/igor/pull/140), has the mentions source "reply, linking it, with the earliest hour a seat is back".

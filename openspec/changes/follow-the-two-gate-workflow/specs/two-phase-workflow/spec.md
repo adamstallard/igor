@@ -136,13 +136,13 @@ due is recorded, and the loop SHALL request no review from the role's reviewers 
 ### Requirement: A mention's run whose read waits ends before its reply
 
 Where the consistency read of a run that a mention started is left for a later cycle, for
-the budget or because it could not be made, the run SHALL end with no reply yet, whatever `directed-interaction` says of such a run ending with its reply. The
+the budget or because it could not be made, the run SHALL end with no reply that answers the mention, whatever `directed-interaction` says of such a run ending with its reply. The
 cycle that records the read SHALL post the reply, unless a person's stop ended the mention's run or a later cycle's attempt at its read: `directed-interaction` counts a stop that ends a mention's run as the answer to that mention.
 
 #### Scenario: The reply to a mention waits for the read
 
 - **WHEN** a mention's run pushed its edit, and the budget gate refused the read
-- **THEN** the run ends with no reply, and the reply is posted once a later cycle has recorded
+- **THEN** the run ends with no reply that answers the mention, and that reply is posted once a later cycle has recorded
   the read
 
 #### Scenario: A stop during the read leaves no reply owed
@@ -181,7 +181,7 @@ its reply.
 From the start of a run that a mention started on the Igor's own two-phase artifact, the
 mention SHALL count as one a worker is acting on, so that
 `directed-interaction` starts no second run for it while the run's consistency read is still
-to be made. The counting ends at the first of three: the Igor's reply to the mention, a stop
+to be made. The counting ends at the first of three: a reply or handoff of the Igor's that answers the mention, a stop
 said while the run or its read is pending, or the run's end with nothing pushed.
 
 #### Scenario: A mention whose read the budget refused is not worked twice
@@ -1615,20 +1615,41 @@ what changed.
 
 ### Requirement: A run that cannot write its transcript or its record does not push
 
-A run SHALL NOT push its worker's work where it cannot write that worker's transcript or its
-record to the state branch. A write refused because the branch moved SHALL be tried again on
-what the branch then holds, a fixed number of times, and has failed when the last is
-refused. A withheld transcript is not a failed write. A run whose write failed has failed
-before it published, and the Igor SHALL do for the item what `graceful-handoff` and
-`work-triage` require then.
+A run SHALL NOT push its worker's work where the write of that worker's transcript or of its
+record to the state branch has failed. A transcript that a rule in force keeps off the state
+branch is not a failed write. A run whose write failed has failed before it published, and
+the Igor SHALL post the handoff it posts for such a run.
 
 #### Scenario: A state branch that refuses the record stops the push
 
 - **WHEN** a revision's worker has finished, and the write of the run's record to the state
   branch fails
-- **THEN** the run pushes nothing, and the Igor posts on the item the handoff it posts for
-  a run that fails before it publishes
+- **THEN** the run pushes nothing, the Igor posts on the item the handoff it posts for a run
+  that fails before it publishes, and the item is held back until a person answers that
+  handoff
 - **AND** no work is on the branch that a record does not cover
+
+### Requirement: An item whose run could not write its record is held back
+
+The Igor SHALL hold back an item whose run failed because its transcript or its record
+could not be written, until a person answers the handoff, whatever `work-triage` says of a
+failure caused by the Igor's own setup. Where the record of that hold cannot be written to
+the state branch, the process that ran the item SHALL keep the record in memory and act on
+it as on a written one. Another process, or that one after a restart, MAY run the item once
+more before it holds the item too.
+
+#### Scenario: The hold survives a state branch that still refuses writes
+
+- **WHEN** a run's record could not be written, the handoff is posted, and the write that
+  would record the item as handed back is refused too
+- **THEN** that process keeps the record in memory, and does not take the item again
+  until a person answers the handoff
+
+### Requirement: A state-branch write that lost a race is made again
+
+A write that a run or a later cycle makes to the state branch under this capability, refused
+because the branch or the file changed since it was read, SHALL be made again on what the
+branch then holds, up to three more times. It has failed when the last of them is refused.
 
 #### Scenario: A write that lost a race is made again
 
@@ -1637,12 +1658,18 @@ before it published, and the Igor SHALL do for the item what `graceful-handoff` 
 - **THEN** the run writes the record again on what the branch then holds, and pushes its
   work once that write lands
 
+#### Scenario: An entry that closes a record is written again too
+
+- **WHEN** the write of the entry that closes a run's record is refused because another
+  process moved the state branch first
+- **THEN** the cycle writes the entry again on what the branch then holds
+
 ### Requirement: A read's report is written to the state branch
 
 Before a consistency read's commit, the loop SHALL write the read's report to the state
 branch: the findings, each cited issue the read was not given, and how many pull requests
-were left out and why. The rules that redact or withhold a transcript SHALL apply to the
-report. The read's commit SHALL name the state-branch commit that holds the report, or none
+were left out and why. A rule in force that redacts a transcript, or keeps one off the
+state branch, SHALL apply to the report too. The read's commit SHALL name the state-branch commit that holds the report, or none
 where the report was withheld or its write failed. A failed write SHALL NOT stop the read's
 commit.
 
@@ -1653,8 +1680,10 @@ commit.
 
 ### Requirement: A cycle that finishes a run takes each read's findings from its report
 
-A cycle that finishes a run SHALL take what the body says of each read since the record's
-commit from that read's report, and SHALL say in the body what it could not take.
+A cycle that resumes or finishes a run SHALL write what the body says of each read since the
+record's commit from that read's report, except for a read it made itself, and SHALL say in
+the body which reads it could not show. A body that opens with the line for a run cut short
+SHALL hold both as well.
 
 #### Scenario: A run killed between its read and its body still shows the findings
 
@@ -1686,19 +1715,19 @@ entry that closes its record, SHALL count as answering that mention for
 
 ### Requirement: A mention whose read waits for a share is told that it waits
 
-Where one of those two bounds refuses the read or the fix round of a mention's run, the
-Igor SHALL release its claim, SHALL give the mention the reply `directed-interaction`
-gives a mention that waits for that bound, under the same conditions, and SHALL make the
-call on a later cycle once the bound frees. Where one refuses the archive step, the run
-SHALL go on with the change unarchived, as after any refused archive step, and SHALL post
-no such reply for it.
+Where `conversation_share` or `requester_share` refuses the read or the fix round of a
+mention's run, in that run or on a cycle that would resume it, the Igor SHALL give the mention the reply
+`directed-interaction` gives a mention that waits for that bound, under the same conditions
+and with no claim needed, and SHALL run the read on a later cycle once the bound frees.
+Where one refuses the archive step, the run SHALL go on with the change unarchived, and
+SHALL post no such reply for it.
 
 #### Scenario: A mention whose read the requester's bound refuses is told that it waits
 
 - **WHEN** a mention's run pushed its edit, and `requester_share` is spent for that requester
   before the read's run starts
-- **THEN** the Igor releases its claim and replies once, linking the mention, that the
-  answer waits for the share, as `directed-interaction` has it
+- **THEN** the Igor releases its claim and replies, linking the mention, that the answer
+  waits for the share, unless such a reply already links the mention
 - **AND** a later cycle runs the read once the bound allows it, and then posts the reply
   that answers the mention
 
@@ -1708,14 +1737,31 @@ no such reply for it.
   the two bounds refuses its archive step
 - **THEN** the run goes on with the change unarchived, and no reply says that anything waits
 
+### Requirement: A mention whose read waits for a seat is told when one returns
+
+Where the read or the fix round of a mention's run is refused because no seat of the role
+has headroom, in that run or on a cycle that would resume it, the Igor SHALL give the mention
+the reply `directed-interaction` gives a mention that waits for a seat, with the hour a seat
+is back, under the same conditions. Where a seat and a share both refuse, it SHALL give the
+seat's reply. That reply does not answer the mention, as the share's does not.
+
+#### Scenario: A mention whose read waits for a seat is told the hour
+
+- **WHEN** a mention's run pushed its edit, and the budget gate refuses the read because
+  every seat of the role is spent
+- **THEN** the Igor replies, linking the mention, with the hour a seat is back, unless such
+  a reply already links the mention
+- **AND** the mention still counts as one a worker is acting on, and its answer is posted
+  once a later cycle has recorded the read
+
 ### Requirement: Text that must pass a step is passed before the push and stored
 
-Where a change in force gives a role's publishing a step that its worker's words must pass
-before they are published, such as signing, a run SHALL pass its description and reply
-through it before it writes its record, and SHALL store the passed texts on the state
-branch with its transcript. A cycle that resumes or finishes the run SHALL publish the
-stored texts, not the transcript's words, after the check the same change gives for a
-stored text, and SHALL run no such step.
+Where a change in force gives a role's publishing a step that can refuse text before it is
+published, a run SHALL pass its description and reply through that step before it writes
+its record, and SHALL store the passed texts on the state branch with its transcript, under
+every rule for a transcript there. A cycle that resumes or finishes the run SHALL
+publish the stored texts, not the transcript's words, after the check the same change gives
+for a stored text, and SHALL run no such step.
 
 #### Scenario: A later cycle publishes the stored texts and runs no step
 
@@ -1730,14 +1776,42 @@ stored text, and SHALL run no such step.
 - **THEN** a later cycle takes the description and the reply from the transcript, as *A
   resumed run takes the worker's text from the run's transcript* has it
 
+### Requirement: A run whose text its step refuses has failed before it published
+
+Where such a step refuses a run's description or its reply and allows no further try, or
+cannot be run, the run SHALL store nothing, write no record and push nothing. It has failed
+before it published, and the Igor SHALL do for the item what it does after any such run.
+
+#### Scenario: A reply the step refuses stops the push
+
+- **WHEN** a revision's worker has finished, and the role's step refuses the reply with no
+  further try allowed
+- **THEN** the run stores nothing, writes no record and pushes nothing, and the item gets
+  the handoff of a run that fails before it publishes
+
+### Requirement: With a step that can refuse text, the stored-text rules alone decide description and reply
+
+Where a role's publishing has a step that can refuse text, *Without the transcript, a
+resumed run says that it was cut short* SHALL NOT apply to the description or to the reply.
+*Text that must pass a step is passed before the push and stored* and *A stored text that is
+missing or fails its check is replaced by a line* decide them, whether or not the transcript
+can be read.
+
+#### Scenario: An unreadable transcript does not add the cut-short line for a role with a step
+
+- **WHEN** a role's publishing has such a step, and a later cycle can read neither the
+  run's transcript nor its stored texts
+- **THEN** the body carries the line saying that the description could not be published,
+  and not the line for a run cut short
+
 ### Requirement: A stored text that is missing or fails its check is replaced by a line
 
-Where a role's words must pass a step, and a cycle that resumes or finishes a run finds no
-stored text or one that fails its check, it SHALL write in that text's place a line saying
-that the text could not be published, SHALL NOT publish the transcript's words there, and
-SHALL go on. Where an open stuck condition says that something the check needs is broken,
-a finishing cycle SHALL NOT try the check and SHALL write that line, as it leaves out its
-archive step then.
+Where a role's publishing has a step that can refuse text, and a cycle that resumes or
+finishes a run finds no stored text, one withheld, or one that fails its check, it SHALL
+write in that text's place a line saying that the text could not be published, SHALL NOT
+publish the transcript's words there, and SHALL go on. Where an open stuck condition says
+that something the check needs is broken, such a cycle SHALL NOT try the check and SHALL
+write that line.
 
 #### Scenario: A body whose text passed its check is kept when the reply's text does not
 
@@ -2105,7 +2179,15 @@ approval or change request was current until the read's commit. In that cycle it
 to the pull request's body what made the read due and, where the commit ended such a review,
 that it did.
 
+#### Scenario: A person whose change request a read ended is asked again
+
+- **WHEN** a merge of the base makes a read due on an artifact that carries a change
+  request no revision has answered, from a person with authority, and the read is recorded
+- **THEN** the loop requests review from that person, and the body says that the read's
+  commit ended their review
+
 #### Scenario: An approver whose approval a read ended is asked again
+
 
 - **WHEN** a person merges the base into an approved phase-one artifact's branch with no
   conflict, the merge carries an edit to a decision record that the artifact's change also
@@ -2267,8 +2349,10 @@ SHALL start no second fix round.
 
 Where the budget gate refuses a read or the fix round, or a seat's limit cuts either off, the
 loop SHALL discard the attempt, with any edit the fix round made, leaving the branch as pushed
-after the worker's run. It SHALL request no review, SHALL post nothing and SHALL NOT defer
-the item, so that a later cycle can run the read. *A refused read waits in silence only where the wait ends by itself* says where a handoff is posted all the same.
+after the worker's run. It SHALL request no review and SHALL NOT defer the item, so that a later
+cycle can run the read. It SHALL post nothing, save a handoff where *A refused read waits in
+silence only where the wait ends by itself* has one posted, and a reply telling a mention
+that its answer waits.
 
 #### Scenario: A refused read posts nothing
 
@@ -2294,7 +2378,7 @@ the item, so that a later cycle can run the read. *A refused read waits in silen
 
 On each later cycle, the loop SHALL resume its own open two-phase artifact for which a read is
 due, whatever the in-flight skip says, unless the item is deferred. It SHALL ask the budget
-gate before it claims, and where the gate refuses SHALL claim nothing and post nothing.
+gate before it claims, and where the gate refuses SHALL claim nothing and post no handoff.
 Otherwise it SHALL claim the item as a worker's run does, SHALL NOT run the worker's work again, and SHALL
 run the read with its fix round. It SHALL then go on as the run that pushed the work would
 have.

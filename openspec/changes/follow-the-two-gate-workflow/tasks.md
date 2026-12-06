@@ -494,7 +494,7 @@ Code is cited by file and name; line numbers drift.
 - [ ] 13.19 *A run that ends before its consistency read is recorded posts no handoff*
       (`graceful-handoff`): where 13.15 resets the tree, after a refusal or after a seat's
       limit ended the read or the fix round early, the run releases its claim and posts
-      nothing but a handoff of 13.37. The later read takes a claim through `takeClaim` before it starts
+      nothing but a handoff of 13.37 or a reply of 13.38 that tells a mention its answer waits. The later read takes a claim through `takeClaim` before it starts
 - [ ] 13.20 *A two-phase artifact is the Igor's own pull request on a two-phase role's item*:
       one predicate, used by 5.1, 5.2 and 13.15, that is true only for an open pull request
       authored by the Igor's own App on a branch 3.7 matches, while the `workflow` that
@@ -583,11 +583,10 @@ Code is cited by file and name; line numbers drift.
       dropped path. It requests no review and never starts phase two. *A mention whose run
       waits for its read counts as being acted on*: the run writes an execution-log record
       naming the mention when it starts, and #140's mentions source passes over a mention
-      that has such a record and neither a reply of the Igor's nor a stop that #140 counts
+      that has such a record and neither an answering reply of the Igor's nor a stop that #140 counts
       as dealing with it, unless the run ended with nothing pushed (13.38's row names a
       commit that is not on the branch, or there is no such row), which leaves the mention
-      to a later cycle as #140 does for a run cut off before its reply. Once the reply or
-      the stop exists, #140's own rule that a mention is answered applies. So 13.38's finishing cycle posts a reply left
+      to a later cycle as #140 does for a run cut off before its reply. A reply that says only that the answer waits is not an answering reply. Once the answering reply or the stop exists, #140's own rule that a mention is answered applies. So 13.38's finishing cycle posts a reply left
       owing, and #140's code starts no second run for the mention. Build this after
       #140's code is on `main`. Tests for both scenarios
 - [ ] 13.32 *The worker's answer is recorded on its commit, and the fix round answers again*:
@@ -644,10 +643,10 @@ Code is cited by file and name; line numbers drift.
       pull request is opened accepts a draft for a two-phase role that lists `pr`. *A read that no run caused is followed by a new review
       request*: where 13.15 resumes an artifact for a read, an earlier read's commit is on the branch,
       and every commit after it is a merge of the base, the cycle collects in memory, before
-      it makes the read's commit, each approval then current. After the commit it requests
-      review from those approvers and the role's reviewers through tasks 4.0 to 4.3, writes
+      it makes the read's commit, each approval or unanswered change request then current. After the commit it requests
+      review from those people and the role's reviewers through tasks 4.0 to 4.3, writes
       13.25's execution-log entry naming them, and has `prBody` add one sentence saying
-      what made the read due and, where an approval ended, that the read's commit ended it. Tests for each scenario of the three requirements
+      what made the read due and, where such a review ended, that the read's commit ended it. Tests for each scenario of the three requirements
 - [ ] 13.36 *A mention on an artifact past phase one is handled as a revision of it*:
       where #140's code starts a run from a mention on an own artifact whose commits carry
       13.32's trailer, `runItem` runs it as the revision 11.2 performs, with the reply going to the
@@ -676,7 +675,11 @@ Code is cited by file and name; line numbers drift.
       unarchived (9.3). A later resume asks the gate before it claims (13.15), so the
       handoff is not repeated. Tests for each scenario of the requirement and for *The read
       is a new run for the gate*
-- [ ] 13.38 Fifteen requirements: *A mention whose read waits for a share is told that it
+- [ ] 13.38 Twenty requirements: *An item whose run could not write its record is held
+      back*, *With a step that can refuse text, the stored-text rules alone
+      decide description and reply*, *A state-branch write that lost a race is made again*,
+      *A mention whose read waits for a seat is told when one returns*, *A run whose text
+      its step refuses has failed before it published*, *A mention whose read waits for a share is told that it
       waits*, *A read's report is written to the state branch*, *A
       cycle that finishes a run takes each read's findings from its report*, *A stored text that is missing or fails its check is
       replaced by a line*, *A run that cannot write its transcript or its record does
@@ -720,7 +723,7 @@ Code is cited by file and name; line numbers drift.
       unarchived;
       (b) the body, described below;
       (c) the reply to each change request, or to the mention, where the artifact shows no
-      such reply and 13.29's record does not show the mention answered or stopped;
+      reply that answers it (one saying only that the answer waits does not count) and 13.29's record does not show the mention answered or stopped;
       (d) marking ready (7.5);
       (e) the review request.
       **The body and the reply.** The last body every run writes has as its first line an
@@ -753,33 +756,52 @@ Code is cited by file and name; line numbers drift.
       each such person. Where 14.8's line is present, the order is 14.8's line, then
       14.9's lines, then the rest of the body; otherwise 14.9's lines come directly beneath
       the first text of 14.2 at phase one, and first in the body past phase one.
-      **Further rules.** A write of the transcript or of the row that the state branch
-      refuses because the branch moved is tried again on the branch's new head: four
-      tries in all, the first included. Where the write still fails, or fails for another reason, `runItem`
-      pushes nothing and takes the path it takes for a run that fails before it publishes:
-      the handoff and whatever `work-triage` then does with the item. After the read's run
+      **Further rules.** Every write this task, 13.10 and 13.29 make to the state branch
+      that is refused because the branch or the file changed since it was read (a moved
+      ref or a `sha` mismatch; both are tried again) is tried again on the branch's new
+      head: four tries in all, the first included. Where the write of the transcript or of
+      the row still fails, or fails for another reason, `runItem` pushes nothing, posts the
+      handoff of a run that fails before it publishes, and defers the item whatever the
+      cause; where `deferred.json` cannot be written either, the process keeps the
+      deferral in memory. This failure comes after the worker ran. Pull request #173's breaker
+      counts only failures that happen before the worker starts, and does not count it. After the read's run
       (13.10) ends, the loop writes the read's report to the state branch before the read's
       commit, through the code that writes a transcript, so that the report is redacted or
       withheld as a transcript is. The report holds the findings, the name of each cited
       issue the read was not given, and both counts of 13.13. The loop names that state-branch commit in a `Read-report:` trailer on the read's
-      commit, which carries no such trailer where the write failed; the finishing resume builds what the body says of each read commit since the row's
-      commit from that commit's report, or puts 14.11's line where a report cannot be read.
+      commit, which carries no such trailer where the write failed or the report was withheld. A resume of either kind builds what the body says of each read commit since the row's
+      commit, other than a read it made itself, from that commit's report, also in a body that opens with 14.8's line, or puts 14.11's line where a report cannot be read.
       Every model call the loop makes after a mention's run, the read, the fix round, the
       archive step among them, is
       passed to `checkBudget` as answering for that mention's requester, so #140's
       `conversation_share` and `requester_share` bound them, and 13.37 sorts a refusal by
       either bound as one that ends without a person. Where either bound refuses the read or the fix round, the loop posts #140's
       reply that tells a mention its answer waits for the share, once and under #140's
-      conditions for that reply, and a later cycle makes the call. Where either refuses
+      conditions for that reply, and a later cycle makes the call. The refusal can fall on 13.15's resume, which holds
+      no claim and posts the reply all the same. Where the gate refuses the read or the
+      fix round because no seat of the role has headroom, the loop posts #140's reply
+      with the hour a seat is back: once, under #140's conditions for that reply, and with
+      no claim. It is the one thing 13.15 and 13.37 let the loop post for a refusal that
+      ends without a person. The loop posts that reply alone where a seat
+      and a share both refuse. Where either bound refuses
       the archive step, the run goes on unarchived as 13.37 has it, with no such reply. `runItem` passes the worker's
       description and reply through one function, the pre-publish function, before it writes
       the row. It publishes nothing: it returns the text to publish. This task adds that
       function with no step in it; a later change that has a role's words
       pass a step before they are published adds the step there, with a check for a stored
       text that makes no model call. Where the function holds a step, `runItem` writes the
-      two passed texts to the state branch in the transcript's commit. Both resumes then
-      publish those stored texts and not the transcript's words, after that check, and
-      never call the function. Where a stored text is missing or fails the check, the
+      two passed texts to the state branch in the transcript's commit, through the code
+      that writes a transcript, so that they are redacted or withheld as it is; a withheld
+      text counts as missing. Where the function refuses a text and allows no further
+      try, `runItem` stores nothing, writes no row, pushes nothing, and takes the path of a run
+      that fails before it publishes. For a role with a
+      step, 14.8's line and 14.10's reply are never written: 14.12's lines stand in.
+      13.15's resume keeps the two rules of the last body as the finishing resume does:
+      no archive step once the body carries the row's commit, and the body written again
+      where its own read ran. Where a merge made that read due on a row that no closing entry has closed, the resume
+      goes on as the run would, not as 13.35 has a read that no run caused end. On a later cycle, both
+      resumes publish the texts the run stored, and not the transcript's words, after the
+      step's check for a stored text, and never call the pre-publish function. Where a stored text is missing or fails the check, the
       resume writes 14.12's line for that text alone and goes on. A change that adds a step also names the stuck-condition keys under which its
       check cannot run; a finishing resume under an open condition with such a key does
       not try the check, and writes 14.12's lines. The read's
@@ -787,7 +809,7 @@ Code is cited by file and name; line numbers drift.
       stand-in check.
       Extend 5.2's `universalSkip` to admit the finishing resume. Its claim is exempt from
       the hand-over wait, as `work-claiming`'s delta makes every resume's claim. Tests for
-      each scenario of the fifteen requirements, for *A run stopped during its archive step
+      each scenario of the twenty requirements, for *A run stopped during its archive step
       is not finished while the stop stands*, *A run still going is not resumed beside
       itself* and *A read that waits for budget holds no watermark back*, and for
       `work-triage`'s *A specification of one's own whose run ended unfinished is a
@@ -954,7 +976,7 @@ when phase two starts.
       review, and may be reworded:
 
       ```text
-      The run that last pushed here ended before it finished this description, so the description may not cover that push or show what a consistency read of it found.
+      The run that last pushed here ended before it finished this description, so the description may not cover that push.
       ```
 - [ ] 14.9 The line a run or a later cycle adds to the body where one of the loop's own
       commits ended a review (13.38), with the reviewer's login where `<login>` stands and
@@ -1067,7 +1089,7 @@ when phase two starts.
       and each invariant's comment names the requirement it checks. The task is to build
       13.15, 13.37 and 13.38 so that each constant's rule holds in the code: the row before the push, and no push where the row cannot be written; the read's report
       before the read's commit;
-      the finish only where the row's commit is on the branch; no archive step by a finish
+      the finish only where the row's commit is on the branch; no archive step by a resume of either kind
       once the last body is written; the claim before any step;
       the look for a reply before posting one; the record's commit in the last body; the
       closing entry also where nobody is asked; and the new request to a reviewer whose
