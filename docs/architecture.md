@@ -457,7 +457,8 @@ more private than the item is not asked in the handback: its file goes only to t
 branch, and the handback says only that the work waits on a question recorded elsewhere. And
 where a question concerns a repository more private than the lore repository, whose `igor-state`
 branch holds the record, the record leaves out that repository's name, which stays in a file on
-the Igor's host.
+the Igor's host under `igor serve`. Under `igor run` no file is kept, since a later worker runs as
+the same user and could read it, so no later run can fetch that question's answer.
 
 A question can have a category: `vulnerability`, `secret` or `personal`. A *flagged* run, one
 whose worker met such a question or ended before the Igor had its completed report, keeps no

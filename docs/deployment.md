@@ -414,7 +414,9 @@ process, the long-running `igor serve` process that works the role, uses another
 directory; and a hold mismatch where the ledger has a hold that the record has no entry for. So
 run `igor conditions <role>` on each host, the same way as `igor release` above for your setup:
 as the service user with the env file and `STATE_DIRECTORY` under systemd, in the role's container
-under Docker, or as your own user under `igor run`. It then reads the service's state directory. Like `igor release`, it takes the role as its first argument and reads the state branch
+under Docker, or as your own user under `igor run`. It then reads the state directory the Igor
+uses: `STATE_DIRECTORY` under systemd or in the container, or under `igor run` your own,
+`$XDG_STATE_HOME/igor` or `~/.local/state/igor`. Like `igor release`, it takes the role as its first argument and reads the state branch
 as that role's App, with the credentials `igor run <role>` uses, so it needs no `gh` login. No
 notice stops any work, and each names its section below. The
 Igor's log on the host names the items and state-directory ids behind each one; the notices

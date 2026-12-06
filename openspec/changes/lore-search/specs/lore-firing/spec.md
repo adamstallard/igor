@@ -529,11 +529,11 @@ repository, not to be quoted in the item. The run SHALL see nothing else of that
 ### Requirement: The loop publishes no line of an answer more private than the item's repository
 
 Where `file-answer` gave a run an answer more private than the item's repository, the Igor SHALL
-publish no pull request, comment, handback or questions-branch file with a line equal to a line of
-that answer, both stripped of Markdown markup and whitespace; only answer lines of 20 or
-more characters so stripped count. It SHALL hand the item back,
-giving as its only reason that the output held text from a more private repository, and the
-run's record SHALL note the refusal without the line.
+publish no pull request, comment, handback or questions-branch file with a line equal to one of the
+answer's once both are stripped of whitespace and Markdown markup. Only answer lines of 20 or more
+characters left SHALL be compared. It SHALL hand the item back with the sole reason that the output
+held text from a more private repository, and the run's record SHALL note the refusal without the
+line.
 
 #### Scenario: A pull request quoting a private answer is not published
 

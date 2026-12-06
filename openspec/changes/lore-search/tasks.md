@@ -118,7 +118,11 @@
       role fixture that lists it
 - [ ] 3.10 Before publishing a pull request, comment, handback or questions-branch file for a run
       that `file-answer` gave an answer from a repository more private than the item's
-      repository, which is where the run publishes, the Igor compares the text's non-blank trimmed lines with the answer's and refuses on any match. Separately,
+      repository, the Igor strips each line of the text it would publish and of the answer of all whitespace and of Markdown markup: list markers, checkboxes, heading `#`s,
+      blockquote `>`s, emphasis and strikethrough marks, backticks, table pipes and rules, and a
+      link's or image's URL, keeping its text. Where a line of that text equals an answer
+      line with 20 or more characters left, it publishes nothing and hands the item back; shorter
+      answer lines are not compared. Separately,
       where the answer is more private than the lore repository, whose visibility the state branch
       has, the Igor writes the run's ledger row, action log and transcript without their content,
       as #220's guard writes them on a mismatch, but keeps an action log of names only and a
