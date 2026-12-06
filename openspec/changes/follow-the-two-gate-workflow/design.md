@@ -20,34 +20,6 @@
   after a draft is refused for any reason is a choice pull request #189 puts to this
   project's owner; this change does not make that retry.
 
-### Choices the owner has not made
-
-Each of these is open. Where the specs hold one option until the owner chooses, the bullet
-says which.
-
-- **How the hold after a failed record write is kept.** `work-triage` in force defers a
-  handed-back item only where the failure was the item's. Where the cause is the Igor's
-  own setup, it leaves the item a candidate, since deferring that item would not spare the
-  next one. A state branch that refuses writes is such a cause, and the deferral record is
-  itself a file on that branch. Held in the specs for now: the item is held back whatever
-  the cause, and the process keeps the deferral record in memory when the state branch
-  refuses that write too. Memory is lost at a restart and is not shared, so a restarted
-  process, or another process of the role, can run the item one more time before it
-  holds the item as well. The other options: accept that the worker runs again on every
-  cycle; or find the hold from the handoff comment on the item, as the loop already finds
-  its own question on a merged specification by a fixed line in its comment.
-- **A run whose text a publishing step refuses before the push.** The section below says
-  what such a step is. Held in the specs for now: the run pushes nothing and has failed
-  before it published. The other options: the run pushes all the same and writes task
-  14.12's line for the refused text, as a later cycle does; or it pushes nothing where the
-  description is refused, and pushes with that line where the reply is.
-- **A fix round refused after its read was admitted.** This concerns a mention's run. Its
-  requester's `requester_share` of a usage window can admit the consistency read and then
-  refuse the fix round. The loop then discards the read with the fix round, and a later
-  cycle makes the read again against the same share. Where the read alone uses up that
-  share of each window, the mention is never answered. Held in the specs for now: nothing
-  prevents it. The other option: a read that is admitted is admitted with its fix round.
-
 ## What a change that adds a publishing step has to provide
 
 No change in force gives a role's publishing a step that can refuse text, so the

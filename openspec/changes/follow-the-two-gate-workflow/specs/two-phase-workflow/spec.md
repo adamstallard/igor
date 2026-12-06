@@ -1658,6 +1658,12 @@ branch then holds, up to three more times. It has failed when the last of them i
 - **THEN** the run writes the record again on what the branch then holds, and pushes its
   work once that write lands
 
+#### Scenario: A write refused on its last try has failed
+
+- **WHEN** the write of a run's record is refused because the state branch moved, and each
+  of the three further tries is refused for the same reason
+- **THEN** the write has failed, and the run pushes nothing
+
 #### Scenario: An entry that closes a record is written again too
 
 - **WHEN** the write of the entry that closes a run's record is refused because another
@@ -1672,6 +1678,14 @@ were left out and why. A rule in force that redacts a transcript, or keeps one o
 state branch, SHALL apply to the report too. The read's commit SHALL name the state-branch commit that holds the report, or none
 where the report was withheld or its write failed. A failed write SHALL NOT stop the read's
 commit.
+
+#### Scenario: A report that a rule keeps off the state branch is named by no commit
+
+- **WHEN** a rule in force keeps a run's transcript off the state branch, and the read's run
+  has ended
+- **THEN** the loop writes no report to the state branch, and the read's commit names none
+- **AND** where a later cycle finishes the run, its body says that the read's findings are
+  not shown
 
 #### Scenario: A report whose write fails does not stop the read
 
@@ -1715,10 +1729,10 @@ entry that closes its record, SHALL count as answering that mention for
 
 ### Requirement: A mention whose read waits for a share is told that it waits
 
-Where `conversation_share` or `requester_share` refuses the read or the fix round of a
-mention's run, in that run or on a cycle that would resume it, the Igor SHALL give the mention the reply
-`directed-interaction` gives a mention that waits for that bound, under the same conditions
-and with no claim needed, and SHALL run the read on a later cycle once the bound frees.
+Where `conversation_share` or `requester_share` refuses the read of a mention's run, in
+that run or on a cycle that would resume it, the Igor SHALL give the mention the reply
+`directed-interaction` gives a mention that waits for that bound, under the same conditions,
+whether or not the cycle holds a claim, and SHALL run the read on a later cycle once the bound frees.
 Where one refuses the archive step, the run SHALL go on with the change unarchived, and
 SHALL post no such reply for it.
 
@@ -1736,6 +1750,18 @@ SHALL post no such reply for it.
 - **WHEN** a mention's run on an artifact past phase one has its read recorded, and one of
   the two bounds refuses its archive step
 - **THEN** the run goes on with the change unarchived, and no reply says that anything waits
+
+### Requirement: A read that a mention's bounds admit is admitted with its fix round
+
+`conversation_share` and `requester_share` SHALL NOT refuse the fix round of a read they
+admitted for a mention's run. The fix round's spend SHALL still count against them.
+
+#### Scenario: A fix round follows its read though the requester's bound is then spent
+
+- **WHEN** `requester_share` admits the read of a mention's run, the read reports findings,
+  and that read's spend uses up what the bound allows
+- **THEN** the fix round runs all the same, and its spend counts against the bound
+- **AND** the read is kept: no later cycle makes it again
 
 ### Requirement: A mention whose read waits for a seat is told when one returns
 

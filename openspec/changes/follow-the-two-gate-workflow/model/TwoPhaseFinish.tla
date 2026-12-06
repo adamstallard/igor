@@ -48,8 +48,9 @@
 (* words must pass a step, which a later cycle publishes with no model    *)
 (* call; the bounds on what answering a mention may spend (a call   *)
 (* that such a bound refuses waits, as does a call the gate refuses); a   *)
-(* report that is written and cannot be fetched later; the retry of a     *)
-(* state-branch write that lost a race; the fix round,                    *)
+(* report that is written and cannot be fetched later; a lost race on any *)
+(* state-branch write but the record's, and more lost races than the      *)
+(* change's tries allow; the fix round,                                   *)
 (* whose edit is part of the read's commit;                               *)
 (* a read that falls due again after the archive; a merge of the base or  *)
 (* a person's push between a kill and the finish; a kill between the push *)
@@ -77,6 +78,9 @@ CONSTANTS
     MaxKills,         \* kills of a process between two steps
     MaxRefusals,      \* refusals of a read or an archive step by the budget gate
     MaxFailedWrites,  \* writes of a record to the state branch that fail
+    MaxRaces,         \* writes of a record refused because the state branch moved.
+                      \* Kept below the four tries the change allows, so that where
+                      \* RetryWrite is TRUE each refused write is tried again
     MaxReviews,       \* reviews the outside person submits
     RecordFirst,      \* the record is written before the push
     StopOnFailedRecord, \* a run that cannot write its record pushes nothing
@@ -91,7 +95,8 @@ CONSTANTS
                       \* made by the run itself or by a later cycle
     ReRequestAnyKind, \* also by a run that otherwise requests no review
     ArchiveBeforeBody, \* a later cycle takes no archive step once the last body is written
-    ReportFirst       \* the read's report is written before the read's commit
+    ReportFirst,      \* the read's report is written before the read's commit
+    RetryWrite        \* a write refused because the state branch moved is made again
 
 Runs == 1..MaxRuns
 
@@ -126,12 +131,14 @@ VARIABLES
     wasted,     \* a later cycle started on a run that had ended
     reports,    \* runs whose read's report is on the state branch
     lost,       \* runs whose read's report could not be written
-    own         \* TRUE where the process made the run's read in this cycle
+    own,        \* TRUE where the process made the run's read in this cycle
+    races,      \* writes of a record refused because the state branch moved
+    discarded   \* a run ended with nothing pushed because one such write was refused
 
 vars == <<claim, pc, cur, later, saw, runs, rec, pushed, readDone, archived,
           archives, body, mark, everFull, replies, ready, asked, review,
           reviews, endedBy, kills, refusals, failed, stale, ended, wasted,
-          reports, lost, own>>
+          reports, lost, own, races, discarded>>
 
 Replies == Kind \in {"revision", "mention"}
 Requests == Kind # "mention"
@@ -166,6 +173,8 @@ Init ==
     /\ reports = {}
     /\ lost = {}
     /\ own = [p \in Procs |-> FALSE]
+    /\ races = 0
+    /\ discarded = FALSE
 
 \* A commit that is not a merge of the base ends a review that was current.
 Ended(r) == IF r = "current" THEN "ended" ELSE r
@@ -194,18 +203,21 @@ Start(p) ==
     /\ own' = [own EXCEPT ![p] = FALSE]
     /\ UNCHANGED <<saw, rec, pushed, readDone, archived, archives, body, mark,
                    everFull, replies, ready, asked, review, reviews, endedBy, kills, failed,
-                   refusals, stale, ended, wasted, reports, lost>>
+                   refusals, stale, ended, wasted, reports, lost, races, discarded>>
 
 \* The record is written, or the write fails. Where StopOnFailedRecord is TRUE,
 \* a run whose write failed pushes nothing and ends, and a new run can take
-\* the item; where it is FALSE the run pushes all the same. A write fails only
-\* where RecordFirst is TRUE, so that the configuration which turns RecordFirst
-\* off shows that one fault alone.
+\* the item; where StopOnFailedRecord is FALSE the run pushes all the same. A
+\* write fails only where RecordFirst is TRUE, so that the configuration which
+\* turns RecordFirst off shows that one fault alone.
+\* A write can also be refused because another process moved the state branch.
+\* Where RetryWrite is TRUE the run makes the write again. Where RetryWrite is
+\* FALSE the run ends with nothing pushed, whatever StopOnFailedRecord is.
 Record(p) ==
     /\ pc[p] = "record"
     /\ \/ /\ rec' = [rec EXCEPT ![cur[p]] = "open"]
           /\ pc' = [pc EXCEPT ![p] = IF RecordFirst THEN "push" ELSE "read"]
-          /\ UNCHANGED <<claim, failed>>
+          /\ UNCHANGED <<claim, failed, races, discarded>>
        \/ /\ RecordFirst /\ failed < MaxFailedWrites
           /\ failed' = failed + 1
           /\ rec' = rec
@@ -214,6 +226,15 @@ Record(p) ==
                   /\ pc' = [pc EXCEPT ![p] = "idle"]
              ELSE /\ pc' = [pc EXCEPT ![p] = "push"]
                   /\ UNCHANGED claim
+          /\ UNCHANGED <<races, discarded>>
+       \/ /\ RecordFirst /\ races < MaxRaces
+          /\ races' = races + 1
+          /\ IF RetryWrite
+             THEN UNCHANGED <<claim, pc, discarded>>
+             ELSE /\ claim' = IF claim = p THEN None ELSE claim
+                  /\ pc' = [pc EXCEPT ![p] = "idle"]
+                  /\ discarded' = TRUE
+          /\ UNCHANGED <<rec, failed>>
     /\ UNCHANGED <<cur, later, saw, runs, pushed, readDone, archived,
                    archives, body, mark, everFull, replies, ready, asked,
                    review, reviews, endedBy, kills, refusals, stale, ended, wasted, reports, lost, own>>
@@ -226,7 +247,7 @@ Push(p) ==
     /\ pc' = [pc EXCEPT ![p] = IF RecordFirst THEN "read" ELSE "record"]
     /\ UNCHANGED <<claim, cur, later, saw, runs, rec, readDone, archived,
                    archives, body, mark, everFull, replies, ready, asked,
-                   reviews, kills, failed, refusals, stale, ended, wasted, reports, lost, own>>
+                   reviews, kills, failed, refusals, stale, ended, wasted, reports, lost, own, races, discarded>>
 
 AfterRead == IF Kind = "phase2" THEN "archive" ELSE "body"
 
@@ -256,7 +277,7 @@ Read(p) ==
           /\ pc' = [pc EXCEPT ![p] = "idle"]
           /\ UNCHANGED <<readDone, review, endedBy, reports, lost, own>>
     /\ UNCHANGED <<cur, later, saw, runs, rec, pushed, archived, archives, body,
-                   mark, everFull, replies, ready, asked, reviews, kills, failed, stale, ended, wasted>>
+                   mark, everFull, replies, ready, asked, reviews, kills, failed, stale, ended, wasted, races, discarded>>
 
 \* The report written after the read's commit, where ReportFirst is FALSE.
 Report(p) ==
@@ -266,7 +287,7 @@ Report(p) ==
     /\ pc' = [pc EXCEPT ![p] = AfterRead]
     /\ UNCHANGED <<claim, cur, later, saw, runs, rec, pushed, readDone, archived,
                    archives, body, mark, everFull, replies, ready, asked, review,
-                   reviews, endedBy, kills, refusals, failed, stale, ended, wasted, own>>
+                   reviews, endedBy, kills, refusals, failed, stale, ended, wasted, own, races, discarded>>
 
 \* The archive step commits, or the gate refuses it and review is requested
 \* with the change unarchived. A change already archived is left alone.
@@ -288,7 +309,7 @@ Archive(p) ==
           /\ UNCHANGED <<archived, archives, review, endedBy, refusals, stale>>
     /\ pc' = [pc EXCEPT ![p] = "body"]
     /\ UNCHANGED <<claim, cur, later, saw, runs, rec, pushed, readDone, body,
-                   mark, everFull, replies, ready, asked, reviews, kills, failed, ended, wasted, reports, lost, own>>
+                   mark, everFull, replies, ready, asked, reviews, kills, failed, ended, wasted, reports, lost, own, races, discarded>>
 
 AfterBody == IF Replies THEN "look" ELSE IF Requests THEN "ready" ELSE "close"
 
@@ -317,7 +338,7 @@ Body(p) ==
           /\ pc' = [pc EXCEPT ![p] = AfterBody]
     /\ UNCHANGED <<claim, refusals, cur, later, saw, runs, rec, pushed, readDone, archived,
                    archives, replies, ready, asked, review, reviews, endedBy, kills,
-                   failed, stale, ended, wasted, reports, lost, own>>
+                   failed, stale, ended, wasted, reports, lost, own, races, discarded>>
 
 \* Looking for the reply and posting it are two steps.
 Look(p) ==
@@ -326,7 +347,7 @@ Look(p) ==
           /\ pc' = [pc EXCEPT ![p] = "reply"]
     /\ UNCHANGED <<claim, refusals, cur, later, runs, rec, pushed, readDone, archived,
                    archives, body, mark, everFull, replies, ready, asked,
-                   review, reviews, endedBy, kills, failed, stale, ended, wasted, reports, lost, own>>
+                   review, reviews, endedBy, kills, failed, stale, ended, wasted, reports, lost, own, races, discarded>>
 
 Reply(p) ==
     /\ pc[p] = "reply"
@@ -336,7 +357,7 @@ Reply(p) ==
                                ELSE "close"]
     /\ UNCHANGED <<claim, cur, later, saw, runs, rec, pushed, readDone, archived,
                    archives, body, mark, everFull, ready, asked, review,
-                   reviews, endedBy, kills, failed, refusals, stale, ended, wasted, reports, lost, own>>
+                   reviews, endedBy, kills, failed, refusals, stale, ended, wasted, reports, lost, own, races, discarded>>
 
 Ready(p) ==
     /\ pc[p] = "ready"
@@ -344,7 +365,7 @@ Ready(p) ==
     /\ pc' = [pc EXCEPT ![p] = "request"]
     /\ UNCHANGED <<claim, cur, later, saw, runs, rec, pushed, readDone, archived,
                    archives, body, mark, everFull, replies, asked, review,
-                   reviews, endedBy, kills, failed, refusals, stale, ended, wasted, reports, lost, own>>
+                   reviews, endedBy, kills, failed, refusals, stale, ended, wasted, reports, lost, own, races, discarded>>
 
 \* The review request: the role's reviewers, and the outside person where one
 \* of the run's commits ended their review.
@@ -355,7 +376,7 @@ Request(p) ==
     /\ pc' = [pc EXCEPT ![p] = "close"]
     /\ UNCHANGED <<claim, cur, later, saw, runs, rec, pushed, readDone, archived,
                    archives, body, mark, everFull, replies, ready, review,
-                   reviews, endedBy, kills, failed, refusals, stale, ended, wasted, reports, lost, own>>
+                   reviews, endedBy, kills, failed, refusals, stale, ended, wasted, reports, lost, own, races, discarded>>
 
 \* The entry that closes the record, and the release of the claim.
 Close(p) ==
@@ -367,7 +388,7 @@ Close(p) ==
     /\ ended' = ended \cup {cur[p]}
     /\ UNCHANGED <<cur, later, saw, runs, pushed, readDone, archived, archives,
                    body, mark, everFull, replies, ready, asked, review, reviews, endedBy,
-                   kills, failed, refusals, stale, wasted, reports, lost, own>>
+                   kills, failed, refusals, stale, wasted, reports, lost, own, races, discarded>>
 
 \* A later cycle resumes the run for a read that is due.
 Resume(p) ==
@@ -379,7 +400,7 @@ Resume(p) ==
     /\ own' = [own EXCEPT ![p] = FALSE]
     /\ UNCHANGED <<saw, runs, rec, pushed, readDone, archived, archives, body,
                    mark, everFull, replies, ready, asked, review, reviews, endedBy,
-                   kills, failed, refusals, stale, ended, wasted, reports, lost>>
+                   kills, failed, refusals, stale, ended, wasted, reports, lost, races, discarded>>
 
 \* A later cycle finishes a run whose read is recorded.
 Finish(p) ==
@@ -392,7 +413,7 @@ Finish(p) ==
     /\ own' = [own EXCEPT ![p] = FALSE]
     /\ UNCHANGED <<saw, runs, rec, pushed, readDone, archived, archives, body,
                    mark, everFull, replies, ready, asked, review, reviews, endedBy,
-                   kills, failed, refusals, stale, ended, reports, lost>>
+                   kills, failed, refusals, stale, ended, reports, lost, races, discarded>>
 
 Kill(p) ==
     /\ pc[p] # "idle" /\ kills < MaxKills
@@ -402,7 +423,7 @@ Kill(p) ==
     /\ UNCHANGED <<cur, later, saw, runs, rec, pushed, readDone, archived,
                    archives, body, mark, everFull, replies, ready, asked,
                    review, reviews, endedBy, refusals, failed, stale, ended, wasted,
-                   reports, lost, own>>
+                   reports, lost, own, races, discarded>>
 
 \* The outside person, who has authority, reviews what is on the branch.
 Review ==
@@ -412,7 +433,7 @@ Review ==
     /\ endedBy' = "none"
     /\ UNCHANGED <<claim, pc, cur, later, saw, runs, rec, pushed, readDone,
                    archived, archives, body, mark, everFull, replies, ready,
-                   asked, kills, failed, refusals, stale, ended, wasted, reports, lost, own>>
+                   asked, kills, failed, refusals, stale, ended, wasted, reports, lost, own, races, discarded>>
 
 Next ==
     \/ \E p \in Procs :
@@ -441,6 +462,7 @@ TypeOK ==
     /\ body \in {"old", "full", "cut", "nofindings"}
     /\ reports \subseteq Runs /\ lost \subseteq Runs
     /\ own \in [Procs -> BOOLEAN]
+    /\ races \in 0..MaxRaces /\ discarded \in BOOLEAN
     /\ review \in {"none", "current", "ended"}
     /\ asked \subseteq {"role", "outsider"}
     /\ failed \in 0..MaxFailedWrites
@@ -479,6 +501,14 @@ BodyKept == \A n \in Runs : (n \in everFull /\ mark = n) => body = "full"
 \* archive step once the body is written": no archive commit lands after the
 \* body that says whether the change is archived.
 BodyStaysTrue == ~stale
+
+\* *A state-branch write that lost a race is made again*: no run whose worker
+\* has ended is ended with nothing pushed because another process moved the
+\* state branch before the record's write. MaxRaces is below the change's four
+\* tries, so this checks that a lost race is tried again, and not what happens
+\* once the tries are used up. The configuration that turns RetryWrite off
+\* shows what the rule prevents.
+RaceCostsNoRun == ~discarded
 
 \* *A read's report is written to the state branch*, its words "Before a
 \* consistency read's commit": a recorded read has its report on the state

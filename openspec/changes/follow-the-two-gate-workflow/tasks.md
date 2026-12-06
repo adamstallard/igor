@@ -675,7 +675,8 @@ Code is cited by file and name; line numbers drift.
       unarchived (9.3). A later resume asks the gate before it claims (13.15), so the
       handoff is not repeated. Tests for each scenario of the requirement and for *The read
       is a new run for the gate*
-- [ ] 13.38 Twenty requirements: *An item whose run could not write its record is held
+- [ ] 13.38 Twenty-one requirements: *A read that a mention's bounds admit is admitted
+      with its fix round*, *An item whose run could not write its record is held
       back*, *With a step that can refuse text, the stored-text rules alone
       decide description and reply*, *A state-branch write that lost a race is made again*,
       *A mention whose read waits for a seat is told when one returns*, *A run whose text
@@ -775,7 +776,9 @@ Code is cited by file and name; line numbers drift.
       archive step among them, is
       passed to `checkBudget` as answering for that mention's requester, so #140's
       `conversation_share` and `requester_share` bound them, and 13.37 sorts a refusal by
-      either bound as one that ends without a person. Where either bound refuses the read or the fix round, the loop posts #140's
+      either bound as one that ends without a person. `checkBudget` is still called for the fix round of a read the two bounds admitted, for
+      the seat and to record the spend against both bounds, but neither bound can refuse
+      that fix round. Where either bound refuses the read, the loop posts #140's
       reply that tells a mention its answer waits for the share, once and under #140's
       conditions for that reply, and a later cycle makes the call. The refusal can fall on 13.15's resume, which holds
       no claim and posts the reply all the same. Where the gate refuses the read or the
@@ -809,7 +812,7 @@ Code is cited by file and name; line numbers drift.
       stand-in check.
       Extend 5.2's `universalSkip` to admit the finishing resume. Its claim is exempt from
       the hand-over wait, as `work-claiming`'s delta makes every resume's claim. Tests for
-      each scenario of the twenty requirements, for *A run stopped during its archive step
+      each scenario of the twenty-one requirements, for *A run stopped during its archive step
       is not finished while the stop stands*, *A run still going is not resumed beside
       itself* and *A read that waits for budget holds no watermark back*, and for
       `work-triage`'s *A specification of one's own whose run ended unfinished is a
@@ -1088,7 +1091,7 @@ when phase two starts.
       that arrives meanwhile. Each rule that task 13.38 builds is a constant of the model,
       and each invariant's comment names the requirement it checks. The task is to build
       13.15, 13.37 and 13.38 so that each constant's rule holds in the code: the row before the push, and no push where the row cannot be written; the read's report
-      before the read's commit;
+      before the read's commit; a write of the row that lost a race made again;
       the finish only where the row's commit is on the branch; no archive step by a resume of either kind
       once the last body is written; the claim before any step;
       the look for a reply before posting one; the record's commit in the last body; the

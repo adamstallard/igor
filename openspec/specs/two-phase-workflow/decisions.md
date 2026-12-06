@@ -183,8 +183,13 @@
   worker run again on every cycle while the branch refuses writes, so this requirement
   states the hold itself. The record of a deferral is a file on that same branch, so the
   process keeps the record in memory when that write is refused too.
-  Rejected: leaving the item a candidate, for the cost named above; and finding the hold
-  from the handoff comment on the item, which needs a new deferring case in triage.
+  Memory is lost at a restart and is not shared, so a restarted process, or another
+  process of the role, can run the item once more before it holds it too. That cost is
+  accepted.
+  Rejected: leaving the item a candidate, since the whole worker would then run again on
+  every cycle; and finding the hold from the handoff comment on the item. That would
+  survive a restart, but it needs a new deferring case in triage, which is more than the
+  few repeated runs it would save are worth.
   Evidence: `work-triage` in force says that a handed-back item "SHALL NOT be suppressed where the cause was a fact about the Igor rather than the item", and `src/deferred.ts` at commit 7d969cd6 writes the deferral record to `deferred.json` on the state branch.
 - **Rationale: A mention whose read waits for a seat is told when one returns.**
   `directed-interaction` tells a mention that waits for a seat the hour a seat is back. A
@@ -194,3 +199,20 @@
   Rejected: a silent wait, which leaves the person without a word until a usage window
   resets.
   Evidence: `directed-interaction`'s requirement *A mention waiting for a seat is told when one returns*, in [adamstallard/igor#140](https://github.com/adamstallard/igor/pull/140), has the mentions source "reply, linking it, with the earliest hour a seat is back".
+- **Rationale: A run whose text its step refuses has failed before it published.**
+  The step runs before the push so that its texts can be stored with the record. Where it
+  refuses a text for good, the run has nothing it may publish for that text, so it pushes
+  nothing and is handed back as any run that fails before it publishes. Work then never
+  lands without the description or the reply that explains it.
+  Rejected: pushing all the same with a line saying the text could not be published, which
+  puts work in front of a reviewer with no account of it; and doing that for the reply
+  alone, which makes the two texts follow different rules for one fault.
+  Evidence: in [adamstallard/igor#153](https://github.com/adamstallard/igor/pull/153) at commit 140c50b8, `signed-publishing` says that after two failed attempts "the code SHALL publish none of the text".
+- **Rationale: A read that a mention's bounds admit is admitted with its fix round.**
+  A refused fix round discards its read, and a later cycle makes the read again against
+  the same bound. Where the read alone uses up a requester's part of a usage window, each
+  window would admit the read and refuse the fix round, and the mention would never be
+  answered. One admission therefore covers both, and a bound can be overrun by one fix
+  round.
+  Rejected: asking the bound again before the fix round, for the starvation described.
+  Evidence: at commit [0cc5923a](https://github.com/adamstallard/igor/pull/150/commits/0cc5923a) of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150), the change's requirement *A read the budget does not admit waits, with nothing posted* has the loop "discard the attempt, with any edit the fix round made" where a fix round is refused, and `design.md` there describes the repetition that follows.
