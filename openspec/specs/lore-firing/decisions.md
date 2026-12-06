@@ -14,6 +14,22 @@
   repository's readers can see hashes of questions about private repositories they cannot read,
   the trade-off every visibility comparison in igor makes by comparing levels, not readers.
   Paths: src/handoff.ts
+- **Rejected: Withholding a more private answer from the run that asked for it.**
+  Facing: a worker given an answer from a repository more private than its item's repository can
+  restate it in its own words in the public work, which the line check, *The loop publishes no line
+  of a more private answer*, does not catch.
+  Lost because: the run's work waits on that answer, so a run denied it works without the decision
+  it waited on, [lore-firing's *A question about a more private repository is asked on its own questions branch*](spec.md), whose handback says the work waits on a question recorded elsewhere.
+  Instead: the run gets the answer, its pull request body carries no excerpt of its result, and its
+  own words are checked only line by line, a Known limit in `lore-search`'s design.
+  Paths: src/execute.ts
+- **Rejected: Holding every run given a more private answer for a person before it publishes.**
+  Facing: the same restatement of private detail in the public work.
+  Lost because: after the line check and the dropped excerpt, the risk left is an honest worker
+  restating private detail it was told came from a more private repository, while a hold would stop
+  every such run, including those that restate nothing, [lore-firing's *A run given an answer from a repository more private than its item's publishes no excerpt of its result*](spec.md), which drops the excerpt.
+  Instead: the run publishes, under the line check and with no excerpt of its result.
+  Paths: src/execute.ts
 
 ## Rationale
 
