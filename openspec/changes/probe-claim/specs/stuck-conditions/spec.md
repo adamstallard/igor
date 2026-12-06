@@ -209,11 +209,11 @@ ensure.
 
 ### Requirement: A probe is due once its cooldown has passed and no probe row holds the scope
 
-A condition's probe SHALL be due while its cooldown has passed, no run row of the cooldown has
-counted as clearing, and no probe row holds the scope for its key, an unended probe row of an
-earlier cooldown included. An Igor SHALL bid for a probe only where it reads the probe as due. Where
-Igor shows when a probe is due, as a listing does, it SHALL show when the cooldown passes, the
-earliest the probe can be due, since a probe row still holding the scope can delay it.
+The probe of a condition that clears by a probe item SHALL be due while its cooldown has passed, no
+run row of the cooldown has counted as clearing, a meeting one having started a new cooldown, and no
+probe row holds the scope for its key, an unended one of an earlier cooldown included. An Igor SHALL
+bid for a probe only where it reads the probe as due. Where Igor shows when a probe is due, as a
+listing does, it SHALL show when the cooldown passes, the earliest the probe can be due.
 
 #### Scenario: A probe held by an earlier cooldown's row is not due
 
@@ -421,10 +421,11 @@ requirements.
 ### Requirement: A cooldown's probe items are judged once no probe row can still land
 
 No Igor SHALL bid for a condition's probe once a run row of the cooldown has met the condition or
-counted as clearing. The cooldown's probe items SHALL be judged no sooner than *A judging read
-is made after the probe settle interval and is fresh* allows, a probe settle interval after the
-judging Igor first read such a row, so a late probe row is judged with the others. A judgement SHALL NOT be reopened: a probe row
-given up before the judgement takes no item, even where it lands after.
+counted as clearing. The cooldown's probe items SHALL be judged no sooner than *A judging read is
+made after the probe settle interval and is fresh* allows, so a probe row landing in that wait is
+judged with the rest, and a later one takes no item, its reread showing the run row. A judgement
+SHALL NOT be reopened: a probe row given up before the judgement takes no item, even where it lands
+after.
 
 #### Scenario: A late probe row is judged with the others
 
@@ -474,12 +475,11 @@ and the Igor SHALL judge nothing from it where the partition list or a partition
 
 ### Requirement: A cooldown's judgement is a row in the execution log
 
-A cooldown's judge SHALL append a judgement row naming the condition key, the occurrence row that
-started the cooldown, the verdict and every probe row of the cooldown its fresh read showed. An
-unlisted probe row of the cooldown landed after that read, and SHALL be treated as given up, holding
-no scope, taking no item. Where the append fails or is given up, an Igor later finding none SHALL
-judge again. Every Igor SHALL take the cooldown's judgement from its first judgement row in storage
-order.
+A cooldown's judge SHALL append a judgement row naming the condition key, the cooldown's occurrence
+row, the verdict and every probe row of the cooldown its fresh read showed. Any probe row of the
+cooldown it does not list SHALL be treated as given up, holding no scope, taking no item. Where the
+append fails or ends unanswered, an Igor later finding no judgement row for the cooldown SHALL judge
+again. Every Igor SHALL take the cooldown's judgement from its first judgement row in storage order.
 
 #### Scenario: A judgement row lists the probe rows it judged
 
@@ -497,15 +497,16 @@ order.
 
 #### Scenario: A judgement row that fails to land is written again
 
-- **WHEN** the Igor that judged a cooldown gives up on its judgement row's append
+- **WHEN** the Igor that judged a cooldown has its judgement row's append fail, or end with no
+  answer
 - **THEN** an Igor that next reads the log and finds no judgement row for the cooldown judges it
   again from the log and appends a judgement row
 
 #### Scenario: Two judgement rows for one cooldown agree
 
-- **WHEN** a judgement row whose append its Igor gave up lands late, after another Igor appended a
+- **WHEN** a judgement row whose append ended with no answer lands late, after another Igor appended a
   judgement row for the same cooldown
-- **THEN** both name the same verdict, since both were read once every probe item had ended, though
+- **THEN** both name the same verdict, since each judgement was made from a read taken once every probe item had ended, though
   they may list different probe rows; every Igor takes the judgement from the first in storage
   order
 
@@ -589,10 +590,11 @@ so every reader counting runs, such as spend attribution, skips them.
 ### Requirement: A condition clears by not recurring, and a probe is what observes that
 
 A condition SHALL clear by not recurring, with no outside sign of the cure. After a cooldown the
-scope SHALL take exactly one item, the next, as its probe, save that at midnight another Igor may
-take a second probe item under *Exactly one Igor takes a due probe, decided by the log after it
-writes*. *Which probe runs settle a condition* says how its probe items' runs settle it. A condition
-with a discriminator SHALL also clear the moment its scope yields a new discriminator.
+scope SHALL take the next item as its probe, and another only once a probe item settled nothing,
+save that a second taker at midnight is not ruled out, under *Exactly one Igor takes a due probe,
+decided by the log after it writes*. *Which probe runs settle a condition* says how their runs
+settle it. A condition with a discriminator SHALL also clear the moment its scope yields a new
+discriminator.
 
 #### Scenario: A cured condition clears itself
 

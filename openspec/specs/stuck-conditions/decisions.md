@@ -7,16 +7,6 @@
   Instead: the oldest unended probe row decides on a reread after the probe settle interval, and a second probe at midnight, should one follow, is accepted at the cost of one extra worker run; revisit this if the log ever shows a double probe, two probe rows for one cooldown that each led to a run.
   Paths: src/conditions.ts, src/wiring.ts, src/state.ts
 
-- **Rejected: a designated prober, such as the lowest-named role, as the only Igor that takes a scope's probe.**
-  Facing: two Igors in one scope both taking the probe item.
-  Lost because: a seat's scope spans roles and nothing in Igor's specs or code tells one role's process whether another role's is alive, so a dead designee would hold every probe until somebody noticed, [adamstallard/igor#241](https://github.com/adamstallard/igor/issues/241).
-  Instead: every Igor may bid, and the oldest unended probe row decides.
-  Paths: src/conditions.ts, src/wiring.ts
-- **Rejected: taking the log's order from the state branch's commit history rather than its files.**
-  Facing: the midnight gap, where a row filed late into the earlier day's file is read ahead of rows already read.
-  Lost because: every reader of the log, spend attribution and condition rebuilds included, reads it through `readLog`'s day files, so the change would reorder rows for all of them to close a gap the probe accepts, [`readLog` in src/state.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/state.ts#L188-L215).
-  Instead: storage order is each day file's line order, earlier days first.
-  Paths: src/state.ts, src/conditions.ts
 
 ## Rationale
 - **Rationale: A seat's refused credential is a condition on that seat.**
@@ -161,9 +151,7 @@
   not depend on which one a reader picked, which can change when a row accepted late at midnight
   moves ahead. No model checks the rule for two meeting run rows: `ProbeClaim.tla` never has two
   of one cooldown, and `ProbeClaimMember.tla` assumes, rather than checks, that a probe row naming
-  either counts in the cooldown the first starts, as the headers of those model files explain. So
-  that rule rests on task 2.14's tests of *Two meeting run rows at midnight start one cooldown*
-  and *A meeting run row accepted late ahead of the occurrence row replaces it*.
+  either of the two meeting run rows counts in the cooldown the first in storage order starts, as the headers of those model files explain.
   Evidence: the `SpendRecord` interface in [src/budget.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/budget.ts#L243-L277) has no identifier field
 - **Rationale: A probe's append deadline and probe settle interval are fixed in code.**
   The deadline is 30 seconds, about twelve times the slowest append measured: 2.01 seconds for
@@ -211,7 +199,21 @@
   the write returned. The reread starts at the reader's yesterday because a row goes to its
   writer's clock's day, and hosts' clocks differ by minutes, so a row landing now is dated no
   earlier than that.
+  Storage order comes from the day files rather than the state branch's commit history. Commit
+  order would close the midnight gap, but every reader of the log, spend attribution and
+  condition rebuilds included, reads it through `readLog`'s day files, so all of them would change
+  to close a gap the probe tolerates.
   Evidence: on 2026-12-05, in `adamstallard/igor-throwaway-tests` on a branch since deleted, so the result is checked by repeating these steps, two clients (a user's token and the `igor-generalist` App's) took turns as writer over 60 trials; each write was `appendRecord`'s own append, a GET for content and sha then a PUT with that sha; the other client then read the file through the contents API at the branch ref, through a directory listing compared with the PUT's blob sha as `readLog` does, and through `git/ref/heads/<branch>`, compared with the commit the PUT made, first 0.49 to 0.89 seconds after the PUT returned and again at 1 and 5 seconds; every read showed the write, 0 misses in 180 reads per method, and no append was lost, [GitHub REST: create or update file contents](https://docs.github.com/en/rest/repos/contents#create-or-update-file-contents)
+  Evidence: every reader goes through the day files, [`readLog` in src/state.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/state.ts#L188-L215)
+- **Rationale: A due probe is eventually taken.**
+  Every Igor in the scope may bid, and the oldest unended probe row decides, rather than one
+  designated prober such as the lowest-named role: a seat's scope spans roles, and nothing in
+  Igor's specs or code tells one role's process whether another role's is alive, so a dead
+  designee would hold every probe while other Igors kept running. Under the rule chosen, any
+  running Igor that finds the probe due bids, and a dead Igor's row holds the scope only until it
+  lapses, so the probe is taken while some Igor runs; TLC checks this as `DueProbed`.
+  Evidence: TLC checks `DueProbed` in `ProbeClaimLiveness.cfg`, [ProbeClaim.tla on this branch](https://github.com/adamstallard/igor/blob/53e2a884103f7af489af887bf71bbaadd44d9433/openspec/changes/probe-claim/model/ProbeClaim.tla#L509)
+  Evidence: a dead designee is noticed by nobody, [adamstallard/igor#241](https://github.com/adamstallard/igor/issues/241)
 - **Rationale: A condition is rebuilt from the execution log alone.**
   A lock file per condition, created only if absent, would decide a probe in one step, but it is
   condition state kept apart from the log, which a reader can find disagreeing with the log with
