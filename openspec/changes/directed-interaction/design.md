@@ -9,18 +9,6 @@ is drastic. `conversation_share` bounds what an exchange spends, and a stop ends
 bounds its noise. *Recommended:* nothing for now, since no requirement of this change waits on
 the answer.
 
-### Whether a role ahead of pace holds its mentions
-
-`budget-pacing`, an open change, has a role decline new work while it has spent more than its
-pace line allows so far, which it calls working as intended: the role waits for the line to
-catch up. This change's pause requirement, *A mention waiting while its role is paused is told
-so*, holds mentions for any rule that stops new runs other than a spent seat or `budget_share`.
-Once pacing lands, a mention made while the role is ahead of pace would be held and its author
-told the role is paused, describing an expected wait as a pause. *Recommended:* exclude pacing
-from the pause requirement and answer mentions while ahead of pace, since an answer's spend is
-already bounded by `conversation_share`. The exclusion goes in that requirement, written by
-whichever of the two changes archives second, since only then are both rules in the specs.
-
 ### Whether a role that claims on Linear asks numbered questions
 
 A role that claims on Linear opens its pull requests on GitHub. An option chosen there gets only
@@ -71,5 +59,11 @@ repository is written to a public state branch* covers the transcript.
 
 A reply on a public repository can repeat lore the worker was given, and `lore-firing` in force
 filters lore by scope alone, the roles an entry applies to, with no check of how private the
-entry's source is. This closes when #216 archives: its `lore-firing` requirements
-withhold from every run any lore more private than the run's item.
+entry's source is. This closes when #216 archives, provided #216 then carries a requirement that
+withholds every lore entry, of any scope, whose sources are more private than the run's item. At
+f94e8cfc, the latest commit on #216's branch when this was written, #216 withholds two kinds of
+lore only: entries scoped `project:` (*A project entry does not fire into a more visible item's
+run*), and hits from a questions branch, the answers to earlier questions that a search returns
+(*The Igor withholds every hit from a more private questions branch*). So #216 still owes the
+rule for entries of every other scope. If #216 archives without it, this limit stays open, and
+whoever archives #216 reports that here.

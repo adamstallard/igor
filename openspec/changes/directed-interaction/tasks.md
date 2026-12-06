@@ -347,3 +347,9 @@
 - [ ] 9.2 When archiving, point `.github/workflows/tla-directed-interaction.yml` at the
       archived change's `model/` directory, both its path filters and its working directory, so
       the workflow does not fail on the push that moves the change
+
+- [ ] 9.4 `budget-pacing` has no place yet in [#204](https://github.com/adamstallard/igor/issues/204)'s
+      order. If it archives before this change, add to *A mention waiting while its role is
+      paused is told so*, before archiving, that a role which has spent more than its pace line
+      allows is not paused, and its mentions are answered. If it archives after, `budget-pacing`
+      owes that same addition
