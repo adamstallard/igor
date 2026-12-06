@@ -53,6 +53,16 @@
   Evidence: two Igors racing for one probe both took an item, in a test that failed on `main` and that the reviewing agent could not refute, candidate 4 of [adamstallard/igor#226](https://github.com/adamstallard/igor/issues/226)
   Evidence: TLC finds a violation of `ExactlyOneProbe` in the change's model with each of these rules turned off, in the configurations `NoReread.cfg`, `NoSettle.cfg`, `NoOldestDecides.cfg` and `NoFailedTakesNone.cfg`, which [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs and requires to fail
   Evidence: `ProbeClaim.tla` takes a probe row's cooldown from the occurrence row the probe row names, where each run row carries an identifier of its own, and its configurations with `MaxRounds` above 0 let a probe meet the condition again. So `ExactlyOneProbe`, `HeldOnlyByItsProbe` and `DueProbed` are checked in cooldowns after the first as well. With every rule on, that model never lands a probe row of an earlier cooldown after a later occurrence in storage order, and never has two meeting run rows of one cooldown; `ProbeClaimMember.tla` checks membership where such a probe row does land. [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs both models
+- **Rationale: An answer-only probe item is taken without a claim.**
+  An answer-only run never claims an item: `directed-interaction` (#140) has `work-claiming` take
+  no claim for a reply to a mention or the run that writes it, so the take rule's claim condition
+  could never hold, and a mention that gets only an answer could never be a condition's probe. The
+  claim keeps a probe item from being worked by an Igor outside the probe; an answer-only run only
+  posts a reply, so there is no work to guard. The take rule's other two checks, its probe row
+  deciding and no run of the cooldown having met the condition or counted as clearing, are made
+  from the log after the Igor writes its row, and still stop a second Igor from probing.
+  Evidence: `directed-interaction`'s `work-claiming` delta, where a reply to a mention and the answer-only run that writes it take no claim, [in adamstallard/igor#140](https://github.com/adamstallard/igor/blob/c6239468df26df21f57228e1e610661a14f27008/openspec/changes/directed-interaction/specs/work-claiming/spec.md#L3-L9)
+  Evidence: in `ProbeClaim.tla` the step `Claim` lets a claim hold, beside `ClaimLost`, where it is lost, so an Igor that takes an item with no claim takes the same steps as one whose claim holds, and every behaviour the exemption allows is one the configurations [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs already check
 - **Rationale: An Igor that bid for a probe and takes no item voids its row.**
   A row nobody works would hold the scope until it lapses. One such row is the loser's: the
   winner's run row names the winner's probe row and ends only that one, so after a run that

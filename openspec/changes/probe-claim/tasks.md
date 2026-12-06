@@ -70,6 +70,12 @@
       way. Today `conditionOf` lets whichever probe item's run row landed last win. Tests: *A
       meeting probe run outweighs a clearing one*, *A meeting run that lands first still outweighs a
       clearing one* and *A clearing run does not clear while another probe row is open*
+- [ ] 2.9a Where an answer-only run is a condition's probe item, take it without a claim on the
+      reread's two log checks, its row deciding for each key and no meeting or clearing run row of
+      the cooldown: its probe row names the key, the occurrence row, the mentioned item and an
+      identifier of its own, and its run row names that probe row. Tests: *An answer-only probe
+      item whose row decides is taken* and *An answer-only probe item whose row does not decide
+      is not taken*
 - [ ] 2.10 Once a run row of the cooldown has met the condition or counted as clearing, bid for
       that condition's probe no more, and judge the cooldown's probe items no sooner than task
       2.12 allows. Never reopen a judgement: a probe row given up before
@@ -174,7 +180,9 @@
         and makes the earliest held mention the condition's probe item. The Igor taking that
         mention bids with a probe row and waits for the reread like any other probe item, its run
         row names that probe row, and #140's text allows for a second probe item, as the midnight
-        exception lets through, rather than saying "one probe item"
+        exception lets through, rather than saying "one probe item". Where the held mention's run
+        is answer-only, it takes no claim under this change's *An answer-only probe item is taken
+        without a claim*, and #140's text must cite that requirement for it
       - #82 (`stopped-scope-visible`): its listing shows "when its probe is due" as an instant.
         Under this change's *A probe is due once its cooldown has passed and no probe row holds
         the scope*, a probe is due only once no probe row holds the scope as well. #82's text must

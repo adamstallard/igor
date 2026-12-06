@@ -21,11 +21,13 @@ is claimed and a worker spent against a fault that is probably still there.
 
 ### Modified Capabilities
 
-- `stuck-conditions`: adds twenty-one requirements on who takes a due probe, how its probe items are
-  judged and how the log's rows name the occurrence they belong to, and modifies the two in-force
-  requirements that promised exactly one probe item, so that they allow a case the change accepts
-  rather than rules out: a probe row stamped just before midnight, accepted late into the earlier
-  day's file, can let a second probe item be taken in the same cooldown.
+- `stuck-conditions`: adds twenty-two requirements on who takes a due probe, how its probe items are
+  judged and how the log's rows name the occurrence they belong to, and modifies *A condition is
+  rebuilt from the execution log alone* and *A condition clears by not recurring, and a probe is
+  what observes that*, which promised exactly one probe item. They now allow one exception: the log
+  is one file per UTC day, and a probe row stamped just before midnight but accepted late into the
+  earlier day's file may let a second probe item be taken in the same cooldown. No path to that is
+  yet shown; the change allows it rather than rule it out.
 - `role-config`: makes the probe's append deadline and probe settle interval, fixed in code, the
   exception to its rule that every interval is configurable.
 - `work-claiming`: names its settle interval the claim settle interval, apart from the probe

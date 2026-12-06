@@ -244,6 +244,27 @@ save one where, at midnight, a row its Igor gave up on lands ahead of one alread
   it in storage order
 - **THEN** the first Igor's row still decides, for every Igor that reads both
 
+### Requirement: An answer-only probe item is taken without a claim
+
+An answer-only run answers a mention and takes no claim. Where one is a condition's probe item, its
+Igor SHALL take it on the take rule's two log checks alone, its row deciding for each key and no
+meeting or clearing run row of the cooldown, because an answer-only run never claims an item. Its
+probe row SHALL name the key, the occurrence row, the mentioned item and an identifier of its own,
+and its run row SHALL name that probe row, as for any probe item.
+
+#### Scenario: An answer-only probe item whose row decides is taken
+
+- **WHEN** an answer-only run is a condition's probe item, and its Igor's reread shows its probe row
+  deciding and no meeting or clearing run row of the cooldown
+- **THEN** its Igor takes the item and posts the answer, with no claim, and its run row names its
+  probe row
+
+#### Scenario: An answer-only probe item whose row does not decide is not taken
+
+- **WHEN** an answer-only run would be a condition's probe item, and its Igor's reread shows
+  another Igor's probe row deciding
+- **THEN** its Igor takes no item and voids its probe row
+
 ### Requirement: An Igor that bid for a probe and takes no item voids its row
 
 An Igor that appended a probe row and takes no item SHALL append a void row naming it, including
