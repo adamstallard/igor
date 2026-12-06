@@ -11,7 +11,9 @@ pull request, or opens pull requests stacked on it, hunts for bugs, and a person
 and merges. An Igor, the agent that works an item, is to do the author's part of that workflow,
 with people still reviewing and merging
 ([#149](https://github.com/adamstallard/igor/issues/149)). This change always puts an Igor's
-implementation **onto the specification's pull request**, never into a second one.
+implementation **onto the specification's pull request** while that pull request is open. Where
+the specification was merged before the build started, the implementation goes into a pull
+request of its own; the bullets below say when the Igor starts that build unasked.
 
 An Igor can't today. Its run has one shape: claim, work, publish everything the worker changed,
 release. Each part of the workflow runs into something built for that shape.
@@ -31,7 +33,7 @@ release. Each part of the workflow runs into something built for that shape.
 ## What Changes
 
 The behaviour in this section applies only to a role that opts in. `design.md`'s *Open
-Questions* lists four facts about GitHub's behaviour and Igor's own code that nobody has
+Questions* lists three facts about GitHub's behaviour and Igor's own code that nobody has
 measured yet, each with a fallback.
 
 - **A role opts in with `workflow: two-phase`.** A role without it behaves exactly as today.
@@ -123,7 +125,8 @@ Explicitly out of scope:
   made, ends with no handoff.
 - `stuck-conditions`: each time spec-check's script cannot run, that counts toward a stuck
   condition as a handoff's cause does, though no handoff is posted, so that the Igor stops
-  taking items and names the cure.
+  taking items and names the cure. A role that may open only drafts hands off where a
+  repository refuses it a draft, and from the first such handoff takes no new item.
 - `role-config`: a role may declare `workflow: two-phase`, in the key list and as an overriding
   setting.
 - `surface-adapter`: each tracker adapter supplies a non-closing reference beside its linkage.

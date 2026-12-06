@@ -163,7 +163,7 @@ its reply.
 #### Scenario: A handoff from such a run does not answer the mention
 
 - **WHEN** a mention's run pushed its edit, and the budget gate refused the read because
-  every seat serving the role is passed over for an open stuck condition, which *A refused read waits in silence only where the wait ends by itself* answers with a handoff on the item
+  every seat serving the role is passed over for an open stuck condition, for which a rule in force has the Igor post a handoff on the item
 - **THEN** that handoff links no mention, and the reply to the mention is still posted once a
   later cycle has recorded the read
 
@@ -1469,12 +1469,11 @@ failed.
 
 ### Requirement: A run records what it still owes when it pushes its work
 
-When a run pushes its worker's work onto a two-phase artifact, it SHALL write in the execution
-log its kind (first run, revision, phase two or mention's run) and the identifier of each
-review it answers or mention it owes a reply: no worker's text and no person's name. A run
-that reaches its last step SHALL write the entry of *A request for review that could not be
-made is made on a later cycle*, also where it asks nobody, which closes the record. A commit
-after a lost claim SHALL write none.
+Before a run pushes its worker's work onto a two-phase artifact, it SHALL write in the
+execution log the commit it is about to push, the run's kind (first run, revision, phase two
+or mention's run) and the identifier of each review it answers or mention it owes a reply.
+The record SHALL hold nothing a worker wrote and no person's name, so that it carries nothing
+the rules for a worker's text or a login on the state branch would have to cover.
 
 #### Scenario: A revision's record names the change request it answers
 
@@ -1482,20 +1481,61 @@ after a lost claim SHALL write none.
 - **THEN** its record says that the run is a revision and holds the identifier of the change
   request it answers, and no login and no text of the worker's
 
+### Requirement: The review-request entry closes a run's record
+
+Once a run has done its last step (its review request, or for a mention's run its reply), it
+SHALL write the entry that *A request for review that could not be made is made on a later
+cycle* describes, also where it asks nobody, and that entry SHALL close the record of *A run
+records what it still owes when it pushes its work*. A commit after a lost claim, and a merge
+of the base, SHALL write no record.
+
+#### Scenario: A run that asks nobody still closes its record
+
+- **WHEN** a mention's run posts its reply, which is its last step, and requests no review
+- **THEN** it writes the entry, naming nobody, and no later cycle finishes anything for it
+
+#### Scenario: A merge of the base leaves no record
+
+- **WHEN** a cycle merges the base into the artifact's branch to keep it mergeable, with or
+  without a worker resolving a conflict
+- **THEN** no record is written, so no later cycle finishes anything for that merge
+
 #### Scenario: A commit after a lost claim leaves no record
 
 - **WHEN** a claim is lost during phase two and the loop commits what exists onto the artifact
 - **THEN** no record is written, so no later cycle finishes anything for that commit, and the
   item waits for a person as `task-execution` has it
 
+### Requirement: A run's last body says which push it covers
+
+The last body a run writes, after its read where one is due, SHALL carry the commit that its
+record of *A run records what it still owes when it pushes its work* names, in a place a
+reader of the page does not see. The body a first run opens its pull request with SHALL carry
+none. A cycle that finishes a run cut short SHALL count the body as written only where it
+carries that commit.
+
+#### Scenario: The opening body of a first run does not count as its last
+
+- **WHEN** a first run opened its pull request, and was killed after its read was recorded
+  and before it wrote the read's findings into the body
+- **THEN** the body carries no commit of a record, and the later cycle treats the body as not
+  yet written
+
 ### Requirement: A run that ended between its read and its review request is finished later
 
-On each cycle the loop SHALL resume an own open two-phase artifact on which no read is due
-and whose newest record of *A run records what it still owes when it pushes its work* is not
-closed, before it acts on any review of that artifact. It SHALL claim the item as a worker's
-run does, SHALL run no worker's work again, and SHALL take each step of a run of that kind
-that the artifact does not show as done, looking up by the record's identifiers whom to ask
-and what to answer.
+Before it acts on any review of it, the loop SHALL resume an open two-phase pull request of
+the Igor's own on which no read is due and whose newest record of *A run records what it still
+owes when it pushes its work* is open and names a commit on its branch. It SHALL claim the
+item as a worker's run does and repeat no worker's work. It SHALL take each step of a run of
+the record's kind that the artifact does not show as done, finding by the record's
+identifiers whom to ask and what to answer.
+
+#### Scenario: A record whose commit was never pushed finishes nothing
+
+- **WHEN** a run was killed after it wrote its record and before its push, so that the commit
+  the record names is not on the artifact's branch
+- **THEN** no cycle finishes that run, nothing is posted for it, and the item is taken again
+  as it would be had the run never started
 
 #### Scenario: A phase-one run killed after its read is finished by a later cycle
 
@@ -1529,15 +1569,23 @@ and what to answer.
 
 - **WHEN** a mention's run was killed after its read was recorded and before its reply
 - **THEN** the later cycle replies to the mention the record identifies, unless the item
-  shows a handoff that already answered it, and requests no review
+  shows a handoff that already answered it or a stop that `directed-interaction` counts as
+  dealing with it, and requests no review
 
 #### Scenario: The body opens by saying that the run was cut short
 
-- **WHEN** a run of any kind was killed after its read's commit, which records only that the
-  read ran, and before it wrote the read's findings into the body
-- **THEN** the later cycle puts first in the body one sentence that says both things: the run
-  ended before it wrote here, and the worker's summary and any finding of its read are
-  therefore not shown
+- **WHEN** a run of any kind was killed before its last body, so that the body does not carry
+  the commit the run's record names
+- **THEN** the later cycle puts first in the body a line that says the run that last pushed
+  ended before it finished this description, so the description may not cover that push or
+  show what a consistency read of it found
+- **AND** at phase two that line stands above the body the cycle rebuilds
+
+#### Scenario: A body the run had already written is left as it is
+
+- **WHEN** a run was killed after its last body and before its review request
+- **THEN** the later cycle finds in the body the commit the record names, and changes nothing
+  in the body
 - **AND** it carries no line of *Where the code host offers no draft, the pull request opens
   ready and unreviewed*
 
@@ -1550,8 +1598,9 @@ and what to answer.
 
 #### Scenario: A review that arrived meanwhile waits for the finish
 
-- **WHEN** an artifact has an open record and no read due, and a person with authority has
-  requested changes on it since the run was killed
+- **WHEN** an artifact has an open record and no read due, a person with authority has
+  requested changes on it since the run was killed, and the finish archives nothing, so that
+  it adds no commit and the review stays current
 - **THEN** the cycle finishes the killed run first, and the change request starts its
   revision on a later cycle
 

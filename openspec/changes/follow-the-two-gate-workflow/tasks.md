@@ -533,10 +533,16 @@ Code is cited by file and name; line numbers drift.
       record 13.11 writes under its cure key as one occurrence of that key, as a handoff's
       cause is counted. *While a condition stops the role, a resume is tried only as its probe*: while a
       condition other than 13.39's stops the role or its instance, `planCycle` offers a
-      resume of 5.1 or 13.15 only as the probe's item, after it has passed 13.27's gates and the budget gate, and
-      never holds back or offers as a probe the finishing resume of 13.38; where a probe's script still cannot run, 13.11's execution-log entry names that probe's run. *A cycle on which the script runs ends the spec-check key's
+      resume of 5.1 or 13.15 only as the probe's item, after it has passed its gates (5.4's for a resume of 5.1, 13.27's for one of 13.15) and the budget gate, and
+      never holds back or offers as a probe the finishing resume of 13.38. *A finish leaves
+      out what an open condition says is broken*: while a condition is open on the role's
+      instance, 13.38's finishing resume skips 9.3's archive step and requests review with
+      the change unarchived; as the one exception to "never holds back", `planCycle` offers
+      no finishing resume while the App credential's condition is open; and outside its
+      archive step a finish writes no row that `conditionOf` (`src/conditions.ts`) counts,
+      whether as a clean run that ends a count or as an occurrence; where a probe's script still cannot run, 13.11's execution-log entry names that probe's run. *A cycle on which the script runs ends the spec-check key's
       count*: on a cycle where an instance calls the script and it runs, and no condition is
-      open under the key, the loop writes an execution-log entry of the kind `stuck-conditions` already reads as ending a count, naming that key alone; it writes none where the key has no count running. Test every scenario of these three `stuck-conditions` requirements, and the scenarios of *A run that ends before its consistency read is recorded posts no handoff* (`graceful-handoff`)
+      open under the key, the loop writes an execution-log entry of the kind `stuck-conditions` already reads as ending a count, naming that key alone; it writes none where the key has no count running. Test every scenario of these four `stuck-conditions` requirements, and the scenarios of *A run that ends before its consistency read is recorded posts no handoff* (`graceful-handoff`)
 - [ ] 13.27 *A stop or a lost claim after the worker's push ends the run where it stands*:
       the read's run, the fix round and the archive step each check the claim and the stop as
       `runItem` does between steps (`src/loop.ts`); on either, the loop ends the step, resets
@@ -576,8 +582,10 @@ Code is cited by file and name; line numbers drift.
       dropped path. It requests no review and never starts phase two. *A mention whose run
       waits for its read counts as being acted on*: the run writes an execution-log record
       naming the mention when it starts, and #140's mentions source passes over a mention
-      that has such a record while the pull request's read is due. Once no read is due, a
-      mention still without a reply is answered as #140 has it. Build this after
+      that has such a record and neither a reply of the Igor's nor a stop that #140 counts
+      as dealing with it; once either exists, #140's own rule that a mention is answered
+      applies. So 13.38's finishing cycle posts a reply left
+      owing, and #140's code starts no second run for the mention. Build this after
       #140's code is on `main`. Tests for both scenarios
 - [ ] 13.32 *The worker's answer is recorded on its commit, and the fix round answers again*:
       the loop parses the answer line of task 14.5 from the worker's final message and writes
@@ -651,12 +659,12 @@ Code is cited by file and name; line numbers drift.
       `checkBudget` refuses the read, fix round or archive step of a run that holds its
       claim, the loop reads from the gate's result why each seat the role draws on was
       passed over. It posts nothing where at least one was
-      passed over for a reason of the gate's that ends without a person. Today's gate has
-      three such: spent headroom, the role's `budget_share` of the seat used up, and a
-      reading the Igor has yet to make. Build the sorting as one function over the gate's reasons that fails its test on a
+      passed over for a reason of the gate's that ends without a person, such as spent
+      headroom, the role's `budget_share` of the seat used up, or a seat whose usage the Igor has yet
+      to read; the gate this task is built on may have more. Build the sorting as one function over the gate's reasons that fails its test on a
       reason it does not know, so that a change adding a reason must sort it: silent where a
-      window's reset, the Igor's next reading of the seat's usage, or another run's end
-      clears it; not silent for an open stuck condition on the seat, or where no seat serves
+      window's reset, the Igor's next reading of the seat's usage, another run's end, or
+      anything else that needs no person clears it; not silent for an open stuck condition on the seat, or where no seat serves
       the role. Otherwise, and where the step's run fails on
       its seat, the step ends through the path `runItem` takes for a worker's run so refused
       or failed, which posts a handoff only where `seat-budget` or `stuck-conditions`
@@ -664,28 +672,35 @@ Code is cited by file and name; line numbers drift.
       unarchived (9.3). A later resume asks the gate before it claims (13.15), so the
       handoff is not repeated. Tests for each scenario of the requirement and for *The read
       is a new run for the gate*
-- [ ] 13.38 *A run records what it still owes when it pushes its work* and *A run that ended
-      between its read and its review request is finished later*: when `runItem` pushes a
-      worker's work on a two-phase artifact it appends an execution-log row, with a row kind of its own so that code counting runs in the log skips it, holding the kind of run (first run,
+- [ ] 13.38 *A run records what it still owes when it pushes its work*, *The review-request
+      entry closes a run's record*, *A run's last body says which push it covers* and *A run that ended
+      between its read and its review request is finished later*: before `runItem` pushes a
+      worker's work on a two-phase artifact it appends an execution-log row, with a row kind of its own so that code counting runs in the log skips it, holding the commit it is about to push, the kind of run (first run,
       revision, phase two, mention) and the identifiers of the reviews a revision answers
-      or of the mention's comment. It holds no login and no text of the worker's, so
-      nothing in it needs redaction or a visibility check. 13.2's commit after a lost claim
-      writes none. 13.25's review-request entry closes every earlier record on the same artifact, and every run that reaches its review request writes that entry, also where it asks nobody. `planCycle`
+      or of the mention's comment. The row is written first, so that a kill between writing the row and
+      pushing leaves a row whose commit is not on the branch, which finishes nothing. It
+      holds no login and no text of the worker's. It goes through the same writing code as
+      every row, so where that code redacts a value (#217), the code that later finds the
+      row by its artifact or commit redacts its own value the same way before comparing.
+      13.2's commit after a lost claim writes none, and neither does the catch-up's merge of
+      the base (`catchUpItem`). 13.25's review-request entry closes every earlier record on the same artifact, and every run writes that entry once its last step is done (its review request, or a mention's reply), also where it asks nobody. `planCycle`
       (5.1) treats an own open two-phase artifact as resumable where no read is due (13.3)
-      and its newest record is not closed, ahead of `actionableReview` as 13.17 puts a due
+      and its newest record is not closed and names a commit on the artifact's branch, ahead of `actionableReview` as 13.17 puts a due
       read ahead of it. The resume passes 13.27's gates, takes a claim through `takeClaim`,
       does not run the worker's own work again, and takes each step of a run of that kind
       that the artifact does not show as done, looking up reviewers, reviews and the mention
       by the record's identifiers: 9.3's archive step where 13.32's trailer says every
       requirement is met and the OpenSpec change is not yet archived; at phase two the title
-      and body of 9.5; for every kind of run, one sentence placed first in the body, which
-      says that the run ended before it wrote here and that the worker's summary and any
-      finding of its read are therefore not shown, and no line of 14.7; the reply to each
+      and body of 9.5; where the body lacks the record's commit, 14.8's line placed first in it, above the
+      rebuilt body at phase two, and no line of 14.7, and where the body carries that commit
+      no change to it; the reply to each
       change request, or to the mention, where the artifact shows no such reply and 13.29's
       record does not show the mention answered or stopped; marking ready (7.5); and the review request.
-      Extend 5.2's `universalSkip` to admit this resume. Its claim is exempt from the
+      For that test of the body, build *A run's last body says which push it covers*: the
+      last body every run writes carries the record's commit in an HTML comment, and the
+      body a first run opens with carries none. Extend 5.2's `universalSkip` to admit this resume. Its claim is exempt from the
       hand-over wait, as `work-claiming`'s delta makes every resume's claim. Tests
-      for each scenario of both requirements, for *A run stopped during its archive step
+      for each scenario of the four requirements, for *A run stopped during its archive step
       is not finished while the stop stands*, *A run still going is not resumed beside
       itself* and *A read that waits for budget holds no watermark back*, and for
       `work-triage`'s *A specification of one's own whose run ended unfinished is a
@@ -698,23 +713,29 @@ Code is cited by file and name; line numbers drift.
       body without it. Where `allow` lists only `draft-pr`, the loop opens nothing and posts
       a handoff on the item that names the branch, recorded under the cure key
       `role:<role>:drafts`; the execution-log entry also holds the repository's name, which
-      only the report reads and which makes no scope of its own. *The first refused draft
+      is no discriminator and makes no scope of its own. Where the writing code redacts the name (#217), the code that matches a
+      candidate's repository against it redacts the candidate's the same way first. *The first refused draft
       opens the drafts condition*, *A draft-only role on a repository without drafts is a
       condition on the role* and *The drafts condition's probe is a new issue, from a
       refusing repository first* (`stuck-conditions`): in `src/conditions.ts`, `scopeOf`
       gives that key the role's scope as it does any `role:` key, so it stops the role in
       every repository, and `thresholdFor` returns 1 for it, as it does for the App
       credential's key, whatever the configured threshold. While the condition is open,
-      `planCycle` still offers every resume and takes as its probe only the first run on an
-      issue: the next candidate from a repository the entries name, or the next candidate
-      of any repository where there is none. Only that run's opened pull request clears
-      it. The condition's report
+      `planCycle` still offers every resume and every build after a merged specification,
+      and takes as its probe only the first run on an issue: the next candidate from a
+      repository the entries name, or, where no such repository has a candidate, the next candidate of any
+      repository. Only that run's opened pull request clears it; a probe that publishes nothing
+      leaves it open with the cooldown unchanged. The condition's report
       names each repository those entries name and the two cures the requirement gives: adding `pr` to the role's `allow`, or
       enabling drafts on the repository. Tests for every scenario of the five
       requirements. Where 1.4 finds that the error cannot be told from other refusals, build
-      and test none of this task, and take the five requirements out of the change, with the sentence of *While a
-      condition stops the role, a resume is tried only as its probe* that names one of them, before
-      it is archived: a refused draft then fails as any failed publish does (`design.md`)
+      and test none of this task, and take the five requirements out of the change before it is archived, together with
+      each of these, which name them (search the change for others before cutting): the last sentence of *While a condition stops the role, a
+      resume is tried only as its probe*, the scenario line "it carries no line of *Where
+      the code host offers no draft*", the words "where the code host offers one" in
+      `two-phase-workflow` and in `task-execution`'s delta, the sentence on a draft-only
+      role in `proposal.md`'s `stuck-conditions` line, task 14.7, and the mentions of
+      13.39 and 14.7 in tasks 13.16, 13.26 and 13.38: a refused draft then fails as any failed publish does (`design.md`)
 - [ ] 13.40 *A script that lacks the `openspec` it needs counts as a script that cannot run*:
       before it calls spec-check's script the loop runs `openspec --version` and compares
       the result with the minimum version that 15.1 holds as a constant. Where there is
@@ -835,8 +856,16 @@ when phase two starts.
       reworded:
 
       ```text
-      Not ready for review yet: this pull request's consistency read has not run. I will ask for review once it has.
+            Not ready for review yet: this pull request's consistency read has not run. I will ask for review once it has.
       ```
+- [ ] 14.8 The first line of a body that a later cycle finds unwritten when it finishes a
+      run cut short (13.38). The wording is a first version for the repository's owner to
+      review, and may be reworded:
+
+      ```text
+      The run that last pushed here ended before it finished this description, so the description may not cover that push or show what a consistency read of it found.
+      ```
+
 
 ## 15. What the loop's own checks run
 
@@ -869,7 +898,11 @@ when phase two starts.
       those steps into `docs/deployment.md` for an operator's host and puts nothing in the
       image. So this task adds the three steps to the `runtime` stage, for spec-check and
       for whichever of the skills #174 pins the `Dockerfile` then lacks, from the one clone
-      and pin; where the stage already has them, it adds `spec-check` to the install
+      and pin. The pin is the commit #174's task 4.1 chooses; where that commit's
+      `spec_check.py` lacks the `check` or `sign` command, move the pin forward to one that
+      has both; where the pinned script needs an `openspec` newer than 15.1's constant says,
+      raise the constant and the `openspec` version this task installs. Where the `runtime`
+      stage already has the three steps, this task only adds `spec-check` to the install
       command. It also adds `spec-check` to the command in the doc section that #174's task
       writes, where that section exists. Install `openspec` in the `base` stage, beside the other pinned tools and under that
       stage's version check, so that the `development` stage and CI carry it too; install
