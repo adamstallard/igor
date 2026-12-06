@@ -46,3 +46,5 @@
   Open Question 8 takes up such text from a Linear item on the state branch. Nothing here limits
   the item's words in the text the run publishes in its work repository.
   Evidence: [lore-firing's *The item's repository is where its work runs*](spec.md)
+  Evidence: [lore-review's *A public destination refuses privately-sourced entries*](../lore-review/spec.md), archived and in force: a lore entry is published only where its sources may be seen, the bound that output's destination limits what it may hold
+  Evidence: [lore-firing's *The Igor withholds every hit from a more private questions branch*](spec.md): a run is shown no hit that comes from a questions branch, the branch of questions and answers about a repository, more private than the item's repository, where the run publishes, the bound this entry applies to a Linear item as a destination
