@@ -161,11 +161,12 @@ no second condition and clears nothing.
 
 ### Requirement: The drafts condition holds back only a mention that would start a first run
 
-The condition under `role:<role>:drafts` SHALL hold back only a mention on an item for which
-the Igor has opened no two-phase artifact that is open or merged, until the condition clears.
-It SHALL take no mention as its probe, though `directed-interaction`'s *A mention waiting
-while its role is paused is told so* makes a held mention a condition's probe. Each mention it
-holds SHALL still get that requirement's paused reply.
+Of mentions, the condition under `role:<role>:drafts` SHALL hold back only one on an item
+whose next run would be its first run, as `two-phase-workflow`'s *An item's first run is one
+with no artifact of the Igor's open or merged* decides, until the condition clears. It SHALL
+take no mention as its probe, though `directed-interaction`'s *A mention waiting while its role
+is paused is told so* would, and each mention it holds SHALL get that requirement's paused
+reply.
 
 #### Scenario: A mention is answered while the drafts condition is open
 
@@ -209,7 +210,7 @@ are exceptions to *A condition clears by not recurring, and a probe is what obse
 Where the probe's run for `role:<role>:drafts` opens no pull request and has no draft
 refused, the condition SHALL stay open, and the next probe SHALL wait a cooldown as long as
 the one before this probe, counted from the probe run's execution-log entry or, lacking
-one, from the log row appended when the item was taken as the probe. This is an exception to *A condition clears by not recurring, and a probe is
+one, from the row the loop appends to the execution log when it takes the probe. This is an exception to *A condition clears by not recurring, and a probe is
 what observes that*, made because a drafts probe costs a whole run.
 
 #### Scenario: A probe that opens no pull request settles nothing

@@ -153,11 +153,12 @@ cycle that records the read SHALL post the reply, unless a person's stop ended t
 
 ### Requirement: A mention that a later cycle cannot reply to is marked unanswerable
 
-Where a later cycle has to post the reply a mention's run owes, as the cycle that records
-its read or one that finishes the run, and cannot post it because the mention can no longer take a
-reply, that cycle SHALL post no handoff in its place, SHALL mark the mention unanswerable, as the
-record written at the end of a mention's run marks one in `directed-interaction`, and SHALL name it in the
-summary the process logs for the cycle.
+Where a later cycle has to post the reply a mention's run owes, as the cycle that records its
+read or one that finishes the run, and cannot because the mention can no longer take a reply,
+that cycle SHALL post no handoff in its place, SHALL mark the mention unanswerable as
+`directed-interaction`'s end-of-run record marks one, and SHALL name the mention in the
+summary it logs. The mark SHALL count as the reply posted, so the run goes on to its later
+steps.
 
 #### Scenario: A reply owed on a locked conversation releases the watermark
 
@@ -165,6 +166,8 @@ summary the process logs for the cycle.
   can no longer take a reply
 - **THEN** the cycle marks the mention unanswerable, posts no handoff in its place, and names
   the mention in the summary it logs for the cycle
+- **AND** the cycle goes on to the run's later steps and the entry that closes the run's
+  record, as if the reply had been posted
 - **AND** the mention no longer holds the mentions source's watermark back, as
   `directed-interaction` has a mention marked unanswerable release it
 
@@ -814,9 +817,7 @@ SHALL file no second one.
 ### Requirement: The follow-up file is a file read from the worker
 
 The loop takes `follow-up-issues.md` from the worker's outbox, so `task-execution`'s *Every
-file read from the worker is a regular file with one link* SHALL apply to it, and wherever
-`task-execution` keeps or restores the outbox's revert declarations, it SHALL keep this file
-with them. Where that
+file read from the worker is a regular file with one link* SHALL apply to it. Where that
 requirement stops the run, the loop SHALL discard the archive step's changes, add no commit and
 request no review. The Igor SHALL post a handoff on the item that names the file, and release
 its claim.
@@ -892,11 +893,17 @@ such a person.
 ### Requirement: A request for review that could not be made is made on a later cycle
 
 A run that gets as far as its review request SHALL write, in the execution log, the head
-commit and whom it was to ask. On every cycle the loop SHALL check each own open two-phase
+commit and whom it was to ask. Each cycle the loop SHALL check each own open two-phase
 artifact on which no read is due, whose item is neither deferred nor claimed, and whose head
-commit an entry names. Taking no claim, it SHALL ask each person with authority whom the
-entry names and who, since that commit, was not asked to review and submitted no review; a
-request the code host refused counts as asked.
+commit an entry names. Taking no claim, it SHALL ask each person with authority the entry
+names, unless since that commit they were asked, reviewed, or are listed as refused. It SHALL
+so list each person the code host refuses.
+
+#### Scenario: A reviewer the code host refused is not asked again
+
+- **WHEN** a run's review request for a person with authority was refused by the code host
+- **THEN** the run's entry lists that person as refused, and no later cycle asks them for that
+  commit
 
 #### Scenario: A reviewer whose permission could not be read is asked later
 
@@ -1678,8 +1685,8 @@ says of a mention's run that ends with its reply.
 
 - **WHEN** a mention's run has its record's write refused on each of its four tries because
   other writers moved the state branch
-- **THEN** the handoff links no mention and says the item will be tried again, no reply
-  says the Igor could not answer, and a later cycle runs for the mention and answers it
+- **THEN** the handoff links no mention and says the item will be tried again, and a later
+  cycle runs for the mention and answers it
 
 ### Requirement: A refused state-branch write stops the role's new runs
 
@@ -2026,12 +2033,12 @@ at 100% of a window, SHALL still refuse them.
 
 ### Requirement: A mention whose read waits for a seat is told when one returns
 
-Where the read of a mention's run is refused because no seat of the role has headroom, in
-that run or on a cycle that would resume it, the Igor SHALL give the mention the reply
-`directed-interaction` gives a mention that waits for a seat, with the hour a seat is back,
-under the same conditions, save that only a reply posted since the run's push counts as
-already given. Where a seat and a share both refuse, it SHALL give the seat's reply. That
-reply leaves the mention unanswered.
+Where the read of a mention's run is refused for want of a seat, as `directed-interaction`'s
+*A mention waiting for a seat is told when one returns* defines that, in the run or on a cycle
+that would resume the run, the Igor SHALL give the mention that requirement's reply under its
+conditions, save that only a reply posted since the run's push counts as already given. Where
+a seat and a share both refuse, it SHALL give the seat's reply. That reply does not answer the
+mention.
 
 #### Scenario: A mention whose read waits for a seat is told the hour
 
@@ -2890,8 +2897,8 @@ directory the loop commits through SHALL be one it keeps outside the tree.
 
 ### Requirement: `igor run` makes no read or finish of a mention's run
 
-Under `igor run`, the loop SHALL make no consistency read and no finish of a run that a
-mention started, so that the reply such a run owes is left to the role's `igor serve` process, and waits
+Under `igor run`, the loop SHALL make no consistency read and no finish of a run whose
+record names a mention the run owes a reply, so that the reply such a run owes is left to the role's `igor serve` process, and waits
 where none runs, as `directed-interaction` has `igor run` reply to no mention.
 
 #### Scenario: A mention's read waits for the serving process

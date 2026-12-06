@@ -74,7 +74,10 @@ more private answer is published is a second step that can refuse text, and has 
 the same for its check. #189 can run the worker a second time after a failed check of its
 own. Task 13.38 has `runItem` call the function for the worker's first work before the worker
 is started again, so that the first work is still published where a text of the second
-is refused; #189 has to start its second worker run through that path. #190 puts a marker and a table heading before the
+is refused; #189 has to start its second worker run through that call. Before that run, #189 empties the
+worker's outbox and writes back the revert declarations the first run left in it; it has to
+write `follow-up-issues.md` back with them too, or the follow-up entries the first run wrote
+are lost. #190 puts a marker and a table heading before the
 evidence section it adds to a body. It removes either from an unsigned summary, and sends a
 signed description that holds either back to be written again; both have to happen inside
 the function.

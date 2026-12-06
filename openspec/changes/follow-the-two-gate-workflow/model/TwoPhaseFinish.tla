@@ -238,8 +238,10 @@ Start(p) ==
 \* a run whose write failed pushes nothing and ends, and a new run can take
 \* the item, though not in the process whose write failed where StopRole is
 \* TRUE; where StopOnFailedRecord is FALSE the run pushes all the same. The model
-\* leaves out the item's deferral, so it allows every run the change allows and
-\* more, and an invariant that holds here holds for the change. A
+\* leaves out the item's deferral. A deferral only keeps runs from starting, so
+\* without it the model allows every run the change allows and some more; each
+\* invariant here is a safety property, so one that holds in the model holds
+\* with the deferral too. A
 \* write fails only where RecordFirst is TRUE, so that the configuration which
 \* turns RecordFirst off shows that one fault alone.
 \* A write can also be refused because another process moved the state branch.

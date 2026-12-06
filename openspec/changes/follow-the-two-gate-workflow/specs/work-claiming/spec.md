@@ -14,7 +14,8 @@ stop cancels a hand-over*).
 - **WHEN** a person adds `igor:frontend` to an issue while the `frontend` Igor's own phase-one
   pull request for it awaits review, and that pull request is then approved
 - **THEN** the Igor claims the issue for phase two, as `two-phase-workflow` says
-- **AND** the claim for phase two draws no comment; the hand-over's one comment is the one
+- **AND** the claim for phase two draws no comment about the hand-over; the hand-over's one
+  comment is the one
   *A hand-over during an open two-phase artifact is told what a close does* requires
 - **AND** the label stays on the issue when the Igor releases the claim
 

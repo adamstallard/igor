@@ -184,9 +184,12 @@ Code is cited by file and name; line numbers drift.
 - [ ] 7.2 A `CodeHost` operation that edits a pull request's title and body
       (`PATCH /repos/{repo}/pulls/{n}`), beside `openPullRequest` (`src/github.ts`)
 - [ ] 7.3 Re-request review from named people through `requestReviewers` (`src/github.ts`).
-      A request the code host refuses still counts as made, so no later cycle repeats it, since
-      the host would refuse it again, as it refuses a person who cannot review. The run adds
-      each login so refused to its review-request entry, which 13.25 reads. Where pull
+      The run requests each login in a call of its own, so that a refusal names one person. A
+      request the code host answers with a 4xx refusal, other than the 408, 429 and rate-limit
+      403 that 13.38 counts as no answer, still counts as made, so no later cycle
+      repeats it, since the host would refuse it again, as it refuses a person who cannot
+      review; a call that gets no answer in 13.38's sense counts as not made. The run adds each
+      login so refused to its review-request entry, which 13.25 reads. Where pull
       request #205, which makes this `requestReviewers` return the host's reason for a
       refusal, is on `main`, that reason goes in the cycle's report
 - [ ] 7.4 Tests, including that neither operation creates a branch
@@ -391,9 +394,9 @@ Code is cited by file and name; line numbers drift.
       names the Igor, and its release leaves that entry in place. *A hand-over during an open
       two-phase artifact is told what a close does*: in place of the wait comment, post one
       comment on a hand-over made while the Igor's own two-phase artifact is open, naming the
-      artifact and worded as #141's comment for a hand-over waiting on the Igor's own pull
-      request: through #141's code where #141 is on `main`, else with the same wording built
-      here. Tests for its scenario
+      artifact and saying only what #141 adds to the wait comment, that a close without merging
+      is asked about rather than started again: through #141's code where #141 is on `main`, else built here with #141's
+      wording. Tests for its scenario
 - [ ] 13.2 A claim lost before a revision or phase two publishes commits what exists onto the
       branch, requests no review, leaves a message on the item naming what exists, and leaves the
       title, body and draft state alone. *The message a lost claim leaves on a two-phase item
@@ -533,9 +536,8 @@ Code is cited by file and name; line numbers drift.
       where an archive is discarded (9.3)
 - [ ] 13.22 *The follow-up file is a file read from the worker*: the loop reads
       `follow-up-issues.md` through the check that #175's code makes on every file read from
-      the worker, and the code that keeps or restores the outbox's revert declarations (#189's
-      write-back, where #189 is on `main`) keeps or restores this file as it does them. The loop does this before it tests 9.3's three
-      conditions. Where the check stops the run,
+      the worker, before it tests the three conditions
+      under which 9.3 keeps an archive. Where the check stops the run,
       the loop resets the tree to the pushed head, commits no archive, requests no review,
       and posts a handoff on the item naming the file. Build this after #175's code is on
       `main`. Tests for both scenarios
@@ -556,7 +558,8 @@ Code is cited by file and name; line numbers drift.
       (4.1) of each person the entry names for whom the pull request's timeline shows,
       after that commit, neither a review request nor a review, and whom the entry does not
       list as refused (7.3), and request review from
-      each whom tasks 4.0 to 4.3 accept. Take no claim and start no run for it. Tests for
+      each whom tasks 4.0 to 4.3 accept, one login to a call, adding to the entry each login
+      the code host refuses as 7.3 does. Take no claim and start no run for it. Tests for
       each scenario
 - [ ] 13.26 *A spec-check script that cannot run is an occurrence without a handoff*
       (`stuck-conditions`): where conditions are rebuilt from the execution log, count each
@@ -612,9 +615,9 @@ Code is cited by file and name; line numbers drift.
       dropped path. It requests no review and never starts phase two. *A mention whose run
       waits for its read counts as being acted on*: the run writes an execution-log record
       naming the mention when it starts, and #140's mentions source passes over a mention
-      that has such a record and neither an answering reply of the Igor's nor a stop that #140 counts
-      as dealing with it, unless the run ended with nothing pushed (13.38's row names a
-      commit that is not on the branch, or there is no such row), which leaves the mention
+      that has such a record, unless the run ended with nothing pushed (below), and that has neither an answering reply of the Igor's, nor a stop that #140 counts
+      as dealing with it, nor #140's unanswerable mark. A run ended with nothing pushed where 13.38's row names a
+      commit that is not on the branch, or there is no such row. Such an end leaves the mention
       to a later cycle as #140 does for a run cut off before its reply. A reply that says only that the answer waits is not an answering reply. Once the answering reply or the stop exists, #140's own rule that a mention is answered applies. So 13.38's finishing cycle posts a reply left
       owing, and #140's code starts no second run for the mention. Build this after
       #140's code is on `main`. Tests for both scenarios
@@ -797,8 +800,8 @@ Code is cited by file and name; line numbers drift.
       ref or a `sha` mismatch; both are tried again), or that the code host leaves
       unanswered (no status, a 5xx, a 408, a 429 or a rate-limit 403), is tried again: four tries in all, the first included. Each further try first reads the branch's head, counts the write as landed where the head already holds it (an unanswered write can have landed), and otherwise writes on that head; a try after a rate-limit answer waits the time that answer names; where that is over a minute no further try is made, and the write has failed as after its last try. The test for a landed write looks for the row or entry the write would add, and for the file it would write, each compared in the form the write would store, redacted or withheld as it would be. Where pull request #207's `noteHandoff` and `writeStateOver` are on `main` when this is built, they take this rule for `deferred.json`: four tries, the unanswered answers retried, and also a 409, and a 422 only for a write naming no `sha`, and the head read before each further try. A write refused for any other reason has failed at once. Where the write of the transcript or of
       the row still fails, or fails for another reason, `runItem` pushes nothing. Where the write failed only after its last try,
-      `runItem` posts the handoff of a run that fails before it publishes with `next: 'retry'`, the value `src/handoff.ts` takes for a run that will be tried again, so that the handoff closes with that file's existing sentence for a retry and no new sentence is written; for a mention's run that handoff links no mention, and #140's reply that the run could not answer is not posted; nothing is deferred and the item stays a
-      candidate. Where the post of the handoff failed, after either kind of failed write (after its last try, or at once, as below), the cycle does not move the source's watermark past the item; where #221's `passesMark` is on `main`, such a run is passed to it as a refused run that posted nothing and got no answer (`outcome: 'refused'`, `unanswered: true`), so that `passesMark` holds the mark. Where the write failed at once, `runItem`
+      `runItem` posts the handoff of a run that fails before it publishes with `next: 'retry'`, the value `src/handoff.ts` takes for a run that will be tried again, so that the handoff closes with that file's existing sentence for a retry and no new sentence is written; for a mention's run that handoff links no mention; nothing is deferred and the item stays a
+      candidate. Where the post of the handoff failed, after either kind of failed write (after its last try, or at once, the case described next), the cycle does not move the source's watermark past the item; such a run's `ItemRun` carries a field of its own, `holdsMark: true`, which `passesMark` (`src/loop.ts`) reads to hold the mark. It is not passed as `outcome: 'refused'` with `unanswered: true`, which mean a claim the tracker refused or left unanswered. Where the write failed at once, `runItem`
       posts the handoff of a run that fails before it publishes, defers the item where
       that handoff's post landed, and sets an in-memory stop on the role: `planCycle`
       starts no worker's run for the role, a mention's run, a revision and a catch-up's conflict worker included, while 13.15's resume and the finishing resume go on, save the case the stop's test write covers below. The stop is checked where `planCycle` checks a stuck condition that stops the role, after triage's earlier stages and before its model stage: a candidate that reaches the model stage gets no model call and is left untriaged with the stop as the reason, so it holds its watermark, and an item that triage chose and that had not started when the stop was set holds its watermark the same way. Where pull request #221's `passesMark` is on `main` when this is built, the stop is passed to it as a condition is, so that it holds the mark for such an item. Build the hand-over in the next sentence after #140's code is on `main`; nothing else in this paragraph waits for it. While the stop stands, `planCycle` passes it to the code that builds #140's *A mention waiting while its role is paused is told so* as a rule that stops the role's new runs, with 14.13's words as the cause it gives. Holding each mention back, the one reply to each, and not counting that reply as an answer are that code's, not this task's. The summary the process logs for each cycle while the stop stands (what pull requests #82 and #208 call the cycle's report) carries 14.14's lines; and, while the stop stands, each cycle of that process makes one test write to the state branch, and lifts the stop only when that write lands; another state-branch write that lands does not lift it. While the stop stands, a finishing resume whose only remaining step is an entry on the run's record is not started: the process makes that entry as its test write. The test write is such an entry where there is one, else the deferral where the process holds one in memory, and otherwise an
@@ -820,8 +823,9 @@ Code is cited by file and name; line numbers drift.
       reply that tells a mention its answer waits for the share, under #140's
       conditions for that reply, counting as already given only a reply posted since the
       run's push, and a later cycle runs the read. The refusal can fall on 13.15's resume, which holds
-      no claim and posts the reply all the same. Where the gate refuses the read because no seat of the role has headroom, the loop posts #140's reply
-      with the hour a seat is back, under #140's conditions for that reply, counting as already given only a reply posted since the run's push. A run that meets the refusal releases its claim first, as 13.37 has it; a cycle that would resume takes none. The loop posts that reply alone where a seat
+      no claim and posts the reply all the same. Where the gate refuses the read for want of a seat, as #140's *A mention waiting for a seat
+      is told when one returns* defines it, the loop posts that requirement's reply with the
+      hour it gives, under #140's conditions for that reply, counting as already given only a reply posted since the run's push. A run that meets the refusal releases its claim before it posts that reply, as 13.37 has it; a cycle that would resume takes no claim. The loop posts that reply alone where a seat
       and a share both refuse. Where either bound refuses
       the archive step, the run goes on unarchived as 13.37 has it, with no such reply. `runItem` passes the worker's
       description and reply through one function, the pre-publish function, before it writes
@@ -886,7 +890,8 @@ Code is cited by file and name; line numbers drift.
       the code host offers no draft*", the words "where the code host offers one" in
       `two-phase-workflow` and in `task-execution`'s delta, the sentence on a draft-only
       role in `proposal.md`'s `stuck-conditions` line, task 14.7, the mentions of
-      13.39 and 14.7 in tasks 13.16, 13.26 and 13.38, and the sentences on the drafts
+      13.39 and 14.7 in tasks 13.16, 13.26 and 13.38, 13.42's clause building the drafts
+      condition's hold on mentions, and the sentences on the drafts
       condition in the model's opening comment: a refused draft then fails as any failed publish does (`design.md`)
 - [ ] 13.40 *A script that lacks the `openspec` it needs counts as a script that cannot run*:
       before it calls spec-check's script the loop runs `openspec --version` and compares
@@ -902,7 +907,8 @@ Code is cited by file and name; line numbers drift.
       mention's run whose read waits ends before its reply*: no reply is posted after a stop ended the run (*A stop during the read leaves no reply owed*). Tests for the scenarios these three add
 - [ ] 13.30 Before archiving this change, edit the two requirements of `role-config` that its
       delta restates in full (the key list and the merge rules) so that they also hold whatever a change archived before this one has added to those
-      requirements on `main` by then; #143, which adds the key `reserve`, is one. Issue #204
+      requirements on `main` by then; #143, which adds the key `reserve`, is one, and the key `workers`, which #140 adds for #242 unless #242 by then
+      modifies `role-config` itself, is another. Issue #204
       lists this hand merge; do whatever else it lists for this change
       before the archive too
 - [ ] 13.31 *The consistency read is spec-check's read of
@@ -943,8 +949,8 @@ Code is cited by file and name; line numbers drift.
       records; a later cycle whose owed reply the
       code host refuses, because the mention can take none, writes #140's unanswerable mark
       and names the mention in the cycle's report; and the code that holds #140's paused
-      mentions holds for the drafts condition only a mention on an item with no open or merged
-      two-phase artifact of the Igor's, judged before triage,
+      mentions holds for the drafts condition only a mention on an item whose next run is a first run by
+      *An item's first run is one with no artifact of the Igor's open or merged*, which 13.5 tests, judged from the item's artifacts before triage,
       and offers none as its probe. Tests for each scenario of those requirements
 
 ## 14. The texts people read
