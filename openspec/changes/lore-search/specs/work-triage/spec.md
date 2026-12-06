@@ -491,9 +491,10 @@ the operator states no longer exists. A batch SHALL clear entries, append `relea
 
 ### Requirement: A requested release that cannot finish opens a notice
 
-A requested release SHALL be *stuck* for a hold when its delete is refused, or when its entry names
-a state directory other than the role's serving process's. An `igor run`'s hold elsewhere is stuck
-until the next `igor run` there. The process finding it so SHALL open the `release stuck` notice, its log
+A requested release SHALL be *stuck* for a hold when its delete is refused, or when the role's
+serving process runs and the entry names a state directory other than that process's. A hold an
+`igor run` made in another state directory stays stuck until an `igor run` using that directory
+finishes the release. The process finding it so SHALL open the `release stuck` notice, its log
 naming the item and ids and telling the operator to run `igor release` on that directory's host.
 
 #### Scenario: A release whose directory no serving process uses waits for the operator

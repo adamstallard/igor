@@ -396,8 +396,9 @@ credentials and `STATE_DIRECTORY`; `maintenance` here is the role's service in t
 docker compose -f deploy/docker-compose.yml exec maintenance igor release maintenance github/acme/api/12
 ```
 
-Its first argument is the role whose Igor holds the item, which the item's `igor:<role>` label
-names on GitHub; on Linear, name the role of the Igor its delegate field names. On a Linear item, an edit does not release a hold, so
+`igor release`'s first argument is the role whose Igor flagged-held the item. The Igor gave back its claim when it
+handed the item back, so the item's `igor:<role>` label or Linear delegate is gone; the role is
+the one whose App posted the handback comment. On a Linear item, an edit does not release a hold as it can on GitHub (below), so
 `igor release` is the only way. `igor release` reads and writes the state branch as that role's App, with the credentials `igor run <role>` uses, so it works when run as the service user, which has no `gh` login. It prints the id of the state directory it runs against and deletes that item's files there. On
 GitHub, an edit by someone with write access to the item's repository also starts its release, which Igor then
 carries out as for `igor release`: a relabel, a change of assignee or of the `igor:<role>` holder

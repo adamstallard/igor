@@ -557,6 +557,22 @@ refuses only a line of the answer copied whole, and an excerpt can hold it rewor
 - **THEN** the pull request's body holds no excerpt of the worker's result and no link to a
   transcript
 
+### Requirement: A cycle that publishes from a run's transcript keeps the run's limits
+
+Where #150's *A resumed run takes the worker's text from the run's transcript* has a later cycle
+take a run's words from its transcript, that cycle SHALL apply the line check of *The loop
+publishes no line of an answer more private than the item's repository*, and put no excerpt of
+the result in the pull request body where the run was flagged or given an answer more private
+than the item's repository. It SHALL take no words from a fixed line `task-execution` writes in
+place of a transcript.
+
+#### Scenario: A resumed run given a private answer publishes no excerpt
+
+- **WHEN** a run on an issue of the public `o/web` got an answer from the private `o/api`, and a
+  later cycle resumes it to record a review that #150's budget gate had deferred
+- **THEN** the pull request body that cycle writes holds no excerpt of the worker's result
+- **AND** that cycle publishes nothing holding a line of the answer copied whole
+
 ### Requirement: An Igor publishes the citations its worker reports
 
 A *citation* records that an `active` lore entry answered a question. During a run the worker

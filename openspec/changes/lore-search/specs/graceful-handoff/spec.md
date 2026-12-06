@@ -399,6 +399,18 @@ failed write of the question file; the question file says that copy is missing.
 - **AND** the question file says that copy is missing, and the ledger row's `reason` is `needs a
   person`
 
+#### Scenario: A refused delete is written to refused-paths
+
+- **WHEN** the Igor refuses to delete a flagged hold's question file because the file has two hard
+  links
+- **THEN** the state directory's `refused-paths` file, mode 0600, gains a line naming the item and
+  the path
+
+#### Scenario: A refused-paths file that is a link is not written through
+
+- **WHEN** a delete is refused and the state directory's `refused-paths` is a symbolic link
+- **THEN** the Igor writes nothing through the link and records the refusal in its own log alone
+
 ### Requirement: The state directory keeps a random id
 
 The Igor SHALL create, the first time it uses a state directory, a random *state-directory id* in a

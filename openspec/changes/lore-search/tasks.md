@@ -145,6 +145,11 @@
       visibility as a destination and stays private as a source* and *A Linear item's words take
       the most private level in its run's files*, once
       #161 gives igor a Linear item to run
+- [ ] 3.12 The cycle #150 adds to resume or finish a run from its transcript applies 3.10's line
+      check, leaves the excerpt of the worker's result out of the pull request body where the run
+      was flagged or given an answer more private than the item's repository, and takes no words
+      from the fixed lines 3.10 and 5.1 write at the transcript path. Tests
+      for *A cycle that publishes from a run's transcript keeps the run's limits*
 
 ## 4. The handback
 
