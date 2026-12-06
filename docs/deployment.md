@@ -396,13 +396,16 @@ label, or an edit to its title or body, counted only where the tracker names who
 directories still hold files, find the hosts whose directories have those ids, since `igor
 release` prints its own directory's id on each host, and run it there.
 
-`igor conditions` can list three notices about flagged holds. Some cases are seen only on the
-host of the state directory involved, since only it can look there: a release stuck on a delete
-refused in that directory, and a hold mismatch over a missing or unnamed file in it. The other
-cases show from any host: a question not kept; a release stuck because the role's serving
+`igor conditions <role>` can list three notices about flagged holds, each with more than one
+cause. Some causes are seen only on the host of the state directory involved, since only it can
+look there: a release stuck on a delete refused in that directory, and a hold mismatch over a
+missing or unnamed file in it. The other causes show from any host: a question not kept; a release stuck because the role's serving
 process, the long-running `igor serve` process that works the role, uses another state
 directory; and a hold mismatch where the ledger has a hold that the record has no entry for. So
-run `igor conditions` on each host. None stops any work, and each names its section below. The
+run `igor conditions <role>` on each host, as the service user, so it reads the service's state
+directory. Like `igor release`, it takes the role as its first argument and reads the state branch
+as that role's App, with the credentials `igor run <role>` uses, so it needs no `gh` login. No
+notice stops any work, and each names its section below. The
 Igor's log on the host names the items and state-directory ids behind each one; the notices
 themselves name no item.
 

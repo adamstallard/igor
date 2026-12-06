@@ -79,6 +79,19 @@ the host; and the exact `igor release` command, with any flag, that clears it.
 - **WHEN** an operator opens the runbook section a notice names
 - **THEN** it gives the `igor release` command, with its flags, that clears that notice
 
+### Requirement: igor conditions names the role whose ledger it reads
+
+`igor conditions` SHALL take a role as its first argument, as `igor release` does, and read that
+role's ledger and flagged-hold records as the role's App, with the credentials `igor run` uses for
+it. It then needs no `gh` login, so the operator can run it as the service user, whose state
+directory it resolves, and it lists the notices rebuilt from that directory.
+
+#### Scenario: igor conditions run as the service user lists a notice from its state directory
+
+- **WHEN** the operator runs `igor conditions backend` on the Igor's host as the service user, and
+  that user's state directory holds a file no open entry names
+- **THEN** it reads `backend`'s ledger as `backend`'s App and lists the `hold mismatch` notice
+
 ### Requirement: igor conditions lists a notice as stopping nothing
 
 `igor conditions` SHALL list each open notice once, with no scope, count or probe time, saying

@@ -1,20 +1,5 @@
 ## Open Questions
 
-### For the owner
-
-- **How does `igor conditions` read both the ledger and the service's state directory?** It takes
-  no role, so surface-adapter's *A command that takes no role is a person's* gives it the
-  operator's own `gh` login; #82 also has it take no role. Run from the operator's shell, it
-  resolves the operator's state directory, not the service's, and cannot read the Igor-only
-  `flagged-questions/`. Run as the service user, it finds the service's state directory but has no
-  `gh` login to read the ledger. Some notices are rebuilt from one host's state directory alone:
-  `hold mismatch` over a file in that directory, and `release stuck` on a delete that host
-  refused. Either way they are never listed, though the deployment guide tells the operator to
-  find them with `igor conditions`. `igor release` solved this by taking a role: it acts as that
-  role's App, whose token reads the ledger, and so can run on the host as the service user, who owns the
-  state directory. `igor conditions` could do the same, though #82 has it take no role, or read
-  the ledger another way.
-
 ### Facts a task measures
 
 Each entry's task measures the fact before anything resting on it is built.

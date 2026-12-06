@@ -209,7 +209,8 @@
       names one otherwise, change the guide in the same pull request
 - [ ] 5.5 The three notices, `question not kept`, `release stuck` and `hold mismatch`, built
       beside `src/conditions.ts`'s conditions and not as condition keys: rebuilt each cycle,
-      written to no branch, listed by `igor conditions` beside the conditions. Tests for each
+      written to no branch, listed beside the conditions by `igor conditions <role>`, which reads
+      the ledger as that role's App with `igor run`'s credentials for it. Tests for each
       scenario of the `stuck-conditions` requirements
 - [ ] 5.6 `worker-user`'s task 8.3 gives `deploy/docker-compose.yml` its `STATE_DIRECTORY`
       setting and trees volume. Check that they leave `flagged-questions` writable by the image's
