@@ -21,12 +21,14 @@
 - [ ] 2.3 `igor lore-search`: offered to every worker whatever its role's `commands`, reading its
       input on standard input, refusing empty input, and reaching the Igor on the channel *A run's search channel is kept to its worker* sets: under `igor
       serve`, a Unix socket of the Igor's user and the run's slot group, mode 0660, answering only
-      a peer whose uid is the run's slot user's, read as 7.13 settles. The socket sits in the run's
-      own home directory, which the worker's environment already names, so `igor lore-search`
-      finds it with no new variable; if building it shows the Igor cannot create it there,
-      record in design.md the place chosen and how the command finds it. Role validation accepts a role whose own `commands` lists `igor lore-search` though the
-      role it inherits from does not, an exception to role-config's rule that a role never widens
-      the `commands` it inherits. Tests for each scenario of *An Igor runs its worker's lore
+      a peer whose uid is the run's slot user's, read as 7.13 settles. The socket sits in a
+      directory only the Igor's user can write, which the slot group may traverse, so no worker
+      can replace the socket's path with a link to an Igor-owned file, such as the App key, before
+      the Igor sets the socket's group and mode. `igor
+      lore-search` finds it with no new variable, from what the worker's environment holds; record
+      in design.md the place chosen and how the command finds it. Role validation accepts a role whose own `commands` lists `igor lore-search` though the
+      role it inherits from does not, as a role written before every worker was offered the command
+      may, an exception to role-config's rule that a role never widens the `commands` it inherits. Tests for each scenario of *An Igor runs its worker's lore
       searches*, *A run's search channel is kept to its worker*, *Search results never arrive as
       injected lore*, and `role-config`'s scenarios naming the command
 - [ ] 2.4 The lore search: whole-word, case-ignored matching of the question's terms against
@@ -107,8 +109,7 @@
 
 - [ ] 3.11 A Linear item's repository is the one igor runs its work in. Every visibility
       comparison uses that repository's visibility where the item is a destination, and counts
-      the item as private where it is a source. Tests for *The item's repository is where its work runs* and *A Linear
-      item is as visible as its work repository as a destination and private as a source*, once
+      the item as private where it is a source. Tests for *The item's repository is where its work runs* and *A Linear item takes its work repository's visibility as a destination and stays private as a source*, once
       #161 gives igor a Linear item to run
 
 ## 4. The handback

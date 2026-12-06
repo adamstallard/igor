@@ -169,7 +169,7 @@ SHALL count each as not proposed.
 
 The source repositories of an entry a run proposes SHALL be, for a promoted log file, those its
 `repository` and `asked_from` name and its `asked_in` points into; for a lesson from misses, those
-the miss files concern; and for a new entry, the repository it is about and the item's repository. Compared with the destination's, an unreadable visibility SHALL count as private for
+the miss files concern; and for a new entry, the repository it is about and the item's repository, for which a Linear item stands, counted as private. Compared with the destination's, an unreadable visibility SHALL count as private for
 a source and public for the destination.
 
 #### Scenario: A lesson from private miss files is not proposed to a public lore repository
@@ -177,6 +177,13 @@ a source and public for the destination.
 - **WHEN** a run reports a lesson drawn from miss files about the private `o/api`, and the lore
   repository is public
 - **THEN** the Igor does not propose it
+
+#### Scenario: A new entry from a Linear item is not proposed to a public lore repository
+
+- **WHEN** igor runs a Linear issue's work in the public `o/web`, the run reports a new entry about
+  `o/web`, and the lore repository is public
+- **THEN** the Igor does not propose it
+
 
 #### Scenario: An unreadable source visibility keeps an entry from a public lore repository
 

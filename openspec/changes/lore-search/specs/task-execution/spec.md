@@ -59,7 +59,7 @@ the line *A flagged run writes no transcript* sets.
 Execution SHALL build the worker's environment, not inherit the Igor's, with no credential but the
 token of the seat the work is charged to: never another seat's token or the credential the Igor
 acts on its surfaces with. Where the seat's token source yields none, execution SHALL fail naming
-it and spawn no worker. Besides that token it SHALL pass only the search path, the run's own home
+that source and spawn no worker. Besides that token it SHALL pass only the search path, the worker's home
 directory from `pinned-skills` (#174), the host's network settings and `IGOR_RUN`.
 
 #### Scenario: The surface credential is absent

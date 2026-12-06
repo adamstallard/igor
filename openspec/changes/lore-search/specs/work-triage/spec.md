@@ -481,7 +481,7 @@ naming the item and ids and telling the operator to run `igor release` on that d
   serving process now runs with state directory T
 - **THEN** no process deletes in S, the item stays flagged-held, and the serving process opens the
   `release stuck` notice
-- **AND** its log names the item and S's id and holds no question, category, path or host name
+- **AND** its log line for the notice names the item and S's id and holds no question, category, path or host name; the operator finds S's host by its id, which `igor release` prints on each host
 
 ### Requirement: Any mismatch between the record and the files opens a notice
 

@@ -12,7 +12,7 @@
   [igor PR #220's *A private repository is never worked through a public lore store*](https://github.com/adamstallard/igor/pull/220).
   Instead: the record keeps each question's plain hash, and accepts that a private lore
   repository's readers can see hashes of questions about private repositories they cannot read,
-    the trade-off every visibility comparison in igor makes by comparing levels, not readers.
+  the trade-off every visibility comparison in igor makes by comparing levels, not readers.
   Paths: src/handoff.ts
 
 ## Rationale
@@ -35,11 +35,10 @@
   Evidence: [`allowedTools` built from `role.commands` in `src/execute.ts`](../../../src/execute.ts)
   Evidence: [task-execution's *The worker is given an explicit environment holding no credential but its seat's*](../task-execution/spec.md)
 - **Rationale: A Linear item takes its work repository's visibility as a destination and stays private as a source.**
-    What a run may see is bounded by where its output is published. A Linear item's run publishes
-  its pull request, and the comments on it, in its work repository, so what the run is shown or
-  given, what its handback asks and what its line check compares with take that repository's
-  visibility; the handback asks no more than the run may see. The item's own words count as
-  private, since a Linear workspace is closed to non-members, so a file holding them goes to no
-  public branch.
+  What a run may see is bounded by where its output is published. A Linear item's run publishes
+  its pull request, and the pull request's comments, in its work repository, so what the run is
+  shown or given and what its line check compares with take that repository's visibility. Its
+  handback, posted on the Linear item, asks no more than the run may see, so it follows the same
+  visibility. igor reads no visibility for a Linear item, so the item's own words take the most
+  private level, and a file holding them goes to no public branch.
   Evidence: [lore-firing's *The item's repository is where its work runs*](spec.md)
-  Evidence: decision 16 of [igor #247](https://github.com/adamstallard/igor/issues/247), settled on 2026-12-05 by the orchestrating session, the agent session that coordinates the repository's open changes for its owner

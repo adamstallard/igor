@@ -126,6 +126,14 @@ its questions' files or a run entry drawn from it, it SHALL count as private.
 
 
 
+#### Scenario: A Linear run on a public repository publishes no line of a private answer
+
+- **WHEN** igor runs a Linear issue's work in the public `o/web`, a later run on the issue is given
+  through `file-answer` the answer to an earlier question on the private `o/api`, and that later
+  run's pull request would hold a line of the answer
+- **THEN** the Igor publishes no pull request, and hands the item back saying only that the output
+  held text from a more private repository
+
 ### Requirement: A search during a run keeps to the role's scope
 
 A search the Igor makes for a run SHALL return no entry whose scope does not cover the run's
@@ -272,10 +280,10 @@ item's run* keeps from firing into the run, nor give any count or mention of one
 
 ### Requirement: The Igor reads two questions branches with branch-search
 
-For each search, the Igor SHALL run the inquisitor skill's `branch-search`, from the script in its
-worker's pinned skills directory (`pinned-skills`) and with its own credentials, once on the item's repository's questions branch and once on the Igor's lore repository's, naming
-each as shared-skills #128 sets. On both calls it SHALL pass the item's repository as `--item`,
-and never `--linear`, and return each hit to the worker as the script labelled it.
+For each search, unless *The Igor runs no skill script its worker could have written* forbids it,
+the Igor SHALL run the inquisitor skill's `branch-search`, from its worker's pinned copy (`pinned-skills`) with the Igor's own credentials, on the item's repository's questions branch and on its lore repository's, naming
+each branch as shared-skills #128 sets. On both calls it SHALL pass the item's repository as `--item`,
+and never `--linear`, and return each hit as the script labelled it.
 
 #### Scenario: A worker's search gets the item's questions branch from its Igor
 
