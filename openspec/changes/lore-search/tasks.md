@@ -45,7 +45,7 @@
       gives it a channel only that worker and the Igor can reach. Role validation accepts a role whose own `commands` lists `igor lore-search` though the
       role it inherits from does not, since a role written before every worker was offered the
       command may list it; this is an exception to role-config's rule that a role never widens the `commands` it inherits. Tests for each scenario of *An Igor runs its worker's lore
-      searches*, *A run's search channel is kept to its worker*, *Search results never arrive as
+      searches*, *A run's search channel is kept to its worker*, `surface-adapter`'s *A command that takes no role is a person's*, *Search results never arrive as
       injected lore*, and `role-config`'s scenarios naming the command
 - [ ] 2.4 The lore search: whole-word, case-ignored matching of the question's terms against
       each entry's `claim`, the `prose` field of its `conditions` and its body, ranked and capped as the inquisitor skill's filter 1 does, dropping
@@ -226,6 +226,10 @@
 - [ ] 5.6 `worker-user`'s task 8.3 gives `deploy/docker-compose.yml` its `STATE_DIRECTORY`
       setting and trees volume. Check that they leave `flagged-questions` writable by the image's
       user and not hidden by the trees volume; change them only by citing that task
+- [ ] 5.7 Under #150's two-phase workflow, a probe's run row written before the run ends holds no
+      denied command and no changed path, and the limits of *A flagged run's ledger row keeps only names and fixed words* bind the row that
+      ends the run and every row written after the flag. Tests for *A two-phase run's flagged
+      limits bind its ending row and every row after the flag*
 
 ## 6. Identity
 
@@ -315,6 +319,8 @@
 
 - [ ] 8.1 #204 archives several changes ahead of this one. Carry the text each adds into the
       requirement of this change that it touches:
+      - `surface-adapter`'s *A command that takes no role is a person's*: #143's list, which
+        drops `observe` and which this change's MODIFIED copy already holds, and the `seat` command #171 adds.
       - `work-triage`'s *An item handed back is not re-worked until something answers*: #141's
         write-access rule, with its scenarios, and the flagged-hold exception overriding it for a
         flagged-held item.

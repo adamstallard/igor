@@ -528,19 +528,26 @@ repository, not to be quoted in the item. The run SHALL see nothing else of that
 
 ### Requirement: The loop publishes no line of an answer more private than the item's repository
 
-Where `file-answer` gave a run an answer from a repository more private than the item, the Igor
-SHALL publish no pull request, comment, handback or questions-branch file for that run holding a
-line of that answer,
-comparing non-blank lines with leading and trailing whitespace removed. It SHALL hand the item back
-instead, giving as its reason only that the output held text from a more private repository, and the run's
-record SHALL note the refusal without the line.
+Where `file-answer` gave a run an answer more private than the item's repository, the Igor SHALL
+publish no pull request, comment, handback or questions-branch file with a line equal to a line of
+that answer, both stripped of Markdown markup and whitespace; only answer lines of 20 or
+more characters so stripped count. It SHALL hand the item back,
+giving as its only reason that the output held text from a more private repository, and the
+run's record SHALL note the refusal without the line.
 
 #### Scenario: A pull request quoting a private answer is not published
 
-- **WHEN** a run on an issue of the public `o/web` got the answer `Use the v2 endpoint.` from the
-  private `o/api`, and its pull request body holds that line
+- **WHEN** a run on an issue of the public `o/web` got the answer `Use the v2 endpoint for every
+  call.` from the private `o/api`, and its pull request body holds that line
 - **THEN** the Igor publishes no pull request, and hands the item back giving as its reason only that the output held text from a more private repository
-- **AND** the run's record notes the refusal and does not hold `Use the v2 endpoint.`
+- **AND** the run's record notes the refusal and does not hold `Use the v2 endpoint for every call.`
+
+#### Scenario: A short or markup-only line of the answer does not refuse
+
+- **WHEN** a run got from the private `o/api` an answer holding the lines `---`, `- [ ] done` and
+  `Yes.`, and its pull request body holds each of them
+- **THEN** none of them stops the pull request, since none has 20 characters left once markup
+  and whitespace are removed
 
 ### Requirement: A run given an answer from a repository more private than its item's publishes no excerpt of its result
 

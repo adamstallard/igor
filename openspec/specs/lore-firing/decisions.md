@@ -31,6 +31,14 @@
   person's credential: GitHub serves its endpoint for a collaborator's permission to installation
   tokens under the Metadata read permission every App holds.
   Evidence: [GitHub's permissions required for GitHub Apps, Metadata](https://docs.github.com/en/rest/authentication/permissions-required-for-github-apps?apiVersion=2022-11-28#repository-permissions-for-metadata)
+- **Rationale: The loop publishes no line of an answer more private than the item's repository.**
+  The check compares only lines with at least 20 characters left once Markdown markup and
+  whitespace are removed. A shorter line, or one of markup alone, such as `---` or `- [ ]`,
+  carries no meaningful excerpt of the answer. Such lines turn up in most pull request bodies, so
+  comparing them would refuse nearly every pull request from a run given such an answer. The
+  threshold of 20 is a judgment, not a measurement: about the shortest line that states something
+  specific, such as an endpoint or a version.
+  Evidence: [adamstallard/igor#216](https://github.com/adamstallard/igor/pull/216), whose round-end consistency read found that an answer holding a markup line would refuse nearly every pull request from its run
 - **Rationale: A run given an answer from a repository more private than its item's publishes no excerpt of its result.**
   lore-firing's *The Igor withholds every hit from a more private questions branch* keeps from a
   run what its work repository's readers may not see, but covers only `branch-search` hits.

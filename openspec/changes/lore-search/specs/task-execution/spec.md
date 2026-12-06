@@ -381,3 +381,19 @@ comment or a label.
 - **WHEN** a worker reports the flag with the category `secret`, marked as the stopped question's
 - **THEN** `secret` appears in the question's file on the Igor's host, with its mark
 - **AND** it appears in no ledger row, nothing on the state branch, no comment and no label
+
+### Requirement: A two-phase run's flagged limits bind its ending row and every row after the flag
+
+Where #150's *A two-phase probe run writes its run row at the step that observes its key* has a
+run write a row before the run ends, that row SHALL hold no denied command and no changed path,
+since whether the run will be flagged is not yet known. *A flagged run's ledger row keeps only
+names and fixed words* SHALL bind the row that ends the run, which #150 defines, and every row
+written after the run is flagged.
+
+#### Scenario: A probe's early row holds no denied command, and the ending row keeps names only
+
+- **WHEN** a two-phase run probing `stuck-conditions`' drafts key writes its run row when its pull request opens,
+  and its later fix round meets a question about a secret, so the run is flagged
+- **THEN** the early row holds no denied command and no changed path
+- **AND** the row that ends the run keeps each denied command by name only and names no changed
+  path
