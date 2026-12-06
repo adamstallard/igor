@@ -148,10 +148,13 @@ Code is cited by file and name; line numbers drift.
       changed, as a second filter on the same list. Before the filter, every check of #175's
       that stops a run over a changed path runs on every changed path, the ones the filter
       will drop included:
-      its link and hard-link checks, its nested-repository check, and the refusal of an
-      unreadable path that its scenario *A file the worker made unreadable is not dropped*
-      takes from #120 (#120's design places that refusal in the publishing step, after the function that lists
-      changed paths; if it is built there, move it ahead of this filter). So such a path still stops the run (*Phase
+      its link and hard-link checks, its nested-repository check (or #137's refusal of a nested
+      repository, where #137 has moved it there), and the refusal of an unreadable path. #175's scenario *A file the worker made unreadable is
+      not dropped* takes that refusal from #120. #120's design keeps it in the publishing step,
+      not in the function that lists changed paths, because a run killed for a limit reads that
+      list with its errors ignored and would lose the path. Leave the refusal there, and have
+      this filter pass every entry marked unreadable through rather than drop it, so that the
+      publishing step stops the run. So such a path still stops the run (*Phase
       one keeps worker-user's stops on a path it drops*, `two-phase-workflow`; tests for its four
       scenarios, and for *Catching up a spec carries the base's own changes*: the filter lets through the
       changes that merging the base brings in). Each `Refusal` is named where *Phase one names each change it does not carry*
@@ -615,13 +618,30 @@ Code is cited by file and name; line numbers drift.
       later rows name no probe row. Where run-counting code (`loadSpend`, #173's walk) would
       count the probe-ending row and the run's own end row as two runs, give the probe-ending
       row a kind of its own, which run counting skips, and an identifier, as #228 gives every
-      run row. Then extend #228's probe code (#228's task 4.4 leaves that extension to this change's
+      run row. A probe-ending row written before the run ends carries the cure keys of the denials the run
+      has met by then, its worker's or a read's, in `cures`, and holds no denial entry and no
+      changed path, as #216's *A two-phase run's
+      flagged limits bind its ending row and every row after the flag* requires; `keysOf` in
+      `src/conditions.ts` reads them from `cures`. The `cures` of the run's result in memory, which `shouldDefer` in `src/deferred.ts` reads,
+      is not filled from the probe-ending row: `shouldDefer` defers only a run with no `cures`,
+      so filling it would keep a later handoff, from a publish that threw, from deferring the
+      item. Where the probe-ending row is
+      also the row that ends the run (a refused draft's row, which is the handoff's entry, or
+      the end row of *A two-phase probe run with no row at its step names its probe rows as it
+      ends*), it is the run's ordinary run row: it carries no kind of its own, and #216's rules
+      for the row that ends a run apply to it, so it keeps the run's denials as any run row does
+      unless #216 flagged the run. Then extend #228's probe code (#228's task 4.4 leaves that extension to this change's
       code), and
       `conditionOf`'s outcome walk and `observes` in `src/conditions.ts`, to read that kind as
-      a run row, ending the probe rows it names and counting in their cooldowns. Where #224's
-      comments on those functions are on `main` and say a probe ends only with a kindless run
-      row, correct them to name this kind. Test every scenario
-      of the three requirements. *While a condition stops the role, a resume is tried only as its probe*: while a
+      a run row, ending the probe rows it names and counting in their cooldowns. Where #224's comments on those functions are on `main` and say a probe ends only with a
+      kindless run row, correct them to name this kind. The run's own end row names no probe row
+      the step row ended (*A probe's step row counts as the probe item's run row*), and where #228's *A run already under way counts in the cooldown it lands in* is on `main`, the
+      code that builds it does not count that end row, or any later row of a probe run, as a run
+      begun before the condition stopped the scope. Test every scenario of *A two-phase probe run writes its run row at the step that observes
+      its key*, *The spec-check key's step is the script's call, or a read's first model call*,
+      *A spec-check probe row that precedes every worker observes that key alone*, *A two-phase
+      probe run with no row at its step names its probe rows as it ends*, *An end row in place of a probe's step row carries
+      only what the step saw* and *A probe's step row counts as the probe item's run row*. *While a condition stops the role, a resume is tried only as its probe*: while a
       condition other than 13.39's stops the role or its instance, `planCycle` offers a
       resume of 5.1 or 13.15 only as the probe's item, after it has passed its gates (5.4's for a resume of 5.1, 13.27's for one of 13.15) and the budget gate, and
       never holds back or offers as a probe the finishing resume of 13.38. *A finish leaves
@@ -693,8 +713,8 @@ Code is cited by file and name; line numbers drift.
       `-3` and so on added. 3.7's pattern compares nothing after the hyphen that follows the item's number, so
       it matches a numbered name as it stands. *Each worker's commit under `openspec/` carries a `Spec-check:` trailer*: where
       the script cannot run at the worker's commit, the loop writes 13.11's execution-log
-      entry then, without waiting for the read's step, and starts no read; where the run is the
-      spec-check probe, that entry is the probe's run row (13.26). *A path a run changed is shown as code*: 13.7's
+      entry then, without waiting for the read's step, and starts no read; where the run is the spec-check probe, that entry is the probe's run row (13.26), except
+      that a run that also probes the drafts key puts the cure key on 13.39's row instead. *A path a run changed is shown as code*: 13.7's
       code span is used for each path a run changed, wherever a body, a reply or a handoff
       names one, with a test for its scenario. `prBody` counts the pull requests 13.13 left
       out of the read, and how many of them for an unread permission.
@@ -862,10 +882,11 @@ Code is cited by file and name; line numbers drift.
       that is refused because the branch or the file changed since it was read (a moved
       ref or a `sha` mismatch; both are tried again), or that the code host leaves
       unanswered (no status, a 5xx, a 408, a 429 or a rate-limit 403), is tried again: four tries in all, the first included. Each further try first reads the branch's head, counts the write as landed where the head already holds it (an unanswered write can have landed), and otherwise writes on that head; a try after a rate-limit answer waits the time that answer names; where that is over a minute no further try is made, and the write has failed as after its last try. The test for a landed write looks for the row or entry the write would add, and for the file it would write, each compared in the form the write would store, redacted or withheld as it would be. Where pull request #207's `noteHandoff` and `writeStateOver` are on `main` when this is built, they take this rule for `deferred.json`: four tries, the unanswered answers retried, and also a 409, and a 422 only for a write naming no `sha`, and the head read before each further try. A write refused for any other reason has failed at once. Where the write of the transcript or of
-      the row still fails, or fails for another reason, `runItem` pushes nothing. A probe-ending
-      row whose write fails after its last try is the exception to what follows such a failure:
-      the run goes on, and the row that records its end names the probe rows (*A two-phase probe
-      run with no row at its step names its probe rows as it ends*). Where the transcript's or the record's write failed only after its last try,
+      the row still fails, or fails for another reason, `runItem` pushes nothing. A probe-ending row whose write fails after its last try, or is refused outright, is not
+      treated as a failed record write: the run goes on (an outright refusal still sets the
+      stop). Where a consistency read follows, the run first appends #228's void row naming its
+      probe rows; where none follows, it writes no void row and names them on the row that
+      records its end (*A two-phase probe run with no row at its step names its probe rows as it ends*). Where the transcript's or the record's write failed only after its last try,
       `runItem` posts the handoff of a run that fails before it publishes with `next: 'retry'`, the value `src/handoff.ts` takes for a run that will be tried again, so that the handoff closes with that file's existing sentence for a retry and no new sentence is written; for a mention's run that handoff links no mention; nothing is deferred and the item stays a
       candidate. Where the post of the handoff failed, after either kind of failed write (after its last try, or at once, the case described next), the cycle does not move the source's watermark past the item; such a run's `ItemRun` carries a field of its own, `holdsMark: true`, which `passesMark` (`src/loop.ts`) reads to hold the mark, for a resumed item as for any
       other (*A resumed item whose handoff could not be posted holds its watermark back too*,
@@ -968,12 +989,14 @@ Code is cited by file and name; line numbers drift.
       the code host offers no draft*", the words "where the code host offers one" in
       `two-phase-workflow` and in `task-execution`'s delta, the sentence on a draft-only
       role in `proposal.md`'s `stuck-conditions` line, task 14.7, the mentions of
-      13.39 and 14.7 in tasks 13.16, 13.26 and 13.38, the drafts clauses and the two drafts
-      scenarios of *A two-phase probe run writes its run row at the step that observes its key*,
-      *A refused draft's probe row carries the drafts key*, the drafts scenario of *A two-phase probe run with no row at its step names its probe rows as it ends* (give it a
-      spec-check scenario in its place), the drafts key in 13.43, and fold what is left of *A
-      two-phase probe run writes its run row at the step that observes its key* into *The
-      spec-check key's step is the script's call, or a read's first model call*; also cut the drafts
+      13.39 and 14.7 in tasks 13.16, 13.26 and 13.38, *A refused draft's probe row carries the drafts key*, and the drafts key in 13.43. From
+      these requirements cut the drafts parts: from *A two-phase probe run writes its run row at
+      the step that observes its key*, its drafts clauses and two drafts scenarios, folding what
+      is left into *The spec-check key's step is the script's call, or a read's first model
+      call*; from *An end row in place of a probe's step row carries only what the step saw*,
+      its drafts clauses and drafts scenario; from *A probe's step row counts as the probe item's
+      run row* and *A two-phase probe run with no row at its step names its probe rows as it
+      ends*, their drafts scenarios, each replaced by a spec-check scenario. Also cut the drafts
       parts of the Rationale entries for those requirements in
       `openspec/specs/two-phase-workflow/decisions.md`, 13.42's clause building the drafts
       condition's hold on mentions, and the sentences on the drafts
@@ -1038,18 +1061,21 @@ Code is cited by file and name; line numbers drift.
       *An item's first run is one with no artifact of the Igor's open or merged*, which 13.5 tests, judged from the item's artifacts before triage,
       and offers none as its probe. Tests for each scenario of those requirements
 
-- [ ] 13.43 Before archiving, check that #228's `PROBE_LAPSE_MS`, the run ceiling plus 90
-      minutes at #228's 51455bd5, still covers a probe row's life for an item probing seven
-      keys: #228's four, both of this change's (a first run can probe both) and #173's role
-      key where #173 is in force. #228's sum allows this change 6 minutes of retried writes and
-      1 minute for spec-check's call, and leaves 14 minutes 30 seconds spare. This change's
-      three writes before the probe-ending row can take up to 9 minutes (the Rationale for *A
-      two-phase probe run writes its run row at the step that observes its key*), which the
-      spare covers. Count as well what #228's sum leaves out, where each is in force: #153's signing steps before the push, which have no time limit, so the sum cannot be checked
-      until #153 gives them one (design.md); and #189's check rounds and second worker run, which
-      add a whole second ceiling that no spare can hold, so that while #189 is in force the sum
-      does not fit until #228 raises `PROBE_LAPSE_MS` or #189 bounds its execution. Where the
-      sum does not fit, report it to #228 and do not archive until `PROBE_LAPSE_MS` covers it
+- [ ] 13.43 #228 owes a probe keepalive, not yet on its branch: the Igor running a probe
+      item appends a keepalive row every 5 minutes, and a probe row lapses 20 minutes after its
+      newest keepalive. When it lands, build this change's probe runs to keep that keepalive going
+      through every step of the run, the read, the fix round, the second read and the archive
+      step included; the probe-ending row still lands at the step *A two-phase probe run writes its
+      run row at the step that observes its key* names. Once the keepalive lands on #228's
+      branch, cite its requirement here and drop the lapse sum from the Rationale for that
+      requirement in `openspec/specs/two-phase-workflow/decisions.md`. Until it lands, check
+      before archiving that #228's `PROBE_LAPSE_MS`, the run ceiling plus 90 minutes at
+      51455bd5, covers the probe row's life as that Rationale sums it, together with what the sum leaves out:
+      in a resume for a read, 13.13's fetches before the read's spawn and, where #174 is in force,
+      its kill and home reset; where #153 is in force, its signing steps before the push, which
+      have no time limit yet (design.md); where #189 is in force, its check rounds and second
+      worker run. Do not archive while `PROBE_LAPSE_MS` does not cover them. When the keepalive lands, also drop from
+      design.md the time limit asked of #153 for this reason
 
 ## 14. The texts people read
 

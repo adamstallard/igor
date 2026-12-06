@@ -64,10 +64,11 @@ finished by a later cycle to publish signed text, #153 has to provide these:
   100% of a window, as the loop records one for a worker's run that a provider refuses
   for a limit, so that the gate stops admitting calls on that seat;
 - a time limit for its steps between the worker's end and the push. The run row that ends a
-  probe run's probe rows lands after them: a drafts probe's at the pull request, a spec-check
-  probe's at the script's call after the worker's commit. #228 treats a probe row as lapsed
-  once it is older than `PROBE_LAPSE_MS`, so that constant has to cover those steps (task
-  13.43);
+  probe run's probe rows lands after those steps: a drafts probe's at the pull request, a
+  spec-check probe's at the script's call after the worker's commit. #228 treats a probe row
+  as lapsed once it is older than `PROBE_LAPSE_MS`, and only steps with a time limit can be
+  shown to end before then (task 13.43). This request lapses once #228's owed probe keepalive
+  lands, since the keepalive keeps a probe row alive through steps of any length;
 - a description and a reply for a first work, written and signed before a second start
   of the worker, where #189 is in force too;
 - a statement that where #153's check before a model step finds a person's stop or a

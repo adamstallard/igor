@@ -4,15 +4,15 @@
 
 While an artifact is at phase one of the two-phase workflow, on its first run and on each
 revision, it SHALL carry only the changes `two-phase-workflow` has phase one publish. No rule
-in force on what an artifact carries, nor one that refuses a run because of a path phase one
-does not carry, SHALL change that. A run still stops, publishing nothing, wherever
-`two-phase-workflow`'s *Phase one keeps worker-user's stops on a path it drops* has it stop
-for #175's stops.
+on what an artifact carries, nor one refusing a run over a path phase one does not carry, SHALL
+change that. The one exception is the stops of #175 (`worker-user`) that `two-phase-workflow`'s
+*Phase one keeps worker-user's stops on a path it drops* lists: they still stop the run, and
+nothing is published.
 
 #### Scenario: A phase-one revision is confined too
 
 - **WHEN** a revision of a phase-one artifact changes a file under `src/`
-- **THEN** the revision does not carry that change, and its reply names it
+- **THEN** the revision does not carry that change
 
 ### Requirement: Phase one names each change it does not carry
 

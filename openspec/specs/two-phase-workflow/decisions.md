@@ -322,7 +322,9 @@
   with its stored texts, the execution-log record, and the probe-ending row itself. Each may be
   tried four times, so each may wait out three rate limits, and a wait of over a minute ends
   its tries, so the three can take up to 9 minutes, 3 more than #228 allows, which its spare
-  covers.
+  covers. #228 owes a keepalive that will replace this sum: a probe row will lapse 20
+  minutes after its newest keepalive row, and this change's probe runs will keep the keepalive
+  going through every step (task 13.43). This sum is dropped when that lands.
   Rejected: writing the row at the worker's push, which comes before the loop learns whether
   a draft is refused.
   Evidence: [#228's Rationale for *A role whose claim settle interval would break the lapse margin is refused*](https://github.com/adamstallard/igor/blob/51455bd5795971827b97c583bc89b086fb6d6733/openspec/specs/stuck-conditions/decisions.md#L171-L200) at commit 51455bd5 sums a live probe row's life against `PROBE_LAPSE_MS`: seven keys at 6 minutes 30 seconds, 8 minutes of allowances, 6 minutes of #150's retried writes, 1 minute for its spec-check call and the 10-minute cap, 70 minutes 30 seconds of 85
