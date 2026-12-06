@@ -52,7 +52,7 @@
   landed, and another Igor's row may have decided meanwhile.
   Evidence: two Igors racing for one probe both took an item, in a test that failed on `main` and that the reviewing agent could not refute, candidate 4 of [adamstallard/igor#226](https://github.com/adamstallard/igor/issues/226)
   Evidence: TLC finds a violation of `ExactlyOneProbe` in the change's model with each of these rules turned off, in the configurations `NoReread.cfg`, `NoSettle.cfg`, `NoOldestDecides.cfg` and `NoFailedTakesNone.cfg`, which [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs and requires to fail
-  Evidence: `ProbeClaim.tla` takes a probe row's cooldown from storage order, the rows after the last occurrence, not from the occurrence row the probe row names. It has one occurrence per round, where a round is one occurrence and its cooldown, and never generates a row that lands ahead of the last occurrence. So its results hold for a row that lands after the occurrence its bid read and before any later occurrence. A row in flight when a meeting run row lands, landing after it, falls in the next round's cooldown in that model; the spec forbids that placement, so the model does not cover the case. `ProbeClaimMember.tla` checks membership by the named occurrence, but not who decides. So the evidence above for `ExactlyOneProbe` covers rows within one occurrence only, and who decides across a new occurrence is not model-checked; [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs both models
+  Evidence: `ProbeClaim.tla` takes a probe row's cooldown from the occurrence row the probe row names, where each run row carries an identifier of its own, and its configurations with `MaxRounds` above 0 let a probe meet the condition again. So `ExactlyOneProbe`, `HeldOnlyByItsProbe` and `DueProbed` are checked in cooldowns after the first as well. With every rule on, that model never lands a probe row of an earlier cooldown after a later occurrence in storage order, and never has two meeting run rows of one cooldown; `ProbeClaimMember.tla` checks membership where such a probe row does land. [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs both models
 - **Rationale: An Igor that bid for a probe and takes no item voids its row.**
   A row nobody works would hold the scope until it lapses. One such row is the loser's: the
   winner's run row names the winner's probe row and ends only that one, so after a run that
@@ -137,6 +137,20 @@
   come and they agree on the verdict; they may list different probe rows, so taking the first in
   storage order makes every reader pick the same one.
   Evidence: in `ProbeClaimJudge.tla`, each of two judging attempts' rows lands at once, lands late anywhere in storage order, or never lands, and another attempt may start while the log shows no judgement row, and every attempt may be lost. Reading only the log, TLC finds that `JudgedTogether`, `JudgementsAgree` (every judgement row gives the same verdict) and `NeverReopened` (a reader that finds the cooldown judged finds it judged, with the same verdict, at every later step) hold in `ProbeClaimJudge.cfg`, and that `NeverReopened` fails where no judgement row is written, in `NoJudgeRowJudge.cfg`. With a judgement row, the passing `NeverReopened` is little evidence: a judgement row once in the log stays, so only its verdict part, which `JudgementsAgree` also checks, could fail. The evidence for the judgement row is `NoJudgeRowJudge.cfg` failing and `JudgementsAgree` holding. The model assumes, without checking, that an unlisted probe row holds no scope, and does not check that a lost judgement row is written again, which is liveness. In `NoJudgeRowJudge.cfg`, after the cooldown reads as judged, a given-up probe row lands late, open until its void lands, and the next reader finds the cooldown not judged. [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs both, and requires the second to fail
+- **Rationale: An occurrence row carries an identifier, and a cooldown has one occurrence row.**
+  A probe row ties itself to its cooldown by naming an occurrence row, so the occurrence row needs
+  something unique to be named by. On `main` no execution-log row carries one: a `SpendRecord`
+  holds `at`, `kind`, `seat`, `role`, `costUsd`, `cures`, `denials`, `tokenFingerprint`,
+  `workerless`, `item`, `key`, `met`, `discriminator` and `void`, and two rows can match on all of
+  them. At midnight two probe items of one cooldown can both meet the condition. Counting each as
+  a recurrence would lengthen the next cooldown twice where the condition came back once, and
+  would split the next cooldown's probe rows between two occurrence rows. Timestamps never order
+  rows, so the rule picks the occurrence row by storage order, and counts probe rows naming either
+  in its cooldown so that membership does not depend on which one a reader picked. No model checks
+  this rule: `ProbeClaim.tla` never has two meeting run rows of one cooldown, as its header
+  explains, so the rule rests on task 2.14's tests of *Two meeting run rows at midnight start one
+  cooldown* and *A meeting run row accepted late ahead of the occurrence row replaces it*.
+  Evidence: the `SpendRecord` interface in [src/budget.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/budget.ts#L243-L275) has no identifier field
 - **Rationale: An Igor's reread after its probe row lands is fresh, in storage order.**
   Every Igor appends through GitHub's contents API and reads the log back through it. A read that
   missed a row another client had landed would leave an older probe row out of storage order, so

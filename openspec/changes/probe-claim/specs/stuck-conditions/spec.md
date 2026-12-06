@@ -29,6 +29,40 @@ cooldowns.
 - **THEN** that probe row belongs to the earlier occurrence's cooldown and is judged with it, and it
   neither decides nor is judged in the cooldown the meeting run row starts
 
+### Requirement: An occurrence row carries an identifier, and a cooldown has one occurrence row
+
+Every run row and `check` row SHALL be written with an identifier unique to the row, since either
+can meet the condition and so be an occurrence row, and a probe row SHALL name its occurrence row by
+it. Of a cooldown's probe items' run rows that meet the condition, the first in storage order SHALL
+be the occurrence row starting the next cooldown. A later one in storage order SHALL count as no
+further recurrence, and a probe row naming it SHALL count in the cooldown the first starts.
+
+#### Scenario: A run row and a check row carry identifiers
+
+- **WHEN** an Igor appends a run row, and another appends a `check` row
+- **THEN** each carries an identifier no other row in the log carries
+
+#### Scenario: A probe row names its occurrence row's identifier
+
+- **WHEN** an Igor bids for a condition's probe, and the last occurrence row it reads is a run row
+- **THEN** its probe row names that run row's identifier
+
+#### Scenario: Two meeting run rows at midnight start one cooldown
+
+- **WHEN** at midnight two probe items of one cooldown both meet the condition, and their run rows
+  land in either order
+- **THEN** the first of the two in storage order is the occurrence row starting the next cooldown,
+  counted as one recurrence, which lengthens the next cooldown once, and a probe row naming either
+  counts in that cooldown
+
+#### Scenario: A meeting run row accepted late ahead of the occurrence row replaces it
+
+- **WHEN** a reader has taken one meeting run row as a cooldown's occurrence row, and a second
+  meeting run row of the same cooldown is then accepted late into the earlier day's partition,
+  ahead of it in storage order
+- **THEN** the reader's next read takes the second as the occurrence row, and a probe row naming
+  either still counts in the cooldown the occurrence row starts
+
 ### Requirement: An Igor's reread after its probe row lands is fresh, in storage order
 
 Storage order is the order the log's rows come back in: UTC-day partitions, earlier first, each in

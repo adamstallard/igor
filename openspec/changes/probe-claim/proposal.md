@@ -21,10 +21,11 @@ is claimed and a worker spent against a fault that is probably still there.
 
 ### Modified Capabilities
 
-- `stuck-conditions`: adds sixteen requirements on who takes a due probe and how its probe items
-  are judged, and modifies the two in-force requirements that promised exactly one probe item, to
-  allow the midnight gap: a probe row stamped just before midnight, accepted late into the earlier
-  day's file, can give a second probe.
+- `stuck-conditions`: adds nineteen requirements on who takes a due probe, how its probe items are
+  judged and how the log's rows name the occurrence they belong to, and modifies the two in-force
+  requirements that promised exactly one probe item, to allow the midnight gap: a probe row stamped
+  just before midnight, accepted late into the earlier day's file, can give a second probe item in
+  the same cooldown.
 - `role-config`: makes the probe's append deadline and probe settle interval, fixed in code, the
   exception to its rule that every interval is configurable.
 - `work-claiming`: names its settle interval the claim settle interval, apart from the probe

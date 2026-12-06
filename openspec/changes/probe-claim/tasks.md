@@ -83,6 +83,16 @@
       row, judges, and lists probe rows by the occurrence they name, not by where they sit after
       the last occurrence.
       Tests: *A probe row filed after a new occurrence stays in its own cooldown*
+- [ ] 2.14 Give every run row and `check` row an identifier unique to the row when it is written;
+      on `main` a `SpendRecord` (`src/budget.ts`) carries `at`, `kind`, `seat`, `role`, `costUsd`,
+      `cures`, `denials`, `tokenFingerprint`, `workerless`, `item`, `key`, `met`,
+      `discriminator` and `void`, and no identifier. A probe row names its occurrence row by that
+      identifier. Where two of a cooldown's probe items' run rows meet the condition, the first in
+      storage order is the occurrence row, it counts as one recurrence, and a probe row naming
+      either counts in the cooldown it starts. Tests: *A run row and a check row carry
+      identifiers*, *A probe row names its occurrence row's identifier*, *Two meeting run rows
+      at midnight start one cooldown* and *A meeting run row accepted late ahead of the
+      occurrence row replaces it*
 
 ## 3. Tests
 
@@ -126,9 +136,10 @@
         change moves, reworded, to *A condition is rebuilt from the execution log alone*; they must
         drop it, or once either of them and this change have both archived, the old scenario
         contradicts the new one
-      - #217 (`redact-state-branch`): an Igor matches its own probe row, and a void row to the
-        probe row it names, by the identifier and item as the log holds them after redaction,
-        the same way it looks up deferrals and watermarks by their redacted ids
+      - #217 (`redact-state-branch`): its text states that redaction keeps these matches working
+        on the values as the log holds them, as it does for deferrals and watermarks: an Igor
+        finds its own probe row by its identifier and item, and matches by identifier a void row
+        to the probe row it names and a probe row to the occurrence row it names
       - #150 (`follow-the-two-gate-workflow`): its text states, as a named exception to this
         change's *Which probe runs settle a condition*, that when #150's probe for the drafts
         condition opens no pull request, a full fresh cooldown passes before the next probe. This

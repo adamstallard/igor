@@ -10,19 +10,44 @@
 (* of work has NItems items of its own. RoleOf, despite its name, gives  *)
 (* an Igor's body of work.                                               *)
 (*                                                                         *)
-(* The execution log is a sequence of rows in storage order. Four kinds  *)
+(* The execution log is a sequence of rows in storage order. Five kinds  *)
 (* matter here:                                                          *)
-(*   - a run row with out = "met": an occurrence of the condition. The   *)
-(*     log starts with one, the occurrence that reached the threshold;   *)
+(*   - a run row with out = "met": an occurrence of the condition, which *)
+(*     the change calls a meeting run row. The log starts with one, the  *)
+(*     occurrence that reached the threshold;                            *)
 (*   - a run row with out = "clear": a run that did not meet it, which   *)
 (*     closes the condition;                                             *)
 (*   - a run row with out = "nothing": a run that observed nothing, such *)
 (*     as a workerless one, which ends its probe and changes nothing     *)
 (*     else;                                                             *)
-(*   - a probe row, naming its item and an id unique to the row, and a   *)
-(*     void row naming a probe row's id.                                 *)
-(* A probe row ends with a later run row or void row naming its id, or   *)
-(* when it lapses.                                                       *)
+(*   - a probe row, naming its item;                                     *)
+(*   - a void row, ending a probe row.                                   *)
+(* Probe and run rows carry an id unique to the row. A run row names the *)
+(* probe row it ends (of), and a void row carries the id of the probe    *)
+(* row it ends. A probe row ends with a later run row or void row naming *)
+(* it, or when it lapses.                                                *)
+(*                                                                         *)
+(* A cooldown's membership is by name, as the change specifies it. Each  *)
+(* probe row names, as occ, the id of the occurrence row its bid read as *)
+(* last, and a run or void row carries its probe row's occ. A cooldown's *)
+(* probe rows are those naming its occurrence row, wherever they sit in  *)
+(* storage order, and a meeting run row whose occ names that row is the  *)
+(* next cooldown's occurrence row. Gen follows that chain from the log's *)
+(* first row to the current cooldown's occurrence row. Every property is *)
+(* checked across the new occurrences that MaxRounds allows.             *)
+(*                                                                         *)
+(* Where every rule is TRUE, two things the change provides for never    *)
+(* happen here. A cooldown never has two meeting run rows: only one Igor *)
+(* takes a probe item at a time (ExactlyOneProbe), its probe row decides *)
+(* until its run row lands, and a meeting run row starts the next        *)
+(* cooldown on landing, before anyone else can take a probe item. So the *)
+(* rule for a second meeting run row, that it counts as no further       *)
+(* recurrence, is not modelled. And with Settle the winner waits until   *)
+(* no append that could land ahead of its probe row is in flight, so     *)
+(* every rival probe row issued before then has landed before the        *)
+(* winner's run row is even issued, and none of an earlier cooldown      *)
+(* lands after a later occurrence in storage order; ProbeClaimMember.tla *)
+(* checks membership where such a probe row does land.                   *)
 (*                                                                         *)
 (* An append is in flight between being issued and landing, and anything *)
 (* may happen meanwhile. It can be lost (MaxLosses), or land while its   *)
@@ -95,7 +120,16 @@ ItemsOf(i) == {x \in Items : x[1] = RoleOf[i]}
 NoId == <<0, 0>>
 NoItem == <<0, 0>>
 
-Row(t, id, item, out) == [t |-> t, id |-> id, item |-> item, out |-> out]
+\* id is unique to a probe or run row; a void row's id is that of the probe
+\* row it ends. The field of names the probe row a run or void row ends. occ names an
+\* occurrence row by its id: for a probe row, the condition's last occurrence
+\* row as its bid read it; for a run or void row, its probe row's.
+Row(t, id, of, item, out, occ) ==
+    [t |-> t, id |-> id, of |-> of, item |-> item, out |-> out, occ |-> occ]
+\* The occ of the row Init starts the log with: it names no occurrence, and
+\* differs from every id, that row's own included, so Gen never takes the row
+\* as naming itself.
+NoOcc == <<0, 1>>
 
 VARIABLES
     log,        \* the execution log, in storage order
@@ -103,13 +137,14 @@ VARIABLES
     pc,         \* each Igor's step
     attempt,    \* each Igor's current probe row id
     chosen,     \* the item each Igor's current probe row names
+    reads,      \* the occurrence row each Igor's current probe row names
     next,       \* each Igor's next attempt number
     orphaned,   \* ids of probe rows nobody will end: their Igor crashed, or their end was lost
     lapsed,     \* ids of probe rows that lapsed
     cooled,     \* the index of the occurrence whose cooldown has passed, or 0
     losses, lates, stales, crashes, claimLosses, rounds, nothings, abandons
 
-vars == <<log, inflight, pc, attempt, chosen, next, orphaned, lapsed, cooled,
+vars == <<log, inflight, pc, attempt, chosen, reads, next, orphaned, lapsed, cooled,
           losses, lates, stales, crashes, claimLosses, rounds, nothings, abandons>>
 
 (* ---- Reading the log, as `conditionOf` and its probe rule would ------- *)
@@ -117,21 +152,35 @@ vars == <<log, inflight, pc, attempt, chosen, next, orphaned, lapsed, cooled,
 Max(S) == CHOOSE m \in S : \A n \in S : n <= m
 Min(S) == CHOOSE m \in S : \A n \in S : m <= n
 
-\* The last occurrence: the newest run row that met the condition.
-Last(lg) == Max({k \in 1..Len(lg) : lg[k].t = "run" /\ lg[k].out = "met"})
+IsOcc(lg, k) == lg[k].t = "run" /\ lg[k].out = "met"
 
-Cleared(lg) == \E k \in Last(lg)+1..Len(lg) : lg[k].t = "run" /\ lg[k].out = "clear"
+\* The id of the current cooldown's occurrence row, as a set. The log starts
+\* at an occurrence row, and a meeting run row whose occ names a cooldown's
+\* occurrence row is the next cooldown's. No cooldown here has two meeting run
+\* rows (see the header), so the set has one member.
+RECURSIVE GenFrom(_, _)
+GenFrom(lg, G) ==
+    LET N == {lg[k].id : k \in {j \in 1..Len(lg) : IsOcc(lg, j) /\ lg[j].occ \in G}}
+    IN IF N = {} THEN G ELSE GenFrom(lg, N)
+Gen(lg) == GenFrom(lg, {lg[1].id})
+
+\* The index of the current cooldown's occurrence row: the condition's latest occurrence.
+Last(lg) == Min({k \in 1..Len(lg) : IsOcc(lg, k) /\ lg[k].id \in Gen(lg)})
+
+Cleared(lg) == \E k \in 1..Len(lg) : lg[k].t = "run" /\ lg[k].out = "clear" /\ lg[k].occ \in Gen(lg)
 
 \* Whether a later row `e` ends probe row `p`.
 Ends(e, p) ==
-    \/ e.t = "run" /\ e.id = p.id
+    \/ e.t = "run" /\ e.of = p.id
     \/ e.t = "void" /\ (IF VoidById THEN e.id = p.id ELSE e.item = p.item)
 
 Ended(lg, k) ==
     \/ lg[k].id \in lapsed
     \/ \E j \in k+1..Len(lg) : Ends(lg[j], lg[k])
 
-ProbeRows(lg) == {k \in Last(lg)+1..Len(lg) : lg[k].t = "probe"}
+\* The current cooldown's probe rows: those naming one of its occurrence rows,
+\* whatever their storage order.
+ProbeRows(lg) == {k \in 1..Len(lg) : lg[k].t = "probe" /\ lg[k].occ \in Gen(lg)}
 
 \* The index of the probe row that holds the scope, or 0 where none does.
 Deciding(lg) ==
@@ -157,11 +206,12 @@ Issue(row, i) == inflight' = inflight \cup {[row |-> row, issue |-> Len(log), ow
 (* ---- Steps ------------------------------------------------------------ *)
 
 Init ==
-    /\ log = << Row("run", NoId, NoItem, "met") >>
+    /\ log = << Row("run", NoId, NoId, NoItem, "met", NoOcc) >>
     /\ inflight = {}
     /\ pc = [i \in Igors |-> "idle"]
     /\ attempt = [i \in Igors |-> NoId]
     /\ chosen = [i \in Igors |-> NoItem]
+    /\ reads = [i \in Igors |-> NoId]
     /\ next = [i \in Igors |-> 1]
     /\ orphaned = {}
     /\ lapsed = {}
@@ -172,7 +222,7 @@ Init ==
 Tick ==
     /\ ~Cleared(log) /\ cooled # Last(log)
     /\ cooled' = Last(log)
-    /\ UNCHANGED <<log, inflight, pc, attempt, chosen, next, orphaned, lapsed,
+    /\ UNCHANGED <<log, inflight, pc, attempt, chosen, reads, next, orphaned, lapsed,
                    losses, lates, stales, crashes, claimLosses, rounds, nothings, abandons>>
 
 \* An Igor reads the log, finds the probe due, and appends its probe row.
@@ -180,9 +230,10 @@ Start(i) ==
     /\ pc[i] = "idle" /\ Due
     /\ \E x \in ItemsOf(i) :
          LET id == <<i, next[i]>> IN
-         /\ Issue(Row("probe", id, x, "none"), i)
+         /\ Issue(Row("probe", id, NoId, x, "none", log[Last(log)].id), i)
          /\ attempt' = [attempt EXCEPT ![i] = id]
          /\ chosen' = [chosen EXCEPT ![i] = x]
+         /\ reads' = [reads EXCEPT ![i] = log[Last(log)].id]
          /\ next' = [next EXCEPT ![i] = @ + 1]
          /\ pc' = [pc EXCEPT ![i] = "appending"]
     /\ UNCHANGED <<log, orphaned, lapsed, cooled,
@@ -211,7 +262,8 @@ Land(f) ==
              \* With nothing in flight and every probe row ended, only the last
              \* occurrence and whether a run cleared it are ever read again.
              quiet == kept = {} /\ \A k \in ProbeRows(trimmed) : Ended(trimmed, k)
-             closed == {k \in 2..Len(trimmed) : trimmed[k].t = "run" /\ trimmed[k].out = "clear"}
+             closed == {k \in 2..Len(trimmed) : trimmed[k].t = "run" /\ trimmed[k].out = "clear"
+                                                /\ trimmed[k].occ \in Gen(trimmed)}
          IN /\ log' = IF ~quiet THEN trimmed
                       ELSE <<trimmed[1]>> \o (IF closed = {} THEN <<>> ELSE <<trimmed[Min(closed)]>>)
             /\ inflight' = kept
@@ -229,7 +281,7 @@ Land(f) ==
              /\ losses' = losses + 1
           \/ /\ ~waiting
              /\ UNCHANGED <<pc, losses>>
-    /\ UNCHANGED <<attempt, chosen, next, stales, crashes, claimLosses, rounds, nothings, abandons>>
+    /\ UNCHANGED <<attempt, chosen, reads, next, stales, crashes, claimLosses, rounds, nothings, abandons>>
 
 Lose(f) ==
     /\ f \in inflight /\ losses < MaxLosses
@@ -239,9 +291,9 @@ Lose(f) ==
          THEN /\ pc' = IF pc[f.owner] = "appending" /\ attempt[f.owner] = f.row.id
                          THEN [pc EXCEPT ![f.owner] = "failed"] ELSE pc
               /\ UNCHANGED orphaned
-         ELSE /\ orphaned' = orphaned \cup {f.row.id}   \* a lost end leaves the row to lapse
+         ELSE /\ orphaned' = orphaned \cup {f.row.of}   \* a lost end leaves the row to lapse
               /\ UNCHANGED pc
-    /\ UNCHANGED <<log, attempt, chosen, next, lapsed, cooled,
+    /\ UNCHANGED <<log, attempt, chosen, reads, next, lapsed, cooled,
                    lates, stales, crashes, claimLosses, rounds, nothings, abandons>>
 
 \* After the probe settle interval (a wait only where Settle is TRUE), an Igor
@@ -258,9 +310,9 @@ Settled(i) ==
                       /\ UNCHANGED inflight
                  ELSE /\ pc' = [pc EXCEPT ![i] = "idle"]
                       /\ IF VoidLoser
-                           THEN Issue(Row("void", attempt[i], chosen[i], "none"), i)
+                           THEN Issue(Row("void", attempt[i], attempt[i], chosen[i], "none", reads[i]), i)
                            ELSE UNCHANGED inflight
-    /\ UNCHANGED <<log, attempt, chosen, next, orphaned, lapsed, cooled,
+    /\ UNCHANGED <<log, attempt, chosen, reads, next, orphaned, lapsed, cooled,
                    losses, lates, crashes, claimLosses, rounds, nothings, abandons>>
 
 \* An Igor told its append failed. The append may have landed all the same.
@@ -269,26 +321,26 @@ Failed(i) ==
     /\ IF FailedTakesNone
          THEN /\ pc' = [pc EXCEPT ![i] = "idle"]
               /\ IF VoidFailed
-                   THEN Issue(Row("void", attempt[i], chosen[i], "none"), i)
+                   THEN Issue(Row("void", attempt[i], attempt[i], chosen[i], "none", reads[i]), i)
                    ELSE UNCHANGED inflight
          ELSE /\ pc' = [pc EXCEPT ![i] = "claiming"]
               /\ UNCHANGED inflight
-    /\ UNCHANGED <<log, attempt, chosen, next, orphaned, lapsed, cooled,
+    /\ UNCHANGED <<log, attempt, chosen, reads, next, orphaned, lapsed, cooled,
                    losses, lates, stales, crashes, claimLosses, rounds, nothings, abandons>>
 
 \* The claim on the probe item: won, or lost to somebody else, which voids the row.
 Claim(i) ==
     /\ pc[i] = "claiming"
     /\ pc' = [pc EXCEPT ![i] = "running"]
-    /\ UNCHANGED <<log, inflight, attempt, chosen, next, orphaned, lapsed, cooled,
+    /\ UNCHANGED <<log, inflight, attempt, chosen, reads, next, orphaned, lapsed, cooled,
                    losses, lates, stales, crashes, claimLosses, rounds, nothings, abandons>>
 
 ClaimLost(i) ==
     /\ pc[i] = "claiming" /\ claimLosses < MaxClaimLosses
     /\ claimLosses' = claimLosses + 1
     /\ pc' = [pc EXCEPT ![i] = "idle"]
-    /\ Issue(Row("void", attempt[i], chosen[i], "none"), i)
-    /\ UNCHANGED <<log, attempt, chosen, next, orphaned, lapsed, cooled,
+    /\ Issue(Row("void", attempt[i], attempt[i], chosen[i], "none", reads[i]), i)
+    /\ UNCHANGED <<log, attempt, chosen, reads, next, orphaned, lapsed, cooled,
                    losses, lates, stales, crashes, rounds, nothings, abandons>>
 
 \* The probe's run ends, and its run row is appended.
@@ -296,11 +348,12 @@ Finish(i) ==
     /\ pc[i] = "running"
     /\ \E out \in {"clear"} \cup (IF rounds < MaxRounds THEN {"met"} ELSE {})
                             \cup (IF nothings < MaxNothing THEN {"nothing"} ELSE {}) :
-         /\ Issue(Row("run", attempt[i], chosen[i], out), i)
+         /\ Issue(Row("run", <<i, next[i]>>, attempt[i], chosen[i], out, reads[i]), i)
          /\ rounds' = IF out = "met" THEN rounds + 1 ELSE rounds
          /\ nothings' = IF out = "nothing" THEN nothings + 1 ELSE nothings
     /\ pc' = [pc EXCEPT ![i] = "idle"]
-    /\ UNCHANGED <<log, attempt, chosen, next, orphaned, lapsed, cooled,
+    /\ next' = [next EXCEPT ![i] = @ + 1]
+    /\ UNCHANGED <<log, attempt, chosen, reads, orphaned, lapsed, cooled,
                    losses, lates, stales, crashes, claimLosses, abandons>>
 
 \* An Igor took the probe item and stops work on it with no run row, as when
@@ -312,9 +365,9 @@ Abandon(i) ==
     /\ abandons' = abandons + 1
     /\ pc' = [pc EXCEPT ![i] = "idle"]
     /\ IF VoidAbandoned
-         THEN Issue(Row("void", attempt[i], chosen[i], "none"), i)
+         THEN Issue(Row("void", attempt[i], attempt[i], chosen[i], "none", reads[i]), i)
          ELSE UNCHANGED inflight
-    /\ UNCHANGED <<log, attempt, chosen, next, orphaned, lapsed, cooled,
+    /\ UNCHANGED <<log, attempt, chosen, reads, next, orphaned, lapsed, cooled,
                    losses, lates, stales, crashes, claimLosses, rounds, nothings>>
 
 \* An Igor dies. Its probe row, landed or still in flight, is left to lapse.
@@ -323,12 +376,12 @@ Crash(i) ==
     /\ crashes' = crashes + 1
     /\ pc' = [pc EXCEPT ![i] = "idle"]
     /\ orphaned' = orphaned \cup {attempt[i]}
-    /\ UNCHANGED <<log, inflight, attempt, chosen, next, lapsed, cooled,
+    /\ UNCHANGED <<log, inflight, attempt, chosen, reads, next, lapsed, cooled,
                    losses, lates, stales, claimLosses, rounds, nothings, abandons>>
 
 Lapse ==
     /\ \E id \in orphaned \ lapsed : lapsed' = lapsed \cup {id}
-    /\ UNCHANGED <<log, inflight, pc, attempt, chosen, next, orphaned, cooled,
+    /\ UNCHANGED <<log, inflight, pc, attempt, chosen, reads, next, orphaned, cooled,
                    losses, lates, stales, crashes, claimLosses, rounds, nothings, abandons>>
 
 \* The condition is closed and nothing is left to do. Any other state with no
@@ -356,6 +409,7 @@ StateView ==
     <<log, inflight, pc, orphaned, lapsed, cooled,
       [i \in Igors |-> IF pc[i] = "idle" THEN NoId ELSE attempt[i]],
       [i \in Igors |-> IF pc[i] = "idle" THEN NoItem ELSE chosen[i]],
+      [i \in Igors |-> IF pc[i] = "idle" THEN NoId ELSE reads[i]],
       losses, lates, stales, crashes, claimLosses, rounds, nothings, abandons>>
 
 (* ---- Properties ------------------------------------------------------- *)
