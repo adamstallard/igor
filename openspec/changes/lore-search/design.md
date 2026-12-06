@@ -75,6 +75,14 @@ on miss checks, and
   kept and that left no session-log copy leaves no file for the `hold mismatch` notice to find.
   It is accepted as rare and mostly self-healing: a rerun of the item meets the same question
   and is flagged-held again.
+- **A worker's own words after a more private answer are checked only line by line.** When
+  `file-answer` has given a run an answer from a repository more private than the item's
+  repository, the worker itself writes the run's commits, its comments and the work its handback
+  reports. The Igor refuses to publish any of them that holds a line of the answer copied whole
+  (*The loop publishes no line of a more private answer*), and leaves the run's result out of the
+  pull request body. The worker can still restate the answer in its own words in the item's
+  repository, whose readers may not see the repository the answer came from. Only the instruction
+  passed with the answer, not to quote it in the item, stands against that.
 - **A steered worker can get a question file about a personal or secret matter pushed.** The
   Igor sees a category only in the run's flag, and a flagged run pushes nothing to a questions
   branch. A worker steered by its item's text, a prompt injection, that omits the flag gets such a file pushed from an

@@ -116,7 +116,9 @@
       Transcript withheld: this run was given an answer from a more private repository. See the action log.
       ```
 
-      Tests for *The loop publishes no line of a more private answer*, *A run given a more private
+      The pull request body of a run given an answer from a repository more private than the
+      item's repository carries no excerpt of the worker's result and no link to a transcript, as
+      a flagged run's body carries none. Tests for *The loop publishes no line of a more private answer*, *A run given an answer from a repository more private than its item's publishes no excerpt of its result*, *A run given a more private
       answer writes its records without their content*, *A run given a more private answer keeps a
       flagged run's log and refusal record* and *A run given a more private answer writes a fixed
       line in place of its transcript*

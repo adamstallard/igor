@@ -472,6 +472,21 @@ record SHALL note the refusal without the line.
 - **THEN** the Igor publishes no pull request, and hands the item back giving as its reason only that the output held text from a more private repository
 - **AND** the run's record notes the refusal and does not hold `Use the v2 endpoint.`
 
+### Requirement: A run given an answer from a repository more private than its item's publishes no excerpt of its result
+
+The pull request body of a run that `file-answer` gave an answer from a repository more private
+than the item's repository, the repository it publishes to, SHALL carry no excerpt of the worker's result
+and no link to a transcript, as `task-execution`'s *A flagged run publishes no excerpt of its
+result* sets for a flagged run, since *The loop publishes no line of a more private answer*
+refuses only a line of the answer copied whole, and an excerpt can hold it reworded.
+
+#### Scenario: A pull request after a private answer holds no excerpt
+
+- **WHEN** a run on an issue of the public `o/web` got an answer from the private `o/api`, and it
+  publishes a pull request
+- **THEN** the pull request's body holds no excerpt of the worker's result and no link to a
+  transcript
+
 ### Requirement: An Igor publishes the citations its worker reports
 
 A *citation* records that an `active` lore entry answered a question. During a run the worker

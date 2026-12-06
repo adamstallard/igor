@@ -22,6 +22,18 @@
   person's credential: GitHub serves its endpoint for a collaborator's permission to installation
   tokens under the Metadata read permission every App holds.
   Evidence: [GitHub's permissions required for GitHub Apps, Metadata](https://docs.github.com/en/rest/authentication/permissions-required-for-github-apps?apiVersion=2022-11-28#repository-permissions-for-metadata)
+- **Rationale: A run given an answer from a repository more private than its item's publishes no excerpt of its result.**
+  lore-firing's *The Igor withholds every hit from a more private questions branch* keeps from a
+  run what its work repository's readers may not see, but covers only `branch-search` hits.
+  `file-answer` gives a later run the answer to a question the Igor asked on a repository more
+  private than the item's repository, the work repository where the run publishes its pull
+  request, comments and handback. So the run holds text the item's repository's readers may not see.
+  *The loop publishes no line of a more private answer* refuses only a line of the answer copied
+  whole, so the Igor's excerpt of the worker's result could carry it reworded. This follows a flagged run, whose
+  pull request carries no excerpt because its result may hold a sensitive question's text.
+    Evidence: [lore-firing's *A later run gets only the answer to a question on a more private repository*](spec.md)
+  Evidence: [lore-firing's *The Igor withholds every hit from a more private questions branch*](spec.md)
+  Evidence: [task-execution's *A flagged run publishes no excerpt of its result*](../task-execution/spec.md)
 - **Rationale: A branch search that fails is named as not searched.**
   The Igor itself starts the inquisitor skill's Python script `branch-search`, with its own
   credentials, rather than the worker. A host may lack Python, though the deployment guide's
