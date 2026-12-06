@@ -47,11 +47,12 @@
 - [ ] 1.2f Hold back answers on a stopped item until it is eligible again, without losing the
       mention
 - [ ] 1.2g In the mentions source, when no seat of the role has headroom, hold back each mention
-      from someone with write access that is not a stop or a go-ahead (1.2d), and reply with the hour and approximate marking a
-      handoff would state, only if that
-      mention has no such reply yet, some seat's return hour can be stated, the role's
-      `allow` has `comment`, and no discovery source returned the item that cycle; that reply does not
-      answer the mention. Hold the source's watermark below a held mention, as 5.0 does
+      from someone with write access that is not a stop or a go-ahead (1.2d). Reply once with the
+      earliest hour a seat is back, marked approximate where a `seat-budget` handoff would mark
+      it, whether or not a discovery source returned the item that cycle. Post it only if the
+      mention has no such reply yet, some seat's return hour can be stated, and the role's
+      `allow` has `comment`. That reply does not answer the mention. Hold the source's watermark
+      below a held mention, as task 5.0 does for a mention waiting for the conversation share
 - [ ] 1.3 Requests are their own source and are considered first
 - [ ] 1.4 Tests: mentioned outside the query reaches triage; a stranger's mention outside it
       does not; a request is screened like any other candidate; an answered mention is not

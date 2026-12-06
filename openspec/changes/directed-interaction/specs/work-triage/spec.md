@@ -163,3 +163,67 @@ visible on a surface people watch.
 
 - **WHEN** someone with write access mentions the Igor on a closed issue to ask why it was closed
 - **THEN** the Igor answers the mention, and does not reopen or work the item
+
+### Requirement: A candidate left untriaged is not a candidate triage decided about
+
+Where no model call is made about a candidate that reached the model stage, it SHALL be recorded as
+untriaged, with the reason, and SHALL hold its source's watermark back, unless it shares its
+`updatedAt` with one its source triaged that cycle: it SHALL then be dropped, the watermark passing
+it until the item changes. It MUST NOT be recorded as a skip, nor suppressed (handed back, deferred
+or quiet). Where a cycle's cap on model calls is the cause, the candidates left over SHALL be the
+newest.
+
+#### Scenario: Untriaged is not decided
+
+- **WHEN** no seat in the role's pool has headroom, so the pool is held, and candidates had
+  survived to the model stage
+- **THEN** each is recorded as untriaged, naming the held pool as the reason
+- **AND** none is recorded as skipped, out of lane, or otherwise decided about
+
+#### Scenario: The watermark waits for them
+
+- **WHEN** a cycle triages nothing because the pool is held
+- **THEN** the source's mark does not advance past the oldest candidate left untriaged
+- **AND** the next cycle with capacity considers that candidate again, without the item needing
+  an edit
+
+#### Scenario: An untriaged item is not suppressed
+
+- **WHEN** an item is left untriaged because the pool was held
+- **THEN** nothing records it as handed back, deferred or quiet
+- **AND** it needs no reply and no edit to be worked once capacity returns
+
+#### Scenario: The reason the call did not happen does not change the handling
+
+- **WHEN** a candidate reaches the model stage and no call is made about it, because the pool is
+  held, because the seat the budget gate named for the call has no readable credential, or because the cycle reached
+  its cap on model calls first
+- **THEN** it is recorded as untriaged with that reason and holds its source's mark back
+- **AND** which of those it was makes no difference to whether the item comes back
+
+#### Scenario: The cap falls on the newest, so the mark still moves
+
+- **WHEN** more candidates survive to the model stage than the cycle may triage
+- **THEN** the ones left untriaged are the newest of them
+- **AND** the mark advances past every candidate the cycle did triage, so none is triaged twice
+
+#### Scenario: A tie inside one source is conceded rather than looped on
+
+- **WHEN** a candidate is left untriaged and shares its `updatedAt` with a candidate the same
+  source triaged in that cycle
+- **THEN** the mark is not held below it, since no instant separates the two
+- **AND** that source's decided candidates are not triaged a second time
+
+#### Scenario: A verdict in another source concedes nothing
+
+- **WHEN** a candidate is left untriaged and shares its `updatedAt` only with candidates triaged
+  in a different source
+- **THEN** its own source's mark is held below it
+- **AND** the next cycle considers it again rather than having dropped it
+
+#### Scenario: Nothing is posted to an item nobody claimed
+
+- **WHEN** the model stage is skipped for want of a seat
+- **THEN** no comment is posted to any candidate, except the reply `directed-interaction` posts to
+  a mention held back for a seat, giving the hour a seat returns
+- **AND** the cycle's own report is where the Igor says what happened

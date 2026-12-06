@@ -186,9 +186,9 @@ hold back answers on the item just as it holds back work.
 
 Where no seat of the role has headroom, the mentions source SHALL hold back each mention from
 someone with write access, a stop or go-ahead excepted, until one has headroom, and the Igor SHALL
-reply, linking it, with the earliest hour a seat is back, marked approximate as `seat-budget`
-would. It SHALL NOT post that reply where one already links it, where no hour can be stated, where
-`allow` lacks `comment`, or in a cycle whose discovery returns the item. That reply does not answer
+reply, linking it, with the earliest hour a seat is back (its reset time), marked approximate as `seat-budget`
+would. It SHALL NOT post that reply where such a reply already links the mention, where no hour can be stated, or where
+`allow` lacks `comment`. That reply does not answer
 the mention.
 
 #### Scenario: The reset time is given
@@ -197,14 +197,12 @@ the mention.
 - **THEN** the mentions source holds the mention back and replies, linking it, with the hour the
   role is back
 
-#### Scenario: The reset time waits while discovery returns the item
+#### Scenario: The reset time is given while discovery returns the item
 
 - **WHEN** every seat of the role is spent, and a discovery source returns the mentioned item in
   the cycle that holds the mention back
-- **THEN** that cycle posts nothing on the item, since `work-triage` posts nothing to a candidate
-  whose model stage had no seat
-- **AND** the reply is posted on a later cycle whose discovery does not return the item, if no
-  seat has headroom by then
+- **THEN** the Igor posts the reply in that cycle, once, as `work-triage` allows on a candidate
+  that reached the model stage while no seat had headroom
 
 #### Scenario: The reset time is not an answer
 

@@ -185,7 +185,8 @@ Explicitly out of scope:
   rather than from discovery, carries its requester, and is ordered ahead of discovered work
   by being its own source listed first. Any mention from someone with write access passes the skip
   of an item with work in flight; only one that gets an answer only passes the skips of held and
-  closed items.
+  closed items. While no seat has headroom, no comment is posted on a candidate but one: the reply
+  to a mention held back for a seat, giving the hour a seat is back.
 - `role-config`: `allow` gains `issue`, and a role file gains `conversation_share`.
 - `work-claiming`: a reply to a mention is posted without a claim.
 - `surface-adapter`: an adapter finds the comments, reviews and item bodies that mention the Igor, with their author as

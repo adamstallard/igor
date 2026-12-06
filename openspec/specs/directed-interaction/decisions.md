@@ -23,6 +23,15 @@
   seat, which gives the hour a seat returns, works the same way.
   Evidence: the architecture names silence the worst available response, [docs/architecture.md](../../../docs/architecture.md)
   Evidence: chosen on 2026-12-05 as the answer to owner question 8, [#140](https://github.com/adamstallard/igor/pull/140)
+- **Rationale: A mention waiting for a seat is told when one returns.**
+  The reply giving the hour a seat is back is posted even on an item a discovery query returns,
+  as an exception to `work-triage`'s ban on commenting on a candidate while no seat has headroom.
+  Without that exception, the ban would block the reply on every cycle for an item in the role's
+  query and lane: triage cannot judge such an item without a seat, so it holds discovery's
+  watermark below it and is a candidate again each cycle. The person who mentioned the Igor
+  there would hear nothing until a seat was back and the reply no longer mattered.
+  Evidence: a candidate left untriaged holds its source's watermark back, [work-triage spec](../work-triage/spec.md)
+  Evidence: chosen on 2026-12-05 as the answer to owner question 9, [#140](https://github.com/adamstallard/igor/pull/140)
 - **Rationale: A mention narrows what an Igor may do.**
   An assignee counts as a holder because `work-claiming`'s *An item someone else holds is not
   claimed* forbids claiming an item assigned to a person, while on GitHub an Igor's claim is its
