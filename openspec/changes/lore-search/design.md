@@ -20,8 +20,11 @@ on miss checks, and
 - **Does Claude Code keep per-user state under `HOME` outside `~/.claude`?** (task 7.8) If it
   does, `pinned-skills` misses that state, and an issue is filed against `pinned-skills`.
 - **Can a Node program open each path component without following a link, race-free?** (task
-  7.9) If not, the Igor counts every write under `flagged-questions` as failed, so each flagged
-  run's question is not kept and opens the `question not kept` notice.
+  7.9) If not, the Igor counts every write under `flagged-questions` and `handbacks/` as failed:
+  no flagged run's question is kept, and the Igor opens the `question not kept` notice for each.
+  A question about a repository more private than the lore repository keeps its repository and
+  hash only under `handbacks/`, so with that write failed, the run's ledger row says no process can
+  check the question's miss check or answer.
 - **How does the Igor read the uid of the process that connects to a run's search channel?**
   (task 7.13) The Igor checks that uid so it answers only the run's own worker, and Node's `net`
   gives no way to read it. If neither `node:ffi` nor a native addon can read it on a platform,
@@ -84,9 +87,10 @@ on miss checks, and
   repository, whose readers may not see the repository the answer came from. Against that stands only
   the note passed with the answer, that it comes from a more private repository and is not to be
   quoted in the item; it does not forbid restating. The answer is given so that the public work
-  can use it. The risk left after the line check and the missing excerpt is an honest worker, one
-  not steered by the item's text, restating private detail. Withholding the answer and holding
-  such runs for a person are rejected in `lore-firing`'s decision record.
+  can use it. With copied lines refused and the result left out of the pull request body, the risk
+  left is that an honest worker, one not steered by the item's text, restates private detail. Why
+  the run gets the answer, and why such runs are not held for a person, is in the Rationale and
+  Rejected entries of `lore-firing`'s decision record.
 - **A steered worker can get a question file about a personal or secret matter pushed.** The
   Igor sees a category only in the run's flag, and a flagged run pushes nothing to a questions
   branch. A worker steered by its item's text, a prompt injection, that omits the flag gets such a file pushed from an

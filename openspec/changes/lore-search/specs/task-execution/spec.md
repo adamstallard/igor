@@ -283,8 +283,8 @@ a transcript.
 
 A *refusal record*, written under `refusals/` on the state branch when the provider's reply names a
 usage limit, SHALL keep for a flagged run only the limit and reset time the Igor read, or else that the provider
-refused, as SHALL a run `lore-firing` gives a flagged run's (*A run given a more private
-answer keeps a flagged run's log, ledger row and refusal record*). Any other run's refusal record
+refused. `lore-firing` has a run given a more private answer keep the same, and only here does it count
+as a flagged run. Any other run's refusal record
 SHALL keep the provider's whole reply, redacted as #217 redacts every write to the state branch.
 
 #### Scenario: A refusal on a flagged run keeps only its reason
@@ -301,7 +301,6 @@ SHALL keep the provider's whole reply, redacted as #217 redacts every write to t
 #### Scenario: A refusal on any other run keeps the provider's reply
 
 - **WHEN** the provider refuses a run that is neither flagged nor given a more private answer
-
 - **THEN** its refusal record holds the provider's whole reply, redacted
 
 ### Requirement: A flagged run's ledger row keeps only names and fixed words
@@ -320,8 +319,6 @@ digits and hyphens, and at most three. Its `reason` SHALL hold only fixed words 
 
 - **WHEN** the sandbox denies `gh issue comment 12 --body "…"` in a run that is not flagged and
   whose ledger row `lore-firing` does not make a flagged run's
-
-
 - **THEN** the run's ledger row records the whole command
 
 #### Scenario: A flagged run's ledger row keeps only the kind of its reason
@@ -341,6 +338,18 @@ digits and hyphens, and at most three. Its `reason` SHALL hold only fixed words 
 - **WHEN** a flagged run stops on a question, and the Igor cannot keep it on its host
 - **THEN** the row's `reason` is `needs a person, question not kept`, with no path and no text of
   the question
+
+### Requirement: A flagged run names no path it changed
+
+Where another requirement has a run's recorded outcome or handoff name the paths its worker
+changed, as for a worker killed mid-edit, a file whose name is not valid UTF-8 or a path the run
+restored, a flagged run's outcome or handoff SHALL give only how many, since a path a worker chose
+can hold the words of the sensitive question the run stopped on.
+
+#### Scenario: A flagged run killed mid-edit records how many paths it changed
+
+- **WHEN** a flagged run's worker is killed after changing two files
+- **THEN** its recorded outcome says two paths changed, and names neither
 
 ### Requirement: A flagged run's action log keeps names only
 

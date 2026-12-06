@@ -41,7 +41,6 @@ record, the ledger and a state directory's files disagree.
 #### Scenario: An igor run's hold opens no question-not-kept notice
 
 - **WHEN** a flagged run under `igor run` with a readable state-directory id stops on a question
-
 - **THEN** its item is flagged-held, its hold's entry names that id, and the `question not kept`
   notice does not count it
 

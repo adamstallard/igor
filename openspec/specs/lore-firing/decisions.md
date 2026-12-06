@@ -14,15 +14,6 @@
   repository's readers can see hashes of questions about private repositories they cannot read,
   the trade-off every visibility comparison in igor makes by comparing levels, not readers.
   Paths: src/handoff.ts
-- **Rejected: Withholding a more private answer from the run that asked for it.**
-  Facing: a worker given an answer from a repository more private than its item's repository can
-  restate it in its own words in the public work, which the line check, *The loop publishes no line
-  of a more private answer*, does not catch.
-  Lost because: the run's work waits on that answer, so a run denied it works without the decision
-  it waited on, [lore-firing's *A question about a more private repository is asked on its own questions branch*](spec.md), whose handback says the work waits on a question recorded elsewhere.
-  Instead: the run gets the answer, its pull request body carries no excerpt of its result, and its
-  own words are checked only line by line, a Known limit in `lore-search`'s design.
-  Paths: src/execute.ts
 - **Rejected: Holding every run given a more private answer for a person before it publishes.**
   Facing: the same restatement of private detail in the public work.
   Lost because: after the line check and the dropped excerpt, the risk left is an honest worker
@@ -47,9 +38,17 @@
   *The loop publishes no line of a more private answer* refuses only a line of the answer copied
   whole, so the Igor's excerpt of the worker's result could carry it reworded. This follows a flagged run, whose
   pull request carries no excerpt because its result may hold a sensitive question's text.
-    Evidence: [lore-firing's *A later run gets only the answer to a question on a more private repository*](spec.md), more private than the item's repository
+  Evidence: [lore-firing's *A later run gets only the answer to a question on a more private repository*](spec.md)
   Evidence: [lore-firing's *The Igor withholds every hit from a more private questions branch*](spec.md)
   Evidence: [task-execution's *A flagged run publishes no excerpt of its result*](../task-execution/spec.md)
+- **Rationale: A later run gets only the answer to a question on a more private repository.**
+  The run gets the answer, not a refusal, because its work waits on that answer: a run denied it
+  would work without the decision it waited on. A worker can then restate the answer in its own
+  words in the work its item's repository publishes, less private than the answer's, which the
+  line check, *The loop publishes no line of a more private
+  answer*, does not catch. So the run's pull request body carries no excerpt of its result; the
+  worker's own words are still checked only line by line, a Known limit in `lore-search`'s design.
+  Evidence: [lore-firing's *A question about a more private repository is asked on its own questions branch*](spec.md), whose handback says the work waits on a question recorded elsewhere
 - **Rationale: A branch search that fails is named as not searched.**
   The Igor itself starts the inquisitor skill's Python script `branch-search`, with its own
   credentials, rather than the worker. A host may lack Python, though the deployment guide's

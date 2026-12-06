@@ -269,8 +269,9 @@ that #150 counts as answering a handoff, or any other edit SHALL start none.
 
 ### Requirement: A released item is a candidate again whatever the watermark says
 
-Once an item's last open flagged hold is released, the item SHALL be among the candidates of each
-later cycle, whatever discovery's watermark says, until a cycle triages it with no flagged hold
+Once an item's last open flagged hold is released, that release SHALL count as the answer *An item handed back is not re-worked until something
+answers* waits for,
+and the item SHALL be among the candidates of each later cycle, whatever discovery's watermark says, until a cycle triages it with no flagged hold
 open, since a release moves no `updatedAt` and the watermark passed the item while it was held.
 
 #### Scenario: An item released on the host is worked again
@@ -349,7 +350,7 @@ once its session-log copies are deleted, and a run gone part-way.
 ### Requirement: A released row is appended after re-reading the record
 
 After clearing an entry, the process SHALL read the record again and, where the entry is cleared
-and no `released` row names its hold, append one. Any process that finds a cleared entry with no
+and no `released` row names its hold, append one, of a row kind that is not a run, as `stuck-conditions` defines row kinds. Any process that finds a cleared entry with no
 `released` row SHALL do the same. A hold SHALL be released once that row exists.
 
 #### Scenario: A missed released row is appended by any process
@@ -473,7 +474,6 @@ the operator states no longer exists. A batch SHALL clear entries, append `relea
   longer exists, whose id two entries name
 - **AND** state directory T holds the question file of a third hold, whose entry names T, so
   `--directory S` does not reach it
-
 - **THEN** the batch clears the two entries and appends their `released` rows, deleting nothing
 - **AND** the third hold is released only by `igor release` naming its item
 

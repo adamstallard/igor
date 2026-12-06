@@ -252,8 +252,8 @@
 - [ ] 7.8 Whether Claude Code keeps per-user state under `HOME` outside `~/.claude` and
       `~/.claude.json`, which `pinned-skills` resets. If it does, file an issue against
       `pinned-skills`
-- [ ] 7.9 How igor, a Node program, opens each path component under `flagged-questions`
-      without following a link and without racing a same-user worker: Node's `fs` has no
+- [ ] 7.9 How igor, a Node program, opens each path component under `flagged-questions` and
+      `handbacks/` without following a link and without racing a same-user worker: Node's `fs` has no
       `openat2` or directory-relative calls, and `O_NOFOLLOW` guards only the last component.
       Choose a mechanism, and open a file with `O_NONBLOCK` and check it with `fstat` before
       writing
@@ -292,8 +292,12 @@
         flagged-held item.
       - #150's `work-triage` requirement *An actionable review answers a handoff*: a MODIFIED
         delta adding that it answers no flagged-held item.
-      - `role-config`'s two requirements: #143's `reserve` field and merge rule, #140's
-        `conversation_share` and `issue`, and #150's `workflow`. Carry nothing from #173 or
+      - `role-config`'s *A role declares its sources, lane, behaviour, permissions, and reviewers*
+        and *Merge semantics differ by field kind*: #143's `reserve` field and merge rule, #140's
+        `conversation_share`, `issue`, and `requester_share` with its scenarios *A role may declare a
+        requester share* and *A requester share cannot exceed what is inherited*, #150's
+        `workflow`, and #242's `workers`, in the first requirement's list of keys and in the second's override
+        settings. Carry nothing from #173 or
         #153: they archive after this change and carry this change's text themselves (#204).
       - `task-execution`'s *The worker is given an explicit environment holding no credential but
         its seat's*: #175's environment, keeping `IGOR_RUN`. If #171 archives first and renames
