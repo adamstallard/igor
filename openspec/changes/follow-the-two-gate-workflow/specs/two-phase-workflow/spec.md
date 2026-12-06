@@ -1673,67 +1673,85 @@ commit from that read's report, and SHALL say in the body what it could not take
 
 ### Requirement: The steps that follow a mention's run are answering too
 
-Every model call the loop makes for a run a mention started, from its consistency read
-until the entry that closes its record, SHALL count as
-answering that mention for `directed-interaction`'s bounds on what answering mentions may
-spend. Such a bound frees when its window resets, so a call it refuses waits in silence,
-whatever `directed-interaction` says of telling a mention that it waits. A refused archive
-step does not wait: the run goes on with the change unarchived.
+Every model call the loop makes for a mention's run, from its consistency read until the
+entry that closes its record, SHALL count as answering that mention for
+`directed-interaction`'s two bounds on what answering mentions may spend,
+`conversation_share` and `requester_share`.
 
-#### Scenario: A read that the requester's bound refuses waits in silence
+#### Scenario: A read after a mention's run is refused once the requester's bound is spent
 
-- **WHEN** a mention's run pushed its edit, and the requester's part of the role's share is
-  spent before the read's run starts
-- **THEN** the Igor releases its claim and posts nothing, and a later cycle runs the read
-  once the bound allows it
+- **WHEN** a mention's run pushed its edit, and answering for that requester has spent what
+  `requester_share` allows before the read's run starts
+- **THEN** the read's run is not started in that cycle
 
-#### Scenario: A later cycle's step for a mention's reply counts too
+### Requirement: A mention whose read waits for a share is told that it waits
 
-- **WHEN** a later cycle finishes a run a mention started, and a step its reply's words must
-  pass is a model call
-- **THEN** that call counts against the bounds on answering that mention
+Where one of those two bounds refuses the read or the fix round of a mention's run, the
+Igor SHALL release its claim, SHALL give the mention the reply `directed-interaction`
+gives a mention that waits for that bound, under the same conditions, and SHALL make the
+call on a later cycle once the bound frees. Where one refuses the archive step, the run
+SHALL go on with the change unarchived, as after any refused archive step, and SHALL post
+no such reply for it.
 
-### Requirement: Words taken from a transcript pass what an unbroken run's words pass
+#### Scenario: A mention whose read the requester's bound refuses is told that it waits
 
-Before a cycle publishes words it took from a transcript, they SHALL pass every step the same
-words pass in an unbroken run. A read's findings pass none: the cycle quotes them as an
-unbroken run does. Each such step that is a model call SHALL go through the budget gate, and
-the cycle SHALL treat a refusal there as it treats a refused read.
+- **WHEN** a mention's run pushed its edit, and `requester_share` is spent for that requester
+  before the read's run starts
+- **THEN** the Igor releases its claim and replies once, linking the mention, that the
+  answer waits for the share, as `directed-interaction` has it
+- **AND** a later cycle runs the read once the bound allows it, and then posts the reply
+  that answers the mention
 
-#### Scenario: A step a worker's words must pass is run on a resumed run's words too
+#### Scenario: A refused archive step after a mention's run does not wait
 
-- **WHEN** the role's publishing has a step that a worker's words pass before they are
-  published, and a later cycle finishes a run from its transcript
-- **THEN** the cycle runs that step on the transcript's words before it writes the body or
-  the reply
+- **WHEN** a mention's run on an artifact past phase one has its read recorded, and one of
+  the two bounds refuses its archive step
+- **THEN** the run goes on with the change unarchived, and no reply says that anything waits
 
-#### Scenario: A refused step waits as a refused read does
+### Requirement: Text that must pass a step is passed before the push and stored
 
-- **WHEN** the budget gate refuses a model call of such a step on a later cycle
-- **THEN** the cycle releases its claim, and a later cycle finishes the run
+Where a change in force gives a role's publishing a step that its worker's words must pass
+before they are published, such as signing, a run SHALL pass its description and reply
+through it before it writes its record, and SHALL store the passed texts on the state
+branch with its transcript. A cycle that resumes or finishes the run SHALL publish the
+stored texts, not the transcript's words, after the check the same change gives for a
+stored text, and SHALL run no such step.
 
-### Requirement: A text whose words cannot pass is replaced by a line that says so
+#### Scenario: A later cycle publishes the stored texts and runs no step
 
-Where a step that words taken from a transcript must pass fails and its own rule allows no
-further try, or ends in any way but a pass or a refusal by the budget gate, the cycle SHALL
-write, in place of that text alone, a line saying that the text could not be published, and
-SHALL go on. Where a stuck condition would hold such a step back, a cycle that finishes a
-run SHALL skip the step and write that line, in the way `stuck-conditions` has a finish
-leave out its archive step.
+- **WHEN** the role's publishing has such a step, and a run stored its passed description
+  and reply and was killed after its push
+- **THEN** the cycle that finishes the run checks the stored texts and publishes them as the
+  body's description and the reply, and makes no model call for them
 
-#### Scenario: A body that passed is kept when the reply cannot pass
+#### Scenario: A role with no such step publishes the transcript's words
 
-- **WHEN** a later cycle wrote the body from the transcript's words, and the step then fails
-  on the reply's words with no further try allowed
+- **WHEN** the role's publishing has no step that a worker's words must pass
+- **THEN** a later cycle takes the description and the reply from the transcript, as *A
+  resumed run takes the worker's text from the run's transcript* has it
+
+### Requirement: A stored text that is missing or fails its check is replaced by a line
+
+Where a role's words must pass a step, and a cycle that resumes or finishes a run finds no
+stored text or one that fails its check, it SHALL write in that text's place a line saying
+that the text could not be published, SHALL NOT publish the transcript's words there, and
+SHALL go on. Where an open stuck condition says that something the check needs is broken,
+a finishing cycle SHALL NOT try the check and SHALL write that line, as it leaves out its
+archive step then.
+
+#### Scenario: A body whose text passed its check is kept when the reply's text does not
+
+- **WHEN** a later cycle wrote the body from its stored text, and the stored reply then
+  fails its check
 - **THEN** the cycle leaves the body, posts the line as its reply, goes on to its review
   request, and closes the record
 
-#### Scenario: A finish under a condition on the role's seats skips the step
+#### Scenario: A finish under a condition that says the check is broken writes the line
 
-- **WHEN** a condition on the role's seats stops the role, a cycle finishes a run all the
-  same, as `stuck-conditions` lets it, and the run's words must pass a step that the
-  condition holds back
-- **THEN** the cycle skips the step and writes the line in place of each such text
+- **WHEN** a cycle finishes a run while a stuck condition on the instance is open, and the
+  condition says that a tool the check of a stored text runs is broken
+- **THEN** the cycle does not try the check, writes the line in place of each stored text,
+  and goes on to its review request
 
 ### Requirement: A run's last body says which push it covers
 

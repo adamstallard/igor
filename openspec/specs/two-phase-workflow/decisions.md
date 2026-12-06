@@ -103,9 +103,13 @@
   treated as a record whose write fails. In either case the run pushes nothing and has
   failed before it published, so the Igor does for the item what it does after any such run. A write
   refused only because the state branch moved is made again first.
+  After such a run the Igor posts its handoff and the item is deferred, so the worker does
+  not run again until a person answers.
   Rejected: pushing without a record, which lets a run publish while the state branch
   cannot be written, and leaves its pushed work with no reply and no review request if
-  the run is then cut short.
+  the run is then cut short; posting the handoff and keeping the item a candidate, which
+  runs the whole worker again on every cycle while the state branch refuses writes; and
+  releasing the item in silence, which `graceful-handoff` forbids.
   Evidence: in the change's model, `model/negative/NoStopOnFailedRecord.cfg` lets a run push after its record's write failed, and TLC finds `PushedWorkIsFinished` violated: a kill after that push leaves work no later cycle finishes.
 - **Rationale: A read's report is written to the state branch.**
   A cycle that finishes a run makes no read, and the worker's transcript holds nothing of
@@ -117,23 +121,39 @@
   Evidence: at commit 800e3792 the change had a later cycle write the body "as an unbroken run does" and make no read, and named no place it could take the read's findings from; [`design.md` at commit 800e3792](https://github.com/adamstallard/igor/blob/800e37929fc8e414da960031a49bd047cf2756bb/openspec/changes/follow-the-two-gate-workflow/design.md) records the case.
 - **Rationale: The steps that follow a mention's run are answering too.**
   A mention started them, so the bounds on what answering mentions may spend cover them,
-  up to the entry that closes the run's record.
-  A read that waits for such a bound waits in silence, since the bound's window ends by
-  itself.
+  up to the entry that closes the run's record. A mention whose read waits for such a
+  bound is told that its answer waits, since `directed-interaction` already tells every
+  mention that waits for a share, and under pull request #143 a share frees only when a
+  usage window resets, which can take a week.
   Rejected: counting only the mention's own run, which lets a mention spend past its bound
-  through the read, the fix round and the archive step.
-  Evidence: at commit 800e3792 the change's requirements on the read named the budget gate and no bound of `directed-interaction`'s, so a read after a mention's run was refused by neither `conversation_share` nor `requester_share`; [`design.md` at commit 800e3792](https://github.com/adamstallard/igor/blob/800e37929fc8e414da960031a49bd047cf2756bb/openspec/changes/follow-the-two-gate-workflow/design.md) records the case.
-- **Rationale: Words taken from a transcript pass what an unbroken run's words pass.**
-  An unbroken run passes its worker's words through one function before it publishes them,
-  and a later change can add a step there, as pull request #153 proposes for signing. Words
-  read back from a transcript have passed no such step, so a later cycle passes them
-  through the same function, and writes a line saying the text could not be published
-  where a step fails.
-  Rejected: always giving a resumed run the reduced texts where such a step exists, which
-  loses the worker's words after every wait for budget; and publishing the transcript's
-  words as quoted text that skips the step, which publishes text that the role's rule
-  requires to pass the step first.
-  Evidence: at commit 800e3792 the change had a later cycle publish a transcript's words with no step between, where an unbroken run's publishing is one function a later change can add a step to; [`design.md` at commit 800e3792](https://github.com/adamstallard/igor/blob/800e37929fc8e414da960031a49bd047cf2756bb/openspec/changes/follow-the-two-gate-workflow/design.md) records the case, raised for the signing pass pull request #153 proposes.
+  through the read, the fix round and the archive step; a silent wait, which is an
+  exception to `directed-interaction` and can leave a person a week without a word; and
+  replying first and reading later, where the reply describes work no read has covered.
+  Evidence: `directed-interaction`'s requirement *One requester's answers are bounded by spend*, in [adamstallard/igor#140](https://github.com/adamstallard/igor/pull/140), says that a mention left unanswered because its requester's part is spent "SHALL get the reply" that *A mention waiting for the conversation share is told so* gives.
+- **Rationale: Text that must pass a step is passed before the push and stored.**
+  A change can add a step that a role's words must pass before they are published, as pull
+  request #153 proposes for signing. Such a step can need files the worker left, as #153's does,
+  and a cycle that finishes a run later has the transcript alone. The run therefore
+  passes its description and its reply through the step before its push, and stores the
+  result. The later cycle checks the
+  stored texts and publishes them, with no model call and so no further place to wait.
+  Rejected: the later cycle running the step on the transcript's words, which puts model
+  calls, and so places to wait, into every finish (#153's step makes several for each
+  text) and cannot work where the step needs files the worker left; always giving a run finished later a line in place of its text, which loses the
+  worker's words after every wait for budget; and publishing the transcript's words as
+  quoted text that skips the step, which shows readers text that the role's own rule
+  keeps unpublished until it has passed.
+  Evidence: in [adamstallard/igor#153](https://github.com/adamstallard/igor/pull/153), `signed-publishing` has its step write the text from a goals file in the worker's outbox and says the code "SHALL count a missing or empty goals file as a failed attempt"; a later cycle has no outbox.
+- **Rationale: A stored text that is missing or fails its check is replaced by a line.**
+  A text that had to pass a step is never published without it, so where the stored text
+  cannot be used the cycle writes a line saying so, for that text alone, and still
+  requests review. Where an open stuck condition says that something the check needs is broken, such as a
+  tool it runs, the finish does not try the check. It writes the line and does not wait:
+  the pushed work then gets its review request, as it does where such a condition makes
+  the finish leave out its archive step.
+  Rejected: the finish waiting for the condition to clear, which holds back the review
+  request for work already pushed.
+  Evidence: `stuck-conditions`' requirement *A finish leaves out what an open condition says is broken* has a finish go on to its review request without its archive step under such a condition; this entry applies that rule to the check of a stored text.
 - **Rationale: The worker's work is pushed before its read.**
   The work is pushed, and so can be seen, before its consistency read is recorded. Where
   the code host offers drafts, a first pull request therefore opens as one, whatever the

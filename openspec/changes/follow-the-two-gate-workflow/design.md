@@ -20,34 +20,24 @@
   after a draft is refused for any reason is a choice pull request #189 puts to this
   project's owner; this change does not make that retry.
 
-### Choices the owner has not made
+### What a change that adds a publishing step has to provide
 
-Each of these is open. Where the specs hold one option until the owner chooses, the bullet
-says which.
+Nothing here is a choice for this change to make. No change in force gives a role's
+publishing a step that its words must pass, so the two requirements on stored text apply
+to no role yet. Pull request #153, which is open, proposes such a step: a model step that
+writes and signs the description and the reply. For a run finished by a later cycle to
+publish signed text, #153 has to provide four things those requirements rest on:
 
-- **A run that cannot write its record.** Held in the specs for now: the run pushes
-  nothing, and the Igor posts its handoff on the item as after any run that fails before it
-  publishes. `work-triage` then defers the item, so the worker does not run again until a
-  person answers the handoff. The other options: post the handoff and keep the item a
-  candidate, which runs the worker again each cycle; or release it in silence and retry.
-- **How a later cycle's texts pass a step such as pull request #153's signing.** #153 has a
-  model step write the description and the reply from goals files that the worker leaves
-  in its outbox. Those files do not outlive the run, so a later cycle, which has the
-  transcript alone, has nothing for that step to write from. The options: the run writes
-  and signs both texts before its push and stores them, and a later cycle only verifies
-  them; the later cycle runs the writing step again from the transcript; or a run finished
-  later always gets task 14.12's lines, which say that the text could not be published.
-  The specs hold none of the three: they state only that the words pass the same steps.
-- **A mention's read that waits for the requester's share.** Held in the specs for now: the
-  wait is silent. `directed-interaction` tells a mention that waits for a share that it
-  waits. Pull request #143, which is open, would have a share free only when a window
-  resets, which can take a week. The options: stay silent; post `directed-interaction`'s
-  line; or reply first and read later.
-- **A finish under a stuck condition, where the words must pass a model step.** Held in the
-  specs for now: the finish skips the step and writes task 14.12's lines. A finish under a
-  condition on the instance skips its archive step in the same way (`stuck-conditions`, *A
-  finish leaves out what an open condition says is broken*). The other option is that the
-  finish waits for the condition to clear.
+- a step that runs on the description and on the reply inside the function task 13.38
+  adds, which `runItem` calls before it writes the record and pushes, so that both texts
+  are stored before the record;
+- a check of a stored text that makes no model call, which a later cycle runs before it
+  publishes the text;
+- no handoff of its own where that check fails on a later cycle, since this change then
+  writes task 14.12's line and goes on to the review request;
+- lists of the texts the loop writes without signing that include the texts of tasks 14.7
+  to 14.12, the HTML comment at the top of the body that holds the record's commit, and
+  a read's findings.
 
 ## Measured
 

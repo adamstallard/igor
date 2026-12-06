@@ -666,21 +666,23 @@ Code is cited by file and name; line numbers drift.
       headroom, the role's `budget_share` of the seat used up, or a seat whose usage the Igor has yet
       to read; the gate this task is built on may have more. Build the sorting as one function over the gate's reasons that fails its test on a
       reason it does not know, so that a change adding a reason must sort it: silent where a
-      window's reset, the Igor's next reading of the seat's usage, another run's end, or anything else that needs no person clears it, and silent too where a bound on
-      answering mentions refused it (13.38); not silent for an open stuck condition on the seat, or where no seat serves
-      the role. Otherwise, and where the step's run fails on
+      window's reset, the Igor's next reading of the seat's usage, another run's end, or anything else that needs no person clears it; and not silent for an open stuck
+      condition on the seat, or where no seat serves the role. Where a bound on answering
+      mentions refused the step, the loop posts no handoff, and 13.38 has the loop tell
+      the mention. Otherwise, and where the step's run fails on
       its seat, the step ends through the path `runItem` takes for a worker's run so refused
       or failed, which posts a handoff only where `seat-budget` or `stuck-conditions`
       requires one; this task adds no handoff code beside it. Whether it posted a handoff or nothing, the loop then resets the tree as 13.15 does, and after an archive step it requests review with the change
       unarchived (9.3). A later resume asks the gate before it claims (13.15), so the
       handoff is not repeated. Tests for each scenario of the requirement and for *The read
       is a new run for the gate*
-- [ ] 13.38 Fourteen requirements: *A read's report is written to the state branch*, *A
-      cycle that finishes a run takes each read's findings from its report*, *A text whose words cannot pass is replaced by a line
-      that says so*, *A run that cannot write its transcript or its record does
+- [ ] 13.38 Fifteen requirements: *A mention whose read waits for a share is told that it
+      waits*, *A read's report is written to the state branch*, *A
+      cycle that finishes a run takes each read's findings from its report*, *A stored text that is missing or fails its check is
+      replaced by a line*, *A run that cannot write its transcript or its record does
       not push*,  *The steps that
-      follow a mention's run are answering too*, *Words taken from a transcript pass what an
-      unbroken run's words pass*, *A read resumed with no run to go on from ends with a review
+      follow a mention's run are answering too*, *Text that must pass a step is passed before the push
+      and stored*, *A read resumed with no run to go on from ends with a review
       request*, *A run records what it still owes when it pushes its work*,
       *The review-request entry closes a run's record*, *A run's last body says which push
       it covers*, *A resumed run takes the worker's text from the run's transcript*,
@@ -763,25 +765,29 @@ Code is cited by file and name; line numbers drift.
       commit, which carries no such trailer where the write failed; the finishing resume builds what the body says of each read commit since the row's
       commit from that commit's report, or puts 14.11's line where a report cannot be read.
       Every model call the loop makes after a mention's run, the read, the fix round, the
-      archive step and the steps of the publishing function this task adds among them, is
+      archive step among them, is
       passed to `checkBudget` as answering for that mention's requester, so #140's
       `conversation_share` and `requester_share` bound them, and 13.37 sorts a refusal by
-      either bound as one that ends without a person; no reply of #140's that tells a
-      mention it waits is posted for it. Both resumes pass
-      the transcript's words through the same function an unbroken run passes its worker's
-      words through before it publishes them. This task adds that function, with no step in it; a later change that has a role's words pass a
-      step before they are published adds the step there. The read's findings do not go
-      through it. A model call in it goes through `checkBudget`, and a refusal
-      is sorted as 13.37 sorts a refused read. The function is called once for the body and once for the reply. Where it reports for
-      one of them that a step failed and may not be tried again, or returns anything but a
-      pass or a refusal by `checkBudget`, the resume writes 14.12's line for that text
-      alone and goes on. Where the function holds a step, and a stuck condition on the
-      role's seats or on the instance is open, a finishing resume does not call the
-      function, and writes 14.12's lines. The tests give the function a stand-in step that
-      passes, is refused, fails, or ends without a result.
+      either bound as one that ends without a person. Where either bound refuses the read or the fix round, the loop posts #140's
+      reply that tells a mention its answer waits for the share, once and under #140's
+      conditions for that reply, and a later cycle makes the call. Where either refuses
+      the archive step, the run goes on unarchived as 13.37 has it, with no such reply. `runItem` passes the worker's
+      description and reply through one function, the pre-publish function, before it writes
+      the row. It publishes nothing: it returns the text to publish. This task adds that
+      function with no step in it; a later change that has a role's words
+      pass a step before they are published adds the step there, with a check for a stored
+      text that makes no model call. Where the function holds a step, `runItem` writes the
+      two passed texts to the state branch in the transcript's commit. Both resumes then
+      publish those stored texts and not the transcript's words, after that check, and
+      never call the function. Where a stored text is missing or fails the check, the
+      resume writes 14.12's line for that text alone and goes on. A change that adds a step also names the stuck-condition keys under which its
+      check cannot run; a finishing resume under an open condition with such a key does
+      not try the check, and writes 14.12's lines. The read's
+      findings are not such a text. The tests give the function a stand-in step with a
+      stand-in check.
       Extend 5.2's `universalSkip` to admit the finishing resume. Its claim is exempt from
       the hand-over wait, as `work-claiming`'s delta makes every resume's claim. Tests for
-      each scenario of the fourteen requirements, for *A run stopped during its archive step
+      each scenario of the fifteen requirements, for *A run stopped during its archive step
       is not finished while the stop stands*, *A run still going is not resumed beside
       itself* and *A read that waits for budget holds no watermark back*, and for
       `work-triage`'s *A specification of one's own whose run ended unfinished is a
@@ -974,7 +980,8 @@ when phase two starts.
       A consistency read of this pull request ran, but its findings and the list of what it was not given could not be retrieved, and are not shown here.
       ```
 - [ ] 14.12 The lines a later cycle writes in place of a body's description, and as a reply,
-      where the words could not pass a step they must pass before they are published
+      where the role's publishing has a step for that text, and the text the run stored is
+      missing or fails its check
       (13.38). The wording is a first version for the repository's owner to review, and may
       be reworded. The first block is the body's line, which stands where the worker's
       description would, and the second is the reply:
@@ -1058,7 +1065,8 @@ when phase two starts.
       refusing the read or the archive step, several processes of the role, and a review
       that arrives meanwhile. Each rule that task 13.38 builds is a constant of the model,
       and each invariant's comment names the requirement it checks. The task is to build
-      13.15, 13.37 and 13.38 so that each constant's rule holds in the code: the row before the push, and no push where the row cannot be written;
+      13.15, 13.37 and 13.38 so that each constant's rule holds in the code: the row before the push, and no push where the row cannot be written; the read's report
+      before the read's commit;
       the finish only where the row's commit is on the branch; no archive step by a finish
       once the last body is written; the claim before any step;
       the look for a reply before posting one; the record's commit in the last body; the
