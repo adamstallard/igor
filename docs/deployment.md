@@ -17,7 +17,7 @@ Igor shells out rather than reimplementing, so five things must be on the path:
 | `gh` | the tracker and the code host |
 | `claude` | triage, execution, and reading a seat's usage |
 | `node` 26+ | Igor itself |
-| `python3` | the inquisitor skill's scripts, with which Igor reads the questions and answers kept on each repository's questions branch; without it, lore search skips those branches |
+| `python3` | the inquisitor skill's scripts, which run under it. Without it Igor still runs, but its lore search skips the questions branches, where people's answers to agents' questions are kept; it cannot confirm an automated `Inquisitor: ` reply, so workers ignore such replies; and a later run never gets the answer to a question filed on a repository more private than the one being worked |
 
 The floor is 26 rather than something older because Igor resolves provider reset phrases with
 `Temporal`, which 26 is the first release to ship unflagged.

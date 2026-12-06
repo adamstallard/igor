@@ -224,7 +224,7 @@ since a person reading the handback could not tell an answerable question from o
 
 A *flagged* run's handoff (`task-execution`) SHALL state why the run stopped only in the fixed
 words its ledger row's `reason` holds, quote no text the worker or the provider wrote, and point
-to the item's transcript path, which holds only `task-execution`'s transcript-withheld line. Facts igor records itself, such as a budget's reset time or a
+to the item's transcript path, which holds only the withheld line set by `task-execution`'s *A flagged run writes no transcript*. Facts igor records itself, such as a budget's reset time or a
 setting that would let the run proceed, SHALL still be stated.
 
 #### Scenario: A flagged run's handoff quotes no failure detail

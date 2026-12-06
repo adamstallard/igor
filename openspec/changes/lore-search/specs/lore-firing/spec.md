@@ -803,6 +803,13 @@ line *A Linear handback marks a question whose answer no later run can read* add
 - **WHEN** a handback on a Linear issue asks a question with a tag line
 - **THEN** the question's file holds the question's text and no tag line
 
+#### Scenario: A marked Linear question's file holds the marking line
+
+- **WHEN** a handback on a Linear issue whose work runs in the private `o/web` asks a question whose
+  file goes to the private `o/api`'s questions branch, which no later run's `branch-search` reads
+- **THEN** the question's file holds the line `No later igor run can read an answer to this
+  question.`, and the file and the handback's list item have the same hash
+
 ### Requirement: A handback question's number is its place in the list
 
 A handback question's number SHALL be its place among the list items under the handback's
@@ -968,11 +975,10 @@ worker's user can traverse the state directory and must not read a private repos
 ### Requirement: A run given a more private answer writes its records without their content
 
 Where `file-answer` has given a run an answer from a repository more private than the lore
-repository, whose visibility the state branch has, the Igor SHALL write the run's ledger row,
-action log and transcript without their content, as `visibility-guard`'s (#220) *Nothing from a
-private repository is written to a public state branch* does on a mismatch, but raise none of the
-alerts it raises for a store whose visibility no longer fits, since that guard compares only the
-run's own repository.
+repository, and so than the state branch, the Igor SHALL write the run's records without their
+content, as `visibility-guard`'s (#220) *Nothing from a private repository is written to a public
+state branch* does on a mismatch it detects, with the exceptions the next requirement sets, and
+open none of that guard's conditions, since no repository's visibility has changed.
 
 #### Scenario: A private answer stays out of a public state branch's transcript
 
@@ -980,6 +986,7 @@ run's own repository.
   on the private `o/api`, and the lore repository is public
 - **THEN** that run's transcript path holds only the fixed line `task-execution` sets for a run
   given a more private answer
+- **AND** no `visibility-guard` condition opens
 
 #### Scenario: A private answer stays out of a public state branch's log and ledger
 
@@ -988,6 +995,20 @@ run's own repository.
 - **THEN** its records hold neither the command's arguments nor the error's text, and keep fields
   such as the run's cost and outcome, which `visibility-guard`'s *What a run's content is* does not
   count as content
+
+### Requirement: A run given a more private answer keeps a flagged run's log and refusal record
+
+A run *A run given a more private answer writes its records without their content* covers SHALL
+keep an action log of names only and a refusal record holding only the limit and reset time, as
+`task-execution` keeps a flagged run's, since its transcript line ends `See the action log.`,
+which `visibility-guard` alone would not keep, and a provider's whole reply can hold the answer.
+
+#### Scenario: A usage refusal keeps only its limit and reset time
+
+- **WHEN** `file-answer` gave a run on the public `o/web` the answer to a question on the private
+  `o/api`, the lore repository is public, and the provider refuses the run over a usage limit
+- **THEN** the run's refusal record holds only the limit and the reset time, and its action log
+  holds the names of its tool calls
 
 ### Requirement: Only the process holding a private question's handbacks file answers it
 

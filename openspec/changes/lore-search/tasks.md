@@ -105,16 +105,21 @@
       repository, which is where the run publishes, the Igor compares the text's non-blank trimmed lines with the answer's and refuses on any match. Separately,
       where the answer is more private than the lore repository, whose visibility the state branch
       has, the Igor writes the run's ledger row, action log and transcript without their content,
-      as #220's guard writes them on a mismatch. It raises none of #220's conditions, which alert
-      the operator to a store whose visibility no longer fits its repositories, since none has
-      changed. In place of the transcript, the Igor writes this line to the run's transcript path.
+      as #220's guard writes them on a mismatch, but keeps an action log of names only and a
+      refusal record of the limit and reset time only, as for a flagged run. A run both flagged and
+      given such an answer writes only 5.1's line. It raises none of #220's conditions, which alert
+      the operator to a store whose visibility no longer fits its repositories, since no
+      repository's visibility has changed. In place of the transcript, the Igor writes this line to the run's transcript path.
       Its wording is the repository owner's, so it may not be reworded:
 
       ```text
       Transcript withheld: this run was given an answer from a more private repository. See the action log.
       ```
 
-      Tests for *The loop publishes no line of a more private answer* and *A run given a more private answer writes its records without their content*
+      Tests for *The loop publishes no line of a more private answer*, *A run given a more private
+      answer writes its records without their content*, *A run given a more private answer keeps a
+      flagged run's log and refusal record* and *A run given a more private answer writes a fixed
+      line in place of its transcript*
 
 - [ ] 3.11 A Linear item's repository is the one igor runs its work in. Every visibility
       comparison uses that repository's visibility where the item is a destination, and counts the item as private where it

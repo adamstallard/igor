@@ -45,6 +45,4 @@
   whose `visibility-guard` keeps a private repository's text off a public state branch, and whose
   Open Question 8 takes up such text from a Linear item on the state branch. Nothing here limits
   the item's words in the text the run publishes in its work repository.
-    Evidence: [lore-firing's *The item's repository is where its work runs*](spec.md)
-  Evidence: the rule that what a run may see is bounded by where its output is published,
-  decided for #216 and recorded in #247 (decision 16)
+  Evidence: [lore-firing's *The item's repository is where its work runs*](spec.md)

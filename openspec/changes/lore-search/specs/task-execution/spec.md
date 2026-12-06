@@ -45,7 +45,7 @@ writes a fixed line in place of its transcript* for a run given such an answer.
 
 #### Scenario: Transcript persisted off the main line
 
-- **WHEN** execution completes for a run that is not flagged
+- **WHEN** execution completes for a run that is neither flagged nor given a more private answer
 - **THEN** the transcript and outcome are written to the state branch
 - **AND** the default branch is unchanged
 
@@ -255,7 +255,7 @@ log." Its outcome, its cost and its ledger row SHALL still be written.
 
 ### Requirement: A run given a more private answer writes a fixed line in place of its transcript
 
-Where `lore-firing`'s *A run given a more private answer writes its records without their content* covers a run, the Igor SHALL write to
+Where `lore-firing`'s *A run given a more private answer writes its records without their content* covers a run that is not flagged, the Igor SHALL write to
 the run's transcript path, in place of its transcript, only this line, which points to the run's action log
 on the state branch:
 
@@ -268,6 +268,11 @@ Transcript withheld: this run was given an answer from a more private repository
 - **WHEN** `file-answer` gives a run on an item of the public `o/web` the answer to a question on
   the private `o/api`, and the lore repository is public
 - **THEN** the run's transcript path holds only the line above
+
+#### Scenario: A flagged run given a more private answer keeps the flagged line
+
+- **WHEN** a run that `file-answer` gave a more private answer is also flagged
+- **THEN** its transcript path holds only the line *A flagged run writes no transcript* sets
 
 ### Requirement: A flagged run publishes no excerpt of its result
 
