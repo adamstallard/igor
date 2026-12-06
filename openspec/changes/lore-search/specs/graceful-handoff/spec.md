@@ -98,6 +98,20 @@ untagged handoff question to the assignee of its issue or pull request.
   of the repository it concerns, approved
 - **THEN** the question's tag line mentions `@alice`
 
+### Requirement: A Linear handback says where its answers are read
+
+A handback on a Linear item that asks a question SHALL end with this line, after its questions, since the Igor takes no
+comment on a Linear item as an answer (*A comment on a Linear item is not taken as an answer*):
+
+```text
+igor reads answers to these questions only from GitHub, not from replies on this Linear issue. Answer each one through the inquisitor's answer service, which records it on the question's questions branch.
+```
+
+#### Scenario: A Linear handback names where to answer
+
+- **WHEN** an Igor hands back a Linear issue with a question asked
+- **THEN** the handback's last line is the line above, word for word
+
 ### Requirement: A question whose context some readers cannot see is held back
 
 A worker's report, and the handoff built from it, SHALL state a question only when everyone who

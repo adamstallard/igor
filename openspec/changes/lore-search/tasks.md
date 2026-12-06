@@ -85,7 +85,9 @@
       each scenario of the `lore-firing` requirements *A person's answer is written by the Igor
       from the comment*, *The Igor sets an answer's authority from its author's access*, *Only the
       process holding a private question's handbacks file answers it*, *The Igor pushes an answer only
-      for a question its record holds* and *The Igor names an answered file only from its record*
+      for a question its record holds* and *The Igor names an answered file only from its record*.
+      An `answer_link` naming a comment on a Linear item is refused. Tests for *A comment on a
+      Linear item is not taken as an answer*
 - [ ] 3.9 A run's lore entries: proposed as `provisional` where the role allows `propose-lore`,
       checked for visibility and for an id an out-of-scope entry already holds, assigned and
       authored as *A run entry goes to whoever gave the answer it records* and *A run entry that records no person's answer names the Igor as its provenance author* say. Tests for each scenario of the
@@ -124,6 +126,9 @@
 - [ ] 4.5 A question about a more private repository is pushed to that repository's questions
       branch and not asked in the handback. Tests for *A question about a more private
       repository is asked on its own questions branch*
+- [ ] 4.6 A handback on a Linear item that asks a question ends with the fixed line that *A
+      Linear handback says where its answers are read* gives, word for word; it may not be reworded without changing that
+      requirement. A test for *A Linear handback names where to answer*
 
 ## 5. Flagged runs and flagged holds
 

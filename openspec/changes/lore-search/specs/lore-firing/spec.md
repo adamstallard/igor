@@ -806,7 +806,7 @@ Igor SHALL write the comment's whole text, line breaks kept, as the answer, and 
 
 #### Scenario: A worker re-working an answered handback reports the answer
 
-- **WHEN** a person answers, in a comment on the item, an organization question an Igor's
+- **WHEN** a person answers, in a comment on the GitHub item, a question an Igor's
   handback asked, and a worker re-works the item
 - **THEN** the worker's report holds a new log file with the question, an `answer_link` to that
   comment and no answer
@@ -823,6 +823,27 @@ Igor SHALL write the comment's whole text, line breaks kept, as the answer, and 
 
 - **WHEN** the comment an `answer_link` names holds a credential #217's redaction would replace
 - **THEN** the Igor pushes nothing for that file, and the run's record counts one refused file
+
+### Requirement: A comment on a Linear item is not taken as an answer
+
+The Igor SHALL take no comment on a Linear item as a person's answer, since nothing yet says who
+is a writer on Linear (igor #251), and SHALL push no answer written from one. The Igor SHALL
+bring a later run an answer to a Linear handback's question only as the answer file the answer
+service pushes to the question's questions branch, returned by `branch-search`. An `Inquisitor: `
+reply SHALL be checked as *The Igor checks a reply's miss file
+for its worker* says.
+
+#### Scenario: A reply on a Linear handback is not written as an answer
+
+- **WHEN** a person replies on a Linear issue to a question its Igor's handback asked, and a worker
+  reports a log file whose `answer_link` names that reply
+- **THEN** the Igor pushes nothing for that file, and the run's record counts one refused file
+
+#### Scenario: An answer given through the answer service reaches the later run
+
+- **WHEN** a person answers a Linear handback's question through the answer service, which pushes
+  an answer file naming the question's log file, and a later run on the item searches
+- **THEN** `branch-search` returns that answer to the later run's worker
 
 ### Requirement: The Igor sets an answer's authority from its author's access
 
