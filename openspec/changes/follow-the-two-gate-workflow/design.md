@@ -20,6 +20,45 @@
   after a draft is refused for any reason is a choice pull request #189 puts to this
   project's owner; this change does not make that retry.
 
+### Choices the owner has not made
+
+Each choice names the answer this change's author recommends. Until the owner chooses, the
+specs hold what each bullet says they hold.
+
+- **What a resumed run writes without the worker's text.** Before a run pushes, it writes a
+  record that holds the commit it is about to push, the kind of run, and the identifier of
+  each review or mention it answers. The record holds nothing a worker wrote. A run can be
+  resumed on a later cycle for two reasons: its consistency read (spec-check's read of the
+  change against the other specs) had to wait for budget, or its process was killed. A
+  resumed run of either kind cannot write what an unbroken run writes. It lacks the worker's
+  summary for the pull request's body. It also lacks the worker's account for the Igor's
+  reply on the pull request, which says what changed and names each path the phase-one
+  filter kept out of the commit. The specs settle only a killed run's body: it opens with
+  the line of task 14.8, which says the description may not cover the run's last push. They
+  do not settle a killed run's reply, or anything for a run whose read waited for budget.
+  - Recommended: the resumed run takes the worker's text from the run's transcript on the
+    state branch. Body and reply are then complete. The cost is that the transcript is read
+    back and published, so the open changes that redact or withhold what the state branch
+    holds (#216, #217, #220) must each cover that use.
+  - Otherwise every resumed run writes a reduced body and reply. No transcript is read back,
+    but every run whose read waited for budget, which is common, publishes no summary.
+- **A review that arrives while a run waits to be finished, where finishing adds a
+  commit.** This concerns a killed run only. The specs have the later cycle finish such a
+  run first and act afterwards on a review that arrived meanwhile. A review is current only
+  while nothing but merges of the base has landed since it was submitted. At phase two (the
+  implementation), finishing can add the commit that archives the OpenSpec change, and that
+  commit makes a change request submitted meanwhile no longer current, so it starts no
+  revision. The specs say what happens only where finishing adds no commit.
+  - Recommended: the loop asks the review's author to review again and says why in the pull
+    request's body, as it already does for an approval that the commit recording a
+    consistency read made no longer current. The reviewer must repeat the request.
+  - Or the finishing cycle skips the archive step where a review arrived meanwhile. The
+    review stays current, and the revision's run archives. The pull request is unarchived
+    for one more round.
+  - Or the cycle acts on the review first, and the revision's run also does the steps the
+    killed run left undone. This reverses the order the specs now have, and one run then
+    answers for two.
+
 ## Measured
 
 - **An App's installation token may mark a draft pull request ready** (task 7.5). On
