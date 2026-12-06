@@ -43,14 +43,12 @@ lists `pr` or `draft-pr`. The refusal SHALL name `allow` and both actions.
 ### Requirement: A role declares its sources, lane, behaviour, permissions, and reviewers
 
 A role file SHALL support: `extends`, `seat`, `sources`, `lane`, `instructions`, `allow`,
-`commands`, `budget_share`, `conversation_share`, `requester_share` (the bound that
-`directed-interaction` puts on what answering one requester may spend), `reviewers` and
-`workflow`. Each `sources`
-entry MUST name a `tracker` and hold that tracker's query, sent to it unchanged. A role whose
-`sources` entry fails validation SHALL NOT load.
+`commands`, `budget_share`, `conversation_share`, `requester_share`, `reviewers` and
+`workflow`. Each `sources` entry MUST name a `tracker` and hold its query, which is sent
+unchanged; a role with an entry lacking either SHALL NOT load.
 
-Only `commands` lets the worker, the process that runs an item, run a shell command.
-`commands` is declared in a role file or a base, never in the repository worked on.
+The worker may run only the shell commands the role's `commands` allow. Igor SHALL read
+`commands` from role files and their bases, never from the repository worked on.
 
 #### Scenario: Well-formed role accepted
 
@@ -85,14 +83,14 @@ Only `commands` lets the worker, the process that runs an item, run a shell comm
 
 ### Requirement: Merge semantics differ by field kind
 
-Inheritance SHALL merge the fields below in three ways, by kind:
+Inheritance SHALL merge fields by kind:
 
-- **Monotonic** for permissions (`allow`, `commands`, `budget_share`, `conversation_share`, `requester_share`,
-  and the repositories and surfaces a role reaches): a role MAY restrict what it inherits and
-  MUST NOT widen it.
+- **Monotonic** for permissions (`allow`, `commands`, `budget_share`, `conversation_share`,
+  `requester_share`, the repositories and trackers in `sources`): a role MAY narrow what it
+  inherits or set what it does not, and MUST NOT exceed it.
 - **Override** for settings (`seat`, `workflow`, the poll, settle and cooldown intervals):
-  the nearest level that sets one wins.
-- **Append** for `instructions` and `lane`: levels accumulate, with lane constraints conjoined.
+  the nearest level wins.
+- **Append** for `instructions` and `lane`: levels accumulate, lane constraints conjoined.
 
 #### Scenario: Role narrows a permission
 
