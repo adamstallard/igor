@@ -255,7 +255,7 @@ or code host, is redacted*).
 A flagged run's ledger row SHALL keep each command the sandbox denied only as its *name*: its words
 up to the first that does not start with a lowercase letter and hold only lowercase letters,
 digits and hyphens, and at most three. Its `reason` SHALL hold only fixed words for the kind of reason, such as `error`,
-`needs a person` or `silent after 10m`, never text the run produced.
+`needs a person` or `silent after 10m`, never text the run produced. The row SHALL list no path the worker changed, only how many.
 
 #### Scenario: A flagged run's ledger row keeps each denied command by name only
 
@@ -270,8 +270,8 @@ digits and hyphens, and at most three. Its `reason` SHALL hold only fixed words 
 #### Scenario: A flagged run's ledger row keeps only the kind of its reason
 
 - **WHEN** a flagged run ends with a thrown error whose message quotes the item's text
-- **THEN** the row's `reason` holds only `error`, and the row still lists the paths the worker
-  changed
+- **THEN** the row's `reason` holds only `error`, and the row gives how many paths the worker
+  changed but names none
 
 #### Scenario: A flagged run killed for a limit keeps the limit's kind and duration
 

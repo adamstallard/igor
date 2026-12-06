@@ -119,11 +119,12 @@ private repository it concerns (`lore-firing`) and it is not about a way of work
 
 ### Requirement: A question's text holds no mention or line igor gives meaning to
 
-The Igor SHALL hold back, as *A question whose context some readers cannot see is held back*
-does, a question whose reported text holds any of these: an `@` mention; a line shaped like a
-concerns, person-required or tag line, or like the `(not a question)` label (*A handoff declares
-its questions in three regions*), which igor gives meaning to; a list item, which would change the
-questions' numbers; or a code fence or HTML comment the text opens and leaves open.
+The Igor SHALL hold back, as *A question whose context some readers cannot see is held back* does,
+a question whose reported text holds an `@` mention; a line that would read as a concerns,
+person-required or tag line, a question or deferral label, a heading or the `(not a question)`
+line (*A handoff declares its questions in three regions* and the requirements after it); a list
+item; or a code fence or HTML comment the text leaves open. Each could change the regions or the
+questions' numbers.
 
 #### Scenario: A mention in a question's text is not posted
 

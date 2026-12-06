@@ -114,9 +114,8 @@ that anything checking whether an id was rejected reads that path.
 ### Requirement: A run reports the lore entries it would propose
 
 During a run, the worker, or the Igor's own inquisitor run, SHALL open no lore pull request and
-SHALL report each entry it would propose: its id, frontmatter and body; its kind, a new entry, a
-promotion of a questions-branch answer, or a lesson from misses; and its source, the repository
-its question concerns, the promoted log file, or the miss files it draws on.
+SHALL report each entry it would propose: its id, frontmatter and body; its kind and source: a new entry and the repository it is about, a promotion of a
+questions-branch answer and its log file, or a lesson from misses and its miss files; and the answering comment it records, if any.
 
 #### Scenario: A run's lore entry goes in its report
 
@@ -160,7 +159,8 @@ repositories are those it was drawn from*), an `internal` one counting as privat
 
 The source repositories of an entry a run proposes SHALL be, for a promoted log file, those its
 `repository` and `asked_from` name and its `asked_in` points into; for a lesson from misses, those
-the miss files concern; and for any other entry, the item's repository.
+the miss files concern; and for a new entry, the repository it is about and the item's repository. Compared with the destination's, an unreadable visibility SHALL count as private for
+a source and public for the destination.
 
 #### Scenario: A lesson from private miss files is not proposed to a public lore repository
 

@@ -33,7 +33,8 @@ open while any item it was opened for is still affected, clearing only when none
 ### Requirement: There are three notices
 
 The notices SHALL be `question not kept` (`graceful-handoff`), whose item is affected while it is
-flagged-held by a hold that no `igor run` kept, a hold with no state-directory id included; `release stuck` (`work-triage`), whose item is affected while its requested release
+flagged-held by a hold whose question was not kept and that was not made under `igor run`,
+counting a hold with no state-directory id, whose question is never kept; `release stuck` (`work-triage`), whose item is affected while its requested release
 is stuck; and `hold mismatch` (`work-triage`), whose item is affected while its flagged-hold
 record, the ledger and a state directory's files disagree.
 
@@ -45,9 +46,8 @@ record, the ledger and a state directory's files disagree.
 ### Requirement: A notice is rebuilt each cycle and kept nowhere
 
 A notice SHALL have no stored record. Each process SHALL rebuild it each cycle from the ledger,
-the flagged-hold records, its own state directory and its own log of refused deletes, and write
-nothing about it to a branch; `igor conditions` SHALL rebuild it the same way, as the process
-using the state directory it resolves (`graceful-handoff`). A notice found in one host's state
+the flagged-hold records, its own state directory and its own log of refused deletes, and write nothing of it to a branch; `igor conditions` SHALL rebuild it the same way from the state directory it resolves
+(`graceful-handoff`) and its host's log of refused deletes, writing nothing. A notice found in one host's state
 directory, such as `hold mismatch` over a file there, is listed only on that host.
 
 #### Scenario: A notice found on one host is listed there

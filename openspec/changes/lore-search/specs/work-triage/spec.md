@@ -423,9 +423,9 @@ still holds the hold's files, `igor release` SHALL clear an entry whose named fi
 
 #### Scenario: A file no entry names is deleted on the operator's flag
 
-- **WHEN** state directory S holds a session-log copy that no open entry names
-- **THEN** after reading any question file among such files, the operator deletes them with `igor
-  release --delete-unnamed`
+- **WHEN** state directory S holds an item's session-log copies that no open entry names
+- **AND** the operator runs `igor release --delete-unnamed` for that item against S
+- **THEN** it deletes those files in S and no file an open entry names, and nothing outside S
 
 ### Requirement: A batch release takes only holds with no question file to read
 

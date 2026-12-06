@@ -43,11 +43,9 @@ A dropped lesson is invisible, so reporting hands the problem to someone who can
 
 ### Requirement: Lore reaches the worker unbidden, beside a search it may run
 
-The entries allowed to fire, those active and in scope by *Status and scope are exact filters,
-always applied* and not barred by *A project entry does not fire into a more visible item's
-run*, SHALL be injected into the worker's context before it runs, whenever they fit the firing
-budget (*Exceeding the budget is reported, never silently resolved*). The worker MUST NOT be
-required to request them.
+The entries that *The whole in-scope store is injected while it fits* injects SHALL reach the
+worker without its asking: the worker MUST NOT be required to request them, though it may also
+search (*An Igor runs its worker's lore searches*).
 
 #### Scenario: Entries present without being requested
 
@@ -99,7 +97,7 @@ repository and as public for the item's.
 ### Requirement: The item's repository is where its work runs
 
 A run's *item's repository* SHALL be the GitHub repository holding its item or, for a Linear
-issue, the repository igor runs the item's work in; a Linear item SHALL count as private. An agent
+issue, the repository igor runs the item's work in; a Linear item SHALL count as private wherever this change compares the item's visibility. An agent
 works *during an Igor's run* when it works for an Igor under its role: as its worker, or as an
 inquisitor run the Igor starts itself with no worker.
 
@@ -205,8 +203,8 @@ lowercased, each counted once. A term SHALL match where it equals a whole word o
 
 ### Requirement: igor lore-search ranks and caps its lore hits as filter 1 does
 
-The command SHALL put first the hits matching the most terms, ties in any order; keep at most 20; and say when it left some out, as shared-skills' *Filter 1 matches terms
-as plain text and caps its hits* sets. Every rule that keeps a hit out SHALL apply before the cap.
+The command SHALL put first the hits matching the most terms, ties in any order; keep at most 20; and say when that cap left some out. shared-skills' *Filter 1 matches terms as plain text and caps its
+hits* states the same rule. Every rule that keeps a hit out SHALL apply before the cap.
 
 #### Scenario: The search ranks by how many terms match
 
@@ -730,8 +728,8 @@ Linear file SHALL have none, since a Linear mention names no GitHub login.
 
 ### Requirement: A handback question's number is its place in the list
 
-A handback question's number SHALL be its place among the list items of the handback's
-open-questions section, counting from 1. A question the handback does not list, such as one asked
+A handback question's number SHALL be its place among the list items under the handback's
+question and deferral labels (*A handoff declares its questions in three regions*), from 1. A question the handback does not list, such as one asked
 on a more private repository's questions branch, SHALL have no number, so no `question <n>: `
 reply can address it, since an answer given on the handback's more visible thread would expose it.
 
