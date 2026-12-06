@@ -30,20 +30,12 @@
 (* restarts at once with a new id, so a start record of the old id belongs *)
 (* to a process that no longer serves the role (task 3.3).                 *)
 (*                                                                         *)
-(* A person may also start one `igor run` for a mention, on a host other   *)
-(* than the serving process's, early enough for RunLimit to pass before    *)
-(* time stops. Its start record names the tick it started. The run may     *)
-(* reply and write its end record, or die, as a crash or task-execution's  *)
-(* absolute ceiling would end it. The serving process cannot read the      *)
-(* run's lock, a file on the run's own host, so it treats the mention as   *)
-(* held until the end record appears or RunLimit ticks have passed since   *)
-(* the start (task 3.3). Triage reads the mention's records again as it    *)
-(* starts a run, as one step with writing its start record                 *)
-(* (RecheckAtStart); an `igor run` checks them before it starts in every   *)
-(* configuration. TLC found that the watermark also has to stay below a    *)
-(* mention the source skipped because an `igor run` held it, a mention the *)
-(* source never handed on, in addition to HoldUnanswered's rule below      *)
-(* (negative/NoHoldIgorRun.cfg).                                           *)
+(* A mention's item can also stop taking replies, as when it is deleted or *)
+(* transferred, its repository archived, or the role's App can no longer   *)
+(* post there. A run for such a mention cannot reply. With                 *)
+(* ReleaseUnanswerable it writes an end record marking the mention         *)
+(* unanswerable; the source then skips that mention and no longer holds    *)
+(* its watermark for it.                                                   *)
 (*                                                                         *)
 (* Each rule the model showed that the change needs is a TRUE/FALSE        *)
 (* constant, TRUE in the change as specified, and Margin is a number. Each *)
@@ -83,13 +75,8 @@ CONSTANTS
     SkipIfReplied,  \* "answered" is read from the replies, not from the end record
     HoldOnlyAnswerable, \* the watermark is held only for a mention the role would answer
     HoldUnanswered, \* the watermark is held below every mention handed on until it is answered
-    RunLimit,       \* the longest an `igor run` may last, in ticks
-    MaxIgorRuns,    \* the most `igor run`s started on another host
-    IgorStartBy,    \* the last tick one may start, leaving time for RunLimit to pass
-    IgorDeadline,   \* the serving process holds an `igor run`'s mention until its end record, or
-                    \* until RunLimit ticks have passed since its start
-    HoldIgorRun,    \* the watermark is held below a mention an `igor run` holds
-    RecheckAtStart  \* triage reads the mention's records again as it starts a run
+    MaxGone,        \* the most mentions whose item stops taking replies
+    ReleaseUnanswerable \* an end record marking a mention unanswerable releases the watermark
 
 \* Four mentions. m1 and m2 are on one item, by two writers, and m2 is listed
 \* two ticks late. m3 is on another item, posted in the same tick as m2. s1
@@ -113,8 +100,8 @@ VARIABLES
     readAt,     \* the tick the current cycle read at
     queue,      \* candidates handed on this cycle and not yet taken (in memory)
     taken,      \* candidates triage took this cycle (in memory)
-    handedOn,   \* every mention the source has handed on, and with HoldIgorRun every one it
-                \* skipped for an `igor run` (the hold set, and the skip set of NoSkipOnlyAnswered)
+    handedOn,   \* every mention the source has handed on: the hold set under HoldUnanswered,
+                \* and the skip set of NoSkipOnlyAnswered
     held,       \* mentions triage held back for a spent bound (in memory)
     run,        \* run[m]: "none", "started" or "replied", the run answering m now
     rec,        \* rec[m]: <<state, pid>>, state "none", "open" or "closed"
@@ -125,15 +112,13 @@ VARIABLES
     spent,      \* a bound that holds every mention back is spent
     reqSpent,   \* authors whose `requester_share` is spent
     crashes, fails, spends,
-    irun,       \* irun[m]: "none", "started", "replied", "done" or "dead", an `igor run` answering m
-    irRec,      \* irRec[m]: "none", "open" or "closed", that run's start and end records
-    irStart,    \* irStart[m]: the tick its start record names
-    irn         \* `igor run`s started so far
+    gone,       \* mentions whose item no longer takes a reply
+    unans       \* mentions an end record marks unanswerable
 
-ivars == <<irun, irRec, irStart, irn>>
+gvars == <<gone, unans>>
 vars == <<now, wm, phase, readAt, queue, taken, handedOn, held, run, rec,
           endReplied, replies, failed, pid, spent, reqSpent, crashes, fails, spends,
-          irun, irRec, irStart, irn>>
+          gone, unans>>
 
 Init ==
     /\ now = 0 /\ wm = 0 /\ phase = "idle" /\ readAt = 0
@@ -145,10 +130,7 @@ Init ==
     /\ failed = {}
     /\ pid = 0 /\ spent = FALSE /\ reqSpent = {}
     /\ crashes = 0 /\ fails = 0 /\ spends = 0
-    /\ irun = [m \in Mentions |-> "none"]
-    /\ irRec = [m \in Mentions |-> "none"]
-    /\ irStart = [m \in Mentions |-> 0]
-    /\ irn = 0
+    /\ gone = {} /\ unans = {}
 
 Max(S) == CHOOSE x \in S : \A y \in S : y <= x
 Min(S) == CHOOSE x \in S : \A y \in S : x <= y
@@ -166,17 +148,11 @@ Stamp(m) == IF MentionTime THEN Post[m]
 \* Task 3.3: a start record with no end record blocks the mention only while
 \* the process that wrote it still serves the role.
 RunActive(m) == rec[m][1] = "open" /\ rec[m][2] = pid
-\* Task 3.3: an `igor run`'s start record names its run and host. A serving
-\* process on another host cannot read the run's lock, so it holds the
-\* mention until the end record appears or RunLimit has passed since the
-\* start. Without IgorDeadline it reads the lock as a local file, finds
-\* none, and takes the run for gone.
-IgorHeld(m) == irRec[m] = "open" /\ IgorDeadline /\ now < irStart[m] + RunLimit
 AnsweredForSkip(m) == IF SkipIfReplied THEN Answered(m) ELSE endReplied[m]
 \* Task 1.1 and 1.2c.
 Skip(m) == IF SkipOnlyAnswered
-           THEN AnsweredForSkip(m) \/ RunActive(m) \/ IgorHeld(m) \/ m \in queue
-           ELSE m \in handedOn \/ RunActive(m) \/ IgorHeld(m) \/ m \in queue
+           THEN AnsweredForSkip(m) \/ m \in unans \/ RunActive(m) \/ m \in queue
+           ELSE m \in handedOn \/ RunActive(m) \/ m \in queue
 
 (* ------------------------------- time ---------------------------------- *)
 
@@ -191,11 +167,10 @@ Tick ==
 \* The source checks write access before it hands a mention on.
 Read ==
     /\ phase = "idle"
-    /\     LET listed == {m \in Mentions : Visible(m) /\ Post[m] + Margin >= wm}
+    /\ LET listed == {m \in Mentions : Visible(m) /\ Post[m] + Margin >= wm}
            new == {m \in listed : Writer[m] /\ ~Skip(m)}
-           igor == IF HoldIgorRun THEN {m \in listed : Writer[m] /\ IgorHeld(m)} ELSE {}
        IN /\ queue' = new
-          /\ handedOn' = handedOn \cup new \cup igor
+          /\ handedOn' = handedOn \cup new
     /\ readAt' = now /\ phase' = "triage" /\ taken' = {}
     /\ UNCHANGED <<now, wm, held, run, rec, endReplied, replies, failed, pid,
                    spent, reqSpent, crashes, fails, spends>>
@@ -203,7 +178,7 @@ Read ==
 Take(m) ==
     /\ phase = "triage" /\ m \in queue /\ Cardinality(taken) < Cap
     /\ queue' = queue \ {m} /\ taken' = taken \cup {m}
-    /\ IF ~CanComment \/ (RecheckAtStart /\ (IgorHeld(m) \/ AnsweredForSkip(m)))
+    /\ IF ~CanComment
          THEN UNCHANGED <<held, run, rec>>
        ELSE IF spent \/ Author[m] \in reqSpent
          THEN /\ held' = held \cup {m} /\ UNCHANGED <<run, rec>>
@@ -227,7 +202,7 @@ HoldSet ==
         crashed == {m \in Mentions : rec[m][1] = "open" /\ rec[m][2] # pid}
         once == left \cup held \cup failed \cup crashed
     IN {m \in (IF HoldUnanswered THEN handedOn ELSE once) :
-            Holdable(m) /\ ~Answered(m)}
+            Holdable(m) /\ ~Answered(m) /\ m \notin unans}
 
 EndCycle ==
     /\ phase = "triage"
@@ -240,7 +215,7 @@ EndCycle ==
 (* ------------------------------ a run ---------------------------------- *)
 
 Reply(m) ==
-    /\ run[m] = "started"
+    /\ run[m] = "started" /\ m \notin gone
     /\ run' = [run EXCEPT ![m] = "replied"]
     /\ replies' = [replies EXCEPT ![m] = @ + 1]
     /\ failed' = failed \ {m}
@@ -276,50 +251,27 @@ Crash ==
     /\ UNCHANGED <<now, wm, readAt, handedOn, rec, endReplied, replies, failed,
                    spent, reqSpent, fails, spends>>
 
-(* ---------------------- an `igor run` on another host ------------------- *)
+(* ------------------- an item that stops taking replies ------------------ *)
 
-\* A person starts `igor run` for a mention on a host other than the serving
-\* process's. It reads the records triage reads, the start and end records
-\* and the replies, with run[m] standing for the serving process's start
-\* record, and writes a start record naming the tick it started; the check
-\* and the write are one step here.
-IgorStart(m) ==
-    /\ irn < MaxIgorRuns /\ now <= IgorStartBy /\ Visible(m) /\ WouldAnswer(m)
-    /\ ~AnsweredForSkip(m) /\ ~RunActive(m) /\ run[m] = "none" /\ irun[m] = "none"
-    /\ irun' = [irun EXCEPT ![m] = "started"]
-    /\ irRec' = [irRec EXCEPT ![m] = "open"]
-    /\ irStart' = [irStart EXCEPT ![m] = now]
-    /\ irn' = irn + 1
+Vanish(m) ==
+    /\ Cardinality(gone) < MaxGone /\ ~Answered(m)
+    /\ gone' = gone \cup {m}
     /\ UNCHANGED <<now, wm, phase, readAt, queue, taken, handedOn, held, run, rec,
-                   endReplied, replies, failed, pid, spent, reqSpent, crashes, fails, spends>>
+                   endReplied, replies, failed, pid, spent, reqSpent, crashes, fails, spends, unans>>
 
-\* The guard on now: task-execution's absolute ceiling kills the run before
-\* RunLimit passes, so it cannot reply after. IgorEnd has no such guard: an
-\* end record written later changes nothing, since the reply already counts.
-IgorReply(m) ==
-    /\ irun[m] = "started" /\ now < irStart[m] + RunLimit
-    /\ irun' = [irun EXCEPT ![m] = "replied"]
-    /\ replies' = [replies EXCEPT ![m] = @ + 1]
-    /\ UNCHANGED <<now, wm, phase, readAt, queue, taken, handedOn, held, run, rec,
-                   endReplied, failed, pid, spent, reqSpent, crashes, fails, spends,
-                   irRec, irStart, irn>>
-
-IgorEnd(m) ==
-    /\ irun[m] = "replied"
-    /\ irun' = [irun EXCEPT ![m] = "done"]
-    /\ irRec' = [irRec EXCEPT ![m] = "closed"]
-    /\ endReplied' = [endReplied EXCEPT ![m] = TRUE]
-    /\ UNCHANGED <<now, wm, phase, readAt, queue, taken, handedOn, held, run, rec,
-                   replies, failed, pid, spent, reqSpent, crashes, fails, spends,
-                   irStart, irn>>
-
-\* The run crashes or is killed at the ceiling, leaving its start record open.
-IgorDie(m) ==
-    /\ irun[m] \in {"started", "replied"}
-    /\ irun' = [irun EXCEPT ![m] = "dead"]
-    /\ UNCHANGED <<now, wm, phase, readAt, queue, taken, handedOn, held, run, rec,
-                   endReplied, replies, failed, pid, spent, reqSpent, crashes, fails, spends,
-                   irRec, irStart, irn>>
+\* The run's reply fails for good. With ReleaseUnanswerable its end record
+\* marks the mention unanswerable; without, the run ends as BudgetFail's
+\* does, adding the mention to failed, though no MaxFails caps it,
+\* and the source hands the mention on again.
+GiveUp(m) ==
+    /\ run[m] = "started" /\ m \in gone
+    /\ run' = [run EXCEPT ![m] = "none"]
+    /\ rec' = [rec EXCEPT ![m] = <<"closed", pid>>]
+    /\ IF ReleaseUnanswerable
+         THEN /\ unans' = unans \cup {m} /\ UNCHANGED failed
+         ELSE /\ failed' = failed \cup {m} /\ UNCHANGED unans
+    /\ UNCHANGED <<now, wm, phase, readAt, queue, taken, handedOn, held, endReplied,
+                   replies, pid, spent, reqSpent, crashes, fails, spends, gone>>
 
 (* --------------------------- the budget -------------------------------- *)
 
@@ -347,19 +299,20 @@ Serving ==
     \/ \E a \in Authors : SpendRequester(a)
 
 Next ==
-    \/ Serving /\ UNCHANGED ivars
-    \/ \E m \in Mentions : IgorStart(m) \/ IgorReply(m) \/ IgorEnd(m) \/ IgorDie(m)
+    \/ Serving /\ UNCHANGED gvars
+    \/ \E m \in Mentions : Vanish(m) \/ GiveUp(m)
 
-\* Time passes until MaxTime, cycles keep running, the serving process's
-\* runs finish, and a spent bound is restored. Crashes, failed runs and
-\* spending are bounded and need no fairness, and an `igor run` need not
-\* reply, end or die.
+\* Time passes until MaxTime, cycles keep running, runs finish, and a spent
+\* bound is restored, and a run whose reply fails for good gives up. Crashes,
+\* failed runs, spending and items that stop taking replies are bounded and
+\* need no fairness.
 Fairness ==
-    /\ WF_vars(Tick /\ UNCHANGED ivars) /\ WF_vars(Read /\ UNCHANGED ivars)
-    /\ WF_vars(EndCycle /\ UNCHANGED ivars) /\ WF_vars(Restore /\ UNCHANGED ivars)
-    /\ \A m \in Mentions : WF_vars(Take(m) /\ UNCHANGED ivars)
-                          /\ WF_vars(Reply(m) /\ UNCHANGED ivars)
-                          /\ WF_vars(End(m) /\ UNCHANGED ivars)
+    /\ WF_vars(Tick /\ UNCHANGED gvars) /\ WF_vars(Read /\ UNCHANGED gvars)
+    /\ WF_vars(EndCycle /\ UNCHANGED gvars) /\ WF_vars(Restore /\ UNCHANGED gvars)
+    /\ \A m \in Mentions : /\ WF_vars(Take(m) /\ UNCHANGED gvars)
+                          /\ WF_vars(Reply(m) /\ UNCHANGED gvars)
+                          /\ WF_vars(End(m) /\ UNCHANGED gvars)
+                          /\ WF_vars(GiveUp(m))
 
 Spec == Init /\ [][Next]_vars /\ Fairness
 
@@ -370,7 +323,6 @@ TypeOK ==
     /\ phase \in {"idle", "triage"}
     /\ queue \subseteq Mentions /\ taken \subseteq Mentions /\ held \subseteq Mentions
     /\ \A m \in Mentions : run[m] \in {"none", "started", "replied"}
-    /\ \A m \in Mentions : irun[m] \in {"none", "started", "replied", "done", "dead"}
 
 \* *An answered mention is not answered again*, with task 3.3's start and end
 \* records and 1.2c's skip: no mention gets two replies that answer it, even
@@ -383,8 +335,10 @@ WatermarkHoldsHeld ==
     phase = "idle" => \A m \in held : Answered(m) \/ wm <= Post[m]
 
 \* Every mention from someone with write access is eventually answered,
-\* where the role may comment. TLC checks this property with all of these
-\* rules in place: *A run a mention starts ends with a reply*; the watermark
+\* where the role may comment, or marked unanswerable once its item stops
+\* taking replies. TLC checks this property with all of these rules in
+\* place: *A run a mention starts ends with a reply*, including its rule on a
+\* mention that can no longer take a reply; the watermark
 \* rule of *An Igor learns it was addressed by being mentioned*; "until
 \* neither holds" in *A mention waiting for a seat is told when one
 \* returns*; and "SHALL be answered later" in *Conversation is bounded by
@@ -393,7 +347,7 @@ WatermarkHoldsHeld ==
 \* replies that it could not answer, and a decline is a reply too; the model
 \* represents both as an ordinary Reply, so "answered" covers them.
 EveryWriterAnswered ==
-    \A m \in {k \in Mentions : Writer[k] /\ CanComment} : <>Answered(m)
+    \A m \in {k \in Mentions : Writer[k] /\ CanComment} : <>(Answered(m) \/ m \in unans)
 
 \* *An Igor learns it was addressed by being mentioned*: the watermark is
 \* held only for a mention "that the role would answer", so a mention the

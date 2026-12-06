@@ -13,10 +13,10 @@
       it already handed on whose mention is answered (1.2c). The source holds its watermark below every
       mention it handed on that the role would answer until that mention is answered, whether
       it is held back (1.2g, 5.0), left untriaged (a tie on `updatedAt` included), or being
-      answered by a run that may still fail or crash (3.3). It holds its watermark the same way
-      below a mention it skipped because an `igor run` holds it (3.3), though it never handed
-      that mention on. Once nothing is answering it, the
-      next read hands it on again; it never holds its watermark for a mention it will never answer, such as one from
+      answered by a run that may still fail or crash (3.3). Once nothing is answering a
+      mention still waiting for its answer, the next read hands it on again. The source stops
+      holding its watermark for a mention whose end record marks the mention unanswerable
+      (3.3c), and it never holds its watermark for a mention it will never answer, such as one from
       someone without write access, or any mention where the role's `allow` lacks `comment`. The 120 seconds are there because a review in the comment
       state, by the pull request's own author, moved its pull request's `updated_at`, but the new
       value showed 10 to 12 seconds after the review, stamped with the review's earlier
@@ -37,9 +37,10 @@
       cycle already holds may not include the mentioning comment; reuse them only where they do
 - [ ] 1.2b Check the mention's author's write access in the mentions source, before it hands
       the item on, so a stranger's mention never brings an item to triage
-- [ ] 1.2c Every answer ends with a reply from the role's bot account linking the mention. Three
+- [ ] 1.2c Every answer ends with a reply from the role's bot account linking the mention. Four
       replies do not count as that reply: one giving only the hour seats return (1.2g), one saying
-      only that the answer waits for the share (5.0a), and a handoff posted because a seat's
+      only that the role is paused (1.2h), one saying only that the answer waits for the share
+      (5.0a), and a handoff posted because a seat's
       budget ran out. Skip a mention that has a reply that counts, a held claim for its answer, a run answering it, or a run a
       stop ended; where
       only an issue links it, post the reply with the issue's link
@@ -68,11 +69,14 @@
       its `budget_share`, none can, since the share bounds the role's own spend and `src/budget.ts`
       states no reset hour for a role passed over for it. That reply does not answer the mention. Hold the source's watermark
       below a held mention, as task 5.0 does for a mention waiting for the conversation share
-- [ ] 1.2h In the mentions source, while a `stuck-conditions` condition stops the role or every
-      seat it could answer on, hold back each mention the role would answer, with 1.2g's
+- [ ] 1.2h In the mentions source, while a rule in force other than a spent seat or
+      `budget_share` (1.2g) stops the role's new runs, such as a `stuck-conditions` condition on
+      the role or on every seat it could answer on, hold back each mention the role would answer, with 1.2g's
       exceptions for a stop and for a go-ahead lifting a stop, and keep the watermark below it
-      (1.1). Reply once, linking the mention, that the role is paused and what the condition's
-      cure key says would cure it; never post a second such reply to that mention
+      (1.1). Reply once, linking the mention, that the role is paused, with the cause where the
+      rule gives one, such as what a condition's cure key says would cure it; never post a second such reply to that mention. Once the
+      condition's cooldown has passed, answer the earliest mention held as the condition's one probe
+      item, so a role whose only incoming work is mentions can clear its condition
 - [ ] 1.3 Requests are their own source and are considered first
 - [ ] 1.4 Tests: mentioned outside the query reaches triage; a stranger's mention outside it
       does not; a request is screened like any other candidate; an answered mention is not
@@ -149,17 +153,8 @@
       mention whose run on a phase-one pull request waits for its consistency read. Have 1.2c
       skip a mention whose start record has no end record, unless the serving record of the
       process that wrote the start record, as #242's `role-process` defines it, shows that process
-      no longer serves the role, so that a run that crashed blocks nothing. A start record written by an `igor run`, which no
-      serving record names, names the run's id and host. A process on that host blocks the
-      mention while the run holds its run lock; a process on another host, which cannot read
-      that lock, blocks it until the end record appears or `task-execution`'s abandoned-tree
-      threshold has passed since the start. That threshold is above the longest one answering
-      run's working tree can be in use, and a start record covers one answering run, not the
-      whole `igor run` process. Just before
-      any run for a mention starts, read the mention's records again, and start none where
-      another run holds it or a reply counts as its answer. If a start record is never written, as
-      when a host fails while writing it, a second run may start and the mention may get two
-      replies; 1.2c's skip of a mention with a reply that counts stops a third. Give both records a kind, so that
+      no longer serves the role, so that a run that crashed blocks nothing. A lost start record costs at most one duplicate reply, since 1.2c's
+      skip of a mention with a reply that counts stops a third reply. Give both records a kind, so that
       readers counting runs, such as spend attribution, skip them. As 1.1 says, the source's
       watermark stays below the mention until it is answered
 - [ ] 3.3a Before an answer-only run posts its reply, read the item for a stop since the run
@@ -172,6 +167,13 @@
       ```
       I could not answer this. Once the problem is fixed, mention me again and I will try once more.
       ```
+- [ ] 3.3c When a run's reply fails because the mention's item was deleted or transferred, its
+      repository archived, or the role's App can no longer post there, write the end record
+      marked unanswerable. 1.2c skips such a mention, 1.1 stops holding the watermark below it,
+      and the cycle's report names it
+- [ ] 3.3d `igor run` takes, triages and replies to no mention; under `--plan` it lists the
+      mentions the source would hand on and posts nothing (#242's decision 3 keeps `igor run` a
+      dev tool not coordinated with a served role)
 - [ ] 3.3b Before posting a reply to a mention, check it with `work-claiming`'s own stop and
       go-ahead reading, which looks at a comment's opening and at "stop" beside an Igor's name; if
       either matches, reword the reply until neither does, for instance by putting "Answer:"

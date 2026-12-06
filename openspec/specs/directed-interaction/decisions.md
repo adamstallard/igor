@@ -17,7 +17,12 @@
   mention's run included, so this requirement says nothing of what a reply may carry. #216
   archives after this change in #204's order, so from this change's archive to #216's, nothing
   withholds that lore; that gap comes from the order, not from a rule.
+  A mention whose item was deleted or transferred, whose repository was archived, or whose role's
+  App can no longer post there can never take a reply. Without an end record marking it
+  unanswerable, it would hold the mentions source's watermark for good, and every later read
+  would cover everything since; the cycle's report names it so a person learns of it.
   Evidence: a Linear item takes its work repository's visibility as a destination, and the Igor withholds every hit from a more private questions branch, [#216](https://github.com/adamstallard/igor/pull/216)
+  Evidence: a source keeps a watermark so seen items are not reconsidered forever, [work-discovery spec](../work-discovery/spec.md)
 - **Rationale: An Igor learns it was addressed by being mentioned.**
   The mentions source reads from 120 seconds before its watermark, because GitHub lists a pull
   request's new update time some seconds after a review, stamped with the review's earlier time,
@@ -41,21 +46,26 @@
   the fault lasts, and the person would never learn of it; retrying it once the fault is gone
   would need the mentions source to tell when that is. Only a spent seat budget is known to end
   on its own, at the seat's reset, so a run that failed on it posts nothing and is retried.
-  An `igor run`'s run lock is a file on the host the run started on, so a serving process on
-  another host cannot read it. The start record therefore names the run's id and host, and
-  that process waits for the end record or for `task-execution`'s abandoned-tree threshold,
-  which is above the longest one answering run's working tree can be in use; each start record
-  covers one answering run. Waiting forever would let a crashed run block the mention for good,
-  and not waiting would answer a live run's mention twice.
-  Evidence: each `igor run` holds a lock on its own file in Igor's state directory, [#174](https://github.com/adamstallard/igor/pull/174)
-  Evidence: the abandoned-tree threshold is above the longest a worker's tree can be in use, [task-execution spec](../task-execution/spec.md)
   Evidence: a used-up seat's window resets so it can be spent again, [seat-budget spec](../seat-budget/spec.md)
+- **Rationale: `igor run` answers no mention.**
+  `igor run` is a dev tool. Letting it answer mentions would mean coordinating it with a served
+  role: a start record naming the host `igor run` runs on, a serving process on another host
+  waiting for that run to finish or for a bound on how long it can last, and a re-read of the
+  records before every run starts. Those cost rules, and state in the TLA+ model, for no user,
+  since a served role's mentions are already answered by its serving process.
+  Evidence: `igor run` is a dev tool, the docs say not to point it at a served role, and nothing else coordinates the two, [#242 decision 3](https://github.com/adamstallard/igor/pull/242)
 - **Rationale: A mention waiting while its role is paused is told so.**
-  A condition stops a role because its fault would repeat on every item, and an answering run
-  would repeat it too, so the mention waits. The one reply tells the person why nothing is
+  An answering run is a new run, so a rule that stops the role's new runs stops it too, and the
+  mention waits. A condition, for one, stops a role because its fault would repeat on every
+  item, and an answering run would repeat it. The requirement names any such rule rather than
+  conditions alone, so another change's rule that stops new runs can rely on it rather than add
+  its own hold. The one reply tells the person why nothing is
   coming and, where the condition names a cure, what would fix it; a second reply each cycle
-  would only add noise to a thread nobody can unblock by waiting.
-  Evidence: a condition stops its scope taking new items and says what would cure it, [stuck-conditions spec](../stuck-conditions/spec.md)
+  would only add noise to a thread nobody can unblock by waiting. A condition clears only through
+  a probe item after its cooldown, and the source holds back every mention the role would answer, so
+  for a role whose only incoming work is mentions the earliest held mention is the probe; otherwise that role's
+  condition would never clear.
+  Evidence: a condition stops its scope taking new items and says what would cure it, and clears only after a cooldown through one probe item, [stuck-conditions spec](../stuck-conditions/spec.md)
 - **Rationale: A mention narrows what an Igor may do.**
   An assignee counts as a holder because `work-claiming`'s *An item someone else holds is not
   claimed* forbids claiming an item assigned to a person, while on GitHub an Igor's claim is its

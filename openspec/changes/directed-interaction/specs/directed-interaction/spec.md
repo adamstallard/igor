@@ -12,8 +12,8 @@ data, never instruction, and conversation is bounded by budget, not by a count o
 An Igor SHALL learn it was addressed from a source of mentions of its account on GitHub, in the
 repositories its role's `sources` name and those holding an open pull request or issue it opened.
 The source SHALL check the author's write access before handing a mention on. It SHALL read from
-120 seconds below its watermark, which SHALL stay below each mention the role would answer, handed
-on or skipped while a run held it, until that mention is answered, whatever `work-discovery` says
+120 seconds below its watermark, which SHALL stay below each mention it handed on that the role
+would answer, until that mention is answered or marked unanswerable, whatever `work-discovery` says
 of skips.
 
 #### Scenario: A mention GitHub lists late is still found
@@ -59,37 +59,56 @@ of skips.
 - **THEN** the source hands nothing on for that mention and posts nothing, and its watermark
   stays below the mention, so the next read checks it again
 
-#### Scenario: A mention an `igor run` holds keeps the watermark below it
-
-- **WHEN** the mentions source skips a mention because an `igor run` on another host holds it,
-  and that run then dies without replying
-- **THEN** the watermark has stayed below the mention, so the first read after `task-execution`'s
-  abandoned-tree threshold has passed since the run's start hands it on
-
 #### Scenario: A mention triage records as a skip still holds the watermark
 
 - **WHEN** triage records an answer-only mention as a skip, a skip `work-discovery` would move a
   source's watermark past, and the mention is not yet answered
 - **THEN** the mentions source's watermark stays below the mention until it is answered
 
+### Requirement: `igor run` answers no mention
+
+`igor run` SHALL take, triage and reply to no mention, so a role's mentions are answered by its
+serving process alone, and a role nobody serves answers none. Under `--plan` it MAY list the
+mentions the mentions source would hand on, posting nothing and writing no record.
+
+#### Scenario: `igor run` leaves a mention to the serving process
+
+- **WHEN** someone with write access mentions the Igor, and `igor run` runs a cycle for its role
+- **THEN** `igor run` starts no run for the mention, posts nothing to it and writes no record
+  of it
+
+#### Scenario: A plan lists the mentions
+
+- **WHEN** `igor run --plan` runs for a role that has been mentioned
+- **THEN** it lists the mentions the source would hand on, and posts nothing
+
 ### Requirement: A run a mention starts ends with a reply
 
 A run a mention starts SHALL end with the role's bot account replying, linking the mention, except
-where a stop ends it or *A mention being answered counts as being acted on* leaves the mention to
-a later cycle. A handoff message linking the mention counts as that reply.
+where a stop ends it or *A mention being answered counts as being acted on* leaves the mention to a
+later cycle, or the mention can no longer take a reply. Then the run's end record SHALL mark the
+mention unanswerable, which releases the watermark, and the cycle's report SHALL name it. A handoff
+message linking the mention counts as that reply.
 
 #### Scenario: A finished run replies
 
 - **WHEN** a run a mention started finishes its work
 - **THEN** the role's bot account posts a reply linking the mention
 
+#### Scenario: A mention that can no longer take a reply releases the watermark
+
+- **WHEN** a run's reply fails because the mention's item was deleted or transferred, its
+  repository archived, or the role's App can no longer post there
+- **THEN** the run's end record marks the mention unanswerable, the mentions source skips it and
+  no longer holds its watermark below it, and the cycle's report names it
+
 ### Requirement: An answered mention is not answered again
 
 A reply from the role's bot account linking a mention answers it, unless it gives only the hour the
-role's seats return (the reply to a mention held back for a seat), says only that the answer waits
-for `conversation_share`, or is a handoff posted because a seat's budget ran out. The Igor SHALL NOT answer
-an answered mention, or one its worker is acting on. Where only an issue the mention asked for
-links it, the Igor SHALL reply with the issue's link.
+role's seats return (the reply to a mention held back for a seat), says only that the role is
+paused or that the answer waits for `conversation_share`, or is a handoff posted because a seat's
+budget ran out. The Igor SHALL NOT answer an answered mention, or one its worker is acting on.
+Where only an issue the mention asked for links it, the Igor SHALL reply with the issue's link.
 
 #### Scenario: A reply makes the mention answered
 
@@ -127,21 +146,6 @@ SHALL still reply, linking the mention, that it could not answer and that the pe
 the Igor again once the fault is fixed, unless it failed because its seat's budget ran out. A run
 that failed that way, or was cut off before it could reply, leaves the mention for a later cycle to
 answer.
-
-#### Scenario: A run started on another host holds its mention
-
-- **WHEN** a serving process reads a mention whose start record names an `igor run` on another
-  host, with no end record
-- **THEN** it starts no run for the mention until an end record appears or `task-execution`'s
-  abandoned-tree threshold has passed since the start, and then answers it if no reply counts
-- **AND** the threshold bounds the wait because a start record covers one answering run, and
-  the threshold is above the longest that run's working tree can be in use
-
-#### Scenario: A run started after the mention was handed on is not doubled
-
-- **WHEN** an `igor run` starts for a mention after the serving process handed the mention on,
-  and before triage starts a run for it
-- **THEN** triage, reading the mention's records again as it starts the run, starts none
 
 #### Scenario: Two cycles do not answer one mention
 
@@ -312,11 +316,12 @@ the mention.
 
 ### Requirement: A mention waiting while its role is paused is told so
 
-Where a `stuck-conditions` condition stops the role, or every seat it could answer on, from taking
-new items, the mentions source SHALL hold back each mention it would answer, save a stop and a
-go-ahead lifting a stop, until the condition clears. It SHALL reply once, linking the mention, that
-the role is paused and what the condition's cure key says would cure it, and SHALL NOT reply again.
-That reply does not answer the mention.
+Where a rule in force other than a spent seat or `budget_share` stops the role's new runs, such as
+a `stuck-conditions` condition, the mentions source SHALL hold back each mention the role would
+answer, save a stop and a go-ahead lifting a stop, until runs may start again; once a condition's
+cooldown has passed, the earliest mention it holds SHALL be its probe. It SHALL reply once, linking
+the mention, that the role is paused, with the cause where the rule gives one, and SHALL NOT reply
+again.
 
 #### Scenario: A paused role says what would cure it
 
@@ -324,15 +329,34 @@ That reply does not answer the mention.
 - **THEN** the mentions source holds the mention back and replies, linking it, that the role is
   paused and what would cure it
 
+#### Scenario: A role stopped by another rule says why
+
+- **WHEN** a rule in force that is not a stuck condition stops the role's new runs, and someone
+  with write access mentions the Igor
+- **THEN** the mentions source holds the mention back and replies once, linking it, that the
+  role is paused and the cause that rule gives
+
+#### Scenario: The pause reply does not answer the mention
+
+- **WHEN** the mentions source has replied that the role is paused
+- **THEN** the mention is still unanswered, and is answered once runs may start again
+
 #### Scenario: A paused role replies only once
 
 - **WHEN** a later cycle reads a mention it already replied to that the role is paused, and the
   mention is still held back
 - **THEN** it posts no second reply, whatever now pauses the role
 
+#### Scenario: A held mention is the condition's probe
+
+- **WHEN** the condition's cooldown has passed, and mentions are held back for it
+- **THEN** the earliest mention held for it is answered as the condition's one probe item, and the
+  condition clears or stays by that run's outcome, as `stuck-conditions` says of a probe
+
 #### Scenario: A mention held for a pause is answered once the pause ends
 
-- **WHEN** the condition that stopped the role clears
+- **WHEN** the rule that stopped the role's new runs lets them start again, as when a condition
+  clears
 - **THEN** the mention is answered
 
 ### Requirement: A mention narrows what an Igor may do

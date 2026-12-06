@@ -9,34 +9,6 @@ is drastic. `conversation_share` bounds what an exchange spends, and a stop ends
 bounds its noise. *Recommended:* nothing for now, since no requirement of this change waits on
 the answer.
 
-### Whether a held mention may be a stuck condition's probe
-
-A condition clears only when, after a cooldown, its scope takes one probe item that does not
-fail the same way (`stuck-conditions`). The mentions source holds every mention back while a
-condition stops the role, so a role whose only incoming work is mentions never takes a probe,
-the condition never clears, and its held mentions are never answered. *Recommended:* let the
-first held mention be the probe once the cooldown has passed, since answering it tests the
-fault as a discovered item would.
-
-### Whether this change reverses #242's rule that `igor run` is not coordinated with a served role
-
-#242's decision 3 says `igor run` is a dev tool, that the docs say not to point it at a served
-role, and that nothing else coordinates the two; coordinating them is one of its non-goals. This
-change does coordinate them, in three ways: a start record names the `igor run`'s host, a
-serving process on another host waits for that run, and every run reads the mention's records
-again before it starts. *Recommended:* keep this change's rules, and have #242 drop the
-non-goal. Otherwise, when a person runs `igor run` for one mention on a served role, the mention
-gets two replies, one from that run and one from the serving process.
-
-### What happens to a mention that can no longer be answered
-
-The watermark stays below a mention until it is answered. A mention on an item since deleted or
-transferred, or in a repository since archived, or for a role whose App was removed, can never
-be answered, so it pins the watermark for good and every later read covers everything since.
-*Recommended:* when a reply fails because the item or repository can no longer take one, or the
-role's App can no longer post there, write an end record marking the mention unanswerable, which stops it holding the watermark, and say
-so in the cycle's report.
-
 ### Whether a role that claims on Linear asks numbered questions
 
 A role that claims on Linear opens its pull requests on GitHub. An option chosen there gets only
