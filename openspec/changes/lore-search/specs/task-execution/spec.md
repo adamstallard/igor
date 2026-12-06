@@ -38,10 +38,10 @@ questions-branch files a run reports are outside the list: `lore-firing` alone g
 ### Requirement: Transcripts and outcomes are captured to the state branch
 
 Execution SHALL record the worker transcript, the reported cost, and the outcome. These SHALL
-be written to the state branch, never to the destination's default branch. The exceptions are
-a flagged run's transcript (*A flagged run writes no transcript*) and the transcript of a run that
-`lore-firing`'s *A run given a more private answer writes to the state branch only as a flagged run does* covers: each path holds only
-the line *A flagged run writes no transcript* sets.
+be written to the state branch, never to the destination's default branch. Transcripts of
+two kinds of run are not recorded: in place of each, its state-branch path holds only a fixed line, set
+by *A flagged run writes no transcript* for a flagged run and by *A run given a more private answer
+writes a fixed line in place of its transcript* for a run given such an answer.
 
 #### Scenario: Transcript persisted off the main line
 
@@ -252,6 +252,22 @@ log." Its outcome, its cost and its ledger row SHALL still be written.
 - **THEN** no transcript of it is written to the state branch, and its transcript path holds only
   the withheld line
 - **AND** its outcome, cost and ledger row are written
+
+### Requirement: A run given a more private answer writes a fixed line in place of its transcript
+
+Where `lore-firing`'s *A run given a more private answer writes its records without their content* covers a run, the Igor SHALL write to
+the run's transcript path, in place of its transcript, only this line, which points to the run's action log
+on the state branch:
+
+```text
+Transcript withheld: this run was given an answer from a more private repository. See the action log.
+```
+
+#### Scenario: A run given a more private answer names why its transcript is withheld
+
+- **WHEN** `file-answer` gives a run on an item of the public `o/web` the answer to a question on
+  the private `o/api`, and the lore repository is public
+- **THEN** the run's transcript path holds only the line above
 
 ### Requirement: A flagged run publishes no excerpt of its result
 

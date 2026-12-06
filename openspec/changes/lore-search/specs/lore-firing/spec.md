@@ -965,26 +965,29 @@ worker's user can traverse the state directory and must not read a private repos
 - **WHEN** the Igor writes a handback's file under `handbacks/`
 - **THEN** the file has mode 0600, and `handbacks/` and each directory under it mode 0700
 
-### Requirement: A run given a more private answer writes to the state branch only as a flagged run does
+### Requirement: A run given a more private answer writes its records without their content
 
-Where `file-answer`, the skill script that gives a later run a person's answer, gave a run an
-answer from a repository more private than the lore repository, whose visibility the Igor's state
-branch shares, the Igor SHALL write to the state branch for that run only what it writes for a
-flagged run (`task-execution`): no transcript, an action log of names only and a ledger row of names and fixed words, since its
-transcript, log and commands can hold that answer.
+Where `file-answer` has given a run an answer from a repository more private than the lore
+repository, whose visibility the state branch has, the Igor SHALL write the run's ledger row,
+action log and transcript without their content, as `visibility-guard`'s (#220) *Nothing from a
+private repository is written to a public state branch* does on a mismatch, but raise none of the
+alerts it raises for a store whose visibility no longer fits, since that guard compares only the
+run's own repository.
 
 #### Scenario: A private answer stays out of a public state branch's transcript
 
 - **WHEN** `file-answer` gives a later run on an item of the public `o/web` the answer to a question
   on the private `o/api`, and the lore repository is public
-- **THEN** that run's transcript path holds only the line *A flagged run writes no transcript* sets
+- **THEN** that run's transcript path holds only the fixed line `task-execution` sets for a run
+  given a more private answer
 
 #### Scenario: A private answer stays out of a public state branch's log and ledger
 
 - **WHEN** that run's worker is denied a command whose arguments hold the answer, and the run ends
   in an error whose message holds it
-- **THEN** its action log holds the command's name only, and its ledger row holds only names and
-  fixed words
+- **THEN** its records hold neither the command's arguments nor the error's text, and keep fields
+  such as the run's cost and outcome, which `visibility-guard`'s *What a run's content is* does not
+  count as content
 
 ### Requirement: Only the process holding a private question's handbacks file answers it
 
