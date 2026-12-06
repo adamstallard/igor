@@ -1,7 +1,6 @@
 ## Open Questions
 
-Of the two questions below, task 4.3 measures the lapse bound's margin. No task in this change
-answers the midnight-gap question, and task 4.5 files it as an issue for later work.
+Task 4.3 measures the lapse bound's margin, the one question below.
 
 - **Whether the probe's lapse bound, `SWEEP_AFTER_MS`, still exceeds a live row's longest life by 5
   minutes.** *Every Igor in a scope judges a probe row's lapse alike, from the log* requires that
@@ -22,12 +21,20 @@ answers the midnight-gap question, and task 4.5 files it as an issue for later w
   follows from that deadline. Igor refuses a role whose claim settle interval exceeds that largest
   value, and names the value in the refusal (*A role whose claim settle interval would break the
   lapse margin is refused*).
-- **Whether, and by what path, the midnight gap can give a second probe.** Igor A gives up on its
-  probe row's append, and the store accepts the row late, at midnight, into the earlier day's
-  partition, ahead of Igor B's row, already read as deciding. A voids its late row, and a void ends
-  the row it names once both have landed. Two paths to a second taker remain open. In the first, a
-  third Igor, C, rereads between A's late row landing and its void. C sees A's row as deciding and
-  takes nothing itself, but whether any reread in that window lets a second Igor take an item is
-  part of this question. In the second, A's void fails to append, and no rule in force retries it.
-  If neither path can happen, no second probe follows, and *Exactly one Igor takes a due probe,
-  decided by the log after it writes* could promise exactly one taker at midnight too.
+
+## Decisions
+
+- **A second probe at midnight is judged, not prevented.** *Exactly one Igor takes a due probe,
+  decided by the log after it writes* allows a second taker where, at midnight, a row accepted
+  late lands ahead of a row already read as deciding. Which path could give one is unproven: Igor
+  A's row, which A gave up on, lands ahead of Igor B's, but A takes no item; a third Igor that
+  rereads before A's void lands sees A's row deciding, not its own; and A's void may fail to
+  append, leaving A's row to hold the scope until it lapses. The change does not need the answer.
+  *A cooldown's probe items are judged once no probe row can still land* stops new bids once a run
+  row of the cooldown has met the condition or counted as clearing, and holds the judgement a probe
+  settle interval past that row. Every bid begun before it has then landed or been given up, so
+  any second probe item is judged with the first, and a given-up row that lands later takes no
+  item and reopens nothing. `ProbeClaimJudge.tla` checks this, written for any number of bids and
+  checked for three: each bid's row may land anywhere in storage order, which allows more than one
+  probe item. `JudgedTogether` holds there, and fails in `NoWaitJudge.cfg`, which judges without
+  waiting.

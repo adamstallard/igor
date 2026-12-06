@@ -55,6 +55,12 @@
       way. Today `conditionOf` lets whichever probe item's run row landed last win. Tests: *A
       meeting probe run outweighs a clearing one*, *A meeting run that lands first still outweighs a
       clearing one* and *A clearing run does not clear while another probe row is open*
+- [ ] 2.10 Once a run row of the cooldown has met the condition or counted as clearing, bid for
+      that condition's probe no more, and judge the cooldown's probe items no sooner than a probe
+      settle interval after that row landed. Never reopen a judgement: a probe row given up before
+      the judgement takes no item, even where it lands after. Tests: *A late probe row is judged
+      with the others*, *No bid follows a settling run row* and *A row given up before judging
+      does not reopen it*
 
 ## 3. Tests
 
@@ -134,8 +140,6 @@
         drops them. This change needs neither the keepalive nor that poll interval if task 4.3 finds
         that `SWEEP_AFTER_MS` outlasts a live probe row by 5 minutes; if it does not, the probe
         needs a lapse rule of its own before this change archives
-- [ ] 4.5 Before archiving, file an issue for the question `design.md` leaves open, by what path
-      the midnight gap can give a second probe; tick this task with a pointer to it
-- [ ] 4.6 At archive, move this change's `model/` directory to `openspec/specs/stuck-conditions/model/`, where spec-check
+- [ ] 4.5 At archive, move this change's `model/` directory to `openspec/specs/stuck-conditions/model/`, where spec-check
       keeps a capability's models, and point `.github/workflows/tla-probe-claim.yml` at it in
       place of the archived change's path it watches today

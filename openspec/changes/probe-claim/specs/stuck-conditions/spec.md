@@ -304,6 +304,33 @@ say.
   counts as clearing lands while the other's probe row has not ended
 - **THEN** the condition does not yet clear, and is judged once that probe row ends
 
+### Requirement: A cooldown's probe items are judged once no probe row can still land
+
+No Igor SHALL bid for a condition's probe once a run row of the cooldown has met the condition or
+counted as clearing. The cooldown's probe items SHALL be judged no sooner than a probe settle
+interval after the first such row landed, so every bid begun before it has landed or been given
+up, and a late probe row is judged with the others. A judgement SHALL NOT be reopened: a probe row
+given up before the judgement takes no item, even where it lands after.
+
+#### Scenario: A late probe row is judged with the others
+
+- **WHEN** at midnight two Igors bid for one condition's probe, Igor B's probe item's run row
+  counts as clearing, and Igor A's probe row, which takes a probe item, has not yet landed
+- **THEN** the condition is not judged until a probe settle interval after B's run row landed, and
+  A's probe item is judged with B's
+
+#### Scenario: No bid follows a settling run row
+
+- **WHEN** a probe item's run row in a cooldown has counted as clearing, and the condition has not
+  yet been judged
+- **THEN** no Igor bids for that condition's probe
+
+#### Scenario: A row given up before judging does not reopen it
+
+- **WHEN** a condition's probe items have been judged, and a probe row whose append its Igor gave up
+  lands after that, ahead of rows already read
+- **THEN** that Igor takes no item and voids the row, and the judgement stands
+
 ### Requirement: An Igor whose clock is more than 2.5 minutes off bids for no probe
 
 Before each probe bid, an Igor SHALL compare the `Date` header of its latest response from GitHub
