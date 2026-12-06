@@ -1,16 +1,19 @@
-# Runs TLC on the TLA+ model of the OpenSpec change directed-interaction: the
-# mentions source of one role, its watermark across cycles, the mentions it
-# holds back, and the runs that answer them, crashes included.
+# Runs TLC on the TLA+ model of the OpenSpec change directed-interaction
+# (model/Mentions.tla). The model covers how one Igor role learns of GitHub
+# mentions of its account: the source that lists them each cycle, the
+# watermark it reads from, the mentions it holds back, and the runs that
+# answer them, including runs that crash partway.
 #
 # - "TLC <config>": the change as specified. Each configuration the matrix
 #   below lists must pass, so a failure is a regression in the spec or the
 #   model. A configuration added to model/ runs only once it is listed.
-# - "TLC negative configurations": each rule that the model showed that the
-#   change needs is a constant in the model, and each file in
-#   model/negative/, named No<rule>.cfg, turns off one rule or sets Margin
-#   to 0 (NoHoldOnlyAnswerable.cfg also turns on the earlier rule it guards
-#   against). TLC must find a violation there; a file that passes means the
-#   model does not show that rule is needed.
+# - "TLC negative configurations": the model makes each rule the change
+#   needs a constant that a configuration can turn off. The job runs every
+#   model/negative/No*.cfg file, and each turns off one rule. NoMargin.cfg
+#   instead sets Margin, how far below its watermark the source reads, to 0.
+#   NoHoldOnlyAnswerable.cfg also takes the `comment` permission from the
+#   role, the only case where that rule matters. TLC must find a violation
+#   in each file, and the job fails on any file where it finds none.
 #
 # To move to another tla2tools.jar release, change TLA_TOOLS_VERSION and
 # TLA_TOOLS_SHA256 together: the checksum step rejects any other file.
