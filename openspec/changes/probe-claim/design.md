@@ -1,7 +1,6 @@
 ## Open Questions
 
-Task 4.3 measures the lapse bound's margin, the first question below. The second is for the owner to
-decide.
+Task 4.3 measures what the lapse bound's margin depends on, the one question below.
 
 - **Whether the probe's lapse bound, `SWEEP_AFTER_MS`, still exceeds a live row's longest life by 5
   minutes.** *Every Igor in a scope judges a probe row's lapse alike, from the log* requires that
@@ -24,14 +23,3 @@ decide.
   lapse margin is refused*). If the measured parts leave no claim settle interval that keeps the
   margin, a probe row cannot lapse at `SWEEP_AFTER_MS`, and the probe needs a lapse rule of its own
   before this change archives; task 4.4's entry for #242 already says so.
-
-- **Whether an unended probe row of an earlier cooldown still holds the scope once a later
-  occurrence has landed.** *A probe row ends with its run, its own void row or its lapse* says a
-  probe row holds the scope for its key until it ends, which reads as key-wide: the earlier
-  cooldown's open probe row would keep holding the scope. `ProbeClaim.tla` reads it per cooldown:
-  `Due` and `Deciding` look only at the current cooldown's probe rows, and its properties are
-  checked that way. The two differ only where an earlier cooldown's probe row is still open when the
-  next occurrence lands, such as a probe row whose run row is still in flight when another probe
-  item's meeting run row of the same cooldown lands first. Under the per-cooldown reading the new
-  cooldown can be probed and judged before that run row lands; under the key-wide reading it cannot.
-  The owner picks one; the requirement is then stated that way and the model made to match.

@@ -36,6 +36,13 @@
 (* first row to the current cooldown's occurrence row. Every property is *)
 (* checked across the new occurrences that MaxRounds allows.             *)
 (*                                                                         *)
+(* A probe row of an earlier cooldown that has not ended, such as a      *)
+(* loser's probe row, whose void row is still in flight when the         *)
+(* winner's meeting run row lands, holds the scope for the condition's   *)
+(* key; the constant KeyWide is this rule. Until that row ends, Due is   *)
+(* false and no probe row of the new cooldown decides. OneProbePerKey    *)
+(* checks that no Igor takes a probe item meanwhile.                     *)
+(*                                                                         *)
 (* Where every rule is TRUE, two things the change provides for never    *)
 (* happen here. A cooldown never has two meeting run rows: only one Igor *)
 (* takes a probe item at a time (ExactlyOneProbe), its probe row decides *)
@@ -107,7 +114,8 @@ CONSTANTS
     VoidLoser,        \* an Igor whose row does not decide voids it
     FailedTakesNone,  \* an Igor whose append failed takes no item
     VoidFailed,       \* ... and voids the row it tried to append
-    VoidAbandoned     \* an Igor that took the item and ends with no run row voids its row
+    VoidAbandoned,    \* an Igor that took the item and ends with no run row voids its row
+    KeyWide           \* an unended probe row of an earlier cooldown holds the scope
 
 Igors == First \cup Second
 RoleOf == [i \in Igors |-> IF i \in First THEN 1 ELSE 2]
@@ -182,16 +190,28 @@ Ended(lg, k) ==
 \* whatever their storage order.
 ProbeRows(lg) == {k \in 1..Len(lg) : lg[k].t = "probe" /\ lg[k].occ \in Gen(lg)}
 
-\* The index of the probe row that holds the scope, or 0 where none does.
+\* Unended probe rows of earlier cooldowns: those naming an occurrence row
+\* other than the current cooldown's, which can only be an earlier one.
+Earlier(lg) == {k \in 1..Len(lg) : lg[k].t = "probe" /\ lg[k].occ \notin Gen(lg) /\ ~Ended(lg, k)}
+
+\* The index of the current cooldown's probe row that decides, or 0 where none
+\* does. With KeyWide, none decides while a probe row of an earlier cooldown
+\* is unended.
 Deciding(lg) ==
     LET P == ProbeRows(lg)
         U == {k \in P : ~Ended(lg, k)}
-    IN IF OldestDecides
+    IN IF KeyWide /\ Earlier(lg) # {} THEN 0
+       ELSE IF OldestDecides
          THEN (IF U = {} THEN 0 ELSE Min(U))
          ELSE (IF P = {} THEN 0
                ELSE IF Ended(lg, Max(P)) THEN 0 ELSE Max(P))
 
-Due == cooled = Last(log) /\ ~Cleared(log) /\ Deciding(log) = 0
+\* The index of the probe row that holds the scope, or 0 where none does: with
+\* KeyWide, the oldest unended probe row of an earlier cooldown, if any;
+\* otherwise the deciding row.
+Holder(lg) == IF KeyWide /\ Earlier(lg) # {} THEN Min(Earlier(lg)) ELSE Deciding(lg)
+
+Due == cooled = Last(log) /\ ~Cleared(log) /\ Holder(log) = 0
 
 PosOf(id) == CHOOSE k \in 1..Len(log) : log[k].t = "probe" /\ log[k].id = id
 Landed(id) == \E k \in 1..Len(log) : log[k].t = "probe" /\ log[k].id = id
@@ -242,15 +262,18 @@ Start(i) ==
 \* An append lands, at the end or, late, ahead of rows that landed while it was in
 \* flight. Two cuts keep the model finite and small, and neither changes what
 \* any step reads:
-\*   - rows older than the last occurrence are never read again, so the log is
-\*     cut to start at the last occurrence. An append in flight from before the
-\*     cut has issue = 0 and may land at position 1, ahead of the last
-\*     occurrence. Any other row there is never read again, and the model
-\*     drops this one too. A reader would read a meeting run row landing
-\*     there, as the occurrence row, but the dropped append is never one:
-\*     it would be a second meeting run row of the cooldown the last
-\*     occurrence ended, and the header explains why no cooldown here has
-\*     two;
+\*   - once none of the rows older than the last occurrence is an unended probe
+\*     row, which may still hold the scope, none of them is read again, and the
+\*     log is cut to start at the last occurrence. An append in flight from
+\*     before the cut has issue = 0 and may land at position 1, ahead of the
+\*     last occurrence, and the model drops it. A reader would read it there if
+\*     it were a meeting run row, as the occurrence row, or a probe row of an
+\*     earlier cooldown, as holding the scope. With every rule TRUE it is never
+\*     either: the header explains why no cooldown here has two meeting run
+\*     rows, and why no probe row of an earlier cooldown lands after a later
+\*     occurrence. With a rule FALSE, in a negative configuration, it may be,
+\*     and the model may then miss behaviours, though every violation TLC
+\*     reports is still a run of the model;
 \*   - with nothing in flight and every probe row ended (`quiet`), the log is
 \*     cut to the last occurrence and any run that cleared it.
 Land(f) ==
@@ -260,13 +283,16 @@ Land(f) ==
                       ELSE SubSeq(log, 1, p-1) \o <<f.row>> \o SubSeq(log, p, Len(log))
              shifted == {IF g.issue >= p THEN [g EXCEPT !.issue = @ + 1] ELSE g
                          : g \in inflight \ {f}}
-             cut == Last(grown) - 1
+             \* Rows before the last occurrence are kept while one of them is an
+             \* unended probe row, which may still hold the scope.
+             cut == IF \E k \in 1..Last(grown)-1 : grown[k].t = "probe" /\ ~Ended(grown, k)
+                    THEN 0 ELSE Last(grown) - 1
              kept == {[g EXCEPT !.issue = IF @ > cut THEN @ - cut ELSE 0] : g \in shifted}
              live == {grown[k].id : k \in cut+1..Len(grown)} \cup {g.row.id : g \in kept}
              trimmed == SubSeq(grown, cut+1, Len(grown))
              \* With nothing in flight and every probe row ended, only the last
              \* occurrence and whether a run cleared it are ever read again.
-             quiet == kept = {} /\ \A k \in ProbeRows(trimmed) : Ended(trimmed, k)
+             quiet == kept = {} /\ \A k \in 1..Len(trimmed) : trimmed[k].t = "probe" => Ended(trimmed, k)
              closed == {k \in 2..Len(trimmed) : trimmed[k].t = "run" /\ trimmed[k].out = "clear"
                                                 /\ trimmed[k].occ \in Gen(trimmed)}
          IN /\ log' = IF ~quiet THEN trimmed
@@ -442,12 +468,21 @@ ExactlyOneProbe ==
 \* its Igor died or its end was lost. It holds whenever every Void rule
 \* constant is TRUE.
 HeldOnlyByItsProbe ==
-    LET d == Deciding(log) IN
+    LET d == Holder(log) IN
     d # 0 =>
         LET p == log[d] IN
         \/ p.id \in orphaned
         \/ \E i \in Igors : attempt[i] = p.id /\ pc[i] \in Active
         \/ \E f \in inflight : f.row.t \in {"void", "run"} /\ Ends(f.row, p)
+
+\* Requirement *A probe row ends with its run, its own void row or its lapse*:
+\* a probe row holds the scope for its key until it ends, even after a later
+\* occurrence lands. So no Igor takes a probe item while a probe row of an
+\* earlier cooldown is unended. With ExactlyOneProbe, which covers one
+\* cooldown, this gives one probe per key at a time. It holds with
+\* KeyWide TRUE; NoKeyWide.cfg shows it fails without.
+OneProbePerKey ==
+    (\E i \in Igors : pc[i] \in {"claiming", "running"}) => Earlier(log) = {}
 
 \* Requirement: A due probe is eventually taken; its scenario "A due probe is
 \* taken". Once the cooldown has passed and the condition is not closed, some

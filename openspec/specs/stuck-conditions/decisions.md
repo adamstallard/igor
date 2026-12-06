@@ -79,6 +79,18 @@
   of. Naming the occurrence its bid read ties the row to its own cooldown whatever its storage
   order, and the judgement row lists the probe rows of its own cooldown only.
   Evidence: in `ProbeClaimMember.tla`, a meeting run row of occurrence 0's probe items starts occurrence 1, and rows land anywhere in storage order. `JudgedWithOwnCooldown` says a reader that finds a cooldown ready to judge judges it from the probe rows naming its occurrence. Where membership comes from the occurrence a row names, in `ProbeClaimMember.cfg`, the property holds by definition, so its passing is no evidence for the rule. The evidence is that TLC finds a violation where membership comes from storage order, in `negative/NoOccurrenceMember.cfg`: a meeting run row lands ahead of another probe item's row of the same occurrence, and the reader judges that occurrence's cooldown without it. [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs both, and requires the second to fail
+- **Rationale: A probe row ends with its run, its own void row or its lapse.**
+  One probe per key at a time. A probe row that has not ended may still be at work: where two
+  probe items of one cooldown run at midnight, one's meeting run row can land while the other's
+  run is still under way or its run row on its way, and that run can meet the condition or clear
+  it. If a later occurrence released the scope, a probe of the new cooldown could then be taken
+  and judged while the earlier one is still under way, so two probes of one key would overlap, and
+  the new cooldown would be judged from a log that lacks the earlier run's outcome. A reader
+  cannot tell a row still at work from one whose void row is merely in flight, so every unended
+  row holds the scope until its run row, void row or lapse ends it. The cost is a wait no longer
+  than the lapse rule allows. The model reaches the second case only, and that is enough to show
+  the per-cooldown reading takes a probe while an earlier row is unended.
+  Evidence: TLC finds a violation of `OneProbePerKey` in the change's model with this rule turned off, in `NoKeyWide.cfg`: a losing Igor's void row is still on its way when the winner's meeting run row lands, and another Igor takes a probe item of the new cooldown while the loser's row is unended. With it on, `ProbeClaimRounds.cfg` and `ProbeClaimRoundsLate.cfg` find none. [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs them all and requires the first to fail
 - **Rationale: A condition's probe items are judged together.**
   The change allows two probe items to run for one condition at midnight, where a probe row lands
   late, earlier in storage order than a row already read as deciding. Their run rows then land in
@@ -162,7 +174,9 @@
   within the deadline, so every such row has landed. Every measured read, made 0.49 to 5 seconds
   after the write, showed it, so a read made 5 minutes after leaves a wide margin. The measurement
   covers one host, one small repository and one file, and no read earlier than half a second after
-  the write returned.
+  the write returned. The reread starts at the reader's yesterday because a row goes to its
+  writer's clock's day, and hosts' clocks differ by minutes, so a row landing now is dated no
+  earlier than that.
   Evidence: on 2026-12-05, in `adamstallard/igor-throwaway-tests` on a branch since deleted, so the result is checked by repeating these steps, two clients (a user's token and the `igor-generalist` App's) took turns as writer over 60 trials; each write was `appendRecord`'s own append, a GET for content and sha then a PUT with that sha; the other client then read the file through the contents API at the branch ref, through a directory listing compared with the PUT's blob sha as `readLog` does, and through `git/ref/heads/<branch>`, compared with the commit the PUT made, first 0.49 to 0.89 seconds after the PUT returned and again at 1 and 5 seconds; every read showed the write, 0 misses in 180 reads per method, and no append was lost, [GitHub REST: create or update file contents](https://docs.github.com/en/rest/repos/contents#create-or-update-file-contents)
 - **Rationale: A condition is rebuilt from the execution log alone.**
   A lock file per condition, created only if absent, would decide a probe in one step, but it is

@@ -3,7 +3,8 @@
 - [ ] 1.1 Give every probe row an identifier unique to it, and have a void row carry the
       identifier of the row it ends
 - [ ] 1.2 In `probeRunning`, which answers for one condition key, the probe row that holds the
-      condition's scope, stopping work there while the probe runs, is found among the probe rows
+      condition's scope, stopping work there while the probe runs, is an unended probe row of an
+      earlier cooldown where there is one (task 1.4a); otherwise it is found among the probe rows
       whose named occurrence row (task 2.13) is the condition's last occurrence row: the oldest of
       them, in storage order, that has not ended or lapsed.
       Read
@@ -16,6 +17,11 @@
       probe's run row carries the identifier of each probe row of its bid, and ends only those
 - [ ] 1.4 Expose, beside `conditionOf`, which probe row holds the scope, so the caller can tell
       whether it is its own
+- [ ] 1.4a An unended probe row of an earlier cooldown holds the scope for its key until its run
+      row, void row or lapse ends it, even after a later occurrence lands: task 1.2 finds it as the
+      row holding the scope, task 1.4 exposes it, and no probe row of the new cooldown decides or
+      is judged meanwhile. Tests: *A probe row of an earlier cooldown holds the scope after a later
+      occurrence*
 - [ ] 1.5 Make `readLog` cache only partitions older than the reader's yesterday, so every read
       of the log shows a void or run row accepted late into yesterday's partition, and correct
       the comment on `readLog` in `src/state.ts`, which says a past day's partition never

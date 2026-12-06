@@ -1,5 +1,37 @@
 ## ADDED Requirements
 
+### Requirement: An Igor's reread after its probe row lands is fresh, in storage order
+
+Storage order is the order the log's rows come back in: UTC-day partitions, earlier first, each in
+the order the store (the state branch's host) accepted them. A row goes to its writer's clock's day
+and lands once accepted; timestamps never order rows. An Igor's reread after its probe row lands
+SHALL show every row landed before the reread, reading uncached every partition dated from its own
+yesterday on, and SHALL fail whole if one of them, or their list, is unreadable.
+
+#### Scenario: A row accepted late into yesterday's partition is read
+
+- **WHEN** an Igor has read yesterday's partition, and then another Igor's probe row, stamped just
+  before midnight, is accepted into it while its writer still waits on that append
+- **THEN** the first Igor's reread reads that partition again rather than reuse its
+  earlier read, and shows the late row
+
+#### Scenario: A later day's partition from a host whose clock is ahead is read
+
+- **WHEN** another Igor's host, whose clock is ahead of the reader's, has filed a probe row in a
+  partition dated after the reader's today
+- **THEN** the reader's reread reads that partition fresh, and shows the row
+
+#### Scenario: A partition that cannot be read fails the read
+
+- **WHEN** one of the partitions from yesterday on, or the list of partitions, cannot be read
+  during the reread
+- **THEN** the read fails as a whole
+
+#### Scenario: A row landed in today's partition is read
+
+- **WHEN** another Igor's probe row landed in today's partition before the reread
+- **THEN** that read shows the row
+
 ### Requirement: A probe row names its bid, and a void row the probe row it ends
 
 A probe row is what an Igor appends to bid for a probe, one per key its item probes. It SHALL name
@@ -64,39 +96,6 @@ further recurrence, and a row naming it SHALL count in the cooldown the first st
 - **THEN** the reader's next read takes the second as the occurrence row, and a probe row naming
   either still counts in the cooldown the occurrence row starts
 
-### Requirement: An Igor's reread after its probe row lands is fresh, in storage order
-
-Storage order is the order the log's rows come back in: UTC-day partitions, earlier first, each in
-the order the store (the state branch's host) accepted them. A row goes to its writer's clock's day
-and lands once accepted; timestamps never order rows. An Igor's reread after its probe row lands
-SHALL show every row landed before it, reading uncached every partition from its own yesterday on
-and every later-dated one, and SHALL fail as a whole if the partition list or a partition is
-unreadable.
-
-#### Scenario: A row accepted late into yesterday's partition is read
-
-- **WHEN** an Igor has read yesterday's partition, and then another Igor's probe row, stamped just
-  before midnight, is accepted into it while its writer still waits on that append
-- **THEN** the first Igor's reread reads that partition again rather than reuse its
-  earlier read, and shows the late row
-
-#### Scenario: A later day's partition from a host whose clock is ahead is read
-
-- **WHEN** another Igor's host, whose clock is ahead of the reader's, has filed a probe row in a
-  partition dated after the reader's today
-- **THEN** the reader's reread reads that partition fresh, and shows the row
-
-#### Scenario: A partition that cannot be read fails the read
-
-- **WHEN** one of the partitions from yesterday on, or the list of partitions, cannot be read
-  during the reread
-- **THEN** the read fails as a whole
-
-#### Scenario: A row landed in today's partition is read
-
-- **WHEN** another Igor's probe row landed in today's partition before the reread
-- **THEN** that read shows the row
-
 ### Requirement: A probe row ends with its run, its own void row or its lapse
 
 A probe row ends with a later run row naming it, a void row naming it wherever it lands, a judgement
@@ -105,6 +104,12 @@ it is the oldest unended probe row in storage order for its key and its cooldown
 is current. It SHALL hold the scope for its key until it ends, ceasing for an Igor that reads its
 end; meanwhile no other probe row for its key decides, save a given-up one landing ahead at
 midnight.
+
+#### Scenario: A probe row of an earlier cooldown holds the scope after a later occurrence
+
+- **WHEN** a probe row of one cooldown is unended, its void row still on its way, and a meeting run
+  row starting the next cooldown lands
+- **THEN** no Igor takes or judges a probe of the new cooldown until that probe row ends
 
 #### Scenario: An end accepted late into yesterday's partition is read
 
