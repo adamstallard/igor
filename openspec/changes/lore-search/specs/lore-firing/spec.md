@@ -578,7 +578,7 @@ place of a transcript.
 - **WHEN** a run on an issue of the public `o/web` got an answer from the private `o/api`, and a
   later cycle resumes it to record a review that #150's budget gate had deferred
 - **THEN** the pull request body that cycle writes holds no excerpt of the worker's result
-- **AND** that cycle publishes nothing holding a line of the answer copied whole
+- **AND** that cycle publishes nothing holding an answer line of 20 or more characters, once stripped, copied whole
 
 ### Requirement: An Igor publishes the citations its worker reports
 

@@ -118,9 +118,10 @@
       role fixture that lists it
 - [ ] 3.10 Before publishing a pull request, comment, handback or questions-branch file for a run
       that `file-answer` gave an answer from a repository more private than the item's
-      repository, the Igor strips each line of the text it would publish and of the answer of all whitespace and of Markdown markup: list markers, checkboxes, heading `#`s,
+      repository, the Igor strips whitespace and Markdown markup from each line of the answer and of the
+      text it would publish. The markup removed is list markers, checkboxes, heading `#`s,
       blockquote `>`s, emphasis and strikethrough marks, backticks, table pipes and rules, and a
-      link's or image's URL, keeping its text. Where a line of that text equals an answer
+      link's or image's square brackets and parentheses, keeping both its text and its URL. Where a line of that text equals an answer
       line with 20 or more characters left, it publishes nothing and hands the item back; shorter
       answer lines are not compared. Separately,
       where the answer is more private than the lore repository, whose visibility the state branch
@@ -179,9 +180,12 @@
       repository is asked on its own questions branch*
 - [ ] 4.6 Before posting a handback on a Linear item, the Igor marks each question no later run
       could read an answer to, with the line *A Linear handback marks a question whose answer no
-      later run can read* gives: every question where a later run's Igor would run no `branch-search`, as under an `igor run`
-      whose worker can write the script, which the Igor never runs, and otherwise each whose file
-      the push's own checks would send elsewhere, refuse or withhold. Where at least one question
+      later run can read* gives: every question where a later run's Igor would run no `branch-search`, as under an `igor run`,
+      where the worker can write the `branch-search` script and so the Igor never runs it.
+      Where a later run's Igor would run `branch-search`, it marks each question that *A Linear
+      handback marks a question whose answer no later run can read* names: one whose file is
+      bound for a questions branch other than the item's repository's and the lore repository's,
+      or one the Igor's pre-push checks would refuse or withhold for visibility. Where at least one question
       is unmarked, the handback ends with the line *A Linear handback says where its answers are
       read* gives. Each line is word for word and may not be reworded without changing the
       requirement that gives it. Tests for each scenario of those two requirements

@@ -85,9 +85,9 @@ changes, and name with each notice its runbook section in `docs/deployment.md`.
 
 ### Requirement: Each notice has a runbook
 
-For each notice, `docs/deployment.md` SHALL say what it means; where to look, which is the files
-under `flagged-questions/<tracker>/<repo>/<item>/` in the state directory and the Igor's log on
-the host; and the exact `igor release` command, with any flag, that clears it.
+For each notice, `docs/deployment.md` SHALL say what it means; where to look, naming those of the
+following that apply to it: the files under `flagged-questions/<tracker>/<repo>/<item>/`, the
+`refused-paths` file in the state directory, and the Igor's log on the host; and the exact `igor release` command, with any flag, that clears it.
 
 #### Scenario: A notice's runbook gives the command that clears it
 

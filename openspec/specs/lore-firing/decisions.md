@@ -18,8 +18,9 @@
   Facing: a worker restating, in the item's repository, an answer it was given from a more private
   repository, which the line check (*The loop publishes no line of an answer more private than the item's repository*) does not
   catch.
-  Lost because: after the line check and the dropped excerpt ([lore-firing's *A run given an answer from a repository more private than its item's publishes no excerpt of its result*](spec.md)), the risk left is an honest worker
-  restating private detail it was told came from a more private repository, while a hold would stop
+  Lost because: after the line check and the dropped excerpt ([lore-firing's *A run given an answer from a repository more private than its item's publishes no excerpt of its result*](spec.md)), the risk left is an honest worker,
+  one not steered by the item's text, restating private detail or copying an answer line too
+  short to compare, while a hold would stop
   every such run, even one that restates nothing.
   Instead: the run publishes, under the line check and with no excerpt of its result.
   Paths: src/execute.ts
@@ -36,8 +37,7 @@
   lines with at least 20 characters left once Markdown markup and whitespace are removed. A
   shorter answer line, or one of markup alone, such as `---` or `- [ ]`, carries no meaningful
   excerpt of the answer, so a published line equal to it is no sign the answer was copied.
-  The threshold of 20 is a judgment, not a measurement: about the shortest line that states
-  something specific, such as an endpoint or a version.
+  The threshold of 20 is a judgment, not a measurement.
   Evidence: [CommonMark's thematic breaks](https://spec.commonmark.org/0.31.2/#thematic-breaks) and [GitHub Flavored Markdown's task list items](https://github.github.com/gfm/#task-list-items-extension-), where `---` and `- [ ]` are markup with no text of their own
 - **Rationale: A run given an answer from a repository more private than its item's publishes no excerpt of its result.**
   lore-firing's *The Igor withholds every hit from a more private questions branch* keeps from a
