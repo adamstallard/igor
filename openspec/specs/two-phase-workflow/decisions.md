@@ -249,9 +249,9 @@
   person cures any of them. Such a failure costs the run and leaves the item a candidate.
   The handoff is still posted, since `graceful-handoff` lets no claimed item be released
   in silence, and it says the item will be tried again. A failure that lasts, such as a long rate
-  limit, costs a worker's run on each cycle until it ends. That cost is accepted: the
-  claim that comes before the worker is a call to the same code host, and usually
-  meets the same failure first. Only a write the
+  limit, costs worker runs on each cycle until it ends. `work-claiming` ends a cycle after two
+  runs in a row that the code host failed, which bounds the cost at two runs a cycle. No
+  person's answer shortens such a failure, so a deferral would only outlast it. Only a write the
   state branch refuses for another reason, such as a permission, defers the item.
   Rejected: deferring after any failed write, which leaves an item waiting for a person
   who has nothing to fix.
@@ -302,9 +302,10 @@
   role is paused, and is answered after the stop lifts. Pull request #140, whose change archives before this one, gives
   `directed-interaction` that reply for a role that a stuck condition keeps from new
   work: the mention is held back in the mentions source, and the reply is not counted
-  as an answer. This capability therefore says only that its stop is such a pause, and
-  what the reply says where it would name a cure.
+  as an answer. This capability's stop is not a condition, so the requirement extends
+  that treatment to it, and says what the reply gives where it would give a cure key's
+  words.
   Rejected: holding the mention back in silence, with the process's log as the only
   notice; and answering it all the same, which starts a run whose record the state
   branch refuses.
-  Evidence: [adamstallard/igor#140](https://github.com/adamstallard/igor/pull/140) at commit 248aa9e5 has, in *A mention waiting while its role is paused is told so*, "It SHALL reply once, linking the mention, that the role is paused", and "That reply does not answer the mention".
+  Evidence: [adamstallard/igor#140](https://github.com/adamstallard/igor/pull/140) at commit 12af836f has, in *A mention waiting while its role is paused is told so*, "It SHALL reply once, linking the mention, that the role is paused", and "That reply does not answer the mention".

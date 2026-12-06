@@ -106,8 +106,9 @@ CONSTANTS
     ArchiveBeforeBody, \* a later cycle takes no archive step once the last body is written
     ReportFirst,      \* the read's report is written before the read's commit
     RetryWrite,       \* a write refused because the state branch moved is made again
-    StopRole,         \* a process whose record's write was refused outright starts no run until a
-                      \* write of its own to the state branch lands
+    StopRole,         \* a process whose record's write failed outright, not by a lost race,
+                      \* starts no new run (the action Start) until Lift: a write it makes
+                      \* to test the state branch lands
     HoldWatermark     \* an item the stop kept from starting holds its watermark back
 
 Runs == 1..MaxRuns
@@ -465,8 +466,9 @@ Skip(p) ==
                    reports, lost, own, races, discarded,
                    refused, passed, startedStopped>>
 
-\* A write the stopped process makes to the state branch lands, and lifts its
-\* stop. In the same step the cycle advances the watermark, as a cycle that
+\* The write a stopped process makes to test the state branch lands, and lifts
+\* its stop. The model lets that write land whenever it is tried; a process
+\* whose test write never lands stays stopped, which the invariants cover. In the same step the cycle advances the watermark, as a cycle that
 \* acted does. Where HoldWatermark is FALSE that advance passes the item the
 \* stop kept from starting, and no later cycle is offered that item.
 Lift(p) ==
@@ -567,8 +569,8 @@ BodyStaysTrue == ~stale
 RaceCostsNoRun == ~discarded
 
 \* *A refused state-branch write stops the role's new runs*: a process whose
-\* record's write was refused outright starts no run until a write of its own
-\* lands. The model sets the stop only at the record's write before the push. The
+\* record's write failed outright takes no Start until Lift, where the write it
+\* makes to test the branch lands. Resume and Finish are not held back. The model sets the stop only at the record's write before the push. The
 \* requirement gives the stop to that run's process and keeps it in memory, so a process killed in a step loses it and another process holds none: either can start
 \* a run, and sets a stop of its own when that run's record is refused in turn. The
 \* configuration that turns StopRole off shows what the rule prevents.
