@@ -1513,7 +1513,7 @@ record. A run that loses its claim SHALL write none, and SHALL close one it has 
 
 #### Scenario: A run that loses its claim after writing its record closes the record
 
-- **WHEN** a run has written its record, and finds its claim lost before or after its push
+- **WHEN** a run has written its record and pushed, and then finds its claim lost
 - **THEN** it closes the record, so no later cycle finishes that run, and the item waits for
   a person as `task-execution` has it
 
@@ -1615,47 +1615,70 @@ what changed.
 
 ### Requirement: A run that cannot write its transcript or its record does not push
 
-Where a run cannot write its worker's transcript or its record to the state branch, it SHALL
-NOT push its worker's work, SHALL post nothing on the item, and SHALL release its claim. A
-later cycle SHALL then take the item as it takes any item whose run failed before it
-published.
+A run SHALL NOT push its worker's work where it cannot write that worker's transcript or its
+record to the state branch. A write refused because the branch moved SHALL be tried again on
+what the branch then holds, a fixed number of times, and has failed when the last is
+refused. A withheld transcript is not a failed write. A run whose write failed has failed
+before it published, and the Igor SHALL do for the item what `graceful-handoff` and
+`work-triage` require then.
 
 #### Scenario: A state branch that refuses the record stops the push
 
 - **WHEN** a revision's worker has finished, and the write of the run's record to the state
   branch fails
-- **THEN** the run pushes nothing, posts nothing on the item and releases its claim
+- **THEN** the run pushes nothing, and the Igor posts on the item the handoff it posts for
+  a run that fails before it publishes
 - **AND** no work is on the branch that a record does not cover
 
-### Requirement: A read's report is kept where a later cycle can take it
+#### Scenario: A write that lost a race is made again
 
-Before the commit that records a consistency read, the read's run SHALL write its report to
-the state branch: its findings, and how many pull requests and issues it was not given. The
-commit SHALL name the state-branch commit that holds the report, or none where that write
-failed. A cycle that finishes a run SHALL take from the report what the body says of the
-read. Where it cannot read one, the body SHALL say that the read's findings are not shown.
+- **WHEN** the write of a run's record is refused because another process moved the state
+  branch first
+- **THEN** the run writes the record again on what the branch then holds, and pushes its
+  work once that write lands
+
+### Requirement: A read's report is written to the state branch
+
+Before a consistency read's commit, the loop SHALL write the read's report to the state
+branch: the findings, each cited issue the read was not given, and how many pull requests
+were left out and why. The rules that redact or withhold a transcript SHALL apply to the
+report. The read's commit SHALL name the state-branch commit that holds the report, or none
+where the report was withheld or its write failed. A failed write SHALL NOT stop the read's
+commit.
+
+#### Scenario: A report whose write fails does not stop the read
+
+- **WHEN** the read's run has ended, and the write of its report to the state branch fails
+- **THEN** the loop makes the read's commit, which names no report, and the run goes on
+
+### Requirement: A cycle that finishes a run takes each read's findings from its report
+
+A cycle that finishes a run SHALL take what the body says of each read since the record's
+commit from that read's report, and SHALL say in the body what it could not take.
 
 #### Scenario: A run killed between its read and its body still shows the findings
 
 - **WHEN** a run was killed after the commit that records its read and before its last body
-- **THEN** the later cycle makes no read, takes the findings and the counts from the read's
-  report on the state branch, and writes them into the body as the unbroken run would have
+- **THEN** the later cycle makes no read, takes the findings, the issues not given and the
+  counts from the read's report on the state branch, and writes them into the body as the
+  unbroken run would have
 
 #### Scenario: A report that cannot be read is said to be missing
 
 - **WHEN** the read's commit names no report, or the later cycle cannot fetch the
   state-branch commit it names
 
-- **THEN** the body says that a consistency read ran and that its findings are not shown
+- **THEN** the body says that a consistency read ran, and that its findings and what it was
+  not given are not shown
 
 ### Requirement: The steps that follow a mention's run are answering too
 
-The consistency read, the fix round and the archive step that follow a run a mention started
-SHALL count, for `directed-interaction`'s bounds on what answering mentions may spend, as
-part of answering that mention, on any cycle. Such a bound is a share of a budget window
-and frees as the window moves on, so a read or fix round it refuses waits in silence under
-*A refused read waits in silence only where the wait ends by itself*. An archive step it
-refuses is left out as any refused one is.
+Every model call the loop makes for a run a mention started, from its consistency read
+until the entry that closes its record, SHALL count as
+answering that mention for `directed-interaction`'s bounds on what answering mentions may
+spend. Such a bound frees when its window resets, so a call it refuses waits in silence,
+whatever `directed-interaction` says of telling a mention that it waits. A refused archive
+step does not wait: the run goes on with the change unarchived.
 
 #### Scenario: A read that the requester's bound refuses waits in silence
 
@@ -1664,36 +1687,69 @@ refuses is left out as any refused one is.
 - **THEN** the Igor releases its claim and posts nothing, and a later cycle runs the read
   once the bound allows it
 
+#### Scenario: A later cycle's step for a mention's reply counts too
+
+- **WHEN** a later cycle finishes a run a mention started, and a step its reply's words must
+  pass is a model call
+- **THEN** that call counts against the bounds on answering that mention
+
 ### Requirement: Words taken from a transcript pass what an unbroken run's words pass
 
 Before a cycle publishes words it took from a transcript, they SHALL pass every step the same
-words pass in an unbroken run, a signing pass included. Each such step that is a model call
-SHALL go through the budget gate, and the cycle SHALL treat a refusal there as it treats a
-refused read. Where a step fails and its own rule allows no further try, the body and the
-reply SHALL be those of *Without the transcript, a resumed run says that it was cut short*.
+words pass in an unbroken run. A read's findings pass none: the cycle quotes them as an
+unbroken run does. Each such step that is a model call SHALL go through the budget gate, and
+the cycle SHALL treat a refusal there as it treats a refused read.
 
-#### Scenario: A role that signs its text signs a resumed run's text too
+#### Scenario: A step a worker's words must pass is run on a resumed run's words too
 
-- **WHEN** the role's publishing requires its text to be signed, and a later cycle finishes a
-  run from its transcript
-- **THEN** the cycle runs the signing steps on the transcript's words before it writes the
-  body or the reply
+- **WHEN** the role's publishing has a step that a worker's words pass before they are
+  published, and a later cycle finishes a run from its transcript
+- **THEN** the cycle runs that step on the transcript's words before it writes the body or
+  the reply
 
-#### Scenario: Text that cannot be signed falls back to the reduced body and reply
+#### Scenario: A refused step waits as a refused read does
 
-- **WHEN** the signing steps fail on the transcript's words, and the rule that defines
-  them allows no further try
-- **THEN** the cycle writes the line for a run cut short and the reduced reply, goes on to
-  its review request, and closes the record
+- **WHEN** the budget gate refuses a model call of such a step on a later cycle
+- **THEN** the cycle releases its claim, and a later cycle finishes the run
+
+### Requirement: A text whose words cannot pass is replaced by a line that says so
+
+Where a step that words taken from a transcript must pass fails and its own rule allows no
+further try, or ends in any way but a pass or a refusal by the budget gate, the cycle SHALL
+write, in place of that text alone, a line saying that the text could not be published, and
+SHALL go on. Where a stuck condition would hold such a step back, a cycle that finishes a
+run SHALL skip the step and write that line, in the way `stuck-conditions` has a finish
+leave out its archive step.
+
+#### Scenario: A body that passed is kept when the reply cannot pass
+
+- **WHEN** a later cycle wrote the body from the transcript's words, and the step then fails
+  on the reply's words with no further try allowed
+- **THEN** the cycle leaves the body, posts the line as its reply, goes on to its review
+  request, and closes the record
+
+#### Scenario: A finish under a condition on the role's seats skips the step
+
+- **WHEN** a condition on the role's seats stops the role, a cycle finishes a run all the
+  same, as `stuck-conditions` lets it, and the run's words must pass a step that the
+  condition holds back
+- **THEN** the cycle skips the step and writes the line in place of each such text
 
 ### Requirement: A run's last body says which push it covers
 
 The last body a run writes, after its read where one is due, SHALL carry as its first line,
-where a reader of the page does not see it, the commit that its record of *A run records what
-it still owes when it pushes its work* names. The body a first run opens its pull request
-with SHALL carry none. A cycle that finishes a run SHALL count the body as written only where
-it carries that commit, SHALL carry it in any body it writes, and SHALL take no archive step
-once the body is written.
+in an HTML comment, the commit its record names. The body a first run opens its pull request
+with SHALL carry none. A cycle that resumes or finishes a run SHALL count the body as
+written only where it carries that commit, SHALL carry it in any body it writes, and SHALL
+take no archive step once the body is written. A resuming cycle whose own read ran SHALL
+write the body again.
+
+#### Scenario: A read made due after the last body gets its findings into the body
+
+- **WHEN** a run wrote its last body and was killed before its review request, and a merge
+  of the base then makes a read due
+- **THEN** the cycle that resumes the run for that read takes no archive step, and writes
+  the body again so that it holds that read's findings
 
 #### Scenario: The opening body of a first run does not count as its last
 
@@ -2027,8 +2083,9 @@ review stays current through merges of the base and is answered only by name*).
 Where a read falls due on an open two-phase artifact through a merge of the base and not
 through a run's push, the loop SHALL, in the cycle that records the read, request review from
 each of the role's reviewers with authority, and from each person with authority whose
-approval was current until the read's commit. In that cycle it SHALL add to the pull
-request's body what made the read due and, where the commit ended an approval, that it did.
+approval or change request was current until the read's commit. In that cycle it SHALL add
+to the pull request's body what made the read due and, where the commit ended such a review,
+that it did.
 
 #### Scenario: An approver whose approval a read ended is asked again
 
@@ -2244,11 +2301,12 @@ have.
 
 ### Requirement: A refused read waits in silence only where the wait ends by itself
 
-A run whose read, fix round or archive step the gate refuses SHALL post no handoff where at
-least one seat the role draws on is held back only by what ends without a person, spent
-headroom that returns when a usage window resets being one case. Where every seat the role draws on needs a person, or the
-step's run fails on its seat, the Igor SHALL do for the item what `seat-budget` and
-`stuck-conditions` require for a worker's run so refused or failed, and no more.
+A run whose read, fix round or archive step the gate refuses SHALL post no handoff where a
+bound on answering mentions refused it, or where a seat the role draws on is held back only
+by what ends without a person, such as spent headroom that returns when a usage window
+resets. Where every seat the role draws on needs a person, or the step's run
+fails on its seat, the Igor SHALL do for the item what `seat-budget` and `stuck-conditions`
+require for a worker's run so refused or failed, and no more.
 
 #### Scenario: Seats that are only spent keep the wait silent
 

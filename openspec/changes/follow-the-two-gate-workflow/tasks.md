@@ -675,8 +675,10 @@ Code is cited by file and name; line numbers drift.
       unarchived (9.3). A later resume asks the gate before it claims (13.15), so the
       handoff is not repeated. Tests for each scenario of the requirement and for *The read
       is a new run for the gate*
-- [ ] 13.38 Twelve requirements: *A run that cannot write its transcript or its record does
-      not push*, *A read's report is kept where a later cycle can take it*, *The steps that
+- [ ] 13.38 Fourteen requirements: *A read's report is written to the state branch*, *A
+      cycle that finishes a run takes each read's findings from its report*, *A text whose words cannot pass is replaced by a line
+      that says so*, *A run that cannot write its transcript or its record does
+      not push*,  *The steps that
       follow a mention's run are answering too*, *Words taken from a transcript pass what an
       unbroken run's words pass*, *A read resumed with no run to go on from ends with a review
       request*, *A run records what it still owes when it pushes its work*,
@@ -686,9 +688,10 @@ Code is cited by file and name; line numbers drift.
       **The record.** After its last check of the claim (13.2), `runItem` writes the worker's
       transcript to the state branch, then appends an execution-log row, then pushes. A run
       that finds its claim lost after the row is written appends the entry that closes it.
-      Where the run writes no transcript, the row names no transcript commit. Where the
-      transcript it writes is a withheld one (#216, #220), the row names that commit and
-      holds no paths, since the run's content is then kept off the state branch. The row has a row kind of its own, so that
+      A run's content can be kept off the state branch in two ways. #220 has the run write no
+      transcript file at all; the row then names no transcript commit and holds no paths.
+      #216 has it write a file that holds only a line saying the transcript was withheld;
+      the row then names that commit and holds no paths, since the run's content is then kept off the state branch. The row has a row kind of its own, so that
       code counting runs in the log skips it. It holds the commit about to be pushed, the
       state-branch commit that holds the transcript, the kind of run (first run, revision,
       phase two, mention), the identifiers of the reviews a revision answers or of the
@@ -748,25 +751,37 @@ Code is cited by file and name; line numbers drift.
       each such person. Where 14.8's line is present, the order is 14.8's line, then
       14.9's lines, then the rest of the body; otherwise 14.9's lines come directly beneath
       the first text of 14.2 at phase one, and first in the body past phase one.
-      **Four further rules.** Where the write of the transcript or of the row fails, `runItem`
-      pushes nothing and takes the path it takes for a failed publish. The read's run
-      (13.10) writes its report to the state branch before the read's commit, beside the
-      item's transcript, and names that state-branch commit in a `Read-report:` trailer on the read's
-      commit, which carries no such trailer where the write failed; the finishing resume builds the body's findings and its counts of pull
-      requests and issues not given (13.13) from that report, or says in 14.11's line that
-      they are not shown. The read, fix round and archive step after a mention's run are
+      **Further rules.** A write of the transcript or of the row that the state branch
+      refuses because the branch moved is tried again on the branch's new head: four
+      tries in all, the first included. Where the write still fails, or fails for another reason, `runItem`
+      pushes nothing and takes the path it takes for a run that fails before it publishes:
+      the handoff and whatever `work-triage` then does with the item. After the read's run
+      (13.10) ends, the loop writes the read's report to the state branch before the read's
+      commit, through the code that writes a transcript, so that the report is redacted or
+      withheld as a transcript is. The report holds the findings, the name of each cited
+      issue the read was not given, and both counts of 13.13. The loop names that state-branch commit in a `Read-report:` trailer on the read's
+      commit, which carries no such trailer where the write failed; the finishing resume builds what the body says of each read commit since the row's
+      commit from that commit's report, or puts 14.11's line where a report cannot be read.
+      Every model call the loop makes after a mention's run, the read, the fix round, the
+      archive step and the steps of the publishing function this task adds among them, is
       passed to `checkBudget` as answering for that mention's requester, so #140's
       `conversation_share` and `requester_share` bound them, and 13.37 sorts a refusal by
-      either bound as one that ends without a person. Both resumes pass
+      either bound as one that ends without a person; no reply of #140's that tells a
+      mention it waits is posted for it. Both resumes pass
       the transcript's words through the same function an unbroken run passes its worker's
-      words through before it publishes them. That function holds no step on `main`; #153
-      adds its signing there. A model call in it goes through `checkBudget`, and a refusal
-      is sorted as 13.37 sorts a refused read. Where the function reports that a step
-      failed and may not be tried again, the resume writes 14.8's line and 14.10's reply.
-      The tests give the function a stand-in step that passes, is refused, or fails.
+      words through before it publishes them. This task adds that function, with no step in it; a later change that has a role's words pass a
+      step before they are published adds the step there. The read's findings do not go
+      through it. A model call in it goes through `checkBudget`, and a refusal
+      is sorted as 13.37 sorts a refused read. The function is called once for the body and once for the reply. Where it reports for
+      one of them that a step failed and may not be tried again, or returns anything but a
+      pass or a refusal by `checkBudget`, the resume writes 14.12's line for that text
+      alone and goes on. Where the function holds a step, and a stuck condition on the
+      role's seats or on the instance is open, a finishing resume does not call the
+      function, and writes 14.12's lines. The tests give the function a stand-in step that
+      passes, is refused, fails, or ends without a result.
       Extend 5.2's `universalSkip` to admit the finishing resume. Its claim is exempt from
       the hand-over wait, as `work-claiming`'s delta makes every resume's claim. Tests for
-      each scenario of the twelve requirements, for *A run stopped during its archive step
+      each scenario of the fourteen requirements, for *A run stopped during its archive step
       is not finished while the stop stands*, *A run still going is not resumed beside
       itself* and *A read that waits for budget holds no watermark back*, and for
       `work-triage`'s *A specification of one's own whose run ended unfinished is a
@@ -956,8 +971,22 @@ when phase two starts.
       repository's owner to review, and may be reworded:
 
       ```text
-      A consistency read of this pull request ran, but its findings could not be retrieved and are not shown here.
+      A consistency read of this pull request ran, but its findings and the list of what it was not given could not be retrieved, and are not shown here.
       ```
+- [ ] 14.12 The lines a later cycle writes in place of a body's description, and as a reply,
+      where the words could not pass a step they must pass before they are published
+      (13.38). The wording is a first version for the repository's owner to review, and may
+      be reworded. The first block is the body's line, which stands where the worker's
+      description would, and the second is the reply:
+
+      ```text
+      A description of these changes was written, but it could not be published. The commits on this pull request show the changes.
+      ```
+
+      ```text
+      I made changes for this. My account of them could not be published, so the commits on this pull request are the record of what changed.
+      ```
+
 
 
 

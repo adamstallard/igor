@@ -10,8 +10,9 @@
 (* A process can be killed between any two of those steps, and the budget *)
 (* gate can refuse the read or the archive step. A later cycle of any     *)
 (* process of the role then resumes the run for its read, or finishes it. *)
-(* The write of a run's record can also fail. That run pushes nothing,    *)
-(* and the item is taken again by a new run.                              *)
+(* The write of a run's record can also fail. That run pushes nothing.    *)
+(* The model then lets a new run take the item, and leaves out the        *)
+(* handoff and whatever holds the item back until it is answered.         *)
 (* The model checks that every run whose work was pushed is finished      *)
 (* once: one reply, one archive, a review request, a closed record, and   *)
 (* a new request to a reviewer whose review was ended by a commit the     *)
@@ -42,7 +43,10 @@
 (* which of several processes takes the probe, is `stuck-conditions`'     *)
 (* own, and the change does not touch it.                                 *)
 (*                                                                         *)
-(* Also left out: the fix round, whose edit is part of the read's commit; *)
+(* Also left out: the read's report, which a later cycle takes the read's *)
+(* findings from; the bounds on what answering a mention may spend: a     *)
+(* call such a bound refuses waits as a call the gate refuses does; the   *)
+(* fix round, whose edit is part of the read's commit;                    *)
 (* a read that falls due again after the archive; a merge of the base or  *)
 (* a person's push between a kill and the finish; a kill between the push *)
 (* of a first run's branch and the opening of its pull request; the       *)
@@ -180,8 +184,8 @@ Start(p) ==
                    refusals, stale, ended, wasted>>
 
 \* The record is written, or the write fails. Where StopOnFailedRecord is TRUE,
-\* a run whose write failed pushes nothing and ends, and the item is taken
-\* again; where it is FALSE the run pushes all the same. A write fails only
+\* a run whose write failed pushes nothing and ends, and a new run can take
+\* the item; where it is FALSE the run pushes all the same. A write fails only
 \* where RecordFirst is TRUE, so that the configuration which turns RecordFirst
 \* off shows that one fault alone.
 Record(p) ==
