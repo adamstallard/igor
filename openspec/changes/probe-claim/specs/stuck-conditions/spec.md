@@ -5,8 +5,8 @@
 A probe row is the row an Igor appends to the execution log to bid for a condition's probe. It SHALL
 name one condition's key, the item the Igor would take as the probe and an identifier unique to the
 row. A void row is the row an Igor appends to end a probe row of its own, and SHALL name that probe
-row's identifier. A probe item's run row SHALL name the identifier of each probe row its Igor bid
-with for that item.
+row's identifier. A probe item's run row SHALL name the identifier of each probe row appended in the
+bid that took that item.
 
 #### Scenario: A void row names the probe row it ends
 
@@ -278,17 +278,24 @@ clearing settle it.
 
 ### Requirement: A condition's probe items are judged together
 
-For a condition that clears by a probe, the probe items taken since its last occurrence SHALL be
-judged once all their probe rows have ended. The condition SHALL clear where at least one of their
-runs counts as clearing and none meets it, and the scope SHALL stop for a cooldown longer than the
-last where one meets it. This covers only probe runs: a run already under way still meets or clears
-a condition, and a changed discriminator clears it, as the requirements naming them say.
+For a condition that clears by a probe, the probe items taken in one cooldown SHALL be judged
+together once all their probe rows have ended, even where a meeting run's row lands first: its new
+occurrence must not make the others read as runs already under way. The condition SHALL clear where
+at least one of their runs counts as clearing and none meets it; where one meets it, the scope SHALL
+stop for a longer cooldown. Other runs and a changed discriminator settle as their own requirements
+say.
 
 #### Scenario: A meeting probe run outweighs a clearing one
 
 - **WHEN** at midnight two probe items run for one condition, as the midnight exception in *Exactly
   one Igor takes a due probe, decided by the log after it writes* allows, and one run counts as
   clearing while the other meets the condition
+- **THEN** the condition does not clear, and the scope stops for a longer cooldown
+
+#### Scenario: A meeting run that lands first still outweighs a clearing one
+
+- **WHEN** at midnight two probe items run for one condition, the run row of the one that meets
+  it lands first, and the other's run row, which counts as clearing, lands after
 - **THEN** the condition does not clear, and the scope stops for a longer cooldown
 
 #### Scenario: A clearing run does not clear while another probe row is open
@@ -375,7 +382,7 @@ with a discriminator SHALL also clear the moment its scope yields a new discrimi
 
 #### Scenario: A cured condition clears itself
 
-- **WHEN** the cooldown passes and the probe item completes without meeting the condition
+- **WHEN** the cooldown passes and the probe item's run counts as clearing
 - **THEN** the condition is closed and the scope resumes
 
 #### Scenario: A condition still present backs off further
@@ -386,7 +393,8 @@ with a discriminator SHALL also clear the moment its scope yields a new discrimi
 #### Scenario: One item, not a resumption
 
 - **WHEN** a scope is probing
-- **THEN** it takes one item and stops again until that item's outcome is known
+- **THEN** it takes one item, or two where the midnight exception allows a second, and stops again
+  until their outcome is known
 
 #### Scenario: A changed discriminator clears without a probe
 
@@ -397,8 +405,8 @@ with a discriminator SHALL also clear the moment its scope yields a new discrimi
 
 #### Scenario: The same credential still clears by probe
 
-- **WHEN** the cooldown passes and the probe runs on the unchanged credential without meeting
-  the condition
+- **WHEN** the cooldown passes and the probe runs on the unchanged credential, and its run counts
+  as clearing
 - **THEN** the condition closes, exactly as it would for a condition carrying no discriminator
 
 #### Scenario: The probe is not the item that tripped it

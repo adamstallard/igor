@@ -77,7 +77,8 @@
   other probe row is still open, or after a row whose run met the condition, the condition
   recurring in it. The condition's scope would then resume work while the condition is still
   present.
-  Evidence: TLC finds a violation of `JudgedTogether` in the change's model of two probe items in one cooldown, `ProbeClaimJudge.tla`, with the newest row deciding, in `NoJudgeTogetherJudge.cfg`, and none with the probe items judged together, in `ProbeClaimJudge.cfg`, which [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs
+  Evidence: TLC finds a violation of `JudgedTogether` in the change's model of two probe items in one cooldown, `ProbeClaimJudge.tla`, with the newest row deciding, in `NoJudgeTogetherJudge.cfg`, which [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs and requires to fail; with the probe items judged together the invariant holds by the rule's own definition, so `ProbeClaimJudge.cfg` is no evidence that the rule is right, only that TLC evaluates it without error in every interleaving
+  Evidence: `conditionOf` on main walks back from the newest row and stops at the first that observes the scope, so the newest observing row decides, [`conditionOf` in src/conditions.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/conditions.ts#L199-L202)
 - **Rationale: An Igor's reread after its probe row lands is fresh, in storage order.**
   Every Igor appends through GitHub's contents API and reads the log back through it. A read that
   missed a row another client had landed would leave an older probe row out of storage order, so

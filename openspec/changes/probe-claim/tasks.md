@@ -48,10 +48,12 @@
 - [ ] 2.8 Refuse to load a role whose claim settle interval exceeds the largest value task 4.3
       records, fixed as a constant in the code, naming that value in the refusal. Do task 4.3
       before this one
-- [ ] 2.9 Judge a condition's probe outcome once every probe row taken since its last occurrence has
-      ended: it clears where at least one probe run counts as clearing and none meets it, and stops
-      the scope for a cooldown longer than the last where one meets it. Today `conditionOf` lets
-      whichever probe item's run row landed last win. Tests: *A meeting probe run outweighs a
+- [ ] 2.9 Judge a condition's probe outcome once every probe row taken in the cooldown has ended: it
+      clears where at least one probe run counts as clearing and none meets it, and stops the scope
+      for a cooldown longer than the one before where one meets it. A meeting run's row that lands
+      first is a new occurrence, and must not make the other probe items read as runs already under
+      way. Today `conditionOf` lets whichever probe item's run row landed last win. Tests: *A
+      meeting probe run outweighs a clearing one*, *A meeting run that lands first still outweighs a
       clearing one* and *A clearing run does not clear while another probe row is open*
 
 ## 3. Tests

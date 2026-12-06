@@ -22,11 +22,12 @@ answers the midnight-gap question, and task 4.5 files it as an issue for later w
   follows from that deadline. Igor refuses a role whose claim settle interval exceeds that largest
   value, and names the value in the refusal (*A role whose claim settle interval would break the
   lapse margin is refused*).
-- - **By what path the midnight gap can give a second probe.** The gap exists: a write the store
-  accepts after its Igor gave up on it can land, at midnight, ahead of a row already read as
-  deciding. The Igor that gave up voids its late row, and a void ends the row it names once both
-  have landed. Two paths remain open. In the first, a third Igor rereads between the late row
-  landing and the late row's void; whether such a reread can lead to a second taker is part of this
-  question. In the second, the void's append fails, and no rule in force retries it. If neither path
-  can happen, no second probe follows, and *Exactly one Igor takes a due probe, decided by the log
-  after it writes* could promise exactly one taker at midnight too.
+- **Whether, and by what path, the midnight gap can give a second probe.** Igor A gives up on its
+  probe row's append, and the store accepts the row late, at midnight, into the earlier day's
+  partition, ahead of Igor B's row, already read as deciding. A voids its late row, and a void ends
+  the row it names once both have landed. Two paths to a second taker remain open. In the first, a
+  third Igor, C, rereads between A's late row landing and its void. C sees A's row as deciding and
+  takes nothing itself, but whether any reread in that window lets a second Igor take an item is
+  part of this question. In the second, A's void fails to append, and no rule in force retries it.
+  If neither path can happen, no second probe follows, and *Exactly one Igor takes a due probe,
+  decided by the log after it writes* could promise exactly one taker at midnight too.

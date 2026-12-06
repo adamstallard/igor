@@ -93,9 +93,12 @@ Cleared(lg) ==
 TypeOK == pc \in [Probes -> {"taken", "landed", "ended"}]
 
 \* Requirement: A condition's probe items are judged together; its scenarios
-\* "A meeting probe run outweighs a clearing one" and "A clearing run does not
-\* clear while another probe row is open". The condition is never cleared
-\* while a probe row since its last occurrence is open, nor in a state where
-\* one of those probe rows' runs met the condition.
+\* "A meeting probe run outweighs a clearing one", "A meeting run that lands
+\* first still outweighs a clearing one" and "A clearing run does not clear
+\* while another probe row is open". The condition is never cleared while a
+\* probe row in the log has not ended, nor once a run row in the log met the
+\* condition. A probe row that has not landed is not seen: the late row of the
+\* midnight gap can still land and reopen the judgement, the open question
+\* design.md names.
 JudgedTogether == Cleared(log) => (Open(log) = {} /\ ~Met(log))
 ==============================================================================
