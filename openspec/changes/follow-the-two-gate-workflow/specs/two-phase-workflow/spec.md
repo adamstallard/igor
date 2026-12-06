@@ -153,10 +153,11 @@ cycle that records the read SHALL post the reply, unless a person's stop ended t
 
 ### Requirement: A mention that a later cycle cannot reply to is marked unanswerable
 
-Where the cycle that records the read of a mention's run cannot post the reply it owes
-because the mention can no longer take a reply, that cycle SHALL mark the mention
-unanswerable, as `directed-interaction` has the record written at a run's end mark a
-mention unanswerable.
+Where a later cycle has to post the reply a mention's run owes, as the cycle that records
+its read or one that finishes the run, and cannot post it because the mention can no longer take a
+reply, that cycle SHALL post no handoff in its place, SHALL mark the mention unanswerable, as the
+record written at the end of a mention's run marks one in `directed-interaction`, and SHALL name it in the
+cycle's report.
 
 #### Scenario: A reply owed on a locked conversation releases the watermark
 
@@ -810,12 +811,13 @@ SHALL file no second one.
 
 ### Requirement: The follow-up file is a file read from the worker
 
-The loop takes `follow-up-issues.md` from the worker's outbox as a declaration, so what
-`task-execution` says of a declaration, *Every file read from the worker is a regular file
-with one link* included, SHALL apply to it. Where that
+The loop takes `follow-up-issues.md` from the worker's outbox, so `task-execution`'s *Every
+file read from the worker is a regular file with one link* SHALL apply to it, and wherever
+`task-execution` keeps or restores the outbox's revert declarations, it SHALL keep this file
+with them. Where that
 requirement stops the run, the loop SHALL discard the archive step's changes, add no commit and
 request no review. The Igor SHALL post a handoff on the item that names the file, and release
-its claim. Commits already pushed stay on the pull request.
+its claim.
 
 #### Scenario: A symbolic link as the follow-up file stops the run
 
@@ -1679,12 +1681,12 @@ its reply.
 
 ### Requirement: A refused state-branch write stops the role's new runs
 
-Where the state branch refused a write for a reason that *A state-branch write that lost a
-race is made again* does not retry, the process that made the write SHALL make one write each
-cycle to test the branch, and until one lands SHALL start no first run, phase two, revision,
-mention's run or worker resolving a catch-up's conflict. It SHALL keep this stop in memory,
-so a restart drops it, and SHALL log in each cycle's summary that the role is stopped in that
-process, why, and what lifts it.
+Where the state branch refused a write this capability makes, for a reason that *A
+state-branch write that lost a race is made again* does not retry, the process making it
+SHALL make one write each cycle to test the branch, and until one lands SHALL start no first
+run, phase two, revision, mention's run or worker resolving a catch-up's conflict. It SHALL
+keep this stop in memory, so a restart drops it, and SHALL log, each cycle, that the role is
+stopped in that process, why, and what lifts it.
 
 #### Scenario: The second item does not cost a worker run
 
@@ -1710,8 +1712,9 @@ process, why, and what lifts it.
 ### Requirement: The stop's test write is a write the process owes
 
 The test write of *A refused state-branch write stops the role's new runs* SHALL be the
-entry that closes a run's record, the oldest where several runs owe one, else a deferral the
-process holds in memory, else a log row of its own that records the stop. A finishing resume
+entry that closes the record of a run that owes nothing else, the oldest where there are
+several, else the write to the state
+branch of a deferral the process holds in memory, else a log row of its own that records the stop. A finishing resume
 that owes nothing but that closing entry SHALL NOT start while the stop stands, since the
 test write makes the entry.
 
@@ -2130,7 +2133,7 @@ read's run, a fix round and an archive step count as workers here.
   reserve, and the role's step makes a model call for the run's description
 - **THEN** the gate admits the call on that seat, and the run goes on to its push
 
-#### Scenario: A step after a fix round runs on the read's seat
+#### Scenario: A step after a fix round runs on the fix round's seat
 
 - **WHEN** a change in force puts a step before the push of a read's commit, a read's fix
   round has ended on the read's seat, and the gate then chooses no seat, that seat being
@@ -2887,15 +2890,15 @@ directory the loop commits through SHALL be one it keeps outside the tree.
 ### Requirement: `igor run` makes no read or finish of a mention's run
 
 Under `igor run`, the loop SHALL make no consistency read and no finish of a run that a
-mention started, so that the reply such a run owes is posted by the role's `igor serve` process,
-as `directed-interaction` has `igor run` reply to no mention.
+mention started, so that the reply such a run owes is left to the role's `igor serve` process, and waits
+where none runs, as `directed-interaction` has `igor run` reply to no mention.
 
 #### Scenario: A mention's read waits for the serving process
 
 - **WHEN** a mention's run left its read for a later cycle, and a person runs `igor run` for
   the role
-- **THEN** that loop makes no read for the mention's run, and the role's `igor serve`
-  process makes it and posts the reply
+- **THEN** that loop makes no read for the mention's run; the read waits for the role's
+  `igor serve` process, which makes it and posts the reply
 
 ### Requirement: A read that could not be made is retried, with nothing posted
 

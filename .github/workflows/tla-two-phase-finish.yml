@@ -5,10 +5,14 @@
 # - "TLC <config>": the change as specified. Each configuration the matrix
 #   below lists must pass, so a failure is a regression in the spec or the
 #   model. A configuration added to model/ runs only once it is listed.
-# - "TLC negative configurations": each rule the change adopts is a constant
-#   in the model, and each file in model/negative/ turns one of those rules
-#   off. TLC must find a violation there; a file that passes means the model
-#   does not show that rule is needed.
+# - "TLC negative configurations": each rule the change adopts is a TLA+
+#   CONSTANT that switches it on or off, and each file in model/negative/
+#   switches one of those rules off. TLC must find a violation there; a file
+#   that passes means the model does not show that rule is needed, and fails
+#   the job. NoStopRole.cfg and NoHoldWatermark.cfg must fail too, but their
+#   invariants only negate a flag that the switched-off rule itself sets, so
+#   their violations show that the rule takes effect in the model, not that
+#   it is needed.
 #
 # The model is in openspec/changes/follow-the-two-gate-workflow/model/ while the
 # change is open. `openspec archive` moves that directory to
