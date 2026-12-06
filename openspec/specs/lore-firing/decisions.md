@@ -7,11 +7,12 @@
   likely questions.
   Lost because: no hash sits on a branch less private, by visibility level, than its question's
   repository: a question about a repository more private than the lore repository keeps its hash on
-  the host, and `visibility-guard` never works a private repository through a public lore store,
+  the host, and `visibility-guard`, the capability #220 adds, which must archive before this change,
+  never works a private repository through a public lore store,
   [igor PR #220's *A private repository is never worked through a public lore store*](https://github.com/adamstallard/igor/pull/220).
   Instead: the record keeps each question's plain hash, and accepts that a private lore
   repository's readers can see hashes of questions about private repositories they cannot read,
-  the trade-off every visibility comparison in igor makes by comparing levels, not readers.
+    the trade-off every visibility comparison in igor makes by comparing levels, not readers.
   Paths: src/handoff.ts
 
 ## Rationale
@@ -28,8 +29,8 @@
   must then say the branch was not read rather than report it as empty.
   Evidence: [the deployment guide's prerequisites](../../../docs/deployment.md)
 - **Rationale: An Igor runs its worker's lore searches.**
-          The inquisitor skill's scripts search with credentials, and a worker holds none but its seat's
-  token, while its Bash runs only its role's `commands`. So the Igor runs the scripts with its own
+  The inquisitor skill's scripts search with credentials, and a worker holds none but its seat's
+  token, a model-provider credential that reads no repository, while its Bash runs only its role's `commands`. So the Igor runs the scripts with its own
   credentials and hands the worker their results.
   Evidence: [`allowedTools` built from `role.commands` in `src/execute.ts`](../../../src/execute.ts)
   Evidence: [task-execution's *The worker is given an explicit environment holding no credential but its seat's*](../task-execution/spec.md)

@@ -217,7 +217,7 @@ SHALL read `needs a person, question not kept` and name no id.
 
 Where a `needs a person` row names no state-directory id, so its hold has no entry and no files,
 a process SHALL append its `released` row when it sees a `release requested` row covering
-it, and `igor release` SHALL append it when it names the item, since no delete is needed.
+it, and `igor release` SHALL append it when it names the item, on any host, since no delete is needed.
 
 #### Scenario: A writer's edit releases a hold with no state-directory id
 
@@ -225,6 +225,14 @@ it, and `igor release` SHALL append it when it names the item, since no delete i
   access then edits the item
 - **THEN** a process appends the `release requested` row and then the hold's `released` row, and
   the item is no longer flagged-held
+
+#### Scenario: igor release releases a hold with no state-directory id
+
+- **WHEN** a flagged run with no readable state-directory id held an item, and the operator runs
+  `igor release` for that item on a host other than the run's, as this hold allows
+- **THEN** it appends the hold's `released` row and deletes nothing, and the item is no longer
+  flagged-held
+
 
 ### Requirement: A flagged hold is released only by the operator or a writer's edit
 

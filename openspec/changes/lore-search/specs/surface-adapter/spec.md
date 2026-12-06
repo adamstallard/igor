@@ -54,6 +54,14 @@ configuration key: igor takes nothing from it but the check at startup.
   role's App credentials in its environment
 - **THEN** it prints the four keys for `igors/reviewer.yaml` and changes no repository
 
+#### Scenario: A Linear role's identity names its Linear app user
+
+- **WHEN** an operator runs `igor identity web`, a role whose Igor acts on Linear, with the role's
+  App and Linear credentials in its environment
+- **THEN** it prints the five keys, the id of the role's Linear app user last as
+  `linear_app_user_id`
+
+
 ### Requirement: An Igor refuses to start without its own identity entry
 
 At startup, before discovery, `igor run` and `igor serve` SHALL read `igors/<role>.yaml` from the

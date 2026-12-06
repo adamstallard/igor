@@ -757,6 +757,12 @@ Linear file SHALL have none, since a Linear mention names no GitHub login.
 - **THEN** the question's file holds the question's text and its tag line, and the file and the
   handback's list item have the same hash
 
+#### Scenario: A Linear question's file holds no tag line
+
+- **WHEN** a handback on a Linear issue asks a question with a tag line
+- **THEN** the question's file holds the question's text and no tag line
+
+
 ### Requirement: A handback question's number is its place in the list
 
 A handback question's number SHALL be its place among the list items under the handback's

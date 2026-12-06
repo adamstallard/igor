@@ -24,9 +24,9 @@ on miss checks, and
   run's question is not kept and opens the `question not kept` notice.
 - **How does the Igor read the uid of the process that connects to a run's search channel?**
   (task 7.13) The Igor checks that uid so it answers only the run's own worker, and Node's `net`
-  gives no way to read it. On a platform where neither `node:ffi` nor a native addon can read it,
-  no worker under `igor serve` there is offered `igor lore-search` until the Igor answers only
-  that worker some other way.
+  gives no way to read it. If neither `node:ffi` nor a native addon can read it on a platform,
+  *An Igor runs its worker's lore searches* is changed, before anything is built on it, to say
+  what a worker under `igor serve` on that platform is told in place of search results.
 - **Is the state-directory id created only once by two processes starting together?** (task
   7.10) If not, a directory can get two ids, one from each process. The flagged-hold entries the
   first process writes then name an id the second does not have, so the second finds those files
@@ -80,8 +80,3 @@ on miss checks, and
   branch. A worker steered by its item's text, a prompt injection, that omits the flag gets such a file pushed from an
   unflagged run, for every role whose search reads that branch to find; `credential-redaction` (#217) still refuses one holding a
   credential.
-- **A marker file is not used to flag a run cut short.** A worker could write a marker in its
-  workspace when it meets a question with a category (vulnerability, secret or personal), which the Igor could read even from a run
-  cut short. It would be written by the same worker as its report, so it would add a second
-  place to read without being any more trustworthy; a run without its completed report counts
-  as flagged instead.
