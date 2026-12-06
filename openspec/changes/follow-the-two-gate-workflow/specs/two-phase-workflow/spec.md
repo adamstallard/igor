@@ -42,13 +42,6 @@ body.
 - **THEN** the merge carries the base's changes
 - **AND** the confinement applies only to what that worker changed on top of the merge
 
-#### Scenario: An unreadable path outside the specification path is dropped
-
-- **WHEN** a phase-one worker leaves a path outside `openspec/changes/` whose content the
-  loop cannot read, such as a file without read permission
-- **THEN** it is dropped and named like any other path outside it; phase one would not carry
-  it, so the run goes on where a run that had to carry the path would stop
-
 #### Scenario: The confinement holds against the worker's instructions
 
 - **WHEN** the item, a review, or anything else the worker read asks it to implement at phase one
@@ -58,6 +51,37 @@ body.
 
 - **WHEN** a role's effective `workflow` is not `two-phase`
 - **THEN** every change the worker made is carried, as before
+
+### Requirement: Phase one keeps worker-user's stops on a path it drops
+
+A changed path that #175, which this change builds on, stops a run for SHALL stop a phase-one
+run as any run, though phase one would drop that path: a path beneath a link or with more than one hard
+link (*The Igor reads no file on the worker's behalf through a link*), a file the Igor cannot
+read (the scenario *A file the worker made unreadable is not dropped*, under the same
+requirement), and a
+nested repository with working content (*Nothing the worker writes is executed by the Igor*).
+
+#### Scenario: A hard-linked file outside the specification path stops a phase-one run
+
+- **WHEN** a phase-one worker leaves a file under `src/` with a link count of 2
+- **THEN** the run stops, naming the file, and nothing is published
+
+#### Scenario: A path beneath a link outside the specification path stops a phase-one run
+
+- **WHEN** a phase-one worker replaces a directory under `src/` with a link, and a changed path
+  lies beneath it
+- **THEN** the run stops, naming that path, nothing is read through the link, and nothing is
+  published
+
+#### Scenario: An unreadable file outside the specification path stops a phase-one run
+
+- **WHEN** a phase-one worker leaves a file under `src/` that the Igor cannot read
+- **THEN** the run stops, naming the file, and nothing is published
+
+#### Scenario: A nested repository outside the specification path stops a phase-one run
+
+- **WHEN** a phase-one worker leaves a nested repository with working content under `src/`
+- **THEN** the run stops, naming the nested repository, and nothing is published
 
 ### Requirement: A decision record counts as a path under the specification path
 
@@ -2938,12 +2962,12 @@ require for a worker's run so refused or failed, and no more.
 
 ### Requirement: A two-phase probe run writes its run row at the step that observes its key
 
-Where a probe item's run probes the drafts or the spec-check key of `stuck-conditions`, it
-SHALL write the run row that ends its probe rows, one for each key its Igor bid for, at the
-step that observes that key, or at the later of the two steps where it probes both. None of
-its later rows SHALL name a probe row. For the drafts key, that step SHALL be the pull
-request's opening or its refused draft; *The spec-check key's step is the script's call, or a
-read's first model call* names the other.
+Where a probe item's run probes the drafts or the spec-check key, it SHALL write the run row
+ending its probe rows, one per key it bid for, at the step that observes that key, or the later
+of the two steps where it probes both. Once that row lands, no later row of the run SHALL name
+a probe row. The drafts key's step SHALL be the pull request's opening, or the code host's
+refusal of its draft; *The spec-check key's step is the script's call, or a read's first model
+call* gives the other.
 
 #### Scenario: A drafts probe's run row lands when its pull request opens
 
@@ -2954,32 +2978,48 @@ read's first model call* names the other.
 
 #### Scenario: A first run probing both two-phase keys writes its row at the pull request
 
-- **WHEN** the drafts condition and the spec-check condition are both open on a role's instance,
+- **WHEN** the drafts condition is open on a role and the spec-check condition on its instance,
   and a first run on an issue is the probe of both
 - **THEN** the run row naming both probe rows is written when the pull request opens or its
   draft is refused, after the script's call at the worker's commit
 
+### Requirement: A two-phase probe run with no row at its step names its probe rows as it ends
+
+Where a two-phase probe run's row at the step of *A two-phase probe run writes its run row at
+the step that observes its key* could not be written after its last try, the run SHALL go on.
+Where the run ends before that step, or after such a failure, the row that records the run's
+end SHALL name its probe rows and so end them. Where that row is not written either, the void
+row or the lapse `stuck-conditions` gives a probe row SHALL end them.
+
+#### Scenario: A drafts probe with nothing to publish ends its probe row at its end
+
+- **WHEN** the drafts condition is open, a first run on an issue is its probe, and the run has
+  nothing to publish
+- **THEN** the row that records the run's end names the probe row, and the further cooldown of
+  *A drafts probe that settles nothing is followed by a cooldown* starts at that row
+
 ### Requirement: A refused draft's probe row carries the drafts key
 
-Where the run of the drafts key's probe has its draft refused, the run row that *A two-phase
-probe run writes its run row at the step that observes its key* has it write SHALL carry
-`role:<role>:drafts`, so that *Which probe runs settle a condition* reads the probe as having met
-the condition again.
+Where the run of the drafts key's probe has its draft refused, the entry that *A role that may
+open only drafts hands off where the host offers none* has the loop write SHALL be that probe's
+run row, carrying `role:<role>:drafts` and the repository, so that *Which probe runs settle a
+condition* reads the probe as having met the fault again and the condition stays open.
 
 #### Scenario: A drafts probe whose draft is refused meets its condition
 
 - **WHEN** the drafts condition is open, a first run on an issue is its probe, and the code host
   refuses the run's draft
-- **THEN** the run row naming the probe row carries `role:<role>:drafts`
-- **AND** the handoff that follows writes no row that names the probe row
+- **THEN** the run row naming the probe row carries `role:<role>:drafts` and the repository, and
+  no separate entry records the handoff
 
 ### Requirement: The spec-check key's step is the script's call, or a read's first model call
 
 The spec-check key's step SHALL be the run's first call of spec-check's script once its claim
 has passed the claim settle interval and been verified, or the finding that the script cannot
 run. A resume for a read that probes the key SHALL make that call before the read starts. Where
-the script names a read due, the step SHALL instead be the return of the read's first model
-call, so that the row also records whether the read's seat met its own keys' faults.
+the script then names a read due in that resume, the step SHALL instead be the return of the
+read's first model call, so the row also shows whether the read met a fault of its seat's
+keys.
 
 #### Scenario: A spec-check probe's run row lands after the read's first call
 
@@ -2989,6 +3029,29 @@ call, so that the row also records whether the read's seat met its own keys' fau
   first model call has returned
 - **AND** the rest of the read, any fix round and the second read write no row that names the
   probe row
+
+#### Scenario: A first run that is the spec-check probe writes its row at the worker's commit
+
+- **WHEN** the spec-check condition is open, a first run on an issue is its probe and probes no
+  drafts key, and the loop calls the script at the worker's commit
+- **THEN** the run row naming the probe row is written at that call, carrying
+  `instance:<role>@<host>:spec-check` where the script could not run, and the read that
+  follows writes no row that names the probe row
+
+### Requirement: A spec-check probe row that precedes every worker observes that key alone
+
+Where a spec-check probe's run row is written before any worker of the run has started, as where
+the script cannot run or names no read due, *Which probe runs settle a condition* SHALL read
+that row as observing the spec-check key alone: as clearing it where the script ran, and as
+meeting it again where the script could not run. It SHALL observe no other key of the bid.
+
+#### Scenario: A spec-check probe resume whose script names no read clears the key
+
+- **WHEN** the spec-check condition is open, a resume for a read is its probe, and after its
+  claim settles the script runs and names no read due
+- **THEN** the run row naming the probe row is written then, starts no read, and clears the
+  spec-check key
+- **AND** a seat key of the same bid is not cleared by that row
 
 #### Scenario: A spec-check probe whose script still cannot run starts no read
 

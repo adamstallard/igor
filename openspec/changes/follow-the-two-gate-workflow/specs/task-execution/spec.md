@@ -5,20 +5,32 @@
 While an artifact is at phase one of the two-phase workflow, on its first run and on each
 revision, it SHALL carry only the changes `two-phase-workflow` has phase one publish. No rule
 in force on what an artifact carries, nor one that refuses a run because of a path phase one
-does not carry, SHALL change that. The artifact's body SHALL name each change not carried on a
-first run; the Igor's reply on the artifact, on a revision; and its message on the item, on a
-revision that lost its claim.
+does not carry, SHALL change that. A run still stops, publishing nothing, wherever
+`two-phase-workflow`'s *Phase one keeps worker-user's stops on a path it drops* has it stop
+for #175's stops.
 
 #### Scenario: A phase-one revision is confined too
 
 - **WHEN** a revision of a phase-one artifact changes a file under `src/`
 - **THEN** the revision does not carry that change, and its reply names it
 
+### Requirement: Phase one names each change it does not carry
+
+The Igor SHALL name each change a phase-one artifact does not carry. On a first run it SHALL
+name them in the artifact's body. On a revision that keeps its claim, the Igor SHALL name them
+in its own reply on the artifact, and on a revision that lost its claim, in its own message on
+the item instead.
+
 #### Scenario: Phase one's exception is named, not silent
 
 - **WHEN** a phase-one worker changes a file under `src/`
 - **THEN** the artifact does not carry that change
 - **AND** the artifact's body names it as not carried
+
+#### Scenario: A revision's reply names what it dropped
+
+- **WHEN** a phase-one revision's worker changes a file under `src/`
+- **THEN** the Igor's reply on the artifact names that file as not carried
 
 #### Scenario: A revision that lost its claim names what it dropped
 

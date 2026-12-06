@@ -308,24 +308,24 @@
   branch refuses.
   Evidence: [adamstallard/igor#140](https://github.com/adamstallard/igor/pull/140) at commit e6db693f has, in *A mention waiting while its role is paused is told so*, "Where a rule in force other than a spent seat or `budget_share` stops the role's new runs" and "It SHALL reply once, linking the mention, that the role is paused, with the cause where the rule gives one".
 - **Rationale: A two-phase probe run writes its run row at the step that observes its key.**
-  #228 treats a probe row as lapsed once it is older than the run ceiling plus 60 minutes. It
-  requires that a live probe row, from its append to the run row that ends it, end at least 5
-  minutes before that, and caps the claim settle interval at 10 minutes to that end. A two-phase run goes on past its worker's push to the
-  consistency read, a fix round, a second read and, in phase two, the archive step, each with
-  its own time limit. A run row written at the run's end would let the probe row lapse while
-  the run goes on, and a second Igor could then take a probe. So the row is written at the
-  step that sees the key's fault, which for the drafts key is the pull request's opening or
-  its refused draft. Those steps keep the reads and fix rounds out of the life, but the rest
-  of #228's sum, redone at #228's 53e2a884 for an item probing #228's four keys and both of
-  this change's, does not fit. The ceiling covers the worker's run, so the 60 minutes less the
-  5-minute margin, 55 minutes, must hold everything else. Six bids at 6 minutes 30 seconds
-  (39), #228's 8 minutes of allowances, 1 minute for spec-check's script and the 10-minute cap
-  come to 58 minutes, 3 over, and this change's retried writes before the row can add up to
-  6 more. Task 13.43 redoes the sum before the archive and holds the archive until it fits.
+  #228 treats a probe row as lapsed once it is older than `PROBE_LAPSE_MS`, the run ceiling
+  plus 90 minutes, and requires that a live probe row, from its append to the run row that
+  ends it, end at least 5 minutes before that. A two-phase run goes on past its worker's push
+  to the consistency read, a fix round, a second read and, in phase two, the archive step, each
+  with its own time limit. A run row written at the run's end would let the probe row lapse
+  while the run goes on, and a second Igor could then take a probe. So the row is written at
+  the step that sees the key's fault, which for the drafts key is the pull request's opening or
+  the refusal of its draft, and the reads and fix rounds stay out of the probe row's life.
+  #228 sizes `PROBE_LAPSE_MS` for seven keys, this change's two among them, with 6 minutes for
+  this change's retried writes and 1 minute for spec-check's call, and leaves 14 minutes 30
+  seconds spare. This change makes three writes before the probe-ending row: the transcript
+  with its stored texts, the execution-log record, and the probe-ending row itself. Each may be
+  tried four times, so each may wait out three rate limits, and a wait of over a minute ends
+  its tries, so the three can take up to 9 minutes, 3 more than #228 allows, which its spare
+  covers.
   Rejected: writing the row at the worker's push, which comes before the loop learns whether
-  a draft is refused; and having #228 lengthen its lapse bound for a two-phase probe, which
-  would let a dead Igor's probe row hold its scope that much longer.
-  Evidence: [#228's Rationale for *A role whose claim settle interval would break the lapse margin is refused*](https://github.com/adamstallard/igor/blob/53e2a884103f7af489af887bf71bbaadd44d9433/openspec/specs/stuck-conditions/decisions.md#L183-L198) sums a live probe row's life at commit 53e2a884: 6 minutes 30 seconds per key, 8 minutes of allowances, and 55 minutes inside the lapse bound
+  a draft is refused.
+  Evidence: [#228's Rationale for *A role whose claim settle interval would break the lapse margin is refused*](https://github.com/adamstallard/igor/blob/51455bd5795971827b97c583bc89b086fb6d6733/openspec/specs/stuck-conditions/decisions.md#L171-L200) at commit 51455bd5 sums a live probe row's life against `PROBE_LAPSE_MS`: seven keys at 6 minutes 30 seconds, 8 minutes of allowances, 6 minutes of #150's retried writes, 1 minute for its spec-check call and the 10-minute cap, 70 minutes 30 seconds of 85
   Evidence: on 2026-12-05, `spec_check.py check` took 11 seconds of wall-clock time on igor's tree at commit ce1fa89c, which held seven open changes
 - **Rationale: The spec-check key's step is the script's call, or a read's first model call.**
   In a resume for a read, `planCycle` asks spec-check's script whether a read is due before
@@ -335,11 +335,27 @@
   call, would judge a seat's `token` and `credential` keys in the same bid as clean without
   having used them, so where a read follows, the row waits for the return of the read's first
   model call. That keeps the row before the fix round and second read. #228's lapse bound is
-  the run ceiling plus 60 minutes, and the read's run is a worker's run whose ceiling starts at
-  its spawn, so the wait from the spawn to that first call's return falls inside the ceiling.
-  Before the spawn, only the script's call is added to #228's sum.
+  `PROBE_LAPSE_MS`, the run ceiling plus 90 minutes, and the read's run is a worker's run whose
+  ceiling starts at its spawn, so the wait from the spawn to that first call's return falls inside the ceiling.
+  Before the spawn, the script's call, 13.13's fetches of the other open pull requests and
+  issues and, where #174 is in force, its kill of the worker user's processes and reset of the
+  worker's home directory fall inside the probe row's life. #228's sum does not list them, and
+  task 13.43 counts them when it checks the sum.
   Rejected: bidding for the spec-check key alone, so that the early row judges nothing it has
   not observed. The spec-check condition stops every item on its host, and a seat's condition
   stops every item drawing on that seat, so with both open on a host with one seat every item
   would need both keys, and no item could ever be taken.
   Evidence: [#228's *An item that would probe several conditions bids for them one at a time*](https://github.com/adamstallard/igor/blob/53e2a884103f7af489af887bf71bbaadd44d9433/openspec/changes/probe-claim/specs/stuck-conditions/spec.md#L324-L330) at commit 53e2a884 says an Igor "SHALL take the item only once its row for each key decides"
+- **Rationale: Phase one keeps worker-user's stops on a path it drops.**
+  Phase one sets aside the rules that would refuse a run over a path it does not carry, since
+  it publishes only the specification. #175's stops on a changed path are kept: a path beneath
+  a link or with more than one hard link, a nested repository with working content, and a file
+  the Igor cannot read. Three of them, the link, hard-link and nested-repository stops, are
+  security stops, which keep the Igor from reading through, or running, what the worker
+  controls. The fourth, the unreadable file, is kept with them so that a phase-one run stops
+  wherever any other run stops on a path the worker left: #175 applies all four to every
+  changed path, and no kind of run publishes past them.
+  Rejected: dropping the path and publishing, which reads nothing from it but would make a
+  phase-one run the one kind of run that publishes past those stops.
+  Evidence: [#175's *The Igor reads no file on the worker's behalf through a link*](https://github.com/adamstallard/igor/blob/99ba4cf662f95efe49755544337acc25cbbb2e94/openspec/changes/worker-user/specs/task-execution/spec.md#L209-L271) at commit 99ba4cf6 says "A changed path beneath a link, or with more than one hard link, SHALL stop the run", and its scenario *A file the worker made unreadable is not dropped* stops the run on a file the Igor cannot read
+  Evidence: [#175's *Nothing the worker writes is executed by the Igor*](https://github.com/adamstallard/igor/blob/99ba4cf662f95efe49755544337acc25cbbb2e94/openspec/changes/worker-user/specs/task-execution/spec.md#L160-L208) at commit 99ba4cf6 says "A changed nested repository with working content SHALL stop the run, naming it"

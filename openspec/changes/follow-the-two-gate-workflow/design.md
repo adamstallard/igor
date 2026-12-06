@@ -20,17 +20,6 @@
   after a draft is refused for any reason is a choice pull request #189 puts to this
   project's owner; this change does not make that retry.
 
-### A choice still to make
-
-- **Whether phase one drops a path that #175 would stop the run for.** *A phase-one artifact
-  carries only its specification* sets aside every rule that would refuse a run over a path
-  phase one does not carry. #175, which this change builds on, stops every run in which a
-  changed path lies beneath a link, has more than one hard link, or cannot be read. As this
-  change is written, a phase-one run drops such a path outside the specification path and
-  publishes, where #175 would stop it. Dropping the path reads nothing from it, so nothing
-  leaks through it, but #175's stops are a security boundary. The choice is to keep #175's
-  stops for such paths, or to keep the text as written, which drops them.
-
 ## What a change that adds a publishing step has to provide
 
 No change in force gives a role's publishing a step that can refuse text, so the
@@ -74,6 +63,11 @@ finished by a later cycle to publish signed text, #153 has to provide these:
 - where a provider refuses a call of its step for a limit, a record that the seat is at
   100% of a window, as the loop records one for a worker's run that a provider refuses
   for a limit, so that the gate stops admitting calls on that seat;
+- a time limit for its steps between the worker's end and the push. The run row that ends a
+  probe run's probe rows lands after them: a drafts probe's at the pull request, a spec-check
+  probe's at the script's call after the worker's commit. #228 treats a probe row as lapsed
+  once it is older than `PROBE_LAPSE_MS`, so that constant has to cover those steps (task
+  13.43);
 - a description and a reply for a first work, written and signed before a second start
   of the worker, where #189 is in force too;
 - a statement that where #153's check before a model step finds a person's stop or a
