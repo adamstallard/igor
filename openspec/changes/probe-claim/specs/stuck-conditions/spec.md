@@ -307,17 +307,18 @@ requirements.
 ### Requirement: A cooldown's probe items are judged once no probe row can still land
 
 No Igor SHALL bid for a condition's probe once a run row of the cooldown has met the condition or
-counted as clearing. The cooldown's probe items SHALL be judged no sooner than a probe settle
-interval after the first such row landed, so every bid begun before it has landed or been given
-up, and a late probe row is judged with the others. A judgement SHALL NOT be reopened: a probe row
+counted as clearing. The cooldown's probe items SHALL be judged no sooner than *A judging read
+is made after the probe settle interval and is fresh* allows, a probe settle interval after the
+judging Igor first read such a row, so a late probe row is judged with the others. A judgement SHALL NOT be reopened: a probe row
 given up before the judgement takes no item, even where it lands after.
 
 #### Scenario: A late probe row is judged with the others
 
 - **WHEN** at midnight Igor A's probe row lands late, ahead of Igor B's, both Igors take probe
   items for one condition, and B's run row, counting as clearing, lands while A's item still runs
-- **THEN** the condition is not judged until both a probe settle interval has passed since B's run
-  row landed and A's probe row has ended, and A's probe item is judged with B's
+- **THEN** the condition is not judged until both a probe settle interval has passed since the
+  judging Igor first read B's run row and A's probe row has ended, and A's probe item is judged
+  with B's
 
 #### Scenario: No bid follows a settling run row
 
@@ -333,11 +334,11 @@ given up before the judgement takes no item, even where it lands after.
 
 ### Requirement: A judging read is made after the probe settle interval and is fresh
 
-An Igor SHALL judge a cooldown only from a read made at least a probe settle interval after the
-cooldown's first meeting or clearing run row landed. That read SHALL show every row landed before
-it, in storage order, read as *An Igor's reread after its probe row lands is fresh, in storage
-order* requires of a bidder's reread, and SHALL judge nothing where the partition list or a
-partition it must read is unreadable.
+An Igor SHALL judge a cooldown only from a read made at least a probe settle interval, by its own
+clock, after its first read that showed a meeting or clearing run row of the cooldown, as no row's
+time orders rows. That read SHALL show every row landed before it, in storage order, read as *An
+Igor's reread after its probe row lands is fresh, in storage order* requires of a bidder's reread,
+and the Igor SHALL judge nothing from it where the partition list or a partition is unreadable.
 
 #### Scenario: A judging read shows a probe row landed before it
 
@@ -347,8 +348,8 @@ partition it must read is unreadable.
 
 #### Scenario: A read before the probe settle interval judges nothing
 
-- **WHEN** an Igor reads the log before a probe settle interval has passed since the cooldown's
-  first meeting or clearing run row landed
+- **WHEN** an Igor reads the log before a probe settle interval has passed, by its own clock, since
+  its first read that showed a meeting or clearing run row of the cooldown
 - **THEN** it judges nothing from that read
 
 #### Scenario: A judging read that fails judges nothing

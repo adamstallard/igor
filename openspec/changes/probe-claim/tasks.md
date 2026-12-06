@@ -56,8 +56,8 @@
       meeting probe run outweighs a clearing one*, *A meeting run that lands first still outweighs a
       clearing one* and *A clearing run does not clear while another probe row is open*
 - [ ] 2.10 Once a run row of the cooldown has met the condition or counted as clearing, bid for
-      that condition's probe no more, and judge the cooldown's probe items no sooner than a probe
-      settle interval after that row landed. Never reopen a judgement: a probe row given up before
+      that condition's probe no more, and judge the cooldown's probe items no sooner than task
+      2.12 allows. Never reopen a judgement: a probe row given up before
       the judgement takes no item, even where it lands after. Tests: *A late probe row is judged
       with the others*, *No bid follows a settling run row* and *A row given up before judging
       does not reopen it*
@@ -70,10 +70,11 @@
       at the next read. Tests: *A judgement row lists the probe rows it judged*, *A probe row landing
       after the judgement row ends nothing*, *A judgement row that fails to land is written again*
       and *Two judgement rows for one cooldown agree*
-- [ ] 2.12 Judge only from a read made at least a probe settle interval after the cooldown's first
-      meeting or clearing run row landed, read fresh through task 1.5's `readLog`, and failing as
-      a whole, judging nothing, where task 2.3's read would fail. Tests: *A judging read shows a probe row landed before it*, *A read before the
-      probe settle interval judges nothing* and *A judging read that fails judges nothing*
+- [ ] 2.12 Judge only from a fresh read through task 1.5's `readLog`, made at least a probe
+      settle interval, by the judging Igor's clock, after its first read that showed a meeting or
+      clearing run row of the cooldown, and judge nothing from it where task 2.3's read would
+      fail. Tests: *A judging read shows a probe row landed before it*, *A read before the probe
+      settle interval judges nothing* and *A judging read that fails judges nothing* and *A judging read that fails judges nothing*
 
 ## 3. Tests
 
