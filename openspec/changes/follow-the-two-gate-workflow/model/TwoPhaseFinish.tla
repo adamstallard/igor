@@ -241,7 +241,9 @@ Start(p) ==
 \* leaves out the item's deferral. A deferral only keeps runs from starting, so
 \* without it the model allows every run the change allows and some more; each
 \* invariant here is a safety property, so one that holds in the model holds
-\* with the deferral too. A
+\* with the deferral too. ComesToRest, the liveness property, does not carry over
+\* to the change: there a deferral can keep Start from being taken while it
+\* stays enabled, which the model's weak fairness rules out. A
 \* write fails only where RecordFirst is TRUE, so that the configuration which
 \* turns RecordFirst off shows that one fault alone.
 \* A write can also be refused because another process moved the state branch.
@@ -580,11 +582,14 @@ RaceCostsNoRun == ~discarded
 \* holds back a finish that owes only its closing entry and makes that entry
 \* the test write; the model has neither that hold nor that entry, so Lift
 \* closes no record and no invariant here covers a test write that closes one.
-\* The spec sets the stop at any refused write a run makes; the model sets it
+\* The spec sets the stop at any refused write `two-phase-workflow` makes, by a run
+\* or by a later cycle, in the process making it; the model sets it
 \* only at the record's write before the push, the one write after which a
 \* push could follow, so NoRunWhileStopped covers that write alone. The
-\* requirement gives the stop to that run's process and keeps it in memory, so a process killed in a step loses it and another process holds none: either can start
-\* a run, and sets a stop of its own when that run's record is refused in turn. The
+\* requirement *A refused state-branch write stops the role's new runs* gives
+\* the stop to the process that made the write, not to every process of the
+\* role, and keeps it in memory, so a process killed in a step loses it: once restarted it, like any other
+\* process, holds none and can start a run, and sets a stop of its own when that run's record is refused in turn. The
 \* configuration that turns StopRole off shows what the rule prevents.
 NoRunWhileStopped == ~startedStopped
 

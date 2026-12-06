@@ -208,10 +208,11 @@ are exceptions to *A condition clears by not recurring, and a probe is what obse
 ### Requirement: A drafts probe that settles nothing is followed by a cooldown
 
 Where the probe's run for `role:<role>:drafts` opens no pull request and has no draft
-refused, the condition SHALL stay open, and the next probe SHALL wait a cooldown as long as
-the one before this probe, counted from the probe run's execution-log entry or, lacking
-one, from the row the loop appends to the execution log when it takes the probe. This is an exception to *A condition clears by not recurring, and a probe is
-what observes that*, made because a drafts probe costs a whole run.
+refused, the condition SHALL stay open, and the next probe SHALL wait a new cooldown, as an
+exception to *A condition clears by not recurring, and a probe is what observes that* and to
+*Which probe runs settle a condition*. That cooldown SHALL be as long as the one before this
+probe, and its occurrence row SHALL be the probe's run row, or its void row where it has
+none.
 
 #### Scenario: A probe that opens no pull request settles nothing
 

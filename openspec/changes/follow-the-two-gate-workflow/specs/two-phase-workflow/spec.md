@@ -892,18 +892,12 @@ such a person.
 
 ### Requirement: A request for review that could not be made is made on a later cycle
 
-A run that gets as far as its review request SHALL write, in the execution log, the head
+A run reaching its review request SHALL write an entry in the execution log naming the head
 commit and whom it was to ask. Each cycle the loop SHALL check each own open two-phase
 artifact on which no read is due, whose item is neither deferred nor claimed, and whose head
 commit an entry names. Taking no claim, it SHALL ask each person with authority the entry
-names, unless since that commit they were asked, reviewed, or are listed as refused. It SHALL
-so list each person the code host refuses.
-
-#### Scenario: A reviewer the code host refused is not asked again
-
-- **WHEN** a run's review request for a person with authority was refused by the code host
-- **THEN** the run's entry lists that person as refused, and no later cycle asks them for that
-  commit
+names who, since that commit, was not asked and gave no review, and whom the entry does not list
+as refused.
 
 #### Scenario: A reviewer whose permission could not be read is asked later
 
@@ -932,6 +926,18 @@ so list each person the code host refuses.
 - **WHEN** a role reviewer with authority was asked for review after the artifact's newest
   commit, and has since removed that request
 - **THEN** a later cycle makes no further request of that reviewer
+
+### Requirement: A person the code host refuses to ask is listed as refused
+
+Where the code host answers a request for a person's review with a refusal, at a run or on a
+later cycle, the loop SHALL add that person to the run's review-request entry as refused. No
+answer, a 5xx, a 408, a 429 or a rate-limit 403 is not a refusal.
+
+#### Scenario: A reviewer the code host refused is not asked again
+
+- **WHEN** a run's review request for a person with authority was refused by the code host
+- **THEN** the run's entry lists that person as refused, and no later cycle asks them for that
+  commit
 
 ### Requirement: Phase two rewrites the artifact's title and body
 
@@ -1772,9 +1778,9 @@ cause.
 
 Where a run pushed nothing because the write of its transcript or record failed, at once or
 after its last try, and its handoff could not be posted, the watermark of the item's source SHALL NOT pass
-the item in that cycle, so that the next cycle finds it a candidate, as `work-discovery`
-has for an item a cycle chose and did not take, whether or not `work-discovery` lists
-such a failure among its causes for holding a watermark.
+the item until a later cycle takes it up as a candidate, as `work-discovery` has for an item a
+cycle chose and did not take, whether or not `work-discovery` lists such a failure among its
+causes.
 
 #### Scenario: An item whose handoff could not be posted is offered again
 
@@ -1786,6 +1792,18 @@ such a failure among its causes for holding a watermark.
 
 - **WHEN** a run's record write failed after its last try, and the post of its handoff
   got no answer from the code host
+- **THEN** the cycle does not move the source's watermark past that item
+
+### Requirement: A resumed item whose handoff could not be posted holds its watermark back too
+
+*An item whose handoff could not be posted holds its watermark back* SHALL hold the watermark
+for an item resumed for a revision or phase two as for any other, though *A resumed item
+passes the stop gate and the deferral gate* has a resumed item hold no watermark back.
+
+#### Scenario: A revision whose record and handoff both failed keeps its place
+
+- **WHEN** a revision's record write failed after its last try, and the post of its handoff
+  failed too
 - **THEN** the cycle does not move the source's watermark past that item
 
 ### Requirement: A deferral that cannot be written is kept in memory
@@ -2034,11 +2052,10 @@ at 100% of a window, SHALL still refuse them.
 ### Requirement: A mention whose read waits for a seat is told when one returns
 
 Where the read of a mention's run is refused for want of a seat, as `directed-interaction`'s
-*A mention waiting for a seat is told when one returns* defines that, in the run or on a cycle
-that would resume the run, the Igor SHALL give the mention that requirement's reply under its
-conditions, save that only a reply posted since the run's push counts as already given. Where
-a seat and a share both refuse, it SHALL give the seat's reply. That reply does not answer the
-mention.
+*A mention waiting for a seat is told when one returns* defines that, in the run or on a later
+cycle, the Igor SHALL give the mention that requirement's reply under its
+conditions, though only a reply since the run's push counts as already given. That reply
+does not answer the mention.
 
 #### Scenario: A mention whose read waits for a seat is told the hour
 
@@ -2055,12 +2072,26 @@ mention.
 - **THEN** the Igor replies again, linking the mention, with the hour a seat is back, and
   posts no further such reply before another push
 
+### Requirement: A mention whose read a seat and a share both refuse gets one reply
+
+Where *A mention whose read waits for a seat is told when one returns* applies and
+`requester_share` or `conversation_share` refuses the read too, the Igor SHALL give the seat
+reply where `directed-interaction` gives one, which it does not for a spent `budget_share`,
+and the share's reply otherwise. Neither reply answers the mention.
+
 #### Scenario: A seat and a share that both refuse give the seat's reply
 
 - **WHEN** a mention's run pushed its edit, every seat of the role is spent, and
   `requester_share` is spent for that requester too
 - **THEN** the Igor's reply gives the hour a seat is back, and no reply about the share is
   posted in that cycle
+
+#### Scenario: A spent budget share and a spent requester share give the share's reply
+
+- **WHEN** a mention's run pushed its edit, the role has spent its `budget_share`, which
+  `directed-interaction` counts as want of a seat but gives no seat reply for, and `requester_share` is spent for that
+  requester too
+- **THEN** the Igor gives the reply for the requester's share, so the mention is told it waits
 
 ### Requirement: Text that must pass a step is passed before the push and stored
 
@@ -2330,7 +2361,7 @@ identifiers whom to ask and what to answer.
 
 - **WHEN** a run of any kind was killed before its last body, so that the body does not carry
   the commit the run's record names, and the later cycle cannot read the run's transcript
-- **THEN** the later cycle puts first in the body a line that says the run that last pushed
+- **THEN** the later cycle puts first among the body's visible lines a line that says the run that last pushed
   ended before it finished this description, so the description may not cover that push
 - **AND** at phase two that line stands above the body the cycle rebuilds, which holds no
   summary of the worker's; for the other kinds it stands above the body as it was

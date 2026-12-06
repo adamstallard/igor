@@ -74,10 +74,15 @@ more private answer is published is a second step that can refuse text, and has 
 the same for its check. #189 can run the worker a second time after a failed check of its
 own. Task 13.38 has `runItem` call the function for the worker's first work before the worker
 is started again, so that the first work is still published where a text of the second
-is refused; #189 has to start its second worker run through that call. Before that run, #189 empties the
-worker's outbox and writes back the revert declarations the first run left in it; it has to
-write `follow-up-issues.md` back with them too, or the follow-up entries the first run wrote
-are lost. #190 puts a marker and a table heading before the
+is refused; #189 has to start its second worker run only after `runItem` has made that call. Of the
+worker runs, only the archive step writes `follow-up-issues.md`, which it leaves in the
+worker's outbox, the directory the loop reads the worker's files from. Before a second worker
+start, #189 empties the outbox and writes back only the revert declarations the first run
+left there: the files in which the worker declares that it reverted a change on purpose.
+#189 has yet to say whether, after its check fails, it starts the archive step again. If
+#189 does, #189 has to write the follow-up file back too, or each `(issue: <title>)` pointer
+the archive step ticked matches no entry, and the archive is discarded; #175's list of what
+the outbox may hold when a worker starts then has to name the file. #190 puts a marker and a table heading before the
 evidence section it adds to a body. It removes either from an unsigned summary, and sends a
 signed description that holds either back to be written again; both have to happen inside
 the function.
