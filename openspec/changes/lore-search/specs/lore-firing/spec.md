@@ -2,8 +2,8 @@
 
 ### Requirement: The whole in-scope store is injected while it fits
 
-Where the in-scope entries allowed to fire (*A project entry does not fire into a more visible
-item's run*) fit within the configured token budget, all of them SHALL be injected. No ranking,
+Where the `active`, in-scope entries that *A project entry does not fire into a more visible
+item's run* and *No entry reaches a run more visible than its sources* both allow to fire fit within the configured token budget, all of them SHALL be injected. No ranking,
 cap, index, or conflict resolution SHALL be applied.
 
 Selecting needs a rule, and any rule written before there is data to test it is a guess.
@@ -11,7 +11,9 @@ Selecting needs a rule, and any rule written before there is data to test it is 
 #### Scenario: Everything in scope reaches the worker
 
 - **WHEN** the in-scope entries total less than the budget
-- **AND** none is a `project:` entry barred from the item's run
+- **AND** none is barred from the item's run by its project scope's repository or by its sources
+
+
 - **THEN** all of them are injected
 
 #### Scenario: Two contradictory entries both reach the worker
@@ -23,8 +25,8 @@ Selecting needs a rule, and any rule written before there is data to test it is 
 
 ### Requirement: Exceeding the budget is reported, never silently resolved
 
-Where the in-scope entries allowed to fire (*A project entry does not fire into a more visible
-item's run*) exceed the token budget, the run SHALL report the overage — the
+Where the entries allowed to fire, as *The whole in-scope store is injected while it fits* defines
+them, exceed the token budget, the run SHALL report the overage — the
 count, the size, and the budget — and MUST NOT drop entries to fit.
 
 A dropped lesson is invisible, so reporting hands the problem to someone who can decide.
@@ -108,7 +110,7 @@ private.
 - **WHEN** a run works an item in the public `o/web`, and an `active` `global` entry's provenance
   `url` points into the private `o/api`
 - **THEN** the entry does not fire into the run and does not count toward the firing budget
-- **AND** `igor lore-search` returns no hit for it to that run
+- **AND** `igor lore-search` neither returns it to that run nor counts or mentions it
 
 #### Scenario: An entry with no source URL takes the lore repository's visibility
 
@@ -311,10 +313,11 @@ The command SHALL put first the hits matching the most terms, ties in any order;
 - **THEN** the results hold the 15
 - **AND** they do not say that any were left out
 
-### Requirement: igor lore-search keeps a project entry from a more visible item's run
+### Requirement: igor lore-search returns no entry kept from firing for visibility
 
 The command SHALL NOT return an entry that *A project entry does not fire into a more visible
-item's run* keeps from firing into the run, nor give any count or mention of one.
+item's run* or *No entry reaches a run more visible than its sources* keeps from the run, nor give
+any count or mention of one.
 
 #### Scenario: A project entry about a more private repository is not returned
 

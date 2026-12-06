@@ -66,9 +66,12 @@ on miss checks, and
   where the editor's write access can be read, and nothing maps a Linear user to a repository's write access, so an edit on
   Linear releases nothing until igor #251's rule covers it.
 
-- **Under `igor run` a worker can read entries outside its role's scope.** It runs as the Igor's
-  own user, so it can read the lore checkout without searching (task 7.2). The scope rule covers
-  the searches the Igor makes for a run.
+- **Under `igor run` a worker can read entries outside its role's scope or withheld for
+  visibility.** It runs as the Igor's own user, so it can read the lore checkout without
+  searching (task 7.2). The scope rule and the visibility rules cover the searches the Igor makes
+  for a run and what it fires; such a worker on a public item can still read an entry drawn from
+  a private repository and publish the entry's text in the public item's repository. Task 7.2
+  files an issue to close this.
 
 - **Copying a used state directory is unsupported.** Each copy holds an identical id file, so a
   process on each takes the other's flagged-hold entries for its own, and nothing detects the

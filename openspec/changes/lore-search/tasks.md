@@ -5,7 +5,8 @@
       `openspec/spec-trace-baseline.txt`
 - [ ] 1.2 Rewrite the header comment of `src/firing.ts` so it no longer says a worker has no
       search, and says instead that the worker never has to ask: lore is injected before it runs
-- [ ] 1.3 A test that rendered lore holds every active, in-scope entry when nothing asked for it
+- [ ] 1.3 A test that the rendered lore holds every active, in-scope entry allowed to fire, though
+      no search asked for one
       (*Injection does not wait on a search*)
 - [ ] 1.4 Firing drops a `project:` entry when the item's repository is more visible than the
       repository the scope names, before the firing budget is applied. One function in
@@ -38,10 +39,10 @@
       injected lore*, and `role-config`'s scenarios naming the command
 - [ ] 2.4 The lore search: whole-word, case-ignored matching of the question's terms against
       each entry's `claim`, `conditions` and body, ranked and capped as filter 1 does, dropping
-      a `project:` entry 1.4's function keeps from firing. Tests for the scenarios of *igor
+      an entry the single function of 1.4 and 1.5 keeps from firing. Tests for the scenarios of *igor
       lore-search matches lore as plain text*, *igor lore-search ranks and caps its lore hits as
-      the inquisitor skill's first filter does* and *igor lore-search keeps a project entry from a more visible item's
-      run*
+      the inquisitor skill's first filter does* and *igor lore-search returns no entry kept from firing for
+      visibility*
 - [ ] 2.5 The Igor runs the inquisitor skill's `branch-search` from the copy in the worker's
       pinned skills directory (the `pinned-skills` change), with its own App token, on the item's
       repository's and the lore repository's questions branches, passing `--item` and never
@@ -226,7 +227,8 @@
 - [ ] 7.2 Under `igor serve`, `worker-user`'s start check already keeps the lore checkout
       unreadable to the worker. Under `igor run` the worker can read it, since the worker runs as
       the Igor's own user (`worker-user`), so before this change is archived file an issue: such a
-      worker can see entries outside its role's scope with no search at all
+      worker can see entries outside its role's scope, and entries withheld for visibility, with no
+      search at all
 - [ ] 7.3 Whether a worker allowed only `Bash(igor lore-search)` can run `igor lore-search
       --miss-check` too, and whether it can feed the command its standard input (search text, or a
       reply's surface and id) in a form that keeps it out of shell expansion, such as a quoted
