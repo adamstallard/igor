@@ -35,8 +35,9 @@
 (* with no run row (MaxAbandons), as when its worker cannot start.       *)
 (*                                                                         *)
 (* Time is abstracted. The cooldown is a step (Tick) that marks the last *)
-(* occurrence as cooled. The settle interval is the condition that no    *)
-(* append which could still land ahead of an Igor's row is in flight.    *)
+(* occurrence as cooled. The probe settle interval is modelled as the    *)
+(* condition that no append which could still land ahead of an Igor's    *)
+(* row is in flight.                                                     *)
 (* A lapse is a step that may happen only to a row whose Igor crashed,   *)
 (* or whose run or void row was lost. The spec's requirement that every *)
 (* Igor judges a lapse alike keeps the age at which a row lapses beyond  *)
@@ -45,8 +46,8 @@
 (* What the model does not check. It has one condition, so the rule for  *)
 (* an item that would probe several is checked in ProbeClaimKeys.tla     *)
 (* instead. It holds no clocks, so it checks neither the lapse rule nor  *)
-(* the lengths of the append deadline and the settle interval, only the  *)
-(* wait the settle interval stands for. It starts with nothing running,  *)
+(* the lengths of the append deadline and the probe settle interval,     *)
+(* only the wait that interval stands for. Nothing runs at its start,    *)
 (* so it leaves out a run already under way when the scope stopped,      *)
 (* whose row with out = "clear" would also end the condition. A late     *)
 (* append lands while its Igor is still waiting for it, and an append    *)
@@ -243,7 +244,8 @@ Lose(f) ==
     /\ UNCHANGED <<log, attempt, chosen, next, lapsed, cooled,
                    lates, stales, crashes, claimLosses, rounds, nothings, abandons>>
 
-\* After the settle interval, an Igor re-reads and takes the item only where its row decides.
+\* After the probe settle interval (a wait only where Settle is TRUE), an Igor
+\* re-reads, and goes on to claim the item only where its row decides.
 Settled(i) ==
     /\ pc[i] = "settling"
     /\ (Settle /\ Landed(attempt[i])) => SettledAt(PosOf(attempt[i]))

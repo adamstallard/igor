@@ -69,14 +69,14 @@
   already does in each of these cases, so that a rewrite of the probe keeps it.
   Evidence: TLC finds a violation of `HeldOnlyByItsProbe` in the change's model with this rule turned off, in `NoVoidAbandoned.cfg`, and none with it on in `ProbeClaim.cfg`, `ProbeClaimRounds.cfg`, `ProbeClaimLiveness.cfg` and `ProbeClaimLivenessLosses.cfg`, each of which lets one probe item end with no run row, which [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs
   Evidence: the probe row is voided where a probe item ends with no worker execution, [`serve.ts` on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/serve.ts#L183)
-- **Rationale: The read that decides a probe is fresh, in storage order.**
-  Every Igor appends through GitHub's contents API and reads the log back through it. A read
-  that missed a row another client had landed would leave an older probe row out of storage
-  order, so two Igors could each see their own row as deciding. The deciding read comes a probe
-  settle interval, at least 5 minutes, after the reader's own row lands, and so after every row
-  that could land ahead of it; the measured reads came within 5 seconds of the write. The
-  measurement covers one host, one small repository and one file, and no read earlier than half
-  a second after the write returned.
+- **Rationale: An Igor's reread after its probe row lands is fresh, in storage order.**
+  Every Igor appends through GitHub's contents API and reads the log back through it. A read that
+  missed a row another client had landed would leave an older probe row out of storage order, so
+  two Igors could each see their own row as deciding. The deciding read comes a probe settle
+  interval, at least 5 minutes, after the reader's own row lands, and so after every row that
+  could land ahead of it. Every measured read, made 0.49 to 5 seconds after the write, showed it,
+  so a read made 5 minutes after leaves a wide margin. The measurement covers one host, one small
+  repository and one file, and no read earlier than half a second after the write returned.
   Evidence: on 2026-12-05, in `adamstallard/igor-throwaway-tests` on a branch since deleted, so the result is checked by repeating these steps, two clients (a user's token and the `igor-generalist` App's) took turns as writer over 60 trials; each write was `appendRecord`'s own append, a GET for content and sha then a PUT with that sha; the other client then read the file through the contents API at the branch ref, through a directory listing compared with the PUT's blob sha as `readLog` does, and through `git/ref/heads/<branch>`, compared with the commit the PUT made, first 0.49 to 0.89 seconds after the PUT returned and again at 1 and 5 seconds; every read showed the write, 0 misses in 180 reads per method, and no append was lost, [GitHub REST: create or update file contents](https://docs.github.com/en/rest/repos/contents#create-or-update-file-contents)
 - **Rationale: A condition is rebuilt from the execution log alone.**
   A lock file per condition, created only if absent, would decide a probe in one step, but it is

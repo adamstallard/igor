@@ -59,7 +59,7 @@
 
 - [ ] 4.1 Measure how long an append to the state branch takes, including any retry, to choose the
       append deadline, and record the figure, with how it was measured, as the Evidence of a
-      Rationale entry for *A probe's append deadline and settle interval are fixed in code* in
+      Rationale entry for *A probe's append deadline and probe settle interval are fixed in code* in
       `openspec/specs/stuck-conditions/decisions.md`. The entry carries this reasoning, which may
       be reworded but not dropped:
 
@@ -72,7 +72,7 @@
       ```
 - [x] 4.2 Measure whether a read through GitHub's contents API returns every write another client
       has landed, which the deciding read relies on. It does, in 60 of 60 trials; the
-      Rationale entry for *The read that decides a probe is fresh, in storage order* in
+      Rationale entry for *An Igor's reread after its probe row lands is fresh, in storage order* in
       `openspec/specs/stuck-conditions/decisions.md` holds the measurement and its limits
 - [ ] 4.3 Once 4.1 sets the append deadline, check that `SWEEP_AFTER_MS` still exceeds by 5 minutes
       the longest a live probe row can go before the run row that ends it, counting, for each
@@ -92,12 +92,12 @@
       - #217 (`redact-state-branch`): an Igor matches its own probe row, and a void row to the
         probe row it names, by the identifier and item as the log holds them after redaction,
         the same way it looks up deferrals and watermarks by their redacted ids
-      - #150 (`follow-the-two-gate-workflow`): when #150's probe for the drafts condition opens no
-        pull request, #150 makes the next probe wait a fresh cooldown. This change lets the next
-        item probe at once after a probe run that neither meets nor clears the condition, such as a
-        run that observes nothing, because that run's row ends the probe row, as its scenario *A
-        probe row nobody is taking does not hold the scope* shows. One of the two gives way, or
-        #150's text says its wait is particular to the drafts condition
+      - #150 (`follow-the-two-gate-workflow`): its text states, as a named exception to this
+        change's rule, that when #150's probe for the drafts condition opens no pull request, a full
+        fresh cooldown passes before the next probe. This change's rule stays general and does not
+        change for #150: a probe run that neither meets nor clears the condition, such as a run that
+        observes nothing, ends its probe row with its run row, and the next item may probe at once,
+        as the scenario *A probe row nobody is taking does not hold the scope* shows
       - #143 (`read-seat-windows-from-the-stream`): its copy of *Timing values are configurable
         with stated defaults* keeps this change's exceptions as well as #143's own exception for
         the seat probe's intervals; and its edit to `openspec/specs/stuck-conditions/decisions.md`
@@ -106,7 +106,7 @@
         a stopped scope as if an item were being probed
       - #242: its retry of every state write the branch refused leaves out a probe row's append,
         which stops at its deadline. Its copy of *Timing values are configurable with stated
-        defaults* keeps this change's exception for the probe's append deadline and settle interval.
+        defaults* keeps this change's exception for the probe's append deadline and probe settle interval.
         Both changes copy `work-claiming`'s *A claim is verified after a settle interval*, so
         whichever archives second carries the other's edit: if #242 archives second, its copy says
         "claim settle interval", keeping the claim's interval named apart from the probe settle

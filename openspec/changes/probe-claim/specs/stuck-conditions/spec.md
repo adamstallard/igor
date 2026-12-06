@@ -20,36 +20,37 @@ with for that item.
   decide, and it runs the item
 - **THEN** the item's run row names the identifiers of both probe rows, and ends both
 
-### Requirement: The read that decides a probe is fresh, in storage order
+### Requirement: An Igor's reread after its probe row lands is fresh, in storage order
 
-Storage order is the order a fresh read of the log returns rows: UTC-day partitions, earlier
-first, each in the order the store (the state branch's host) accepted them. A row goes to its
-writer's clock's day and lands once accepted; timestamps never order rows. The read that decides
-SHALL show every row landed before it, reading fresh every partition from the reader's yesterday
-on and any later one another host wrote, and SHALL fail as a whole if any cannot be read.
+Storage order is the order the log's rows come back in: UTC-day partitions, earlier first, each in
+the order the store (the state branch's host) accepted them. A row goes to its writer's clock's day
+and lands once accepted; timestamps never order rows. An Igor's reread after its probe row lands
+SHALL show every row landed before it, reading uncached every partition from its own yesterday on
+and every later-dated one, and SHALL fail as a whole if the partition list or a partition is
+unreadable.
 
 #### Scenario: A row accepted late into yesterday's partition is read
 
-- **WHEN** an Igor has read yesterday's partition before another Igor's probe row, stamped just
-  before midnight, is accepted into it before the Igor that wrote it gives up on that append
-- **THEN** the first Igor's read that decides reads that partition again rather than reuse its
+- **WHEN** an Igor has read yesterday's partition, and then another Igor's probe row, stamped just
+  before midnight, is accepted into it while its writer still waits on that append
+- **THEN** the first Igor's reread reads that partition again rather than reuse its
   earlier read, and shows the late row
 
 #### Scenario: A later day's partition from a host whose clock is ahead is read
 
 - **WHEN** another Igor's host, whose clock is ahead of the reader's, has filed a probe row in a
   partition dated after the reader's today
-- **THEN** the reader's read that decides reads that partition fresh, and shows the row
+- **THEN** the reader's reread reads that partition fresh, and shows the row
 
 #### Scenario: A partition that cannot be read fails the read
 
 - **WHEN** one of the partitions from yesterday on, or the list of partitions, cannot be read
-  during the read that decides
+  during the reread
 - **THEN** the read fails as a whole
 
 #### Scenario: A row landed in today's partition is read
 
-- **WHEN** another Igor's probe row landed in today's partition before the read that decides
+- **WHEN** another Igor's probe row landed in today's partition before the reread
 - **THEN** that read shows the row
 
 ### Requirement: A probe row ends with its run, its own void row or its lapse
@@ -86,20 +87,21 @@ landed; meanwhile no other probe row for its key decides, save one landing ahead
 - **THEN** the row holds the scope until it lapses, and every Igor in the scope then reads it as
   ended
 
-### Requirement: A probe's append deadline and settle interval are fixed in code
+### Requirement: A probe's append deadline and probe settle interval are fixed in code
 
-The append deadline is how long an Igor waits for a probe row's append, retries included,
-before treating it as failed; other appends get none here. The probe settle interval, distinct
-from `work-claiming`'s, is the longer of twice the deadline and the deadline plus the 5 minutes of
-clock skew assumed between hosts. Both SHALL be fixed in code, not configured, because every
-Igor's settle interval must outlast every other Igor's deadline.
+The append deadline is how long an Igor waits for a probe row's append, retries included, before
+treating it as failed; other appends get none here. The probe settle interval, distinct from `work-
+claiming`'s, is the longer of twice the deadline and the deadline plus the 5 minutes of skew allowed
+between hosts. Both SHALL be fixed in code, not configured, because every Igor's probe settle
+interval must cover every other Igor's deadline plus that skew, which per-role values would not
+ensure.
 
 #### Scenario: An append past its deadline counts as failed
 
 - **WHEN** an Igor's probe-row append has not landed by the append deadline
 - **THEN** the Igor treats the append as failed
 
-#### Scenario: The settle interval covers a row stamped before midnight on a slow clock
+#### Scenario: The probe settle interval covers a row stamped before midnight on a slow clock
 
 - **WHEN** Igor B's probe row lands just after midnight, and Igor A, whose clock runs up to 5
   minutes slower than B's, begins a probe row up to 5 minutes later and stamps it before
@@ -113,12 +115,12 @@ Igor's settle interval must outlast every other Igor's deadline.
 - **THEN** both use the same append deadline and probe settle interval, the ones Igor's code
   fixes
 
-#### Scenario: A short append deadline sets the settle interval at it plus 5 minutes
+#### Scenario: A short append deadline sets the probe settle interval at it plus 5 minutes
 
 - **WHEN** the append deadline is 3 minutes
 - **THEN** the probe settle interval is 8 minutes
 
-#### Scenario: A long append deadline sets the settle interval at twice it
+#### Scenario: A long append deadline sets the probe settle interval at twice it
 
 - **WHEN** the append deadline is longer than 5 minutes
 - **THEN** the probe settle interval is twice the append deadline

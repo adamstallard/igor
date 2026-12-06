@@ -12,16 +12,10 @@ is claimed and a worker spent against a fault that is probably still there.
 
 ## What Changes
 
-- An Igor takes a due probe item only when a read of the log, made a settle interval after its own
-  probe row landed, shows its row as the oldest unended probe row since the last occurrence.
-- A probe row carries an identifier, and a void row ends only the row it names.
-- An Igor whose row does not decide, whose read fails, whose claim is lost, or whose append failed
-  takes no item and voids its row. An item that would probe several conditions bids for them one at
-  a time, in key order, and is taken only where its rows decide for all of them.
-- A probe row's append gets a deadline, and the read that decides reads every partition from
-  yesterday on fresh
-  and fails where any partition read fails.
-- `model/` holds the TLA+ models, one for the race on one key and one for bidding for several, with their configurations, and CI runs them.
+- An Igor takes a due probe item only when a read of the log, made a probe settle interval after its
+  own probe row landed, shows its row as the oldest unended probe row since the last occurrence. The
+  probe settle interval is a wait fixed in code, long enough for any probe row that could land ahead
+  of the Igor's own to have landed.
 
 ## Capabilities
 
