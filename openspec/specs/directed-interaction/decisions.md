@@ -1,0 +1,161 @@
+# directed-interaction: constraints, rejected alternatives and rationale
+
+## Rationale
+- **Rationale: Authority to instruct is write access on the artifact.**
+  A bot account's mention is ignored by the account's type, not by its permission read. The
+  collaborator record reports an installed App's bot account as having no write access, yet the
+  App writes through its installation, so the record says nothing about what the App can do.
+  Ignoring bots also keeps one Igor from directing another through a mention. This stands until
+  someone needs Igors to question each other.
+  Evidence: on 2026-10-04 the collaborator permission endpoint on this repository returned `permission: none` and `push: false` for `dependabot[bot]` and `github-actions[bot]`, two installed Apps, [bdc3dd4](https://github.com/adamstallard/igor/commit/bdc3dd4)
+  Evidence: #156 settles that on GitHub every Igor is a GitHub App, and rules out one Igor's review acting on another Igor's work, [#156](https://github.com/adamstallard/igor/pull/156)
+- **Rationale: A run a mention starts ends with a reply.**
+  This requirement puts the worker's answer in a reply on the item, and a reply on a public
+  repository is public. A worker cannot be relied on not to repeat what it read, so a worker
+  answering there must not be shown lore, the notes a role's lore store gives its runs, more
+  private than the item. That guard belongs to `lore-firing`, for every run, a mention's run
+  included, so this requirement says nothing of what a reply may carry. #216 adds that guard,
+  and archives after this change in #204's order; until it archives, nothing withholds that
+  lore, a known limit in this change's design.
+  A mention whose item was deleted or transferred, whose repository was archived, or whose role's
+  App can no longer post there can never take a reply. Without an end record marking it
+  unanswerable, it would hold the mentions source's watermark for good, and every later read
+  would cover everything since; the cycle's report names it so a person learns of it.
+  Evidence: #216's *No entry reaches a run more visible than its sources*, not in force until #216 archives, withholds every lore entry, of any scope, from a run whose item's repository is more visible than even one of the entry's sources, [#216](https://github.com/adamstallard/igor/pull/216)
+  Evidence: a source keeps a watermark so seen items are not reconsidered forever, [work-discovery spec](../work-discovery/spec.md)
+- **Rationale: An Igor learns it was addressed by being mentioned.**
+  The mentions source reads from 120 seconds before its watermark, because GitHub lists a pull
+  request's new update time some seconds after a review, stamped with the review's earlier time,
+  so a read from the watermark exactly would pass over that review for good. 120 seconds is ten
+  times the longest delay measured; the wide margin costs only re-reading two minutes of changes,
+  of which the source drops by id each mention it handed on that is already answered.
+  Evidence: on 2026-12-05 a comment-only review moved its pull request's `updated_at` in REST, GraphQL and search, but the new value showed 10 to 12 seconds after the review, stamped with the review's `submitted_at`, and `issues?since=` still left the pull request out 4 seconds after, [PR 35 in igor-throwaway-tests](https://github.com/adamstallard/igor-throwaway-tests/pull/35)
+- **Rationale: A mention waiting for a seat is told when one returns.**
+  The reply giving the hour a seat is back is posted even on an item a discovery query returns,
+  as an exception to `work-triage`'s ban on commenting on a candidate while no seat has headroom.
+  Without that exception, the ban would block the reply on every cycle for an item in the role's
+  query and lane: triage cannot judge such an item without a seat, so it holds discovery's
+  watermark below it and is a candidate again each cycle. The person who mentioned the Igor
+  there would hear nothing until a seat was back and the reply no longer mattered.
+  Under #143, which archives before this change, a seat's owner, the person whose subscription
+  it is, keeps back a share of it, and a seat at or past the line that share sets is not one the
+  role can spend. While every seat of the role is at or past its line, a mention waits as for a
+  spent seat, with the same reply, since answering would spend the share the owners keep back.
+  The line rises through the window, so the hour in that reply can come before the seat's reset.
+  Evidence: a candidate left untriaged holds its source's watermark back, [work-triage spec](../work-triage/spec.md); a seat at or past its line is not one the role can spend, and the line rises through the window, [#143](https://github.com/adamstallard/igor/pull/143)
+- **Rationale: A mention being answered counts as being acted on.**
+  A failed run's reply counts as the mention's answer, so the mention stops being acted on once
+  it is posted. A run that fails for any reason but a spent seat budget, such as an unset seat
+  token, posts that reply, inviting the person to mention the Igor again once the fault is fixed;
+  a new mention brings the retry. Retrying the first mention each cycle would fail silently while
+  the fault lasts, and the person would never learn of it; retrying it once the fault is gone
+  would need the mentions source to tell when that is. Only a spent seat budget is known to end
+  on its own, at the seat's reset, so a run that failed on it posts nothing and is retried.
+  Evidence: a used-up seat's window resets so it can be spent again, [seat-budget spec](../seat-budget/spec.md)
+- **Rationale: A mention waiting for its answer holds the mentions source's watermark.**
+  `docs/architecture.md` rejects a floor held behind unfinished work, because a floor held behind
+  something that never clears re-reads everything newer every run. The mentions source holds one
+  anyway. Without the hold, a cycle moves the watermark past a mention whose run is still going.
+  When that run crashes or fails on a spent seat, the next read starts only 120 seconds below the
+  watermark, so it no longer lists the mention. Separately, `work-triage` drops a candidate left
+  untriaged that shares its `updatedAt` with one triaged that cycle, and the watermark then passes
+  it. The hold is bounded. A mention whose run is going is answered when the run ends, or handed on
+  again if the run crashed; a mention left untriaged on a tie is triaged in a later cycle; a
+  mention held back waits only until its cause ends, as a seat resets, a pause lifts or the
+  conversation share frees; and a mention that can no longer be answered is marked unanswerable by
+  its run's end record and released.
+  Evidence: on 2026-12-05 a review's new `updated_at` showed 10 to 12 seconds late, stamped with the review's earlier time, so a read can pass a mention it never listed, [PR 35 in igor-throwaway-tests](https://github.com/adamstallard/igor-throwaway-tests/pull/35)
+  Evidence: a candidate left untriaged on an `updatedAt` tie is dropped that cycle, [work-triage spec](../work-triage/spec.md)
+  Evidence: with the hold off, TLC finds a violation of the model of this change, `model/negative/NoHoldUnanswered.cfg` against `model/Mentions.tla`, [directed-interaction model](../../changes/directed-interaction/model/Mentions.tla)
+- **Rationale: A mentions source with no watermark finds what still waits.**
+  A mentions source with no watermark reads back only `work-discovery`'s look-back window, so a
+  mention that waited longer than that, for a seat, a pause or the conversation share, would never
+  be answered. Listing the open items in the repositories the source reads finds a mention still
+  waiting on an open item: an answered one is linked by a reply that answers it, while a mention
+  linked only by a reply saying it waits still counts as waiting, so the listing hands it on. It
+  looks back 30 days, not over every open item, because `work-discovery` forbids reading a
+  repository's entire open history on a first run. A first start cannot be told from a lost state
+  branch, since neither has state to read, so the listing runs on both. The listing also drops a
+  mention followed by a person's stop on its item, though a source with a watermark would hold such
+  a mention and answer it once the stop lifts. A stop after a mention may have ended a run of it,
+  and the listing cannot check, since that run's start record went with the state branch. Rerunning
+  that work would act against a person's explicit stop, while dropping the mention costs only a
+  second mention, so the drop is the cheaper mistake.
+  Evidence: a source with no watermark must not triage a repository's entire open history, [work-discovery spec](../work-discovery/spec.md)
+- **Rationale: A run whose records were lost may reply twice.**
+  `work-discovery` says losing discovery state costs only redundant API calls and triage. A run in
+  flight when the state branch is lost can still post its reply after a later cycle has answered
+  the mention again, and preventing that would need a record that survives the loss of the records.
+  One duplicate reply, visible on the item, is the accepted cost.
+  Evidence: losing discovery state must cost only redundant API calls and triage, [work-discovery spec](../work-discovery/spec.md)
+- **Rationale: `igor run` answers no mention.**
+  `igor run` is a dev tool. Letting it answer mentions would mean coordinating it with a served
+  role: a start record naming the host `igor run` runs on, an `igor serve` process on another host
+  waiting for that run to finish or for a bound on how long it can last, and a re-read of the
+  records before every run starts. Those cost rules, and state in the TLA+ model, for no user,
+  since the mentions of a role `igor serve` runs are already answered by that process.
+  Evidence: #242's decision 3, which archives before this change, makes `igor run` a dev tool, has the docs say not to point it at a served role, and adds no other coordination between `igor run` and a serving process, [#242](https://github.com/adamstallard/igor/pull/242)
+- **Rationale: A mention waiting while its role is paused is told so.**
+  An answering run is a new run, so a rule that stops the role's new runs stops it too, and the
+  mention waits. A condition, for one, stops a role because its fault would repeat on every
+  item, and an answering run would repeat it. The requirement names any such rule rather than
+  conditions alone, so another change's rule that stops new runs can rely on it rather than add
+  its own hold. The one reply tells the person why nothing is
+  coming and, where the condition names a cure, what would fix it; a second reply each cycle
+  would only add noise, since nobody in the thread can make the condition clear sooner. A condition without a discriminator, such as which credential failed,
+  clears only through a probe item after its cooldown; one with a discriminator also clears
+  when its value changes, but the argument below is about the first kind. The source
+  holds back every mention the role would answer, so for a role whose only incoming work is
+  mentions, nothing but a held mention could ever be the probe; without one, that role's
+  condition would never clear. So the earliest held mention is the probe, provided its run could
+  hit the condition's fault: a run with no commands cannot hit a refused-command condition, and
+  would finish without testing the fault, clearing the condition uncured. A refused-command condition on a role whose held mentions cannot
+  hit it then waits for a discovered item, or for a person to cure the fault, since clearing it
+  uncured would only restart the failures it stopped. #228, which archives before this change,
+  lets a scope take its probe item only where its claim on the item holds, and an answer-only
+  run takes no claim; this change adds *An answer-only probe item is taken without a claim*,
+  which takes such a probe on that rule's two log checks alone, since only this change has such
+  a run. Those two checks, that the earliest probe row, the execution-log row an Igor writes to
+  bid for the probe, is the Igor's own, and that no run settled the condition during the
+  cooldown, still keep a second Igor from probing.
+  Evidence: a condition stops its scope taking new items and says what would cure it, and clears only after a cooldown through one probe item, [stuck-conditions spec](../stuck-conditions/spec.md)
+- **Rationale: A mention narrows what an Igor may do.**
+  An assignee counts as a holder because `work-claiming`'s *An item someone else holds is not
+  claimed* forbids claiming an item assigned to a person, while on GitHub an Igor's claim is its
+  `igor:<role>` label, which names no person, so the requirement names "holds or is assigned"
+  separately.
+  Evidence: the in-force requirement, [work-claiming spec](../work-claiming/spec.md)
+- **Rationale: Work a mention gets is claimed on the claiming tracker.**
+  Where the role claims on another tracker than the mentioned item's, the work is claimed there,
+  in an issue opened for it, as `work-claiming` already directs for a request made on any surface
+  that is not the claiming tracker, such as Discord. A role that claims on Linear can then act on
+  a mention on GitHub, as it acts on a request in a Discord channel.
+  Evidence: a request on a surface that is not the claiming tracker is claimed on the claiming tracker, [work-claiming spec](../work-claiming/spec.md)
+- **Rationale: An issue filed off GitHub from a private repository carries no words.**
+  People in the claiming tracker's workspace may have no access to the repository, so copying a
+  private repository's words there would show them to readers the repository keeps out. A link
+  shows them only to whoever can open the mention.
+  Evidence: a private repository's issues are visible only to people given access to it, [GitHub's repository visibility docs](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility)
+- **Rationale: An answer to a question the Igor asked may be acted on.**
+  A reply chooses an option in a comment that mentions the Igor, not by ticking a checkbox in the
+  description. Who ticked a box shows only in GraphQL's edit history, while the mentions source
+  lists comments over REST, where each one names the author whose write access the Igor checks.
+  A reply that chooses an option but mentions a different Igor gets only that Igor's answer,
+  since it did not author the artifact; a person who wants that Igor's role to do the work opens
+  an issue for that role, or asks for one to be filed. So no Igor acts on another Igor's artifact
+  because a person chose one of its options.
+  Evidence: GitHub reports who edited a description only through GraphQL's `userContentEdits`, [GitHub's GraphQL reference](https://docs.github.com/en/graphql/reference/interfaces#comment)
+  Evidence: #156 settles that on GitHub every Igor is a GitHub App, and rules out one Igor's review acting on another Igor's work, [#156](https://github.com/adamstallard/igor/pull/156)
+- **Rationale: A person with write access can have an Igor file an issue.**
+  The issue goes in the item's own repository, so words from a private repository stay where only
+  its collaborators can read them. Filing grants nothing, since a person with write access could
+  open the issue themselves. Where the role claims on another tracker, the issue goes there
+  instead, the tracker where `work-claiming` files a chat request's issue; from a private
+  repository it then carries only a link, as the entry *An issue filed off GitHub from a private repository carries no words* explains. No `@` in the issue notifies anybody, which keeps the people a
+  request names from being pinged by an issue they did not ask for. Each `@` is followed by
+  U+200B, a zero-width space, rather than the copied words being wrapped in a code span, which a
+  backtick or blank line in them would end early. Writing `@` as `&#64;` does not work either: it
+  still mentions, since GitHub decodes the entity first. The accepted cost is that the hidden character copies with the text,
+  so a literal search for `@name` misses the issue.
+  Evidence: a private repository's issues are visible only to people given access to it, [GitHub's repository visibility docs](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility); write access includes opening issues, [GitHub's repository roles](https://docs.github.com/en/organizations/managing-user-access-to-your-organizations-repositories/managing-repository-roles/repository-roles-for-an-organization)
+  Evidence: on 2026-12-05 in adamstallard/igor-throwaway-tests, `&#64;name` rendered a mention link and recorded a `mentioned` event, [issue 23](https://github.com/adamstallard/igor-throwaway-tests/issues/23); `@`, U+200B and the name rendered as plain text with no `mentioned` event, [issue 27](https://github.com/adamstallard/igor-throwaway-tests/issues/27#issuecomment-7445984830); that form, posted by the igor-generalist App, notified nobody, whereas the App's plain `@` on issue 27 notified within about 20 seconds, [issue 28](https://github.com/adamstallard/igor-throwaway-tests/issues/28)

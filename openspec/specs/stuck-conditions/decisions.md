@@ -1,6 +1,15 @@
 # stuck-conditions: constraints, rejected alternatives and rationale
 
 ## Rationale
+- **Rationale: An answer-only probe item is taken without a claim.**
+  An answer-only run never claims an item, so the claim condition of *Exactly one Igor takes a due
+  probe, decided by the log after it writes* could never hold, and a mention that gets only an
+  answer could never be a condition's probe. That rule's two log checks, its probe row deciding
+  and no run of the cooldown having met the condition or counted as clearing, are made from the
+  log after the Igor writes its row, and still stop a second Igor from probing. #228's model,
+  ProbeClaim.tla, has a step Claim, where a claim holds, and a step ClaimLost, where it is lost.
+  Taking an item with no claim behaves as Claim always firing, a case the model already checks.
+  Evidence: #228's model of the take rule, `ProbeClaim.tla` with its `Claim` and `ClaimLost` steps, [#228](https://github.com/adamstallard/igor/pull/228)
 - **Rationale: A seat's refused credential is a condition on that seat.**
   Nothing on the machine separates a revoked credential from a working one, so the record of runs
   the provider refused is the only account of a refused credential, and the seat's own reading

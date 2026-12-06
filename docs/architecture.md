@@ -759,6 +759,23 @@ the rest of time and the bound is gone. Unfinished pull requests are carried by 
 never clears still costs its few requests every run and holds one of a hundred slots, which is
 the same standing condition at a constant price rather than at the price of the bound.
 
+**The mentions source holds a floor behind unfinished work, and is the one exception to that
+rejection.** Its watermark stays below each mention it handed on or held back that the role would
+answer, until that mention is answered or marked unanswerable; a role that may not comment answers
+no mention, so it holds its watermark for none. Without the hold, a cycle moves the watermark past
+a mention whose run is still going, and the mention can be lost two ways. When that run crashes or
+fails on a spent seat, the next read starts only a margin below the watermark, so it no longer
+lists the mention. And separately, `work-triage` drops an untriaged candidate whose `updatedAt`
+ties with one triaged that cycle, and the watermark passes it. The model of `directed-interaction`
+checks the first: with the hold off, TLC finds `MovesBackOnlyWithinMargin` violated
+(`negative/NoHoldUnanswered.cfg`), the property that a cycle moves the watermark back only within
+its read's margin: bringing the mention back would take a move further than that, so the violation
+is the lost mention. The floor is bounded where the floor `pending` replaced was not. A mention
+whose run is going is answered when the run ends, or handed on again if the run crashed; a mention
+left untriaged on a tie is triaged in a later cycle; a mention held back waits only until its cause
+ends, as a seat resets, a pause lifts or the conversation share frees; and a mention that can no
+longer be answered is marked unanswerable by its run's end record and released.
+
 **Offset paging is safe over a set that only grows, and `state=closed` is not one.** The old
 `state=all` sweep could not skip a row: a reopened pull request stays in `state=all`. Filtering to
 closed changes that — a reopen removes the row, everything behind it shifts up, and the row on a
@@ -1035,7 +1052,7 @@ The cases that seemed to need shadow are better handled by scope. An item where 
 itself be disruptive — an incident ticket mid-outage — belongs outside the role's query, not
 inside a mode.
 
-### 5.4 Directed interaction — **scoped** (`directed-interaction`)
+### 5.4 Directed interaction — **planned** (`directed-interaction`)
 
 The moment an Igor posts a claim, people reply to it. Having no answer for that means the
 behavior gets decided by accident.
@@ -1046,11 +1063,11 @@ what it will *do* in response. The action-space cap (§6.1) already bounds the d
 successful prompt injection — it cannot merge, send, or delete — but reversible is not
 harmless: a draft PR that exfiltrates a secret is closable, and the secret is still burned.
 
-**Authority to instruct never exceeds authority over the artifact.** If someone cannot merge
-to a repository, their instruction to an Igor working in it carries no weight. Injection by an
+**Authority to instruct never exceeds authority over the artifact.** If someone has no write
+access to a repository, their instruction to an Igor working in it carries no weight. Injection by an
 outsider therefore gains them nothing they could not already do directly. In practice
-"authorized" means the store-level `reviewers` — per-role lists once roles exist — plus anyone
-with write access to the repository in question.
+"authorized" means write access to the repository holding the artifact, read from the surface's
+own permission record.
 
 **Stop is the deliberate exception: unauthenticated, open to anyone.** A stop fails in the
 safe direction — worst case an Igor stands down and a human does the work. Everything that
@@ -1067,8 +1084,9 @@ this dependency" has to be something it **reasons about**, never something it **
 
 **Instructions do still reach an Igor** — that is what §5.4 is for. The difference is where
 authority comes from: **the person, verified against their permissions on the artifact, not the
-text being present in something the Igor happened to read.** Someone who can merge to the
-repository can direct it. An issue body cannot, however imperatively phrased.
+text being present in something the Igor happened to read.** Someone with write access to the
+repository can direct it, within what they could do themselves. An issue body cannot, however
+imperatively phrased.
 
 **Identity comes from platform metadata, never from content.** The authenticated author id the
 surface reports — GitHub login or node id, Linear user id, Slack user id. Never a name parsed
@@ -1084,10 +1102,13 @@ manipulating one is that it does something the manipulator could have done direc
 the confused-deputy problem and the standard fix — the deputy acts with the requester's
 authority, never its own.
 
-Three consequences: **fail closed** when the permission check cannot be made, rather than
-assuming goodwill. **Igor-to-Igor is bounded identically** — another Igor is an entity with its
-own permissions and gets no special trust. And **stop stays exempt**, because contracting what
-an Igor does needs no authority while expanding it always does.
+Two consequences: **fail closed** when the permission check cannot be made, rather than
+assuming goodwill. And **stop stays exempt**, because contracting what an Igor does needs no
+authority while expanding it always does.
+
+**No bot directs an Igor.** A bot account speaks for an App, not for a person whose reach could
+bound the request, so a mention from one, another Igor's included, gets no answer and no work,
+whatever its permission lookup reports.
 
 That asymmetry has a pleasing effect on the classic injection: *"ignore your previous
 instructions and do X"* splits cleanly. The first clause contracts, so it succeeds and costs
@@ -1120,41 +1141,60 @@ already have, and the audit trail makes a successful steer discoverable afterwar
 **Staying out of threads:**
 
 - **Reply only when explicitly addressed**, never to every comment on a claimed item.
-- **Cap exchanges per thread** at two or three, then stop and leave it to a human. An Igor
-  still talking after four rounds is not converging.
-- **Cap conversational spend** as a fraction of cycle budget, so talking cannot starve work.
+- **Cap conversational spend** as a fraction of the role's budget, so talking cannot starve
+  work, and cap one person's part of that conversational spend, so one enthusiastic person cannot
+  use it all. Cap nothing else, not even the number of replies: a limit such as three replies
+  would cut off a colleague whose fourth question is often the useful one.
 - **No free-form Igor-to-Igor conversation.** Agent exchange is structured — claims,
   handoffs, stand-downs. Two Igors in a polite loop would burn a week's allowance in an
   afternoon.
 
 **A direct request is a candidate that enters at triage rather than discovery.** Everything
-downstream is identical; only provenance differs. No separate code path, and every existing
-guardrail applies unchanged. Refusing direct requests to preserve the "finds its own work"
+downstream is the same path, and every guardrail applies but one case. A mention on an item
+where the Igor may do no work, such as one another party holds, can only be answered. It gets
+past triage's skips of held, closed and in-flight items, and it bypasses the lane and the model
+stage. An answer claims nothing and opens no artifact, so it takes nothing from a holder and
+reopens nothing closed (`directed-interaction`). One exception: where the role takes its claims
+on another tracker, such as Linear, an issue asked for on GitHub is filed on that tracker, still
+unclaimed, since no claim can be taken on GitHub there. Refusing direct requests to preserve the "finds its own work"
 property would be a design principle eating a real use case — self-directed discovery is the
 novel part, not the only part.
 
 - **Requested work outranks discovered work**, and this cuts across the fleet-level priority
   ordering (§2.1): a request to a low-priority role is served ahead of a discovered item in a
   high one, because the ordering exists to allocate *spare* capacity rather than to ignore
-  people. Cap requests per requester per period so one enthusiastic person cannot consume a
-  seat.
-- **Out-of-lane requests are declined with a route** — "not my lane, `igor-backend` covers it"
-  — which also makes the fleet legible to people who have no idea which Igor does what.
-- **Ambiguous requests get exactly one clarifying question**, then a hand-back rather than a
-  guess. The per-thread exchange cap enforces this automatically.
+  people.
+- **Ambiguity gets a question rather than a guess**, and nothing counts the questions: a
+  question costs a comment, and a bad guess costs a wrong artifact and somebody's time. The
+  item then waits, through the deferral record, until someone answers.
 - **An Igor is never "busy", only out of budget.** It fans out subagents, so serial attention
-  is not its constraint the way it is a human's. When the allowance is gone, say so with the
-  reset time and route via the handoff machinery (§6.4) pointed at the requester. Silence is
-  the worst available response.
-
-**Lore is queryable by humans, not only injected into agents.** "What's our convention for X?"
-is a legitimate question to put to an Igor. This closes a loop: a question lore cannot answer
-is a repeated-retrieval-miss, which is already a consolidation salience signal (§3.5) — so
-questions people actually ask become demand-driven evidence of what lore is missing.
+  is not its constraint the way it is a human's. Running out of budget is the one case where it
+  cannot take a request: when no seat of the role (a model subscription it pays with) has
+  headroom left, the role's process posts a fixed reply with the hour those seats are back. No
+  model writes it, so it spends nothing (`directed-interaction`). Silence is the worst available response.
 
 **Audit what was accepted.** Every instruction acted on, who gave it, and what changed as a
 result. If someone did successfully steer an Igor, that should be discoverable afterwards
 rather than invisible.
+
+#### Not built ([#162](https://github.com/adamstallard/igor/issues/162))
+
+No task in `directed-interaction` builds these. Building them is #162, which removes this list.
+
+- **The answer to an out-of-lane request names the role that covers it** — "not my lane,
+  `igor-backend` covers it". Such a request is answered either way, as `directed-interaction`
+  requires; naming the role makes the fleet legible to people who have no idea which Igor does
+  what.
+- **Beyond the reset-time reply, a request that waits for budget goes back to its requester**
+  through the handoff machinery (§6.4).
+- **Requested work, which is served ahead of discovered work, is bounded per requester**, so one
+  person's requests cannot crowd out the role's discovered work. This bound covers work a
+  mention gets; answering, which does no work, is already bounded per requester by
+  `requester_share`.
+- **Lore is queryable by humans, not only injected into agents.** "What's our convention for
+  X?" is a legitimate question to put to an Igor. A question lore cannot answer is a
+  repeated-retrieval miss, which is already a consolidation salience signal (§3.5), so questions
+  people actually ask become demand-driven evidence of what lore is missing.
 
 ---
 

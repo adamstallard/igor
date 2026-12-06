@@ -1,54 +1,409 @@
 ## 1. Being addressed
 
-- [ ] 1.1 A `mentions:` source, so a mention reaches triage through the existing machinery
-- [ ] 1.2 Carry provenance on a candidate: requested by whom, and their words, truncated the
-      way a stop receipt is
-- [ ] 1.2a Read the mention from the comments the cycle already fetched rather than fetching
-      again — `dropStopped` pulls them for every survivor — and fall back to a fetch only when
-      the mention predates that window
+- [x] 1.0 A TLA+ model of the mentions source, its watermark and the runs that answer its
+      mentions, in `model/Mentions.tla`, with its configurations and negative configurations,
+      run in CI by `.github/workflows/tla-directed-interaction.yml`. Keep it passing as the
+      rules below change
+
+- [ ] 1.1 A mentions source, so a mention reaches triage through the existing machinery. It
+      lists what changed on each repository it reads (1.2e) since 120 seconds before its
+      watermark (on
+      GitHub, `issues/comments`, `issues` and `pulls/comments`, each with `since`, and the review
+      bodies of each pull request that `issues` returns), and skips by id each comment, review or body
+      it already handed on whose mention is answered (1.2c), even if it was edited since: an edit is not a new request. The source holds its watermark below every
+      mention it handed on that the role would answer until that mention is answered, whether
+      it is held back (1.2g, 5.0), left untriaged (a tie on `updatedAt` included), or being
+      answered by a run that may still fail or crash (3.3). Once nothing is answering a
+      mention still waiting for its answer, the next read hands it on again. The source stops
+      holding its watermark for a mention whose end record marks the mention unanswerable
+      (3.3c), and it never holds its watermark for a mention it will never answer, such as one from
+      someone without write access, or any mention where the role's `allow` lacks `comment`. The 120 seconds are there because a review in the comment
+      state, by the pull request's own author, moved its pull request's `updated_at`, but the new
+      value showed 10 to 12 seconds after the review, stamped with the review's earlier
+      `submitted_at`; 4 seconds after the review, `issues?since=` still left the pull request out.
+      By the time the value shows, the watermark may already be past that stamp
+      ([PR 35](https://github.com/adamstallard/igor-throwaway-tests/pull/35), 2026-12-05).
+      Discovery's own watermark has the same gap, which
+      [#252](https://github.com/adamstallard/igor/issues/252) fixes separately; this task does not. Approvals, reviews by someone
+      else, line comments and comment edits were not measured: measure each once before building,
+      and if one lags more than 12 seconds, raise the margin to ten times its lag. The source matches `@<account>`, the account's `[bot]` suffix dropped,
+      ignoring case, with no letter, digit or hyphen just before the `@` or just after the
+      account name, and not in a quoted line or in code. Never GitHub search: it
+      finds no mention of an App's account
+- [ ] 1.1a When the mentions source has no watermark, on a role's first start or after the
+      state branch is lost, alongside `work-discovery`'s look-back read, list the open issues
+      and pull requests updated in the last 30 days in each repository it reads (1.2e), read
+      each one's body, comments and review bodies for mentions of the Igor (1.1's matching)
+      posted in those 30 days, and hand on each mention by
+      someone with write access that is not a stop or go-ahead (1.2d), is not followed by a stop
+      on its item, since a later stop ends whatever the mention asked whether or not a run had
+      started, and that is linked by no reply that counts as its answer under 1.2c; a reply giving only
+      the hour seats return, or saying the role is paused or waits for the share, does not
+      count. Hand them on as a read since the watermark would. A mention on an item closed
+      meanwhile is not found: the item no longer takes work. Never GitHub search, as in 1.1. Accept the one
+      duplicate reply a run in flight when its records were lost can cause; do not guard it
+- [ ] 1.2 Carry provenance on a candidate: requested by whom, and their words, cut to their first 1,000
+      characters with a link to the whole comment
+- [ ] 1.2a Fetch the mentioning comment for each mention. `dropStopped` fetches only comments
+      within the stop window, and stops once it has kept enough candidates, so the comments a
+      cycle already holds may not include the mentioning comment; reuse them only where they do
+- [ ] 1.2b Check the mention's author's write access in the mentions source, before it hands
+      the item on, so a stranger's mention never brings an item to triage
+- [ ] 1.2c Every answer ends with a reply from the role's bot account linking the mention. Four
+      replies do not count as that reply: one giving only the hour seats return (1.2g), one saying
+      only that the role is paused (1.2h), one saying only that the answer waits for the share
+      (5.0a), and a handoff posted because a seat's
+      budget ran out. Skip a mention that has a reply that counts, a held claim for its answer, a run answering it, or a run a
+      stop ended; where
+      only an issue links it, post the reply with the issue's link
+- [ ] 1.2d Read a comment that is a stop under `work-claiming` as a stop, never as a request, and
+      a go-ahead that lifts a stop in force as a go-ahead, never as a request. A go-ahead naming a
+      recorded option also chooses it; a stop naming one does not. A go-ahead where no stop is in
+      force is an ordinary mention
+- [ ] 1.2e Read only GitHub, and there only the repositories the role's `sources` name and those
+      holding an open pull request or issue it opened (for a role whose sources are on Linear,
+      only the latter), found from the surface rather than the state branch, so
+      that a lost state branch does not lose which repositories to read. To find them, list open pull requests and issues by the App's
+      bot account with GitHub search's `author:app/<slug>`. Unlike a search for mentions, which 1.1
+      rules out, a search by an App's author works: on 2026-12-05,
+      `repo:adamstallard/igor-throwaway-tests author:app/igor-generalist` returned the App's
+      three issues and its pull request. Read a mention in an item's body
+      with the item's author as requester
+- [ ] 1.2f Hold back answers on a stopped item until it is eligible again, without losing the
+      mention
+- [ ] 1.2g In the mentions source, when no seat of the role has headroom or the role has spent its
+      `budget_share`, hold back each mention the role would answer, except a stop and a
+      go-ahead's lifting of a stop (1.2d); a go-ahead's chosen option is held like any request.
+      Never hold one the role will not answer, such as any where its `allow` lacks `comment`. Reply once with the
+      earliest hour a seat is back, marked approximate where a `seat-budget` handoff would mark
+      it, whether or not a discovery source returned the item that cycle. Post it only if the
+      mention has no such reply yet and some seat's return hour can be stated; for a role held by
+      its `budget_share`, none can, since the share bounds the role's own spend and `src/budget.ts`
+      states no reset hour for a role passed over for it. That reply does not answer the mention. Hold the source's watermark
+      below a held mention, as task 5.0 does for a mention waiting for the conversation share
+- [ ] 1.2h In the mentions source, while a rule in force other than a spent seat or
+      `budget_share` (1.2g) stops the role's new runs, such as a `stuck-conditions` condition on
+      the role or on every seat it could answer on, hold back each mention the role would answer, with 1.2g's
+      exceptions for a stop and for a go-ahead lifting a stop, and keep the watermark below it
+      (1.1). Reply once, linking the mention, that the role is paused, with the cause where the
+      rule gives one, such as what a condition's cure key says would cure it; never post a second such reply to that mention. Where the
+      rule is a stuck condition, once its cooldown has passed, answer the earliest held mention whose run could hit the condition's
+      fault, such as an unset seat token, as the condition's probe item: bid for it with a
+      probe row naming the mentioned item, take it under `stuck-conditions`' *Exactly one Igor
+      takes a due probe, decided by the log after it writes*, with no claim where the run is
+      answer-only (*An answer-only probe item is taken without a claim*), and have its run row
+      name each of its probe rows. Allow a second probe item where *Exactly one Igor takes a due probe…*
+      lets one through: at midnight, a probe row whose append its own Igor gave up on as timed
+      out can still land, ahead of a row another Igor already read as deciding. Do not assume
+      one probe item, so a role whose only incoming work is
+      mentions can clear its condition. An answer-only run that fails on a fault with a cure key
+      puts that key on its run row, since the rebuild of a condition reads
+      its cure key from run rows, and not on its start or end record, which carry a kind that
+      every reader counting runs, that rebuild included, skips. That way the fault counts as recurring
+      and the condition stays. A probe run that fails on its own condition's fault posts no reply
+      that it could not answer, and its mention stays held, to be answered once the condition
+      clears. A run that
+      runs no commands, such as one on a fork's pull request (2.0a), cannot hit a condition about a
+      refused command, so such a mention never probes one; where no held mention could, the
+      condition waits for a discovered item to probe it
 - [ ] 1.3 Requests are their own source and are considered first
-- [ ] 1.4 Tests: mentioned outside the query reaches triage; a request is screened like any
-      other candidate
+- [ ] 1.4 Tests: mentioned outside the query reaches triage; a stranger's mention outside it
+      does not; a request is screened like any other candidate; an answered mention is not
+      answered again; "@<igor> stop" stops
 
 ## 2. Authority
 
+- [x] 2.0 Confirm once that an App installation token can read the collaborator permission
+      endpoint. Done on 2026-12-05, in the run that tested edit attribution on
+      [issue 29 of igor-throwaway-tests](https://github.com/adamstallard/igor-throwaway-tests/issues/29):
+      the igor-generalist App's installation token called
+      `GET /repos/adamstallard/igor-throwaway-tests/collaborators/adamstallard/permission` and got
+      `permission: admin`. Only an admin was read; a collaborator with write access only and a
+      non-collaborator were not, and whether `user.permissions.push` came back was not recorded,
+      so 2.0c is open
+- [ ] 2.0c Before relying on 2.1, read the endpoint once with the installation token for a
+      collaborator with write access only and for a non-collaborator, and record each response's
+      `user.permissions.push`
+- [ ] 2.0b Have the cycle report count mentions dropped because the permission read failed
+- [ ] 2.0a Have a run answering a mention on a pull request from a fork run none of the role's
+      `commands` on its head, and start its worker with no settings read from the checked-out
+      tree (`claude -p --setting-sources user`), so a `.claude/settings.json` in the fork's code
+      cannot add permissions or hooks that run commands with the seat's token. Every other
+      worker run still reads the tree's settings;
+      [#253](https://github.com/adamstallard/igor/issues/253) proposes the same flag for all of
+      them
 - [ ] 2.1 Read write access from `user.permissions.push`, never from the coarse `permission`
       string — it reports `admin` for an admin and `write` for a maintainer, so a string
-      comparison excludes the people with the most authority
+      comparison excludes the people with the most authority. Put the read and its cache
+      (2.2) in `src/github.ts`, not the adapter file, so that #150's task 4.1, which reads
+      whether a review's author has write access, calls the same read
 - [ ] 2.2 Cache per requester for the cycle, so one person asking twice costs one request
-- [ ] 2.3 A mention without write access is no signal: no reply, no checkout, no worker run,
-      and the item unaffected either way
-- [ ] 2.4 Tests for each, including that an item a stranger mentioned is still eligible on its
-      own merits
+- [ ] 2.3 A mention without write access, other than a stop or a go-ahead, which `work-claiming`
+      reads as it always does, is no signal: no reply, no checkout, no worker run,
+      and the item unaffected either way. A stranger's comment, mention or not, still lifts a
+      hand-back (an item deferred until someone answers) under `work-triage`, until #141's *Only a
+      writer answers a deferral* archives, right after this change in #204's order; this change
+      leaves that gap as it is
+- [ ] 2.4 Treat a failed permission read as granting nothing: act on nothing for that mention and
+      post nothing. Unlike a stranger's mention, which 1.1 never holds the watermark for, hold
+      the mentions source's watermark below it, as `work-discovery` leaves an
+      erroring source's watermark unchanged, so the next read checks it again. A read the
+      tracker answers by saying the author does not exist, such as for a deleted account, is
+      not a failed read but one that found no write access, so it never holds the watermark
+- [ ] 2.5 Tests for each, including that an item a stranger mentioned is still eligible on its
+      own merits, that an organization member without write access is a stranger, and that a
+      failed read grants nothing
+- [ ] 2.7 Ignore a mention from a bot account, whatever its permission read says, as *Authority
+      to instruct is write access on the artifact* requires. On GitHub a bot is an author whose
+      REST `user.type` is `Bot`. GraphQL calls that field `__typename`, and `loginOf` in
+      `src/github-adapter.ts` and #150's task 4.0 read it there
+- [ ] 2.10 Tests: a bot's mention is ignored even with `push: true`
+- [ ] 2.11 A mention on the Igor's own pull request enters triage as the item the pull request
+      is for; a mention on any other pull request enters as that pull request, normalized as a
+      candidate, and may only be answered. The adapter turns only issues into candidates today
+      (`search` in `src/github-adapter.ts` keeps only issue nodes), so make it turn a pull request
+      into a candidate too. Triage's skip of items with work in flight lets a writer's mention through (task
+      3.2) whether or not the adapter reports the Igor's own pull request as in flight
 
-## 3. Read-only replies
+## 3. What a mention may get
 
-- [ ] 3.1 A mention narrows the action space to what may be said and claims nothing
-- [ ] 3.2 The worker is told it may not publish and that its answer should carry the change
-- [ ] 3.3 Reply on the item; no assignment, no settle interval, no marker
-- [ ] 3.4 Tests: the holder keeps the item; a mention cannot widen permissions; the answer
-      contains the change rather than describing it
+- [ ] 3.1 A mention gets work done only where triage would work the item and nobody else holds or
+      is assigned it: an open artifact the Igor authored, or an open issue with no work in
+      flight. Claim the work on the claiming tracker, as `work-claiming`'s *An organization's
+      Igors claim on one tracker* says of a request made on another surface, whose claim is
+      taken on the claiming tracker: where the role claims on Linear and the mention is
+      on a GitHub issue, open an issue on Linear for the work, linking the mention, claim that
+      and work it; for an option on the Igor's own pull request, claim the Linear issue the pull
+      request is for. Elsewhere it gets an answer only, or an issue filed (8.2) where the role
+      claims on another tracker. A role without `comment` neither
+      answers nor acts
+- [ ] 3.2 An answer-only mention from someone with write access gets past triage's held,
+      in-flight and closed skips, and bypasses the lane and the model stage. A mention that may
+      get work goes through the lane and the model stage like any candidate and gets past only
+      the in-flight skip, which counts the Igor's own open pull request, so it reaches that pull
+      request. For such a mention, the model stage's verdict also says whether it asks for work;
+      one that asks for none gets an answer only
+- [ ] 3.3 For an answer only, the worker is told it may not push, open a pull request or post anything
+      but its reply, and the loop refuses any push, pull request or post from that run other than
+      the reply, as it refuses output outside the action space. The worker is told to make the reply contain a change short enough to read and describes a
+      longer one; reply on the item with no claim (no `igor:<role>` label), no claim message and no settle interval. When the run
+      starts, write an execution-log record naming the mention, and another when it ends, as #150's task 13.29 records a
+      mention whose run on a phase-one pull request waits for its consistency read. Have 1.2c
+      skip a mention whose start record has no end record, unless the serving record of the
+      process that wrote the start record, as #242's `role-process` defines it, shows that process
+      no longer serves the role, so that a run that crashed blocks nothing. A lost start record costs at most one duplicate reply, since 1.2c's
+      skip of a mention with a reply that counts stops a third reply. Give both records a kind, so that
+      readers counting runs, such as spend attribution, skip them. As 1.1 says, the source's
+      watermark stays below the mention until it is answered
+- [ ] 3.3a Before an answer-only run posts its reply, read the item for a stop since the run
+      started, as a claim's re-read does; on a stop, post nothing and write the end record marked
+      stopped. A run that failed because its seat's budget ran out posts no failure reply; one that
+      failed for any other reason, such as an unset seat token, replies with the line below, which
+      answers the mention. The line may be reworded, but must keep the invitation to mention
+      the Igor again:
+
+      ```
+      I could not answer this. Once the problem is fixed, mention me again and I will try once more.
+      ```
+- [ ] 3.3c When a run's reply fails because the mention's item was deleted or transferred, its
+      repository archived, or the role's App can no longer post there, write the end record
+      marked unanswerable. 1.2c skips such a mention, 1.1 stops holding the watermark below it,
+      and the cycle's report names it
+- [ ] 3.3d `igor run` takes, triages and replies to no mention; under `--plan` it lists the
+      mentions the source would hand on and posts nothing (#242's decision 3 keeps `igor run` a
+      dev tool not coordinated with a served role)
+- [ ] 3.3b Before posting a reply to a mention, check it with `work-claiming`'s own stop and
+      go-ahead reading, which looks at a comment's opening and at "stop" beside an Igor's name; if
+      either matches, reword the reply until neither does, for instance by putting "Answer:"
+      before an opening "stop"
+- [ ] 3.4 An answer that opens an issue or acts on a chosen option takes a claim on the item
+      first. On an artifact the Igor authored, the item is the one the artifact is for, found
+      through the tracker adapter's link from the artifact; a push to the artifact claims it too, and
+      the artifact holds no claim. Where the claim fails, answer only
+- [ ] 3.5 Pass a mention's and a reply's text to the worker delimited as untrusted content
+- [ ] 3.6 Tests: the holder keeps the item; a mention on a person's pull request gets an answer
+      only; a mention cannot widen permissions; an answer that acts claims first; a mention's
+      text is delimited; the answer contains the change rather than describing it
 
 ## 4. Asking rather than guessing
 
 - [ ] 4.1 An item that cannot be acted on as written produces a question, not a guess
-- [ ] 4.2 Confirm the deferral record already holds it until someone replies, and test that it
-      does rather than assuming it
+- [ ] 4.2 Confirm the deferral record already holds it until something lifts it, as `work-triage`
+      says in the version in force when this is built, and test that it does rather than assuming it
 
 ## 5. Budget
 
-- [ ] 5.1 A declared fraction of cycle budget for conversation
+- [ ] 5.0 Mark each run that answered a mention in the execution log (every run a mention starts,
+      except a pickup working an open issue; a run that claims an issue only to file another
+      is answering), and hold the mentions
+      source's watermark below a mention left unanswered because the share, or its requester's part
+      of it, was spent. Keep that mention's triage verdict in the execution log, so that the verdict survives a restart, and so that a cycle that
+      hands the mention on again makes no second model call for it. Still run triage's held,
+      closed and in-flight skips on it again when it is finally taken up, before its run starts, since the item may have changed while it waited
+- [ ] 5.0a Check the share after triage judges a mention, so a mention that triage hands on as a
+      pickup of an open issue is never held for the share, while a mention asking only for
+      another issue to be filed from that open issue is. Reply once to each mention from someone with write access left
+      waiting because the share, or its requester's part of it, is spent, linking it and saying the answer waits until the share
+      allows, only if no such reply links it yet and the role's `allow` has `comment`; that reply
+      does not answer the mention, and posting it is not an answering run
+- [ ] 5.1 A `conversation_share` key in the role file, merged monotonically, refused at load
+      where it is 0, since every mention would then wait and hold the watermark (the refusal
+      says to leave `comment` out of `allow` instead). Count answering runs' spend as
+      `seat-budget` counts spend. The key is the fraction of
+      the role's budget that answering mentions may spend, where the budget is what its
+      `budget_share` lets it spend from each seat in each of the seat's windows, the session and
+      the week, as `src/budget.ts` applies `budget_share`, or, with
+      `budget_share` unset, what the role's seats allow
+- [ ] 5.1a A `requester_share` key in the role file, merged monotonically: the fraction of
+      `conversation_share` that answering one person's mentions may spend in the same window.
+      Refuse it at load where it is 0, as 5.1 refuses a `conversation_share` of 0, since every
+      mention would then wait and hold the watermark
 - [ ] 5.2 Conversation stops before work does when the fraction is spent
+- [ ] 5.2a Answering one person stops when their `requester_share` is spent, while others are
+      still answered; their waiting mention gets 5.0a's reply, holds the watermark as 5.0
+      says, and is answered once their part allows
 - [ ] 5.3 Test that a fourth question on one item is answered, budget permitting
 
 ## 6. The record
 
-- [ ] 6.1 The decision record carries the requester and their words for a requested item
+- [ ] 6.1 The run's entry in the execution log carries the requester and their words for a
+      requested item. Write the words only as an item's own content may reach the state branch:
+      redacted as #217 redacts every state-branch write. For a mention from a private
+      repository, write a link to the mention instead of the words wherever the state branch is
+      in a public repository
 - [ ] 6.2 Test that discovered items are unchanged
 
 ## 7. Documentation
 
 - [ ] 7.1 `README.md`: how to ask an Igor for something, and who it listens to
-- [ ] 7.2 Record in `docs/architecture.md` that a runaway exchange is the venue's to moderate,
-      and that GitHub is the weakest surface for it — an Igor holds write access, so locking a
-      conversation does not reach it
+- [ ] 7.1a Where `docs/architecture.md` §5.4 states rules this change replaces, rewrite it to
+      this change's: no cap on exchanges per thread or on clarifying questions, authority as
+      write access on the artifact (a lore store's `reviewers` without write access are not
+      authority), bot accounts ignored
+      rather than bounded like people, and an out-of-lane request answered rather than declined
+- [ ] 7.2 Record in `docs/architecture.md` that GitHub's moderation cannot restrain an Igor,
+      which holds write access, so locking a conversation does not reach it, and that what bounds
+      a runaway exchange there is open (`design.md`)
+
+## 8. Filing an issue, and answering an Igor's own question
+
+- [ ] 8.1 A new role action, `issue`, for opening an issue, added to `ACTIONS` in `src/role.ts`
+      and granted nowhere by default. Leave the chat path in `src/chat.ts` unchecked: the issue
+      it opens for a chat request needs no `issue`
+- [ ] 8.2 Asked by someone with write access where a mention may get work done, claim the item;
+      where the role claims on another tracker, take no claim, since `work-claiming` lets no claim be taken on GitHub there. Then
+      look for an issue that already links the mention, and file one only if none does: in the
+      claiming tracker (on GitHub, the item's repository), naming what was asked, where, and by
+      whom. So that the issue notifies nobody, write U+200B (zero-width space)
+      right after every `@` in it, copied or not, including any inside code, so that one rule
+      covers all of it. In every reply to a mention, do the same outside fenced code blocks and
+      inline code spans, which GitHub never turns into mentions, so a change the reply carries still works when
+      copied. Find code spans by GFM's rules, as for the fences below (a run of backticks closed by a run
+      of the same length, possibly across a line break); wherever the implementation cannot
+      tell whether an `@` is inside a span, write U+200B after it. Find the fences by GitHub's own GFM rules, including `~~~` fences and fences inside
+      blockquotes and list items; a fence line inside an HTML block, such as one `<details>`
+      opens, is raw HTML and no fence, so U+200B goes after an `@` there. Treat an unclosed fence as no fence and write U+200B inside it
+      too: GFM would run it to the end of its container, but the margin costs only that rare
+      reply's code. Do not wrap the copied words in the issue in a code span instead: a backtick or blank line in it would
+      end the span early and leave the rest able to mention. Do not work the issue. Use the adapter's
+      `findLinking` and `createIssue`, which the chat path already uses
+- [ ] 8.2b Filing on Linear uses a Linear tracker adapter's issue creation and its search for an
+      issue linking the mention. `main` has no Linear adapter, so build the adapter with those two calls
+- [ ] 8.2c Before building 8.2b, measure whether Linear's API finds an issue by a link in its
+      description (design.md)
+- [ ] 8.2a Where the role claims on another tracker and the mention is on a private repository,
+      file the issue with a link to the mention and the requester's name only, copying no words.
+      Read the repository's visibility from GitHub when filing, not from a cached value, since an
+      owner can make a repository private at any time
+- [ ] 8.3 Decline where the role does not grant the action, and do nothing for a requester
+      without write access
+- [ ] 8.4 Where an Igor posts numbered questions with lettered options, write the questions and
+      options to the execution log on the state branch when it posts them, with each
+      question's and option's text, a private repository's included until #220 archives (the
+      design's known limit). Put them in a record with a kind, so that readers counting runs, such as spend attribution, skip it
+- [ ] 8.5 Act on a reply that mentions the asking Igor and names a recorded option, such as
+      `2b`, matched against that record and never against the artifact alone
+- [ ] 8.6 A reply naming a question or option that was not recorded, including one edited into
+      the description, acts on nothing and gets a reply saying the Igor has no record of it
+- [ ] 8.7 A reply mentioning a different Igor gets that Igor's answer only
+- [x] 8.7a Measure how a copied `@` can notify nobody. `&#64;name` still mentions
+      ([issue 23](https://github.com/adamstallard/igor-throwaway-tests/issues/23)). `@`, U+200B,
+      then the name renders as plain text with no `mentioned` event
+      ([issue 27](https://github.com/adamstallard/igor-throwaway-tests/issues/27#issuecomment-7445984830)).
+      When the Igor's GitHub App, igor-generalist, posted that form on
+      [issue 28](https://github.com/adamstallard/igor-throwaway-tests/issues/28), nobody was
+      notified, whereas the App's control comment with a plain `@`, on issue 27, sent a
+      notification. Measured 2026-12-05; written into 8.2
+- [ ] 8.7b Before building filing on Linear, measure whether `@`, U+200B and a name notifies
+      anybody in a Linear issue's description, as 8.7a did on GitHub (design.md)
+- [ ] 8.8 Tests for each, including an edited-in question, a reply from someone without write
+      access, a second request for the same issue, a copied `@` (compare code points, since
+      U+200B is invisible), a fence line inside a `<details>` block, and a filed issue that a role's query finds
+
+## 9. Archiving
+
+- [ ] 9.1 Just before archiving, merge by hand into this change's `MODIFIED` copies, and into
+      its `ADDED` requirement *A mention waiting for a seat is told when one returns*, the text of the three changes that archive
+      before it in [#204](https://github.com/adamstallard/igor/issues/204)'s order:
+      - from #143, the `reserve` key, into `role-config`'s *Merge semantics differ by field kind*
+        and *A role declares its sources, lane, behaviour, permissions, and reviewers*;
+      - from #143 too, its term "a seat it can spend", into the `ADDED` *A mention waiting for
+        a seat is told when one returns*, in place of "no seat of the role has headroom". A
+        mention then waits while every seat of the role is at or past its line, the limit #143
+        sets from the share of the seat its owner keeps back, as for a spent seat. That line
+        rises through the window, so the reply gives the earlier of a seat's reset and the
+        instant its line rises past its reading, marked approximate as #143's *A handoff for a
+        window the line shut states its crossing, marked approximate* does;
+      - from #242, its wording of the scenario *An item the Igor itself holds is still a
+        candidate*, into `work-triage`'s *An item held by another party is never a candidate*;
+      - from #242 too, unless it by then modifies `role-config` itself, its role-file key
+        `workers`: list it as a key in *A role declares its sources, lane, behaviour,
+        permissions, and reviewers*, rewording that requirement to stay within 500
+        characters, and as an override setting in *Merge semantics differ by field kind*;
+      - from #171, its wording of `work-triage`'s *A candidate left untriaged is not a candidate
+        triage decided about* (held seats, not a held pool), into this change's copy of that
+        requirement, keeping both of this change's exceptions: the reset-time and pause replies in its
+        scenario *Nothing is posted to an item nobody claimed*, and the sentence that keeps a
+        mention's candidate when it ties on `updatedAt`, dropping only other candidates, with
+        its scenario *A mention's tie is not conceded*.
+
+      #216 adds a `work-triage` requirement, *No run works a flagged-held item until it is
+      released*: an item held for a question that #216 flags gets no run, this change's answer
+      run included, until that hold is released. The requirement's text names this change's
+      answer run. #216 archives after this change in #204's order, so its text is not in force
+      when this change archives, and nothing of it merges here. If #204's order ever puts #216
+      first, add a reference to that requirement inside *A mention narrows what an Igor may do*,
+      beside its rule that a mention on a held item gets only a reply.
+
+      `openspec archive` refuses a copy only for a dropped scenario, so check every sentence and
+      key by eye. Keep each requirement's text under OpenSpec's limit of 500 characters, rewording
+      a copy where an added key would pass it
+- [ ] 9.3 #220 archives after this change in
+      [#204](https://github.com/adamstallard/igor/issues/204)'s order, and its *Nothing from a
+      private repository is written to a public state branch* replaces this change's rule, in
+      *A requested item records who asked and what they said*, that a link to the mention stands
+      in for a private repository's words on a public state branch. Keep that rule and task
+      6.1's link until then. #220 carries no `directed-interaction` delta today, so it owes a
+      `MODIFIED` copy of *A requested item records who asked and what they said* that removes
+      the link rule and its scenario *A private repository's words stay off a public state
+      branch*. #204's list of what each change owes says #220 owes two copies. The second, of *An
+      answer to a question the Igor asked may be acted on*, was to remove a rule that a question
+      record holds a digest of a private repository's text; this change has no such rule, so
+      #204's line must drop that copy
+- [ ] 9.4 #228 archives before this change in
+      [#204](https://github.com/adamstallard/igor/issues/204)'s order. Its *Exactly one Igor
+      takes a due probe, decided by the log after it writes* takes an item only where its claim
+      holds, and an answer-only run takes none. This change leaves that rule untouched and adds,
+      in `stuck-conditions`, *An answer-only probe item is taken without a claim*, with its two
+      scenarios, from #228's task 4.4: #228 supplies the words because the requirement sets aside
+      a clause of #228's rule, whose wording #228 owns. The requirement and its scenarios are
+      copied verbatim from #228's task 4.4 at 51455bd5. Add its Rationale entry in
+      `openspec/specs/stuck-conditions/decisions.md`. Just before archiving, check that the added
+      requirement's wording still matches #228's text at that time, including its name for the
+      take rule and for the claim clause it sets aside
+- [ ] 9.2 When archiving, move this change's `model/` directory to
+      `openspec/specs/directed-interaction/model/`, where spec-check keeps a capability's models,
+      as #228 does for its own. Point `.github/workflows/tla-directed-interaction.yml` there,
+      both its path filters and its working directory, so the workflow does not fail on the push
+      that moves the change, and repoint the model link in
+      `openspec/specs/directed-interaction/decisions.md`
