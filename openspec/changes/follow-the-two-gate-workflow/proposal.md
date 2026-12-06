@@ -98,6 +98,20 @@ Explicitly out of scope:
 - **Any workflow other than two-phase.** The setting names a workflow so that another could be
   added, not because one is planned.
 
+## The model
+
+`model/TwoPhaseFinish.tla` is a TLA+ model of the steps a run takes after its worker has
+finished: the record, the push, the consistency read, the archive step, the body, the reply
+and the review request. A process can be killed between any two of them, the budget gate can
+refuse the read or the archive step, a second process of the role can act at any time, and a
+person can review meanwhile. TLC checks that a run whose work was pushed is finished once:
+one reply, one archive, a body that is not overwritten, a review request, a closed record,
+and a new request to a reviewer whose review one of the loop's own commits ended. Each
+invariant's comment names the requirement it checks. Each rule the change adopts for these
+steps is a constant of the model, TRUE as specified, and each configuration under
+`model/negative/` sets one FALSE and must fail. CI runs every configuration, those that must
+pass and those that must fail.
+
 ## Capabilities
 
 ### New Capabilities

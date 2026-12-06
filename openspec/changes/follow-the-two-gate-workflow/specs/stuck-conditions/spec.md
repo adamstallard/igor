@@ -148,10 +148,9 @@ no second condition and clears nothing.
 ### Requirement: The drafts condition's probe is a new issue, from a refusing repository first
 
 The probe of the condition under `role:<role>:drafts` SHALL be a run on an issue the role has
-not run before: the next it would take from a repository recorded under the key, or, with no
-candidate there, the next it would take. The condition SHALL clear only where the probe's
-pull request opens. A probe that publishes nothing leaves it open, and the next cooldown is no
-longer than the last. These are exceptions to *A condition clears by not recurring, and a
+not run before: the next it would take from a repository recorded under the key or, with no
+candidate there, the next it would take from any repository. The condition SHALL clear only where the probe's
+pull request opens. These are exceptions to *A condition clears by not recurring, and a
 probe is what observes that*.
 
 #### Scenario: The probe is a first run whose pull request opens
@@ -170,12 +169,21 @@ probe is what observes that*.
   pull request opens
 - **AND** a later refusal in the first repository opens the condition again at once
 
+### Requirement: A drafts probe that settles nothing is followed by a cooldown
+
+Where the run that probes the condition under `role:<role>:drafts` ends with nothing to
+publish, the condition SHALL stay open, and the next probe SHALL wait a cooldown of the same
+length as the one before it. A refused draft is a recurrence, not this case. *A condition
+clears by not recurring, and a probe is what observes that* would clear the condition here,
+or let the next item probe at once; this requirement is an exception to both, because each
+drafts probe costs a worker's whole run.
+
 #### Scenario: A probe that opens no pull request settles nothing
 
 - **WHEN** the probe's run ends with nothing to publish
 - **THEN** that run counts neither as a recurrence nor as a clearing: the condition stays
-  open, and after a cooldown of the same length, not a longer one, the next such issue is the
-  probe
+  open, and the next issue chosen as the requirement above chooses is the probe only after a
+  cooldown of the same length, not at once: each probe costs a worker's whole run
 
 #### Scenario: Open pull requests are still resumed
 

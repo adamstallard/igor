@@ -746,8 +746,9 @@ Code is cited by file and name; line numbers drift.
       is no discriminator and makes no scope of its own. Where the writing code redacts the name (#217), the code that matches a
       candidate's repository against it redacts the candidate's the same way first. *The first refused draft
       opens the drafts condition*, *A draft-only role on a repository without drafts is a
-      condition on the role* and *The drafts condition's probe is a new issue, from a
-      refusing repository first* (`stuck-conditions`): in `src/conditions.ts`, `scopeOf`
+      condition on the role*, *The drafts condition's probe is a new issue, from a refusing
+      repository first* and *A drafts probe that settles nothing is followed by a
+      cooldown* (`stuck-conditions`): in `src/conditions.ts`, `scopeOf`
       gives that key the role's scope as it does any `role:` key, so it stops the role in
       every repository, and `thresholdFor` returns 1 for it, as it does for the App
       credential's key, whatever the configured threshold. While the condition is open,
@@ -757,9 +758,10 @@ Code is cited by file and name; line numbers drift.
       repository. Only that run's opened pull request clears it; a probe that publishes nothing
       leaves it open with the cooldown unchanged. The condition's report
       names each repository those entries name and the two cures the requirement gives: adding `pr` to the role's `allow`, or
-      enabling drafts on the repository. Tests for every scenario of the five
-      requirements. Where 1.4 finds that the error cannot be told from other refusals, build
-      and test none of this task, and take the five requirements out of the change before it is archived, together with
+      enabling drafts on the repository. Tests for every scenario of the six
+      requirements this task names: the two of `two-phase-workflow` at its start and the
+      four of `stuck-conditions`. Where 1.4 finds that the error cannot be told from other refusals, build
+      and test none of this task, and take those six requirements out of the change before it is archived, together with
       each of these, which name them (search the change for others before cutting): the last sentence of *While a condition stops the role, a
       resume is tried only as its probe*, the scenario line "it carries no line of *Where
       the code host offers no draft*", the words "where the code host offers one" in
@@ -970,3 +972,28 @@ when phase two starts.
       the role's processes on that host keep running and take no new item. Without
       `openspec` the same happens, because spec-check's script cannot run without it. No
       change is archived without `openspec` either
+
+## 16. The model
+
+- [ ] 16.1 The model `model/TwoPhaseFinish.tla`, its configurations and the workflow
+      `.github/workflows/tla-two-phase-finish.yml` ship with this change; this task writes
+      none of them. The model has one two-phase pull request whose run can be killed
+      between any two steps from the record to the closing entry, with the budget gate
+      refusing the read or the archive step, several processes of the role, and a review
+      that arrives meanwhile. Each rule that task 13.38 builds is a constant of the model,
+      and each invariant's comment names the requirement it checks. The task is to build
+      13.15, 13.37 and 13.38 so that each constant's rule holds in the code: the row before the push;
+      the finish only where the row's commit is on the branch; the claim before any step;
+      the look for a reply before posting one; the record's commit in the last body; the
+      closing entry also where nobody is asked; and the new request to a reviewer whose
+      review a commit of the loop's ended, for every kind of run. Where the build has to
+      depart from a rule, change the model and its configurations first and run TLC.
+      The workflow runs every configuration; a
+      configuration added under `model/` is added to the workflow's list. The model's
+      opening comment says what it leaves out
+- [ ] 16.2 `openspec archive` moves this change's directory, `model/` with it, under
+      `openspec/changes/archive/`, where the workflow still finds it. In the same commit as
+      the archive, move `model/` on to `openspec/specs/two-phase-workflow/model/`, where
+      spec-check keeps a capability's models, and change the workflow to match: its two
+      `paths` lists, the `cd` line of both jobs and its opening comment name that directory
+      and no other
