@@ -1471,15 +1471,16 @@ failed.
 
 Before a run pushes its worker's work onto a two-phase artifact, it SHALL write in the
 execution log the commit it is about to push, the run's kind (first run, revision, phase two
-or mention's run) and the identifier of each review it answers or mention it owes a reply.
-The record SHALL hold nothing a worker wrote and no person's name, so that it carries nothing
-the rules for a worker's text or a login on the state branch would have to cover.
+or mention's run), the identifier of each review it answers or mention it owes a reply, and
+each path it left out of the commit. The record SHALL hold none of the worker's prose and no
+person's name: the transcript holds those, under the care the state branch gives them.
 
 #### Scenario: A revision's record names the change request it answers
 
 - **WHEN** a revision's run pushes its worker's work
 - **THEN** its record says that the run is a revision and holds the identifier of the change
-  request it answers, and no login and no text of the worker's
+  request it answers and the paths the run left out of its commit, and no login and no
+  prose of the worker's
 
 ### Requirement: The review-request entry closes a run's record
 
@@ -1505,6 +1506,82 @@ of the base, SHALL write no record.
 - **WHEN** a claim is lost during phase two and the loop commits what exists onto the artifact
 - **THEN** no record is written, so no later cycle finishes anything for that commit, and the
   item waits for a person as `task-execution` has it
+
+### Requirement: A review that a run's own commit ended is requested again
+
+A commit that is not a merge of the base ends each review submitted before it. Where a commit
+that a run or a later cycle adds after the run's push (the read's, a fix round's or the
+archive's) ends a review that a person whose review counts submitted since that push, the
+run's review request SHALL also go to that person, and the body SHALL say that the commit
+landed after their review. A mention's run, which requests no other review, SHALL make this
+request.
+
+#### Scenario: A change request overtaken by the archive is not lost
+
+- **WHEN** a person whose review counts requested changes while a phase-two run waited to be
+  finished, and the finishing cycle archived the change
+- **THEN** that person is asked to review again and the body says why
+- **AND** the change request, being no longer current, starts no revision; a new review of
+  theirs is acted on as any review is
+
+#### Scenario: A review submitted before the read's commit is not lost
+
+- **WHEN** a person whose review counts, and who is not one of the role's reviewers, submits
+  a review after a revision's push and before the commit that records the run's read
+- **THEN** the run's review request goes to that person as well, and the body says that the
+  read's commit landed after their review
+
+#### Scenario: A mention's run asks only the reviewer whose review it ended
+
+- **WHEN** such a review is submitted between a mention's run's push and its read's commit
+- **THEN** the run requests review from that person and from nobody else
+
+### Requirement: A resumed run takes the worker's text from the run's transcript
+
+A run SHALL write its worker's transcript to the state branch (`task-execution`, *Transcripts
+and outcomes are captured to the state branch*) before it writes its record, and the record
+SHALL name the state-branch commit that holds it. A cycle that resumes the run for a read
+still due, or finishes it after its read, SHALL take the worker's words for the body and the
+reply from that transcript, and the paths left out of the commit from the record, and SHALL
+write both as an unbroken run does.
+
+#### Scenario: A run whose read waited for budget still writes the whole body and reply
+
+- **WHEN** a revision's read was refused by the budget gate, and a later cycle resumes the
+  run, records the read and goes on
+- **THEN** the body holds the worker's summary and the read's findings, and the reply says
+  what changed and names each path left out of the commit, as the unbroken run would have
+  written them: the worker's words come from the transcript, and the paths from the record
+
+#### Scenario: The text is published as the state branch holds it
+
+- **WHEN** the transcript on the state branch holds a value in a redacted form, or withholds
+  part of what the worker wrote
+- **THEN** the cycle publishes the text in that form, and nothing the state branch does not
+  hold
+
+### Requirement: Without the transcript, a resumed run says that it was cut short
+
+A cycle cannot read a run's transcript where the state-branch commit the record names cannot
+be fetched or holds none. Such a cycle SHALL put first, in a body that does not yet carry the
+record's commit (*A run's last body says which push it covers*), one line saying that the run
+ended before it finished the description, and SHALL add no summary of the worker's. A reply
+it owes SHALL say that the run ended before it reported what changed, and point to the
+commits.
+
+#### Scenario: A transcript that cannot be read leaves a reduced reply
+
+- **WHEN** a revision's run was killed before its reply, and the later cycle cannot read the
+  run's transcript
+- **THEN** the reply names each change request it answers, says that the run ended before it
+  reported what changed, and points to the commits on the pull request
+
+#### Scenario: A mention gets the same reduced reply
+
+- **WHEN** a mention's run was killed before its reply, and the later cycle cannot read the
+  run's transcript
+- **THEN** the reply to the mention says that the run ended before it reported what changed,
+  and points to the commits
 
 ### Requirement: A run's last body says which push it covers
 
@@ -1551,7 +1628,7 @@ identifiers whom to ask and what to answer.
 - **WHEN** phase two's run was killed after its read was recorded and before the archive
   step, and the worker's recorded answer is that every requirement is met
 - **THEN** the later cycle runs the archive step, replaces the title and body as phase two
-  does, without the worker's summary, and then requests review
+  does, with the worker's summary taken from the run's transcript, and then requests review
 
 #### Scenario: A revision that was cut short still answers its change request
 
@@ -1572,14 +1649,15 @@ identifiers whom to ask and what to answer.
   shows a handoff that already answered it or a stop that `directed-interaction` counts as
   dealing with it, and requests no review
 
-#### Scenario: The body opens by saying that the run was cut short
+#### Scenario: Without the transcript, the body opens by saying that the run was cut short
 
 - **WHEN** a run of any kind was killed before its last body, so that the body does not carry
-  the commit the run's record names
+  the commit the run's record names, and the later cycle cannot read the run's transcript
 - **THEN** the later cycle puts first in the body a line that says the run that last pushed
   ended before it finished this description, so the description may not cover that push or
   show what a consistency read of it found
-- **AND** at phase two that line stands above the body the cycle rebuilds
+- **AND** at phase two that line stands above the body the cycle rebuilds, which holds no
+  summary of the worker's; for the other kinds it stands above the body as it was
 
 #### Scenario: A body the run had already written is left as it is
 
@@ -1603,6 +1681,13 @@ identifiers whom to ask and what to answer.
   it adds no commit and the review stays current
 - **THEN** the cycle finishes the killed run first, and the change request starts its
   revision on a later cycle
+
+#### Scenario: A review that the finish's commit ended is asked for again
+
+- **WHEN** a phase-two run was killed before its archive step, a person whose review counts
+  has requested changes since the run's push, and the later cycle's archive step adds a commit
+- **THEN** the cycle requests review from that person as well as from those the run was to
+  ask, and the body says that the archive's commit landed after their review
 
 #### Scenario: A commit that no open record covers starts nothing
 

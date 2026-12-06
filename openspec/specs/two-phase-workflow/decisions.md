@@ -71,3 +71,25 @@
   archive, on a branch that edits a decision record, would fail that check without a second
   read.
   Evidence: the same run on 2026-12-05 as in the entry above: after a recorded read and then `openspec archive`, the script's value named `openspec/specs/two-phase-workflow/decisions.md` as still to be read, [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150)
+- **Rationale: A resumed run takes the worker's text from the run's transcript.**
+  The record a run writes before its push holds a commit, a kind, identifiers and paths, and
+  none of the worker's prose and no login. A second copy of those in the execution log would
+  need the same redaction and withholding the transcript already gets. A run resumed on a later
+  cycle still owes a body and a reply that hold the worker's words. The transcript on the
+  state branch already holds them, written under whatever redaction and withholding applies
+  to that branch, so publishing from it shows nothing those rules have not already passed.
+  The resumed run reads them there.
+  Rejected: a reduced body and reply for every resumed run. A read that waits for budget is
+  common, and each such run would publish no summary.
+  Evidence: on 2026-12-05 a consistency read of the change `follow-the-two-gate-workflow` at commit 6c660c75 found that a run resumed for its read after an ordinary wait for budget could not write the reply that says what changed or the body that describes the implementation, both of which the change requires of every run, because the record held none of the worker's text. The read's report is not published; commit [86af6103](https://github.com/adamstallard/igor/pull/150/commits/86af6103876ae175cb265ce237ec83b64e5adca9) of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) carries the fixes for its other findings.
+- **Rationale: A review that a run's own commit ended is requested again.**
+  A cycle finishes a cut-short run before it acts on a review that arrived meanwhile. At
+  phase two the finish can add the archive's commit. Any commit but a merge of the base ends
+  a review submitted before it, so a change request would start no revision and nobody
+  would know. The same holds for a review submitted between any run's push and the commit
+  that records its read. The loop asks the reviewer again
+  and says why, as it does for an approval that a read's commit ended.
+  Rejected: skipping the archive step where a review arrived, which leaves the change
+  unarchived for another round; and acting on the review first, where the revision's run would also have to take the
+  steps the cut-short run left undone.
+  Evidence: the same read on 2026-12-05 found that the archive commit of a finishing cycle lands after a review submitted meanwhile, and that the change's own rule on when a review is current then leaves a change request that starts no revision ([adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150), the same unpublished report). TLC then found the wider case on the model `TwoPhaseFinish.tla` of that change: with the rule limited to a finishing cycle's archive commit, the invariant `ReviewAnsweredOrAskedAgain` fails for a review submitted between a push and the read's commit, with no kill.

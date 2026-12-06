@@ -43,7 +43,9 @@ lists `pr` or `draft-pr`. The refusal SHALL name `allow` and both actions.
 ### Requirement: A role declares its sources, lane, behaviour, permissions, and reviewers
 
 A role file SHALL support: `extends`, `seat`, `sources`, `lane`, `instructions`, `allow`,
-`commands`, `budget_share`, `conversation_share`, `reviewers` and `workflow`. Each `sources`
+`commands`, `budget_share`, `conversation_share`, `requester_share` (the bound that
+`directed-interaction` puts on what answering one requester may spend), `reviewers` and
+`workflow`. Each `sources`
 entry MUST name a `tracker` and hold that tracker's query, sent to it unchanged. A role whose
 `sources` entry fails validation SHALL NOT load.
 
@@ -66,6 +68,11 @@ Only `commands` lets the worker, the process that runs an item, run a shell comm
 - **WHEN** a `sources` entry omits `tracker`
 - **THEN** validation fails, because a query cannot be dispatched without knowing who executes it
 
+#### Scenario: A role may declare a requester share
+
+- **WHEN** a role declares `requester_share: 0.25` and inherits none
+- **THEN** the role loads, with that share
+
 #### Scenario: A role may declare a conversation share
 
 - **WHEN** a role declares `conversation_share: 0.2` and inherits none
@@ -80,7 +87,7 @@ Only `commands` lets the worker, the process that runs an item, run a shell comm
 
 Inheritance SHALL merge the fields below in three ways, by kind:
 
-- **Monotonic** for permissions (`allow`, `commands`, `budget_share`, `conversation_share`,
+- **Monotonic** for permissions (`allow`, `commands`, `budget_share`, `conversation_share`, `requester_share`,
   and the repositories and surfaces a role reaches): a role MAY restrict what it inherits and
   MUST NOT widen it.
 - **Override** for settings (`seat`, `workflow`, the poll, settle and cooldown intervals):
@@ -124,6 +131,11 @@ Inheritance SHALL merge the fields below in three ways, by kind:
 - **WHEN** the org base excludes label `Human` and a role declares its own lane
 - **THEN** the effective lane still excludes `Human`
 - **AND** no role-level declaration can remove it, because lane constraints are conjoined
+
+#### Scenario: A requester share cannot exceed what is inherited
+
+- **WHEN** the org base sets `requester_share: 0.25` and a role sets `requester_share: 0.5`
+- **THEN** validation fails, as for any widened permission
 
 #### Scenario: A conversation share cannot exceed what is inherited
 

@@ -672,35 +672,65 @@ Code is cited by file and name; line numbers drift.
       unarchived (9.3). A later resume asks the gate before it claims (13.15), so the
       handoff is not repeated. Tests for each scenario of the requirement and for *The read
       is a new run for the gate*
-- [ ] 13.38 *A run records what it still owes when it pushes its work*, *The review-request
-      entry closes a run's record*, *A run's last body says which push it covers* and *A run that ended
-      between its read and its review request is finished later*: before `runItem` pushes a
-      worker's work on a two-phase artifact it appends an execution-log row, with a row kind of its own so that code counting runs in the log skips it, holding the commit it is about to push, the kind of run (first run,
-      revision, phase two, mention) and the identifiers of the reviews a revision answers
-      or of the mention's comment. The row is written first, so that a kill between writing the row and
-      pushing leaves a row whose commit is not on the branch, which finishes nothing. It
-      holds no login and no text of the worker's. It goes through the same writing code as
-      every row, so where that code redacts a value (#217), the code that later finds the
-      row by its artifact or commit redacts its own value the same way before comparing.
-      13.2's commit after a lost claim writes none, and neither does the catch-up's merge of
-      the base (`catchUpItem`). 13.25's review-request entry closes every earlier record on the same artifact, and every run writes that entry once its last step is done (its review request, or a mention's reply), also where it asks nobody. `planCycle`
-      (5.1) treats an own open two-phase artifact as resumable where no read is due (13.3)
-      and its newest record is not closed and names a commit on the artifact's branch, ahead of `actionableReview` as 13.17 puts a due
+- [ ] 13.38 Seven requirements: *A run records what it still owes when it pushes its work*,
+      *The review-request entry closes a run's record*, *A run's last body says which push
+      it covers*, *A resumed run takes the worker's text from the run's transcript*,
+      *Without the transcript, a resumed run says that it was cut short*, *A review that a run's own commit ended is requested again* and *A run that ended between its read and its review request is finished later*.
+      **The record.** `runItem` writes the worker's transcript to the state branch, then
+      appends an execution-log row, then pushes. The row has a row kind of its own, so that
+      code counting runs in the log skips it. It holds the commit about to be pushed, the
+      state-branch commit that holds the transcript, the kind of run (first run, revision,
+      phase two, mention), the identifiers of the reviews a revision answers or of the
+      mention's comment, and the paths the run left out of its commit. It holds no login
+      and none of the worker's prose. Because the row precedes the push, a kill between
+      the two leaves a row whose commit is not on the branch, which finishes nothing. The
+      row goes through the same writing code as every row, so where that code redacts a
+      value (#217), the code that later finds the row by its artifact or commit redacts
+      its own value the same way before comparing. 13.2's commit after a lost claim writes
+      no row, and neither does the catch-up's merge of the base (`catchUpItem`). 13.25's
+      review-request entry closes every earlier record on the same artifact, and every run
+      writes that entry once its last step is done (its review request, or a mention's
+      reply), also where it asks nobody.
+      **The finishing resume.** `planCycle` (5.1) treats an own open two-phase artifact as
+      resumable where no read is due (13.3) and its newest record is not closed and names
+      a commit on the artifact's branch, ahead of `actionableReview` as 13.17 puts a due
       read ahead of it. The resume passes 13.27's gates, takes a claim through `takeClaim`,
-      does not run the worker's own work again, and takes each step of a run of that kind
-      that the artifact does not show as done, looking up reviewers, reviews and the mention
-      by the record's identifiers: 9.3's archive step where 13.32's trailer says every
-      requirement is met and the OpenSpec change is not yet archived; at phase two the title
-      and body of 9.5; where the body lacks the record's commit, 14.8's line placed first in it, above the
-      rebuilt body at phase two, and no line of 14.7, and where the body carries that commit
-      no change to it; the reply to each
-      change request, or to the mention, where the artifact shows no such reply and 13.29's
-      record does not show the mention answered or stopped; marking ready (7.5); and the review request.
-      For that test of the body, build *A run's last body says which push it covers*: the
-      last body every run writes carries the record's commit in an HTML comment, and the
-      body a first run opens with carries none. Extend 5.2's `universalSkip` to admit this resume. Its claim is exempt from the
-      hand-over wait, as `work-claiming`'s delta makes every resume's claim. Tests
-      for each scenario of the four requirements, for *A run stopped during its archive step
+      does not run the worker's own work again, and takes, in this order, each step of a
+      run of that kind that the artifact does not show as done, looking up reviewers,
+      reviews and the mention by the record's identifiers:
+      (a) 9.3's archive step, where 13.32's trailer says every requirement is met and the
+      OpenSpec change is not yet archived;
+      (b) the body, described below;
+      (c) the reply to each change request, or to the mention, where the artifact shows no
+      such reply and 13.29's record does not show the mention answered or stopped;
+      (d) marking ready (7.5);
+      (e) the review request.
+      **The body and the reply.** The last body every run writes carries the record's
+      commit in an HTML comment, and the body a first run opens with carries none. Where
+      the body carries the record's commit, the resume leaves it as it is. Otherwise it
+      writes the body an unbroken run of that kind writes (at phase two the title and body
+      of 9.5), never with 14.7's line. This resume and the resume of 13.15 both take the
+      worker's summary, and the worker's account of what changed for the reply, from the
+      transcript at the state-branch commit the row names, so a later run's transcript at
+      the same path cannot be taken for it. Both take the paths the run left out of its
+      commit from the row. The text is used in the form the transcript holds: where the
+      code that writes the state branch redacts (#217) or withholds (#220, #216) part of
+      a transcript, the body and reply carry the same. Where that commit cannot be fetched
+      or holds no transcript, either resume puts 14.8's line first in the body, above the
+      body of 9.5 built without a summary at phase two and above the body as it stands for
+      the other kinds, and posts 14.10's text as the reply, to a change request and to a
+      mention alike.
+      **A review the run's own commit ended.** At its review request, every run and either
+      resume adds each person whose review counts (4.0 to 4.3) and whose review, submitted
+      after the record's commit was pushed, was current until a later commit of the loop's:
+      the read's, a fix round's or the archive's. A mention's run, which makes no other
+      request, requests review from those people alone. The body gets 14.9's line once for
+      each such person. Where 14.8's line is present, the order is 14.8's line, then
+      14.9's lines, then the rest of the body; otherwise 14.9's lines come directly beneath
+      the first text of 14.2 at phase one, and first in the body past phase one.
+      Extend 5.2's `universalSkip` to admit the finishing resume. Its claim is exempt from
+      the hand-over wait, as `work-claiming`'s delta makes every resume's claim. Tests for
+      each scenario of the seven requirements, for *A run stopped during its archive step
       is not finished while the stop stands*, *A run still going is not resumed beside
       itself* and *A read that waits for budget holds no watermark back*, and for
       `work-triage`'s *A specification of one's own whose run ended unfinished is a
@@ -856,15 +886,32 @@ when phase two starts.
       reworded:
 
       ```text
-            Not ready for review yet: this pull request's consistency read has not run. I will ask for review once it has.
+      Not ready for review yet: this pull request's consistency read has not run. I will ask for review once it has.
       ```
-- [ ] 14.8 The first line of a body that a later cycle finds unwritten when it finishes a
-      run cut short (13.38). The wording is a first version for the repository's owner to
+- [ ] 14.8 The first line of a body that a later cycle finds unwritten, when it resumes a
+      run for its read or finishes it and cannot read the run's transcript (13.38). The wording is a first version for the repository's owner to
       review, and may be reworded:
 
       ```text
       The run that last pushed here ended before it finished this description, so the description may not cover that push or show what a consistency read of it found.
       ```
+- [ ] 14.9 The line a run or a later cycle adds to the body where one of the loop's own
+      commits ended a review (13.38), with the reviewer's login where `<login>` stands and
+      the commit's short id where `<commit>` stands. The wording is a
+      first version for the repository's owner to review, and may be reworded:
+
+      ```text
+      @<login> reviewed this pull request before my commit <commit> landed, so that review no longer counts. I have asked for it again.
+      ```
+- [ ] 14.10 The reply a later cycle posts, to a change request or to a mention, where it
+      cannot read the run's transcript (13.38). Above it the reply names each change request
+      it answers, as every reply to one does. The wording is a first version for the
+      repository's owner to review, and may be reworded:
+
+      ```text
+      I made changes for this, but the run ended before it reported what it changed, so I cannot describe them here. The commits on this pull request show them.
+      ```
+
 
 
 ## 15. What the loop's own checks run
