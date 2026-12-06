@@ -3,10 +3,10 @@
 ### Requirement: An Igor's reread after its probe row lands is fresh, in storage order
 
 Storage order is the order the log's rows come back in: UTC-day partitions, earlier first, each in
-the order the store (the state branch's host) accepted them. A row goes to its writer's clock's day
-and lands once accepted; timestamps never order rows. An Igor's reread after its probe row lands
-SHALL show every row landed before the reread, reading uncached every partition dated from its own
-yesterday on, and SHALL fail whole if one of them, or their list, is unreadable.
+the order the store accepted them. A row goes to its writer's clock's day and lands once accepted;
+timestamps never order rows. An Igor's reread after its probe row lands SHALL show every row landed
+before the reread, reading uncached every partition dated from its own clock's yesterday on, from a
+complete list of them, and SHALL fail whole if one of them, or their list, is unreadable.
 
 #### Scenario: A row accepted late into yesterday's partition is read
 
@@ -26,6 +26,13 @@ yesterday on, and SHALL fail whole if one of them, or their list, is unreadable.
 - **WHEN** one of the partitions from yesterday on, or the list of partitions, cannot be read
   during the reread
 - **THEN** the read fails as a whole
+
+#### Scenario: A log of more than 1,000 partitions is listed whole
+
+- **WHEN** the log holds more than 1,000 day partitions, more than a single listing of a directory
+  through GitHub's contents API returns
+- **THEN** the reread's list of partitions still holds every one, and the read shows the rows of
+  the newest days
 
 #### Scenario: A row landed in today's partition is read
 
@@ -304,10 +311,11 @@ announcement fails, its worker cannot start, or a stop arrives before the worker
 
 ### Requirement: Every Igor in a scope judges a probe row's lapse alike, from the log
 
-Every Igor in the scope SHALL decide a probe row's lapse by the same rule, read from the log;
-this requirement does not choose the rule. Where the rule compares a timestamp in the log with the
-reader's clock, its bound SHALL exceed by at least 5 minutes the longest a live Igor's row can last, counted
-from the event the rule counts from, such as its append: the assumed clock skew between hosts.
+Every Igor in the scope SHALL decide a probe row's lapse by the same rule, read from the log. Where
+the rule compares a timestamp in the log with the reader's clock, its bound, the probe lapse bound,
+SHALL be a constant fixed in code, and SHALL exceed by at least 5 minutes, the clock skew assumed
+between hosts, the longest a row still being worked can last, counted from the event the rule counts
+from, such as its append.
 
 #### Scenario: A reader's clock within the skew does not lapse a live row
 
@@ -320,6 +328,11 @@ from the event the rule counts from, such as its append: the assumed clock skew 
 - **WHEN** two Igors in a scope run roles whose configurations differ
 - **THEN** both decide whether a probe row has lapsed by the same rule, applied to the same rows of
   the log
+
+#### Scenario: A role's intervals leave the probe lapse bound unchanged
+
+- **WHEN** a role sets every interval it may set, its claim settle interval and cooldown among them
+- **THEN** a probe row lapses at the same age as under the defaults
 
 ### Requirement: An item that would probe several conditions bids for them one at a time
 

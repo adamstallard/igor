@@ -56,7 +56,7 @@
   A probe row ends with a run row naming it. So when an Igor takes a probe item and stops with no
   run row, as when the comment announcing its claim fails to post, its worker cannot start, or a
   stop arrives before the worker runs, its row is one nobody works, holding the scope until it
-  lapses, about an hour past the run ceiling. The requirement writes down what Igor's code on main
+  lapses, 90 minutes past the run ceiling. The requirement writes down what Igor's code on main
   already does in each of these cases, so that a rewrite of the probe keeps it.
   Evidence: TLC finds a violation of `HeldOnlyByItsProbe` in the change's model with this rule turned off, in `NoVoidAbandoned.cfg`, and none with it on in `ProbeClaim.cfg` and `ProbeClaimRounds.cfg`, each of which lets one probe item end with no run row. `ProbeClaimLiveness.cfg` and `ProbeClaimLivenessLosses.cfg` also let one end so, with the rule on, and check only `DueProbed`, so their passes show the void keeps the probe from stalling. [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs them all
   Evidence: the probe row is voided where a probe item ends with no worker execution, [`serve.ts` on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/serve.ts#L183)
@@ -169,26 +169,38 @@
   twelve times the slowest measured append is meant to absorb what it does not cover.
   Evidence: on 2026-12-06 UTC, in `adamstallard/igor-throwaway-tests` on branches since deleted, so the result is checked by repeating these steps, one host running `gh` made each step as Igor's code makes it: 30 appends one after another, each the GET for content and sha and the PUT that `appendRecord` makes, leaving untimed the GET of the branch ref it makes first, took 1.18 to 2.01 seconds, median 1.34; 20 appends made two at once to one file, each retrying after a refused PUT, as #242's retry of state writes does for a run row's append and not for a probe row's, took 1.11 to 3.33 seconds with any retry, median 1.93, with 10 retries in all; 30 reads as `readLog` makes them, a directory listing then the partition, took 0.35 to 0.48 seconds; 5 shallow clones and checkouts as `CloneProvider.provision` makes them took 0.39 to 0.54 seconds for that repository and 0.59 to 0.66 seconds for `adamstallard/igor`; 5 publications as `createBranchWithFiles` and `openPullRequest` make them for one changed file, a blob, tree, commit and branch then a draft pull request, took 2.93 to 3.59 seconds, about 0.7 seconds a request, [GitHub REST: create or update file contents](https://docs.github.com/en/rest/repos/contents#create-or-update-file-contents)
 - **Rationale: A role whose claim settle interval would break the lapse margin is refused.**
-  The largest claim settle interval is 10 minutes. `SWEEP_AFTER_MS` is the run ceiling plus 60
-  minutes, and the ceiling counts from the worker's spawn, so those 60 minutes, less the 5-minute
-  margin, must cover everything else in a live probe row's life: 55 minutes. An item can probe up
-  to four condition keys, bidding for one at a time: its role's `commands` and `allow`, and its
-  seat's `token` and `credential`. The App credential of the item's Igor is never due, so never probed. For each, the row's append up to its
-  30-second deadline, the 5 minutes 30 seconds of probe settle interval and the read after it take
-  at most about 6 minutes 30 seconds, 26 minutes for four. The other steps took seconds
-  each when measured, or were not timed and make a few requests each, and get allowances: 5
-  minutes for provisioning a larger repository; 1 minute for publication, enough for about 80
+  The largest claim settle interval is 10 minutes, and a probe row lapses at `PROBE_LAPSE_MS`, the
+  run ceiling plus 90 minutes, which is 7 hours 30 minutes. The ceiling counts from the worker's
+  spawn, so those 90 minutes, less the 5-minute margin, must cover everything else in a live probe
+  row's life: 85 minutes. The lapse is a constant of its own, not the tree sweep's
+  `SWEEP_AFTER_MS`, the ceiling plus 60 minutes: the sum below, with #150's keys, comes to more
+  than 60 minutes. Being separate, the probe's bound can grow for keys other changes add without
+  keeping a dead worker's tree on disk longer. The
+  cost is that a dead Igor's probe row holds its scope 30 minutes longer than the sweep's interval
+  would, delaying the next probe by that much, which a stopped scope waiting hours for its
+  cooldown can bear.
+  Today at most four condition keys can be due for one item, its role's `commands` and `allow` and
+  its seat's `token` and `credential`, since the App credential of the item's Igor is never due.
+  The bound is sized for seven, adding #150's `role:<role>:drafts` and
+  `instance:<role>@<host>:spec-check` and one of #173's role keys. For each key, the row's append up
+  to its 30-second deadline, the 5 minutes 30 seconds of probe settle interval and the read after
+  it take at most about 6 minutes 30 seconds, 45 minutes 30 seconds for seven. The other steps took
+  seconds each when measured, or were not timed and make a few requests each, and get allowances:
+  5 minutes for provisioning a larger repository; 1 minute for publication, enough for about 80
   changed files at the measured rate; 1 minute for the run row's append; and 1 minute for the rest
   together, which is taking and verifying the claim and its comment, the merge that brings the
   tree up to date before the worker, the claim checkpoint and the release or handoff comment after
-  the worker, and the state writes made before the run row. That leaves 21 minutes for the claim
-  settle interval. The cap is 10, about half, so the margin survives allowances that prove short
-  by up to 11 minutes. The shipped default of 10 seconds is far under it.
-  Evidence: the lapse bound is the run ceiling plus an hour, [`SWEEP_AFTER_MS` in src/sweep.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/sweep.ts#L25), and the ceiling's timer is set when the worker is spawned, [`watchWorker` in src/execute.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/execute.ts#L780-L786)
+  the worker, and the state writes made before the run row. #150's retried writes take up to 6
+  minutes more, and its spec-check call 1 minute. With the 10-minute cap, that is 70 minutes 30
+  seconds of the 85, leaving 14 minutes 30 seconds for allowances that prove short. The shipped default of 10 seconds is far
+  under the cap.
+  Evidence: the tree sweep's constant is the run ceiling plus an hour, [`SWEEP_AFTER_MS` in src/sweep.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/sweep.ts#L25), and the ceiling's timer is set when the worker is spawned, [`watchWorker` in src/execute.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/execute.ts#L780-L786)
+  Evidence: #150 adds the drafts and spec-check keys, retries its state writes for up to 6 minutes and allows 1 minute for spec-check's call, [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150)
   Evidence: an item's probes are its role's and its seat's due conditions, [`gate` in src/wiring.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/wiring.ts#L112-L158), and an App's credential condition is never due, [`conditionOf` in src/conditions.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/conditions.ts#L224-L228)
   Evidence: publication posts one blob per changed file, which the measurement under the entry above made for one file, [`createBranchWithFiles` in src/github.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/github.ts#L74-L81)
 - **Rationale: An Igor's reread after its probe row lands is fresh, in storage order.**
-  Every Igor appends through GitHub's contents API and reads the log back through it. A read that
+  Every Igor appends through GitHub's contents API and reads the log's partitions back through it,
+  listing them from the tree of the commit that an uncached read of the branch's ref names. A read that
   missed a row another client had landed would leave an older probe row out of storage order, so
   two Igors could each see their own row as deciding. The reread comes a probe settle interval
   after the reader's own row lands. That interval is at least the append deadline plus 5 minutes,
@@ -198,11 +210,17 @@
   covers one host, one small repository and one file, and no read earlier than half a second after
   the write returned. The reread starts at the reader's yesterday because a row goes to its
   writer's clock's day, and hosts' clocks differ by minutes, so a row landing now is dated no
-  earlier than that.
+  earlier than that. The partitions are listed through the Git trees API, because the contents
+  API lists at most 1,000 entries in a directory, and with one partition a day the log passes that
+  about 2.7 years after its first row; a list cut short there would leave out the newest days while
+  the read looked whole. The tree is the one that the branch's ref, read uncached, names. That ref
+  read is fresh, as the measurement below shows, and a commit's tree never changes once made, so
+  the list is as fresh as the ref read.
   Storage order comes from the day files rather than the state branch's commit history. Commit
   order would close the midnight gap, but every reader of the log, spend attribution and
   condition rebuilds included, reads it through `readLog`'s day files, so all of them would change
   to close a gap the probe tolerates.
+  Evidence: the contents API lists at most 1,000 files in a directory and points larger ones to the Git trees API, [GitHub REST: get repository content](https://docs.github.com/en/rest/repos/contents#get-repository-content)
   Evidence: on 2026-12-05, in `adamstallard/igor-throwaway-tests` on a branch since deleted, so the result is checked by repeating these steps, two clients (a user's token and the `igor-generalist` App's) took turns as writer over 60 trials; each write was `appendRecord`'s own append, a GET for content and sha then a PUT with that sha; the other client then read the file through the contents API at the branch ref, through a directory listing compared with the PUT's blob sha as `readLog` does, and through `git/ref/heads/<branch>`, compared with the commit the PUT made, first 0.49 to 0.89 seconds after the PUT returned and again at 1 and 5 seconds; every read showed the write, 0 misses in 180 reads per method, and no append was lost, [GitHub REST: create or update file contents](https://docs.github.com/en/rest/repos/contents#create-or-update-file-contents)
   Evidence: every reader goes through the day files, [`readLog` in src/state.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/state.ts#L188-L215)
 - **Rationale: A due probe is eventually taken.**
@@ -223,12 +241,13 @@
 - **Rationale: Every Igor in a scope judges a probe row's lapse alike, from the log.**
   Igors that disagree on a lapse disagree on which row decides. Igors whose clocks differ can
   still disagree about a row near its lapse bound, but that only delays a probe. This requirement
-  demands a bound at least 5 minutes past the longest a live row can last, a margin that holds for
-  any claim settle interval up to 10 minutes, as the entry on refusing a larger one measures, and
+  demands a bound at least 5 minutes past the longest a live row can last, a margin
+  that `PROBE_LAPSE_MS` keeps for any claim settle interval up to 10 minutes, as the sum in the
+  entry on refusing a larger claim settle interval shows, and
   the clock check keeps the clocks of any two Igors that bid or judge within those 5 minutes.
   Where both hold, no Igor reads a live row as lapsed. A row near its bound is then dead, and the
   worst an Igor that still counts it as holding does is take no item.
-  Evidence: the lapse bound is the run ceiling plus an hour, counted from the time its writer stamped in the row, [`SWEEP_AFTER_MS` in src/sweep.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/sweep.ts#L25), and the age is the row's own time subtracted from now, [`probeRunning` in src/conditions.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/conditions.ts#L248-L257)
+  Evidence: the lapse bound is counted from the time its writer stamped in the row, and the age is the row's own time subtracted from now, [`probeRunning` in src/conditions.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/conditions.ts#L248-L257)
 - **Rationale: An item that would probe several conditions bids for them one at a time.**
   Igors that bid for every key at once and judge their rows only once all have landed can each
   win one key, void every row, and do the same at the next probe without end, so no probe is

@@ -11,8 +11,17 @@
       accept that it can differ from the order the store accepted the rows at midnight, where a
       row stamped before midnight can be accepted after a row already in the next day's file.
       This replaces the walk that answers from the newest probe row.
-- [ ] 1.2a The lapse 1.2 uses is `SWEEP_AFTER_MS`, as now. Tests: a row older than it has lapsed
-      and a younger one has not
+- [ ] 1.2a The lapse 1.2 uses is a new constant, `PROBE_LAPSE_MS` in `src/conditions.ts`, the run
+      ceiling `ABSOLUTE_CEILING_MS` plus 90 minutes, which is 7 hours 30 minutes; `probeRunning`
+      uses `PROBE_LAPSE_MS` in place of `SWEEP_AFTER_MS`, and nothing else uses `PROBE_LAPSE_MS`;
+      `SWEEP_AFTER_MS` goes on sizing the tree sweep alone. Tests: a row older than it has lapsed and a younger one has not, and
+      *A role's intervals leave the probe lapse bound unchanged*
+- [ ] 1.2b In `listPartitions` in `src/state.ts`, read the state branch's ref uncached, then list
+      the log's day partitions from the tree of the commit that ref names, through the Git trees
+      API, in place of the contents API, which lists at most 1,000 entries in a directory. A tree
+      answer marked `truncated` counts as unreadable, so the read fails whole, as `src/github.ts`
+      already refuses a truncated tree. Test: *A log of more than 1,000 partitions is listed
+      whole*
 - [ ] 1.3 A void row ends only the probe row whose identifier it carries, wherever it lands; a
       probe's run row carries the identifier of each probe row of its bid, and ends only those
 - [ ] 1.4 Expose, beside `conditionOf`, which probe row holds the scope, so the caller can tell
@@ -128,10 +137,10 @@
       has landed, which the reread relies on. It does, in 60 of 60 trials; the
       Rationale entry for *An Igor's reread after its probe row lands is fresh, in storage order* in
       `openspec/specs/stuck-conditions/decisions.md` holds the measurement and its limits
-- [x] 4.3 Check that `SWEEP_AFTER_MS` still exceeds by at least 5 minutes the longest a live probe
+- [x] 4.3 Check that the probe's lapse bound exceeds by at least 5 minutes the longest a live probe
       row can go before the run row that ends it, and record the largest claim settle interval
       that keeps the margin, since the claim settle interval falls inside that life, between the
-      reread and the run. It is 10 minutes, about half of what the sum leaves for an item probing all four condition keys an item can probe; the Rationale entry for *A role whose claim settle interval
+      reread and the run. The largest claim settle interval is 10 minutes, and task 2.8 caps a role there. The lapse bound, `PROBE_LAPSE_MS`, is the run ceiling plus 90 minutes, sized so seven condition keys, #150's retried writes, #150's spec-check call and a 10-minute claim settle interval fit, with 14 minutes 30 seconds to spare; the Rationale entry for *A role whose claim settle interval
       would break the lapse margin is refused* in `openspec/specs/stuck-conditions/decisions.md`
       holds the parts measured and the sum. Task 2.8 refuses a role over it, and the shipped
       default of 10 seconds is under it
@@ -186,16 +195,17 @@
         #### Scenario: An answer-only probe item whose row decides is taken
 
         - **WHEN** the item an answer-only run answers is a condition's probe item, and its Igor's
-          reread of the log after its probe row lands shows that row deciding, and no run row of
-          the cooldown that met the condition or counts as clearing it
+          reread of the log after its probe row lands shows that row deciding, and shows no run row
+          of the cooldown that met the condition or counts as clearing it
         - **THEN** its Igor takes the item and posts the answer, with no claim, and its run row
-          names each of its probe rows
+          names each of its probe rows, one for each condition key it bid on
 
         #### Scenario: An answer-only probe item whose row does not decide is not taken
 
         - **WHEN** the item an answer-only run answers is a condition's probe item, and its
           Igor's reread of the log shows another Igor's probe row deciding
-        - **THEN** its Igor takes no item and appends a void row naming its own probe row
+        - **THEN** its Igor takes no item and appends a void row for each of its own probe rows,
+          each naming and ending only that row
 
         Rationale: An answer-only run never claims an item, so the take rule's claim condition
         could never hold, and a mention that gets only an answer could never be a condition's
@@ -207,8 +217,9 @@
         ```
       - #189 (`loop-verifies-commands`): a second worker run and up to two rounds of checks, each round
         allowed up to 60 minutes, fall inside a probe item's life between its probe row and its
-        run row, which the 55 minutes the lapse margin leaves cannot hold. #189's text must keep a
-        probe item's life at least 5 minutes inside `SWEEP_AFTER_MS`, by raising that constant or
+        run row. The lapse bound leaves 85 minutes past the run ceiling once the 5-minute margin
+        is taken off, of which 14 minutes 30 seconds are spare, and those cannot hold them. #189's text must keep a
+        probe item's life at least 5 minutes inside `PROBE_LAPSE_MS`, by raising that constant or
         by keeping the second run and the checks out of a probe item, as the Constraint in
         `openspec/specs/task-execution/decisions.md` on lengthening a probe item's life requires
       - #82 (`stopped-scope-visible`): its listing shows "when its probe is due" as an instant.
@@ -216,13 +227,19 @@
         the scope*, a probe is due only once no probe row holds the scope as well. #82's text must
         say that the instant its listing shows is when the cooldown passes, the earliest the probe
         can be due, and that a probe row still holding the scope can delay it
-      - #150 (`follow-the-two-gate-workflow`), a need apart from its keys: a two-phase probe run
-        goes on after its worker's push, through the consistency read, a fix round, a second read
-        and, at phase two, the archive step, so its run row can land after its probe row has
-        lapsed. #150's design leaves open whether the run row lands only at the end or this
-        change's bound grows for a two-phase probe. Its text must keep a probe item's life at least 5 minutes
-        inside `SWEEP_AFTER_MS`, as the Constraint in
-        `openspec/specs/task-execution/decisions.md` on lengthening a probe item's life requires
+      - #150 (`follow-the-two-gate-workflow`), needs apart from its keys: its two-phase probe run
+        writes its run row at the observing step, before the consistency read, fix round,
+        second read and archive step that follow its worker's push, which keeps a probe item's
+        life inside `PROBE_LAPSE_MS` less 5 minutes, as the Constraint in
+        `openspec/specs/task-execution/decisions.md` on lengthening a probe item's life requires.
+        And its task 13.26 adds a row of its own kind that ends a probe. #150's text must make that
+        row name the identifiers of the probe rows it ends, as *A probe row names its bid, and a
+        void row the probe row it ends* requires, and #150's code must extend this change's probe
+        code to read that row as a run row, ending those probe rows and counting in their
+        cooldowns. #150's text also stops saying this change lapses a probe row at the
+        run ceiling plus 60 minutes: its Rationale entry *A two-phase probe run writes its run row
+        at the step that observes its key*, its Rejected entry against a longer lapse bound, and
+        its task 13.43 say the bound is now `PROBE_LAPSE_MS`, the run ceiling plus 90 minutes
       - #82 and #208: their scenario *A stopped role leaves the service running* says the service
         "probes once the condition's cooldown has passed". Under this change a probe row of an
         earlier cooldown can hold the probe past that, and only the Igor whose row decides takes
@@ -231,15 +248,14 @@
         `role:<role>:drafts` and `instance:<role>@<host>:spec-check` and #173's role key for a
         missing App permission. Each condition key a probe item appends a probe row for adds about
         6 minutes 30 seconds to that row's life: the 30-second append deadline, the 5 minutes 30
-        seconds of probe settle interval and the read after it, rounded up. Today an item can bid
-        on four keys; with #150's two and one of #173's, seven keys take 45 minutes 30 seconds of
-        the 55 the sum in the Rationale entry for *A role whose claim settle interval would break
-        the lapse margin is refused* has, and its allowances take 8 more, leaving 1 minute 30
-        seconds, far less than the 10-minute cap. Whichever of the two archives second must redo
-        that sum with both changes' keys and restore the margin, by raising `SWEEP_AFTER_MS`,
-        lowering the cap or another way; whichever it picks must not leave an item that no Igor
-        can take. The Constraint in `openspec/specs/task-execution/decisions.md` on lengthening a
-        probe item's life requires this
+        seconds of probe settle interval and the read after it, rounded up. `PROBE_LAPSE_MS`, the
+        run ceiling plus 90 minutes, is sized for seven keys, #150's two and one of #173's beside
+        today's four, with #150's retried writes, #150's spec-check call and a claim settle interval
+        at its 10-minute cap, as the Rationale entry for
+        *A role whose claim settle interval would break the lapse margin is refused* sums it.
+        Whichever of the two archives second checks its keys against that sum; a change that adds
+        more keys raises `PROBE_LAPSE_MS`, as the Constraint in
+        `openspec/specs/task-execution/decisions.md` on lengthening a probe item's life requires
       - #173 (`pre-worker-breaker`): it keeps its workerless and cure-key run rows so that they end
         a probe, by item, as the probe code from #101, the change that added probes, reads them.
         Under this change a run row ends only the probe rows it names, so those rows name the
@@ -247,14 +263,16 @@
         probe row it ends* requires. A probe row that no run row names is left holding the scope
         until it lapses
       - #143 (`read-seat-windows-from-the-stream`): its copy of *Timing values are configurable
-        with stated defaults* keeps this change's exceptions as well as #143's own exception for
-        the seat probe's intervals; and its edit to `openspec/specs/stuck-conditions/decisions.md`
+        with stated defaults* keeps this change's exceptions, the probe lapse bound among them, as
+        well as #143's own exception for the seat probe's intervals, and its scenario *The
+        intervals fixed in code are named* names the probe lapse bound too; and its edit to `openspec/specs/stuck-conditions/decisions.md`
         adds a Constraint that a seat probe, the model call #143 makes on a seat's token to read
         its window, writes no probe row: a seat probe takes no item, and a probe row would hold
         a stopped scope as if an item were being probed
       - #242: its retry of every state write the branch refused leaves out a probe row's append,
         which stops at its deadline. Its copy of *Timing values are configurable with stated
-        defaults* keeps this change's exception for the probe's append deadline and probe settle interval.
+        defaults* keeps this change's exception for the probe's append deadline, probe settle interval and
+        probe lapse bound.
         Both changes copy `work-claiming`'s *A claim is verified after a settle interval*, so
         whichever archives second carries the other's edit: if #242 archives second, its copy says
         "claim settle interval", keeping the claim's interval named apart from the probe settle
@@ -263,7 +281,7 @@
         25, which leaves a probe keepalive and a 30-minute maximum poll interval to this change,
         drops them, and its decision 17, which says this change proposes that poll interval, drops
         that statement. This change needs neither the keepalive nor that poll interval: #242 left both
-        to this change in case the lapse margin failed, and task 4.3 found that `SWEEP_AFTER_MS`
+        to this change in case the lapse margin failed, and task 4.3 found that `PROBE_LAPSE_MS`
         outlasts a live probe row by at least 5 minutes for any claim settle interval up to 10
         minutes.
         #242's adopted claims wait for a free slot without being given back, so a probe
