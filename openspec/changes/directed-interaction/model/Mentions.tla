@@ -42,10 +42,13 @@
 (* file in negative/ turns off one rule, or sets Margin to 0, and TLC run  *)
 (* on it finds the violation that the file's comment names.                *)
 (*                                                                         *)
-(* HoldUnanswered and HoldOnlyAnswerable together are *An Igor learns it   *)
-(* was addressed by being mentioned*'s watermark rule: the watermark stays *)
-(* at or below every mention the source handed on that the role would      *)
-(* answer, until it is answered. Without HoldUnanswered the model holds    *)
+(* HoldUnanswered and HoldOnlyAnswerable together are *A mention           *)
+(* waiting for its answer holds the mentions source's watermark*:          *)
+(* the watermark stays at or below every mention the source handed on,     *)
+(* which in the model covers one later held back, that the role would      *)
+(* answer, until it is answered or marked                                  *)
+(* unanswerable; "at or below" is the model's stand-in for the             *)
+(* requirement's "below". Without HoldUnanswered the model holds           *)
 (* the watermark only as the change once did, below a mention held back,   *)
 (* left untriaged, or whose run ended without its reply. That fails two    *)
 (* ways. First, a cycle can pass a mention whose run is still going, so    *)
@@ -329,7 +332,7 @@ TypeOK ==
 \* across a crash between a reply and its end record.
 NoDoubleAnswer == \A m \in Mentions : replies[m] <= 1
 
-\* *An Igor learns it was addressed by being mentioned*: between cycles the
+\* *A mention waiting for its answer holds the mentions source's watermark*: between cycles the
 \* watermark is not past a mention triage held back that is still unanswered.
 WatermarkHoldsHeld ==
     phase = "idle" => \A m \in held : Answered(m) \/ wm <= Post[m]
@@ -339,7 +342,7 @@ WatermarkHoldsHeld ==
 \* taking replies. TLC checks this property with all of these rules in
 \* place: *A run a mention starts ends with a reply*, including its rule on a
 \* mention that can no longer take a reply; the watermark
-\* rule of *An Igor learns it was addressed by being mentioned*; "until
+\* rule of *A mention waiting for its answer holds the mentions source's watermark*; "until
 \* neither holds" in *A mention waiting for a seat is told when one
 \* returns*; and "SHALL be answered later" in *Conversation is bounded by
 \* budget, not by a count of exchanges* and *One requester's answers are
@@ -349,20 +352,25 @@ WatermarkHoldsHeld ==
 EveryWriterAnswered ==
     \A m \in {k \in Mentions : Writer[k] /\ CanComment} : <>(Answered(m) \/ m \in unans)
 
-\* *An Igor learns it was addressed by being mentioned*: the watermark is
+\* *A mention waiting for its answer holds the mentions source's watermark*: the watermark is
 \* held only for a mention "that the role would answer", so a mention the
 \* role never answers never pins it, and each mention it would answer is
-\* answered (EveryWriterAnswered) and then holds it no longer. So every
+\* answered or marked unanswerable (EveryWriterAnswered) and then holds it
+\* no longer. So every
 \* mention's posted time is eventually behind the watermark.
 WatermarkAdvances ==
     \A m \in Mentions : <>(wm > Post[m])
 
-\* *An Igor learns it was addressed by being mentioned*: a cycle moves the
+\* *A mention waiting for its answer holds the mentions source's watermark*: a cycle moves the
 \* watermark back only to a mention its own read listed, never below that
-\* read's lower bound, the watermark less the margin. A mention handed on
-\* holds the watermark from the cycle that first listed it until it is
-\* answered, so no later cycle passes it, and only a newly listed mention,
-\* which is within the margin, can pull the watermark back.
+\* read's lower bound, the watermark less the margin. No read reaches further
+\* back than that, so a mention the watermark passed by more than the margin
+\* is listed by no later read; this property fails exactly when bringing such
+\* a mention back would need a longer move. A mention handed on holds the
+\* watermark from the cycle that first listed it until the mention is
+\* answered or marked unanswerable, so no later cycle passes it, and only a
+\* newly listed mention, which is within the margin, can pull the watermark
+\* back.
 MovesBackOnlyWithinMargin ==
     [][wm' + Margin >= wm]_vars
 =============================================================================

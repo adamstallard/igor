@@ -32,8 +32,9 @@
       finds no mention of an App's account
 - [ ] 1.1a When the mentions source has no watermark, on a role's first start or after the
       state branch is lost, alongside `work-discovery`'s look-back read, list the open issues
-      and pull requests in each repository it reads (1.2e), read each one's body, comments and
-      review bodies for mentions of the Igor (1.1's matching), and hand on each mention by
+      and pull requests updated in the last 30 days in each repository it reads (1.2e), read
+      each one's body, comments and review bodies for mentions of the Igor (1.1's matching)
+      posted in those 30 days, and hand on each mention by
       someone with write access that no reply counting under 1.2c links; a reply giving only
       the hour seats return, or saying the role is paused or waits for the share, does not
       count. Hand them on as a read since the watermark would. A mention on an item closed
@@ -89,9 +90,10 @@
       probe row naming the mentioned item, take it under `stuck-conditions`' *Exactly one Igor
       takes a due probe, decided by the log after it writes*, with no claim where the run is
       answer-only (*An answer-only probe item is taken without a claim*), and have its run row
-      name that probe row. Allow a second probe item where *Exactly one Igor takes a due probe…*
-      lets one through at midnight, when a probe row its own Igor gave up on lands ahead of a
-      row already read as deciding, rather than assuming one probe item, so a role whose only incoming work is
+      name each of its probe rows. Allow a second probe item where *Exactly one Igor takes a due probe…*
+      lets one through: at midnight, a probe row whose append its own Igor gave up on as timed
+      out can still land, ahead of a row another Igor already read as deciding. Do not assume
+      one probe item, so a role whose only incoming work is
       mentions can clear its condition. An answer-only run that fails on a fault with a cure key
       puts that key on its run row, since the rebuild of a condition reads
       its cure key from run rows, and not on its start or end record, which carry a kind that
@@ -148,11 +150,7 @@
       to instruct is write access on the artifact* requires. On GitHub a bot is an author whose
       REST `user.type` is `Bot`. GraphQL calls that field `__typename`, and `loginOf` in
       `src/github-adapter.ts` and #150's task 4.0 read it there
-- [ ] 2.8 Before a requested action the requester's write access does not settle, read whether
-      the requester could take it directly, and decline if not. No action a mention can ask for
-      today is such a case; build the seam and test it with a fake rule
-- [ ] 2.10 Tests: a bot's mention is ignored even with `push: true`; an action a rule forbids
-      the requester is declined
+- [ ] 2.10 Tests: a bot's mention is ignored even with `push: true`
 - [ ] 2.11 A mention on the Igor's own pull request enters triage as the item the pull request
       is for; a mention on any other pull request enters as that pull request, normalized as a
       candidate, and may only be answered. The adapter turns only issues into candidates today
@@ -162,10 +160,15 @@
 
 ## 3. What a mention may get
 
-- [ ] 3.1 A mention gets work done only where triage would work the item, the role takes its claims
-      on the mentioned item's own tracker (so where the role claims on Linear, a mention on a GitHub item gets no work), and nobody else holds or is assigned it: an open artifact the Igor
-      authored, or an open issue with no work in flight. Elsewhere it gets an answer only, or an
-      issue filed (8.2) where the role claims on another tracker. A role without `comment` neither
+- [ ] 3.1 A mention gets work done only where triage would work the item and nobody else holds or
+      is assigned it: an open artifact the Igor authored, or an open issue with no work in
+      flight. Claim the work on the claiming tracker, as `work-claiming`'s *An organization's
+      Igors claim on one tracker* says of a request made on another surface, whose claim is
+      taken on the claiming tracker: where the role claims on Linear and the mention is
+      on a GitHub issue, open an issue on Linear for the work, linking the mention, claim that
+      and work it; for an option on the Igor's own pull request, claim the Linear issue the pull
+      request is for. Elsewhere it gets an answer only, or an issue filed (8.2) where the role
+      claims on another tracker. A role without `comment` neither
       answers nor acts
 - [ ] 3.2 An answer-only mention from someone with write access gets past triage's held,
       in-flight and closed skips, and bypasses the lane and the model stage. A mention that may
@@ -309,14 +312,10 @@
       without write access
 - [ ] 8.4 Where an Igor posts numbered questions with lettered options, write the questions and
       options to the execution log on the state branch when it posts them, with each
-      question's and option's text. Where 6.1 keeps a requester's words off the state branch (a
-      private repository's, on a public state branch), write a keyed digest of each text instead:
-      an HMAC with a key the Igor keeps off the state branch, since short option texts are easy
-      to guess from an unkeyed digest. Put them in a record with a kind, so that readers counting runs, such as spend attribution, skip it
+      question's and option's text, a private repository's included until #220 archives (the
+      design's known limit). Put them in a record with a kind, so that readers counting runs, such as spend attribution, skip it
 - [ ] 8.5 Act on a reply that mentions the asking Igor and names a recorded option, such as
-      `2b`, matched against that record and never against the artifact alone: where the record
-      holds digests, read the option's text from the artifact and act only where a keyed
-      digest of that text equals the recorded one
+      `2b`, matched against that record and never against the artifact alone
 - [ ] 8.6 A reply naming a question or option that was not recorded, including one edited into
       the description, acts on nothing and gets a reply saying the Igor has no record of it
 - [ ] 8.7 A reply mentioning a different Igor gets that Igor's answer only
@@ -377,23 +376,25 @@
       private repository is written to a public state branch* replaces this change's rule, in
       *A requested item records who asked and what they said*, that a link to the mention stands
       in for a private repository's words on a public state branch. Keep that rule and task
-      6.1's link until then. #220 carries no `directed-interaction` delta today, so it owes two
-      `MODIFIED` copies: one of *A requested item records who asked and what they said* that
-      removes the link rule and its scenario *A private repository's words stay off a public
-      state branch*, and one of *An answer to a question the Igor asked may be acted on* that
-      removes the digest rule and its scenario *A question on a private repository keeps its
-      text off a public state branch*. #204's list of what each change owes says so
+      6.1's link until then. #220 carries no `directed-interaction` delta today, so it owes a
+      `MODIFIED` copy of *A requested item records who asked and what they said* that removes
+      the link rule and its scenario *A private repository's words stay off a public state
+      branch*. #204's list of what each change owes says #220 owes two copies. The second, of *An
+      answer to a question the Igor asked may be acted on*, was to remove a rule that a question
+      record holds a digest of a private repository's text; this change has no such rule, so
+      #204's line must drop that copy
 - [ ] 9.4 #228 archives before this change in
       [#204](https://github.com/adamstallard/igor/issues/204)'s order. Its *Exactly one Igor
       takes a due probe, decided by the log after it writes* takes an item only where its claim
       holds, and an answer-only run takes none. This change leaves that rule untouched and adds,
       in `stuck-conditions`, *An answer-only probe item is taken without a claim*, with its two
-      scenarios, in the words #228's task 4.4 gives: #228 wrote them because the requirement is an
-      exception to #228's rule, and they may be adapted to this change's terms but not weakened.
-      This change's copy makes "one", "each key", "meeting" and "voids" explicit. Add its Rationale entry in
+      scenarios, from #228's task 4.4: #228 supplies the words because the requirement sets aside
+      a clause of #228's rule, whose wording #228 owns. Three phrases of the scenarios are
+      clarified here: "shows no run row", the probe rows "one for each condition key it bid
+      on", and the void row "which ends its bid". Add its Rationale entry in
       `openspec/specs/stuck-conditions/decisions.md`. Just before archiving, check that the added
-      requirement still names #228's take rule and its two log checks as #228's text then
-      words them
+      requirement's wording still matches #228's text at that time, including its name for the
+      take rule and for the claim clause it sets aside
 - [ ] 9.2 When archiving, point `.github/workflows/tla-directed-interaction.yml` at the
       archived change's `model/` directory, both its path filters and its working directory, so
       the workflow does not fail on the push that moves the change

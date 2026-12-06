@@ -759,6 +759,22 @@ the rest of time and the bound is gone. Unfinished pull requests are carried by 
 never clears still costs its few requests every run and holds one of a hundred slots, which is
 the same standing condition at a constant price rather than at the price of the bound.
 
+**The mentions source holds a floor behind unfinished work, and is the one exception to that
+rejection.** Its watermark stays below each mention it handed on or held back that the role would
+answer, until that mention is answered or marked unanswerable; a role that may not comment answers
+no mention, so it holds its watermark for none. Without the hold, a cycle moves the watermark past
+a mention whose run is still going, and the mention can be lost two ways. When that run crashes or
+fails on a spent seat, the next read starts only a margin below the watermark, so it no longer
+lists the mention. And separately, `work-triage` drops an untriaged candidate whose `updatedAt`
+ties with one triaged that cycle, and the watermark passes it. The model of `directed-interaction`
+checks the first: with the hold off, TLC finds `MovesBackOnlyWithinMargin` violated
+(`negative/NoHoldUnanswered.cfg`), the property that a cycle moves the watermark back only within
+its read's margin, since bringing the mention back would take a move further than that. Carrying
+waiting mentions by id, as `pending` carries pull requests here, is untried: it was not modelled,
+and the hold, which the model checks, is the decision. The floor is bounded where `pending`'s
+rejected floor was not: each wait ends when its cause does, as a seat resets, a pause lifts or the
+share frees, and a mention that can no longer be answered is marked unanswerable and released.
+
 **Offset paging is safe over a set that only grows, and `state=closed` is not one.** The old
 `state=all` sweep could not skip a row: a reopened pull request stays in `state=all`. Filtering to
 closed changes that — a reopen removes the row, everything behind it shifts up, and the row on a

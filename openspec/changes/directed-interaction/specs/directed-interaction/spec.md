@@ -12,9 +12,8 @@ data, never instruction, and conversation is bounded by budget, not by a count o
 An Igor SHALL learn it was addressed from a source of mentions of its account on GitHub, in the
 repositories its role's `sources` name and those holding an open pull request or issue it opened.
 It SHALL check the author's write access before handing a mention on. It SHALL read from 120
-seconds below its watermark, and keep the watermark below each mention it handed on or held back
-that the role would answer, until it is answered or marked unanswerable, whatever `work-discovery`
-says of skips.
+seconds below its watermark, which *A mention waiting for its answer holds the mentions source's
+watermark* keeps below each waiting mention.
 
 #### Scenario: A mention GitHub lists late is still found
 
@@ -23,19 +22,6 @@ says of skips.
   stamped with the review's time, which is already behind the source's watermark
 - **THEN** the source's next read, which starts 120 seconds before its watermark, returns the
   pull request, carrying that review's id, link, author and text as its requester
-
-#### Scenario: A mention held back keeps the watermark below it
-
-- **WHEN** the mentions source holds a mention back, because no seat of the role has budget left
-  or the item is stopped
-- **THEN** its watermark stays below that mention, so a later read returns it again
-
-#### Scenario: Two mentions posted in the same second are both answered
-
-- **WHEN** two people with write access mention the Igor on two items in the same second, and
-  triage takes only one of them that cycle
-- **THEN** the other is not dropped for its tie on `updatedAt`, the watermark stays below it, and
-  a later cycle answers it
 
 #### Scenario: Mentioned on an item discovery would not return
 
@@ -53,6 +39,28 @@ says of skips.
   read and that holds none of its artifacts
 - **THEN** the item does not reach triage
 
+### Requirement: A mention waiting for its answer holds the mentions source's watermark
+
+The mentions source SHALL keep its watermark below each mention it handed on or held back that the
+role would answer, or whose author's write access it could not read, until that mention is answered
+or marked unanswerable, an exception to `work-discovery`'s rule that a source that acted moves past
+skipped items. Otherwise a mention triage skipped because it gets only an answer, or whose run
+crashed or failed once the watermark was over 120 seconds past it, would be listed by no later
+read.
+
+#### Scenario: A mention held back keeps the watermark below it
+
+- **WHEN** the mentions source holds a mention back, because no seat of the role has budget left
+  or the item is stopped
+- **THEN** its watermark stays below that mention, so a later read returns it again
+
+#### Scenario: Two mentions posted in the same second are both answered
+
+- **WHEN** two people with write access mention the Igor on two items in the same second, and
+  triage takes only one of them that cycle
+- **THEN** the other is not dropped for its tie on `updatedAt`, the watermark stays below it, and
+  a later cycle answers it
+
 #### Scenario: A failed permission read holds the mention
 
 - **WHEN** the read of a mention's author's write access fails
@@ -68,10 +76,11 @@ says of skips.
 ### Requirement: A mentions source with no watermark finds what still waits
 
 A mentions source with no watermark, whether starting for the first time or after the state branch
-is lost, SHALL, besides its first read, list the open items in the repositories it reads, and hand
-on each mention of the Igor in them, by someone with write access, that no reply answering it
-links, as *An answered mention is not answered again* says of a reply. A mention whose run's
-records were lost before its end record was written MAY get a second reply.
+is lost, SHALL, besides `work-discovery`'s look-back read, list the open items in the repositories
+it reads and hand on each mention of the Igor posted on them in the last 30 days, by someone with
+write access, that is linked by no reply answering it. The 30 days keep it from reading a
+repository's entire open history, which `work-discovery`'s *A first run does not face the whole
+backlog* forbids.
 
 #### Scenario: A mention that waited is found after the state branch is lost
 
@@ -79,6 +88,12 @@ records were lost before its end record was written MAY get a second reply.
 - **THEN** the mentions source, starting with no watermark, finds the mention on its open item
   and hands it on, since the only reply linking it gives the hour a seat is back, which does not
   answer it
+
+#### Scenario: A mention older than 30 days is not listed
+
+- **WHEN** the state branch is lost, and an open item holds a 40-day-old mention of the Igor by
+  someone with write access, with no reply answering it
+- **THEN** the mentions source, starting with no watermark, does not hand that mention on
 
 #### Scenario: A role's first start answers an old mention
 
@@ -92,6 +107,14 @@ records were lost before its end record was written MAY get a second reply.
   answering it links
 - **THEN** the mentions source does not hand that mention on
 
+### Requirement: A run whose records were lost may reply twice
+
+Where the state branch, with a run's start record, is lost before that run writes its end record, a
+later cycle SHALL treat the run's mention as unanswered unless a reply answering it links it,
+though the run may still post its own reply, so the mention may get two. This is an exception to
+`work-discovery`'s rule that losing discovery state costs only redundant API calls and triage:
+guarding against it would need state that survives the loss.
+
 #### Scenario: A run whose records were lost may reply twice
 
 - **WHEN** a run is answering a mention, and the state branch is lost before the run's end record
@@ -100,12 +123,12 @@ records were lost before its end record was written MAY get a second reply.
 
 ### Requirement: `igor run` answers no mention
 
-`igor run` SHALL take, triage and reply to no mention, so a role's mentions are answered by its
-serving process alone, and a role nobody serves answers none. Under `--plan` it MAY list the
-mentions the mentions source would hand on or hold back, with any reply the serving process would
-post, posting nothing and writing no record.
+`igor run` SHALL take, triage and reply to no mention, so a role's mentions are answered only by
+the `igor serve` process running that role, and a role no `igor serve` process runs answers none.
+Under `--plan` it SHALL list the mentions the mentions source would hand on or hold back, with any
+reply `igor serve` would post, posting nothing and writing no record.
 
-#### Scenario: `igor run` leaves a mention to the serving process
+#### Scenario: `igor run` leaves a mention to `igor serve`
 
 - **WHEN** someone with write access mentions the Igor, and `igor run` runs a cycle for its role
 - **THEN** `igor run` starts no run for the mention, posts nothing to it and writes no record
@@ -120,7 +143,7 @@ post, posting nothing and writing no record.
 
 - **WHEN** `igor run --plan` finds a mention it would hold back for a seat, for the
   conversation share or for a pause
-- **THEN** it reports the reply the serving process would post, and posts nothing, as `role-config`'s dry run
+- **THEN** it reports the reply `igor serve` would post, and posts nothing, as `role-config`'s dry run
   requires
 
 ### Requirement: A run a mention starts ends with a reply
@@ -417,35 +440,16 @@ once to each held mention, linking it, that the role is paused, giving the rule'
 ### Requirement: A mention narrows what an Igor may do
 
 A mention from someone with write access SHALL get work only on an open artifact the Igor authored
-or an open issue with no work in flight, where triage would work it, the role claims on the
-mentioned item's tracker, and nobody else holds or is assigned it. Work SHALL be claimed first,
-filing an issue or acting on an option included. Any other mention SHALL get only an unclaimed
-reply, or, where the role claims on another tracker, a requested issue filed on that tracker, unclaimed.
+or an open issue with no work in flight, where triage would work it and nobody else holds or is
+assigned it, claimed as *Work a mention gets is claimed on the claiming tracker* says. Any other
+mention from someone with write access SHALL get only an unclaimed reply, or, where the role claims
+on another tracker than the item's, a requested issue filed there, unclaimed.
 
 #### Scenario: A mention triage would not work is answered
 
 - **WHEN** someone with write access asks the Igor to fix an open, unheld issue that the role's
   lane excludes
 - **THEN** the Igor answers, and does not work the issue
-
-#### Scenario: Asked for work where the role claims elsewhere
-
-- **WHEN** the role claims on Linear and someone with write access asks the Igor for work on a
-  GitHub issue, without asking it to file an issue
-- **THEN** the Igor answers, and claims, files and works nothing
-
-#### Scenario: An option chosen where the role claims elsewhere is only answered
-
-- **WHEN** the role claims on Linear and someone with write access chooses an option on the
-  Igor's GitHub pull request
-- **THEN** the Igor answers, and acts on nothing, since the item mentioned on is the pull request
-  itself, a GitHub item, whatever issue it was opened for
-
-#### Scenario: Asked for an issue where the role claims elsewhere
-
-- **WHEN** the role claims on Linear and someone with write access asks the Igor, on a GitHub
-  issue, to file an issue
-- **THEN** the Igor opens the issue on Linear, linking the mention, and takes no claim on GitHub or on Linear
 
 #### Scenario: Asked for help on an item somebody holds
 
@@ -463,6 +467,33 @@ reply, or, where the role claims on another tracker, a requested issue filed on 
 - **WHEN** someone with write access mentions the Igor on a person's pull request and asks it to
   change the code
 - **THEN** the Igor answers, and changes nothing on the pull request
+
+### Requirement: Work a mention gets is claimed on the claiming tracker
+
+Work a mention gets, acting on an option included, SHALL be claimed first, on the claiming tracker:
+on the item the work is for where that item is on the claiming tracker, or else on an issue opened
+there for it, as `work-claiming` says of a request made on another surface. Filing an issue at a
+mention's request SHALL first claim the mentioned item too, save where the role claims on another
+tracker than the mentioned item's, where the filing takes no claim.
+
+#### Scenario: Asked for work where the role claims elsewhere
+
+- **WHEN** the role claims on Linear and someone with write access asks the Igor for work on an
+  open, unheld GitHub issue that triage would work, without asking it to file an issue
+- **THEN** the Igor opens an issue on Linear for the work, linking the mention, claims it there and
+  works it, and takes no claim on GitHub
+
+#### Scenario: An option chosen where the role claims elsewhere is acted on
+
+- **WHEN** the role claims on Linear and someone with write access chooses an option on the
+  Igor's GitHub pull request, opened for a Linear issue
+- **THEN** the Igor claims that Linear issue and acts on the option, and takes no claim on GitHub
+
+#### Scenario: Asked for an issue where the role claims elsewhere
+
+- **WHEN** the role claims on Linear and someone with write access asks the Igor, on a GitHub
+  issue, to file an issue
+- **THEN** the Igor opens the issue on Linear, linking the mention, and takes no claim on GitHub or on Linear
 
 #### Scenario: An answer that acts takes a claim first
 
@@ -545,9 +576,9 @@ An Igor whose role's `allow` lacks `comment` SHALL neither answer a mention nor 
 
 Work a mention gets on an open artifact the Igor authored, a push to that artifact included, SHALL
 first take a claim on the item the artifact is for, as any pickup does, and triage SHALL judge that
-item, not the artifact. Such work SHALL need a role that claims on the artifact's own tracker; the artifact SHALL hold no claim. An issue the Igor filed counts as an open issue, not as
-its artifact. Where the artifact is for no item, or that claim cannot be taken, the mention SHALL
-get only a reply.
+item, not the artifact. The artifact SHALL hold no claim. An issue the Igor filed counts as an open
+issue, not as its artifact. Where the artifact is for no item, or that claim cannot be taken, the
+mention SHALL get only a reply.
 
 #### Scenario: Triage judges the issue, not the pull request
 
@@ -583,9 +614,9 @@ get only a reply.
 
 An Igor SHALL act on an instruction only from a party with write access to the repository holding
 the artifact, as `surface-adapter` reports it; organization membership does not count. It SHALL
-ignore any other mention, and any from a bot account whatever its write-access read says, save a
-`work-claiming` stop or go-ahead, from anyone, read as that capability reads it. Where the role may
-comment, it SHALL decline, in a reply, a requested action the requester could not take directly.
+ignore any other mention, and any from a bot account whatever its write-access read says. A
+`work-claiming` stop or go-ahead is the exception: it SHALL be read from anyone, bots included, as
+`work-claiming` reads it.
 
 #### Scenario: A colleague with write access directs work
 
@@ -609,12 +640,6 @@ comment, it SHALL decline, in a reply, a requested action the requester could no
 - **WHEN** a bot account mentions the Igor, such as another Igor's App or `dependabot[bot]`
 - **THEN** no reply is composed and no work is done, even if its permission read shows write
   access
-
-#### Scenario: An action beyond the requester's own reach is declined
-
-- **WHEN** someone with write access asks for an action the role allows, and a rule on the
-  repository, such as branch protection, forbids that person from taking it themselves
-- **THEN** the Igor declines
 
 #### Scenario: A store reviewer without write access is not authority
 
@@ -892,11 +917,10 @@ repository's collaborators can read them.
 ### Requirement: An answer to a question the Igor asked may be acted on
 
 An Igor MAY ask numbered questions, options lettered, in the description of an artifact it
-authored, recording each question and option in the execution log: its text, or, where the
-repository is private and the state branch public, a digest keyed by the Igor's secret. Where a
-reply from someone with write access mentions the Igor and names an option, the Igor SHALL act on
-it where *A mention narrows what an Igor may do* allows work, matched against the record, never the
-artifact alone.
+authored, recording each question and option, with its text, in the execution log. Where a reply
+from someone with write access mentions the Igor and names an option, such as `2b`, the Igor SHALL
+act on it where *A mention narrows what an Igor may do* allows work, matched against the record,
+never the artifact alone.
 
 #### Scenario: The question goes in the description
 
@@ -952,11 +976,3 @@ artifact alone.
 - **WHEN** someone edits the artifact's description to add a question or an option the Igor never
   recorded, and a reply mentioning the Igor chooses it
 - **THEN** the Igor acts on nothing, and replies that it has no record of that choice
-
-#### Scenario: A question on a private repository keeps its text off a public state branch
-
-- **WHEN** an Igor asks questions on a private repository's artifact, and the state branch is in
-  a public repository
-- **THEN** the question record holds a keyed digest of each question's and option's text in place of
-  the text, and the Igor acts on a chosen option only where the artifact's text for it matches
-  its digest

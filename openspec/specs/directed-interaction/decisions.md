@@ -52,24 +52,40 @@
   would need the mentions source to tell when that is. Only a spent seat budget is known to end
   on its own, at the seat's reset, so a run that failed on it posts nothing and is retried.
   Evidence: a used-up seat's window resets so it can be spent again, [seat-budget spec](../seat-budget/spec.md)
+- **Rationale: A mention waiting for its answer holds the mentions source's watermark.**
+  `docs/architecture.md` rejects a floor held behind unfinished work, because a floor held behind
+  something that never clears re-reads everything newer every run. The mentions source holds one
+  anyway. Without the hold, a cycle moves the watermark past a mention whose run is still going.
+  When that run crashes or fails on a spent seat, the next read starts only 120 seconds below the
+  watermark, so it no longer lists the mention. Separately, `work-triage` drops a candidate left
+  untriaged that shares its `updatedAt` with one triaged that cycle, and the watermark then passes
+  it. Carrying waiting mentions by id, as `docs/architecture.md`'s `pending` carries pull requests,
+  is untried; the hold is the decision because the model checks it. The hold is bounded: each wait
+  ends when its cause does, as a seat resets, a pause lifts or the share frees, and a mention that
+  can no longer be answered is marked unanswerable and released.
+  Evidence: with the hold off, TLC finds a violation of the model of this change, `model/negative/NoHoldUnanswered.cfg` against `model/Mentions.tla`, [directed-interaction model](../../changes/directed-interaction/model/Mentions.tla)
 - **Rationale: A mentions source with no watermark finds what still waits.**
-  `work-discovery` says losing discovery state costs only redundant API calls and triage. A
-  mentions source with no watermark reads back only `work-discovery`'s look-back window, so a
+  A mentions source with no watermark reads back only `work-discovery`'s look-back window, so a
   mention that waited longer than that, for a seat, a pause or the conversation share, would never
-  be answered. Listing the open items in the repositories the source reads finds every mention
-  still waiting on an open item, because an answered one is linked by a reply that answers it,
-  and the replies that only say a mention waits do not. A first start cannot be told from a lost
-  state branch, since neither leaves state, so the listing runs on both; an unanswered mention by
-  someone with write access is still a request however old. One duplicate
-  reply from a run in flight when its records were lost is accepted, since guarding it would need
-  state that survives the loss.
+  be answered. Listing the open items in the repositories the source reads finds a mention still
+  waiting on an open item: an answered one is linked by a reply that answers it, while a mention
+  linked only by a reply saying it waits still counts as waiting, so the listing hands it on. It
+  looks back 30 days, not over every open item, because `work-discovery` forbids reading a
+  repository's entire open history on a first run. A first start cannot be told from a lost state
+  branch, since neither leaves state, so the listing runs on both.
+  Evidence: a source with no watermark must not triage a repository's entire open history, [work-discovery spec](../work-discovery/spec.md)
+- **Rationale: A run whose records were lost may reply twice.**
+  `work-discovery` says losing discovery state costs only redundant API calls and triage. A run in
+  flight when the state branch is lost can still post its reply after a later cycle has answered
+  the mention again, and preventing that would need a record that survives the loss of the records.
+  One duplicate reply, visible on the item, is the accepted cost.
   Evidence: losing discovery state must cost only redundant API calls and triage, [work-discovery spec](../work-discovery/spec.md)
 - **Rationale: `igor run` answers no mention.**
   `igor run` is a dev tool. Letting it answer mentions would mean coordinating it with a served
-  role: a start record naming the host `igor run` runs on, a serving process on another host
+  role: a start record naming the host `igor run` runs on, an `igor serve` process on another host
   waiting for that run to finish or for a bound on how long it can last, and a re-read of the
   records before every run starts. Those cost rules, and state in the TLA+ model, for no user,
-  since a served role's mentions are already answered by its serving process.
+  since the mentions of a role `igor serve` runs are already answered by that process.
   Evidence: #242's decision 3, which archives before this change, makes `igor run` a dev tool, has the docs say not to point it at a served role, and adds no other coordination between `igor run` and a serving process, [#242](https://github.com/adamstallard/igor/pull/242)
 - **Rationale: A mention waiting while its role is paused is told so.**
   An answering run is a new run, so a rule that stops the role's new runs stops it too, and the
@@ -101,6 +117,12 @@
   `igor:<role>` label, which names no person, so the requirement names "holds or is assigned"
   separately.
   Evidence: the in-force requirement, [work-claiming spec](../work-claiming/spec.md)
+- **Rationale: Work a mention gets is claimed on the claiming tracker.**
+  Where the role claims on another tracker than the mentioned item's, the work is claimed there,
+  in an issue opened for it, as `work-claiming` already directs for a request made on any surface
+  that is not the claiming tracker, such as Discord. A role that claims on Linear can then act on
+  a mention on GitHub, as it acts on a request in a Discord channel.
+  Evidence: a request on a surface that is not the claiming tracker is claimed on the claiming tracker, [work-claiming spec](../work-claiming/spec.md)
 - **Rationale: An issue filed off GitHub from a private repository carries no words.**
   People in the claiming tracker's workspace may have no access to the repository, so copying a
   private repository's words there would show them to readers the repository keeps out. A link
