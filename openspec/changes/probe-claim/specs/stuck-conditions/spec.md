@@ -152,9 +152,8 @@ is unended; no other decides meanwhile, save a row its Igor gave up on that land
 
 #### Scenario: A run that began before the probe row does not end it
 
-- **WHEN** a run of item X began before an Igor's probe row naming X, and that run's row lands after
-  the probe row, the run having neither met the condition again nor cleared it, either of which
-  would start a new occurrence or close the condition
+- **WHEN** a run of item X began before an Igor's probe row naming X, and that run's row, which
+  observed nothing of the condition, lands after the probe row
 - **THEN** the probe row still holds the scope, since that run row does not name its identifier
 
 #### Scenario: A void that lands ahead of its row still ends it
@@ -251,7 +250,8 @@ deciding.
 
 #### Scenario: Two Igors find the probe due together
 
-- **WHEN** two Igors in one scope read the probe as due, and each appends a probe row
+- **WHEN** two Igors in one scope read the probe as due, and each appends a probe row that lands
+  within its deadline, away from midnight
 - **THEN** only the Igor whose row comes first in storage order takes an item
 - **AND** the other takes no item and appends a void row naming its own row
 
@@ -406,11 +406,11 @@ clearing settle it.
 ### Requirement: A condition's probe items are judged together
 
 For a condition cleared by a probe, a cooldown's probe items SHALL be judged together once every
-probe row of the cooldown in the log has ended, even where a meeting run's row, a new occurrence,
-lands first: the others stay the cooldown's probe items. The condition SHALL clear where at least
-one of their runs counts as clearing and none meets it; where one meets it, the scope SHALL stop for
-a longer cooldown. Runs other than these, and a changed discriminator, settle by their own
-requirements.
+probe row of the cooldown in the log has ended, even where a meeting run's row lands first: the
+others stay its probe items. The condition SHALL clear where at least one of their runs counts as
+clearing and none meets it; where one meets it, the scope SHALL stop for a longer cooldown. A run
+begun before the scope stopped is judged with them; a changed discriminator clears the condition at
+once.
 
 #### Scenario: A meeting probe run outweighs a clearing one
 
@@ -430,6 +430,26 @@ requirements.
 - **WHEN** at midnight two probe items run for one condition, and the run row of the one that
   counts as clearing lands while the other's probe row has not ended
 - **THEN** the condition does not yet clear, and is judged once that probe row ends
+
+### Requirement: A run already under way counts in the cooldown it lands in
+
+A run row that names no probe row, from a run begun before its condition stopped the scope, SHALL
+count in the cooldown whose occurrence row is the latest before it in storage order, as a run row of
+that cooldown: where it meets the condition it is a new occurrence, and where it observes the scope
+without the condition recurring it counts as clearing, judged with that cooldown's probe items. It
+SHALL end no probe row.
+
+#### Scenario: A clearing run already under way is judged with the probe items
+
+- **WHEN** a run begun before the condition stopped its scope lands a row that observes the scope
+  without the condition recurring, while a probe row of the cooldown is unended
+- **THEN** the condition does not clear until that probe row ends, and then clears unless a probe
+  run met it
+
+#### Scenario: A meeting run already under way starts a new cooldown
+
+- **WHEN** a run begun before the condition stopped its scope lands a row that meets the condition
+- **THEN** that row is a new occurrence, and the probe is due again only once its cooldown passes
 
 ### Requirement: A cooldown's probe items are judged once no probe row can still land
 

@@ -23,13 +23,13 @@ is claimed and a worker spent against a fault that is probably still there.
 
 ### Modified Capabilities
 
-- `stuck-conditions`: adds twenty-one requirements on who takes a due probe, how its probe items are
+- `stuck-conditions`: adds twenty-two requirements on who takes a due probe, how its probe items are
   judged and how the log's rows name the occurrence they belong to, and modifies *A condition is
   rebuilt from the execution log alone* and *A condition clears by not recurring, and a probe is
-  what observes that*, which promised exactly one probe item. These two now allow one exception: the
+  what observes that*; each promised exactly one probe item. These two now allow one exception: the
   log is one file per UTC day, and a probe row stamped just before midnight but accepted late into
   the earlier day's file may let a second probe item be taken in the same cooldown. No path to a
-  second item is yet shown; the change permits one rather than forbid it, since nothing in how the
+  second item is yet shown; the change permits a second item rather than forbid it, since nothing in how the
   store orders rows can stop a row being filed late into the earlier day.
 - `role-config`: makes the probe's append deadline, probe settle interval and probe lapse bound,
   fixed in code, the exception to its rule that every interval is configurable.

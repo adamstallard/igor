@@ -90,6 +90,15 @@
   present.
   Evidence: TLC finds a violation of `JudgedTogether` in the change's model of the probe items of one cooldown, `ProbeClaimJudge.tla`, with the newest row deciding, in `NoJudgeTogetherJudge.cfg`, which [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs and requires to fail. `JudgedTogether` has two clauses; its first says the condition is never cleared while a probe row the judgement counts is open or once a run met it, and its second is described under *A cooldown's probe items are judged once no probe row can still land*. With the probe items judged together, a judgement is made only once every probe row it counts has ended, so the first clause's part on open rows holds by definition, and `ProbeClaimJudge.cfg` passing is no evidence for that part; its part on a run that met the condition can fail, if a meeting run row lands after a clearing judgement, and passing shows it does not
   Evidence: `conditionOf` on main walks back from the newest row and stops at the first that observes the scope, so the newest observing row decides, [`conditionOf` in src/conditions.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/conditions.ts#L199-L202)
+- **Rationale: A run already under way counts in the cooldown it lands in.**
+  A run begun before its condition stopped the scope can land its row during the cooldown. On main
+  any row observing the scope settles the condition. Counting such a row in the cooldown it lands
+  in keeps a meeting one an occurrence, as on main, since the condition did recur. A clearing one
+  is judged with the cooldown's probe items rather than clearing the condition at once, so the
+  condition does not clear while a probe item's run, which may still meet it, is unjudged. No
+  model covers these runs, since `ProbeClaim.tla` leaves them out; task 2.15's tests, once
+  written, are the check, and until then the rule rests on this reasoning alone.
+  Evidence: the walk from the newest row counts each row observing the scope that meets the condition and stops at the first that does not, [`conditionOf` in src/conditions.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/conditions.ts#L199-L202)
 - **Rationale: A cooldown's probe items are judged once no probe row can still land.**
   A probe row can land late, at midnight, ahead of rows already read, and a late row that takes a
   probe item adds a run to the cooldown. Judging as soon as the probe items' rows in the log have
@@ -210,7 +219,9 @@
   covers one host, one small repository and one file, and no read earlier than half a second after
   the write returned. The reread starts at the reader's yesterday because a row goes to its
   writer's clock's day, and hosts' clocks differ by minutes, so a row landing now is dated no
-  earlier than that. The partitions are listed through the Git trees API, because the contents
+  earlier than that. That holds while no host's clock is off by a day; the clock check binds only Igors that
+  bid or judge, and a run row from a host a day off could land in a partition read from cache, which the
+  reread would then miss. That is an accepted gap, not handled here. The partitions are listed through the Git trees API, because the contents
   API lists at most 1,000 entries in a directory, and with one partition a day the log passes that
   about 2.7 years after its first row; a list cut short there would leave out the newest days while
   the read looked whole. The tree is the one that the branch's ref, read uncached, names. That ref

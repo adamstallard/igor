@@ -105,7 +105,8 @@
       Tests: *A probe row filed after a new occurrence stays in its own cooldown*
 - [ ] 2.14 Give every run row, `check` row and void row an identifier unique to the row when it
       is written, in the append path every writer shares, so that rows other changes add, such
-      as #143's `check` row and #173's run rows, carry one too; on `main` a `SpendRecord`
+      as further `check` rows, which #175 adds beside those `serve`'s App-credential check already
+      writes, and #173's run rows, carry one too; on `main` a `SpendRecord`
       (`src/budget.ts`) carries `at`, `kind`, `seat`, `role`, `costUsd`, `cures`, `denials`,
       `tokenFingerprint`, `workerless`, `item`, `key`, `met`, `discriminator` and `void`, and no
       identifier. A probe row names its occurrence row by that identifier. Where two of a
@@ -119,6 +120,12 @@
       rule starts a further cooldown: that probe's run row, or, where the probe has no run row,
       its void row. Tests: *A further cooldown after a probe run that met nothing names that run
       row* and *A further cooldown after a probe with no run row names its void row*
+- [ ] 2.15 Count a run row from a run begun before its condition stopped the scope, which names no
+      probe row, in the cooldown whose occurrence row is the latest before it in storage order, as
+      a run row of that cooldown: a meeting one is a new occurrence, a clearing one
+      counts as clearing in that cooldown's judgement, and it ends no probe row. Tests: *A
+      clearing run already under way is judged with the probe items* and *A meeting run already
+      under way starts a new cooldown*
 
 ## 3. Tests
 
@@ -204,8 +211,9 @@
 
         - **WHEN** the item an answer-only run answers is a condition's probe item, and its
           Igor's reread of the log shows another Igor's probe row deciding
-        - **THEN** its Igor takes no item and appends a void row for each of its own probe rows,
-          each naming and ending only that row
+        - **THEN** its Igor takes no item, so the mention stays held, and appends, for each of its own
+          probe rows, a void row naming and ending only that row, as *A probe row names its bid, and a
+          void row the probe row it ends* defines a void row
 
         Rationale: An answer-only run never claims an item, so the take rule's claim condition
         could never hold, and a mention that gets only an answer could never be a condition's
