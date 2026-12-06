@@ -31,7 +31,7 @@
   *The loop publishes no line of a more private answer* refuses only a line of the answer copied
   whole, so the Igor's excerpt of the worker's result could carry it reworded. This follows a flagged run, whose
   pull request carries no excerpt because its result may hold a sensitive question's text.
-    Evidence: [lore-firing's *A later run gets only the answer to a question on a more private repository*](spec.md)
+    Evidence: [lore-firing's *A later run gets only the answer to a question on a more private repository*](spec.md), more private than the item's repository
   Evidence: [lore-firing's *The Igor withholds every hit from a more private questions branch*](spec.md)
   Evidence: [task-execution's *A flagged run publishes no excerpt of its result*](../task-execution/spec.md)
 - **Rationale: A branch search that fails is named as not searched.**

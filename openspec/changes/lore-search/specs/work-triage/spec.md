@@ -267,6 +267,19 @@ that #150 counts as answering a handoff, or any other edit SHALL start none.
   its editor
 - **THEN** that node starts no release
 
+### Requirement: A released item is a candidate again whatever the watermark says
+
+Once an item's last open flagged hold is released, the item SHALL be among the candidates of each
+later cycle, whatever discovery's watermark says, until a cycle triages it with no flagged hold
+open, since a release moves no `updatedAt` and the watermark passed the item while it was held.
+
+#### Scenario: An item released on the host is worked again
+
+- **WHEN** a flagged-held item's watermark has passed it, and the operator runs `igor release
+  backend github/acme/api/12`, naming the role whose Igor holds the item and the item, which
+  changes nothing on the tracker
+- **THEN** the next cycle triages the item
+
 ### Requirement: A writer's edit requests a release of the earlier flagged holds
 
 A process of the role that sees an attributable edit by a writer, as *A flagged hold is released
@@ -325,7 +338,7 @@ once its session-log copies are deleted, and a run gone part-way.
 
 - **WHEN** a process deleted a hold's named file and crashed before clearing its entry
 - **THEN** no process clears the entry, the `hold mismatch` notice opens, and `igor release
-  --files-gone` clears it
+  backend github/acme/api/12 --files-gone` clears that item's entry
 
 #### Scenario: Log copies from a question that was not kept are released
 
@@ -438,13 +451,13 @@ still holds the hold's files, `igor release` SHALL clear an entry whose named fi
 #### Scenario: igor release drops an entry whose named file is gone
 
 - **WHEN** an entry names a question file no state directory with its id holds
-- **THEN** no process clears that entry, and `igor release --files-gone` clears it without
+- **THEN** no process clears that entry, and `igor release backend github/acme/api/12 --files-gone` clears that item's entry without
   deleting anything
 
 #### Scenario: A file no entry names is deleted on the operator's flag
 
 - **WHEN** state directory S holds an item's session-log copies that no open entry names
-- **AND** the operator runs `igor release --delete-unnamed` for that item against S
+- **AND** the operator runs `igor release backend github/acme/api/12 --delete-unnamed` on S's host
 - **THEN** it deletes those files in S and no file an open entry names, and nothing outside S
 
 ### Requirement: A batch release takes only holds with no question file to read
@@ -456,9 +469,11 @@ the operator states no longer exists. A batch SHALL clear entries, append `relea
 
 #### Scenario: A batch release leaves out a flagged hold whose question file exists
 
-- **WHEN** the operator runs `igor release --batch --directory S` for a state directory S that no
+- **WHEN** the operator runs `igor release backend --batch --directory S` for a state directory S that no
   longer exists, whose id two entries name
-- **AND** state directory T holds the question file of a third hold
+- **AND** state directory T holds the question file of a third hold, whose entry names T, so
+  `--directory S` does not reach it
+
 - **THEN** the batch clears the two entries and appends their `released` rows, deleting nothing
 - **AND** the third hold is released only by `igor release` naming its item
 
@@ -466,7 +481,7 @@ the operator states no longer exists. A batch SHALL clear entries, append `relea
 
 - **WHEN** two entries naming T's id have question files absent from T, and a log copy of the
   first remains in T
-- **THEN** `igor release --batch` with no `--directory`, run against T, releases only the second
+- **THEN** `igor release backend --batch` with no `--directory`, run against T, releases only the second, since a log copy of the first remains
 
 ### Requirement: A requested release that cannot finish opens a notice
 

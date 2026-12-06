@@ -119,8 +119,7 @@
       The pull request body of a run given an answer from a repository more private than the
       item's repository carries no excerpt of the worker's result and no link to a transcript, as
       a flagged run's body carries none. Tests for *The loop publishes no line of a more private answer*, *A run given an answer from a repository more private than its item's publishes no excerpt of its result*, *A run given a more private
-      answer writes its records without their content*, *A run given a more private answer keeps a
-      flagged run's log and refusal record* and *A run given a more private answer writes a fixed
+      answer writes its records without their content*, *A run given a more private answer keeps a flagged run's log, ledger row and refusal record* and *A run given a more private answer writes a fixed
       line in place of its transcript*
 
 - [ ] 3.11 A Linear item's repository is the one igor runs its work in. Every visibility
@@ -183,7 +182,8 @@
       or a writer's edit, deletes in a process's own directory, whether a run is gone part-way,
       judged by the serving process's start id or the `igor run`'s run lock (`pinned-skills`), and
       what opens the `release stuck` and `hold mismatch` notices, which 5.5 builds. No worker resolves a conflict on a flagged-held item's pull request until its flagged holds
-      are released. Tests for each
+      are released, and a released item stays a candidate until a cycle triages it with no flagged
+      hold open, whatever the watermark says. Tests for each
       scenario of the `work-triage` requirements, and of the `work-claiming` requirement this
       change modifies. Keep to the TLA+ model in `model/`, which the `tla-lore-search` workflow
       runs: the tests and code keep to its invariants, and build one comparison of the record with

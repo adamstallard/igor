@@ -39,7 +39,8 @@ space. `linear_app_user_id`'s line is left out where the Igor does not act on Li
 #### Scenario: A quoted value is refused
 
 - **WHEN** `igors/reviewer.yaml` holds `role: "reviewer"` and otherwise the right lines
-- **THEN** `igor serve reviewer` refuses to start, naming the file and its first line that differs
+- **THEN** `igor serve reviewer` refuses to start, naming the file and the key `role`, as *An Igor refuses to start without its own
+  identity entry* names a key where only one key's value differs
 
 ### Requirement: igor identity prints the file a role's setup adds
 

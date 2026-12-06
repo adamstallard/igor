@@ -987,11 +987,10 @@ worker's user can traverse the state directory and must not read a private repos
 
 ### Requirement: A run given a more private answer writes its records without their content
 
-Where `file-answer` has given a run an answer from a repository more private than the lore
-repository, and so than the state branch, the Igor SHALL write the run's records without their
-content, as `visibility-guard`'s (#220) *Nothing from a private repository is written to a public
-state branch* does on a mismatch it detects, with the exceptions the next requirement sets, and
-open none of that guard's conditions, since no repository's visibility has changed.
+Where `file-answer` gave a run an answer from a repository more private than the lore
+repository, whose visibility the state branch shares, the Igor SHALL write the run's
+records without their content, as `visibility-guard`'s (#220) *Nothing from a private repository
+is written to a public state branch* writes a run's, except as *A run given a more private answer keeps a flagged run's log, ledger row and refusal record* says. It SHALL open none of that guard's conditions: no visibility changed.
 
 #### Scenario: A private answer stays out of a public state branch's transcript
 
@@ -1009,12 +1008,12 @@ open none of that guard's conditions, since no repository's visibility has chang
   such as the run's cost and outcome, which `visibility-guard`'s *What a run's content is* does not
   count as content
 
-### Requirement: A run given a more private answer keeps a flagged run's log and refusal record
+### Requirement: A run given a more private answer keeps a flagged run's log, ledger row and refusal record
 
-A run that *A run given a more private answer writes its records without their content* covers
-SHALL keep an action log of names only, since its transcript line ends `See the action log.` and
-`visibility-guard` alone would keep no log, and a refusal record holding only what `task-execution`
-keeps for a flagged run, since a provider's whole reply can hold the answer.
+A run that *A run given a more private answer writes its records without their content* covers SHALL keep an action log of
+names only, since its transcript line ends `See the action log.` and `visibility-guard` alone
+would keep no log. Its ledger row and refusal record SHALL keep only what `task-execution` keeps
+for a flagged run's, since a denied command or a provider's whole reply can hold the answer.
 
 #### Scenario: A usage refusal keeps only its limit and reset time
 
