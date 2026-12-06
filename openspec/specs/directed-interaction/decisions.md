@@ -64,6 +64,8 @@
   mention held back waits only until its cause ends, as a seat resets, a pause lifts or the
   conversation share frees; and a mention that can no longer be answered is marked unanswerable by
   its run's end record and released.
+  Evidence: on 2026-12-05 a review's new `updated_at` showed 10 to 12 seconds late, stamped with the review's earlier time, so a read can pass a mention it never listed, [PR 35 in igor-throwaway-tests](https://github.com/adamstallard/igor-throwaway-tests/pull/35)
+  Evidence: a candidate left untriaged on an `updatedAt` tie is dropped that cycle, [work-triage spec](../work-triage/spec.md)
   Evidence: with the hold off, TLC finds a violation of the model of this change, `model/negative/NoHoldUnanswered.cfg` against `model/Mentions.tla`, [directed-interaction model](../../changes/directed-interaction/model/Mentions.tla)
 - **Rationale: A mentions source with no watermark finds what still waits.**
   A mentions source with no watermark reads back only `work-discovery`'s look-back window, so a

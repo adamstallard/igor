@@ -1052,7 +1052,7 @@ The cases that seemed to need shadow are better handled by scope. An item where 
 itself be disruptive — an incident ticket mid-outage — belongs outside the role's query, not
 inside a mode.
 
-### 5.4 Directed interaction — **built** (`directed-interaction`)
+### 5.4 Directed interaction — **planned** (`directed-interaction`)
 
 The moment an Igor posts a claim, people reply to it. Having no answer for that means the
 behavior gets decided by accident.
@@ -1181,8 +1181,10 @@ rather than invisible.
 
 No task in `directed-interaction` builds these. Building them is #162, which removes this list.
 
-- **Out-of-lane requests are declined with a route** — "not my lane, `igor-backend` covers it"
-  — which also makes the fleet legible to people who have no idea which Igor does what.
+- **The answer to an out-of-lane request names the role that covers it** — "not my lane,
+  `igor-backend` covers it". Such a request is answered either way, as `directed-interaction`
+  requires; naming the role makes the fleet legible to people who have no idea which Igor does
+  what.
 - **Beyond the reset-time reply, a request that waits for budget goes back to its requester**
   through the handoff machinery (§6.4).
 - **Requested work, which is served ahead of discovered work, is bounded per requester**, so one

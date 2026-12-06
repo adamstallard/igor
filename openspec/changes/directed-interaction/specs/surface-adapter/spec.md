@@ -55,6 +55,12 @@ search, which found no mention of an App's bot account where measured.
 - **WHEN** the Igor's account is `acme-backend[bot]` and a person comments `@Acme-Backend fix this`
 - **THEN** the adapter returns the item, with that comment as its requester
 
+#### Scenario: An address with the name after an `@` is not a mention
+
+- **WHEN** a comment contains `ops@acme-backend` and the Igor's account is `acme-backend[bot]`
+- **THEN** the adapter does not return the item for that comment, since a letter comes just
+  before the `@`
+
 #### Scenario: A quoted or code mention is not a mention
 
 - **WHEN** a person comments a line opening `> @acme-backend fix this`, or writes
@@ -72,12 +78,19 @@ search, which found no mention of an App's bot account where measured.
 A tracker adapter for a surface with repositories SHALL report whether a party has write access to
 a repository, from the surface's own permission record: on GitHub, `user.permissions.push` from the
 collaborator permission endpoint, never the `permission` string. A read that fails SHALL report
-that it could not read, a result distinct from no write access that grants no authority.
+that it could not read, a result distinct from no write access, and one that grants no authority; a
+read the surface answers by saying the party's account does not exist SHALL report no write access.
 
 #### Scenario: An admin has write access
 
 - **WHEN** the endpoint reports `permission: admin` and `user.permissions.push: true` for an admin
 - **THEN** the adapter reports write access, though the `permission` string is not `write`
+
+#### Scenario: A deleted account has no write access
+
+- **WHEN** the permission endpoint answers that the party's account does not exist, as for a
+  deleted account
+- **THEN** the adapter reports no write access, not a failed read
 
 #### Scenario: A failed read is reported as a failed read
 

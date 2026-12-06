@@ -36,6 +36,17 @@ author, line comments and comment edits were not measured; task 1.1 says to meas
 before its code is written. If one lags longer, the fallback is a larger margin, ten times its
 lag. *Recommended:* measure them before task 1.1 is built.
 
+### Whether a stop cancels a mention no run has started
+
+With a watermark, a mention followed by a stop on its item, before any run started, is held while
+the stop is in force, and answered once a go-ahead or the stop's cooldown lifts the stop. A
+mentions source with no watermark cannot tell that mention from one whose run the stop ended, and a
+mention whose run a stop ended counts as answered, so *A mentions source with no watermark finds
+what still waits* drops both. So a source with a watermark answers such a mention, and one without
+drops it. *Recommended:* keep the drop, since after a lost state branch the source cannot tell the
+cases apart and rerunning stopped work is the costlier mistake; a person who still wants the answer
+mentions the Igor again.
+
 ## Known Limits
 
 ### A private repository's words reach the state branch in three records

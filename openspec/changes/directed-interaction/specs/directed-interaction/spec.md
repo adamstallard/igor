@@ -41,12 +41,12 @@ watermark* keeps below each waiting mention.
 
 ### Requirement: A mention waiting for its answer holds the mentions source's watermark
 
-The mentions source SHALL keep its watermark below each mention it handed on or held back that the
-role would answer, or whose author's write access it could not read, until that mention is answered
-or marked unanswerable, an exception to `work-discovery`'s rule that a source that acted moves past
-skipped items. Otherwise a mention triage skipped because it gets only an answer, or whose run
-crashed or failed once the watermark was over 120 seconds past it, would be listed by no later
-read.
+Where the role would answer a mention, the mentions source SHALL keep its watermark below it if the
+source handed it on, held it back, or could not read its author's write access, until it is
+answered or marked unanswerable, an exception to `work-discovery`'s rule that a source that acted
+moves past skipped items. Otherwise a mention triage skipped because it gets only an answer, or
+whose run crashed or failed once the watermark was over 120 seconds past it, would be listed by no
+later read.
 
 #### Scenario: A mention held back keeps the watermark below it
 
@@ -334,8 +334,8 @@ Where no seat of the role has headroom, or the role has spent its `budget_share`
 source SHALL hold back each mention it would answer, save a stop and a go-ahead lifting a stop,
 until neither holds, and SHALL reply, linking it, with the earliest hour a seat is back, marked
 approximate as `seat-budget` would. It SHALL NOT post that reply where one already links the
-mention, or where no hour can be stated, as for a spent `budget_share`. That reply does not answer
-the mention.
+mention, where no hour can be stated, or for a spent `budget_share`. That reply does not answer the
+mention.
 
 #### Scenario: The hour a seat is back is given
 
@@ -420,10 +420,8 @@ any.
 
 - **WHEN** the condition's cooldown has passed, and mentions are held back for it
 - **THEN** the earliest mention held for it whose run could hit the condition's fault, such as an
-  unset seat token, is a probe item of the condition; at midnight *Exactly one Igor takes a due
-  probe, decided by the log after it writes* can let a second through, when a row whose append
-  timed out lands ahead of one already read as deciding; and the condition clears or stays by its
-  probe runs' outcomes, judged together as `stuck-conditions` judges a cooldown's probe items
+  unset seat token, is a probe item of the condition, taken and judged as `stuck-conditions` says
+  of a probe item
 - **AND** its Igor bids for it with a probe row naming the mentioned item, and takes it only where
   `stuck-conditions`' *Exactly one Igor takes a due probe, decided by the log after it writes*
   lets it, or, where its run is answer-only, *An answer-only probe item is taken without a
@@ -445,6 +443,19 @@ any.
 - **WHEN** the rule that stopped the role's new runs lets them start again, as when a condition
   clears
 - **THEN** the mention is answered
+
+### Requirement: A probe run that meets its condition again leaves its mention held
+
+Where the run of a held mention that is a condition's probe item fails on that condition's fault,
+it SHALL post no reply saying it could not answer, and the mention SHALL stay held and be answered
+once the condition clears, as a run that failed on a spent seat is retried.
+
+#### Scenario: A probe mention that meets the fault again is answered later
+
+- **WHEN** a held mention's run is a condition's probe item, and it fails again on the condition's
+  fault
+- **THEN** no reply saying the Igor could not answer is posted, the mention stays held, and it is
+  answered once the condition clears
 
 ### Requirement: A mention narrows what an Igor may do
 
@@ -562,14 +573,15 @@ since either could act on every Igor on the item.
 ### Requirement: An answer runs no commands on a fork's code
 
 A run that answers a mention on a pull request from a fork SHALL NOT run the role's `commands` on
-the pull request's head, because that code is not the requester's and the run holds the seat's
-token.
+the pull request's head, nor read Claude Code settings from its tree, because that code comes from
+the fork's author, who may have no write access, and the run holds the seat's token.
 
 #### Scenario: A fork's pull request is answered without running its code
 
 - **WHEN** someone with write access asks the Igor why a test fails on a pull request from a fork
 - **THEN** the Igor answers from reading the code, and runs none of the role's `commands` on the
   pull request's head
+- **AND** a `.claude/settings.json` in the fork's code adds no permission or hook to the run
 
 ### Requirement: A role that may not comment does nothing for a mention
 

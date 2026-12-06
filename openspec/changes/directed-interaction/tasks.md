@@ -100,7 +100,9 @@
       puts that key on its run row, since the rebuild of a condition reads
       its cure key from run rows, and not on its start or end record, which carry a kind that
       every reader counting runs, that rebuild included, skips. That way the fault counts as recurring
-      and the condition stays. A run that
+      and the condition stays. A probe run that fails on its own condition's fault posts no reply
+      that it could not answer, and its mention stays held, to be answered once the condition
+      clears. A run that
       runs no commands, such as one on a fork's pull request (2.0a), cannot hit a condition about a
       refused command, so such a mention never probes one; where no held mention could, the
       condition waits for a discovered item to probe it
@@ -126,7 +128,10 @@
 - [ ] 2.0a Have a run answering a mention on a pull request from a fork run none of the role's
       `commands` on its head, and start its worker with no settings read from the checked-out
       tree (`claude -p --setting-sources user`), so a `.claude/settings.json` in the fork's code
-      cannot add permissions or hooks that run commands with the seat's token
+      cannot add permissions or hooks that run commands with the seat's token. Every other
+      worker run still reads the tree's settings;
+      [#253](https://github.com/adamstallard/igor/issues/253) proposes the same flag for all of
+      them
 - [ ] 2.1 Read write access from `user.permissions.push`, never from the coarse `permission`
       string — it reports `admin` for an admin and `write` for a maintainer, so a string
       comparison excludes the people with the most authority. Put the read and its cache
@@ -391,12 +396,14 @@
       holds, and an answer-only run takes none. This change leaves that rule untouched and adds,
       in `stuck-conditions`, *An answer-only probe item is taken without a claim*, with its two
       scenarios, from #228's task 4.4: #228 supplies the words because the requirement sets aside
-      a clause of #228's rule, whose wording #228 owns. Three phrases of the scenarios are
-      clarified here: "shows no run row", the probe rows "one for each condition key it bid
-      on", and the void row "which ends its bid". Add its Rationale entry in
+      a clause of #228's rule, whose wording #228 owns. The requirement and its scenarios are
+      copied verbatim from #228's task 4.4 at 51455bd5. Add its Rationale entry in
       `openspec/specs/stuck-conditions/decisions.md`. Just before archiving, check that the added
       requirement's wording still matches #228's text at that time, including its name for the
       take rule and for the claim clause it sets aside
-- [ ] 9.2 When archiving, point `.github/workflows/tla-directed-interaction.yml` at the
-      archived change's `model/` directory, both its path filters and its working directory, so
-      the workflow does not fail on the push that moves the change
+- [ ] 9.2 When archiving, move this change's `model/` directory to
+      `openspec/specs/directed-interaction/model/`, where spec-check keeps a capability's models,
+      as #228 does for its own. Point `.github/workflows/tla-directed-interaction.yml` there,
+      both its path filters and its working directory, so the workflow does not fail on the push
+      that moves the change, and repoint the model link in
+      `openspec/specs/directed-interaction/decisions.md`
