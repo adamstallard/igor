@@ -3,11 +3,11 @@
 ### Requirement: A phase-one artifact carries only its specification
 
 While an artifact is at phase one of the two-phase workflow, on its first run and on each
-revision, it SHALL carry only the changes `two-phase-workflow` has phase one publish, whatever
-*The artifact carries every change the worker made, including removals*, or any rule in force
-on what an artifact carries, says. A first run SHALL name each change not carried in the
-artifact's body; a revision, in the Igor's reply on the artifact; and a revision that lost its
-claim, in its message on the item.
+revision, it SHALL carry only the changes `two-phase-workflow` has phase one publish. No rule
+in force on what an artifact carries, nor one that refuses a run because of a path phase one
+does not carry, SHALL change that. The artifact's body SHALL name each change not carried on a
+first run; the Igor's reply on the artifact, on a revision; and its message on the item, on a
+revision that lost its claim.
 
 #### Scenario: A phase-one revision is confined too
 

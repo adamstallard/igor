@@ -2,12 +2,12 @@
 
 ### Requirement: A call admitted with the run before it may spend into the reserve
 
-Where the budget gate chooses no seat for a read's fix round, the read after that fix round,
-or a call of a step a change in force adds before a push, it SHALL admit the first two on the
-seat of the read before the fix round, and the step's on that of the last read, fix round or
-worker's run before the step, if only a reserve or `budget_share` refuses it. This
-overrides the rules guarding those two, but a seat at 100% of a window, or passed over for
-want of usage figures, SHALL still refuse.
+Where the budget gate chooses no seat for a read's fix round, the read following it, or a call
+of a step that a change in force adds before a push, it SHALL admit the fix round and that read
+on the seat of the read before the fix round, and the step's call on the seat of the last
+read, fix round or worker's run before it, wherever only a reserve or `budget_share` refuses
+that seat, whatever their rules say. A seat at 100% of a window, or passed over for want of
+usage figures, SHALL still refuse.
 
 #### Scenario: A fix round spends into the reserve
 
@@ -26,8 +26,8 @@ want of usage figures, SHALL still refuse.
 #### Scenario: A fix round does not run on a seat with no reading of a window
 
 - **WHEN** the gate admitted a consistency read on a seat, the read reports findings, and the
-  gate then chooses no seat, the read's seat being passed over because the gate has no usable
-  usage figure for one of its windows (under #143, no reading since that window last reset)
+  gate then chooses no seat, the read's seat being passed over because the gate has no capacity
+  figure for one of its windows (once #143 is in force, no reading of that window since it last reset)
 - **THEN** the gate refuses the fix round
 
 #### Scenario: An item's first call still stops at the reserve

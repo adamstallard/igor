@@ -69,7 +69,8 @@ measured yet, each with a fallback.
   current approval or change request is resumed rather than skipped, as an artifact of its own
   that stopped merging already is. So is one past phase one that carries a change request.
 
-This change is stacked on three open changes, as its first lines say. Before the archive, phase two's worker
+This change is stacked on four open changes, as this proposal's `Builds on:` lines say: #175,
+#228, #140 and #141. Before the archive, phase two's worker
 lists in one file the issues to open for unfinished tasks, and the loop reads that file.
 #175's `worker-user` has the Igor refuse any file from a worker that is a link, so that a
 worker cannot make it read a file outside the tree. This change applies that rule to the

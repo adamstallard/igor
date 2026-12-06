@@ -20,6 +20,20 @@
   after a draft is refused for any reason is a choice pull request #189 puts to this
   project's owner; this change does not make that retry.
 
+### A choice still to make
+
+- **When a probe run's row lands.** #228 bounds how long a probe row may live, from its
+  append to the run row that ends it, and treats the row as no longer live (it *lapses*) 5
+  minutes past that bound. A two-phase probe run (a drafts probe's first run, or a resume for
+  a read that probes the spec-check key) goes on after its worker's push to the consistency
+  read, a fix round, a second read and, at phase two, the archive step, each with its own time
+  limit. If the run row lands only at the end, the probe row can lapse while the run is still
+  going, and a second Igor may take a probe. One choice is to write the probe's run row at the
+  worker's push. That ends the probe row early, but the push comes before the loop opens the
+  pull request, so the row is written before a drafts probe learns whether its draft is
+  refused. The other is to have #228 lengthen its bound for a two-phase probe. This change
+  makes neither choice yet.
+
 ## What a change that adds a publishing step has to provide
 
 No change in force gives a role's publishing a step that can refuse text, so the
@@ -81,10 +95,11 @@ start, #189 empties the outbox and writes back only the revert declarations the 
 left there: the files in which the worker declares that it reverted a change on purpose.
 #189's rule, as #189 now words it, runs its checks after the archive step, a worker run that
 changes the tree, and on a failed check restores the tree, empties the outbox and starts the
-worker once more to fix what failed. The restored tree keeps the tasks the archive step
-ticked, each with its `(issue: <title>)` pointer naming an entry in `follow-up-issues.md`,
-while the emptied outbox has lost that file, and the fixing run is not asked to write it
-again. So #189 has to write the file back too, or leave the archive step out of its checks;
+worker once more, with the same instructions, to fix what failed. #189 restores the tree to what
+the archive step left, so it keeps the tasks that step ticked, each with its `(issue: <title>)` pointer naming an entry
+in `follow-up-issues.md`, while the emptied outbox has lost that file. The second run is
+given the archive prompt again but finds every task already ticked, so nothing has that second
+run write `follow-up-issues.md` again. So #189 has to write the file back too, or leave the archive step out of its checks;
 otherwise every pointer matches no entry, and the loop discards the archive. Where #189 writes the file back, #175's list of what the outbox may hold when a
 worker starts has to name it. #190 puts a marker and a table heading before the
 evidence section it adds to a body. It removes either from an unsigned summary, and sends a

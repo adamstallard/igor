@@ -175,7 +175,8 @@ steps.
 
 While the read of a run that a mention started is still due, a handoff on the mention's item
 SHALL link the mention only where `work-triage` defers the item for it until a person
-answers. Such a handoff is the reply to the mention, and no reply follows the read. No other handoff
+answers. Such a handoff is the reply to the mention, and no reply follows the read, whatever *A
+mention's run whose read waits ends before its reply* says. No other handoff
 SHALL link it, although `directed-interaction` has a run's handoff link its mention.
 
 #### Scenario: A handoff from such a run does not answer the mention
@@ -945,8 +946,8 @@ as refused.
 
 Where the code host answers a request for a person's review with a refusal, the loop SHALL
 list that person as refused: at a run, in its review-request entry; on a later cycle, in an
-execution-log row of its own naming that entry's head commit, which counts as part of the
-entry. No answer, a 5xx, a 408, a 429 or a rate-limit 403 is not a refusal.
+execution-log row of the entry's kind naming that entry's head commit; that row counts as part
+of the entry. No answer, a 5xx, a 408, a 429 or a rate-limit 403 is not a refusal.
 
 #### Scenario: A reviewer the code host refused is not asked again
 
@@ -1908,8 +1909,8 @@ after its last try.
 #### Scenario: A rate limit of ten minutes ends the tries
 
 - **WHEN** the write of a run's record meets a rate limit that names a wait of ten minutes
-- **THEN** no further try is made, the run pushes nothing, and the item is handed back as
-  after a last try that failed
+- **THEN** no further try is made, the run pushes nothing, the Igor posts the handoff that
+  says the item will be tried again, and nothing is deferred
 
 ### Requirement: A read's report is written to the state branch
 
@@ -2373,12 +2374,12 @@ identifiers whom to ask and what to answer.
 - **THEN** the later cycle finds that reply on the artifact, posts none, and asks the change
   request's author to review again
 
-#### Scenario: A mention's run that was cut short gets its reply and no review request
+#### Scenario: A mention's run that was cut short gets its reply and no reviewers' request
 
 - **WHEN** a mention's run was killed after its read was recorded and before its reply
 - **THEN** the later cycle replies to the mention the record identifies, unless the item
   shows a handoff that already answered it or a stop that `directed-interaction` counts as
-  dealing with it, and requests no review
+  dealing with it, and requests no review from the role's reviewers
 
 #### Scenario: Without the transcript, the body opens by saying that the run was cut short
 

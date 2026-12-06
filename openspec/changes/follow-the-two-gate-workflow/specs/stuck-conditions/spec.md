@@ -25,18 +25,18 @@ host.
 - **THEN** that loop writes no entry under the key, and each later cycle of it tries the read
   again
 
-### Requirement: A spec-check entry carries an identifier
+### Requirement: In a probe run, the spec-check entry is the run's row
 
-Each execution-log entry that *A spec-check script that cannot run is an occurrence without a
-handoff* counts as an occurrence SHALL carry an identifier unique to it, as *An occurrence row
-carries an identifier, and a cooldown has one occurrence row* has a run row carry, so that the
-probe rows of a cooldown it starts can name it.
+Where the spec-check condition's probe run is one in which spec-check's script could not run,
+the entry that *A spec-check script that cannot run is an occurrence without a handoff* counts
+SHALL be that probe's run row, carrying the cure key, so that *Which probe runs settle a
+condition* reads the run as having met the fault again.
 
-#### Scenario: The entry that opens the condition is named by the next probe row
+#### Scenario: A probe whose script still cannot run carries the key on its run row
 
-- **WHEN** a spec-check entry brings the count to the threshold, and, once a cooldown has
-  passed, an Igor bids to probe
-- **THEN** that Igor's probe row names that entry's identifier
+- **WHEN** the spec-check condition is open, a cycle resumes a waiting read as its probe, and
+  the script still cannot run
+- **THEN** the probe's run row carries the cure key, and no separate entry is written
 
 ### Requirement: A cycle on which the script runs ends the spec-check key's count
 
@@ -68,13 +68,6 @@ resume at all.
 - **WHEN** the spec-check condition is open and three artifacts wait for their reads
 - **THEN** each cycle that takes a probe resumes one of the three, and no cycle resumes a
   second beside its probe while the condition is open
-
-#### Scenario: A probe whose script still cannot run has met the condition
-
-- **WHEN** the spec-check condition is open, a cycle resumes a waiting read as its probe, and
-  the script still cannot run
-- **THEN** the execution-log entry under the cure key names that probe's run, so the probe
-  counts as a recurrence of the fault, and the condition stays open
 
 #### Scenario: A run is finished while its role is stopped
 
