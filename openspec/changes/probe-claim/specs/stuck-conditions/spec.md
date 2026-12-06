@@ -229,10 +229,11 @@ earliest the probe can be due, since a probe row still holding the scope can del
 ### Requirement: Exactly one Igor takes a due probe, decided by the log after it writes
 
 An Igor that finds a probe due SHALL append a probe row and reread the log a probe settle interval
-after it lands. It SHALL take the item if that read shows its row deciding, for each key, and no
-meeting or clearing run row of the cooldown, and any claim it takes holds; and SHALL NOT if any of
-that fails, or its append failed or timed out. No other Igor SHALL take an item for that probe, save
-at midnight, where a row whose own Igor gave up on it lands ahead of a row already read as deciding.
+after it lands. It SHALL take the item if that read shows its row deciding for each key, and no
+meeting or clearing run row of the cooldown, and its claim holds; and SHALL NOT if any of that
+fails, or its append failed or timed out. No Igor but the one whose row decides SHALL take an item
+for that probe, save one reading, at midnight, a given-up row landed ahead of a row already read as
+deciding.
 
 #### Scenario: Two Igors find the probe due together
 
@@ -245,26 +246,6 @@ at midnight, where a row whose own Igor gave up on it lands ahead of a row alrea
 - **WHEN** an Igor's probe row is the oldest that has not ended, and another Igor's row lands after
   it in storage order
 - **THEN** the first Igor's row still decides, for every Igor that reads both
-
-### Requirement: An answer-only probe item is taken without a claim
-
-An answer-only run answers a mention and takes no claim. Where one is a condition's probe item, its
-Igor SHALL take it on the two log checks of *Exactly one Igor takes a due probe, decided by the log
-after it writes* alone, its row deciding for each key and no meeting or clearing run row of the
-cooldown. The mentioned item SHALL be the item its probe row names.
-
-#### Scenario: An answer-only probe item whose row decides is taken
-
-- **WHEN** an answer-only run is a condition's probe item, and its Igor's reread shows its probe row
-  deciding and no meeting or clearing run row of the cooldown
-- **THEN** its Igor takes the item and posts the answer, with no claim, and its run row names its
-  probe row
-
-#### Scenario: An answer-only probe item whose row does not decide is not taken
-
-- **WHEN** an answer-only run would be a condition's probe item, and its Igor's reread shows
-  another Igor's probe row deciding
-- **THEN** its Igor takes no item and voids its probe row
 
 ### Requirement: An Igor that bid for a probe and takes no item voids its row
 

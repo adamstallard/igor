@@ -53,15 +53,6 @@
   Evidence: two Igors racing for one probe both took an item, in a test that failed on `main` and that the reviewing agent could not refute, candidate 4 of [adamstallard/igor#226](https://github.com/adamstallard/igor/issues/226)
   Evidence: TLC finds a violation of `ExactlyOneProbe` in the change's model with each of these rules turned off, in the configurations `NoReread.cfg`, `NoSettle.cfg`, `NoOldestDecides.cfg` and `NoFailedTakesNone.cfg`, which [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs and requires to fail
   Evidence: `ProbeClaim.tla` takes a probe row's cooldown from the occurrence row the probe row names, where each run row carries an identifier of its own, and its configurations with `MaxRounds` above 0 let a probe meet the condition again. So `ExactlyOneProbe`, `HeldOnlyByItsProbe` and `DueProbed` are checked in cooldowns after the first as well. With every rule on, that model never lands a probe row of an earlier cooldown after a later occurrence in storage order, and never has two meeting run rows of one cooldown; `ProbeClaimMember.tla` checks membership where such a probe row does land. [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs both models
-- **Rationale: An answer-only probe item is taken without a claim.**
-  An answer-only run never claims an item: `directed-interaction` (#140) has `work-claiming` take
-  no claim for a reply to a mention or the run that writes it, so the take rule's claim condition
-  could never hold, and a mention that gets only an answer could never be a condition's probe. The
-  take rule's other two checks, its probe row deciding and no run of the cooldown having met the
-  condition or counted as clearing, are made from the log after the Igor writes its row, and still
-  stop a second Igor from probing.
-  Evidence: `directed-interaction`'s `work-claiming` delta, where a reply to a mention and the answer-only run that writes it take no claim, [in adamstallard/igor#140](https://github.com/adamstallard/igor/blob/c6239468df26df21f57228e1e610661a14f27008/openspec/changes/directed-interaction/specs/work-claiming/spec.md#L3-L9)
-  Evidence: in `ProbeClaim.tla` the step `Claim` lets a claim hold, beside `ClaimLost`, where it is lost, so an Igor that takes an item with no claim takes the same steps as one whose claim holds, and every behaviour the exemption allows is one the configurations [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs already check
 - **Rationale: An Igor that bid for a probe and takes no item voids its row.**
   A row nobody works would hold the scope until it lapses. One such row is the loser's: the
   winner's run row names the winner's probe row and ends only that one, so after a run that
@@ -174,6 +165,32 @@
   that rule rests on task 2.14's tests of *Two meeting run rows at midnight start one cooldown*
   and *A meeting run row accepted late ahead of the occurrence row replaces it*.
   Evidence: the `SpendRecord` interface in [src/budget.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/budget.ts#L243-L275) has no identifier field
+- **Rationale: A probe's append deadline and probe settle interval are fixed in code.**
+  The deadline is 30 seconds, about nine times the slowest append measured, a retry after a
+  refused write included. The probe settle interval is the longer of twice the deadline and the
+  deadline plus 5 minutes, so 5 minutes 30 seconds. The factor of two is a chosen margin against
+  error in the measured deadline, not a fitted value; at this deadline the 5 minutes set the
+  interval. The 5 minutes cover clock skew at midnight, the most two Igors' clocks may differ,
+  which the clock check keeps by holding each within 2.5 minutes of GitHub: a host whose clock
+  runs behind can begin a row up to 5 minutes after another Igor's row landed in the new day's
+  file, yet stamp it before midnight and file it ahead of that row; it lands within one deadline
+  of beginning, so it has landed once the deadline plus 5 minutes have passed since that other row
+  landed. The measurement covers one host and one small repository at one time of day; a deadline
+  nine times the slowest measured append is meant to absorb what it does not cover.
+  Evidence: on 2026-12-06 UTC, in `adamstallard/igor-throwaway-tests` on branches since deleted, so the result is checked by repeating these steps, one host running `gh` made each step as Igor's code makes it: 30 appends one after another, each `appendRecord`'s GET for content and sha then a PUT, took 1.18 to 2.01 seconds, median 1.34; 20 appends made two at once to one file, each retrying after a refused PUT, took 1.11 to 3.33 seconds with any retry, median 1.93, with 10 retries in all; 30 reads as `readLog` makes them, a directory listing then the partition, took 0.35 to 0.48 seconds; 5 shallow clones and checkouts as `CloneProvider.provision` makes them took 0.39 to 0.54 seconds for that repository and 0.59 to 0.66 seconds for `adamstallard/igor`; 5 publications as `createBranchWithFiles` and `openPullRequest` make them, a blob, tree, commit and branch then a draft pull request, took 2.93 to 3.59 seconds, [GitHub REST: create or update file contents](https://docs.github.com/en/rest/repos/contents#create-or-update-file-contents)
+- **Rationale: A role whose claim settle interval would break the lapse margin is refused.**
+  The largest claim settle interval is 30 minutes. `SWEEP_AFTER_MS` is the run ceiling plus 60
+  minutes, and the ceiling counts from the worker's start, so those 60 minutes, less the 5-minute
+  margin, must cover everything else in a live probe row's life: 55 minutes. For each of at most
+  two condition keys, as when an item probes a role's condition and a seat's, the row's append up
+  to its 30-second deadline, the 5 minutes 30 seconds of probe settle interval and the read after
+  it take at most about 6 minutes 30 seconds, 13 minutes for two. Provisioning, publication and
+  the run row's append took seconds each when measured; 5 minutes for provisioning a larger
+  repository, 1 minute for publication and 1 minute for the run row's append leave 35 minutes for
+  the claim settle interval, rounded down to 30. The shipped default of 10 seconds is far under
+  it.
+  Evidence: the run ceiling counts from the worker's start, and the lapse bound is that ceiling plus an hour, [`SWEEP_AFTER_MS` in src/sweep.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/sweep.ts#L25)
+  Evidence: provisioning and publication as measured under the entry above, at most 0.66 and 3.59 seconds, and a run row's append, at most 3.33 seconds with a retry, [GitHub REST: create a pull request](https://docs.github.com/en/rest/pulls/pulls#create-a-pull-request)
 - **Rationale: An Igor's reread after its probe row lands is fresh, in storage order.**
   Every Igor appends through GitHub's contents API and reads the log back through it. A read that
   missed a row another client had landed would leave an older probe row out of storage order, so
@@ -196,11 +213,11 @@
 - **Rationale: Every Igor in a scope judges a probe row's lapse alike, from the log.**
   Igors that disagree on a lapse disagree on which row decides. Igors whose clocks differ can
   still disagree about a row near its lapse bound, but that only delays a probe. This requirement
-  demands a bound at least 5 minutes past the longest a live row can last, a margin that task 4.3
-  of the `probe-claim` change checks by measuring each part of a live row's life, and the clock
-  check keeps the clocks of any two Igors that bid or judge within those 5 minutes. Where both
-  hold, no Igor reads a live row as lapsed. A row near its bound is then dead, and the worst an
-  Igor that still counts it as holding does is take no item.
+  demands a bound at least 5 minutes past the longest a live row can last, a margin that holds for
+  any claim settle interval up to 30 minutes, as the entry on refusing a larger one measures, and
+  the clock check keeps the clocks of any two Igors that bid or judge within those 5 minutes.
+  Where both hold, no Igor reads a live row as lapsed. A row near its bound is then dead, and the
+  worst an Igor that still counts it as holding does is take no item.
   Evidence: the lapse bound is the run ceiling plus an hour, counted from the time its writer stamped in the row, [`SWEEP_AFTER_MS` in src/sweep.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/sweep.ts#L25), and the age is the row's own time subtracted from now, [`probeRunning` in src/conditions.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/conditions.ts#L248-L257)
 - **Rationale: An item that would probe several conditions bids for them one at a time.**
   Igors that bid for every key at once and judge their rows only once all have landed can each
