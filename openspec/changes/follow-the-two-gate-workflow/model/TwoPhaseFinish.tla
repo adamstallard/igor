@@ -106,7 +106,7 @@ CONSTANTS
     ArchiveBeforeBody, \* a later cycle takes no archive step once the last body is written
     ReportFirst,      \* the read's report is written before the read's commit
     RetryWrite,       \* a write refused because the state branch moved is made again
-    StopRole,         \* a process whose record's write failed starts no run until a
+    StopRole,         \* a process whose record's write was refused outright starts no run until a
                       \* write of its own to the state branch lands
     HoldWatermark     \* an item the stop kept from starting holds its watermark back
 
@@ -454,8 +454,8 @@ Kill(p) ==
                    review, reviews, endedBy, refusals, failed, stale, ended, wasted,
                    reports, lost, own, races, discarded, waiting, passed, startedStopped>>
 
-\* *A refused record write stops the role's new runs*: while a process is
-\* stopped, triage chooses another item and the cycle does not start it.
+\* *A refused state-branch write stops the role's new runs*: in the cycle that set a
+\* process's stop, triage had chosen another item, which the cycle does not start.
 Skip(p) ==
     /\ StopRole /\ p \in refused /\ pc[p] = "idle" /\ ~waiting
     /\ waiting' = TRUE
@@ -566,18 +566,18 @@ BodyStaysTrue == ~stale
 \* shows what the rule prevents.
 RaceCostsNoRun == ~discarded
 
-\* *A refused record write stops the role's new runs*: a process whose
-\* record's write failed starts no run until a write of its own lands. The
-\* requirement gives the stop to that run's process and keeps it in memory, so
-\* a killed process loses it and another process holds none: either can start
-\* one more run. The
+\* *A refused state-branch write stops the role's new runs*: a process whose
+\* record's write was refused outright starts no run until a write of its own
+\* lands. The model sets the stop only at the record's write before the push. The
+\* requirement gives the stop to that run's process and keeps it in memory, so a process killed in a step loses it and another process holds none: either can start
+\* a run, and sets a stop of its own when that run's record is refused in turn. The
 \* configuration that turns StopRole off shows what the rule prevents.
 NoRunWhileStopped == ~startedStopped
 
 \* *An item the stop kept from starting holds its watermark back*: the write
 \* that lifts the stop is not followed by the watermark passing such an item.
-\* The requirement's other item, one whose run failed after its last try, is
-\* left out.
+\* A candidate left untriaged under the stop, and an item whose handoff could not
+\* be posted, are left out.
 HeldItemNotPassed == ~passed
 
 \* *A read's report is written to the state branch*, its words "Before a

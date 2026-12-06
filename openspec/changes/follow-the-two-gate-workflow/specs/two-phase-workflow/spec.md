@@ -1631,11 +1631,11 @@ the Igor SHALL post the handoff it posts for such a run.
 
 ### Requirement: An item whose run could not write its record is deferred
 
-Where the write of a run's transcript or record was refused for a reason that *A state-branch write that lost a race is made again*
-does not have tried again, and the run's handoff was posted, the Igor SHALL defer the item
-as a handed-back item is deferred, until that handoff is answered by what `work-triage`
-counts as an answer. This holds whatever `work-triage` says of a failure caused by the
-Igor's own setup. Where the handoff could not be posted, the item SHALL stay a candidate.
+Where the write, before its push, of a run's transcript or record failed at once under
+*A state-branch write that lost a race is made again*, and the run's handoff was posted, the Igor SHALL defer the item as a handed-back
+item is deferred, until that handoff is answered by what `work-triage` counts as an
+answer. This holds whatever `work-triage` says of a failure caused by the Igor's own
+setup. Without a posted handoff the item SHALL stay a candidate.
 
 #### Scenario: A handoff that could not be posted defers nothing
 
@@ -1643,12 +1643,13 @@ Igor's own setup. Where the handoff could not be posted, the item SHALL stay a c
   of the handoff fails too
 - **THEN** the item is not deferred, and a later cycle takes it as a candidate
 
-### Requirement: A record write that only lost races or went unanswered defers nothing
+### Requirement: A record write that failed after its last try defers nothing
 
 Where the write of a run's transcript or record failed only after its last try, the run
-SHALL push nothing and the Igor SHALL post its handoff, saying that the item will be tried
-again. The Igor SHALL NOT defer the item, whatever `work-triage` says of an item handed
-back: it stays a candidate.
+SHALL push nothing and the Igor SHALL post the handoff it posts where the item will be
+tried again. The Igor SHALL NOT defer the item, whatever `work-triage` says of an item handed
+back: it stays a candidate. For a mention's run, that handoff SHALL NOT count as answering
+the mention, whatever `directed-interaction` says of a handoff that links one.
 
 #### Scenario: Four lost races cost the run and not the item
 
@@ -1657,21 +1658,21 @@ back: it stays a candidate.
 - **THEN** the run pushes nothing, the Igor posts the handoff, which says the item will be
   tried again, the item is not deferred, and a later cycle takes it again
 
-### Requirement: A refused record write stops the role's new runs
+### Requirement: A refused state-branch write stops the role's new runs
 
-Where the write of a run's transcript or record was refused for a reason that *A state-branch write that lost a race is made again*
-does not have tried again, that run's process SHALL start no worker's run for its role, a
-mention's run included, until a write of its own to that branch lands. It SHALL keep the
-stop in memory, SHALL try one such write each cycle, and SHALL say in each cycle's logged
-summary that the role is stopped, why, and what lifts it. A read still due and a
-finish go on.
+Where a write this capability makes to the state branch failed at once under *A state-branch write that lost a race is made again*, the
+process SHALL start no worker's run for its role, a mention's run included, until a write
+it makes to test the branch lands. It SHALL keep the stop in memory, SHALL make one such
+test write each cycle, and SHALL say in each cycle's logged summary that the role is
+stopped, why, and what lifts the stop. A read still due and a finish go on.
 
 #### Scenario: The second item does not cost a worker run
 
 - **WHEN** the state branch refuses a run's record for want of a permission, and the role
   has another item it would take
-- **THEN** the process starts no run on that item, and its cycle's report says that the role
-  is stopped because the state branch refuses writes
+- **THEN** the process starts no run on that item, and the summary it logs for the cycle
+  says that the role is stopped because the state branch refuses writes, and that a
+  write that lands lifts the stop
 
 #### Scenario: A finish goes on under the stop and a revision does not
 
@@ -1687,11 +1688,11 @@ finish go on.
 
 ### Requirement: A mention that arrives while its role is stopped is told once that the role is paused
 
-Where the stop of *A refused record write stops the role's new runs* keeps a process from
-starting a mention's run, the Igor SHALL give the mention, once, the reply
-`directed-interaction` gives a mention whose role is paused, and SHALL keep the mention
-to answer on a later cycle, with its source's watermark held back. That reply leaves the
-mention unanswered.
+Where the stop of *A refused state-branch write stops the role's new runs* keeps a mention's run from starting, the mention SHALL be held in
+the mentions source as `directed-interaction` holds one whose seats are spent, with no
+triage call. The Igor SHALL reply once, linking the mention, that the role is paused, under
+`directed-interaction`'s conditions for a reply that a mention waits. That reply SHALL NOT
+count as answering the mention, whatever `directed-interaction` says of such a reply.
 
 #### Scenario: A mention during the stop gets one reply
 
@@ -1704,17 +1705,35 @@ mention unanswered.
 
 ### Requirement: An item the stop kept from starting holds its watermark back
 
-An item that triage chose and the cycle did not start because of the stop of *A refused
-record write stops the role's new runs*, and an item whose run ended under *A record write
-that only lost races or went unanswered defers nothing*, SHALL hold its source's watermark
-back as `work-discovery` has an item do that a stuck condition kept the cycle from taking,
-whatever `work-discovery` lists as holding a watermark back.
+While the stop of *A refused state-branch write stops the role's new runs* stands, the process SHALL leave the role's candidates untriaged, as
+under a stuck condition that stops the role, with the stop as the reason, so that each holds
+its source's watermark back as `work-triage` has an untriaged candidate do. An item that
+triage chose in the cycle that set the stop, and that the cycle did not start, SHALL hold
+its watermark back likewise.
+
+#### Scenario: Candidates under the stop cost no triage call
+
+- **WHEN** a role is stopped, and a source has two candidates the role has not seen
+- **THEN** no model call is made about either, and the source's watermark stays at or
+  before them
 
 #### Scenario: The watermark does not pass an item the stop held back
 
 - **WHEN** a role is stopped, triage chose an item the cycle did not start, and the state
   branch then takes writes again
 - **THEN** the source's watermark stays at or before that item, and a later cycle takes it
+
+### Requirement: An item whose handoff could not be posted holds its watermark back
+
+An item whose run's record write failed at once, and whose handoff could not be posted,
+SHALL hold its source's watermark back until a cycle has taken it again, whatever
+`work-discovery` lists as what holds a watermark back.
+
+#### Scenario: An item whose handoff could not be posted is offered again
+
+- **WHEN** a run's record was refused for want of a permission, the post of its handoff
+  failed too, and the state branch later takes writes again
+- **THEN** the source's watermark has not passed that item, and a later cycle takes it
 
 ### Requirement: A deferral that cannot be written is kept in memory
 
@@ -1742,11 +1761,11 @@ single cycle started by hand, from running the item once more.
 ### Requirement: A state-branch write that lost a race is made again
 
 A write a run or a later cycle makes to the state branch under this capability, refused
-because the branch or the file changed since its read, or met by no answer, a server error
-or a rate limit, SHALL be made again on what the branch then holds, up to three more times,
-and fails when the last fares the same. A write refused for another reason fails at
-once. Where a failed write closes or adds to a written record, the
-cycle SHALL end, releasing its claim, and a later cycle SHALL finish the run.
+because the branch or file moved, or met by no answer, a timeout, a server
+error or a rate limit, SHALL be made again on what the branch then holds, at most three more
+times, and fails when the last fares the same. A write refused for another reason fails at
+once. Where a failed write closes or adds to a written record, the cycle SHALL end,
+releasing its claim, and a later cycle SHALL finish the run.
 
 #### Scenario: A write that lost a race is made again
 
@@ -1771,14 +1790,33 @@ cycle SHALL end, releasing its claim, and a later cycle SHALL finish the run.
 
 - **WHEN** a run has pushed and requested review, and the write of the entry that closes
   its record is refused for want of a permission
-- **THEN** the cycle ends and releases its claim, the role is not stopped, and a later cycle
-  finishes the run
+- **THEN** the cycle ends and releases its claim, the process starts no new worker's run
+  until a test write of its lands, and a later cycle finishes the run
 
 #### Scenario: An entry that closes a record is written again too
 
 - **WHEN** the write of the entry that closes a run's record is refused because another
   process moved the state branch first
 - **THEN** the cycle writes the entry again on what the branch then holds
+
+### Requirement: A write is not made twice, and a long rate limit ends its tries
+
+Before a write is made again under *A state-branch write that lost a race is made again*, the branch SHALL be read, and the write SHALL
+count as landed where the branch already holds what it would store. Where a rate limit
+names a wait of over a minute, no further try SHALL be made, and the write has failed as
+after its last try.
+
+#### Scenario: An unanswered write that landed is not written a second time
+
+- **WHEN** the code host gives no answer to the write of a run's record, and the branch,
+  read again, holds that record
+- **THEN** the run makes no second write and goes on to its push
+
+#### Scenario: A rate limit of ten minutes ends the tries
+
+- **WHEN** the write of a run's record meets a rate limit that names a wait of ten minutes
+- **THEN** no further try is made, the run pushes nothing, and the item is handed back as
+  after a last try that failed
 
 ### Requirement: A read's report is written to the state branch
 
@@ -1913,15 +1951,14 @@ that read SHALL still count against both shares.
 
 Where the budget gate admits a consistency read on a seat, it SHALL choose a seat for that
 read's fix round, and for the read after the fix round, as for any call. Where it would
-choose none only because no seat has headroom above its reserve, or the role's
-`budget_share` is used, it SHALL admit them on the read's seat, whatever `seat-budget` says
-of the reserve. It SHALL still refuse them on a seat at 100% of a window, and wherever
-another rule stops a seat.
+choose none only because every seat is at its reserve line or the role's `budget_share` is
+used, it SHALL admit them on the read's seat, as `seat-budget`'s *A call admitted with the run before it may spend into the reserve* allows. A seat any
+other rule passes over or stops, as at 100% of a window, still refuses them.
 
 #### Scenario: A fix round follows its read though the seat's headroom is then spent
 
-- **WHEN** the gate admits a read on a seat, the read reports findings, the read's spend
-  uses up the seat's headroom, and no other seat of the role has headroom
+- **WHEN** the gate admits a read on a seat, the read reports findings, and the gate then
+  finds every seat of the role at its reserve line
 - **THEN** the fix round and the read after it run on that seat all the same
 - **AND** the read is not discarded and made again on a later cycle
 
@@ -2032,33 +2069,39 @@ its step refuses has failed before it published* says.
 
 ### Requirement: A step's calls are admitted with the worker's run
 
-Where the budget gate admitted a worker's run, and a step that can refuse that run's text
-then makes model calls for it, the gate SHALL choose a seat for each call as for any call. Where it would
-choose none only because no seat has headroom above its reserve, or the role's
-`budget_share` is used, it SHALL admit the call on the worker's seat, whatever `seat-budget`
-says of the reserve and of `budget_share`. A seat at 100% of a window, or one another rule stops, still
-refuses the call.
+Where the budget gate admitted a worker's run, and a step that a change in force puts
+between that worker's end and the run's push then makes a model call, the gate SHALL admit
+the call as *A read that a seat admits is admitted with its fix round* has a fix round
+admitted, with the seat the worker's latest start ran on in place of the read's seat.
 
 #### Scenario: A step runs though the worker used up the seat's headroom
 
-- **WHEN** a worker's run used up the headroom of the role's only seat, and the role's step
-  then makes a model call for the run's description
+- **WHEN** a worker's run has ended, the role's only seat is then at its reserve line, and
+  the role's step makes a model call for the run's description
 - **THEN** the gate admits the call on that seat, and the run goes on to its push
 
 ### Requirement: A step the gate still refuses costs the run and not the item
 
-Where the budget gate still refuses a call of a step that can refuse a run's text, the
-step SHALL count neither as
-one that refused the text nor as one that cannot be run. The run SHALL push nothing and the
-Igor SHALL post its handoff, saying that the item will be tried again. The Igor SHALL NOT
-defer the item, whatever `work-triage` says of an item handed back.
+Where the budget gate still refuses a call of a step between a worker's end and its run's
+push, or a seat's limit cuts the call off, the step
+SHALL count neither as one that refused a text nor as one that cannot be run. The run SHALL
+push nothing of that work, and SHALL end as a worker's run ends that the gate refuses or a
+limit cuts off, with the handoff `graceful-handoff` requires for it and no deferral. Where
+an earlier work of the run passed its step, the run SHALL push that work alone.
 
 #### Scenario: A seat at its limit during the step defers nothing
 
 - **WHEN** a worker's run has ended, and the gate refuses the step's call because the seat
   is at 100% of a window
-- **THEN** the run pushes nothing, the handoff says the item will be tried again, and a
-  cycle after the window resets takes the item with no person's answer
+- **THEN** the run pushes nothing, its handoff states when the seat is back, nothing is
+  deferred, and a cycle after the window resets takes the item
+
+#### Scenario: A gate refusal during the second work's step leaves the first work published
+
+- **WHEN** a run's worker ran twice, the step passed the first work's texts, and the gate
+  refuses a call of the step for the second work because the seat is at 100% of a window
+- **THEN** the run pushes the first work's commit with its passed texts, and nothing of
+  the second work
 
 ### Requirement: A step that a stop or a lost claim ends has not refused the text
 
@@ -2066,11 +2109,12 @@ Where a person's stop or the loss of the run's claim ends such a step before it 
 or refused a text, the step SHALL count neither as one that refused the text nor as one that cannot be
 run, and the run SHALL go on as the rule for that stop or that lost claim has it.
 
-#### Scenario: A claim lost during the step posts no handoff
+#### Scenario: A claim lost during the step takes the lost-claim path
 
 - **WHEN** a run's step is passing its description, and the run's claim is found lost
-- **THEN** the run posts no handoff on the item and defers nothing under *A run whose text
-  its step refuses has failed before it published*
+- **THEN** the run goes on as its rule for a lost claim has it, with that rule's message,
+  and the handoff and the deferral of *A run whose text its step refuses has failed
+  before it published* do not happen
 
 ### Requirement: With a step that can refuse text, the stored-text rules alone decide description and reply
 

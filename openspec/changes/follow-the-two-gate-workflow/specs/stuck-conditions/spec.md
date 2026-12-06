@@ -186,11 +186,10 @@ are exceptions to *A condition clears by not recurring, and a probe is what obse
 ### Requirement: A drafts probe that settles nothing is followed by a cooldown
 
 Where the probe's run for `role:<role>:drafts` opens no pull request and has no draft
-refused, the condition SHALL stay open, and the next probe SHALL wait the same cooldown
-again, counted from the probe run's execution-log entry, or, where
-it wrote none, from the row appended when the item was taken as the probe. A refused draft
-is a recurrence. By *A condition clears by not recurring, and a probe is
-what observes that* the next item would probe at once; a drafts probe costs a whole run.
+refused, the condition SHALL stay open, and the next probe SHALL wait a cooldown as long as
+the one before this probe, counted from the probe run's execution-log entry or, lacking
+one, from the log row appended when the item was taken as the probe. This is an exception to *A condition clears by not recurring, and a probe is
+what observes that*, made because a drafts probe costs a whole run.
 
 #### Scenario: A probe that opens no pull request settles nothing
 

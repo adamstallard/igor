@@ -139,6 +139,9 @@ under which a finish is held back; the requirements on those are checked by test
   its pull request is its handoff, and it posts none on the item. A run whose consistency read
   (spec-check's read of the change against the other specs) waits for budget, or could not be
   made, ends with no handoff.
+- `seat-budget`: a consistency read's fix round and the read after it, and a model call of
+  a publishing step that follows a worker, may spend into a seat's reserve and past a
+  role's `budget_share`, so that work already done is not discarded.
 - `stuck-conditions`: each time spec-check's script cannot run, that counts toward a stuck
   condition as a handoff's cause does, though no handoff is posted, so that the Igor stops
   taking items and names the cure. A role that may open only drafts hands off where a

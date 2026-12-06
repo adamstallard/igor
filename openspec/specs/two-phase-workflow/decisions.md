@@ -108,8 +108,9 @@
   from running again until the handoff is answered.
   Rejected: pushing without a record, which lets a run publish while the state branch
   cannot be written, and leaves its pushed work with no reply and no review request if
-  the run is then cut short; posting the handoff and keeping the item a candidate, which
-  runs the whole worker again on every cycle while the state branch refuses writes; and
+  the run is then cut short; for a write the branch refused outright, posting the handoff and keeping the item a
+  candidate, which runs the whole worker again after each restart and in each other
+  process while the state branch refuses writes; and
   releasing the item in silence, which `graceful-handoff` forbids.
   Evidence: in the change's model, `model/negative/NoStopOnFailedRecord.cfg` lets a run push after its record's write failed, and TLC finds `PushedWorkIsFinished` violated: a kill after that push leaves work no later cycle finishes.
 - **Rationale: A read's report is written to the state branch.**
@@ -188,7 +189,7 @@
   only where the handoff was posted, so that no item waits for an answer to a message
   nobody received.
   Rejected: leaving the item a candidate, for the repeated runs described.
-  Evidence: `work-triage` in force says that a handed-back item "SHALL NOT be suppressed where the cause was a fact about the Igor rather than the item".
+  Evidence: `work-triage` in force says that a handed-back item "SHALL NOT be suppressed where the cause was a fact about the Igor rather than the item" ([`openspec/specs/work-triage/spec.md`](../work-triage/spec.md)).
 - **Rationale: A deferral that cannot be written is kept in memory.**
   The record of a deferral is a file on the branch that refused the run's record, so the
   process keeps the record in memory when that write is refused too.
@@ -230,21 +231,27 @@
   fix round, and a bound can be overrun by the fix round and that second read.
   Rejected: asking the bound again before the fix round, for the starvation described.
   Evidence: at commit [0cc5923a](https://github.com/adamstallard/igor/pull/150/commits/0cc5923a) of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150), the change's requirement *A read the budget does not admit waits, with nothing posted* has the loop "discard the attempt, with any edit the fix round made" where a fix round is refused, and `design.md` there describes the repetition that follows.
-- **Rationale: A refused record write stops the role's new runs.**
+- **Rationale: A refused state-branch write stops the role's new runs.**
   A state branch that refuses a record will refuse the next item's too, and each refusal
   comes only after a worker's whole run. No stuck condition can open for it, since
   conditions are rebuilt from the execution log, which is the thing that cannot be
   written. The process therefore stops the role's new runs itself, in memory, says so in
-  its cycle report, and lifts the stop when one of its writes lands.
+  the summary it logs for each cycle, and lifts the stop when the write it tries each
+  cycle lands. Any write of this capability's that the branch refuses outright sets the
+  stop, an entry that closes a record included, since the next item's record would meet
+  the same refusal.
   Rejected: deferring item by item alone, which costs a worker's run for every item; and
-  reporting the failure in the cycle report without stopping, which spends those runs
+  reporting the failure in that summary without stopping, which spends those runs
   all the same.
-  Evidence: `stuck-conditions` in force says "A condition SHALL be rebuilt from the execution log on the state branch, with no condition state stored apart from that log".
-- **Rationale: A record write that only lost races or went unanswered defers nothing.**
+  Evidence: `stuck-conditions` in force says "A condition SHALL be rebuilt from the execution log on the state branch, with no condition state stored apart from that log" ([`openspec/specs/stuck-conditions/spec.md`](../stuck-conditions/spec.md)).
+- **Rationale: A record write that failed after its last try defers nothing.**
   A lost race, a server error and a rate limit end by themselves, and no answer from a
   person cures any of them. Such a failure costs the run and leaves the item a candidate.
   The handoff is still posted, since `graceful-handoff` lets no claimed item be released
-  in silence, and it says the item will be tried again. Only a write the
+  in silence, and it says the item will be tried again. A failure that lasts, such as a long rate
+  limit, costs a worker's run on each cycle until it ends. That cost is accepted: the
+  claim that comes before the worker is a call to the same code host, and usually
+  meets the same failure first. Only a write the
   state branch refuses for another reason, such as a permission, defers the item.
   Rejected: deferring after any failed write, which leaves an item waiting for a person
   who has nothing to fix.
@@ -267,8 +274,8 @@
   together, as a mention's two shares do once they admit a read. Another seat with
   headroom takes the fix round and the second read where there is one; otherwise the
   read's seat does, and those two calls can spend into the reserve `seat-budget` keeps
-  on it and past the role's `budget_share`. A seat the provider reports as spent still
-  refuses, since the call would be refused there anyway.
+  on it and past the role's `budget_share`. A seat at 100% of a window still refuses, since the
+  gate treats such a seat as spent until its window resets.
   Rejected: resuming at the fix round on a later cycle, which needs a third kind of
   resume and a test that nothing moved on the branch since the read; and leaving the
   repeated reads.
@@ -279,8 +286,9 @@
   cannot be published, and a later cycle has to run the whole worker again to get back
   to the same step. The gate therefore admits the step's calls with the worker's run, on
   another seat with headroom where there is one and on the worker's seat otherwise,
-  on which those calls can spend into the reserve and past the role's `budget_share`. A seat at 100% of a window still refuses,
-  since the provider would refuse the call. That refusal ends when the window resets,
+  on which those calls can spend into the reserve and past the role's `budget_share`. The rule covers every model call between the worker's end and the push,
+  the signing of a commit included. A seat at 100% of a window still refuses,
+  since the gate treats such a seat as spent until its window resets. That refusal ends when the window resets,
   so *A step the gate still refuses costs the run and not the item* has it cost the
   run and defer nothing.
   Rejected: letting the gate refuse the step as it refuses any call, for the repeated
@@ -291,8 +299,9 @@
 - **Rationale: A mention that arrives while its role is stopped is told once that the role is paused.**
   A person who mentions the Igor is waiting for an answer, and a stop kept in one
   process's memory shows nowhere they can look. The mention gets one reply saying the
-  role is paused, which is what `directed-interaction` gives a mention whose role is
-  paused, and it is answered after the stop lifts.
+  role is paused, as #140 recommends for a role that a condition stops, and it is answered after the stop
+  lifts. The reply is stated in this capability because `directed-interaction` has none
+  yet. It does not count as answering, or the mentions source would drop the mention.
   Rejected: holding the mention back in silence, with the process's log as the only
   notice; and answering it all the same, which starts a run whose record the state
   branch refuses.
