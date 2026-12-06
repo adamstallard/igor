@@ -697,15 +697,23 @@ Code is cited by file and name; line numbers drift.
       with 14.7's line first in the body, and the cycle that requests review rebuilds the
       body without it. Where `allow` lists only `draft-pr`, the loop opens nothing and posts
       a handoff on the item that names the branch, recorded under the cure key
-      `role:<role>:drafts` with the repository as its discriminator. *A draft-only role on
-      a repository without drafts is a condition on the role* (`stuck-conditions`): where
-      conditions are rebuilt, that key is role-scoped as any `role:` key is; while it is
-      open `planCycle` still offers every resume, takes only a first run as its probe, and
-      clears it only where that run's pull request opens. The condition's report
-      names the two cures the requirement gives: adding `pr` to the role's `allow`, or
-      enabling drafts on the repository. Tests for every scenario of the three
+      `role:<role>:drafts`; the execution-log entry also holds the repository's name, which
+      only the report reads and which makes no scope of its own. *The first refused draft
+      opens the drafts condition*, *A draft-only role on a repository without drafts is a
+      condition on the role* and *The drafts condition's probe is a new issue, from a
+      refusing repository first* (`stuck-conditions`): in `src/conditions.ts`, `scopeOf`
+      gives that key the role's scope as it does any `role:` key, so it stops the role in
+      every repository, and `thresholdFor` returns 1 for it, as it does for the App
+      credential's key, whatever the configured threshold. While the condition is open,
+      `planCycle` still offers every resume and takes as its probe only the first run on an
+      issue: the next candidate from a repository the entries name, or the next candidate
+      of any repository where there is none. Only that run's opened pull request clears
+      it. The condition's report
+      names each repository those entries name and the two cures the requirement gives: adding `pr` to the role's `allow`, or
+      enabling drafts on the repository. Tests for every scenario of the five
       requirements. Where 1.4 finds that the error cannot be told from other refusals, build
-      and test none of this task, and take the three requirements out of the change before
+      and test none of this task, and take the five requirements out of the change, with the sentence of *While a
+      condition stops the role, a resume is tried only as its probe* that names one of them, before
       it is archived: a refused draft then fails as any failed publish does (`design.md`)
 - [ ] 13.40 *A script that lacks the `openspec` it needs counts as a script that cannot run*:
       before it calls spec-check's script the loop runs `openspec --version` and compares

@@ -72,34 +72,79 @@ resume at all.
 - **AND** where the finish reaches phase two's archive step, the budget gate decides that
   step as it does on any cycle
 
-### Requirement: A draft-only role on a repository without drafts is a condition on the role
+### Requirement: The first refused draft opens the drafts condition
 
-A handoff recorded under the cure key `role:<role>:drafts` SHALL count as one occurrence of
-that key, whichever repository refused the draft. The condition those occurrences open SHALL
-hold back no resume of an artifact already open. Its probe SHALL be a first run, and it SHALL
-clear only where that run's pull request opens. Its report SHALL name each such repository
-and two cures: adding `pr` to the role's `allow`, or enabling drafts on the repository.
+A handoff recorded under the cure key `role:<role>:drafts` while that key has no open
+condition SHALL open one, whatever the count: an exception to *A condition that recurs stops
+the affected scope from taking new work*. The code host goes on refusing drafts until a
+person acts, and a run meets that only when it publishes, after its worker's whole run. As
+*A condition's scope is its cure's scope* gives a `role:` key, the role then takes no new
+item in any repository.
 
-#### Scenario: The role stops after repeated refusals
+#### Scenario: The role stops at the first refusal
 
-- **WHEN** a two-phase role whose `allow` lists `draft-pr` and not `pr` has handed off, for
-  want of drafts, as many times as it takes handoffs with one cure key to open a condition
-- **THEN** the role takes no new item
+- **WHEN** a two-phase role whose `allow` lists `draft-pr` and not `pr` hands off for want of
+  drafts, and no condition is open under that key
+- **THEN** the condition opens
+- **AND** because the key names the role, and a role's key stops the role, the role takes no
+  new item anywhere, also in repositories that offer drafts
 - **AND** the condition's report names the repository, adding `pr` to the role's `allow`, and
   enabling drafts on the repository
 
+#### Scenario: A refusal after the condition cleared opens it again
+
+- **WHEN** the condition has cleared, and a later run of the role is refused a draft
+- **THEN** that one handoff opens the condition again
+
+#### Scenario: The issue that met the refusal is run again only as the probe
+
+- **WHEN** the handoff is posted on an issue, and `work-triage`'s *An item handed back is not
+  re-worked until something answers* leaves that issue a candidate, as it does for a cause
+  that is a fact about the Igor
+- **THEN** no run starts on that issue while the condition is open, unless it is the
+  condition's probe
+- **AND** no other issue of that repository costs a worker's run to be refused the same way
+
+### Requirement: A draft-only role on a repository without drafts is a condition on the role
+
+The condition that the cure key `role:<role>:drafts` opens SHALL hold back no resume of an
+artifact already open. Its report SHALL name every repository whose refusal is recorded under
+the key since the condition opened, and two cures: adding `pr` to the role's `allow`, or
+enabling drafts on the repository.
+
+#### Scenario: A second repository's refusal is named too
+
+- **WHEN** the condition's probe is refused a draft in another repository than the first
+- **THEN** the report names both repositories
+
+### Requirement: The drafts condition's probe is a new issue, from a refusing repository first
+
+The probe of the condition under `role:<role>:drafts` SHALL be the first run on an issue, not
+a revision or phase two. It SHALL be the next issue the role would take from a repository the
+report names, or, where the role has no candidate there, the next issue it would take. The
+condition SHALL clear where the probe's pull request opens, and not otherwise.
+
 #### Scenario: The probe is a first run whose pull request opens
 
-- **WHEN** that condition is open, and its cooldown has passed
-- **THEN** the role takes one new item as its probe
-- **AND** the condition clears if that item's pull request opens, as a draft or ready, and
+- **WHEN** that condition is open, its cooldown has passed, and the repository that refused
+  the draft has an issue the role would take
+- **THEN** the role takes that issue as its probe, ahead of any issue of another repository
+- **AND** the condition clears if the issue's pull request opens, as a draft or ready, and
   stays open if the draft is refused again
+
+#### Scenario: With no issue left in the refusing repository, the next issue is the probe
+
+- **WHEN** the cooldown has passed and the role has no candidate in a repository the report
+  names
+- **THEN** the next issue the role would take is the probe, and the condition clears if its
+  pull request opens
+- **AND** a later refusal in the first repository opens the condition again at once
 
 #### Scenario: A probe that opens no pull request settles nothing
 
 - **WHEN** the probe's run ends with nothing to publish
 - **THEN** that run counts neither as a recurrence nor as a clearing: the condition stays
-  open, and after the usual cooldown the next new item is the probe
+  open, and after the usual cooldown the next such issue is the probe
 
 #### Scenario: Open pull requests are still resumed
 
