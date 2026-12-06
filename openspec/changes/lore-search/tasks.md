@@ -108,8 +108,13 @@
       with the lore repository. Tests for *The loop publishes no line of a more private answer* and *A run given a more private answer writes to the state branch only as a flagged run does*
 
 - [ ] 3.11 A Linear item's repository is the one igor runs its work in. Every visibility
-      comparison uses that repository's visibility where the item is a destination, and counts
-      the item as private where it is a source. Tests for *The item's repository is where its work runs* and *A Linear item takes its work repository's visibility as a destination and stays private as a source*, once
+      comparison uses that repository's visibility where the item is a destination, and counts the item as private where it
+      is the source: for the log and miss files a run on it writes, their `asked_in` links, and a
+      run entry the run draws from it. #220 decides how the item's words in a transcript or
+      published text are handled. Tests for *The
+      item's repository is where its work runs*, *A Linear item takes its work repository's
+      visibility as a destination and stays private as a source* and *A Linear item's words take
+      the most private level in its run's files*, once
       #161 gives igor a Linear item to run
 
 ## 4. The handback

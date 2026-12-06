@@ -109,22 +109,15 @@ inquisitor run the Igor starts itself with no worker.
 ### Requirement: A Linear item takes its work repository's visibility as a destination and stays private as a source
 
 Where igor compares a Linear item's visibility, the item SHALL take its work repository's
-visibility as a destination: what a run on it may be shown or given, what its handback may ask,
-and what *The loop publishes no line of a more private answer* compares with. As a source, its own words reaching another place, such as
-its questions' files or a run entry drawn from it, it SHALL count as private.
+visibility as a destination, where a run's output or question ends up: in what a run on it may be shown or given, in what its handback may
+ask, and as the level *The loop publishes no line of a more private answer* checks an answer's
+repository against. As a source, it SHALL count as private, as *A Linear item's words take the most
+private level in its run's files* says.
 
 #### Scenario: A Linear run on a public repository is shown no private lore branch
 
 - **WHEN** igor runs a Linear issue's work in the public `o/web`, and the lore repository is private
 - **THEN** the worker receives no hit from the lore repository's questions branch
-
-#### Scenario: A Linear question's file stays off a public branch
-
-- **WHEN** igor runs a Linear issue's work in the public `o/web`, and the worker reports the log file,
-  the questions-branch file recording it, for a handback question about `o/web`
-- **THEN** the Igor pushes nothing for it, and the run's record counts one withheld file
-
-
 
 #### Scenario: A Linear run on a public repository publishes no line of a private answer
 
@@ -133,6 +126,19 @@ its questions' files or a run entry drawn from it, it SHALL count as private.
   run's pull request would hold a line of the answer
 - **THEN** the Igor publishes no pull request, and hands the item back saying only that the output
   held text from a more private repository
+
+### Requirement: A Linear item's words take the most private level in its run's files
+
+Where a run on a Linear item writes a log or miss file, the item, as the place the file's question
+was asked from, SHALL count as private, the most private level, for that file, its `asked_in` link and
+the sources of a run entry the run draws from the item. Its words in a run's transcript or in text the run
+publishes are left to `visibility-guard` (#220), whose Open Question 8 takes up such text, though it names the state branch only.
+
+#### Scenario: A Linear question's file stays off a public branch
+
+- **WHEN** igor runs a Linear issue's work in the public `o/web`, and the worker reports the log file
+  recording a handback question about `o/web`
+- **THEN** the Igor pushes nothing for it, and the run's record counts one withheld file
 
 ### Requirement: A search during a run keeps to the role's scope
 
@@ -342,7 +348,6 @@ search SHALL still return its hits.
 - **WHEN** the host has no Python, so the Igor's `branch-search` call cannot start
 - **THEN** the results say that both questions branches were not searched, and still hold the lore
   hits
-
 
 ### Requirement: igor holds no copy of the questions-branch search rules
 
@@ -790,7 +795,6 @@ Linear file SHALL have none, since a Linear mention names no GitHub login.
 - **WHEN** a handback on a Linear issue asks a question with a tag line
 - **THEN** the question's file holds the question's text and no tag line
 
-
 ### Requirement: A handback question's number is its place in the list
 
 A handback question's number SHALL be its place among the list items under the handback's
@@ -962,7 +966,6 @@ concerns line and hash are kept, if at all, in a `handbacks/` file (*A more priv
 repository stays on the host*). Only a process whose state directory holds that file SHALL run `file-answer` for it. Any
 other process SHALL tell the later run that the answer was not given, as when the script is not run
 (*The Igor runs no skill script its worker could have written*).
-
 
 #### Scenario: A process on another state directory gives no answer to the later run
 

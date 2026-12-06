@@ -145,8 +145,8 @@ No later igor run can read an answer to this question.
 - **WHEN** an Igor hands back a Linear issue whose work igor runs in the public `o/web`, asking a
   question about `o/web`
 - **THEN** that question carries the line above, since a Linear item's question file goes to no
-  public branch (`lore-firing`'s *A Linear item takes its work repository's visibility as a
-  destination and stays private as a source*)
+  public branch (`lore-firing`'s *A Linear item's words take the most private level in its run's
+  files*)
 
 #### Scenario: A question whose file would be refused is marked
 

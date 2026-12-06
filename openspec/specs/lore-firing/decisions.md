@@ -38,7 +38,12 @@
   What a run may see is bounded by where its output is published. A Linear item's run publishes
   its pull request, and the pull request's comments, in its work repository, so what the run is
   shown or given and what its line check compares with take that repository's visibility. Its
-  handback, posted on the Linear item, asks no more than the run may see, so it follows the same
-  visibility. igor reads no visibility for a Linear item, so the item's own words take the most
-  private level, and a file holding them goes to no public branch.
+  handback, posted on the Linear item, asks no more than the run may see, so a question never
+  shows the item's readers more than the run's own output, published in the work repository, may. igor reads no visibility for a Linear item, so where it compares the item as a
+  source, for the log and miss files a run on it writes, their `asked_in` links and a run entry's
+  sources, igor gives the item the most private level, and a file holding the item's words goes to
+  no public branch. The item's words reaching a transcript or published text are left to #220,
+  whose `visibility-guard` keeps a private repository's text off a public state branch, and whose
+  Open Question 8 takes up such text from a Linear item on the state branch. Nothing here limits
+  the item's words in the text the run publishes in its work repository.
   Evidence: [lore-firing's *The item's repository is where its work runs*](spec.md)
