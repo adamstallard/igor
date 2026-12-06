@@ -9,16 +9,6 @@ is drastic. `conversation_share` bounds what an exchange spends, and a stop ends
 bounds its noise. *Recommended:* nothing for now, since no requirement of this change waits on
 the answer.
 
-### Whether a mention whose run failed on the Igor's setup is answered later
-
-When a run answering a mention fails on the Igor's setup, such as an unset seat token, the run
-replies that it could not answer. That reply answers the mention, so no later run answers it. A
-discovered item that fails the same way is never suppressed (`work-triage`), and a run that
-fails on a spent seat budget is retried. *Recommended:* keep the reply as the answer: the person
-learns the Igor could not help and can ask again once it is fixed, while retrying a setup fault
-every cycle tells nobody anything. The alternative is to reply once and still retry the mention
-once the fault is gone, which needs the mentions source to tell when the fault is gone.
-
 ### Whether a role that claims on Linear asks numbered questions
 
 A role that claims on Linear opens its pull requests on GitHub. An option chosen there gets only

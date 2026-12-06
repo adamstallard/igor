@@ -146,7 +146,13 @@
 - [ ] 3.3a Before an answer-only run posts its reply, read the item for a stop since the run
       started, as a claim's re-read does; on a stop, post nothing and write the end record marked
       stopped. A run that failed because its seat's budget ran out posts no failure reply; one that
-      failed on any other fact, such as an unset seat token, replies that it could not answer
+      failed for any other reason, such as an unset seat token, replies with the line below, which
+      answers the mention. The line may be reworded, but must keep the invitation to mention
+      the Igor again:
+
+      ```
+      I could not answer this. Once the problem is fixed, mention me again and I will try once more.
+      ```
 - [ ] 3.3b Before posting a reply to a mention, check it with `work-claiming`'s own stop and
       go-ahead reading, which looks at a comment's opening and at "stop" beside an Igor's name; if
       either matches, reword the reply until neither does, for instance by putting "Answer:"

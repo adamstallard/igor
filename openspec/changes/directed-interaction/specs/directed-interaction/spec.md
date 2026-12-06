@@ -103,9 +103,10 @@ links it, the Igor SHALL reply with the issue's link.
 
 From the start of a run that only answers a mention until that run ends, the mention SHALL count as
 one a worker is acting on, so that no other cycle starts a second run for it. A run that fails
-SHALL still reply, linking the mention, that it could not answer, unless it failed because its
-seat's budget ran out; that run, and one cut off before it could reply, leave the mention to a
-later cycle.
+SHALL still reply, linking the mention, that it could not answer and that the person may mention
+the Igor again once the fault is fixed, unless it failed because its seat's budget ran out. A run
+that failed that way, or was cut off before it could reply, leaves the mention for a later cycle to
+answer.
 
 #### Scenario: Two cycles do not answer one mention
 
@@ -116,8 +117,9 @@ later cycle.
 #### Scenario: A failed run says so once
 
 - **WHEN** a run answering a mention fails
-- **THEN** it replies, linking the mention, that it could not answer, and no later cycle runs
-  for the mention again
+- **THEN** it replies, linking the mention, that it could not answer and that the person may
+  mention the Igor again once the fault is fixed
+- **AND** no later cycle runs for the mention again
 
 #### Scenario: A run that failed on the Igor's own limit tries again
 
@@ -129,7 +131,10 @@ later cycle.
 #### Scenario: A run that failed on the Igor's setup says so
 
 - **WHEN** a run answering a mention fails because its seat's token is unset
-- **THEN** it replies, linking the mention, that it could not answer, as for any other failure
+- **THEN** it replies, linking the mention, that it could not answer and that the person may
+  mention the Igor again once the fault is fixed, as for any other failure
+- **AND** that reply is the mention's answer, so no later cycle runs for the mention, even once
+  the token is set
 
 #### Scenario: A run cut off before replying is not the answer
 
