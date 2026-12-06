@@ -125,7 +125,7 @@
 - [ ] 4.2 A handoff's questions sit in the three regions, each with its concerns line,
       person-required line and tag line, and a held-back question is not stated. Tests for each
       scenario of the `graceful-handoff` requirements from *A handoff declares its questions in
-      three regions* to *A question's text holds no mention or line igor gives meaning to*
+      three regions* to *A question's text holds no line saying its answer cannot be read*
 - [ ] 4.3 Each question is posted exactly as its file holds it. A test for *A handback posts
       each question as its file holds it*
 - [ ] 4.4 The handback record on the state branch: comment id and time; per question its number,
@@ -134,7 +134,8 @@
       where that repository is more private than the lore repository, and under `igor run` nowhere, since a later worker could read them.
       Tests for *A handback question's number is its place in the list*, *The Igor records each
       handback's questions without their text* and *A more private question's repository stays on
-      the host*
+      the host*. Each `handbacks/` file is mode 0600 in directories of mode 0700; a test for *A
+      handbacks file is readable by the Igor's user alone*
 - [ ] 4.5 A question about a more private repository is pushed to that repository's questions
       branch and not asked in the handback. Tests for *A question about a more private
       repository is asked on its own questions branch*
@@ -165,9 +166,10 @@
 - [ ] 5.3 Flagged holds: the record, entries, rebuild from the ledger, release by `igor release`
       or a writer's edit, deletes in a process's own directory, whether a run is gone part-way,
       judged by the serving process's start id or the `igor run`'s run lock (`pinned-skills`), and
-      what opens the `release stuck` and `hold mismatch` notices, which 5.5 builds. Tests for each
-      scenario of the `work-triage` requirements and of the `work-claiming` requirement this
-      change modifies. Keep to the TLA+ model in `model/`, which the `tla-lore-search` workflow
+      what opens the `release stuck` and `hold mismatch` notices, which 5.5 builds. No worker resolves a conflict on a flagged-held item's pull request until its flagged holds
+      are released. Tests for each
+      scenario of the `work-triage` requirements, of the `work-claiming` requirement this
+      change modifies and of *A conflict on a flagged-held item waits for its release*. Keep to the TLA+ model in `model/`, which the `tla-lore-search` workflow
       runs: the tests and code keep to its invariants, and build one comparison of the record with
       the ledger, not a rule for each kind of mismatch
 - [ ] 5.4 `igor release`'s role argument, through which it acts as that role's App, and its

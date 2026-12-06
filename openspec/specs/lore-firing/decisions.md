@@ -23,10 +23,9 @@
   tokens under the Metadata read permission every App holds.
   Evidence: [GitHub's permissions required for GitHub Apps, Metadata](https://docs.github.com/en/rest/authentication/permissions-required-for-github-apps?apiVersion=2022-11-28#repository-permissions-for-metadata)
 - **Rationale: A branch search that fails is named as not searched.**
-  The Igor runs the inquisitor skill's Python script `branch-search` in the Igor's own process,
-  not the worker's, and the deployment guide's
-  prerequisites list Node but not Python, so a host set up by the guide may lack it. A search
-  must then say the branch was not read rather than report it as empty.
+  The Igor itself starts the inquisitor skill's Python script `branch-search`, with its own
+  credentials, rather than the worker. A host may lack Python, though the deployment guide's
+  prerequisites list it, or may lack the skill. A search must then say the branch was not read rather than report it as empty.
   Evidence: [the deployment guide's prerequisites](../../../docs/deployment.md)
 - **Rationale: An Igor runs its worker's lore searches.**
   The inquisitor skill's scripts search with credentials, and a worker holds none but its seat's
@@ -46,4 +45,6 @@
   whose `visibility-guard` keeps a private repository's text off a public state branch, and whose
   Open Question 8 takes up such text from a Linear item on the state branch. Nothing here limits
   the item's words in the text the run publishes in its work repository.
-  Evidence: [lore-firing's *The item's repository is where its work runs*](spec.md)
+    Evidence: [lore-firing's *The item's repository is where its work runs*](spec.md)
+  Evidence: the rule that what a run may see is bounded by where its output is published,
+  decided for #216 and recorded in #247 (decision 16)

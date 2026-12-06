@@ -114,7 +114,7 @@ that anything checking whether an id was rejected reads that path.
 
 During a run, the worker, or the Igor's own inquisitor run, SHALL open no lore pull request and
 SHALL report each entry it would propose: its id, frontmatter and body; its kind and source: a new entry and the repository it is about, a promotion of a
-questions-branch answer and its log file, or a lesson from misses and its miss files; and the answering comment it records, if any.
+questions-branch answer and its log file, or a lesson from misses and its miss files.
 
 #### Scenario: A run's lore entry goes in its report
 
@@ -169,7 +169,8 @@ SHALL count each as not proposed.
 
 The source repositories of an entry a run proposes SHALL be, for a promoted log file, those its
 `repository` and `asked_from` name and its `asked_in` points into; for a lesson from misses, those
-the miss files concern; and for a new entry, the repository it is about and the item's repository, for which a Linear item stands, counted as private. Compared with the destination's, an unreadable visibility SHALL count as private for
+the miss files concern; and for a new entry, the repository it is about and the item's repository, or, for a Linear item, the item itself,
+counted as private.  Compared with the destination's, an unreadable visibility SHALL count as private for
 a source and public for the destination.
 
 #### Scenario: A lesson from private miss files is not proposed to a public lore repository
@@ -184,21 +185,31 @@ a source and public for the destination.
   `o/web`, and the lore repository is public
 - **THEN** the Igor does not propose it
 
-
 #### Scenario: An unreadable source visibility keeps an entry from a public lore repository
 
 - **WHEN** a run reports an entry drawn from `o/api`, whose visibility the Igor cannot read, and the
   lore repository is public
 - **THEN** the Igor does not propose it
 
+### Requirement: A run given a private answer counts that answer's repository as a source
+
+The source repositories of every entry a run proposes SHALL include the repository of any answer
+`file-answer` gave the run, since a lesson can carry a private answer reworded, which `lore-firing`'s
+*The loop publishes no line of a more private answer* does not catch.
+
+#### Scenario: An entry from a run given a private answer is not proposed to a public lore repository
+
+- **WHEN** `file-answer` gives a run on an issue of the public `o/web` an answer on the private
+  `o/api`, the run reports a new entry about `o/web`, and the lore repository is public
+- **THEN** the Igor does not propose it
+
 ### Requirement: A run entry goes to whoever gave the answer it records
 
-The Igor SHALL assign the pull request of an entry a run proposes to the author of the answering
-comment the entry records, and name that person as its provenance author.
-Where the entry records no person's answer, as a lesson drawn from miss files, or that person
-cannot be assigned, it SHALL assign the pull request to the assignee of the item whose run
-reported it. Where no one in that order can be assigned, *Assignment is verified rather than assumed* sends it
-to the store-level `reviewers`.
+The Igor SHALL assign a promoted answer's pull request to its log file's `answered_by` on the
+questions branch, not in the worker's report, and name that person its provenance author. Where
+the entry records no person's answer, as a lesson from miss files, or that person cannot be
+assigned, it SHALL assign the item's assignee. Where no one in that order can be assigned,
+*Assignment is verified rather than assumed* sends it to the store-level `reviewers`.
 
 #### Scenario: A promoted answer goes to the person who answered
 

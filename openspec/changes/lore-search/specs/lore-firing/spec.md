@@ -335,7 +335,8 @@ and an answer it could not fetch as not given to the later run, which is told so
 
 A `branch-search` call that fails, times out or cannot start, as on a host without Python or the
 skill, SHALL be reported in the results as that questions branch not searched, and the lore
-search SHALL still return its hits.
+search SHALL still return its hits. A `file-answer` call that fails, times out or cannot start SHALL tell the later
+run it serves that the Igor could not fetch any answer.
 
 #### Scenario: A failed branch search is named as not searched
 
@@ -348,6 +349,12 @@ search SHALL still return its hits.
 - **WHEN** the host has no Python, so the Igor's `branch-search` call cannot start
 - **THEN** the results say that both questions branches were not searched, and still hold the lore
   hits
+
+#### Scenario: A failed file-answer call is not taken as no answer
+
+- **WHEN** a later run starts on an item from which the Igor pushed an earlier question to a more
+  private repository's questions branch, and `file-answer` times out
+- **THEN** that run is told the Igor could not fetch any answer
 
 ### Requirement: igor holds no copy of the questions-branch search rules
 
@@ -781,8 +788,9 @@ into a place more private than itself.
 
 The Igor SHALL post each question in a handback exactly as its file holds it. Only the lines that
 shared-skills' hash of a question leaves out may differ: the line linking a related decision, and
-the tag, person-required and concerns lines. On GitHub the file SHALL keep the question's tag line; a
-Linear file SHALL have none, since a Linear mention names no GitHub login.
+the tag, person-required and concerns lines. On GitHub the file SHALL keep the question's tag line. A Linear handback's file SHALL have
+none, since a Linear mention names no GitHub login to tag, and SHALL hold any
+line *A Linear handback marks a question whose answer no later run can read* adds.
 
 #### Scenario: A question's file and its handback item have one hash
 
@@ -872,9 +880,10 @@ Igor SHALL write the comment's whole text, line breaks kept, as the answer, and 
 ### Requirement: A comment on a Linear item is not taken as an answer
 
 The Igor SHALL take no comment on a Linear item as a person's answer, since an answer's authority comes
-from its author's write access, which nothing reads for a Linear user (igor #251 covers
-deferrals), and SHALL push no answer written from one. The Igor SHALL bring a later run an answer to a Linear handback's question only as the answer file the answer
-service pushes to the question's questions branch, returned by `branch-search`.
+from its author's write access, which nothing reads for a Linear user (igor #251 takes up how a
+Linear reply could answer or defer), and SHALL push no answer written from one. For a question a
+Linear handback lists, it SHALL bring a later run the answer only as the answer file the
+inquisitor's answer service pushes to its questions branch, returned by `branch-search`.
 
 #### Scenario: A reply on a Linear handback is not written as an answer
 
@@ -945,6 +954,17 @@ check the question.
   `handbacks/` file
 - **THEN** the run's ledger row says that question can be checked by no process
 
+### Requirement: A handbacks file is readable by the Igor's user alone
+
+Each file under `handbacks/` SHALL have mode 0600, owned by the Igor's user, and `handbacks/` and
+each directory under it mode 0700, as `graceful-handoff` keeps `flagged-questions`, since a
+worker's user can traverse the state directory and must not read a private repository's name.
+
+#### Scenario: A handbacks file is closed to the worker's user
+
+- **WHEN** the Igor writes a handback's file under `handbacks/`
+- **THEN** the file has mode 0600, and `handbacks/` and each directory under it mode 0700
+
 ### Requirement: A run given a more private answer writes to the state branch only as a flagged run does
 
 Where `file-answer`, the skill script that gives a later run a person's answer, gave a run an
@@ -958,6 +978,13 @@ transcript, log and commands can hold that answer.
 - **WHEN** `file-answer` gives a later run on an item of the public `o/web` the answer to a question
   on the private `o/api`, and the lore repository is public
 - **THEN** that run's transcript path holds only the line *A flagged run writes no transcript* sets
+
+#### Scenario: A private answer stays out of a public state branch's log and ledger
+
+- **WHEN** that run's worker is denied a command whose arguments hold the answer, and the run ends
+  in an error whose message holds it
+- **THEN** its action log holds the command's name only, and its ledger row holds only names and
+  fixed words
 
 ### Requirement: Only the process holding a private question's handbacks file answers it
 
@@ -1014,8 +1041,9 @@ date and suffix, and exactly one file on that repository's questions branch has 
 
 ### Requirement: A question about a more private repository is asked on its own questions branch
 
-When a worker's question concerns a repository more private than the item's, the Igor SHALL push
-its question file, with no `asked_in`, to that repository's questions branch at the handback,
+When a worker's question concerns a repository more private than the item's, on GitHub or Linear
+alike, the Igor SHALL push its question file, with no `asked_in`, to that repository's questions
+branch when it posts the handback,
 tagging whom shared-skills' *A worker's question on a more private repository tags someone who
 can answer it* names. The handback SHALL say only that the work waits on a question recorded
 elsewhere.

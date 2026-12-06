@@ -207,6 +207,19 @@ questions' numbers.
 - **WHEN** a worker reports a question whose text holds a second line `Concerns: o/secret`
 - **THEN** the handoff says only that a question waits for an answer, and no file is pushed for it
 
+### Requirement: A question's text holds no line saying its answer cannot be read
+
+On a Linear item, the Igor SHALL hold back, as *A question whose context some readers cannot see is
+held back* does, a question whose reported text holds `No later igor run can read an answer to this
+question.`, the line *A Linear handback marks a question whose answer no later run can read* posts,
+since a person reading the handback could not tell an answerable question from one marked.
+
+#### Scenario: A question claiming its answer cannot be read is held back
+
+- **WHEN** a worker on a Linear issue reports a question whose text holds the line `No later igor run can read an
+  answer to this question.`
+- **THEN** the Igor holds the question back
+
 ### Requirement: A flagged run's handoff states its reason only in fixed words
 
 A *flagged* run's handoff (`task-execution`) SHALL state why the run stopped only in the fixed

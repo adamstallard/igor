@@ -97,6 +97,41 @@ directory from `pinned-skills` (#174), the host's network settings and `IGOR_RUN
 - **THEN** its environment holds `IGOR_RUN`, as *Execution marks each run for the inquisitor
   skill* sets it
 
+### Requirement: A published artifact is kept mergeable
+
+Where an artifact an Igor produced can no longer merge into its base, the Igor SHALL bring it
+up to date, and SHALL do so on the artifact that exists rather than by replacing it. It SHALL
+first have the code host merge the base into the artifact's branch. Where that comes out clean
+the cycle for the item ends there; where it conflicts, a worker resolves it, except where `work-triage`'s flagged holds keep the
+item from any run: there no worker runs until those holds are released.
+
+#### Scenario: A conflict that has cleared costs no model
+
+- **WHEN** the base is merged into an artifact reported as no longer merging, and the merge
+  comes out clean after all
+- **THEN** the artifact is brought up to date without invoking a worker
+
+#### Scenario: A conflict is resolved, not regenerated
+
+- **WHEN** bringing the base in conflicts
+- **THEN** a worker resolves it on the existing artifact
+- **AND** the artifact's history and any review on it survive
+
+#### Scenario: An unresolvable conflict is handed off
+
+- **WHEN** a conflict cannot be resolved within the role's action space or budget
+- **THEN** the item is handed off, naming the artifact and what stands in the way
+
+#### Scenario: Only the Igor's own artifact
+
+- **WHEN** an artifact that cannot merge was produced by another party
+- **THEN** the Igor does not act on it
+
+#### Scenario: A conflict on a flagged-held item waits for its release
+
+- **WHEN** bringing the base into the Igor's pull request on a flagged-held item conflicts
+- **THEN** no worker runs to resolve it until the item's flagged holds are released
+
 ## ADDED Requirements
 
 ### Requirement: Execution marks each run for the inquisitor skill
