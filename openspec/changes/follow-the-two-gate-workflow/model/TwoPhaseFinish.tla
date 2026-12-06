@@ -640,6 +640,10 @@ ReviewAnsweredOrAskedAgain ==
 
 \* The requirements named at PushedWorkIsFinished, as a liveness property: under fair scheduling,
 \* and after the last kill and the last refusal, the processes come to rest
-\* with nothing left that a later cycle would resume or finish.
+\* with nothing left that a later cycle would resume or finish. It checks
+\* the model's scheduling only. The model leaves out the deferral of an item
+\* that a handoff hands back to a person; with it, the change's processes can
+\* come to rest with that item's pushed work unfinished, which the deferral
+\* rules accept until the person answers.
 ComesToRest == <>[]Quiescent
 =============================================================================

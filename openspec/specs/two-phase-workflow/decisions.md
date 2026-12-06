@@ -206,8 +206,7 @@
 - **Rationale: A mention whose read waits for a seat is told when one returns.**
   `directed-interaction` tells a mention that waits for a seat the hour a seat is back. A
   mention whose run has pushed and whose read waits for a seat is waiting in the same
-  way, so it gets the same reply. Where a seat and a share both refuse, the seat's reply
-  is given, since `directed-interaction` checks the seat first.
+  way, so it gets the same reply.
   Rejected: a silent wait, which leaves the person without a word until a usage window
   resets.
   Evidence: `directed-interaction`'s requirement *A mention waiting for a seat is told when one returns*, in [adamstallard/igor#140](https://github.com/adamstallard/igor/pull/140), has the mentions source "reply, linking it, with the earliest hour a seat is back".

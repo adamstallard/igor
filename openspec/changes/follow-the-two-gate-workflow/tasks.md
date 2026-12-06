@@ -376,8 +376,9 @@ Code is cited by file and name; line numbers drift.
       role's specification pull request refers to its issue with `Answers #123`, which
       closes nothing, and that phase two's rewritten body of that pull request (or the body
       of the `-build` pull request) carries `Closes #123`
-- [ ] 12.4 `docs/seats.md`, where it tells a seat's owner that an Igor stops at `(1 − reserve)`
-      of the window, and `docs/architecture.md` §6.5 and §6.5.1, where they say a person's reserve is
+- [ ] 12.4 `docs/seats.md`, wherever it tells a seat's owner how much of a window an Igor
+      leaves them (`(1 − reserve)` on `main`; under #143 and #171, the part of the window their rewrites of
+      that page say an Igor leaves the owner), and `docs/architecture.md` §6.5 and §6.5.1, where they say a person's reserve is
       never spent, that a role may never consume more than its share, and that the reserve is
       checked first: add that a read's fix round, the read after it and a step's calls before a
       push may spend past a reserve and the role's `budget_share`: the fix round and the read
@@ -467,7 +468,9 @@ Code is cited by file and name; line numbers drift.
       (13.15), or the script cannot run, the loop posts nothing, records no deferral and
       releases the claim (`graceful-handoff`). Where the script cannot run, it also records
       that in the execution log under a new instance-scoped cure key that names the Igor's
-      spec-check installation; 13.26 has `stuck-conditions` count it. A loop started with
+      spec-check installation, giving the entry an identifier unique to it (`stuck-conditions`'
+      *A spec-check entry carries an identifier*, tested here); 13.26 has `stuck-conditions`
+      count it. A loop started with
       `igor run` writes no such entry (*A loop under `igor run` counts nothing when the
       script is missing*, tested here). 13.15 then resumes the artifact on later
       cycles. Where the script runs and reports an error in the change, the loop posts a
@@ -564,8 +567,9 @@ Code is cited by file and name; line numbers drift.
       (4.1) of each person the entry names for whom the pull request's timeline shows,
       after that commit, neither a review request nor a review, and whom the entry does not
       list as refused (7.3), and request review from
-      each whom tasks 4.0 to 4.3 accept, one login to a call, adding to the entry each login
-      the code host refuses as 7.3 does. Take no claim and start no run for it. Tests for
+      each whom tasks 4.0 to 4.3 accept, one login to a call, listing each login the code host refuses
+      in a row of its own that names the entry's head commit; this task reads that row with the
+      entry. Take no claim and start no run for it. Tests for
       each scenario
 - [ ] 13.26 *A spec-check script that cannot run is an occurrence without a handoff*
       (`stuck-conditions`): where conditions are rebuilt from the execution log, count each
@@ -575,7 +579,7 @@ Code is cited by file and name; line numbers drift.
       resume of 5.1 or 13.15 only as the probe's item, after it has passed its gates (5.4's for a resume of 5.1, 13.27's for one of 13.15) and the budget gate, and
       never holds back or offers as a probe the finishing resume of 13.38. *A finish leaves
       out what an open condition says is broken*: while a condition is open on the role's
-      instance, 13.38's finishing resume skips 9.3's archive step and requests review with
+      instance under the key for a worker that cannot be spawned or for spec-check's script, 13.38's finishing resume skips 9.3's archive step and requests review with
       the change unarchived; as the one exception to "never holds back", `planCycle` offers
       no finishing resume while the App credential's condition is open; and a finish
       writes no row that `conditionOf` (`src/conditions.ts`) reads as a clean run ending a
@@ -625,9 +629,11 @@ Code is cited by file and name; line numbers drift.
       as dealing with it, nor #140's unanswerable mark, unless the run has ended with nothing pushed. A run has
       ended with nothing pushed where it has ended and either 13.38's row names a
       commit that is not on the branch or it has no such row. Such an end leaves the mention
-      to a later cycle as #140 does for a run cut off before its reply. A reply that says only that the answer waits is not an answering reply. Once the answering reply or the stop exists, #140's own rule that a mention is answered applies. So 13.38's finishing cycle posts a reply left
-      owing, and #140's code starts no second run for the mention. Build this after
-      #140's code is on `main`. Tests for both scenarios
+      to a later cycle as #140 does for a run cut off before its reply. A reply that says only that the answer waits is not an answering reply. Once the answering reply or the stop exists, #140's own rule that a mention is answered applies. Until then, the record holds the mention back, so 13.38's finishing cycle posts the reply
+      left owing, and #140's code starts no second run for it. *A mention whose records were
+      lost may be worked again* needs no code of its own: where the record is gone, #140's
+      listing hands the mention on. Build this after #140's code is on `main`. Tests for the
+      scenarios of both requirements
 - [ ] 13.32 *The worker's answer is recorded on its commit, and the fix round answers again*:
       the loop parses the answer line of task 14.5 from the worker's final message and writes
       it as the trailer `Requirements-met: yes` or `Requirements-met: no` on the worker's
@@ -802,7 +808,7 @@ Code is cited by file and name; line numbers drift.
       each such person. Where 14.8's line is present, the order is 14.8's line, then
       14.9's lines, then the rest of the body; otherwise 14.9's lines come directly beneath
       the first text of 14.2 at phase one, and first among the body's visible lines past phase one.
-      **Further rules.** Every write this task, 13.10 and 13.29 make to the state branch
+      **Further rules.** Every write this task, 13.10, 13.11, 13.25, 13.26, 13.29 and 13.35 make to the state branch
       that is refused because the branch or the file changed since it was read (a moved
       ref or a `sha` mismatch; both are tried again), or that the code host leaves
       unanswered (no status, a 5xx, a 408, a 429 or a rate-limit 403), is tried again: four tries in all, the first included. Each further try first reads the branch's head, counts the write as landed where the head already holds it (an unanswered write can have landed), and otherwise writes on that head; a try after a rate-limit answer waits the time that answer names; where that is over a minute no further try is made, and the write has failed as after its last try. The test for a landed write looks for the row or entry the write would add, and for the file it would write, each compared in the form the write would store, redacted or withheld as it would be. Where pull request #207's `noteHandoff` and `writeStateOver` are on `main` when this is built, they take this rule for `deferred.json`: four tries, the unanswered answers retried, and also a 409, and a 422 only for a write naming no `sha`, and the head read before each further try. A write refused for any other reason has failed at once. Where the write of the transcript or of
@@ -814,7 +820,7 @@ Code is cited by file and name; line numbers drift.
       posts the handoff of a run that fails before it publishes, defers the item where
       that handoff's post landed, and sets an in-memory stop on the role: `planCycle`
       starts no worker's run for the role, a mention's run, a revision and a catch-up's conflict worker included, while 13.15's resume and the finishing resume go on, save the case the stop's test write covers below. The stop is checked where `planCycle` checks a stuck condition that stops the role, after triage's earlier stages and before its model stage: a candidate that reaches the model stage gets no model call and is left untriaged with the stop as the reason, so it holds its watermark, and an item that triage chose and that had not started when the stop was set holds its watermark the same way. Where pull request #221's `passesMark` is on `main` when this is built, the stop is passed to it as a condition is, so that it holds the mark for such an item. Build the hand-over in the next sentence after #140's code is on `main`; nothing else in this paragraph waits for it. While the stop stands, `planCycle` passes it to the code that builds #140's *A mention waiting while its role is paused is told so* as a rule that stops the role's new runs, with 14.13's words as the cause it gives. Holding each mention back, the one reply to each, and not counting that reply as an answer are that code's, not this task's. The summary the process logs for each cycle while the stop stands (what pull requests #82 and #208 call the cycle's report) carries 14.14's lines; and, while the stop stands, each cycle of that process makes one test write to the state branch, and lifts the stop only when that write lands; another state-branch write that lands does not lift it. While the stop stands, a finishing resume whose only remaining step is an entry on the run's record is not started: the process makes that entry as its test write. The test write is such an entry where there is one, else the deferral where the process holds one in memory, and otherwise an
-      execution-log row of a kind of its own, which is not a run and which no reader counts toward spend, a recurrence or a condition. That row lands only as the stop lifts, and says that the role was stopped and from when. A failed write of an entry that closes or adds to a row, made after the push, ends the cycle, releases the claim and defers nothing; where it was refused outright it sets the stop as a refused row does, as does a refused write of a read's report, of a stored text or of `deferred.json`, and the finishing resume makes the failed entry again. Where `deferred.json` cannot be written either, the process keeps the
+      execution-log row of a kind of its own, which is not a run and which no reader counts toward spend, a recurrence or a condition. That row lands only as the stop lifts, and says that the role was stopped and from when. A failed write of an entry that closes or adds to a row, made after the push, ends that run's handling in the cycle, releases the claim and defers nothing; where it was refused outright it sets the stop as a refused row does, as does a refused write of a read's report, of a stored text, of `deferred.json`, or of any entry 13.11, 13.25, 13.26, 13.29 or 13.35 writes, and the finishing resume makes the failed record entry again. Where `deferred.json` cannot be written either, the process keeps the
       deferral in memory and writes it in the first later cycle in which a state-branch
       write lands. Where the handoff's post failed, nothing is deferred. A failed write of the transcript or of the row comes after the worker ran. Pull request #173's breaker
       counts only failures that happen before the worker starts, and does not count it. After the read's run
@@ -861,7 +867,7 @@ Code is cited by file and name; line numbers drift.
       findings are not such a text. The tests give the function a stand-in step with a
       stand-in check.
       Extend 5.2's `universalSkip` to admit the finishing resume. Its claim is exempt from
-      the hand-over wait, as `work-claiming`'s delta makes every resume's claim. Tests for each scenario of the thirty-four requirements, for `seat-budget`'s *A fix round spends into the reserve* and *An item's first call still stops at the reserve*, for *A run stopped during its archive step
+      the hand-over wait, as `work-claiming`'s delta makes every resume's claim. Tests for each scenario of the thirty-four requirements, for each of `seat-budget`'s four scenarios (*A fix round spends into the reserve*, *A fix round spends past the role's share*, *A fix round does not run on a seat with no reading of a window* and *An item's first call still stops at the reserve*), for *A run stopped during its archive step
       is not finished while the stop stands*, *A run still going is not resumed beside
       itself* and *A read that waits for budget holds no watermark back*, and for
       `work-triage`'s *A specification of one's own whose run ended unfinished is a
@@ -887,7 +893,7 @@ Code is cited by file and name; line numbers drift.
       and takes as its probe only the first run on an issue: the next candidate from a
       repository the entries name, or, where no such repository has a candidate, the next candidate of any
       repository. Only that run's opened pull request clears it; where the probe's run opens no pull request and has no draft refused (nothing to publish,
-      or a record it could not write), `conditionOf` counts, before the next probe, a cooldown of the
+      or a record whose write failed after its last try), `conditionOf` waits out, before the next probe, a cooldown of the
       same length as the one that preceded this probe, from that run's row or, where the run
       has no row, from #228's void row ending the probe. The condition's report
       names each repository those entries name and the two cures the requirement gives: adding `pr` to the role's `allow`, or

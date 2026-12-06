@@ -209,6 +209,20 @@ being marked unanswerable.
 - **THEN** no later cycle starts another worker run for that mention
 - **AND** the reply to the mention is posted once a later cycle has recorded the read
 
+### Requirement: A mention whose records were lost may be worked again
+
+Where the state branch loses the records by which *A mention whose run waits for its read
+counts as being acted on* or *A mention that a later cycle cannot reply to is marked
+unanswerable* holds a mention back, `directed-interaction`'s *A mentions source with no
+watermark finds what still waits* MAY hand the mention on again, passing it to the loop as a
+mention to answer, and the loop SHALL then start a run for it as for any other.
+
+#### Scenario: A mention whose record was lost before its reply is worked again
+
+- **WHEN** a mention's run pushed its edit and waits for its read, and the state branch is
+  then lost
+- **THEN** the mentions source may hand the mention on again, and a second run may start for it
+
 ### Requirement: A phase one with nothing to publish hands off
 
 Where nothing under `openspec/changes/**` remains after phase one drops every other change,
@@ -929,15 +943,22 @@ as refused.
 
 ### Requirement: A person the code host refuses to ask is listed as refused
 
-Where the code host answers a request for a person's review with a refusal, at a run or on a
-later cycle, the loop SHALL add that person to the run's review-request entry as refused. No
-answer, a 5xx, a 408, a 429 or a rate-limit 403 is not a refusal.
+Where the code host answers a request for a person's review with a refusal, the loop SHALL
+list that person as refused: at a run, in its review-request entry; on a later cycle, in an
+execution-log row of its own naming that entry's head commit, which counts as part of the
+entry. No answer, a 5xx, a 408, a 429 or a rate-limit 403 is not a refusal.
 
 #### Scenario: A reviewer the code host refused is not asked again
 
 - **WHEN** a run's review request for a person with authority was refused by the code host
 - **THEN** the run's entry lists that person as refused, and no later cycle asks them for that
   commit
+
+#### Scenario: A reviewer refused on a later cycle is listed by a row of its own
+
+- **WHEN** a later cycle asks a person the entry names, and the code host refuses the request
+- **THEN** the loop writes a row naming the entry's head commit that lists the person as
+  refused, and no cycle after it asks them for that commit
 
 ### Requirement: Phase two rewrites the artifact's title and body
 
@@ -1058,8 +1079,9 @@ be phase two again, on a new branch.
 
 - **WHEN** the Igor's phase-two pull request on a `-build` branch was closed without merging,
   and the merged specification carried an actionable approval
-- **THEN** no later cycle starts phase two for the item until someone with write access answers
-  the question that `work-triage` has the Igor ask
+- **THEN** no later cycle starts phase two for the item until a writer answers the deferral
+  after the close, as `work-triage`'s *A pull request closed without merging defers its item,
+  and asks why* has it
 
 ### Requirement: A change request at phase two is answered on the same branch
 
@@ -2076,8 +2098,9 @@ does not answer the mention.
 
 Where *A mention whose read waits for a seat is told when one returns* applies and
 `requester_share` or `conversation_share` refuses the read too, the Igor SHALL give the seat
-reply where `directed-interaction` gives one, which it does not for a spent `budget_share`,
-and the share's reply otherwise. Neither reply answers the mention.
+reply where `directed-interaction` gives one, and the share's reply only where `directed-interaction`
+gives no seat reply because it has no hour to give, as for a spent `budget_share`, whatever *A mention whose read
+waits for a share is told that it waits* says. Neither reply answers the mention.
 
 #### Scenario: A seat and a share that both refuse give the seat's reply
 

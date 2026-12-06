@@ -4,10 +4,10 @@
 
 While an artifact is at phase one of the two-phase workflow, on its first run and on each
 revision, it SHALL carry only the changes `two-phase-workflow` has phase one publish, whatever
-*The artifact carries every change the worker made, including removals* requires of other
-artifacts. A first run SHALL name each change not carried in the artifact's body, a revision
-in the Igor's reply on the artifact, and a revision that lost its claim in its message on the
-item.
+*The artifact carries every change the worker made, including removals*, or any rule in force
+on what an artifact carries, says. A first run SHALL name each change not carried in the
+artifact's body; a revision, in the Igor's reply on the artifact; and a revision that lost its
+claim, in its message on the item.
 
 #### Scenario: A phase-one revision is confined too
 

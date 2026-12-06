@@ -25,6 +25,19 @@ host.
 - **THEN** that loop writes no entry under the key, and each later cycle of it tries the read
   again
 
+### Requirement: A spec-check entry carries an identifier
+
+Each execution-log entry that *A spec-check script that cannot run is an occurrence without a
+handoff* counts as an occurrence SHALL carry an identifier unique to it, as *An occurrence row
+carries an identifier, and a cooldown has one occurrence row* has a run row carry, so that the
+probe rows of a cooldown it starts can name it.
+
+#### Scenario: The entry that opens the condition is named by the next probe row
+
+- **WHEN** a spec-check entry brings the count to the threshold, and, once a cooldown has
+  passed, an Igor bids to probe
+- **THEN** that Igor's probe row names that entry's identifier
+
 ### Requirement: A cycle on which the script runs ends the spec-check key's count
 
 While no condition is open under the spec-check cure key, a cycle on which an instance calls
@@ -211,13 +224,13 @@ Where the probe's run for `role:<role>:drafts` opens no pull request and has no 
 refused, the condition SHALL stay open, and the next probe SHALL wait a new cooldown, as an
 exception to *A condition clears by not recurring, and a probe is what observes that* and to
 *Which probe runs settle a condition*. That cooldown SHALL be as long as the one before this
-probe, and its occurrence row SHALL be the probe's run row, or its void row where it has
-none.
+probe and SHALL start at the row that ends this probe, its occurrence row under *A row that starts a
+cooldown is its occurrence row*.
 
 #### Scenario: A probe that opens no pull request settles nothing
 
 - **WHEN** the probe's run opens no pull request and has no draft refused: it has nothing
-  to publish, say, or its record cannot be written
+  to publish, say, or its record's write failed after its last try
 - **THEN** that run counts neither as a recurrence nor as a clearing: the condition stays
   open, and the next issue chosen as the requirement above chooses is the probe only after a
   cooldown of the same length, not at once: each probe costs a worker's whole run

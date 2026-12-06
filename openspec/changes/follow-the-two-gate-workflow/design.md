@@ -79,10 +79,14 @@ worker runs, only the archive step writes `follow-up-issues.md`, which it leaves
 worker's outbox, the directory the loop reads the worker's files from. Before a second worker
 start, #189 empties the outbox and writes back only the revert declarations the first run
 left there: the files in which the worker declares that it reverted a change on purpose.
-#189 has yet to say whether, after its check fails, it starts the archive step again. If
-#189 does, #189 has to write the follow-up file back too, or each `(issue: <title>)` pointer
-the archive step ticked matches no entry, and the archive is discarded; #175's list of what
-the outbox may hold when a worker starts then has to name the file. #190 puts a marker and a table heading before the
+#189's rule, as #189 now words it, runs its checks after the archive step, a worker run that
+changes the tree, and on a failed check restores the tree, empties the outbox and starts the
+worker once more to fix what failed. The restored tree keeps the tasks the archive step
+ticked, each with its `(issue: <title>)` pointer naming an entry in `follow-up-issues.md`,
+while the emptied outbox has lost that file, and the fixing run is not asked to write it
+again. So #189 has to write the file back too, or leave the archive step out of its checks;
+otherwise every pointer matches no entry, and the loop discards the archive. Where #189 writes the file back, #175's list of what the outbox may hold when a
+worker starts has to name it. #190 puts a marker and a table heading before the
 evidence section it adds to a body. It removes either from an unsigned summary, and sends a
 signed description that holds either back to be written again; both have to happen inside
 the function.
