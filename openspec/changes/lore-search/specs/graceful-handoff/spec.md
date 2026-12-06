@@ -111,21 +111,24 @@ igor reads answers to these questions only from GitHub, not from people's replie
 
 #### Scenario: A Linear handback names where to answer
 
-- **WHEN** an Igor outside `igor run` hands back a Linear issue whose work igor runs in the
+- **WHEN** an Igor that runs `branch-search` hands back a Linear issue whose work igor runs in the
   private `o/api`, with a question asked whose file would go to `o/api`'s questions branch
 - **THEN** the handback's last line is the line above, word for word
 
 #### Scenario: A handback whose every question is marked does not name the answer service
 
-- **WHEN** under `igor run` an Igor hands back a Linear issue with two questions asked
+- **WHEN** under an `igor run` whose worker can write the pinned `branch-search` script, which the
+  Igor therefore never runs (`lore-firing`), an Igor hands back a Linear issue with two questions asked
+
+
 - **THEN** each question carries the line saying no later run can read its answer, and the
   handback does not end with the line naming the answer service
 
 ### Requirement: A Linear handback marks a question whose answer no later run can read
 
 On a Linear item, the Igor SHALL put this line after a question's tag line, or last where it has
-none, where before posting it finds that no later run could read the answer: under `igor run`,
-where it runs no `branch-search`; where the question's file would go to a questions branch other
+none, where before posting it finds that no later run could read the answer: where a later run's Igor would run no `branch-search`, as under
+an `igor run` whose worker can write the script; where the question's file would go to a questions branch other
 than the item's repository's and the lore repository's; or where its pre-push checks would refuse
 the file or withhold it for visibility.
 

@@ -156,7 +156,8 @@
       repository is asked on its own questions branch*
 - [ ] 4.6 Before posting a handback on a Linear item, the Igor marks each question no later run
       could read an answer to, with the line *A Linear handback marks a question whose answer no
-      later run can read* gives: every question under `igor run`, and otherwise each whose file
+      later run can read* gives: every question where a later run's Igor would run no `branch-search`, as under an `igor run`
+      whose worker can write the script, which the Igor never runs, and otherwise each whose file
       the push's own checks would send elsewhere, refuse or withhold. Where at least one question
       is unmarked, the handback ends with the line *A Linear handback says where its answers are
       read* gives. Each line is word for word and may not be reworded without changing the

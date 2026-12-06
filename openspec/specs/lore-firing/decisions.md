@@ -15,7 +15,9 @@
   the trade-off every visibility comparison in igor makes by comparing levels, not readers.
   Paths: src/handoff.ts
 - **Rejected: Holding every run given a more private answer for a person before it publishes.**
-  Facing: the same restatement of private detail in the public work.
+  Facing: a worker restating, in the item's repository, an answer it was given from a more private
+  repository, which the line check, *The loop publishes no line of a more private answer*, does not
+  catch.
   Lost because: after the line check and the dropped excerpt, the risk left is an honest worker
   restating private detail it was told came from a more private repository, while a hold would stop
   every such run, including those that restate nothing, [lore-firing's *A run given an answer from a repository more private than its item's publishes no excerpt of its result*](spec.md), which drops the excerpt.

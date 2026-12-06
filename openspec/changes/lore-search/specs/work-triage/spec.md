@@ -4,10 +4,10 @@
 
 Where an Igor has handed an item back rather than producing something, that outcome SHALL be recorded and the item
 not worked again until something answers it: a reply from anyone
-but the Igor, or an edit to the item. It SHALL NOT be suppressed where the cause was a fact about
-the Igor, such as an unset seat token, a refused
-command, an unobserved capacity or an exhausted budget. A flagged-held item is released only as *A flagged hold is released only
-by the operator or a writer's edit* sets.
+but the Igor, an edit to the item, or a release that *A released item is a candidate again whatever
+the watermark says* counts. The item SHALL NOT be held back where the cause was a fact
+about the Igor, such as an unset seat token, a refused command, a seat capacity not yet
+observed or an exhausted budget. 
 
 #### Scenario: A handed-back item does not return unanswered
 
@@ -464,8 +464,8 @@ still holds the hold's files, `igor release` SHALL clear an entry whose named fi
 ### Requirement: A batch release takes only holds with no question file to read
 
 `igor release --batch` SHALL release only holds that leave no question file to read: without
-`--directory`, the entries naming its own directory's id whose named file and log copies are all
-absent from that directory; with `--directory <id>`, every entry naming that id, whose directory
+`--directory`, the entries naming its state directory's id whose named file and log copies are all
+absent from that directory, other than holds whose question was not kept, released by naming the item; with `--directory <id>`, every entry naming that id, whose directory
 the operator states no longer exists. A batch SHALL clear entries, append `released` rows and delete nothing.
 
 #### Scenario: A batch release leaves out a flagged hold whose question file exists

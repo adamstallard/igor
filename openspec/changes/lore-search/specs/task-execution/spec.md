@@ -283,8 +283,8 @@ a transcript.
 
 A *refusal record*, written under `refusals/` on the state branch when the provider's reply names a
 usage limit, SHALL keep for a flagged run only the limit and reset time the Igor read, or else that the provider
-refused. `lore-firing` has a run given a more private answer keep the same, and only here does it count
-as a flagged run. Any other run's refusal record
+refused. `lore-firing` applies this rule, and the ledger-row and action-log rules, to a run given a more
+private answer, which is otherwise not flagged. Any other run's refusal record
 SHALL keep the provider's whole reply, redacted as #217 redacts every write to the state branch.
 
 #### Scenario: A refusal on a flagged run keeps only its reason
@@ -350,6 +350,12 @@ can hold the words of the sensitive question the run stopped on.
 
 - **WHEN** a flagged run's worker is killed after changing two files
 - **THEN** its recorded outcome says two paths changed, and names neither
+
+#### Scenario: A flagged run's handoff over a restored path names none
+
+- **WHEN** a flagged run's output would undo the base branch's change to a path, so the item is
+  handed off rather than published
+- **THEN** its handoff says how many such paths there are, and names none
 
 ### Requirement: A flagged run's action log keeps names only
 
