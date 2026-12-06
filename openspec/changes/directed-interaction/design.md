@@ -9,6 +9,24 @@ is drastic. `conversation_share` bounds what an exchange spends, and a stop ends
 bounds its noise. *Recommended:* nothing for now, since no requirement of this change waits on
 the answer.
 
+### Whether someone who mentions the Igor on an item the role would work is told when a seat returns
+
+The reply giving the hour a seat returns waits for a cycle whose discovery does not return the
+item, because `work-triage`'s scenario *Nothing is posted to an item nobody claimed* forbids
+commenting on a candidate while no seat has headroom. But a candidate left untriaged holds its
+source's watermark below it, so discovery returns it every cycle until a seat returns. A mention
+on an item in the role's query and lane therefore never gets that reply, and waits in silence.
+*Recommended:* amend that scenario in this change to except this reply. #171 also carries the
+requirement that holds the scenario, so #171's copy would need the same exception. The
+alternative is to accept the silence for items the role would work, which it works once a seat
+returns.
+
+### Whether a role that claims on Linear asks numbered questions
+
+A role that claims on Linear has every artifact on GitHub, where a chosen option gets only an
+answer, since work needs the role to claim on the mentioned item's own tracker, so its numbered questions invite choices it will always refuse. *Recommended:* such a role
+asks none; settle it when a Linear adapter is built, since no role can claim on Linear before then.
+
 ### Whether U+200B keeps a copied `@` from notifying on Linear
 
 Where the role claims on Linear, an issue a mention asks for is filed on Linear, and no `@` in

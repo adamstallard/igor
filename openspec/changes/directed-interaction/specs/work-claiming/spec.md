@@ -2,9 +2,9 @@
 
 ### Requirement: A reply to a mention takes no claim
 
-Whatever *An Igor claims before it starts* says of producing an artifact for an unclaimed item,
-an Igor SHALL take no claim for a reply to a mention, or for an issue it files at a mention's
-request where the role claims on another tracker, as `directed-interaction` allows. Neither is a
+Whatever *An Igor claims before it starts* says of producing an artifact or performing work for an
+unclaimed item, an Igor SHALL take no claim for a reply to a mention, or the run that writes it, or for an issue it files at a mention's
+request where the role claims on another tracker, as `directed-interaction` allows. None of these is a
 pickup.
 
 #### Scenario: An answer is posted unclaimed

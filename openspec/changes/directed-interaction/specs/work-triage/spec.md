@@ -30,11 +30,11 @@ a reply.
 
 ### Requirement: The mentions source is considered first
 
-The mentions source SHALL be a source of its own, considered before every discovery source. An
-item it and discovery both return in one cycle SHALL be taken as the mention's candidate. Triage's
-record of a candidate from the mentions source SHALL say it came from a mention. A reply is no
-triage outcome: a mention the model stage finds asks for no work SHALL be recorded as a skip with
-that reason, and a skipped mention still gets its reply.
+The mentions source SHALL be a source of its own, considered before every discovery source. An item
+it and discovery both return in one cycle SHALL be taken as the mention's candidate. Triage SHALL
+record which candidates came from a mention. Answering is no outcome of triage: a mention that
+bypasses the lane and the model stage, or that the model stage finds asks for no work, SHALL be
+recorded as a skip, with why. A mention skipped, or passed over as in flight, is still answered.
 
 #### Scenario: Requests are considered first
 

@@ -20,10 +20,9 @@
   A mention waiting for the share gets one reply saying so, rather than nothing until its answer,
   because silence is the worst response an Igor can give. The reply does not answer the mention,
   so the real answer still comes once the share allows. The reply for a mention waiting for a
-  seat, which gives the hour a seat returns, works the same way. Only a mention from someone with
-  write access gets the reply, since no other mention is ever answered. The owner's coordinating
-  Claude session chose this on 2026-12-05, answering owner question 8 on #140.
+  seat, which gives the hour a seat returns, works the same way.
   Evidence: the architecture names silence the worst available response, [docs/architecture.md](../../../docs/architecture.md)
+  Evidence: chosen on 2026-12-05 as the answer to owner question 8, [#140](https://github.com/adamstallard/igor/pull/140)
 - **Rationale: A mention narrows what an Igor may do.**
   An assignee counts as a holder because `work-claiming`'s *An item someone else holds is not
   claimed* forbids claiming an item assigned to a person, while on GitHub an Igor's claim is its

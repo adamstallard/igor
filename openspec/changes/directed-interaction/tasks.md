@@ -25,8 +25,10 @@
       cycle already holds may not include the mentioning comment; reuse them only where they do
 - [ ] 1.2b Check the mention's author's write access in the mentions source, before it hands
       the item on, so a stranger's mention never brings an item to triage
-- [ ] 1.2c Every answer ends with a reply from the role's bot account linking the mention. Skip a
-      mention that has such a reply, a held claim for its answer, a run answering it, or a run a
+- [ ] 1.2c Every answer ends with a reply from the role's bot account linking the mention. Three
+      replies do not count as that reply: one giving only the hour seats return (1.2g), one saying
+      only that the answer waits for the share (5.0a), and a handoff posted because a seat's
+      budget ran out. Skip a mention that has a reply that counts, a held claim for its answer, a run answering it, or a run a
       stop ended; where
       only an issue links it, post the reply with the issue's link
 - [ ] 1.2d Read a comment that is a stop under `work-claiming` as a stop, never as a request, and
@@ -57,6 +59,9 @@
 
 ## 2. Authority
 
+- [ ] 2.0 Before building 2.1, confirm once that an App installation token can read the
+      collaborator permission endpoint; the evidence for the read predates #156's decision that every Igor on GitHub is a GitHub App.
+      Have the cycle report count mentions dropped because the permission read failed
 - [ ] 2.1 Read write access from `user.permissions.push`, never from the coarse `permission`
       string — it reports `admin` for an admin and `write` for a maintainer, so a string
       comparison excludes the people with the most authority. Put the read and its cache
@@ -140,7 +145,8 @@
 - [ ] 5.0 Mark each run that answered a mention in the execution log (every run a mention starts,
       except work on an open issue), and hold the mentions
       source's watermark below a mention left unanswered because the share was spent
-- [ ] 5.0a In the mentions source, reply once to each mention from someone with write access left
+- [ ] 5.0a Check the share after triage judges a mention, so a mention that triage hands to work on
+      an open issue is never held for it. Reply once to each mention from someone with write access left
       waiting because the share is spent, linking it and saying the answer waits until the share
       allows, only if no such reply links it yet and the role's `allow` has `comment`; that reply
       does not answer the mention, and posting it is not an answering run

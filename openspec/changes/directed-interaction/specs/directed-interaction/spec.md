@@ -59,7 +59,8 @@ a later cycle. A handoff message linking the mention counts as that reply.
 ### Requirement: An answered mention is not answered again
 
 A reply from the role's bot account linking a mention answers it, unless it gives only the hour the
-role's seats return, as the reply to a mention held back for a seat does. The Igor SHALL NOT answer
+role's seats return (the reply to a mention held back for a seat), says only that the answer waits
+for `conversation_share`, or is a handoff posted because a seat's budget ran out. The Igor SHALL NOT answer
 an answered mention, or one its worker is acting on. Where only an issue the mention asked for
 links it, the Igor SHALL reply with the issue's link.
 
@@ -115,6 +116,8 @@ reply, leave the mention to a later cycle.
 
 - **WHEN** a run answering a mention fails because its seat's budget ran out
 - **THEN** it posts no failure reply, and the mention is answered on a later cycle
+- **AND** a handoff the run posts for a claim it held, as `graceful-handoff` requires, does not
+  count as the mention's answer
 
 #### Scenario: A run cut off before replying is not the answer
 
@@ -181,11 +184,12 @@ hold back answers on the item just as it holds back work.
 
 ### Requirement: A mention waiting for a seat is told when one returns
 
-Where no seat of the role has headroom, the Igor SHALL hold each mention from someone with write
-access back in the mentions source until one has, and SHALL reply, linking it, with the earliest
-hour a seat is back, marked approximate where a `seat-budget` handoff would mark it so. It SHALL NOT post that reply where one already links the mention, where no hour can be
-stated, where `allow` lacks `comment`, or in a cycle whose discovery returns the item. That reply
-does not answer the mention.
+Where no seat of the role has headroom, the mentions source SHALL hold back each mention from
+someone with write access, a stop or go-ahead excepted, until one has headroom, and the Igor SHALL
+reply, linking it, with the earliest hour a seat is back, marked approximate as `seat-budget`
+would. It SHALL NOT post that reply where one already links it, where no hour can be stated, where
+`allow` lacks `comment`, or in a cycle whose discovery returns the item. That reply does not answer
+the mention.
 
 #### Scenario: The reset time is given
 
@@ -210,6 +214,17 @@ does not answer the mention.
 #### Scenario: No hour, no reply
 
 - **WHEN** every seat of the role is spent and no seat's return hour can be stated
+- **THEN** the mention is held back and nothing is posted
+
+#### Scenario: An uncertain reset time is marked approximate
+
+- **WHEN** every seat of the role is spent and the hour a seat returns is one a `seat-budget`
+  handoff would mark approximate
+- **THEN** the reply marks the hour approximate
+
+#### Scenario: No comment, no reset-time reply
+
+- **WHEN** every seat of the role is spent and the role's `allow` lacks `comment`
 - **THEN** the mention is held back and nothing is posted
 
 #### Scenario: The reset time is given once
@@ -333,6 +348,11 @@ first take a claim on the item the artifact is for, as any pickup does, and tria
 item, not the artifact. It SHALL need the role to claim on the artifact's own tracker; the artifact SHALL hold no claim. An issue the Igor filed counts as an open issue, not as
 its artifact. Where the artifact is for no item, or that claim cannot be taken, the mention SHALL
 get only a reply.
+
+#### Scenario: An issue the Igor filed is worked as an open issue
+
+- **WHEN** someone with write access asks for work on an issue the Igor filed
+- **THEN** the mention gets work as on any open issue, under *A mention narrows what an Igor may do*
 
 #### Scenario: Acting on an option claims the artifact's issue
 
@@ -461,19 +481,23 @@ mention left unanswered because the share is spent SHALL be answered later.
 
 ### Requirement: A mention waiting for the conversation share is told so
 
-Where answering runs have spent the role's `conversation_share`, the mentions source, which posts
-the reply for a mention waiting for a seat, SHALL also reply once to each mention from someone
-with write access whose answer waits for the share, linking it and saying the answer waits for the
-share. It SHALL NOT post that reply where such a reply already links the mention or
-where the role's `allow` lacks `comment`. That reply does not answer the mention, and posting it
-is not an answering run.
+The share SHALL be checked after triage judges a mention, so a mention that triage hands to work on
+an open issue never waits for it. Where answering has spent the role's `conversation_share`, the Igor
+SHALL reply once to each mention from someone with write access left waiting, linking it and
+saying the answer waits for the share, unless such a reply already links it or the role's `allow` lacks `comment`. That reply
+does not answer the mention, and posting it is not an answering run.
 
 #### Scenario: The wait for the share is told
 
 - **WHEN** someone with write access mentions the Igor after answering has spent the role's
   `conversation_share`
-- **THEN** the mentions source replies, linking the mention, that the answer waits until the
-  share allows
+- **THEN** the Igor replies, linking the mention, that the answer waits until the share allows
+
+#### Scenario: A mention triage would work does not wait for the share
+
+- **WHEN** answering runs have spent the share, and someone with write access mentions the Igor
+  asking for work on an open issue that triage would work
+- **THEN** the issue is picked up as any discovered item is, and nothing says it waits
 
 #### Scenario: The wait for the share is told once
 
@@ -483,7 +507,7 @@ is not an answering run.
 
 #### Scenario: The wait for the share is not an answer
 
-- **WHEN** the mentions source replied to a mention that the mention's answer waits for the share
+- **WHEN** the Igor replied to a mention, saying the answer waits for the share
 - **THEN** the mention is still unanswered, and is answered once the share allows
 
 #### Scenario: No comment, no wait reply
@@ -638,12 +662,14 @@ against the question record, never against the artifact's text.
 
 #### Scenario: A lost question record fails safe
 
-- **WHEN** the state branch lost the question record, and someone with write access replies `2b`
+- **WHEN** the state branch lost the question record, and someone with write access replies
+  mentioning the Igor and writing `2b`
 - **THEN** the Igor acts on nothing, and replies that it has no record of that choice
 
 #### Scenario: A reply cannot add a question
 
-- **WHEN** a reply names a question the Igor did not post, or an option it did not offer
+- **WHEN** a reply mentioning the Igor names a question it did not post, or an option it did not
+  offer
 - **THEN** the Igor acts on nothing, and replies that it has no record of that choice
 
 #### Scenario: An answer on an artifact the Igor did not author is only an ordinary mention
@@ -660,5 +686,5 @@ against the question record, never against the artifact's text.
 #### Scenario: A question edited into the description is not a question
 
 - **WHEN** someone edits the artifact's description to add a question or an option the Igor never
-  recorded, and a reply chooses it
+  recorded, and a reply mentioning the Igor chooses it
 - **THEN** the Igor acts on nothing, and replies that it has no record of that choice
