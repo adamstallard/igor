@@ -19,8 +19,8 @@
 (* loop made for the run, whether the run's process or a later cycle      *)
 (* made it. The loop writes each read's report before the read's commit,  *)
 (* and that write can fail too: the read's commit is made all the same,   *)
-(* and the body a later cycle writes then says that the findings are not  *)
-(* shown, unless it is the line for a run cut short.                      *)
+(* and the body that a later cycle writes without having made the read    *)
+(* itself then says that the findings are not shown.                      *)
 (*                                                                         *)
 (* Kind is the kind of run the record names: "first", "revision",         *)
 (* "phase2" or "mention". A run is numbered, and its number stands for    *)
@@ -44,7 +44,9 @@
 (* which of several processes takes the probe, is `stuck-conditions`'     *)
 (* own, and the change does not touch it.                                 *)
 (*                                                                         *)
-(* Also left out: the texts a run stores before its push where its role's *)
+(* Also left out: what a body that opens with the line for a run cut      *)
+(* short says of the read; the reply that tells a mention its answer      *)
+(* waits, which is not the reply the model counts; the texts a run stores before its push where its role's *)
 (* words must pass a step, which a later cycle publishes with no model    *)
 (* call; the bounds on what answering a mention may spend (a call   *)
 (* that such a bound refuses waits, as does a call the gate refuses); a   *)
@@ -253,7 +255,7 @@ AfterRead == IF Kind = "phase2" THEN "archive" ELSE "body"
 
 \* The read runs, the loop writes its report, and the read's commit records
 \* the read; or the budget gate refuses the read and the run releases its
-\* claim in silence. The report's write can fail, and the commit is then made
+\* claim. The report's write can fail, and the commit is then made
 \* without it. Where ReportFirst is TRUE the write and the commit are one step
 \* here. That hides only a kill between the two, which is harmless: it leaves
 \* a report that no commit names, and the read is made again. Where it is FALSE the report is written in a step of its own

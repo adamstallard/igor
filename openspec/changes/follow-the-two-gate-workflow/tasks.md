@@ -468,7 +468,7 @@ Code is cited by file and name; line numbers drift.
       consult the budget gate as `runItem` does (`src/loop.ts`). The resume asks the gate before it takes its claim, and where the gate refuses it claims
       nothing and posts nothing. Where the gate refuses the read or fix round of a run that
       holds its claim, or a seat's limit ends one early, the loop resets its tree to the pushed head, requests
-      no review and records no deferral. It posts nothing, unless 13.37 has it post a handoff. `planCycle`
+      no review and records no deferral. It posts nothing but a handoff of 13.37 or a reply of 13.38 that tells a mention its answer waits. `planCycle`
       treats an own open two-phase artifact as resumable where a read is due by the test of
       13.3 and its item is not deferred. For such an artifact the cycle does not run the worker's work
       again: it runs the read, and the fix round where the read reports findings, on
@@ -641,7 +641,7 @@ Code is cited by file and name; line numbers drift.
       `draft-pr`, in a message that names `allow`, `pr` and `draft-pr`. *`pr` in a two-phase role's `allow` covers the draft a run opens*
       (`task-execution`): the code that checks an artifact type against `allow` before a
       pull request is opened accepts a draft for a two-phase role that lists `pr`. *A read that no run caused is followed by a new review
-      request*: where 13.15 resumes an artifact for a read, an earlier read's commit is on the branch,
+      request*: where 13.15 resumes an artifact for a read, no open row names a commit on its branch, an earlier read's commit is on the branch,
       and every commit after it is a merge of the base, the cycle collects in memory, before
       it makes the read's commit, each approval or unanswered change request then current. After the commit it requests
       review from those people and the role's reviewers through tasks 4.0 to 4.3, writes
@@ -660,7 +660,7 @@ Code is cited by file and name; line numbers drift.
 - [ ] 13.37 *A refused read waits in silence only where the wait ends by itself*: where
       `checkBudget` refuses the read, fix round or archive step of a run that holds its
       claim, the loop reads from the gate's result why each seat the role draws on was
-      passed over. It posts nothing where at least one was
+      passed over. It posts no handoff where at least one was
       passed over for a reason of the gate's that ends without a person, such as spent
       headroom, the role's `budget_share` of the seat used up, or a seat whose usage the Igor has yet
       to read; the gate this task is built on may have more. Build the sorting as one function over the gate's reasons that fails its test on a
@@ -675,14 +675,14 @@ Code is cited by file and name; line numbers drift.
       unarchived (9.3). A later resume asks the gate before it claims (13.15), so the
       handoff is not repeated. Tests for each scenario of the requirement and for *The read
       is a new run for the gate*
-- [ ] 13.38 Twenty-one requirements: *A read that a mention's bounds admit is admitted
-      with its fix round*, *An item whose run could not write its record is held
-      back*, *With a step that can refuse text, the stored-text rules alone
+- [ ] 13.38 Twenty-two requirements: *A read that a mention's bounds admit is admitted
+      with its fix round*, *An item whose run could not write its record is
+      deferred*, *A deferral that cannot be written is kept in memory*, *With a step that can refuse text, the stored-text rules alone
       decide description and reply*, *A state-branch write that lost a race is made again*,
       *A mention whose read waits for a seat is told when one returns*, *A run whose text
       its step refuses has failed before it published*, *A mention whose read waits for a share is told that it
       waits*, *A read's report is written to the state branch*, *A
-      cycle that finishes a run takes each read's findings from its report*, *A stored text that is missing or fails its check is
+      cycle that resumes or finishes a run takes each read's findings from its report*, *A stored text that is missing or fails its check is
       replaced by a line*, *A run that cannot write its transcript or its record does
       not push*,  *The steps that
       follow a mention's run are answering too*, *Text that must pass a step is passed before the push
@@ -762,25 +762,26 @@ Code is cited by file and name; line numbers drift.
       ref or a `sha` mismatch; both are tried again) is tried again on the branch's new
       head: four tries in all, the first included. Where the write of the transcript or of
       the row still fails, or fails for another reason, `runItem` pushes nothing, posts the
-      handoff of a run that fails before it publishes, and defers the item whatever the
-      cause; where `deferred.json` cannot be written either, the process keeps the
-      deferral in memory. This failure comes after the worker ran. Pull request #173's breaker
+      handoff of a run that fails before it publishes, and, where that handoff's post landed, defers the item whatever the
+      cause. Where `deferred.json` cannot be written either, the process keeps the
+      deferral in memory and writes it in the first later cycle in which a state-branch
+      write lands. Where the handoff's post failed, nothing is deferred. A failed write of the transcript or of the row comes after the worker ran. Pull request #173's breaker
       counts only failures that happen before the worker starts, and does not count it. After the read's run
       (13.10) ends, the loop writes the read's report to the state branch before the read's
       commit, through the code that writes a transcript, so that the report is redacted or
       withheld as a transcript is. The report holds the findings, the name of each cited
       issue the read was not given, and both counts of 13.13. The loop names that state-branch commit in a `Read-report:` trailer on the read's
-      commit, which carries no such trailer where the write failed or the report was withheld. A resume of either kind builds what the body says of each read commit since the row's
-      commit, other than a read it made itself, from that commit's report, also in a body that opens with 14.8's line, or puts 14.11's line where a report cannot be read.
+      commit, which carries no such trailer where the write failed or a rule kept the report off the state branch. A resume of either kind builds what the body says of each read commit since the row's
+      commit, other than a read it made itself, from the read commit's report, in a body that opens with 14.8's line as in any other, or puts 14.11's line where a report cannot be read.
       Every model call the loop makes after a mention's run, the read, the fix round, the
       archive step among them, is
       passed to `checkBudget` as answering for that mention's requester, so #140's
       `conversation_share` and `requester_share` bound them, and 13.37 sorts a refusal by
       either bound as one that ends without a person. `checkBudget` is still called for the fix round of a read the two bounds admitted, for
       the seat and to record the spend against both bounds, but neither bound can refuse
-      that fix round. Where either bound refuses the read, the loop posts #140's
+      that fix round or the read that follows it. Where either bound refuses the read, the loop posts #140's
       reply that tells a mention its answer waits for the share, once and under #140's
-      conditions for that reply, and a later cycle makes the call. The refusal can fall on 13.15's resume, which holds
+      conditions for that reply, and a later cycle runs the read. The refusal can fall on 13.15's resume, which holds
       no claim and posts the reply all the same. Where the gate refuses the read or the
       fix round because no seat of the role has headroom, the loop posts #140's reply
       with the hour a seat is back: once, under #140's conditions for that reply, and with
@@ -789,14 +790,14 @@ Code is cited by file and name; line numbers drift.
       and a share both refuse. Where either bound refuses
       the archive step, the run goes on unarchived as 13.37 has it, with no such reply. `runItem` passes the worker's
       description and reply through one function, the pre-publish function, before it writes
-      the row. It publishes nothing: it returns the text to publish. This task adds that
+      the row and before 13.2's last check of the claim, since a step in it can take minutes. It publishes nothing: it returns the text to publish. This task adds that
       function with no step in it; a later change that has a role's words
       pass a step before they are published adds the step there, with a check for a stored
       text that makes no model call. Where the function holds a step, `runItem` writes the
       two passed texts to the state branch in the transcript's commit, through the code
-      that writes a transcript, so that they are redacted or withheld as it is; a withheld
-      text counts as missing. Where the function refuses a text and allows no further
-      try, `runItem` stores nothing, writes no row, pushes nothing, and takes the path of a run
+      that writes a transcript, so that they are redacted or withheld as it is; a text kept off
+      the state branch counts as missing. Where the function refuses a text and allows no further
+      try, or a step in it cannot be run, `runItem` stores neither text, appends no row for what the run owes and pushes nothing; it writes the transcript and the ordinary run row as for any failed run, and takes the path of a run
       that fails before it publishes. For a role with a
       step, 14.8's line and 14.10's reply are never written: 14.12's lines stand in.
       13.15's resume keeps the two rules of the last body as the finishing resume does:
@@ -806,13 +807,13 @@ Code is cited by file and name; line numbers drift.
       resumes publish the texts the run stored, and not the transcript's words, after the
       step's check for a stored text, and never call the pre-publish function. Where a stored text is missing or fails the check, the
       resume writes 14.12's line for that text alone and goes on. A change that adds a step also names the stuck-condition keys under which its
-      check cannot run; a finishing resume under an open condition with such a key does
+      check cannot run; a resume of either kind under an open condition with such a key does
       not try the check, and writes 14.12's lines. The read's
       findings are not such a text. The tests give the function a stand-in step with a
       stand-in check.
       Extend 5.2's `universalSkip` to admit the finishing resume. Its claim is exempt from
       the hand-over wait, as `work-claiming`'s delta makes every resume's claim. Tests for
-      each scenario of the twenty-one requirements, for *A run stopped during its archive step
+      each scenario of the twenty-two requirements, for *A run stopped during its archive step
       is not finished while the stop stands*, *A run still going is not resumed beside
       itself* and *A read that waits for budget holds no watermark back*, and for
       `work-triage`'s *A specification of one's own whose run ended unfinished is a

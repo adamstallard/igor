@@ -83,13 +83,13 @@ The worker may run only the shell commands the role's `commands` allow. Igor SHA
 
 ### Requirement: Merge semantics differ by field kind
 
-Inheritance SHALL merge fields by kind:
+Inheritance SHALL apply three merge semantics, selected per field:
 
 - **Monotonic** for permissions (`allow`, `commands`, `budget_share`, `conversation_share`,
   `requester_share`, repositories and surfaces in reach): a role
   MAY restrict what it inherits and MUST NOT widen it.
 - **Override** for settings (`seat`, `workflow`, the poll, settle and cooldown intervals):
-  the nearest level wins.
+  the most specific level wins.
 - **Append** for `instructions` and `lane`: levels accumulate, lane constraints conjoined.
 
 #### Scenario: Role narrows a permission
