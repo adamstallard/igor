@@ -55,7 +55,7 @@
 (* voids it; both are modelled. A write the store accepts only after its *)
 (* Igor has given up on it and voided it, filed ahead of a row already   *)
 (* read as deciding, is the midnight gap, and is not modelled. A         *)
-(* deciding read that fails is not modelled either, because its Igor     *)
+(* reread that fails is not modelled either, because its Igor            *)
 (* then takes no item and voids its row, the same steps as after a       *)
 (* failed append, which the model checks. In this model every void lands *)
 (* after the probe row it names, so the model does not check a void that *)

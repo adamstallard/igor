@@ -261,10 +261,10 @@ own only the probe row it appended, never another bid's row for the same item.
 ### Requirement: Which probe runs settle a condition
 
 A probe item's run meets its condition where the condition recurs in it, and counts as clearing
-where it observes the scope without the condition recurring. A run that observes nothing and a
-voided probe item with no run row do neither. Over one cooldown's probe items, the condition SHALL
-clear only where one counts as clearing and none meets it, and the scope SHALL stop for a longer
-cooldown where one meets it. A run that does neither settles nothing, and the next item may probe.
+where it observes the scope without the condition recurring. A probe run that observes nothing and a
+voided probe item with no run row do neither, and SHALL settle nothing: the next item may probe. *A
+condition's probe items are judged together* says how the probe runs that meet it or count as
+clearing settle it.
 
 #### Scenario: A probe run that observes nothing settles nothing
 
@@ -276,12 +276,26 @@ cooldown where one meets it. A run that does neither settles nothing, and the ne
 - **WHEN** an Igor took a condition's probe item, ended it with no run row and voided its probe row
 - **THEN** the condition neither clears nor stops its scope again, and the next item may probe
 
+### Requirement: A condition's probe items are judged together
+
+For a condition that clears by a probe, the probe items taken since its last occurrence SHALL be
+judged once all their probe rows have ended. The condition SHALL clear where at least one of their
+runs counts as clearing and none meets it, and the scope SHALL stop for a cooldown longer than the
+last where one meets it. This covers only probe runs: a run already under way still meets or clears
+a condition, and a changed discriminator clears it, as the requirements naming them say.
+
 #### Scenario: A meeting probe run outweighs a clearing one
 
 - **WHEN** at midnight two probe items run for one condition, as the midnight exception in *Exactly
   one Igor takes a due probe, decided by the log after it writes* allows, and one run counts as
   clearing while the other meets the condition
 - **THEN** the condition does not clear, and the scope stops for a longer cooldown
+
+#### Scenario: A clearing run does not clear while another probe row is open
+
+- **WHEN** at midnight two probe items run for one condition, and the run row of the one that
+  counts as clearing lands while the other's probe row has not ended
+- **THEN** the condition does not yet clear, and is judged once that probe row ends
 
 ### Requirement: An Igor whose clock is more than 2.5 minutes off bids for no probe
 

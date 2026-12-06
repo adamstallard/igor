@@ -48,6 +48,11 @@
 - [ ] 2.8 Refuse to load a role whose claim settle interval exceeds the largest value task 4.3
       records, fixed as a constant in the code, naming that value in the refusal. Do task 4.3
       before this one
+- [ ] 2.9 Judge a condition's probe outcome once every probe row taken since its last occurrence has
+      ended: it clears where at least one probe run counts as clearing and none meets it, and stops
+      the scope for a cooldown longer than the last where one meets it. Today `conditionOf` lets
+      whichever probe item's run row landed last win. Tests: *A meeting probe run outweighs a
+      clearing one* and *A clearing run does not clear while another probe row is open*
 
 ## 3. Tests
 
@@ -93,11 +98,12 @@
         probe row it names, by the identifier and item as the log holds them after redaction,
         the same way it looks up deferrals and watermarks by their redacted ids
       - #150 (`follow-the-two-gate-workflow`): its text states, as a named exception to this
-        change's rule, that when #150's probe for the drafts condition opens no pull request, a full
-        fresh cooldown passes before the next probe. This change's rule stays general and does not
-        change for #150: a probe run that neither meets nor clears the condition, such as a run that
-        observes nothing, ends its probe row with its run row, and the next item may probe at once,
-        as the scenario *A probe row nobody is taking does not hold the scope* shows
+        change's *Which probe runs settle a condition*, that when #150's probe for the drafts
+        condition opens no pull request, a full fresh cooldown passes before the next probe. This
+        change's requirement stays general and does not change for #150: a probe run that neither
+        meets nor clears the condition, such as a run that observes nothing, settles nothing, and
+        the next item may probe at once, as that requirement's scenario *A probe run that observes
+        nothing settles nothing* shows
       - #150 also owes this: #150 lets a role resume one of its own artifacts, such as a draft pull
         request, and counts that resume as taking the drafts condition's probe item. That resume
         bids with a probe row and waits for the reread like any other probe item, so that two
