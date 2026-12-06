@@ -124,8 +124,7 @@ private level in its run's files* says.
 - **WHEN** igor runs a Linear issue's work in the public `o/web`, a later run on the issue is given
   through `file-answer` the answer to an earlier question on the private `o/api`, and that later
   run's pull request would hold a line of the answer
-- **THEN** the Igor publishes no pull request, and hands the item back saying only that the output
-  held text from a more private repository
+- **THEN** the Igor publishes no pull request, and hands the item back giving as its reason only that the output held text from a more private repository
 
 ### Requirement: A Linear item's words take the most private level in its run's files
 
@@ -463,15 +462,14 @@ Where `file-answer` gave a run an answer from a repository more private than the
 SHALL publish no pull request, comment, handback or questions-branch file for that run holding a
 line of that answer,
 comparing non-blank lines with leading and trailing whitespace removed. It SHALL hand the item back
-instead, saying only that the output held text from a more private repository, and the run's
+instead, giving as its reason only that the output held text from a more private repository, and the run's
 record SHALL note the refusal without the line.
 
 #### Scenario: A pull request quoting a private answer is not published
 
 - **WHEN** a run on an issue of the public `o/web` got the answer `Use the v2 endpoint.` from the
   private `o/api`, and its pull request body holds that line
-- **THEN** the Igor publishes no pull request, and hands the item back saying only that the output
-  held text from a more private repository
+- **THEN** the Igor publishes no pull request, and hands the item back giving as its reason only that the output held text from a more private repository
 - **AND** the run's record notes the refusal and does not hold `Use the v2 endpoint.`
 
 ### Requirement: An Igor publishes the citations its worker reports
@@ -998,10 +996,10 @@ open none of that guard's conditions, since no repository's visibility has chang
 
 ### Requirement: A run given a more private answer keeps a flagged run's log and refusal record
 
-A run *A run given a more private answer writes its records without their content* covers SHALL
-keep an action log of names only and a refusal record holding only the limit and reset time, as
-`task-execution` keeps a flagged run's, since its transcript line ends `See the action log.`,
-which `visibility-guard` alone would not keep, and a provider's whole reply can hold the answer.
+A run that *A run given a more private answer writes its records without their content* covers
+SHALL keep an action log of names only, since its transcript line ends `See the action log.` and
+`visibility-guard` alone would keep no log, and a refusal record holding only what `task-execution`
+keeps for a flagged run, since a provider's whole reply can hold the answer.
 
 #### Scenario: A usage refusal keeps only its limit and reset time
 

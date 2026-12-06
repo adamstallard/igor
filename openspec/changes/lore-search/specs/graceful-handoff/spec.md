@@ -409,11 +409,14 @@ question file never written; that hold opens no `question not kept` notice, as n
 
 #### Scenario: A flagged run under igor run keeps no question
 
-- **WHEN** a flagged run under `igor run` stops on a `personal` question
+- **WHEN** a flagged run under `igor run`, whose state-directory id the Igor can read, stops on a
+  `personal` question
 - **THEN** no file under `flagged-questions` holds it, and no copy of the execution's session logs
   is left on the host
 - **AND** its handoff gives the reason `needs a person`, its ledger row gives `needs a person,
   question not kept`, and no `question not kept` notice opens
+- **AND** its flagged-hold entry names its state-directory id, which is what keeps that notice
+  from counting it
 
 #### Scenario: A flagged run under igor run that did not stop leaves no log copy
 

@@ -127,11 +127,6 @@ item from any run: there no worker runs until those holds are released.
 - **WHEN** an artifact that cannot merge was produced by another party
 - **THEN** the Igor does not act on it
 
-#### Scenario: A conflict on a flagged-held item waits for its release
-
-- **WHEN** bringing the base into the Igor's pull request on a flagged-held item conflicts
-- **THEN** no worker runs to resolve it until the item's flagged holds are released
-
 ## ADDED Requirements
 
 ### Requirement: Execution marks each run for the inquisitor skill
@@ -287,10 +282,11 @@ a transcript.
 ### Requirement: A flagged run's refusal record keeps only its reason
 
 A *refusal record*, written under `refusals/` on the state branch when the provider's reply names a
-usage limit, SHALL keep for a flagged run only the limit and reset time Igor read, or else only
-that the provider refused the run. For any other run it SHALL keep the provider's whole reply, redacted by #217's rule for every write
-to the state branch (*Every write to the state branch, and every text the Igor posts to a tracker
-or code host, is redacted*).
+usage limit, SHALL keep for a flagged run, or one given a more private answer (`lore-firing`), only the
+limit and reset time the Igor read, or else that the provider refused. Any other run's SHALL
+keep the provider's whole reply, redacted by #217's rule for every write to the state branch
+(*Every write to the state branch, and every text the Igor posts to a tracker or code host, is
+redacted*).
 
 #### Scenario: A refusal on a flagged run keeps only its reason
 
@@ -305,12 +301,13 @@ or code host, is redacted*).
 
 #### Scenario: A refusal on any other run keeps the provider's reply
 
-- **WHEN** the provider refuses a run that is not flagged
+- **WHEN** the provider refuses a run that is neither flagged nor given a more private answer
+
 - **THEN** its refusal record holds the provider's whole reply, redacted
 
 ### Requirement: A flagged run's ledger row keeps only names and fixed words
 
-A flagged run's ledger row SHALL keep each command the sandbox denied only as its *name*: its words
+A flagged run's ledger row, or one given a more private answer (`lore-firing`), SHALL keep each command the sandbox denied only as its *name*: its words
 up to the first that does not start with a lowercase letter and hold only lowercase letters,
 digits and hyphens, and at most three. Its `reason` SHALL hold only fixed words for the kind of reason, such as `error`,
 `needs a person` or `silent after 10m`, never text the run produced. The row SHALL list no path the worker changed, only how many.
@@ -322,7 +319,9 @@ digits and hyphens, and at most three. Its `reason` SHALL hold only fixed words 
 
 #### Scenario: Any other run's ledger row keeps a denied command whole
 
-- **WHEN** the sandbox denies `gh issue comment 12 --body "…"` in a run that is not flagged
+- **WHEN** the sandbox denies `gh issue comment 12 --body "…"` in a run that is neither flagged
+  nor given a more private answer
+
 - **THEN** the run's ledger row records the whole command
 
 #### Scenario: A flagged run's ledger row keeps only the kind of its reason

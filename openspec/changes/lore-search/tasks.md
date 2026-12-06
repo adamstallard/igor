@@ -182,8 +182,8 @@
       judged by the serving process's start id or the `igor run`'s run lock (`pinned-skills`), and
       what opens the `release stuck` and `hold mismatch` notices, which 5.5 builds. No worker resolves a conflict on a flagged-held item's pull request until its flagged holds
       are released. Tests for each
-      scenario of the `work-triage` requirements, of the `work-claiming` requirement this
-      change modifies and of *A conflict on a flagged-held item waits for its release*. Keep to the TLA+ model in `model/`, which the `tla-lore-search` workflow
+      scenario of the `work-triage` requirements, and of the `work-claiming` requirement this
+      change modifies. Keep to the TLA+ model in `model/`, which the `tla-lore-search` workflow
       runs: the tests and code keep to its invariants, and build one comparison of the record with
       the ledger, not a rule for each kind of mismatch
 - [ ] 5.4 `igor release`'s role argument, through which it acts as that role's App, and its

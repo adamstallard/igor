@@ -32,16 +32,18 @@ open while any item it was opened for is still affected, clearing only when none
 
 ### Requirement: There are three notices
 
-The notices SHALL be `question not kept` (`graceful-handoff`), whose item is affected while it is
-flagged-held by a hold whose question was not kept, except one whose entry names an `igor run`, which keeps
-nothing; a hold with no state-directory id always counts; `release stuck` (`work-triage`), whose item is affected while its requested release
+The notices SHALL be `question not kept` (`graceful-handoff`), whose item is affected while a hold
+whose question was not kept holds it, unless an `igor run`, which keeps no question, made that
+hold's entry and the entry names its state-directory id; `release stuck` (`work-triage`), whose item is affected while its requested release
 is stuck; and `hold mismatch` (`work-triage`), whose item is affected while its flagged-hold
 record, the ledger and a state directory's files disagree.
 
 #### Scenario: An igor run's hold opens no question-not-kept notice
 
-- **WHEN** a flagged run under `igor run` stops on a question
-- **THEN** its item is flagged-held, and the `question not kept` notice does not count it
+- **WHEN** a flagged run under `igor run` with a readable state-directory id stops on a question
+
+- **THEN** its item is flagged-held, its hold's entry names that id, and the `question not kept`
+  notice does not count it
 
 ### Requirement: A notice is rebuilt each cycle and kept nowhere
 
