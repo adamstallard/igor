@@ -4,8 +4,7 @@
 
 Proposing SHALL group candidates by their **dominant author**, the author with the most provenance
 items, and open one pull request per dominant author holding that author's candidates, on a branch with a recognizable
-prefix, which nothing relies on, since anyone can use it. Proposing SHALL work on any directory of candidates, mined or hand-authored. An entry a run
-proposes is the exception, proposed and assigned as *The Igor proposes a run's lore entries as
+prefix, which recognizing a proposal MUST NOT depend on. Proposing SHALL work on any directory of candidates. A run's entry is the exception to this grouping and assignment, proposed and assigned as *The Igor proposes a run's lore entries as
 provisional* says.
 
 #### Scenario: Batch split by dominant author

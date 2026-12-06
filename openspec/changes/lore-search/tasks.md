@@ -91,8 +91,7 @@
       role fixture that lists it
 - [ ] 3.10 Before publishing a pull request, comment or handback for a run that `file-answer` gave
       a more private answer, the Igor compares the text's non-blank trimmed lines with the
-      answer's and refuses on any match. Tests for *The loop publishes no line of a more private
-      answer*
+      answer's and refuses on any match. Such a run also writes no transcript. Tests for *The loop publishes no line of a more private answer* and *A run given a more private answer writes no transcript*
 
 - [ ] 3.11 A Linear item's repository is the one igor runs its work in, and a Linear item counts
       as private. Tests for *The item's repository is where its work runs*, once #161 gives igor a

@@ -179,8 +179,7 @@ no citation.
 Under `igor serve`, a run's search channel SHALL be a Unix socket owned by the Igor's user and the
 group of the run's slot user, mode 0660, so only that run's worker and the Igor reach it, since
 #242's *On its own host, each worker slot runs as a worker user of its own* gives each concurrent
-worker its own user and group. Under `igor run` the worker is the Igor's own user, so the channel
-is not kept apart, as no skill script runs there either.
+worker its own user and group. Under `igor run` the worker is the Igor's own user, so the channel is not kept apart.
 
 #### Scenario: No other process reaches a run's search channel
 
@@ -215,10 +214,9 @@ lowercased, each counted once. A term SHALL match where it equals a whole word o
 - **AND** the worker then runs `igor lore-search` with text that matches it
 - **THEN** the result shows the entry as it was when the run read the store
 
-### Requirement: igor lore-search ranks and caps its lore hits as filter 1 does
+### Requirement: igor lore-search ranks and caps its lore hits as the inquisitor skill's first filter does
 
-The command SHALL put first the hits matching the most terms, ties in any order; keep at most 20; and say when that cap left some out. shared-skills' *Filter 1 matches terms as plain text and caps its
-hits* states the same rule. Every rule that keeps a hit out SHALL apply before the cap.
+The command SHALL put first the hits matching the most terms, ties in any order; keep at most 20; and say when that cap left some out. Every rule that keeps a hit out SHALL apply before the cap.
 
 #### Scenario: The search ranks by how many terms match
 
@@ -840,18 +838,19 @@ and as `answered_by` SHALL get its login with `[bot]` added.
 
 ### Requirement: A more private question's repository stays on the host
 
-Where a handback question concerns a repository more private than the lore repository, the
-handback record SHALL hold neither that repository, the concerns line nor the hash. The Igor SHALL
-keep the three in a file per handback comment under `handbacks/` in its state directory, following
-no link, and under `igor run`, where a later worker could read it and no miss check runs, nowhere.
-Where no file is written, the run's ledger row SHALL say no process can check the question.
+Where a handback question concerns a repository more private than the lore repository, an
+`internal` one counting as private, the handback record SHALL hold neither that repository's name,
+the concerns line nor the question's hash. The Igor SHALL keep the three, opening no link, in a
+file per handback under `handbacks/` in its state directory, and under `igor run`, where a later
+worker could read it, nowhere. Where none is written, the ledger row SHALL say no process can
+check the question.
 
 #### Scenario: A private repository's name stays off a public state branch
 
 - **WHEN** a handback's question concerns the private `o/secret`, and the lore repository is public
-- **THEN** the state branch's handback record holds the question's number, and neither its hash,
-  `o/secret` nor its concerns line
-- **AND** the Igor's state directory holds all three under `handbacks/`
+- **THEN** the state branch's handback record holds the question file's date and suffix, no
+  number, since it is asked on `o/secret`'s questions branch, not in the handback, and neither its hash nor `o/secret`
+- **AND** the Igor's state directory holds `o/secret` and the hash under `handbacks/`
 
 #### Scenario: Under igor run a more private question's details are kept nowhere
 
@@ -866,6 +865,20 @@ Where no file is written, the run's ledger row SHALL say no process can check th
 - **WHEN** a handback's question concerns the private `o/secret`, and the Igor cannot write its
   `handbacks/` file
 - **THEN** the run's ledger row says that question can be checked by no process
+
+### Requirement: A run given a more private answer writes no transcript
+
+Where `file-answer`, the skill script that gives a later run a person's answer, gave a run an
+answer from a repository more private than the lore repository, whose visibility its state branch
+shares,
+the run SHALL write no transcript to the state branch, as *A flagged run writes no transcript*
+(`task-execution`) sets for a flagged run, since its transcript holds that answer.
+
+#### Scenario: A private answer stays out of a public state branch's transcript
+
+- **WHEN** `file-answer` gives a later run on an item of the public `o/web` the answer to a question
+  on the private `o/api`, and the lore repository is public
+- **THEN** that run's transcript path holds only the withheld line
 
 ### Requirement: Only the process holding a private question's repository checks it
 

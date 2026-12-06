@@ -117,6 +117,20 @@ private repository it concerns (`lore-firing`) and it is not about a way of work
 - **WHEN** a worker's question asks whether `alice` prefers to review small pull requests
 - **THEN** the handoff says only that a question waits for an answer, and no file is pushed for it
 
+### Requirement: A question kept out of the handoff stays out whatever asks for it
+
+A question that *A question whose context some readers cannot see is held back* keeps out of the
+handoff, or that `lore-firing` asks on a more private repository's questions branch, SHALL not be
+stated in the handoff even where another rule, such as `directed-interaction`'s *Ambiguity is
+asked about rather than guessed at*, would have the handoff state it; the handoff still says that
+a question waits or stops the work.
+
+#### Scenario: An ambiguity whose context is hidden is not stated
+
+- **WHEN** a worker cannot act on an item as written, and the question it would ask needs a file
+  only some of the item's readers can see
+- **THEN** the handoff says only that a question stops the work, and does not state it
+
 ### Requirement: A question's text holds no mention or line igor gives meaning to
 
 The Igor SHALL hold back, as *A question whose context some readers cannot see is held back* does,
