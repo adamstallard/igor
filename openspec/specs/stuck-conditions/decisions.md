@@ -164,7 +164,7 @@
   either counts in the cooldown the first starts, as the headers of those model files explain. So
   that rule rests on task 2.14's tests of *Two meeting run rows at midnight start one cooldown*
   and *A meeting run row accepted late ahead of the occurrence row replaces it*.
-  Evidence: the `SpendRecord` interface in [src/budget.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/budget.ts#L243-L275) has no identifier field
+  Evidence: the `SpendRecord` interface in [src/budget.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/budget.ts#L243-L277) has no identifier field
 - **Rationale: A probe's append deadline and probe settle interval are fixed in code.**
   The deadline is 30 seconds, about twelve times the slowest append measured: 2.01 seconds for
   the contents GET and PUT, plus the GET of the branch ref that comes first, which was not timed:
@@ -184,19 +184,20 @@
   The largest claim settle interval is 10 minutes. `SWEEP_AFTER_MS` is the run ceiling plus 60
   minutes, and the ceiling counts from the worker's spawn, so those 60 minutes, less the 5-minute
   margin, must cover everything else in a live probe row's life: 55 minutes. An item can probe up
-  to five condition keys, bidding for one at a time: its role's `commands` and `allow`, its seat's
-  `token` and `credential`, and its App's `credential`. For each, the row's append up to its
+  to four condition keys, bidding for one at a time: its role's `commands` and `allow`, and its
+  seat's `token` and `credential`. The App credential of the item's Igor is never due, so never probed. For each, the row's append up to its
   30-second deadline, the 5 minutes 30 seconds of probe settle interval and the read after it take
-  at most about 6 minutes 30 seconds, 32 minutes 30 seconds for five. The other steps took seconds
+  at most about 6 minutes 30 seconds, 26 minutes for four. The other steps took seconds
   each when measured, or were not timed and make a few requests each, and get allowances: 5
   minutes for provisioning a larger repository; 1 minute for publication, enough for about 80
   changed files at the measured rate; 1 minute for the run row's append; and 1 minute for the rest
   together, which is taking and verifying the claim and its comment, the merge that brings the
   tree up to date before the worker, the claim checkpoint and the release or handoff comment after
-  the worker, and the state writes made before the run row. That leaves 14 minutes 30 seconds for the
-  claim settle interval, rounded down to 10. The shipped default of 10 seconds is far under it.
+  the worker, and the state writes made before the run row. That leaves 21 minutes for the claim
+  settle interval. The cap is 10, about half, so the margin survives allowances that prove short
+  by up to 11 minutes. The shipped default of 10 seconds is far under it.
   Evidence: the lapse bound is the run ceiling plus an hour, [`SWEEP_AFTER_MS` in src/sweep.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/sweep.ts#L25), and the ceiling's timer is set when the worker is spawned, [`watchWorker` in src/execute.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/execute.ts#L780-L786)
-  Evidence: an item's probes are its role's due conditions, its App's among them, and its seat's, [`gate` in src/wiring.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/wiring.ts#L112-L158), [`roleConditions` in src/conditions.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/conditions.ts#L287-L289)
+  Evidence: an item's probes are its role's and its seat's due conditions, [`gate` in src/wiring.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/wiring.ts#L112-L158), and an App's credential condition is never due, [`conditionOf` in src/conditions.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/conditions.ts#L224-L228)
   Evidence: publication posts one blob per changed file, which the measurement under the entry above made for one file, [`createBranchWithFiles` in src/github.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/github.ts#L74-L81)
 - **Rationale: An Igor's reread after its probe row lands is fresh, in storage order.**
   Every Igor appends through GitHub's contents API and reads the log back through it. A read that

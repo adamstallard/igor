@@ -39,7 +39,7 @@
       once the previous one decides, and is taken only where its row decides for every key; change
       `probe` in `src/wiring.ts`, which appends every key's row at once
 - [ ] 2.2 Give a probe row's append, and no other append, a deadline of 30 seconds, task 4.1's
-      figure, that bounds the whole append, including any retry, and set the probe settle
+      figure, that bounds the whole append, which is not retried, and set the probe settle
       interval to the longer of twice that deadline and the deadline plus 5 minutes, which is 5
       minutes 30 seconds
 - [ ] 2.3 The read in 2.1 fails as a whole, and the caller voids its rows, where the list of
@@ -53,8 +53,9 @@
       row naming the row it tried to write
 - [ ] 2.6 Apply 2.1 to 2.5 at every caller: both loops in `src/serve.ts`, and the claim, catch-up
       and cycle paths in `src/cli.ts`
-- [ ] 2.7 In `src/state.ts`, keep the `Date` header of the latest GitHub response; in `probe` in
-      `src/wiring.ts`, before each bid and each judging read, compare it with the Igor's clock.
+- [ ] 2.7 In `src/state.ts`, keep the `Date` header of the latest GitHub response and the Igor's
+      clock reading when it arrived; in `probe` in `src/wiring.ts`, before each bid and each
+      judging read, compare the two.
       Beyond 2.5 minutes apart, bid for no probe and judge no cooldown, and write to the
       process's output, not the execution log, how far off the clock is. Tests: *An Igor whose
       clock is 3 minutes off bids for no probe* and *An Igor whose clock is 3 minutes ahead
@@ -130,7 +131,7 @@
 - [x] 4.3 Check that `SWEEP_AFTER_MS` still exceeds by at least 5 minutes the longest a live probe
       row can go before the run row that ends it, and record the largest claim settle interval
       that keeps the margin, since the claim settle interval falls inside that life, between the
-      reread and the run. It is 10 minutes, a sum that allows for an item probing all five condition keys an item can; the Rationale entry for *A role whose claim settle interval
+      reread and the run. It is 10 minutes, about half of what the sum leaves for an item probing all four condition keys an item can probe; the Rationale entry for *A role whose claim settle interval
       would break the lapse margin is refused* in `openspec/specs/stuck-conditions/decisions.md`
       holds the parts measured and the sum. Task 2.8 refuses a role over it, and the shipped
       default of 10 seconds is under it
@@ -162,39 +163,39 @@
         it from that void row instead. The next probe row names that
         row's identifier
       - #140 (`directed-interaction`): #140 defers a mention while a condition stops work in the
-        scope,
-        and makes the earliest held mention whose run could hit its fault the condition's probe
+        scope, and makes the earliest held mention whose run could hit the condition's fault the condition's probe
         item. The Igor taking that mention bids with a probe row and waits for the reread like
         any other probe item, its run row names that probe row, and #140's text allows for a
         second probe item, the one the midnight exception lets through, rather than saying "one
         probe item". #140 defines answer-only runs and archives after this change, so #140 carries the
-        exemption of an answer-only probe item from the claim, as a MODIFIED copy of *Exactly one
-        Igor takes a due probe, decided by the log after it writes* whose take rule reads "and,
-        where it takes a claim, its claim on the item holds", with the added requirement below,
-        that requirement's scenarios and its Rationale entry. The wording may be adapted to #140's terms but not
-        weakened:
+        exemption of an answer-only probe item from the claim as an ADDED requirement, the one
+        below, with its scenarios and its Rationale entry, and leaves *Exactly one Igor takes a due
+        probe, decided by the log after it writes* unmodified. The requirement stands alone: it
+        sets aside that rule's claim condition for an answer-only probe item and applies the rest
+        of that rule unchanged. The wording may be adapted to #140's terms but not weakened:
 
         ```text
         ### Requirement: An answer-only probe item is taken without a claim
 
-        An answer-only run answers a mention and takes no claim. Where one is a condition's
-        probe item, its Igor SHALL take it on the two log checks of *Exactly one Igor takes a due
-        probe, decided by the log after it writes* alone, its row deciding for each key and no
-        meeting or clearing run row of the cooldown. The mentioned item SHALL be the item its
-        probe row names.
+        An answer-only run answers a mention and takes no claim. Where the item an answer-only run
+        answers is a condition's probe item, which that run's probe row SHALL name, the clause of
+        *Exactly one Igor takes a due probe, decided by the log after it writes* requiring that the
+        Igor's claim holds SHALL NOT apply, and the rest of that requirement SHALL apply unchanged,
+        so that its Igor takes the item on that requirement's checks of the log alone.
 
         #### Scenario: An answer-only probe item whose row decides is taken
 
-        - **WHEN** an answer-only run is a condition's probe item, and its Igor's reread shows
-          its probe row deciding and no meeting or clearing run row of the cooldown
+        - **WHEN** the item an answer-only run answers is a condition's probe item, and its Igor's
+          reread of the log after its probe row lands shows that row deciding, and no run row of
+          the cooldown that met the condition or counts as clearing it
         - **THEN** its Igor takes the item and posts the answer, with no claim, and its run row
-          names its probe row
+          names each of its probe rows
 
         #### Scenario: An answer-only probe item whose row does not decide is not taken
 
-        - **WHEN** an answer-only run would be a condition's probe item, and its Igor's reread
-          shows another Igor's probe row deciding
-        - **THEN** its Igor takes no item and voids its probe row
+        - **WHEN** the item an answer-only run answers is a condition's probe item, and its
+          Igor's reread of the log shows another Igor's probe row deciding
+        - **THEN** its Igor takes no item and appends a void row naming its own probe row
 
         Rationale: An answer-only run never claims an item, so the take rule's claim condition
         could never hold, and a mention that gets only an answer could never be a condition's
@@ -208,8 +209,8 @@
         allowed up to 60 minutes, fall inside a probe item's life between its probe row and its
         run row, which the 55 minutes the lapse margin leaves cannot hold. #189's text must keep a
         probe item's life at least 5 minutes inside `SWEEP_AFTER_MS`, by raising that constant or
-        by keeping the second run and the checks out of a probe item, as the same Constraint
-        requires
+        by keeping the second run and the checks out of a probe item, as the Constraint in
+        `openspec/specs/task-execution/decisions.md` on lengthening a probe item's life requires
       - #82 (`stopped-scope-visible`): its listing shows "when its probe is due" as an instant.
         Under this change's *A probe is due once its cooldown has passed and no probe row holds
         the scope*, a probe is due only once no probe row holds the scope as well. #82's text must
@@ -236,7 +237,8 @@
         interval; if this change archives second, its copy first takes in #242's rule that the
         claim's re-read looks for a stop said since the item was read. And #242's design decision
         25, which leaves a probe keepalive and a 30-minute maximum poll interval to this change,
-        drops them. This change needs neither the keepalive nor that poll interval: #242 left both
+        drops them, and its decision 17, which says this change proposes that poll interval, drops
+        that statement. This change needs neither the keepalive nor that poll interval: #242 left both
         to this change in case the lapse margin failed, and task 4.3 found that `SWEEP_AFTER_MS`
         outlasts a live probe row by at least 5 minutes for any claim settle interval up to 10
         minutes.

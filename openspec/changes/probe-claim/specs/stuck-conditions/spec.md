@@ -162,9 +162,16 @@ is unended; no other decides meanwhile, save a row its Igor gave up on that land
 - **THEN** the row holds the scope until it lapses, and every Igor in the scope then reads it as
   ended
 
+#### Scenario: A probe row whose run row and void row are both refused holds the scope until its lapse
+
+- **WHEN** an Igor's probe row has landed, whether or not it then took the item, and the state
+  branch then refuses every write, so that neither a run row nor a void row naming it lands
+- **THEN** the probe row holds the scope until it lapses, no cooldown starts from that probe, and
+  once the row lapses the probe is due again, the cooldown before it having passed
+
 ### Requirement: A probe's append deadline and probe settle interval are fixed in code
 
-The append deadline is how long an Igor waits for a probe row's append, retries included, before
+The append deadline is how long an Igor waits for a probe row's append, which it does not retry, before
 treating it as failed; no other append has one. The probe settle interval, distinct from
 `work-claiming`'s, is the longer of twice the deadline and the deadline plus the 5 minutes of skew allowed
 between hosts. Both SHALL be fixed in code, not configured, because every Igor's probe settle
@@ -265,6 +272,12 @@ tried to write. A void row SHALL end no probe row but the one it names.
 
 - **WHEN** an Igor's probe-row append fails, or it cannot tell whether the append landed
 - **THEN** it takes no item, and appends a void row naming the row it tried to write
+
+#### Scenario: A probe row the state branch refused holds nothing
+
+- **WHEN** the state branch refuses an Igor's probe-row append, and then refuses its void row
+- **THEN** it takes no item, no row of that attempt holds the scope, no cooldown starts from it,
+  and the probe stays due
 
 #### Scenario: A failed read or a lost claim voids the row
 

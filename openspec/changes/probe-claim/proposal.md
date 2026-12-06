@@ -42,12 +42,12 @@ is claimed and a worker spent against a fault that is probably still there.
   bypasses the cache.
 - **Other changes:** this change cites only requirements already in force. It modifies four:
   `work-claiming`'s *A claim is verified after a settle interval*, which #242 also modifies;
-  `role-config`'s *Timing values are configurable with stated defaults*, which #242 also
-  modifies, and `stuck-conditions`' *A condition is rebuilt from the execution log alone* and
+  `role-config`'s *Timing values are configurable with stated defaults*, which #143 and #242
+  also modify; and `stuck-conditions`' *A condition is rebuilt from the execution log alone* and
   *A condition clears by not recurring, and a probe is what observes that*, which #175 and #171
-  also modify. #242, #175 and #171 archive later, so their copies of those requirements must
+  also modify. #143, #242, #175 and #171 archive later, so their copies of those requirements must
   restate this change's text, #242's copy of *A claim is verified after a settle interval*
-  included (task 4.4).
+  included, though #242 rewords that requirement too, so the two are merged by hand (task 4.4).
   [#204](https://github.com/adamstallard/igor/issues/204), which states the whole archive
   order, lists this change next, just after #101 (already archived), so that this change is not
   queued behind changes it has nothing to do with.
