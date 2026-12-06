@@ -1,0 +1,69 @@
+## ADDED Requirements
+
+### Requirement: A two-phase run with nothing to publish hands off on its pull request
+
+Where a revision or phase two of the two-phase workflow (`two-phase-workflow`) leaves nothing to
+publish, the reply that `two-phase-workflow` has the Igor post on its pull request SHALL be
+its handoff, posted before it releases the claim, and it SHALL post no handoff on the item,
+whatever *An Igor never goes silent on a claimed item* says of where a handoff goes.
+
+#### Scenario: A two-phase run with nothing to publish hands off on its artifact
+
+- **WHEN** a revision or phase two of the two-phase workflow leaves nothing to publish
+- **THEN** the Igor replies on the artifact before releasing, and that reply is its handoff, as
+  `two-phase-workflow`'s *A revision that changes nothing is answered and handed off* and *A
+  phase two that implements nothing hands off* require
+- **AND** no separate handoff is posted on the item
+
+### Requirement: A run that ends before its consistency read is recorded posts no handoff
+
+Where the budget gate refuses a run's consistency read or its fix round, a seat's limit cuts
+either off, or the read could not be made, the Igor SHALL release its claim and post no
+handoff, overriding *An Igor never goes silent on a claimed item* and the handoff `seat-budget` has a
+refused run post.
+The exception, with the handoff `seat-budget` or `stuck-conditions` requires, is a refused
+read whose wait needs a person (*A refused read waits in silence only where the wait ends by
+itself*).
+
+#### Scenario: A read refused by the budget ends the run without a handoff
+
+- **WHEN** a run's worker commit is on the pull request, and the budget gate does not admit the
+  read's run because the role's seats are spent until a usage window resets
+- **THEN** the Igor releases its claim and posts no handoff, on the item or on the pull request
+
+#### Scenario: A read no seat can run without a person is the exception
+
+- **WHEN** the budget gate refuses a run's read because every seat the role draws on is passed
+  over for an open stuck condition
+- **THEN** before it releases its claim the Igor posts on the item whichever handoff
+  `seat-budget` or `stuck-conditions` requires for a worker's run refused for that cause, and
+  posts none where neither requires one
+
+#### Scenario: A fix round cut off ends the run the same way
+
+- **WHEN** a seat's limit cuts off the fix round
+- **THEN** the Igor releases its claim and posts nothing
+
+#### Scenario: A run whose script cannot run ends without a handoff
+
+- **WHEN** a run's worker commit is on the pull request, and spec-check's script cannot run
+- **THEN** the Igor releases its claim and posts no handoff, on the item or on the pull request
+
+#### Scenario: A run whose read ended without a report ends the same way
+
+- **WHEN** the read's run ends without a report, and the budget did not end it
+- **THEN** the Igor releases its claim and posts no handoff
+
+### Requirement: A refused step before a read's commit ends the run as a refused read does
+
+Where the budget gate refuses, or a seat's limit cuts off, the call of a step that a change in
+force puts before the push of a read's commit, the Igor SHALL end the run as *A run that ends
+before its consistency read is recorded posts no handoff* has it end for a refused read.
+
+#### Scenario: A refused step after a fix round posts nothing
+
+- **WHEN** a change in force puts a step before the push of a read's commit, and the gate
+  refuses that step's call because the seat is at 100% of a window
+- **THEN** the Igor releases its claim and posts no handoff, on the item or on the pull
+  request
+
