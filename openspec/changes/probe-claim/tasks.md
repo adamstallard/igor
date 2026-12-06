@@ -2,15 +2,15 @@
 
 - [ ] 1.1 Give every probe row an identifier unique to it, and have a void row carry the
       identifier of the row it ends
-- [ ] 1.2 In `probeRunning`, which answers for one condition key, the probe row that holds the
-      condition's scope, stopping work there while the probe runs, is an unended probe row of an
-      earlier cooldown where there is one (task 1.4a); otherwise it is found among the probe rows
-      whose named occurrence row (task 2.13) is the condition's last occurrence row: the oldest of
-      them, in storage order, that has not ended or lapsed.
-      Read
-      storage order as each partition's line order, earlier days first, and accept that it can
-      differ from the order the store accepted the rows at midnight, where a row stamped before
-      midnight can be accepted after a row already in the next day's file. This replaces the walk that answers from the newest probe row
+- [ ] 1.2 Make `probeRunning`, which answers for one condition key, return the probe row that
+      holds the condition's scope, which stops work in that scope while the probe runs. That row
+      is the oldest unended probe row of an earlier cooldown where there is one (task 1.4a);
+      otherwise it is found among the probe rows whose named occurrence row (task 2.13) is the
+      condition's last occurrence row: the oldest of them, in storage order, that has not ended
+      or lapsed. Read storage order as each partition's line order, earlier days first, and
+      accept that it can differ from the order the store accepted the rows at midnight, where a
+      row stamped before midnight can be accepted after a row already in the next day's file.
+      This replaces the walk that answers from the newest probe row.
 - [ ] 1.2a The lapse 1.2 uses is `SWEEP_AFTER_MS`, as now. Tests: a row older than it has lapsed
       and a younger one has not
 - [ ] 1.3 A void row ends only the probe row whose identifier it carries, wherever it lands; a
@@ -19,8 +19,8 @@
       whether it is its own
 - [ ] 1.4a An unended probe row of an earlier cooldown holds the scope for its key until its run
       row, void row or lapse ends it, even after a later occurrence lands: task 1.2 finds it as the
-      row holding the scope, task 1.4 exposes it, and no probe row of the new cooldown decides or
-      is judged meanwhile. Tests: *A probe row of an earlier cooldown holds the scope after a later
+      row holding the scope, task 1.4 exposes it, and no probe row of the new cooldown decides, so
+      none of its probe items is taken or judged meanwhile. Tests: *A probe row of an earlier cooldown holds the scope after a later
       occurrence*
 - [ ] 1.5 Make `readLog` cache only partitions older than the reader's yesterday, so every read
       of the log shows a void or run row accepted late into yesterday's partition, and correct
@@ -89,18 +89,21 @@
       cooldown from the occurrence row it names, not from where it sits after the last
       occurrence, both to pick the deciding probe row and to judge and list probe rows.
       Tests: *A probe row filed after a new occurrence stays in its own cooldown*
-- [ ] 2.14 Give every run row and `check` row an identifier unique to the row when it is written,
-      in the append path every writer shares, so that rows other changes add, such as #143's
-      `check` row and #173's run rows, carry one too;
-      on `main` a `SpendRecord` (`src/budget.ts`) carries `at`, `kind`, `seat`, `role`, `costUsd`,
-      `cures`, `denials`, `tokenFingerprint`, `workerless`, `item`, `key`, `met`,
-      `discriminator` and `void`, and no identifier. A probe row names its occurrence row by that
-      identifier. Where two of a cooldown's probe items' run rows meet the condition, the first in
-      storage order is the occurrence row, it counts as one recurrence, and a probe row naming
-      either counts in the cooldown it starts. Tests: *A run row and a check row carry
+- [ ] 2.14 Give every run row and `check` row an identifier unique to the row when it is
+      written, in the append path every writer shares, so that rows other changes add, such as
+      #143's `check` row and #173's run rows, carry one too; on `main` a `SpendRecord`
+      (`src/budget.ts`) carries `at`, `kind`, `seat`, `role`, `costUsd`, `cures`, `denials`,
+      `tokenFingerprint`, `workerless`, `item`, `key`, `met`, `discriminator` and `void`, and no
+      identifier. A probe row names its occurrence row by that identifier. Where two of a
+      cooldown's probe items' run rows meet the condition, the first in storage order is the
+      occurrence row, the two count as one recurrence, and a probe row naming either counts in
+      the cooldown the occurrence row starts. Tests: *A run row and a check row carry
       identifiers*, *A probe row names its occurrence row's identifier*, *Two meeting run rows
       at midnight start one cooldown* and *A meeting run row accepted late ahead of the
-      occurrence row replaces it*
+      occurrence row replaces it*. Whatever row starts a cooldown is its occurrence row,
+      including a probe run row after which another capability's exception starts a further
+      cooldown. Tests: *A further cooldown after a probe run that met nothing names that run
+      row*
 
 ## 3. Tests
 
@@ -154,7 +157,9 @@
         change's requirement stays general and does not change for #150: a probe run that neither
         meets nor clears the condition, such as a run that observes nothing, settles nothing, and
         the next item may probe at once, as that requirement's scenario *A probe run that observes
-        nothing settles nothing* shows
+        nothing settles nothing* shows. The occurrence row of #150's further cooldown is the probe
+        run row it follows, under this change's *A row that starts a cooldown is its
+        occurrence row*, so the next probe row names that run row's identifier
       - #150 also owes this: #150 lets a role resume one of its own artifacts, such as a draft pull
         request, and counts that resume as taking the drafts condition's probe item. That resume
         bids with a probe row and waits for the reread like any other probe item, so that two

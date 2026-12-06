@@ -478,8 +478,9 @@ HeldOnlyByItsProbe ==
 \* Requirement *A probe row ends with its run, its own void row or its lapse*:
 \* a probe row holds the scope for its key until it ends, even after a later
 \* occurrence lands. So no Igor takes a probe item while a probe row of an
-\* earlier cooldown is unended. With ExactlyOneProbe, which covers one
-\* cooldown, this gives one probe per key at a time. It holds with
+\* earlier cooldown is unended, as that row's probe item may still be
+\* running. ExactlyOneProbe cannot see such a row when its Igor is idle, as
+\* a loser is while its void row is in flight; this property can. It holds with
 \* KeyWide TRUE; NoKeyWide.cfg shows it fails without.
 OneProbePerKey ==
     (\E i \in Igors : pc[i] \in {"claiming", "running"}) => Earlier(log) = {}

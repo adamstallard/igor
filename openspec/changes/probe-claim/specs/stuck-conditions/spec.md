@@ -96,20 +96,35 @@ further recurrence, and a row naming it SHALL count in the cooldown the first st
 - **THEN** the reader's next read takes the second as the occurrence row, and a probe row naming
   either still counts in the cooldown the occurrence row starts
 
+### Requirement: A row that starts a cooldown is its occurrence row
+
+Whatever row starts a cooldown SHALL be that cooldown's occurrence row, which the cooldown's probe
+rows name by its identifier. This covers a cooldown that a rule in another capability starts after a
+probe run row that neither met nor cleared the condition, such as a full cooldown after a drafts
+probe that opened no pull request: that run row is its occurrence row.
+
+#### Scenario: A further cooldown after a probe run that met nothing names that run row
+
+- **WHEN** a rule in another capability, such as a full cooldown after a drafts probe that opened no
+  pull request, starts a further cooldown after a probe run row that neither met nor cleared the
+  condition
+- **THEN** that run row is the further cooldown's occurrence row, and the next probe row names its
+  identifier
+
 ### Requirement: A probe row ends with its run, its own void row or its lapse
 
-A probe row ends with a later run row naming it, a void row naming it wherever it lands, a judgement
-row of its cooldown that leaves it out, or its lapse under the shared lapse rule. It decides while
-it is the oldest unended probe row in storage order for its key and its cooldown, and that cooldown
-is current. It SHALL hold the scope for its key until it ends, ceasing for an Igor that reads its
-end; meanwhile no other probe row for its key decides, save a given-up one landing ahead at
-midnight.
+A probe row ends with a later run row naming it, a void row naming it wherever it lands, its lapse,
+or a judgement row of its cooldown leaving it out. It SHALL hold the scope for its key until it
+ends, ceasing for an Igor that reads its end. It decides, letting its Igor take the item, while it
+is the oldest unended probe row for its key in storage order and its cooldown is current; no other
+decides meanwhile, save a given-up one landing ahead at midnight, whose Igor takes nothing.
 
 #### Scenario: A probe row of an earlier cooldown holds the scope after a later occurrence
 
 - **WHEN** a probe row of one cooldown is unended, its void row still on its way, and a meeting run
   row starting the next cooldown lands
-- **THEN** no Igor takes or judges a probe of the new cooldown until that probe row ends
+- **THEN** no Igor takes a probe item of the new cooldown until that probe row ends, so no probe
+  item of the new cooldown is judged meanwhile
 
 #### Scenario: An end accepted late into yesterday's partition is read
 

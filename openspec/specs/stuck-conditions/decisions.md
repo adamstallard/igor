@@ -80,16 +80,17 @@
   order, and the judgement row lists the probe rows of its own cooldown only.
   Evidence: in `ProbeClaimMember.tla`, a meeting run row of occurrence 0's probe items starts occurrence 1, and rows land anywhere in storage order. `JudgedWithOwnCooldown` says a reader that finds a cooldown ready to judge judges it from the probe rows naming its occurrence. Where membership comes from the occurrence a row names, in `ProbeClaimMember.cfg`, the property holds by definition, so its passing is no evidence for the rule. The evidence is that TLC finds a violation where membership comes from storage order, in `negative/NoOccurrenceMember.cfg`: a meeting run row lands ahead of another probe item's row of the same occurrence, and the reader judges that occurrence's cooldown without it. [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs both, and requires the second to fail
 - **Rationale: A probe row ends with its run, its own void row or its lapse.**
-  One probe per key at a time. A probe row that has not ended may still be at work: where two
-  probe items of one cooldown run at midnight, one's meeting run row can land while the other's
-  run is still under way or its run row on its way, and that run can meet the condition or clear
-  it. If a later occurrence released the scope, a probe of the new cooldown could then be taken
-  and judged while the earlier one is still under way, so two probes of one key would overlap, and
-  the new cooldown would be judged from a log that lacks the earlier run's outcome. A reader
-  cannot tell a row still at work from one whose void row is merely in flight, so every unended
-  row holds the scope until its run row, void row or lapse ends it. The cost is a wait no longer
-  than the lapse rule allows. The model reaches the second case only, and that is enough to show
-  the per-cooldown reading takes a probe while an earlier row is unended.
+  A stopped scope lets exactly one probe item through at a time. A probe row that has not ended
+  may still have its probe item running: where two probe items of one cooldown run at midnight,
+  one's meeting run row can start the next cooldown while the other is still running. If that
+  occurrence released the scope, a probe item of the new cooldown could be taken while the earlier
+  one runs, and two would run in the stopped scope at once. A reader cannot tell such a row from
+  one whose void row is merely in flight, so every unended row holds the scope until its run row,
+  void row or lapse ends it. The cost is a wait no longer than the lapse rule allows. The model
+  below never runs two items of one cooldown, since it leaves out the midnight gap, so it shows
+  only that, with this rule off in `NoKeyWide.cfg`, an Igor takes a probe item while an earlier
+  row is unended, here a loser's whose void row is in flight; that two items would then run at
+  once rests on the reasoning above.
   Evidence: TLC finds a violation of `OneProbePerKey` in the change's model with this rule turned off, in `NoKeyWide.cfg`: a losing Igor's void row is still on its way when the winner's meeting run row lands, and another Igor takes a probe item of the new cooldown while the loser's row is unended. With it on, `ProbeClaimRounds.cfg` and `ProbeClaimRoundsLate.cfg` find none. [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs them all and requires the first to fail
 - **Rationale: A condition's probe items are judged together.**
   The change allows two probe items to run for one condition at midnight, where a probe row lands
