@@ -27,6 +27,7 @@ answered.
   role's lane that nobody holds
 - **THEN** the model stage finds that the mention asks for no work
 - **AND** the Igor answers, and neither claims nor works the issue
+- **AND** triage's record shows a skip, with the reason that the mention asks for no work
 
 ### Requirement: The mentions source is considered first
 

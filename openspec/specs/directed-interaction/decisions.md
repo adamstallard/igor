@@ -16,12 +16,6 @@
   times the longest delay measured; the wide margin costs only re-reading two minutes of changes,
   of which the source drops by id each mention it handed on that is already answered.
   Evidence: on 2026-12-05 a comment-only review moved its pull request's `updated_at` in REST, GraphQL and search, but the new value showed 10 to 12 seconds after the review, stamped with the review's `submitted_at`, and `issues?since=` still left the pull request out 4 seconds after, [PR 35 in igor-throwaway-tests](https://github.com/adamstallard/igor-throwaway-tests/pull/35)
-- **Rationale: A mention waiting for the conversation share is told so.**
-  A mention waiting for the share gets one reply saying so, rather than nothing until its answer,
-  because silence is the worst response an Igor can give. The reply does not answer the mention,
-  so the real answer still comes once the share allows. The reply for a mention waiting for a
-  seat, which gives the hour a seat returns, works the same way.
-  Evidence: the architecture names silence the worst available response, [docs/architecture.md](../../../docs/architecture.md)
 - **Rationale: A mention waiting for a seat is told when one returns.**
   The reply giving the hour a seat is back is posted even on an item a discovery query returns,
   as an exception to `work-triage`'s ban on commenting on a candidate while no seat has headroom.
@@ -45,11 +39,10 @@
   A reply chooses an option in a comment that mentions the Igor, not by ticking a checkbox in the
   description. Who ticked a box shows only in GraphQL's edit history, while the mentions source
   lists comments over REST, where each one names the author whose write access the Igor checks.
-  A reply that chooses an option but mentions a different Igor than the one that offered it gets
-  only the mentioned Igor's answer, since the mentioned Igor did not author the artifact. For the
-  mentioned Igor's role to do the work, the person opens an issue for that role, or asks for one
-  to be filed. So no Igor acts on another Igor's artifact because a person chose one of its
-  options.
+  A reply that chooses an option but mentions a different Igor gets only that Igor's answer,
+  since it did not author the artifact; a person who wants that Igor's role to do the work opens
+  an issue for that role, or asks for one to be filed. So no Igor acts on another Igor's artifact
+  because a person chose one of its options.
   Evidence: GitHub reports who edited a description only through GraphQL's `userContentEdits`, [GitHub's GraphQL reference](https://docs.github.com/en/graphql/reference/interfaces#comment)
   Evidence: #156 settles that on GitHub every Igor is a GitHub App, and rules out one Igor's review acting on another Igor's work, [#156](https://github.com/adamstallard/igor/pull/156)
 - **Rationale: A person with write access can have an Igor file an issue.**

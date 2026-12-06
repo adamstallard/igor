@@ -6,7 +6,9 @@
       GitHub, `issues/comments`, `issues` and `pulls/comments`, each with `since`, and the review
       bodies of each pull request that `issues` returns), and skips by id each comment, review or body
       it already handed on whose mention is answered (1.2c). The source holds its watermark below a
-      mention still unanswered, so the next read hands that mention on again. Those 120 seconds are there because a review in the comment
+      mention it holds back for a later answer (1.2g, 3.3, 5.0), so the next read hands that
+      mention on again; it never holds its watermark for a mention it will never answer, such as one from
+      someone without write access, or any mention where the role's `allow` lacks `comment`. The 120 seconds are there because a review in the comment
       state, by the pull request's own author, moved its pull request's `updated_at`, but the new
       value showed 10 to 12 seconds after the review, stamped with the review's earlier
       `submitted_at`; 4 seconds after the review, `issues?since=` still left the pull request out.
@@ -132,8 +134,8 @@
       reply
 - [ ] 3.3a Before an answer-only run posts its reply, read the item for a stop since the run
       started, as a claim's re-read does; on a stop, post nothing and write the end record marked
-      stopped. A run that failed on a fact about the Igor (a spent budget, an unset seat token)
-      posts no failure reply
+      stopped. A run that failed because its seat's budget ran out posts no failure reply; one that
+      failed on any other fact, such as an unset seat token, replies that it could not answer
 - [ ] 3.3b Before posting a reply to a mention, check it with `work-claiming`'s own stop and
       go-ahead reading, which looks at a comment's opening and at "stop" beside an Igor's name; if
       either matches, reword the reply until neither does, for instance by putting "Answer:"
@@ -165,8 +167,9 @@
       allows, only if no such reply links it yet and the role's `allow` has `comment`; that reply
       does not answer the mention, and posting it is not an answering run
 - [ ] 5.1 A `conversation_share` key in the role file, merged monotonically: the fraction of
-      the role's budget, what its `budget_share` lets it spend from its seats in their current
-      window, that answering mentions may spend
+      the role's budget that answering mentions may spend, where the budget is what its
+      `budget_share` lets it spend from its seats in their current window, or, with
+      `budget_share` unset, what the role's seats allow
 - [ ] 5.1a A `requester_share` key in the role file, merged monotonically: the fraction of
       `conversation_share` that answering one person's mentions may spend in the same window
 - [ ] 5.2 Conversation stops before work does when the fraction is spent
@@ -201,8 +204,8 @@
       claiming tracker (on GitHub, the item's repository), naming what was asked, where, and by
       whom. So that the issue notifies nobody, write U+200B (zero-width space)
       right after every `@` in it, copied or not, including any inside code, so that one rule
-      covers all of it. In every reply to a mention, do the same outside fenced code blocks,
-      which GitHub never turns into mentions, so a change the reply carries still works when
+      covers all of it. In every reply to a mention, do the same outside fenced code blocks and
+      inline code spans, which GitHub never turns into mentions, so a change the reply carries still works when
       copied. Find the fences by GitHub's own GFM rules, including `~~~` fences and fences inside
       blockquotes and list items; a fence line inside an HTML block, such as one `<details>`
       opens, is raw HTML and no fence, so U+200B goes after an `@` there. Treat an unclosed fence as no fence and write U+200B inside it

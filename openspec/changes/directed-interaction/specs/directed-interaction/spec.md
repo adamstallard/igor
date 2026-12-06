@@ -94,11 +94,11 @@ links it, the Igor SHALL reply with the issue's link.
 
 ### Requirement: A mention being answered counts as being acted on
 
-From the start of a run that only answers a mention until that run ends, the mention SHALL count
-as one a worker is acting on, so that no other cycle starts a second run for it. A run that fails
-SHALL still reply, linking the mention, that it could not answer, unless it failed on a fact about
-the Igor rather than the mention, as `work-triage` reads one, such as an unset seat token; that run, and one cut off before it could
-reply, leave the mention to a later cycle.
+From the start of a run that only answers a mention until that run ends, the mention SHALL count as
+one a worker is acting on, so that no other cycle starts a second run for it. A run that fails
+SHALL still reply, linking the mention, that it could not answer, unless it failed because its
+seat's budget ran out; that run, and one cut off before it could reply, leave the mention to a
+later cycle.
 
 #### Scenario: Two cycles do not answer one mention
 
@@ -118,6 +118,13 @@ reply, leave the mention to a later cycle.
 - **THEN** it posts no failure reply, and the mention is answered on a later cycle
 - **AND** a handoff the run posts for a claim it held, as `graceful-handoff` requires, does not
   count as the mention's answer
+
+#### Scenario: A run that failed on the Igor's setup says so
+
+- **WHEN** a run answering a mention fails because its seat's token is unset
+- **THEN** it replies, linking the mention, that it could not answer, as for any other failure,
+  since an unset token fails every cycle, and retrying would spend a run each cycle while the
+  person never learned why
 
 #### Scenario: A run cut off before replying is not the answer
 
@@ -164,6 +171,12 @@ hold back answers on the item just as it holds back work.
 - **WHEN** someone comments "@igor-backend stop" while every seat of the role is spent
 - **THEN** the Igor stops, and no reply giving a seat's return hour is posted
 
+#### Scenario: A go-ahead when no seat is free
+
+- **WHEN** someone with write access comments "@igor-backend go ahead" on an item where that Igor
+  was stopped, while every seat of the role is spent
+- **THEN** the go-ahead lifts the stop at once, and no reply giving a seat's return hour is posted
+
 #### Scenario: A stop that names an option is only a stop
 
 - **WHEN** someone with write access comments "@igor-backend stop, 2b" on a pull request where
@@ -184,12 +197,11 @@ hold back answers on the item just as it holds back work.
 
 ### Requirement: A mention waiting for a seat is told when one returns
 
-Where no seat of the role has headroom, the mentions source SHALL hold back each mention from
-someone with write access, a stop or go-ahead excepted, until one has headroom, and the Igor SHALL
-reply, linking it, with the earliest hour a seat is back (its reset time), marked approximate as `seat-budget`
-would. It SHALL NOT post that reply where such a reply already links the mention, where no hour can be stated, or where
-`allow` lacks `comment`. That reply does not answer
-the mention.
+Where no seat of the role has headroom, or the role has spent its `budget_share`, the mentions
+source SHALL hold back each mention from someone with write access, a stop or go-ahead excepted,
+until that ends, and SHALL reply, linking it, with the earliest hour a seat is back (its reset
+time), marked approximate as `seat-budget` would. It SHALL NOT post that reply where such a reply
+already links the mention, or where no hour can be stated. That reply does not answer the mention.
 
 #### Scenario: The reset time is given
 
@@ -208,6 +220,12 @@ the mention.
 
 - **WHEN** the role replied to a mention with the hour its seats return
 - **THEN** the mention is still unanswered, and is answered once a seat has headroom
+
+#### Scenario: A role at its budget share is held without an hour
+
+- **WHEN** the role has spent its `budget_share` though its seats still have headroom
+- **THEN** the mentions source holds the mention back and posts nothing, since the budget gate
+  states no reset hour for a role held by its own `budget_share`, so no hour can be stated
 
 #### Scenario: No hour, no reply
 
@@ -540,11 +558,10 @@ does not answer the mention, and posting it is not an answering run.
 ### Requirement: One requester's answers are bounded by spend
 
 Answering runs, as *Conversation is bounded by budget* defines them, for mentions from one person
-SHALL spend at most `requester_share`, a role-file fraction of `conversation_share`, counted over
-the window `conversation_share` is counted in. Unset, only `conversation_share` bounds them. A
-mention left unanswered because its requester's part is spent SHALL be answered later, and SHALL
-get the reply, under the same conditions, that *A mention waiting for the conversation share is
-told so* gives.
+SHALL spend at most the role-file fraction `requester_share` of what `conversation_share` allows,
+counted as `conversation_share` is. Unset, only `conversation_share` bounds them. A mention left
+unanswered because its requester's part is spent SHALL be answered later, and SHALL get the reply,
+under the same conditions, that *A mention waiting for the conversation share is told so* gives.
 
 #### Scenario: One person cannot use the whole share
 

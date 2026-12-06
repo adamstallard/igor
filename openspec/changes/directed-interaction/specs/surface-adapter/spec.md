@@ -6,8 +6,7 @@ A tracker adapter for a surface with repositories (GitHub) SHALL return the item
 repositories on which the Igor's own account is mentioned, in a comment, a review or the item's
 body, with the id, link, author, author's numeric id and text of each one that mentions it. A
 candidate that arrives from a mention SHALL carry those as its requester, beside its normalized
-fields. Of several mentions on one item in one read, the earliest SHALL be the requester; each is
-still answered.
+fields. Several mentions on one item in one read SHALL each arrive as a candidate of its own.
 
 #### Scenario: A mention arrives with its requester
 
@@ -18,8 +17,11 @@ still answered.
 #### Scenario: Two mentions on one item in one read
 
 - **WHEN** two people mention the Igor on one issue between two reads
-- **THEN** the candidate carries the earlier mention as its requester
-- **AND** each mention still gets its own reply
+- **THEN** the adapter returns two candidates for the issue, each carrying its own mention as
+  requester
+- **AND** each mention's author has their write access checked and gets their own reply, and
+  the spend answering each counts against that author's own part of `conversation_share`
+- **AND** only one of them can claim the issue, so it is worked at most once
 
 #### Scenario: A mention in a pull request review
 

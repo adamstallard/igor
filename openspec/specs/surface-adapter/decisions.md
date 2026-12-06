@@ -4,8 +4,9 @@
 - **Rationale: A tracker adapter reads whether a party may write to a repository.**
   The permission endpoint's `permission` string reports `admin` for an admin and `write` for a
   maintainer, so comparing it to `"write"` would exclude admins, who have the most authority.
-  `user.permissions.push` is true for an admin, a maintainer and a writer alike.
+  The adapter therefore reads `user.permissions.push`, which is true for an admin.
   Evidence: measured against the live collaborator permission endpoint, [c8a9ac8](https://github.com/adamstallard/igor/commit/c8a9ac8)
+  Evidence: on 2026-12-05 an App installation token read `permission: admin` from that endpoint for an admin, [igor-throwaway-tests#29](https://github.com/adamstallard/igor-throwaway-tests/issues/29)
 - **Rationale: A mention is found by reading the repositories, not by search.**
   GitHub's `mentions:` search qualifier takes a user, and an App's bot account is not one, so a
   search for a mention of an Igor finds nothing.
