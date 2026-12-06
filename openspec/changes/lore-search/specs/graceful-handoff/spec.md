@@ -100,17 +100,52 @@ untagged handoff question to the assignee of its issue or pull request.
 
 ### Requirement: A Linear handback says where its answers are read
 
-A handback on a Linear item that asks a question SHALL end with this line, after its questions, since the Igor takes no
-comment on a Linear item as an answer (*A comment on a Linear item is not taken as an answer*):
+A handback on a Linear item with at least one question left unmarked by *A Linear handback marks
+a question whose answer no later run can read* SHALL end with this line, after its questions,
+since the Igor takes no comment on a Linear item as an answer (*A comment on a Linear item is not
+taken as an answer*):
 
 ```text
-igor reads answers to these questions only from GitHub, not from people's replies on this Linear issue. Answer each one through the inquisitor's answer service, which records it on the question's questions branch.
+igor reads answers to these questions only from GitHub, not from people's replies on this Linear issue. Answer each one through the inquisitor's answer service, which records it on the question's questions branch, unless the question says no later igor run can read its answer.
 ```
 
 #### Scenario: A Linear handback names where to answer
 
-- **WHEN** an Igor hands back a Linear issue with a question asked
+- **WHEN** an Igor outside `igor run` hands back a Linear issue with a question asked, whose file
+  would go to the item's repository's questions branch
 - **THEN** the handback's last line is the line above, word for word
+
+#### Scenario: A handback whose every question is marked does not name the answer service
+
+- **WHEN** under `igor run` an Igor hands back a Linear issue with two questions asked
+- **THEN** each question carries the line saying no later run can read its answer, and the
+  handback does not end with the line naming the answer service
+
+### Requirement: A Linear handback marks a question whose answer no later run can read
+
+On a Linear item, the Igor SHALL put this line after a question's tag line, or last where it has
+none, where before posting it finds that no later run could read the answer: under `igor run`,
+where it runs no `branch-search`; where the question's file would go to a questions branch other
+than the item's repository's and the lore repository's; or where its pre-push checks would refuse
+the file or withhold it for visibility.
+
+```text
+No later igor run can read an answer to this question.
+```
+
+#### Scenario: A question filed on a third repository's branch is marked
+
+- **WHEN** an Igor hands back a Linear issue whose work igor runs in `o/web`, asking a question
+  whose file would go to `o/api`'s questions branch
+- **THEN** that question carries the line above, and a question whose file would go to `o/web`'s
+  branch does not
+
+#### Scenario: A question whose file would be refused is marked
+
+- **WHEN** an Igor hands back a Linear issue, and the file of one of its questions holds a key the
+  questions-branch format forbids, such as `conditions`
+- **THEN** that question carries the line above
+
 
 ### Requirement: A question whose context some readers cannot see is held back
 

@@ -130,9 +130,13 @@
 - [ ] 4.5 A question about a more private repository is pushed to that repository's questions
       branch and not asked in the handback. Tests for *A question about a more private
       repository is asked on its own questions branch*
-- [ ] 4.6 A handback on a Linear item that asks a question ends with the fixed line that *A
-      Linear handback says where its answers are read* gives, word for word; it may not be reworded without changing that
-      requirement. A test for *A Linear handback names where to answer*
+- [ ] 4.6 Before posting a handback on a Linear item, the Igor marks each question no later run
+      could read an answer to, with the line *A Linear handback marks a question whose answer no
+      later run can read* gives: every question under `igor run`, and otherwise each whose file
+      the push's own checks would send elsewhere, refuse or withhold. Where at least one question
+      is unmarked, the handback ends with the line *A Linear handback says where its answers are
+      read* gives. Each line is word for word and may not be reworded without changing the
+      requirement that gives it. Tests for each scenario of those two requirements
 
 ## 5. Flagged runs and flagged holds
 

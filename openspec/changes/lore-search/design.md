@@ -51,14 +51,14 @@ on miss checks, and
 
 ### Known limits
 
-- **Some answers to a Linear item's questions reach no later run.** Such an answer reaches a run
-  only as an answer file `branch-search` returns, and `branch-search` reads only the item's
-  repository's and the lore repository's questions branches. So the answer is lost for a question
-  whose file is on another repository's branch, whose file was withheld or not pushed, or that was
-  asked under `igor run`, where no branch search runs. The handback's fixed line still sends
-  people to the answer service in those cases, and nothing tells them the answer was lost. igor
-  #251 lifts this if its rule lets a Linear comment count as an answer, since the Igor would then
-  write the answer from the comment itself.
+- **An answer to a Linear question whose file fails to push reaches no later run.** The Igor
+  pushes a question's file only after posting the handback, whose URL the file links, so when
+  posting it cannot tell that a push its checks allow will then fail, as on a network error or a
+  branch that kept moving. Such a question carries no line saying its answer cannot be read, so
+  the handback sends people to the answer service, and nothing tells them that answers given there
+  never reach a later run. igor #251 lifts this if its rule lets a Linear comment count as an
+  answer, since the Igor would then write the answer to the question's file from the comment
+  itself, where a later run reads it.
 - **Only `igor release` releases a flagged-held Linear item.** A writer's edit releases a hold only
   where the editor's write access can be read, and nothing maps a Linear user to a repository's write access, so an edit on
   Linear releases nothing until igor #251's rule covers it.
