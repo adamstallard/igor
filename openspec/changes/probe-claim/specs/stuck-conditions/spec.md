@@ -114,10 +114,10 @@ probe that opened no pull request: that run row is its occurrence row.
 ### Requirement: A probe row ends with its run, its own void row or its lapse
 
 A probe row ends with a later run row naming it, a void row naming it wherever it lands, its lapse,
-or a judgement row of its cooldown leaving it out. It SHALL hold the scope for its key until it
-ends, ceasing for an Igor that reads its end. It decides, letting its Igor take the item, while it
-is the oldest unended probe row for its key in storage order and its cooldown is current; no other
-decides meanwhile, save a given-up one landing ahead at midnight, whose Igor takes nothing.
+or omission from its cooldown's judgement row. Until it ends it SHALL hold the scope for its key,
+ceasing for an Igor that reads its end. It decides who takes its item while it is the oldest unended
+probe row for its key in storage order, its cooldown is current and no earlier cooldown's probe row
+is unended; no other decides meanwhile, save a row its Igor gave up on that lands ahead at midnight.
 
 #### Scenario: A probe row of an earlier cooldown holds the scope after a later occurrence
 
@@ -193,8 +193,10 @@ ensure.
 ### Requirement: A probe is due once its cooldown has passed and no probe row holds the scope
 
 A condition's probe SHALL be due while its cooldown has passed, no run row of the cooldown has
-cleared the condition, and no probe row holds the scope for its key, an unended probe row of an
-earlier cooldown included. An Igor SHALL bid for a probe only where it reads the probe as due.
+counted as clearing, and no probe row holds the scope for its key, an unended probe row of an
+earlier cooldown included. An Igor SHALL bid for a probe only where it reads the probe as due. Where
+Igor shows when a probe is due, as a listing does, it SHALL show when the cooldown passes, the
+earliest the probe can be due, since a probe row still holding the scope can delay it.
 
 #### Scenario: A probe held by an earlier cooldown's row is not due
 
@@ -203,7 +205,7 @@ earlier cooldown included. An Igor SHALL bid for a probe only where it reads the
 
 #### Scenario: A probe is due once its cooldown passes with nothing holding the scope
 
-- **WHEN** a condition's cooldown has passed, no run row of the cooldown has cleared the condition, and every
+- **WHEN** a condition's cooldown has passed, no run row of the cooldown has counted as clearing, and every
   probe row for its key has ended
 - **THEN** the probe is due
 

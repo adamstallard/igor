@@ -22,7 +22,7 @@
       the row holding the scope, task 1.4 exposes it, and no probe row of the new cooldown
       decides, so none of its probe items is taken or judged meanwhile. Tests: *A probe row of
       an earlier cooldown holds the scope after a later occurrence*. A probe is due only while
-      its cooldown has passed, no run row of the cooldown has cleared the condition and no probe
+      its cooldown has passed, no run row of the cooldown has counted as clearing and no probe
       row holds the scope, and an Igor bids only for a probe it reads as due. Tests: *A probe
       held by an earlier cooldown's row is not due* and *A probe is due once its cooldown passes
       with nothing holding the scope*
@@ -171,8 +171,8 @@
       - #82 (`stopped-scope-visible`): its listing shows "when its probe is due" as an instant.
         Under this change's *A probe is due once its cooldown has passed and no probe row holds
         the scope*, a probe is due only once no probe row holds the scope as well. #82's text must
-        show that instant as when the cooldown passes, and say that a probe row still holding the
-        scope delays the probe past it
+        say that the instant its listing shows is when the cooldown passes, the earliest the probe
+        can be due, and that a probe row still holding the scope can delay it
       - #173 (`pre-worker-breaker`): it keeps its workerless and cure-key run rows so that they end
         a probe, by item, as the probe code from #101, the change that added probes, reads them.
         Under this change a run row ends only the probe rows it names, so those rows name the
