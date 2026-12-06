@@ -5,13 +5,20 @@
 A probe row is the row an Igor appends to the execution log to bid for a condition's probe. It SHALL
 name one condition's key, the item the Igor would take as the probe and an identifier unique to the
 row. A void row is the row an Igor appends to end a probe row of its own, and SHALL name that probe
-row's identifier.
+row's identifier. A probe item's run row SHALL name the identifier of each probe row its Igor bid
+with for that item.
 
 #### Scenario: A void row names the probe row it ends
 
 - **WHEN** an Igor appends a probe row for a role's condition key and item X, and later voids it
 - **THEN** the probe row names that key, X and the row's identifier
 - **AND** the void row names that identifier
+
+#### Scenario: A probe item's run row names each of its probe rows
+
+- **WHEN** an Igor's item probes a role's condition and a seat's, its probe rows for both keys
+  decide, and it runs the item
+- **THEN** the item's run row names the identifiers of both probe rows, and ends both
 
 ### Requirement: The read that decides a probe is fresh, in storage order
 
@@ -62,8 +69,9 @@ landed; meanwhile no other probe row for its key decides, save one landing ahead
 
 #### Scenario: A run that began before the probe row does not end it
 
-- **WHEN** a run of item X began before an Igor's probe row naming X, and that run's row lands
-  after the probe row
+- **WHEN** a run of item X began before an Igor's probe row naming X, and that run's row lands after
+  the probe row, the run having neither met the condition again nor cleared it, either of which
+  would start a new occurrence or close the condition
 - **THEN** the probe row still holds the scope, since that run row does not name its identifier
 
 #### Scenario: A void that lands ahead of its row still ends it
@@ -318,11 +326,12 @@ so every reader counting runs, such as spend attribution, skips them.
 
 ### Requirement: A condition clears by not recurring, and a probe is what observes that
 
-A condition SHALL clear by not recurring, with no outside signal of the cure. After a cooldown the
-scope SHALL take exactly one item, the probe: the next item, not the one that tripped the condition.
-Under *Exactly one Igor takes a due probe, decided by the log after it writes*, another Igor may
-take a second at midnight. The condition SHALL clear if the probe does not meet it, else the scope
-SHALL stop for a longer cooldown. A new discriminator from the scope SHALL also clear the condition.
+A condition SHALL clear by not recurring, with no outside sign of the cure. After a cooldown the
+scope SHALL take exactly one item, the next, as its probe, save that at midnight another Igor may
+take a second probe item under *Exactly one Igor takes a due probe, decided by the log after it
+writes*. The condition SHALL clear if no probe item meets it, else the scope SHALL stop for a longer
+cooldown. A condition with a discriminator SHALL also clear the moment its scope yields a new
+discriminator.
 
 #### Scenario: A cured condition clears itself
 

@@ -370,14 +370,16 @@ TypeOK ==
 ExactlyOneProbe ==
     Cardinality({i \in Igors : pc[i] \in {"claiming", "running"}}) <= 1
 
-\* Requirements: An Igor that bid for a probe and takes no item voids its row,
-\* with its scenario "A probe row nobody is taking does not hold the scope";
-\* and An Igor that took a probe item and ends with no run row voids its row,
-\* with its scenario "A probe item whose worker cannot start voids its row".
-\* A
-\* probe row holds the scope only while its own Igor is still working it, or
-\* its run or void row is appended and not yet landed, or it is left to lapse
-\* because its Igor died or its end was lost.
+\* Requirements *An Igor that bid for a probe and takes no item voids its
+\* row*, with its scenario *A probe row nobody is taking does not hold the
+\* scope*, and *An Igor that took a probe item and ends with no run row voids
+\* its row*, with its scenario *A probe item whose worker cannot start voids
+\* its row*. A row nobody works and nobody voided would hold the scope, so
+\* these voids show up here as a rule on holding: a probe row holds the scope
+\* only while its own Igor is between appending it and going idle, or its run
+\* or void row is appended and not yet landed, or it is left to lapse because
+\* its Igor died or its end was lost. It holds whenever every Void rule
+\* constant is TRUE.
 HeldOnlyByItsProbe ==
     LET d == Deciding(log) IN
     d # 0 =>

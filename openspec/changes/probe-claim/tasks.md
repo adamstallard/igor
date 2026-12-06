@@ -92,6 +92,12 @@
       - #217 (`redact-state-branch`): an Igor matches its own probe row, and a void row to the
         probe row it names, by the identifier and item as the log holds them after redaction,
         the same way it looks up deferrals and watermarks by their redacted ids
+      - #150 (`follow-the-two-gate-workflow`): when #150's probe for the drafts condition opens no
+        pull request, #150 makes the next probe wait a fresh cooldown. This change lets the next
+        item probe at once after a probe run that neither meets nor clears the condition, such as a
+        run that observes nothing, because that run's row ends the probe row, as its scenario *A
+        probe row nobody is taking does not hold the scope* shows. One of the two gives way, or
+        #150's text says its wait is particular to the drafts condition
       - #143 (`read-seat-windows-from-the-stream`): its copy of *Timing values are configurable
         with stated defaults* keeps this change's exceptions as well as #143's own exception for
         the seat probe's intervals; and its edit to `openspec/specs/stuck-conditions/decisions.md`
