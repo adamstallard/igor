@@ -1686,20 +1686,22 @@ stopped, why, and what lifts the stop. A read still due and a finish go on.
   of a deferral it holds in memory or of a log row that records the stop, lands
 - **THEN** the role takes items again from that cycle on
 
-### Requirement: A mention that arrives while its role is stopped is told once that the role is paused
+### Requirement: A role stopped by a refused write is paused for its mentions
 
-Where the stop of *A refused state-branch write stops the role's new runs* keeps a mention's run from starting, the mention SHALL be held in
-the mentions source as `directed-interaction` holds one whose seats are spent, with no
-triage call. The Igor SHALL reply once, linking the mention, that the role is paused, under
-`directed-interaction`'s conditions for a reply that a mention waits. That reply SHALL NOT
-count as answering the mention, whatever `directed-interaction` says of such a reply.
+While the stop of *A refused state-branch write stops the role's new runs* stands, the role
+SHALL count as paused under `directed-interaction`'s *A mention waiting while its role is
+paused is told so*: each mention the role would answer is held back in the mentions source
+and gets that requirement's one reply, which does not answer it. Where that reply would
+name a condition's cure, it SHALL say that the state branch is refusing writes and that
+the mention is answered once that is fixed.
 
 #### Scenario: A mention during the stop gets one reply
 
 - **WHEN** a role is stopped in that way, and a person with write access mentions the Igor
   on one of its pull requests
-- **THEN** the Igor replies once, linking the mention, that the role is paused, and starts
-  no run for it
+- **THEN** the mentions source holds the mention back, and the Igor replies once, linking
+  it, that the role is paused, that the state branch is refusing writes, and that it
+  answers once that is fixed
 - **AND** a later cycle of the stopped process posts no second such reply, and the mention
   is answered once the stop has lifted
 

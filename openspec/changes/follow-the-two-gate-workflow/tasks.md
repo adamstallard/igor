@@ -678,8 +678,7 @@ Code is cited by file and name; line numbers drift.
       before it may spend into the reserve*, which the two admissions `checkBudget` makes
       under **Further rules** build (a read with its fix round, and a step's call with its
       worker): *An item whose handoff could not be posted holds its watermark back*, *A write is not made twice, and a long rate limit ends its tries*, *A step's calls are admitted with the worker's
-      run*, *A step the gate still refuses costs the run and not the item*, *A mention that
-      arrives while its role is stopped is told once that the role is paused*, *An item the stop kept from starting holds its
+      run*, *A step the gate still refuses costs the run and not the item*, *A role stopped by a refused write is paused for its mentions*, *An item the stop kept from starting holds its
       watermark back*, *A step that a stop or a lost claim ends has not refused the text*, *A share that refuses a mention's archive step
       does not make it wait*, *A record write that failed after its last try defers nothing*, *A refused state-branch write stops the role's new runs*, *A refused text of a worker's second work leaves the first work to be published*, *A read that
       a seat admits is admitted with its fix round*, *A read that a mention's bounds admit is admitted
@@ -773,7 +772,7 @@ Code is cited by file and name; line numbers drift.
       candidate. Where the post of a failed run's handoff failed, the item holds its source's watermark back. Where the write failed at once, `runItem`
       posts the handoff of a run that fails before it publishes, defers the item where
       that handoff's post landed, and sets an in-memory stop on the role: `planCycle`
-      starts no worker's run for the role, a mention's run and a revision included, while 13.15's resume and the finishing resume go on. The stop is checked where a stuck condition that stops the role is checked, before triage: candidates are recorded untriaged with the stop as the reason and so hold their watermarks, and an item triage chose earlier in the cycle that set the stop holds its watermark the same way. A mention the stop holds back is held in the mentions source as #140 holds one whose seats are spent, with no triage call, and gets 14.13's reply, posted only where the loop finds no such reply of its own linking the mention; that reply is not one that answers the mention. The summary the process logs for the cycle carries 14.14's line; and, while the stop stands, each cycle of that process makes one test write to the state branch, and lifts the stop when that write lands and on no other. The test write is the deferral where the process holds one in memory, and otherwise an
+      starts no worker's run for the role, a mention's run and a revision included, while 13.15's resume and the finishing resume go on. The stop is checked where a stuck condition that stops the role is checked, before triage: candidates are recorded untriaged with the stop as the reason and so hold their watermarks, and an item triage chose earlier in the cycle that set the stop holds its watermark the same way. Build the next part after #140's code is on `main`. While the stop stands, `planCycle` passes it to the code that builds #140's *A mention waiting while its role is paused is told so* as one more cause of a pause, with 14.13's words where that reply names a cure. Holding each mention back, the one reply to each, and not counting that reply as an answer are that code's, not this task's. The summary the process logs for each cycle while the stop stands carries 14.14's line; and, while the stop stands, each cycle of that process makes one test write to the state branch, and lifts the stop when that write lands and on nothing else, another state-branch write that lands included. The test write is the deferral where the process holds one in memory, and otherwise an
       execution-log row of a kind of its own, which is not a run and which no reader counts toward spend, a recurrence or a condition. That row lands only as the stop lifts, and says that the role was stopped and from when. A failed write of an entry that closes or adds to a row, made after the push, ends the cycle, releases the claim and defers nothing; where it was refused outright it sets the stop as a refused row does, and the finishing resume makes it again. Where `deferred.json` cannot be written either, the process keeps the
       deferral in memory and writes it in the first later cycle in which a state-branch
       write lands. Where the handoff's post failed, nothing is deferred. A failed write of the transcript or of the row comes after the worker ran. Pull request #173's breaker
@@ -1026,11 +1025,12 @@ when phase two starts.
       ```text
       I made changes for this. My account of them could not be published, so the commits on this pull request are the record of what changed.
       ```
-- [ ] 14.13 The reply to a mention that arrives while *A refused state-branch write stops the role's new runs* has its role stopped. The words may be changed by the owner, not by
-      whoever builds this:
+- [ ] 14.13 The sentences #140's reply to a mention carries, where it would name what
+      cures a pause, while *A refused state-branch write stops the role's new runs* has
+      the role stopped. They may be changed by the repository's owner in review of this
+      change, not by whoever builds this:
       ```
-      This role is paused: its state branch is refusing writes, so I can't start work
-      on this yet. I'll answer once that is fixed.
+      The state branch is refusing writes. I'll answer once that is fixed.
       ```
 - [ ] 14.14 The line the process puts in the summary it logs for each cycle while that
       stop stands. `<role>` is the role's name, and `<status>` and `<message>` are the code host's HTTP

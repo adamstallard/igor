@@ -296,13 +296,15 @@
   deferring it until a person answers, though no person is needed; and pushing nothing
   with no handoff, which `graceful-handoff` forbids for a claimed item.
   Evidence: at commit [9594a11b](https://github.com/adamstallard/igor/pull/150/commits/9594a11b) of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150), the change's requirement *A run whose text its step refuses has failed before it published* has a run whose step "cannot be run" push nothing and its item deferred, and a step the gate refuses was such a step.
-- **Rationale: A mention that arrives while its role is stopped is told once that the role is paused.**
+- **Rationale: A role stopped by a refused write is paused for its mentions.**
   A person who mentions the Igor is waiting for an answer, and a stop kept in one
   process's memory shows nowhere they can look. The mention gets one reply saying the
-  role is paused, as #140 recommends for a role that a condition stops, and it is answered after the stop
-  lifts. The reply is stated in this capability because `directed-interaction` has none
-  yet. It does not count as answering, or the mentions source would drop the mention.
+  role is paused, and is answered after the stop lifts. Pull request #140, whose change archives before this one, gives
+  `directed-interaction` that reply for a role that a stuck condition keeps from new
+  work: the mention is held back in the mentions source, and the reply is not counted
+  as an answer. This capability therefore says only that its stop is such a pause, and
+  what the reply says where it would name a cure.
   Rejected: holding the mention back in silence, with the process's log as the only
   notice; and answering it all the same, which starts a run whose record the state
   branch refuses.
-  Evidence: [adamstallard/igor#140](https://github.com/adamstallard/igor/pull/140) at commit 17cac618 recommends, under the heading "What a mention gets while its role is stopped by a condition or ahead of pace", to "hold the mention back as a spent seat does and reply once", with a reply that says the role is paused.
+  Evidence: [adamstallard/igor#140](https://github.com/adamstallard/igor/pull/140) at commit 248aa9e5 has, in *A mention waiting while its role is paused is told so*, "It SHALL reply once, linking the mention, that the role is paused", and "That reply does not answer the mention".
