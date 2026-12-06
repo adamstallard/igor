@@ -31,4 +31,4 @@
   service user. Without the role argument, no command would list the notices rebuilt from one
   host's state directory, `hold mismatch` over a file there and `release stuck` on a refused
   delete; only the serving process's log would name their items.
-  Evidence: [the deployment guide's section on releasing a flagged item](../../../docs/deployment.md), where `igor release` takes the role and runs as the service user for the same reason
+  Evidence: [the deployment guide](../../../docs/deployment.md), which tells the operator not to log `gh` in as the service user, so a command run as that user has only the App's credentials

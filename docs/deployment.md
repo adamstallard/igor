@@ -380,11 +380,20 @@ never written. On the state branch, Igor keeps a record of flagged holds, with o
 entry for each hold naming its state directory's id and its question file's random name.
 
 To release an item, read its question file on the host that holds it, then run this there. Under
-`igor run` there is no file to read: ask the item's people what it needs, then run it on the
-machine that ran it:
+`igor run` there is no file to read: ask the item's author and assignees what it needs, then run
+the command on the machine where `igor run` worked the item, as your own user. Under systemd, run
+it as the service user with the role's env file loaded and the service's state directory set; a
+shell sets neither:
 
 ```bash
-igor release backend github/acme/api/12
+sudo -u igor sh -c 'set -a; . /etc/igor/backend.env; STATE_DIRECTORY=/var/lib/igor igor release backend github/acme/api/12'
+```
+
+Under Docker, run it in the role's container, whose environment already holds the role's
+credentials and `STATE_DIRECTORY`; `maintenance` here is the role's service in the compose file:
+
+```bash
+docker compose -f deploy/docker-compose.yml exec maintenance igor release maintenance github/acme/api/12
 ```
 
 Its first argument is the role whose Igor holds the item, which the item's `igor:<role>` label
@@ -402,8 +411,9 @@ look there: a release stuck on a delete refused in that directory, and a hold mi
 missing or unnamed file in it. The other causes show from any host: a question not kept; a release stuck because the role's serving
 process, the long-running `igor serve` process that works the role, uses another state
 directory; and a hold mismatch where the ledger has a hold that the record has no entry for. So
-run `igor conditions <role>` on each host, as the service user, so it reads the service's state
-directory. Like `igor release`, it takes the role as its first argument and reads the state branch
+run `igor conditions <role>` on each host, the same way as `igor release` above for your setup:
+as the service user with the env file and `STATE_DIRECTORY` under systemd, in the role's container
+under Docker, or as your own user under `igor run`. It then reads the service's state directory. Like `igor release`, it takes the role as its first argument and reads the state branch
 as that role's App, with the credentials `igor run <role>` uses, so it needs no `gh` login. No
 notice stops any work, and each names its section below. The
 Igor's log on the host names the items and state-directory ids behind each one; the notices
