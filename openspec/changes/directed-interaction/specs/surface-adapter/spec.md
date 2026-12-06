@@ -2,11 +2,12 @@
 
 ### Requirement: A tracker adapter finds the comments that mention the Igor
 
-A tracker adapter for a surface with repositories (GitHub) SHALL return the items in given
-repositories on which the Igor's own account is mentioned, in a comment, a review or the item's
-body, with the id, link, author, author's numeric id and text of each one that mentions it. A
-candidate that arrives from a mention SHALL carry those as its requester, beside its normalized
-fields. Several mentions on one item in one read SHALL each arrive as a candidate of its own.
+A tracker adapter for a surface with repositories SHALL return the items in given repositories on
+which the Igor's own account is mentioned, in a comment, a review or the item's body, with the id,
+link, author, author's numeric id and text of each mention. Each mention SHALL arrive as a
+candidate of its own, several on one item included, with that record as its requester beside its
+normalized fields, and the time the mention was posted as its `updatedAt`, so mentions on one item
+never tie.
 
 #### Scenario: A mention arrives with its requester
 

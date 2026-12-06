@@ -56,12 +56,12 @@ recorded as a skip, with why. A mention skipped, or passed over as in flight, is
 
 ### Requirement: An item held by another party is never a candidate
 
-Triage SHALL skip any item whose holder field names a party other than the running Igor. This
-rule is universal and MUST NOT be configurable.
-
-A mention that may only be answered, under `directed-interaction`'s *A mention narrows what an
-Igor may do*, SHALL pass this skip to be answered. The item stays no candidate for work: the
-Igor does not claim or work it.
+Triage SHALL skip any item whose holder field names a party other than the running Igor. This rule
+is universal and MUST NOT be configurable, because an org that forgot to write it as a lane would
+get an Igor that claims and retracts on a colleague's issue every cycle. A mention that may only be
+answered, under `directed-interaction`'s *A mention narrows what an Igor may do*, SHALL get past
+this skip, to be answered. The item stays no candidate for work: the Igor does not claim or work
+it.
 
 #### Scenario: An item someone else holds is skipped before any claim
 
@@ -147,12 +147,11 @@ rule is universal and MUST NOT be configurable; only its detection is adapter-su
 
 ### Requirement: A closed item is never a candidate
 
-Stage one is deliberately loose and written in the tracker's own language, so a source query
-may legitimately omit a state filter. Triage SHALL skip any candidate whose normalized state is
-closed, except to answer a mention that `directed-interaction`'s *A mention narrows what an Igor
-may do* limits to an answer. This is a universal skip rather than a lane, because an organization
-forgetting to write the state filter would produce work on a settled item —
-visible on a surface people watch.
+Stage one is deliberately loose and written in the tracker's own language, so a source query may
+legitimately omit a state filter. Triage SHALL skip any candidate whose normalized state is closed,
+except to answer a mention that `directed-interaction`'s *A mention narrows what an Igor may do*
+limits to an answer. This is a universal skip rather than a lane, because an organization
+forgetting to write it would produce work on a settled item — visible on a surface people watch.
 
 #### Scenario: Closed item skipped whatever the query returned
 
@@ -168,15 +167,15 @@ visible on a surface people watch.
 ### Requirement: A candidate left untriaged is not a candidate triage decided about
 
 Where no model call is made about a candidate that reached the model stage, it SHALL be recorded as
-untriaged, with the reason, and SHALL hold its source's watermark back, unless it shares its
-`updatedAt` with one its source triaged that cycle: it SHALL then be dropped, the watermark passing
-it until the item changes. It MUST NOT be recorded as a skip, nor suppressed (handed back, deferred
-or quiet). Where a cycle's cap on model calls is the cause, the candidates left over SHALL be the
-newest.
+untriaged, with the reason, and SHALL hold its source's watermark back. It MUST NOT be recorded as
+a skip, and MUST NOT be suppressed on any ground. Where a cycle's cap on model calls is the cause,
+the candidates left over SHALL be the newest. A candidate sharing its `updatedAt` with one its own
+source triaged that cycle SHALL instead be dropped from the cycle: the mark passes it until it
+changes.
 
 #### Scenario: Untriaged is not decided
 
-- **WHEN** no seat in the role's pool has headroom, so the pool is held, and candidates had
+- **WHEN** the role's seat pool is held, no seat in it having headroom, and candidates had
   survived to the model stage
 - **THEN** each is recorded as untriaged, naming the held pool as the reason
 - **AND** none is recorded as skipped, out of lane, or otherwise decided about

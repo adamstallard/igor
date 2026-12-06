@@ -122,9 +122,7 @@ later cycle.
 #### Scenario: A run that failed on the Igor's setup says so
 
 - **WHEN** a run answering a mention fails because its seat's token is unset
-- **THEN** it replies, linking the mention, that it could not answer, as for any other failure,
-  since an unset token fails every cycle, and retrying would spend a run each cycle while the
-  person never learned why
+- **THEN** it replies, linking the mention, that it could not answer, as for any other failure
 
 #### Scenario: A run cut off before replying is not the answer
 
@@ -134,11 +132,10 @@ later cycle.
 ### Requirement: A stop is read as a stop, never as a request
 
 A `work-claiming` stop SHALL NOT be read as a request, even where it names an option. A stop that
-ends a run a mention started SHALL count as that mention's answer, and no stop or go-ahead is held
-back to wait for a seat. A go-ahead
-lifting a stop in force SHALL NOT be read as a request either, unless it names an option the Igor
-recorded when it asked (*An answer to a question the Igor asked may be acted on*). A stop SHALL
-hold back answers on the item just as it holds back work.
+ends a run a mention started SHALL count as that mention's answer, so it is not run again; no stop
+SHALL wait for a seat, nor a go-ahead lifting one, though an option a go-ahead chooses SHALL. A go-
+ahead lifting a stop in force SHALL NOT be read as a request either, unless it names an option the
+Igor recorded when it asked. A stop SHALL hold back answers on the item just as it holds back work.
 
 #### Scenario: A stop that mentions the Igor
 
@@ -177,6 +174,14 @@ hold back answers on the item just as it holds back work.
   was stopped, while every seat of the role is spent
 - **THEN** the go-ahead lifts the stop at once, and no reply giving a seat's return hour is posted
 
+#### Scenario: A go-ahead's option waits for a seat
+
+- **WHEN** someone with write access comments "@igor-backend go ahead with 2b" on a pull request
+  where that Igor was stopped and offered question 2, while every seat of the role is spent
+- **THEN** the stop is lifted at once
+- **AND** the choice of option b is held back for a seat, with the reply giving the hour a seat is
+  back
+
 #### Scenario: A stop that names an option is only a stop
 
 - **WHEN** someone with write access comments "@igor-backend stop, 2b" on a pull request where
@@ -198,8 +203,8 @@ hold back answers on the item just as it holds back work.
 ### Requirement: A mention waiting for a seat is told when one returns
 
 Where no seat of the role has headroom, or the role has spent its `budget_share`, the mentions
-source SHALL hold back each mention from someone with write access, a stop or go-ahead excepted,
-until that ends, and SHALL reply, linking it, with the earliest hour a seat is back (its reset
+source SHALL hold back each mention it would answer, save a stop and a go-ahead's lifting of one,
+until neither holds, and SHALL reply, linking it, with the earliest hour a seat is back (its reset
 time), marked approximate as `seat-budget` would. It SHALL NOT post that reply where such a reply
 already links the mention, or where no hour can be stated. That reply does not answer the mention.
 
@@ -224,8 +229,8 @@ already links the mention, or where no hour can be stated. That reply does not a
 #### Scenario: A role at its budget share is held without an hour
 
 - **WHEN** the role has spent its `budget_share` though its seats still have headroom
-- **THEN** the mentions source holds the mention back and posts nothing, since the budget gate
-  states no reset hour for a role held by its own `budget_share`, so no hour can be stated
+- **THEN** the mentions source holds the mention back and posts nothing
+- **AND** the mention is answered once the role's spend is back within its `budget_share`
 
 #### Scenario: No hour, no reply
 
@@ -241,7 +246,7 @@ already links the mention, or where no hour can be stated. That reply does not a
 #### Scenario: No comment, no reset-time reply
 
 - **WHEN** every seat of the role is spent and the role's `allow` lacks `comment`
-- **THEN** the mention is held back and nothing is posted
+- **THEN** the mention is not held back, since the role never answers it, and nothing is posted
 
 #### Scenario: The reset time is given once
 
@@ -426,7 +431,7 @@ requested action the requester could not take directly, as `docs/architecture.md
   an open issue nobody else holds or is assigned, with no work in flight
 - **THEN** it acts
 
-#### Scenario: A stranger's mention changes nothing
+#### Scenario: A stranger's mention gets no answer and no work
 
 - **WHEN** someone without write access mentions the Igor
 - **THEN** no reply is composed and no work is done on account of the mention
@@ -522,10 +527,11 @@ mention left unanswered because the share is spent SHALL be answered later.
 ### Requirement: A mention waiting for the conversation share is told so
 
 The share SHALL be checked after triage judges a mention, so a mention that triage hands to work on
-an open issue never waits for it. Where answering has spent the role's `conversation_share`, the Igor
-SHALL reply once to each mention from someone with write access left waiting, linking it and
-saying the answer waits for the share, unless such a reply already links it or the role's `allow` lacks `comment`. That reply
-does not answer the mention, and posting it is not an answering run.
+an open issue never waits for it. Where answering has spent the role's `conversation_share`, the
+Igor SHALL reply once to each mention left waiting, linking it and saying it waits for the share,
+unless such a reply already links it. That reply does not answer the mention, and posting that
+fixed text is not an answering run. A waiting mention SHALL keep its triage verdict, not be triaged
+again.
 
 #### Scenario: The wait for the share is told
 
@@ -606,8 +612,9 @@ an interpretation, and the number of such questions SHALL NOT be capped. The ite
 
 ### Requirement: A requested item records who asked and what they said
 
-Where work is done because somebody asked, the run's entry in the execution log on the state
-branch SHALL name the requester and carry their words.
+Where work is done because somebody asked, the run's entry in the execution log on the state branch
+SHALL name the requester and carry their words, except that words from a private repository SHALL
+NOT be written to a state branch in a public repository; a link to the mention stands in for them.
 
 #### Scenario: A request is traceable to its requester
 

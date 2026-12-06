@@ -167,7 +167,8 @@ to reply to.
 Explicitly out of scope:
 
 - **What #162 builds:** declining an out-of-lane request with a route, answering people's
-  questions about lore, and a cap on requests per requester.
+  questions about lore, and a bound per requester on requested work, which is served ahead of
+  discovered work. Answering is bounded per requester by this change, with `requester_share`.
 - **Acting on anything irreversible.** The action-space cap from `core-igor-loop`, the set of
   actions a role allows, still holds and is what bounds the damage of a successful injection.
 

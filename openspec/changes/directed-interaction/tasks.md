@@ -49,12 +49,15 @@
       with the item's author as requester
 - [ ] 1.2f Hold back answers on a stopped item until it is eligible again, without losing the
       mention
-- [ ] 1.2g In the mentions source, when no seat of the role has headroom, hold back each mention
-      from someone with write access that is not a stop or a go-ahead (1.2d). Reply once with the
+- [ ] 1.2g In the mentions source, when no seat of the role has headroom or the role has spent its
+      `budget_share`, hold back each mention the role would answer, except a stop and a
+      go-ahead's lifting of a stop (1.2d); a go-ahead's chosen option is held like any request.
+      Never hold one the role will not answer, such as any where its `allow` lacks `comment`. Reply once with the
       earliest hour a seat is back, marked approximate where a `seat-budget` handoff would mark
       it, whether or not a discovery source returned the item that cycle. Post it only if the
-      mention has no such reply yet, some seat's return hour can be stated, and the role's
-      `allow` has `comment`. That reply does not answer the mention. Hold the source's watermark
+      mention has no such reply yet and some seat's return hour can be stated; for a role held by
+      its `budget_share`, none can, since the share bounds the role's own spend and `src/budget.ts`
+      states no reset hour for a role passed over for it. That reply does not answer the mention. Hold the source's watermark
       below a held mention, as task 5.0 does for a mention waiting for the conversation share
 - [ ] 1.3 Requests are their own source and are considered first
 - [ ] 1.4 Tests: mentioned outside the query reaches triage; a stranger's mention outside it
@@ -160,7 +163,8 @@
 - [ ] 5.0 Mark each run that answered a mention in the execution log (every run a mention starts,
       except work on an open issue), and hold the mentions
       source's watermark below a mention left unanswered because the share, or its requester's part
-      of it, was spent
+      of it, was spent. Keep that mention's triage verdict, so a cycle that hands it on again
+      makes no second model call for it
 - [ ] 5.0a Check the share after triage judges a mention, so a mention that triage hands to work on
       an open issue is never held for it. Reply once to each mention from someone with write access left
       waiting because the share, or its requester's part of it, is spent, linking it and saying the answer waits until the share
@@ -168,7 +172,8 @@
       does not answer the mention, and posting it is not an answering run
 - [ ] 5.1 A `conversation_share` key in the role file, merged monotonically: the fraction of
       the role's budget that answering mentions may spend, where the budget is what its
-      `budget_share` lets it spend from its seats in their current window, or, with
+      `budget_share` lets it spend from each seat in each of the seat's windows, the session and
+      the week, as `src/budget.ts` applies `budget_share`, or, with
       `budget_share` unset, what the role's seats allow
 - [ ] 5.1a A `requester_share` key in the role file, merged monotonically: the fraction of
       `conversation_share` that answering one person's mentions may spend in the same window

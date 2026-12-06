@@ -76,11 +76,11 @@ Inheritance SHALL apply three merge semantics, selected per field:
 ### Requirement: A role declares its sources, lane, behaviour, permissions, and reviewers
 
 A role file SHALL support: `extends`, `seat`, `sources`, `lane`, `instructions`, `allow`,
-`commands`, `budget_share`, `conversation_share`, `requester_share` and `reviewers`. Each `sources` entry MUST name a `tracker` and carry its tracker's query verbatim.
-Entries failing validation SHALL be rejected.
-
-Only `commands` lets the worker, the process an Igor runs an item in, run a shell command. It is
-declared only in role files and their bases, never in the repository worked on.
+`commands`, `budget_share`, `conversation_share`, `requester_share` and `reviewers`. Each `sources`
+entry MUST name a `tracker` and carry its tracker's query verbatim. A `sources` entry failing
+validation SHALL be rejected. `commands` names the shell commands a worker may run, the only thing
+that lets it run any. It is declared only in role files and their bases, never in the repository
+the worker works in.
 
 #### Scenario: Well-formed role accepted
 

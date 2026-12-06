@@ -1168,6 +1168,10 @@ No task in `directed-interaction` builds these. Building them is #162, which rem
   — which also makes the fleet legible to people who have no idea which Igor does what.
 - **Beyond the reset-time reply, a request that waits for budget goes back to its requester**
   through the handoff machinery (§6.4).
+- **Requested work, which is served ahead of discovered work, is bounded per requester**, so one
+  person's requests cannot crowd out the role's discovered work. This bound covers work a
+  mention gets; answering, which does no work, is already bounded per requester by
+  `requester_share`.
 - **Lore is queryable by humans, not only injected into agents.** "What's our convention for
   X?" is a legitimate question to put to an Igor. A question lore cannot answer is a
   repeated-retrieval miss, which is already a consolidation salience signal (§3.5), so questions
