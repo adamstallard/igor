@@ -75,7 +75,12 @@
   linked only by a reply saying it waits still counts as waiting, so the listing hands it on. It
   looks back 30 days, not over every open item, because `work-discovery` forbids reading a
   repository's entire open history on a first run. A first start cannot be told from a lost state
-  branch, since neither leaves state, so the listing runs on both.
+  branch, since neither has state to read, so the listing runs on both. The listing also drops a
+  mention followed by a person's stop on its item, though a source with a watermark would hold such
+  a mention and answer it once the stop lifts. A stop after a mention may have ended a run of it,
+  and the listing cannot check, since that run's start record went with the state branch. Rerunning
+  that work would act against a person's explicit stop, while dropping the mention costs only a
+  second mention, so the drop is the cheaper mistake.
   Evidence: a source with no watermark must not triage a repository's entire open history, [work-discovery spec](../work-discovery/spec.md)
 - **Rationale: A run whose records were lost may reply twice.**
   `work-discovery` says losing discovery state costs only redundant API calls and triage. A run in

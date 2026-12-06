@@ -20,5 +20,6 @@ so that its Igor takes the item on that requirement's checks of the log alone.
 
 - **WHEN** the item an answer-only run answers is a condition's probe item, and its
   Igor's reread of the log shows another Igor's probe row deciding
-- **THEN** its Igor takes no item and appends a void row for each of its own probe rows,
-  each naming and ending only that row
+- **THEN** its Igor takes no item, so the mention stays held, and appends, for each of its own
+  probe rows, a void row naming and ending only that row, as *A probe row names its bid, and a
+  void row the probe row it ends* defines a void row
