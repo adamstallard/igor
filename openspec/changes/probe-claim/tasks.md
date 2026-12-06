@@ -72,8 +72,7 @@
       clearing one* and *A clearing run does not clear while another probe row is open*
 - [ ] 2.9a Where an answer-only run is a condition's probe item, take it without a claim on the
       reread's two log checks, its row deciding for each key and no meeting or clearing run row of
-      the cooldown: its probe row names the key, the occurrence row, the mentioned item and an
-      identifier of its own, and its run row names that probe row. Tests: *An answer-only probe
+      the cooldown; its probe row names the mentioned item. Tests: *An answer-only probe
       item whose row decides is taken* and *An answer-only probe item whose row does not decide
       is not taken*
 - [ ] 2.10 Once a run row of the cooldown has met the condition or counted as clearing, bid for
@@ -101,23 +100,22 @@
       cooldown from the occurrence row it names, not from where it sits after the last
       occurrence, both to pick the deciding probe row and to judge and list probe rows.
       Tests: *A probe row filed after a new occurrence stays in its own cooldown*
-- [ ] 2.14 Give every run row and `check` row an identifier unique to the row when it is
-      written, in the append path every writer shares, so that rows other changes add, such as
-      #143's `check` row and #173's run rows, carry one too; on `main` a `SpendRecord`
+- [ ] 2.14 Give every run row, `check` row and void row an identifier unique to the row when it
+      is written, in the append path every writer shares, so that rows other changes add, such
+      as #143's `check` row and #173's run rows, carry one too; on `main` a `SpendRecord`
       (`src/budget.ts`) carries `at`, `kind`, `seat`, `role`, `costUsd`, `cures`, `denials`,
       `tokenFingerprint`, `workerless`, `item`, `key`, `met`, `discriminator` and `void`, and no
       identifier. A probe row names its occurrence row by that identifier. Where two of a
       cooldown's probe items' run rows meet the condition, the first in storage order is the
       occurrence row, the two count as one recurrence, and a probe row naming either counts in
-      the cooldown the occurrence row starts. Tests: *A run row and a check row carry
-      identifiers*, *A probe row names its occurrence row's identifier*, *Two meeting run rows
-      at midnight start one cooldown* and *A meeting run row accepted late ahead of the
+      the cooldown the occurrence row starts. Tests: *A run row, a check row and a void row
+      carry identifiers*, *A probe row names its occurrence row's identifier*, *Two meeting run
+      rows at midnight start one cooldown* and *A meeting run row accepted late ahead of the
       occurrence row replaces it*. Whatever row starts a cooldown is its occurrence row and
       carries an identifier, including the row ending a probe after which another capability's
       rule starts a further cooldown: that probe's run row, or, where the probe has no run row,
-      its void row, which then carries an identifier too. Tests: *A further cooldown after a
-      probe run that met nothing names that run row* and *A further cooldown after a probe with
-      no run row names its void row*
+      its void row. Tests: *A further cooldown after a probe run that met nothing names that run
+      row* and *A further cooldown after a probe with no run row names its void row*
 
 ## 3. Tests
 
@@ -174,7 +172,10 @@
         nothing settles nothing* shows. Under this change's *A row that starts a cooldown is
         its occurrence row*, the occurrence row of #150's further cooldown is the row ending the
         drafts probe: its run row, or, where the probe has no run row, the void row ending its
-        probe row; that void row then carries an identifier of its own. The next probe row names that
+        probe row, which carries an identifier of its own as every void row does. #150's clause
+        that, where the probe has no run row, counts the further cooldown from the log row
+        appended when the item was taken as the probe, its probe row under this change, must count
+        it from that void row instead. The next probe row names that
         row's identifier
       - #140 (`directed-interaction`): #140 holds a mention while a condition stops the scope,
         and makes the earliest held mention the condition's probe item. The Igor taking that

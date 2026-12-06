@@ -57,10 +57,9 @@
   An answer-only run never claims an item: `directed-interaction` (#140) has `work-claiming` take
   no claim for a reply to a mention or the run that writes it, so the take rule's claim condition
   could never hold, and a mention that gets only an answer could never be a condition's probe. The
-  claim keeps a probe item from being worked by an Igor outside the probe; an answer-only run only
-  posts a reply, so there is no work to guard. The take rule's other two checks, its probe row
-  deciding and no run of the cooldown having met the condition or counted as clearing, are made
-  from the log after the Igor writes its row, and still stop a second Igor from probing.
+  take rule's other two checks, its probe row deciding and no run of the cooldown having met the
+  condition or counted as clearing, are made from the log after the Igor writes its row, and still
+  stop a second Igor from probing.
   Evidence: `directed-interaction`'s `work-claiming` delta, where a reply to a mention and the answer-only run that writes it take no claim, [in adamstallard/igor#140](https://github.com/adamstallard/igor/blob/c6239468df26df21f57228e1e610661a14f27008/openspec/changes/directed-interaction/specs/work-claiming/spec.md#L3-L9)
   Evidence: in `ProbeClaim.tla` the step `Claim` lets a claim hold, beside `ClaimLost`, where it is lost, so an Igor that takes an item with no claim takes the same steps as one whose claim holds, and every behaviour the exemption allows is one the configurations [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs already check
 - **Rationale: An Igor that bid for a probe and takes no item voids its row.**

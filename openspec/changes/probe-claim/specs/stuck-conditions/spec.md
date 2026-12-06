@@ -62,17 +62,19 @@ end, each probe row of the bid that took the item, and SHALL count in the cooldo
 
 ### Requirement: An occurrence row carries an identifier, and a cooldown has one occurrence row
 
-Every run row and `check` row SHALL be written with an identifier unique to the row, since either
-can meet the condition and so be an occurrence row, and a probe row SHALL name its occurrence row by
-it. Of a cooldown's probe items' run rows that meet the condition, the first in storage order SHALL
-be the occurrence row starting the next cooldown. A later one in storage order SHALL count as no
-further recurrence, and a row naming it SHALL count in the cooldown the first starts.
+Every run row, `check` row and void row SHALL be written with an identifier unique to it, since each
+can be a row that starts a cooldown, and a probe row SHALL name its occurrence row by it. Of a
+cooldown's probe items' run rows that meet the condition, the first in storage order, as each read
+finds it, SHALL be the occurrence row starting the next cooldown; a later one SHALL count as no
+further recurrence, and a probe or judgement row naming it SHALL count in the cooldown the first
+starts.
 
-#### Scenario: A run row and a check row carry identifiers
+#### Scenario: A run row, a check row and a void row carry identifiers
 
-- **WHEN** an Igor appends a run row, and another appends a `check` row, a row recording an
-  observation of the condition that spent no item
-- **THEN** each carries an identifier no other row in the log carries
+- **WHEN** one Igor appends a run row, another a `check` row (a row recording an observation of the
+  condition that spent no item), and a third a void row
+- **THEN** each carries an identifier no other row in the log carries, and the void row also names
+  the probe row it ends by that probe row's identifier
 
 #### Scenario: A probe row names its occurrence row's identifier
 
@@ -228,9 +230,9 @@ earliest the probe can be due, since a probe row still holding the scope can del
 
 An Igor that finds a probe due SHALL append a probe row and reread the log a probe settle interval
 after it lands. It SHALL take the item if that read shows its row deciding, for each key, and no
-meeting or clearing run row of the cooldown, and its claim on the item holds; and SHALL NOT if any
-of that fails, or its append failed or timed out. No other Igor SHALL take an item for that probe,
-save one where, at midnight, a row its Igor gave up on lands ahead of one already read as deciding.
+meeting or clearing run row of the cooldown, and any claim it takes holds; and SHALL NOT if any of
+that fails, or its append failed or timed out. No other Igor SHALL take an item for that probe, save
+at midnight, where a row whose own Igor gave up on it lands ahead of a row already read as deciding.
 
 #### Scenario: Two Igors find the probe due together
 
@@ -247,10 +249,9 @@ save one where, at midnight, a row its Igor gave up on lands ahead of one alread
 ### Requirement: An answer-only probe item is taken without a claim
 
 An answer-only run answers a mention and takes no claim. Where one is a condition's probe item, its
-Igor SHALL take it on the take rule's two log checks alone, its row deciding for each key and no
-meeting or clearing run row of the cooldown, because an answer-only run never claims an item. Its
-probe row SHALL name the key, the occurrence row, the mentioned item and an identifier of its own,
-and its run row SHALL name that probe row, as for any probe item.
+Igor SHALL take it on the two log checks of *Exactly one Igor takes a due probe, decided by the log
+after it writes* alone, its row deciding for each key and no meeting or clearing run row of the
+cooldown. The mentioned item SHALL be the item its probe row names.
 
 #### Scenario: An answer-only probe item whose row decides is taken
 
@@ -529,6 +530,7 @@ log.
   GitHub, and a probe is due in its scope
 - **THEN** it appends no probe row and takes no probe item
 - **AND** it writes to its own output that its clock is 3 minutes off
+- **AND** it still takes an item that probes no condition
 
 #### Scenario: An Igor whose clock is 3 minutes ahead judges no cooldown
 
