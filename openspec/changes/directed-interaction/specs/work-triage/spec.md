@@ -4,10 +4,10 @@
 
 A candidate from `directed-interaction`'s mentions source SHALL go through the universal skips,
 lane and model stage as a discovered one, except where the held, closed and in-flight skips below
-let it through. A mention that *A mention narrows what an Igor may do* allows no work whatever
-triage finds SHALL bypass the lane and the model stage. For any other, the model stage SHALL also
-judge whether it asks for work; if not, or if the lane or model stage skips it, it SHALL get only
-a reply.
+pass it. A mention for which *A mention narrows what an Igor may do* allows no work, whatever
+triage finds, SHALL bypass the lane and the model stage. For any other, the model stage SHALL also
+judge if it asks for work; if not, or if the lane or model stage skips it, it SHALL be a skip, only
+answered.
 
 #### Scenario: A request is screened like anything else
 

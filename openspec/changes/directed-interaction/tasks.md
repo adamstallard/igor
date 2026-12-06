@@ -4,8 +4,9 @@
       lists what changed on each repository it reads (1.2e) since 120 seconds before its
       watermark (on
       GitHub, `issues/comments`, `issues` and `pulls/comments`, each with `since`, and the review
-      bodies of each pull request that `issues` returns), and skips each comment, review or body
-      it already handed on, by id. Those 120 seconds are there because a review in the comment
+      bodies of each pull request that `issues` returns), and skips by id each comment, review or body
+      it already handed on whose mention is answered (1.2c). The source holds its watermark below a
+      mention still unanswered, so the next read hands that mention on again. Those 120 seconds are there because a review in the comment
       state, by the pull request's own author, moved its pull request's `updated_at`, but the new
       value showed 10 to 12 seconds after the review, stamped with the review's earlier
       `submitted_at`; 4 seconds after the review, `issues?since=` still left the pull request out.
@@ -63,6 +64,8 @@
 - [ ] 2.0 Before building 2.1, confirm once that an App installation token can read the
       collaborator permission endpoint; the evidence for the read predates #156's decision that every Igor on GitHub is a GitHub App.
       Have the cycle report count mentions dropped because the permission read failed
+- [ ] 2.0a Have a run answering a mention on a pull request from a fork run none of the role's
+      `commands` on its head
 - [ ] 2.1 Read write access from `user.permissions.push`, never from the coarse `permission`
       string — it reports `admin` for an admin and `write` for a maintainer, so a string
       comparison excludes the people with the most authority. Put the read and its cache
@@ -227,12 +230,16 @@
 ## 9. Archiving
 
 - [ ] 9.1 Just before archiving, merge by hand into this change's `MODIFIED` copies the text of
-      the two changes that archive before it in
+      the three changes that archive before it in
       [#204](https://github.com/adamstallard/igor/issues/204)'s order:
       - from #143, the `reserve` key, into `role-config`'s *Merge semantics differ by field kind*
         and *A role declares its sources, lane, behaviour, permissions, and reviewers*;
       - from #242, its wording of the scenario *An item the Igor itself holds is still a
-        candidate*, into `work-triage`'s *An item held by another party is never a candidate*.
+        candidate*, into `work-triage`'s *An item held by another party is never a candidate*;
+      - from #171, its wording of `work-triage`'s *A candidate left untriaged is not a candidate
+        triage decided about* (held seats, not a held pool), into this change's copy of that
+        requirement, keeping this change's exception in its scenario *Nothing is posted to an
+        item nobody claimed*.
 
       #216 adds a `work-triage` requirement, *No run works a flagged-held item until it is
       released*: an item held for a question that #216 flags gets no run, this change's answer

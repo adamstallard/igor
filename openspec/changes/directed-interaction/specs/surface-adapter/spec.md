@@ -2,16 +2,24 @@
 
 ### Requirement: A tracker adapter finds the comments that mention the Igor
 
-A tracker adapter SHALL return the items in given repositories on which the Igor's own account
-is mentioned, in a comment, a pull request review or the item's body, with the id, link, author,
-author's numeric id and text of each one that mentions it. A candidate that arrives from a mention SHALL
-carry those as its requester, beside the normalized shape.
+A tracker adapter for a surface with repositories (GitHub) SHALL return the items in given
+repositories on which the Igor's own account is mentioned, in a comment, a review or the item's
+body, with the id, link, author, author's numeric id and text of each one that mentions it. A
+candidate that arrives from a mention SHALL carry those as its requester, beside its normalized
+fields. Of several mentions on one item in one read, the earliest SHALL be the requester; each is
+still answered.
 
 #### Scenario: A mention arrives with its requester
 
 - **WHEN** a person comments `@acme-backend can you look at this?` on an issue
 - **THEN** the adapter returns the issue, with that comment's id, link, author, author's numeric
   id and text as its requester
+
+#### Scenario: Two mentions on one item in one read
+
+- **WHEN** two people mention the Igor on one issue between two reads
+- **THEN** the candidate carries the earlier mention as its requester
+- **AND** each mention still gets its own reply
 
 #### Scenario: A mention in a pull request review
 
@@ -56,15 +64,15 @@ mention of an App's account.
 
 ### Requirement: A tracker adapter reads whether a party may write to a repository
 
-A tracker adapter SHALL report whether a party has write access to a repository, from the
+A tracker adapter for a surface with repositories SHALL report whether a party has write access to a repository, from the
 surface's own permission record: on GitHub, `user.permissions.push` from the collaborator
 permission endpoint, never the `permission` string. A read that fails SHALL report no write
 access.
 
-#### Scenario: A maintainer has write access
+#### Scenario: An admin has write access
 
-- **WHEN** the endpoint reports `permission: write` and `permissions.push: true` for a maintainer
-- **THEN** the adapter reports write access
+- **WHEN** the endpoint reports `permission: admin` and `permissions.push: true` for an admin
+- **THEN** the adapter reports write access, though the `permission` string is not `write`
 
 #### Scenario: A failed read reports no write access
 

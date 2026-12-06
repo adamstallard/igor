@@ -322,12 +322,29 @@ the role's list when no mention is involved.
 ### Requirement: A reply is never read as a stop or a go-ahead
 
 A reply to a mention SHALL NOT be worded so that `work-claiming` reads it as a stop or a go-ahead,
-since either would act on every Igor on the item.
+since either could act on every Igor on the item.
 
 #### Scenario: An answer that begins with "stop" is reworded
 
 - **WHEN** the worker's answer begins "Stop retrying on 500s and add backoff"
 - **THEN** the reply posted does not open with "stop", and no Igor on the item is stopped by it
+
+#### Scenario: An answer that begins with "go ahead" is reworded
+
+- **WHEN** the worker's answer begins "Go ahead and merge once CI passes"
+- **THEN** the reply posted does not open with "go ahead", and no stop on the item is lifted by it
+
+### Requirement: An answer runs no commands on a fork's code
+
+A run that answers a mention on a pull request from a fork SHALL NOT run the role's `commands` on
+the pull request's head, because that code is not the requester's and the run holds the seat's
+token.
+
+#### Scenario: A fork's pull request is answered without running its code
+
+- **WHEN** someone with write access asks the Igor why a test fails on a pull request from a fork
+- **THEN** the Igor answers from reading the code, and runs none of the role's `commands` on the
+  pull request's head
 
 ### Requirement: A role that may not comment does nothing for a mention
 
@@ -343,9 +360,16 @@ An Igor whose role's `allow` lacks `comment` SHALL neither answer a mention nor 
 
 Work a mention gets on an open artifact the Igor authored, a push to that artifact included, SHALL
 first take a claim on the item the artifact is for, as any pickup does, and triage SHALL judge that
-item, not the artifact. It SHALL need the role to claim on the artifact's own tracker; the artifact SHALL hold no claim. An issue the Igor filed counts as an open issue, not as
+item, not the artifact. Such work SHALL need a role that claims on the artifact's own tracker; the artifact SHALL hold no claim. An issue the Igor filed counts as an open issue, not as
 its artifact. Where the artifact is for no item, or that claim cannot be taken, the mention SHALL
 get only a reply.
+
+#### Scenario: Triage judges the issue, not the pull request
+
+- **WHEN** someone with write access, in a reply mentioning the Igor, chooses one of the lettered
+  options of a numbered question the Igor asked on a pull request it opened for an issue
+- **THEN** the lane and the model stage judge the issue's fields, not the pull request's
+- **AND** the claim is on the issue, and no claim is put on the pull request
 
 #### Scenario: An issue the Igor filed is worked as an open issue
 

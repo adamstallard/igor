@@ -9,11 +9,33 @@ is drastic. `conversation_share` bounds what an exchange spends, and a stop ends
 bounds its noise. *Recommended:* nothing for now, since no requirement of this change waits on
 the answer.
 
+### Whether one requester's answers are bounded
+
+*Nothing limits the number of answers* forbids any count that limits answers. But
+`docs/architecture.md`, as this change ships it, still lists among work not built "Cap requests
+per requester per period, so one enthusiastic person cannot consume a seat", and #162 plans to
+build that cap. A count per requester per period is such a count. *Recommended:* keep the
+requirement, and bound one requester by spend instead: a requester may use at most a fraction of
+`conversation_share` that the role file sets. That would replace the architecture bullet in this change, and #162's
+item 1 would be reworded to match. The alternative is to narrow the requirement to allow a count
+per requester.
+
+### Whether an App installation token can read write access
+
+Every authority rule rests on the collaborator permission endpoint. The evidence that it can be
+read was gathered before #156 decided that every Igor on GitHub is a GitHub App, so with another
+kind of token, and an endpoint may refuse an installation token that a person's token passes. Task 2.0 checks once that an installation
+token can read it. If it cannot, every read fails and nobody can direct an Igor, and the read needs a new design
+before task 2.1 is built.
+*Recommended:* make that one call before task 2.1 is built.
+
 ### Whether a role that claims on Linear asks numbered questions
 
-A role that claims on Linear has every artifact on GitHub, where a chosen option gets only an
-answer, since work needs the role to claim on the mentioned item's own tracker, so its numbered questions invite choices it will always refuse. *Recommended:* such a role
-asks none; settle it when a Linear adapter is built, since no role can claim on Linear before then.
+A role that claims on Linear opens its pull requests on GitHub. An option chosen there gets only
+an answer, since work needs the role to claim on the mentioned item's own tracker, and this role
+claims on Linear. So any numbered question it asks invites a choice it must refuse.
+*Recommended:* such a role asks none. Nothing needs this decided before task 8.2b builds a Linear
+adapter, since no role can claim on Linear before then.
 
 ### Whether U+200B keeps a copied `@` from notifying on Linear
 
