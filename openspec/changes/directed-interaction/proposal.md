@@ -1,3 +1,10 @@
+Builds on: probe-claim (adamstallard/igor#228)
+
+`probe-claim` (#228) archives first, and this change carries a `MODIFIED` copy of its *Exactly one
+Igor takes a due probe, decided by the log after it writes*, so that a held mention answered
+without a claim can still be a condition's probe. Unlike `core-igor-loop` below, which is archived,
+`probe-claim` is an open change whose text this one edits.
+
 ## Why
 
 The moment an Igor posts a claim, people reply to it. Having no answer for that means the

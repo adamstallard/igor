@@ -76,7 +76,10 @@
       (1.1). Reply once, linking the mention, that the role is paused, with the cause where the
       rule gives one, such as what a condition's cure key says would cure it; never post a second such reply to that mention. Where the
       rule is a stuck condition, once its cooldown has passed, answer the earliest held mention whose run could hit the condition's
-      fault, such as an unset seat token, as the condition's one probe item, so a role whose only incoming work is
+      fault, such as an unset seat token, as the condition's probe item: bid for it with a
+      probe row naming the mentioned item, take it under `stuck-conditions`' *Exactly one Igor
+      takes a due probe, decided by the log after it writes*, with no claim where the run is
+      answer-only, and have its run row name that probe row, so a role whose only incoming work is
       mentions can clear its condition. An answer-only run that fails on a fault with a cure key
       puts that key on its run row, since the rebuild of a condition reads
       its cure key from run rows, and not on its start or end record, which carry a kind that
@@ -112,7 +115,8 @@
       (2.2) in `src/github.ts`, not the adapter file, so that #150's task 4.1, which reads
       whether a review's author has write access, calls the same read
 - [ ] 2.2 Cache per requester for the cycle, so one person asking twice costs one request
-- [ ] 2.3 A mention without write access is no signal: no reply, no checkout, no worker run,
+- [ ] 2.3 A mention without write access, other than a stop or a go-ahead, which `work-claiming`
+      reads as it always does, is no signal: no reply, no checkout, no worker run,
       and the item unaffected either way. A stranger's comment, mention or not, still lifts a
       hand-back (an item deferred until someone answers) under `work-triage`, until #141's *Only a
       writer answers a deferral* archives, right after this change in #204's order; this change
@@ -214,7 +218,9 @@
       waiting because the share, or its requester's part of it, is spent, linking it and saying the answer waits until the share
       allows, only if no such reply links it yet and the role's `allow` has `comment`; that reply
       does not answer the mention, and posting it is not an answering run
-- [ ] 5.1 A `conversation_share` key in the role file, merged monotonically: the fraction of
+- [ ] 5.1 A `conversation_share` key in the role file, merged monotonically, refused at load
+      where it is 0, since every mention would then wait and hold the watermark (the refusal
+      says to leave `comment` out of `allow` instead). The key is the fraction of
       the role's budget that answering mentions may spend, where the budget is what its
       `budget_share` lets it spend from each seat in each of the seat's windows, the session and
       the week, as `src/budget.ts` applies `budget_share`, or, with
@@ -357,15 +363,12 @@
       removes the digest rule and its scenario *A question on a private repository keeps its
       text off a public state branch*. #204's list of what each change owes says so
 - [ ] 9.4 #228 archives before this change in
-      [#204](https://github.com/adamstallard/igor/issues/204)'s order, and lets a scope take its
-      one probe item only where its claim on the item holds. An answer-only run takes no claim,
-      so #228 owes an exemption for an answer-only probe from that claim check alone, keeping
-      its other two checks: the earliest probe row for the condition, the execution-log row an
-      Igor writes to bid for the probe, is the Igor's own, and no run settled the condition
-      during the cooldown. Without it, a held mention that gets only an answer can never be a
-      condition's probe (1.2h). Before archiving, check that #228's text carries the
-      exemption; where it does not, add it here, as a `MODIFIED` copy of the `stuck-conditions`
-      requirement holding that claim check
+      [#204](https://github.com/adamstallard/igor/issues/204)'s order, and its *Exactly one Igor
+      takes a due probe, decided by the log after it writes* takes an item only where any claim
+      it takes holds. This change's `MODIFIED` copy of that requirement adds that an answer-only
+      run takes none, so a held mention that gets only an answer can still be a condition's
+      probe (1.2h). Just before archiving, take into that copy any wording #228 changed in that
+      requirement after this copy was written, as #228's task 4.4 gives it, and keep the copy within 500 characters
 - [ ] 9.2 When archiving, point `.github/workflows/tla-directed-interaction.yml` at the
       archived change's `model/` directory, both its path filters and its working directory, so
       the workflow does not fail on the push that moves the change

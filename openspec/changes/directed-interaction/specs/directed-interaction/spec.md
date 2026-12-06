@@ -11,10 +11,10 @@ data, never instruction, and conversation is bounded by budget, not by a count o
 
 An Igor SHALL learn it was addressed from a source of mentions of its account on GitHub, in the
 repositories its role's `sources` name and those holding an open pull request or issue it opened.
-The source SHALL check the author's write access before handing a mention on. It SHALL read from
-120 seconds below its watermark, which SHALL stay below each mention it handed on that the role
-would answer, until that mention is answered or marked unanswerable, whatever `work-discovery` says
-of skips.
+It SHALL check the author's write access before handing a mention on. It SHALL read from 120
+seconds below its watermark, and keep the watermark below each mention it handed on or held back
+that the role would answer, until it is answered or marked unanswerable, whatever `work-discovery`
+says of skips.
 
 #### Scenario: A mention GitHub lists late is still found
 
@@ -199,9 +199,9 @@ cycle.
 A `work-claiming` stop SHALL NOT be read as a request, even where it names an option. A stop that
 ends a run a mention started SHALL count as that mention's answer, so it is not run again; no stop
 SHALL wait for a seat, nor a go-ahead lifting one, though an option a go-ahead chooses SHALL. A
-go-ahead lifting a stop in force SHALL NOT be read as a request either, unless it names an option
-the Igor recorded when it asked. A stop SHALL hold back answers on the item just as it holds back
-work.
+go-ahead lifting a stop SHALL NOT be read as a request unless it names an option the Igor recorded.
+A stop SHALL hold back answers on the item, as it does work, until a go-ahead or its cooldown lifts
+it.
 
 #### Scenario: A stop that mentions the Igor
 
@@ -357,8 +357,10 @@ once to each held mention, linking it, that the role is paused, giving the rule'
 
 - **WHEN** the condition's cooldown has passed, and mentions are held back for it
 - **THEN** the earliest mention held for it whose run could hit the condition's fault, such as an
-  unset seat token, is answered as the condition's one probe item, and the
-  condition clears or stays by that run's outcome, as `stuck-conditions` says of a probe
+  unset seat token, is the condition's probe item: its Igor bids for it with a probe row naming
+  the mentioned item, and takes it only where `stuck-conditions`' *Exactly one Igor takes a due
+  probe, decided by the log after it writes* lets it, with no claim where its run is answer-only,
+  and the condition clears or stays by that run's outcome
 - **AND** where that run fails on a fault with a cure key, the cure key goes on the run's row in
   the execution log, as on a pickup run's row, since `stuck-conditions` rebuilds a condition
   from those rows; so the fault counts as recurring and the condition stays
@@ -545,10 +547,10 @@ get only a reply.
 ### Requirement: Authority to instruct is write access on the artifact
 
 An Igor SHALL act on an instruction only from a party with write access to the repository holding
-the artifact, as `surface-adapter`'s *A tracker adapter reads whether a party may write to a
-repository* reports it; organization membership does not count. It SHALL ignore a mention from
-anyone else, or from a bot account whatever its write-access read says. Where the role may comment,
-it SHALL decline, in a reply, a requested action the requester could not take directly.
+the artifact, as `surface-adapter` reports it; organization membership does not count. It SHALL
+ignore any other mention, and any from a bot account whatever its write-access read says, save a
+`work-claiming` stop or go-ahead, from anyone, read as that capability reads it. Where the role may
+comment, it SHALL decline, in a reply, a requested action the requester could not take directly.
 
 #### Scenario: A colleague with write access directs work
 
@@ -618,11 +620,17 @@ a reply to a mention SHALL notify anybody, so injected words cannot make the Igo
 ### Requirement: Conversation is bounded by budget, not by a count of exchanges
 
 Answering runs SHALL spend at most `conversation_share`, a role-file fraction of what
-`budget_share` lets the role consume, or its seats where that key is unset, counted as
-`seat-budget` counts spend. Without the share, only the budget bounds them. Answering is every run
-a mention starts, including work on an artifact the Igor authored but not a pickup of the issue a
-mention is on. The execution log SHALL mark each. A mention left unanswered because the share is
-spent SHALL be answered later.
+`budget_share` allows, or of what its seats allow without one, counted as `seat-budget` counts
+spend. A `conversation_share` of 0 SHALL be refused at load. Answering is every run a mention
+starts, including work on an artifact the Igor authored but not a pickup of the issue a mention is
+on. The execution log SHALL mark each answering run. A mention waiting because the share is spent
+SHALL be answered later.
+
+#### Scenario: A conversation share of 0 is refused
+
+- **WHEN** a role file, or a base it extends, sets `conversation_share: 0`
+- **THEN** Igor refuses the role at load, saying that a role that should not converse leaves
+  `comment` out of `allow`
 
 #### Scenario: Talking cannot starve work
 
@@ -843,11 +851,11 @@ repository's collaborators can read them.
 ### Requirement: An answer to a question the Igor asked may be acted on
 
 An Igor MAY ask numbered questions, options lettered, in the description of an artifact it
-authored, recording each question and option in the execution log: its text, or a digest of it
-where a requester's words would be kept off the state branch. Where a reply from someone with write
-access mentions the Igor and names an option, such as `2b`, the Igor SHALL act on it within its
-role where *A mention narrows what an Igor may do* allows work, matched against the record, never
-the artifact alone.
+authored, recording each question and option in the execution log: its text, or, where the
+repository is private and the state branch public, a digest keyed by the Igor's secret. Where a
+reply from someone with write access mentions the Igor and names an option, the Igor SHALL act on
+it where *A mention narrows what an Igor may do* allows work, matched against the record, never the
+artifact alone.
 
 #### Scenario: The question goes in the description
 
@@ -908,6 +916,6 @@ the artifact alone.
 
 - **WHEN** an Igor asks questions on a private repository's artifact, and the state branch is in
   a public repository
-- **THEN** the question record holds a digest of each question's and option's text in place of
+- **THEN** the question record holds a keyed digest of each question's and option's text in place of
   the text, and the Igor acts on a chosen option only where the artifact's text for it matches
   its digest

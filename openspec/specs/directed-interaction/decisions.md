@@ -42,7 +42,7 @@
   role can spend. While every seat of the role is at or past its line, a mention waits as for a
   spent seat, with the same reply, since answering would spend the share the owners keep back.
   The line rises through the window, so the hour in that reply can come before the seat's reset.
-  Evidence: a candidate left untriaged holds its source's watermark back, [work-triage spec](../work-triage/spec.md)
+  Evidence: a candidate left untriaged holds its source's watermark back, [work-triage spec](../work-triage/spec.md); a seat at or past its line is not one the role can spend, and the line rises through the window, [#143](https://github.com/adamstallard/igor/pull/143)
 - **Rationale: A mention being answered counts as being acted on.**
   A failed run's reply counts as the mention's answer, so the mention stops being acted on once
   it is posted. A run that fails for any reason but a spent seat budget, such as an unset seat
@@ -77,7 +77,8 @@
   hit it then waits for a discovered item, or for a person to cure the fault, since clearing it
   uncured would only restart the failures it stopped. #228, which archives before this change,
   lets a scope take its probe item only where its claim on the item holds, and an answer-only
-  run takes no claim; #228 owes an exemption for an answer-only probe from that check alone. Its
+  run takes no claim; this change's copy of #228's rule exempts an answer-only probe from that
+  check alone, since only this change has such a run. Its
   other two checks, that the earliest probe row, the execution-log row an Igor writes to bid for
   the probe, is the Igor's own, and that no run settled the
   condition during the cooldown, still keep a second Igor from probing.
