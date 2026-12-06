@@ -2,13 +2,13 @@
 
 ### Requirement: Timing values are configurable with stated defaults
 
-Every interval SHALL be configurable and SHALL have a default, save those `stuck-conditions`
-fixes in code, which are neither; the claim settle interval SHALL stay within the largest it allows. An unstated default gets guessed differently each
-time, so the defaults are a **claim settle interval** of 10 seconds before a claim is verified, and
-a **cooldown** of 1 hour before a stopped item returns to the pool.
+Every interval SHALL be configurable and have a default, except the probe intervals
+`stuck-conditions` fixes in code. The claim settle interval SHALL NOT exceed the cap
+`stuck-conditions` sets. The defaults, stated since an unstated one gets guessed anew each time,
+are a **claim settle interval** of 10 seconds before a claim is verified, and a **cooldown** of 1
+hour before a stopped item returns to the pool.
 
-These are starting points to tune against observation, not derived values, and SHALL be stated as
-such wherever they are given, rather than presented as derived.
+These defaults SHALL be documented as untuned starting points, not derived values.
 
 #### Scenario: Default applied when unset
 
