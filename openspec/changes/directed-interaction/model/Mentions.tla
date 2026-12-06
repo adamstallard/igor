@@ -3,10 +3,11 @@
 (* The mentions source of one role and the runs that answer its mentions,  *)
 (* as the OpenSpec change `directed-interaction` specifies them.           *)
 (*                                                                         *)
-(* A mention is a comment that mentions the Igor. Each has a posted time,  *)
-(* an item, an author who has write access or not, and a lag: GitHub lists *)
-(* it only that many ticks after its posted time, stamped with the posted  *)
-(* time (#252, PR 35 in igor-throwaway-tests).                             *)
+(* A mention is a comment, review or item body that mentions the Igor.     *)
+(* Each has a time, when the text holding it last changed, called its      *)
+(* posted time below; an item; an author who has write access or not; and  *)
+(* a lag: GitHub lists it only that many ticks after its posted time,      *)
+(* stamped with that time (#252, PR 35 in igor-throwaway-tests).           *)
 (*                                                                         *)
 (* One serving process runs cycles (#242 allows one per role). A cycle     *)
 (* reads every listed mention posted at or after its watermark less the    *)
@@ -34,23 +35,25 @@
 (* file in negative/ turns off one rule, or sets Margin to 0, and TLC run  *)
 (* on it finds the violation that the file's comment names.                *)
 (*                                                                         *)
-(* HoldUnanswered is not a rule of the change but an earlier one, FALSE    *)
-(* here: it held the watermark below every unanswered mention handed on.   *)
-(* Under it, a role whose `allow` lacks `comment` pinned the watermark for *)
-(* good, and HoldOnlyAnswerable is the rule that prevents that.            *)
-(* negative/NoHoldOnlyAnswerable.cfg turns HoldOnlyAnswerable off and      *)
-(* HoldUnanswered on, the one file that changes two constants; under the   *)
-(* change's own rules, MentionsNoComment.cfg shows the watermark is never  *)
-(* pinned.                                                                 *)
+(* HoldUnanswered and HoldOnlyAnswerable together are *An Igor learns it   *)
+(* was addressed by being mentioned*'s watermark rule: the watermark stays *)
+(* at or below every mention the source handed on that the role would      *)
+(* answer, until it is answered. Without HoldUnanswered the model holds    *)
+(* the watermark only as the change once did, below a mention held back,   *)
+(* left untriaged, or whose run ended without its reply. That fails two    *)
+(* ways. First, a cycle can pass a mention whose run is still going, so    *)
+(* when that run crashes or fails on a spent seat budget the watermark has *)
+(* to move back below the read's lower bound to bring the mention back.    *)
+(* Second, work-triage's tie rule drops a candidate left untriaged that    *)
+(* shares its `updatedAt` with one its source triaged that cycle, and the  *)
+(* watermark then passes that mention for good. With HoldUnanswered and    *)
+(* without HoldOnlyAnswerable, the watermark is held for every writer's    *)
+(* mention, so a role whose `allow` lacks `comment` pins it below a        *)
+(* mention it never answers.                                               *)
 (*                                                                         *)
-(* TLC found one rule the spec lacked. work-triage's tie rule drops a      *)
-(* candidate left untriaged that shares its `updatedAt` with one its       *)
-(* source triaged that cycle, and the watermark passes it. For a mention   *)
-(* that is never listed again once the read's lower bound, the watermark   *)
-(* less the margin, is above its posted time. *An Igor learns it was       *)
-(* addressed by being mentioned* now says the source holds the watermark   *)
-(* below such a mention, which is TieHeld, and negative/NoTieHeld.cfg      *)
-(* shows the rule is needed.                                               *)
+(* TLC found that the spec lacked this watermark rule;                     *)
+(* negative/NoHoldUnanswered.cfg, where TLC finds                          *)
+(* MovesBackOnlyWithinMargin violated, shows the rule is needed.           *)
 (***************************************************************************)
 EXTENDS Naturals, FiniteSets
 
@@ -64,8 +67,7 @@ CONSTANTS
     SkipOnlyAnswered, \* the source skips by id only a mention already answered, not every one it handed on
     SkipIfReplied,  \* "answered" is read from the replies, not from the end record
     HoldOnlyAnswerable, \* the watermark is held only for a mention the role would answer
-    HoldUnanswered, \* not a rule of the change: the watermark is held below every unanswered mention handed on
-    TieHeld         \* a mention candidate tied on `updatedAt` with one taken is held, not dropped
+    HoldUnanswered  \* the watermark is held below every mention handed on until it is answered
 
 \* Four mentions. m1 and m2 are on one item, by two writers, and m2 is listed
 \* two ticks late. m3 is on another item, posted in the same tick as m2. s1
@@ -171,24 +173,20 @@ Take(m) ==
     /\ UNCHANGED <<now, wm, phase, readAt, handedOn, endReplied, replies, failed,
                    pid, spent, reqSpent, crashes, fails, spends>>
 
-\* What the watermark is held below at the end of a cycle.
-\* - A candidate left untriaged (work-triage), unless it ties on `updatedAt`
-\*   with one taken this cycle and TieHeld is FALSE.
-\* - A mention held back for a spent bound (*An Igor learns it was addressed
-\*   by being mentioned*, tasks 1.2g and 5.0).
-\* - A mention whose run ended without its reply, or whose run's process no
-\*   longer serves the role (task 3.3).
-\* - With HoldUnanswered, every handed-on mention not yet answered.
-\* HoldOnlyAnswerable FALSE holds for a writer's mention whatever the role
-\* may do.
+\* What the watermark is held below at the end of a cycle. With
+\* HoldUnanswered, every mention handed on and not yet answered. Without it,
+\* as the change once said: a candidate left untriaged unless it ties on
+\* `updatedAt` with one taken this cycle (work-triage), a mention held back
+\* for a spent bound, and a mention whose run ended without its reply or
+\* whose run's process no longer serves the role (task 3.3). Either way,
+\* only a mention the role would answer is held; with HoldOnlyAnswerable
+\* FALSE, every writer's mention is, and still never a stranger's.
 Holdable(m) == IF HoldOnlyAnswerable THEN WouldAnswer(m) ELSE Writer[m]
 HoldSet ==
-    LET left == {m \in queue : TieHeld \/ ~\E t \in taken : Stamp(t) = Stamp(m)}
-        crashed == {m \in Mentions : rec[m][1] = "open" /\ rec[m][2] # pid /\ ~Answered(m)}
-        unanswered == IF HoldUnanswered
-                      THEN {m \in handedOn : ~Answered(m)}
-                      ELSE {}
-    IN {m \in left \cup held \cup failed \cup crashed \cup unanswered :
+    LET left == {m \in queue : ~\E t \in taken : Stamp(t) = Stamp(m)}
+        crashed == {m \in Mentions : rec[m][1] = "open" /\ rec[m][2] # pid}
+        once == left \cup held \cup failed \cup crashed
+    IN {m \in (IF HoldUnanswered THEN handedOn ELSE once) :
             Holdable(m) /\ ~Answered(m)}
 
 EndCycle ==
@@ -285,24 +283,38 @@ TypeOK ==
 \* across a crash between a reply and its end record.
 NoDoubleAnswer == \A m \in Mentions : replies[m] <= 1
 
-\* *An Igor learns it was addressed by being mentioned*: "held below any
-\* mention it holds back". Between cycles the watermark is not past a mention
-\* triage held back that is still unanswered.
+\* *An Igor learns it was addressed by being mentioned*: between cycles the
+\* watermark is not past a mention triage held back that is still unanswered.
 WatermarkHoldsHeld ==
     phase = "idle" => \A m \in held : Answered(m) \/ wm <= Post[m]
 
-\* *A run a mention starts ends with a reply* and *An answered mention is not
-\* answered again*: every mention from someone with write access is
-\* eventually answered, where the role may comment. A run that fails on
-\* anything but a spent seat budget replies that it could not answer, and a
-\* decline is a reply too; the model's runs either reply or fail on a budget,
-\* so "answered" covers both.
+\* Every mention from someone with write access is eventually answered,
+\* where the role may comment. TLC checks this property with all of these
+\* rules in place: *A run a mention starts ends with a reply*; the watermark
+\* rule of *An Igor learns it was addressed by being mentioned*; "until
+\* neither holds" in *A mention waiting for a seat is told when one
+\* returns*; and "SHALL be answered later" in *Conversation is bounded by
+\* budget, not by a count of exchanges* and *One requester's answers are
+\* bounded by spend*. A run that fails on anything but a spent seat budget
+\* replies that it could not answer, and a decline is a reply too; the model
+\* represents both as an ordinary Reply, so "answered" covers them.
 EveryWriterAnswered ==
     \A m \in {k \in Mentions : Writer[k] /\ CanComment} : <>Answered(m)
 
-\* Task 1.1: the watermark is never pinned by a mention the role will never
-\* answer: every mention's posted time is eventually behind the watermark.
-\* It holds because each mention the role would answer is answered.
+\* *An Igor learns it was addressed by being mentioned*: the watermark is
+\* held only for a mention "that the role would answer", so a mention the
+\* role never answers never pins it, and each mention it would answer is
+\* answered (EveryWriterAnswered) and then holds it no longer. So every
+\* mention's posted time is eventually behind the watermark.
 WatermarkAdvances ==
     \A m \in Mentions : <>(wm > Post[m])
+
+\* *An Igor learns it was addressed by being mentioned*: a cycle moves the
+\* watermark back only to a mention its own read listed, never below that
+\* read's lower bound, the watermark less the margin. A mention handed on
+\* holds the watermark from the cycle that first listed it until it is
+\* answered, so no later cycle passes it, and only a newly listed mention,
+\* which is within the margin, can pull the watermark back.
+MovesBackOnlyWithinMargin ==
+    [][wm' + Margin >= wm]_vars
 =============================================================================

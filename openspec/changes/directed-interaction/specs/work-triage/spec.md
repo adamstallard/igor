@@ -168,10 +168,9 @@ forgetting to write it would produce work on a settled item — visible on a sur
 
 Where no model call is made about a candidate that reached the model stage, it SHALL be recorded as
 untriaged, with the reason, and SHALL hold its source's watermark back. It MUST NOT be recorded as
-a skip, and MUST NOT be suppressed on any ground. Where a cycle's cap on model calls is the cause,
-the candidates left over SHALL be the newest. A candidate sharing its `updatedAt` with one its own
-source triaged that cycle SHALL instead be dropped from the cycle: the mark passes it until it
-changes.
+a skip or suppressed on any ground. Where a cycle's cap on model calls is the cause, the candidates
+left over SHALL be the newest. A candidate that is not a mention and ties on `updatedAt` with one
+its source triaged that cycle SHALL be dropped: the mark passes it until its item changes.
 
 #### Scenario: Untriaged is not decided
 
@@ -220,6 +219,14 @@ changes.
   in a different source
 - **THEN** its own source's mark is held below it
 - **AND** the next cycle considers it again rather than having dropped it
+
+#### Scenario: A mention's tie is not conceded
+
+- **WHEN** a mention's candidate is left untriaged and shares its `updatedAt` with one the
+  mentions source triaged in that cycle
+- **THEN** the candidate is not dropped, and the mentions source keeps its watermark below the
+  mention, as `directed-interaction` requires for every mention handed on that the role would
+  answer, until it is answered
 
 #### Scenario: Nothing is posted to an item nobody claimed
 

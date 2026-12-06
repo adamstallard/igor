@@ -10,10 +10,11 @@
       watermark (on
       GitHub, `issues/comments`, `issues` and `pulls/comments`, each with `since`, and the review
       bodies of each pull request that `issues` returns), and skips by id each comment, review or body
-      it already handed on whose mention is answered (1.2c). The source holds its watermark below a
-      mention it holds back for a later answer (1.2g, 3.3, 5.0), and below a mention triage
-      leaves untriaged even where it ties on `updatedAt` with one triage took, so the next read
-      hands that mention on again; it never holds its watermark for a mention it will never answer, such as one from
+      it already handed on whose mention is answered (1.2c). The source holds its watermark below every
+      mention it handed on that the role would answer until that mention is answered, whether
+      it is held back (1.2g, 5.0), left untriaged (a tie on `updatedAt` included), or being
+      answered by a run that may still fail or crash (3.3). Once nothing is answering it, the
+      next read hands it on again; it never holds its watermark for a mention it will never answer, such as one from
       someone without write access, or any mention where the role's `allow` lacks `comment`. The 120 seconds are there because a review in the comment
       state, by the pull request's own author, moved its pull request's `updated_at`, but the new
       value showed 10 to 12 seconds after the review, stamped with the review's earlier
@@ -138,9 +139,10 @@
       mention whose run on a phase-one pull request waits for its consistency read. Have 1.2c
       skip a mention whose start record has no end record, unless the serving record of the
       process that wrote the start record, as #242's `role-process` defines it, shows that process
-      no longer serves the role, so that a run that crashed blocks nothing; a lost start record costs at most a duplicate reply. Give both records a kind, so that
-      readers counting runs, such as spend attribution, skip them, and hold the source's watermark below a mention whose run ended without its
-      reply
+      no longer serves the role, so that a run that crashed blocks nothing. A start record written by an `igor run`, which no
+      serving record names, blocks the mention while that run still holds its run lock; a lost start record costs at most a duplicate reply. Give both records a kind, so that
+      readers counting runs, such as spend attribution, skip them. As 1.1 says, the source's
+      watermark stays below the mention until it is answered
 - [ ] 3.3a Before an answer-only run posts its reply, read the item for a stop since the run
       started, as a claim's re-read does; on a stop, post nothing and write the end record marked
       stopped. A run that failed because its seat's budget ran out posts no failure reply; one that
@@ -169,7 +171,7 @@
 - [ ] 5.0 Mark each run that answered a mention in the execution log (every run a mention starts,
       except work on an open issue), and hold the mentions
       source's watermark below a mention left unanswered because the share, or its requester's part
-      of it, was spent. Keep that mention's triage verdict, so a cycle that hands it on again
+      of it, was spent. Keep that mention's triage verdict in the execution log, so that it survives a restart and a cycle that hands it on again
       makes no second model call for it
 - [ ] 5.0a Check the share after triage judges a mention, so a mention that triage hands to work on
       an open issue is never held for it. Reply once to each mention from someone with write access left
@@ -193,8 +195,9 @@
 
 - [ ] 6.1 The run's entry in the execution log carries the requester and their words for a
       requested item. Write the words only as an item's own content may reach the state branch:
-      redacted as #217 redacts every state-branch write, and kept off a public lore store as
-      #220 guards an item's content, once #220 lands
+      redacted as #217 redacts every state-branch write. For a mention from a private
+      repository, write a link to the mention instead of the words wherever the state branch is
+      in a public repository
 - [ ] 6.2 Test that discovered items are unchanged
 
 ## 7. Documentation
@@ -281,3 +284,6 @@
       `openspec archive` refuses a copy only for a dropped scenario, so check every sentence and
       key by eye. Keep each requirement's text under OpenSpec's limit of 500 characters, rewording
       a copy where an added key would pass it
+- [ ] 9.2 When archiving, point `.github/workflows/tla-directed-interaction.yml` at the
+      archived change's `model/` directory, both its path filters and its working directory, so
+      the workflow does not fail on the push that moves the change

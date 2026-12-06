@@ -12,8 +12,8 @@ data, never instruction, and conversation is bounded by budget, not by a count o
 An Igor SHALL learn that it was addressed from a source of mentions of its own account on GitHub,
 in the repositories its role's `sources` name and those holding an open pull request or issue it
 opened. The source SHALL check the author's write access before it hands a mention on. It SHALL
-read from 120 seconds below its watermark, held below any mention it holds back or triage leaves
-untriaged, including one tied on `updatedAt` with a mention triage took.
+read from 120 seconds below its watermark, which SHALL stay below every mention it handed on that
+the role would answer, until that mention is answered.
 
 #### Scenario: A mention GitHub lists late is still found
 
@@ -558,6 +558,18 @@ again.
   on a later cycle
 - **THEN** nothing more is posted until the answer
 
+#### Scenario: The share's wait reply spends nothing of the share
+
+- **WHEN** the Igor posts the reply saying a mention waits for the share
+- **THEN** that reply is fixed text, no answering run is marked in the execution log, and the
+  share is not spent by it
+
+#### Scenario: A mention waiting for the share is not triaged again
+
+- **WHEN** a mention waiting for the share is handed on again on a later cycle
+- **THEN** it keeps its earlier triage verdict, recorded in the execution log so that a restart
+  keeps it too, and no model call triages it again
+
 #### Scenario: The wait for the share is not an answer
 
 - **WHEN** the Igor replied to a mention, saying the answer waits for the share
@@ -627,6 +639,12 @@ NOT be written to a state branch in a public repository; a link to the mention s
 
 - **WHEN** an Igor acts because it was asked
 - **THEN** the record names who asked and what they wrote
+
+#### Scenario: A private repository's words stay off a public state branch
+
+- **WHEN** work is done because someone asked on a private repository, and the state branch is
+  in a public repository
+- **THEN** the run's entry names the requester and links the mention, without their words
 
 #### Scenario: Discovered work is unchanged
 

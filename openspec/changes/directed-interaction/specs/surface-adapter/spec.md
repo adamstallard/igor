@@ -6,8 +6,8 @@ A tracker adapter for a surface with repositories SHALL return the items in give
 which the Igor's own account is mentioned, in a comment, a review or the item's body, with the id,
 link, author, author's numeric id and text of each mention. Each mention SHALL arrive as a
 candidate of its own, several on one item included, with that record as its requester beside its
-normalized fields, and the time the mention was posted as its `updatedAt`, so mentions on one item
-never tie.
+normalized fields, and the time the comment, review or body holding it last changed as its
+`updatedAt`.
 
 #### Scenario: A mention arrives with its requester
 
