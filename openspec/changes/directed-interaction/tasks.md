@@ -13,7 +13,9 @@
       it already handed on whose mention is answered (1.2c). The source holds its watermark below every
       mention it handed on that the role would answer until that mention is answered, whether
       it is held back (1.2g, 5.0), left untriaged (a tie on `updatedAt` included), or being
-      answered by a run that may still fail or crash (3.3). Once nothing is answering it, the
+      answered by a run that may still fail or crash (3.3). It holds its watermark the same way
+      below a mention it skipped because an `igor run` holds it (3.3), though it never handed
+      that mention on. Once nothing is answering it, the
       next read hands it on again; it never holds its watermark for a mention it will never answer, such as one from
       someone without write access, or any mention where the role's `allow` lacks `comment`. The 120 seconds are there because a review in the comment
       state, by the pull request's own author, moved its pull request's `updated_at`, but the new
@@ -66,6 +68,12 @@
       its `budget_share`, none can, since the share bounds the role's own spend and `src/budget.ts`
       states no reset hour for a role passed over for it. That reply does not answer the mention. Hold the source's watermark
       below a held mention, as task 5.0 does for a mention waiting for the conversation share
+- [ ] 1.2h In the mentions source, while a `stuck-conditions` condition stops the role or every
+      seat it could answer on, or something other than a spent seat or `budget_share`, such as a
+      pace check, keeps the role from new work for a cycle, hold back each mention the role would
+      answer, with 1.2g's exceptions for a stop and for a go-ahead lifting a stop, and keep the
+      watermark below it (1.1). Reply once, linking the mention, that the role is paused, naming
+      the condition's cure where it has one; never post a second such reply to that mention
 - [ ] 1.3 Requests are their own source and are considered first
 - [ ] 1.4 Tests: mentioned outside the query reaches triage; a stranger's mention outside it
       does not; a request is screened like any other candidate; an answered mention is not
@@ -140,7 +148,14 @@
       skip a mention whose start record has no end record, unless the serving record of the
       process that wrote the start record, as #242's `role-process` defines it, shows that process
       no longer serves the role, so that a run that crashed blocks nothing. A start record written by an `igor run`, which no
-      serving record names, blocks the mention while that run still holds its run lock; a lost start record costs at most a duplicate reply. Give both records a kind, so that
+      serving record names, names the run's id and host. A process on that host blocks the
+      mention while the run holds its run lock; a process on another host, which cannot read
+      that lock, blocks it until the end record appears or `task-execution`'s abandoned-tree
+      threshold, the longest an `igor run` may last, has passed since the start. Just before
+      any run for a mention starts, read the mention's records again, and start none where
+      another run holds it or a reply counts as its answer. If a start record is never written, as
+      when a host fails while writing it, a second run may start and the mention may get two
+      replies; 1.2c's skip of a mention with a reply that counts stops a third. Give both records a kind, so that
       readers counting runs, such as spend attribution, skip them. As 1.1 says, the source's
       watermark stays below the mention until it is answered
 - [ ] 3.3a Before an answer-only run posts its reply, read the item for a stop since the run
@@ -297,6 +312,13 @@
       `openspec archive` refuses a copy only for a dropped scenario, so check every sentence and
       key by eye. Keep each requirement's text under OpenSpec's limit of 500 characters, rewording
       a copy where an added key would pass it
+- [ ] 9.3 #220 archives after this change in
+      [#204](https://github.com/adamstallard/igor/issues/204)'s order, and its *Nothing from a
+      private repository is written to a public state branch* replaces this change's rule, in
+      *A requested item records who asked and what they said*, that a link to the mention stands
+      in for a private repository's words on a public state branch. Keep that rule and task
+      6.1's link until then. #220's archive removes the rule from the requirement, and removes
+      its scenario *A private repository's words stay off a public state branch*
 - [ ] 9.2 When archiving, point `.github/workflows/tla-directed-interaction.yml` at the
       archived change's `model/` directory, both its path filters and its working directory, so
       the workflow does not fail on the push that moves the change
