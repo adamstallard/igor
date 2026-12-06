@@ -21,7 +21,7 @@ is claimed and a worker spent against a fault that is probably still there.
 
 ### Modified Capabilities
 
-- `stuck-conditions`: adds twenty requirements on who takes a due probe, how its probe items are
+- `stuck-conditions`: adds twenty-one requirements on who takes a due probe, how its probe items are
   judged and how the log's rows name the occurrence they belong to, and modifies the two in-force
   requirements that promised exactly one probe item, so that they allow a case the change accepts
   rather than rules out: a probe row stamped just before midnight, accepted late into the earlier

@@ -35,19 +35,31 @@
 (* the reader's membership is checked against, so with ByName TRUE the    *)
 (* property holds by definition, and what the model shows is that         *)
 (* NoOccurrenceMember.cfg, with membership from storage order, fails it.  *)
-(* The model checks only membership: it has no judgement rows, and leaves *)
-(* out which probe row decides. Two meeting run rows of occurrence 0 can  *)
-(* both land, but a probe row's occ is the number 0 or 1, not the id of   *)
-(* a row. So the model cannot express a probe row naming one meeting run  *)
-(* row or the other, and assumes, without checking, that either counts in *)
-(* occurrence 1's cooldown.                                               *)
+(*                                                                        *)
+(* It also checks the key-wide hold, the rule (the constant KeyWide) that *)
+(* an unended probe row of an earlier cooldown holds the scope for its    *)
+(* key. Two bids of occurrence 0 can both take items before either ends,  *)
+(* as when a probe row accepted late at midnight lets a second item be    *)
+(* taken, and one's meeting run row starts occurrence 1 while the other's *)
+(* item still runs. With KeyWide TRUE, as specified, a bid of occurrence  *)
+(* 1 takes an item only once every probe row of occurrence 0 has ended,   *)
+(* and NoOverlapAcrossCooldowns checks that items of the two never run    *)
+(* together. NoKeyWideMember.cfg, without the hold, fails it.             *)
+(*                                                                        *)
+(* Beyond these two properties, the model has no judgement rows, and      *)
+(* leaves out which probe row decides. Two meeting run rows of occurrence *)
+(* 0 can both land, but a probe row's occ is the number 0 or 1, not the   *)
+(* id of a row. So the model cannot express a probe row naming one        *)
+(* meeting run row or the other, and assumes, without checking, that a    *)
+(* probe row naming either counts in occurrence 1's cooldown.             *)
 (**************************************************************************)
 EXTENDS Naturals, Sequences, FiniteSets, TLC
 
 CONSTANTS
     Probes,   \* the bids, as model values
     Late,     \* the bids that read occurrence 1; the rest read occurrence 0
-    ByName    \* a probe row's cooldown is the occurrence it names
+    ByName,   \* a probe row's cooldown is the occurrence it names
+    KeyWide   \* an unended probe row of an earlier cooldown holds the scope
 
 ASSUME Late \subseteq Probes
 
@@ -106,12 +118,17 @@ Begin(p) ==
     /\ pc' = [pc EXCEPT ![p] = "bidding"]
     /\ UNCHANGED log
 
+\* Whether every landed probe row of a cooldown before occurrence o has ended.
+EarlierEnded(lg, o) == \A k \in Idx(lg, "probe") : lg[k].occ < o => Ended(lg, lg[k].id)
+
 \* The bid's probe row lands anywhere in storage order and its Igor takes an
 \* item, provided no run row of its own occurrence has met the condition or
-\* counted as clearing.
+\* counted as clearing and, with KeyWide, every probe row of an earlier
+\* cooldown has ended.
 Take(p) ==
     /\ pc[p] = "bidding"
     /\ ~\E k \in RunsOf(log, TrueMembers(log, Occ(p))) : log[k].out \in {"met", "clear"}
+    /\ KeyWide => EarlierEnded(log, Occ(p))
     /\ \E k \in 1..Len(log)+1 : log' = Insert(log, k, Row("probe", p, "none", Occ(p)))
     /\ pc' = [pc EXCEPT ![p] = "taken"]
 
@@ -152,4 +169,14 @@ JudgedWithOwnCooldown ==
         Ready(log, o) =>
             /\ Members(log, o) = TrueMembers(log, o)
             /\ Verdict(log, Members(log, o)) = Verdict(log, TrueMembers(log, o))
+\* Requirement *A probe row ends with its run, its own void row or its lapse*:
+\* a probe row holds the scope for its key until it ends, even after a later
+\* occurrence lands. Two probe items of occurrence 0 may run together, as the
+\* change allows when a probe row accepted late at midnight lets a second item
+\* be taken, and one's meeting run row then starts
+\* occurrence 1 while the other still runs. No probe item of occurrence 1
+\* runs at the same time as one of occurrence 0. NoKeyWideMember.cfg shows
+\* that without the hold one does.
+NoOverlapAcrossCooldowns ==
+    \A p, q \in Probes : pc[p] = "taken" /\ pc[q] = "taken" => Occ(p) = Occ(q)
 ==============================================================================

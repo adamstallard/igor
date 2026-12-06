@@ -18,10 +18,14 @@
 - [ ] 1.4 Expose, beside `conditionOf`, which probe row holds the scope, so the caller can tell
       whether it is its own
 - [ ] 1.4a An unended probe row of an earlier cooldown holds the scope for its key until its run
-      row, void row or lapse ends it, even after a later occurrence lands: task 1.2 finds it as the
-      row holding the scope, task 1.4 exposes it, and no probe row of the new cooldown decides, so
-      none of its probe items is taken or judged meanwhile. Tests: *A probe row of an earlier cooldown holds the scope after a later
-      occurrence*
+      row, void row or lapse ends it, even after a later occurrence lands: task 1.2 finds it as
+      the row holding the scope, task 1.4 exposes it, and no probe row of the new cooldown
+      decides, so none of its probe items is taken or judged meanwhile. Tests: *A probe row of
+      an earlier cooldown holds the scope after a later occurrence*. A probe is due only while
+      its cooldown has passed, no run row of the cooldown has cleared the condition and no probe
+      row holds the scope, and an Igor bids only for a probe it reads as due. Tests: *A probe
+      held by an earlier cooldown's row is not due* and *A probe is due once its cooldown passes
+      with nothing holding the scope*
 - [ ] 1.5 Make `readLog` cache only partitions older than the reader's yesterday, so every read
       of the log shows a void or run row accepted late into yesterday's partition, and correct
       the comment on `readLog` in `src/state.ts`, which says a past day's partition never
@@ -164,6 +168,11 @@
         request, and counts that resume as taking the drafts condition's probe item. That resume
         bids with a probe row and waits for the reread like any other probe item, so that two
         processes cannot each resume as the probe
+      - #82 (`stopped-scope-visible`): its listing shows "when its probe is due" as an instant.
+        Under this change's *A probe is due once its cooldown has passed and no probe row holds
+        the scope*, a probe is due only once no probe row holds the scope as well. #82's text must
+        show that instant as when the cooldown passes, and say that a probe row still holding the
+        scope delays the probe past it
       - #173 (`pre-worker-breaker`): it keeps its workerless and cure-key run rows so that they end
         a probe, by item, as the probe code from #101, the change that added probes, reads them.
         Under this change a run row ends only the probe rows it names, so those rows name the

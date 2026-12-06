@@ -190,6 +190,23 @@ ensure.
 - **WHEN** the append deadline is longer than 5 minutes
 - **THEN** the probe settle interval is twice the append deadline
 
+### Requirement: A probe is due once its cooldown has passed and no probe row holds the scope
+
+A condition's probe SHALL be due while its cooldown has passed, no run row of the cooldown has
+cleared the condition, and no probe row holds the scope for its key, an unended probe row of an
+earlier cooldown included. An Igor SHALL bid for a probe only where it reads the probe as due.
+
+#### Scenario: A probe held by an earlier cooldown's row is not due
+
+- **WHEN** a condition's cooldown has passed, and a probe row of an earlier cooldown has not ended
+- **THEN** the probe is not due, and no Igor bids for it until that row ends
+
+#### Scenario: A probe is due once its cooldown passes with nothing holding the scope
+
+- **WHEN** a condition's cooldown has passed, no run row of the cooldown has cleared the condition, and every
+  probe row for its key has ended
+- **THEN** the probe is due
+
 ### Requirement: Exactly one Igor takes a due probe, decided by the log after it writes
 
 An Igor that finds a probe due SHALL append a probe row and reread the log a probe settle interval
