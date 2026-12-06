@@ -521,7 +521,8 @@ Code is cited by file and name; line numbers drift.
 - [ ] 13.25 *A request for review that could not be made is made on a later cycle*: a run
       that gets to its review request writes an execution-log entry, with a row kind of its own so that code counting runs in the log skips it, naming the head commit
       and the people it was to ask (the role's `reviewers` after a first run or phase two,
-      the answered reviews' authors after a revision, nobody after a mention's run). Each
+      the answered reviews' authors after a revision, and after a mention's run nobody but a
+      reviewer 13.38 asks again). Each
       cycle, for each own open two-phase artifact on which no read is due by 13.3, whose
       item is not deferred and whose head commit has such an entry, read the permission
       (4.1) of each person the entry names for whom the pull request's timeline shows,
@@ -538,9 +539,9 @@ Code is cited by file and name; line numbers drift.
       out what an open condition says is broken*: while a condition is open on the role's
       instance, 13.38's finishing resume skips 9.3's archive step and requests review with
       the change unarchived; as the one exception to "never holds back", `planCycle` offers
-      no finishing resume while the App credential's condition is open; and outside its
-      archive step a finish writes no row that `conditionOf` (`src/conditions.ts`) counts,
-      whether as a clean run that ends a count or as an occurrence; where a probe's script still cannot run, 13.11's execution-log entry names that probe's run. *A cycle on which the script runs ends the spec-check key's
+      no finishing resume while the App credential's condition is open; and a finish
+      writes no row that `conditionOf` (`src/conditions.ts`) reads as a clean run ending a
+      count, while a step of it that fails is recorded as any failed step is; where a probe's script still cannot run, 13.11's execution-log entry names that probe's run. *A cycle on which the script runs ends the spec-check key's
       count*: on a cycle where an instance calls the script and it runs, and no condition is
       open under the key, the loop writes an execution-log entry of the kind `stuck-conditions` already reads as ending a count, naming that key alone; it writes none where the key has no count running. Test every scenario of these four `stuck-conditions` requirements, and the scenarios of *A run that ends before its consistency read is recorded posts no handoff* (`graceful-handoff`)
 - [ ] 13.27 *A stop or a lost claim after the worker's push ends the run where it stands*:
@@ -583,8 +584,10 @@ Code is cited by file and name; line numbers drift.
       waits for its read counts as being acted on*: the run writes an execution-log record
       naming the mention when it starts, and #140's mentions source passes over a mention
       that has such a record and neither a reply of the Igor's nor a stop that #140 counts
-      as dealing with it; once either exists, #140's own rule that a mention is answered
-      applies. So 13.38's finishing cycle posts a reply left
+      as dealing with it, unless the run ended with nothing pushed (13.38's row names a
+      commit that is not on the branch, or there is no such row), which leaves the mention
+      to a later cycle as #140 does for a run cut off before its reply. Once the reply or
+      the stop exists, #140's own rule that a mention is answered applies. So 13.38's finishing cycle posts a reply left
       owing, and #140's code starts no second run for the mention. Build this after
       #140's code is on `main`. Tests for both scenarios
 - [ ] 13.32 *The worker's answer is recorded on its commit, and the fix round answers again*:
@@ -672,12 +675,17 @@ Code is cited by file and name; line numbers drift.
       unarchived (9.3). A later resume asks the gate before it claims (13.15), so the
       handoff is not repeated. Tests for each scenario of the requirement and for *The read
       is a new run for the gate*
-- [ ] 13.38 Seven requirements: *A run records what it still owes when it pushes its work*,
+- [ ] 13.38 Eight requirements: *A read resumed with no run to go on from ends with a review
+      request*, *A run records what it still owes when it pushes its work*,
       *The review-request entry closes a run's record*, *A run's last body says which push
       it covers*, *A resumed run takes the worker's text from the run's transcript*,
       *Without the transcript, a resumed run says that it was cut short*, *A review that a run's own commit ended is requested again* and *A run that ended between its read and its review request is finished later*.
-      **The record.** `runItem` writes the worker's transcript to the state branch, then
-      appends an execution-log row, then pushes. The row has a row kind of its own, so that
+      **The record.** After its last check of the claim (13.2), `runItem` writes the worker's
+      transcript to the state branch, then appends an execution-log row, then pushes. A run
+      that finds its claim lost after the row is written appends the entry that closes it.
+      Where the run writes no transcript, the row names no transcript commit. Where the
+      transcript it writes is a withheld one (#216, #220), the row names that commit and
+      holds no paths, since the run's content is then kept off the state branch. The row has a row kind of its own, so that
       code counting runs in the log skips it. It holds the commit about to be pushed, the
       state-branch commit that holds the transcript, the kind of run (first run, revision,
       phase two, mention), the identifiers of the reviews a revision answers or of the
@@ -686,8 +694,8 @@ Code is cited by file and name; line numbers drift.
       the two leaves a row whose commit is not on the branch, which finishes nothing. The
       row goes through the same writing code as every row, so where that code redacts a
       value (#217), the code that later finds the row by its artifact or commit redacts
-      its own value the same way before comparing. 13.2's commit after a lost claim writes
-      no row, and neither does the catch-up's merge of the base (`catchUpItem`). 13.25's
+      its own value the same way before comparing. Where the claim is lost before the row is written, 13.2's commit
+      is made with no row, and neither does the catch-up's merge of the base (`catchUpItem`). 13.25's
       review-request entry closes every earlier record on the same artifact, and every run
       writes that entry once its last step is done (its review request, or a mention's
       reply), also where it asks nobody.
@@ -698,15 +706,20 @@ Code is cited by file and name; line numbers drift.
       does not run the worker's own work again, and takes, in this order, each step of a
       run of that kind that the artifact does not show as done, looking up reviewers,
       reviews and the mention by the record's identifiers:
-      (a) 9.3's archive step, where 13.32's trailer says every requirement is met and the
-      OpenSpec change is not yet archived;
+      (a) 9.3's archive step, where 13.32's trailer says every requirement is met, the
+      OpenSpec change is not yet archived, and the body does not yet carry the record's
+      commit: where a run wrote its last body with the change unarchived, the change stays
+      unarchived;
       (b) the body, described below;
       (c) the reply to each change request, or to the mention, where the artifact shows no
       such reply and 13.29's record does not show the mention answered or stopped;
       (d) marking ready (7.5);
       (e) the review request.
-      **The body and the reply.** The last body every run writes carries the record's
-      commit in an HTML comment, and the body a first run opens with carries none. Where
+      **The body and the reply.** The last body every run writes has as its first line an
+      HTML comment holding the record's commit, and the body a first run opens with has
+      none. A mention's run that commits rewrites the body as 8.7 has a revision do, so it
+      writes a last body too. Every body the resume writes, the reduced one included,
+      carries the comment. Where
       the body carries the record's commit, the resume leaves it as it is. Otherwise it
       writes the body an unbroken run of that kind writes (at phase two the title and body
       of 9.5), never with 14.7's line. This resume and the resume of 13.15 both take the
@@ -715,22 +728,26 @@ Code is cited by file and name; line numbers drift.
       the same path cannot be taken for it. Both take the paths the run left out of its
       commit from the row. The text is used in the form the transcript holds: where the
       code that writes the state branch redacts (#217) or withholds (#220, #216) part of
-      a transcript, the body and reply carry the same. Where that commit cannot be fetched
-      or holds no transcript, either resume puts 14.8's line first in the body, above the
+      a transcript, the body and reply carry the same. Where the row names no transcript commit, or that commit cannot be fetched, or it
+      holds no transcript or only a line saying one was withheld, either resume puts 14.8's
+      line first among the visible lines, ahead of 14.2's first text at phase one, above the
       body of 9.5 built without a summary at phase two and above the body as it stands for
       the other kinds, and posts 14.10's text as the reply, to a change request and to a
       mention alike.
       **A review the run's own commit ended.** At its review request, every run and either
       resume adds each person whose review counts (4.0 to 4.3) and whose review, submitted
       after the record's commit was pushed, was current until a later commit of the loop's:
-      the read's, a fix round's or the archive's. A mention's run, which makes no other
-      request, requests review from those people alone. The body gets 14.9's line once for
+      a read's, which holds any fix round's edit, or the archive's. A mention's run, which makes no other
+      request, requests review from those people alone, after its reply and before the
+      closing entry. 13.15's resume goes on as a run only where the newest row is open and
+      names a commit on the branch (*A read resumed with no run to go on from ends with a
+      review request*); otherwise it ends as 13.35 has a read that no run caused end. The body gets 14.9's line once for
       each such person. Where 14.8's line is present, the order is 14.8's line, then
       14.9's lines, then the rest of the body; otherwise 14.9's lines come directly beneath
       the first text of 14.2 at phase one, and first in the body past phase one.
       Extend 5.2's `universalSkip` to admit the finishing resume. Its claim is exempt from
       the hand-over wait, as `work-claiming`'s delta makes every resume's claim. Tests for
-      each scenario of the seven requirements, for *A run stopped during its archive step
+      each scenario of the eight requirements, for *A run stopped during its archive step
       is not finished while the stop stands*, *A run still going is not resumed beside
       itself* and *A read that waits for budget holds no watermark back*, and for
       `work-triage`'s *A specification of one's own whose run ended unfinished is a
@@ -755,8 +772,9 @@ Code is cited by file and name; line numbers drift.
       `planCycle` still offers every resume and every build after a merged specification,
       and takes as its probe only the first run on an issue: the next candidate from a
       repository the entries name, or, where no such repository has a candidate, the next candidate of any
-      repository. Only that run's opened pull request clears it; a probe that publishes nothing
-      leaves it open with the cooldown unchanged. The condition's report
+      repository. Only that run's opened pull request clears it; where the probe's run ends with
+      nothing to publish, `conditionOf` counts from that run's row a cooldown as long as the
+      one that preceded this probe, before the next probe. The condition's report
       names each repository those entries name and the two cures the requirement gives: adding `pr` to the role's `allow`, or
       enabling drafts on the repository. Tests for every scenario of the six
       requirements this task names: the two of `two-phase-workflow` at its start and the
@@ -766,8 +784,9 @@ Code is cited by file and name; line numbers drift.
       resume is tried only as its probe*, the scenario line "it carries no line of *Where
       the code host offers no draft*", the words "where the code host offers one" in
       `two-phase-workflow` and in `task-execution`'s delta, the sentence on a draft-only
-      role in `proposal.md`'s `stuck-conditions` line, task 14.7, and the mentions of
-      13.39 and 14.7 in tasks 13.16, 13.26 and 13.38: a refused draft then fails as any failed publish does (`design.md`)
+      role in `proposal.md`'s `stuck-conditions` line, task 14.7, the mentions of
+      13.39 and 14.7 in tasks 13.16, 13.26 and 13.38, and the sentences on the drafts
+      condition in the model's opening comment: a refused draft then fails as any failed publish does (`design.md`)
 - [ ] 13.40 *A script that lacks the `openspec` it needs counts as a script that cannot run*:
       before it calls spec-check's script the loop runs `openspec --version` and compares
       the result with the minimum version that 15.1 holds as a constant. Where there is
@@ -949,7 +968,8 @@ when phase two starts.
       for whichever of the skills #174 pins the `Dockerfile` then lacks, from the one clone
       and pin. The pin is the commit #174's task 4.1 chooses; where that commit's
       `spec_check.py` lacks the `check` or `sign` command, move the pin forward to one that
-      has both; where the pinned script needs an `openspec` newer than 15.1's constant says,
+      has both, change the commit that #174's doc section names to match, and check again
+      that the new commit carries what #174's task 0.2 lists; where the pinned script needs an `openspec` newer than 15.1's constant says,
       raise the constant and the `openspec` version this task installs. Where the `runtime`
       stage already has the three steps, this task only adds `spec-check` to the install
       command. It also adds `spec-check` to the command in the doc section that #174's task
@@ -983,7 +1003,8 @@ when phase two starts.
       that arrives meanwhile. Each rule that task 13.38 builds is a constant of the model,
       and each invariant's comment names the requirement it checks. The task is to build
       13.15, 13.37 and 13.38 so that each constant's rule holds in the code: the row before the push;
-      the finish only where the row's commit is on the branch; the claim before any step;
+      the finish only where the row's commit is on the branch; no archive step by a finish
+      once the last body is written; the claim before any step;
       the look for a reply before posting one; the record's commit in the last body; the
       closing entry also where nobody is asked; and the new request to a reviewer whose
       review a commit of the loop's ended, for every kind of run. Where the build has to

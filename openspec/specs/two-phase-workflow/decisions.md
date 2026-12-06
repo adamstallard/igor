@@ -77,8 +77,11 @@
   need the same redaction and withholding the transcript already gets. A run resumed on a later
   cycle still owes a body and a reply that hold the worker's words. The transcript on the
   state branch already holds them, written under whatever redaction and withholding applies
-  to that branch, so publishing from it shows nothing those rules have not already passed.
-  The resumed run reads them there.
+  to that branch. The resumed
+  run reads the worker's words from that transcript. What the state branch may hold and what
+  a pull request may show can differ, as where a private answer may be kept in a private
+  store and not shown on a public pull request; a change that adds such a limit has to
+  apply it to the cycle that publishes from a transcript too.
   Rejected: a reduced body and reply for every resumed run. A read that waits for budget is
   common, and each such run would publish no summary.
   Evidence: on 2026-12-05 a consistency read of the change `follow-the-two-gate-workflow` at commit 6c660c75 found that a run resumed for its read after an ordinary wait for budget could not write the reply that says what changed or the body that describes the implementation, both of which the change requires of every run, because the record held none of the worker's text. The read's report is not published; commit [86af6103](https://github.com/adamstallard/igor/pull/150/commits/86af6103876ae175cb265ce237ec83b64e5adca9) of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) carries the fixes for its other findings.

@@ -67,19 +67,19 @@ resume at all.
 
 - **WHEN** a condition on the role's seats stops the role, and `two-phase-workflow` has a
   later cycle finish a run of the role that was cut short
-- **THEN** a cycle finishes that run, and the condition neither clears nor counts a
-  recurrence for it
+- **THEN** a cycle finishes that run, and where every step of the finish succeeds the
+  condition neither clears nor counts a recurrence for it
 - **AND** where the finish reaches phase two's archive step, the budget gate decides that
   step as it does on any cycle
 
 ### Requirement: A finish leaves out what an open condition says is broken
 
-Phase two's archive step spawns a worker and runs spec-check's script. While a condition on
-the role's instance says either cannot be done, a resume that finishes a run cut short SHALL
-skip that step and request review with the change unarchived. As the one exception to "SHALL
-NOT be held back", the loop SHALL try no finish while the condition on the Igor's App
-credential is open. Outside its archive step, a finish SHALL write no execution-log entry
-that a condition's count reads.
+While a condition on the role's instance says that a worker cannot be spawned or spec-check's
+script cannot run, a resume that finishes a run SHALL skip phase two's archive step, which
+needs both, and request review with the change unarchived. As the one exception to "SHALL NOT
+be held back", the loop SHALL try no finish while the condition on the Igor's App credential
+is open. A finish SHALL write no execution-log entry that ends a condition's count; a failed
+step of it counts as any does.
 
 #### Scenario: A finish under an instance's condition does not archive
 
@@ -145,13 +145,27 @@ no second condition and clears nothing.
 - **THEN** the condition stays open as for any refused probe, and the stopped role names both
   repositories
 
+#### Scenario: Open pull requests are still resumed
+
+- **WHEN** that condition is open, and a reviewer requests changes on a pull request the role
+  opened in a repository other than the one that refused the draft
+- **THEN** the revision runs as usual, and is not the condition's probe
+
+#### Scenario: A build after a merged specification is not held back
+
+- **WHEN** that condition is open, and a specification of the role's was merged with its
+  approval
+- **THEN** the build starts as usual, and is not the condition's probe
+- **AND** where its repository is one that refuses drafts, the build's pull request is
+  refused like any other, which is a recurrence of the condition
+
 ### Requirement: The drafts condition's probe is a new issue, from a refusing repository first
 
-The probe of the condition under `role:<role>:drafts` SHALL be a run on an issue the role has
-not run before: the next it would take from a repository recorded under the key or, with no
-candidate there, the next it would take from any repository. The condition SHALL clear only where the probe's
-pull request opens. These are exceptions to *A condition clears by not recurring, and a
-probe is what observes that*.
+The probe of the condition under `role:<role>:drafts` SHALL be a run of the kind
+"first run" on an issue, which may be the issue that met the refusal: the next it would take from a
+repository recorded under the key or, with no candidate there, the next it would take from
+any repository. The condition SHALL clear only where the probe's pull request opens. These
+are exceptions to *A condition clears by not recurring, and a probe is what observes that*.
 
 #### Scenario: The probe is a first run whose pull request opens
 
@@ -172,11 +186,11 @@ probe is what observes that*.
 ### Requirement: A drafts probe that settles nothing is followed by a cooldown
 
 Where the run that probes the condition under `role:<role>:drafts` ends with nothing to
-publish, the condition SHALL stay open, and the next probe SHALL wait a cooldown of the same
-length as the one before it. A refused draft is a recurrence, not this case. *A condition
-clears by not recurring, and a probe is what observes that* would clear the condition here,
-or let the next item probe at once; this requirement is an exception to both, because each
-drafts probe costs a worker's whole run.
+publish, the condition SHALL stay open, and the next probe SHALL wait a cooldown as long as
+the one before, counted from that run's execution-log entry. A refused draft is a recurrence,
+not this case. *A condition clears by not recurring, and a probe is what observes that* would
+clear the condition, or have the next item be a probe at once; this is an exception, since
+each drafts probe costs a whole run.
 
 #### Scenario: A probe that opens no pull request settles nothing
 
@@ -184,9 +198,3 @@ drafts probe costs a worker's whole run.
 - **THEN** that run counts neither as a recurrence nor as a clearing: the condition stays
   open, and the next issue chosen as the requirement above chooses is the probe only after a
   cooldown of the same length, not at once: each probe costs a worker's whole run
-
-#### Scenario: Open pull requests are still resumed
-
-- **WHEN** that condition is open, and a reviewer requests changes on a pull request the role
-  opened in another repository, which offers drafts
-- **THEN** the revision runs as usual, and is not the condition's probe

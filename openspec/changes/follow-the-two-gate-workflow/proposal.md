@@ -110,7 +110,9 @@ and a new request to a reviewer whose review one of the loop's own commits ended
 invariant's comment names the requirement it checks. Each rule the change adopts for these
 steps is a constant of the model, TRUE as specified, and each configuration under
 `model/negative/` sets one FALSE and must fail. CI runs every configuration, those that must
-pass and those that must fail.
+pass and those that must fail. The model's opening comment lists what it leaves out, among
+them a lost claim, a person's stop, the fix round, the transcript, and the stuck conditions
+under which a finish is held back; the requirements on those are checked by tests alone.
 
 ## Capabilities
 

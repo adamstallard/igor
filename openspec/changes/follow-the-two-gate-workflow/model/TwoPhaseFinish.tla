@@ -24,15 +24,32 @@
 (* inside `work-claiming` is that capability's own. A claim lost by a     *)
 (* process still running, a stop said by a person, and a deferred item    *)
 (* are left out; each ends the run where it stands under requirements     *)
-(* this model does not cover. A kill releases the claim at once, where a  *)
-(* real claim lapses later; the later cycle waits for that in both cases. *)
+(* this model does not cover. A kill releases the claim at once. A real   *)
+(* claim of a dead process is freed later, by whatever rule frees it, and *)
+(* until then no later cycle resumes or finishes the run, since both need *)
+(* the item unclaimed.                                                    *)
 (* A refusal by the budget gate that never ends is left out, so the       *)
 (* model says nothing of a read that waits for ever. One person outside   *)
 (* the role's reviewers submits at most MaxReviews reviews. The change    *)
 (* also specifies a stuck condition for a role that may open only drafts, *)
-(* with a probe of its own. This model leaves it out: which process of a  *)
-(* stopped role takes a probe is decided under `stuck-conditions`' probe  *)
-(* rule, and the change `probe-claim` models that race.                   *)
+(* with a probe of its own. This model leaves it out. What the change     *)
+(* adds there, which item is the probe and when the condition clears, is  *)
+(* a rule for one process with no crash between writes. The one race,     *)
+(* which of several processes takes the probe, is `stuck-conditions`'     *)
+(* own, and the change does not touch it.                                 *)
+(*                                                                         *)
+(* Also left out: the fix round, whose edit is part of the read's commit; *)
+(* a read that falls due again after the archive; a merge of the base or  *)
+(* a person's push between a kill and the finish; a kill between the push *)
+(* of a first run's branch and the opening of its pull request; the       *)
+(* transcript, which is written before the record and read by a later     *)
+(* cycle; a revision past phase one, which owes an archive step and a     *)
+(* reply together; and the stuck conditions under which a finish skips    *)
+(* its archive step or is not tried. The model takes it that the role's   *)
+(* `allow` lists `pr` and that a reviewer of the role has authority.      *)
+(* Every configuration sets MaxReviews to 1. With more, `asked` would     *)
+(* still hold the outside person from the first new request, so the model *)
+(* cannot show a second ended review whose author was not asked again.    *)
 (*                                                                         *)
 (* Each rule the change adopts is a constant, TRUE in the change as       *)
 (* specified. Each configuration under negative/ sets one FALSE, and TLC  *)
@@ -58,7 +75,8 @@ CONSTANTS
     ReRequest,        \* a reviewer whose review a run's commit ended is asked again
     ReRequestAnyCommit, \* whichever commit ended it: the read's or the archive's,
                       \* made by the run itself or by a later cycle
-    ReRequestAnyKind  \* also by a run that otherwise requests no review
+    ReRequestAnyKind, \* also by a run that otherwise requests no review
+    ArchiveBeforeBody \* a later cycle takes no archive step once the last body is written
 
 Runs == 1..MaxRuns
 
@@ -85,12 +103,13 @@ VARIABLES
     endedBy,    \* what ended the review: "none", "finish" for a later
                 \* cycle's archive commit, "other" for any other commit
     kills, refusals,
+    stale,      \* an archive commit landed after the body that describes the run
     ended,      \* runs that reached their last step and released the claim
     wasted      \* a later cycle started on a run that had ended
 
 vars == <<claim, pc, cur, later, saw, runs, rec, pushed, readDone, archived,
           archives, body, mark, everFull, replies, ready, asked, review,
-          reviews, endedBy, kills, refusals, ended, wasted>>
+          reviews, endedBy, kills, refusals, stale, ended, wasted>>
 
 Replies == Kind \in {"revision", "mention"}
 Requests == Kind # "mention"
@@ -118,6 +137,7 @@ Init ==
     /\ endedBy = "none"
     /\ kills = 0
     /\ refusals = 0
+    /\ stale = FALSE
     /\ ended = {}
     /\ wasted = FALSE
 
@@ -147,7 +167,7 @@ Start(p) ==
     /\ pc' = [pc EXCEPT ![p] = IF RecordFirst THEN "record" ELSE "push"]
     /\ UNCHANGED <<saw, rec, pushed, readDone, archived, archives, body, mark,
                    everFull, replies, ready, asked, review, reviews, endedBy, kills,
-                   refusals, ended, wasted>>
+                   refusals, stale, ended, wasted>>
 
 Record(p) ==
     /\ pc[p] = "record"
@@ -155,7 +175,7 @@ Record(p) ==
     /\ pc' = [pc EXCEPT ![p] = IF RecordFirst THEN "push" ELSE "read"]
     /\ UNCHANGED <<claim, cur, later, saw, runs, pushed, readDone, archived,
                    archives, body, mark, everFull, replies, ready, asked,
-                   review, reviews, endedBy, kills, refusals, ended, wasted>>
+                   review, reviews, endedBy, kills, refusals, stale, ended, wasted>>
 
 Push(p) ==
     /\ pc[p] = "push"
@@ -165,7 +185,7 @@ Push(p) ==
     /\ pc' = [pc EXCEPT ![p] = IF RecordFirst THEN "read" ELSE "record"]
     /\ UNCHANGED <<claim, cur, later, saw, runs, rec, readDone, archived,
                    archives, body, mark, everFull, replies, ready, asked,
-                   reviews, kills, refusals, ended, wasted>>
+                   reviews, kills, refusals, stale, ended, wasted>>
 
 AfterRead == IF Kind = "phase2" THEN "archive" ELSE "body"
 
@@ -184,24 +204,26 @@ Read(p) ==
           /\ pc' = [pc EXCEPT ![p] = "idle"]
           /\ UNCHANGED <<readDone, review, endedBy>>
     /\ UNCHANGED <<cur, later, saw, runs, rec, pushed, archived, archives, body,
-                   mark, everFull, replies, ready, asked, reviews, kills, ended, wasted>>
+                   mark, everFull, replies, ready, asked, reviews, kills, stale, ended, wasted>>
 
 \* The archive step commits, or the gate refuses it and review is requested
 \* with the change unarchived. A change already archived is left alone.
 Archive(p) ==
     /\ pc[p] = "archive"
-    /\ \/ /\ ~archived
+    /\ LET skip == archived \/ (ArchiveBeforeBody /\ later[p] /\ mark = cur[p]) IN
+       \/ /\ ~skip
           /\ archived' = TRUE
           /\ archives' = archives + 1
           /\ review' = Ended(review)
           /\ endedBy' = IF review # "current" THEN endedBy
                         ELSE IF later[p] THEN "finish" ELSE "other"
+          /\ stale' = (stale \/ mark = cur[p])
           /\ UNCHANGED refusals
-       \/ /\ ~archived /\ refusals < MaxRefusals
+       \/ /\ ~skip /\ refusals < MaxRefusals
           /\ refusals' = refusals + 1
-          /\ UNCHANGED <<archived, archives, review, endedBy>>
-       \/ /\ archived
-          /\ UNCHANGED <<archived, archives, review, endedBy, refusals>>
+          /\ UNCHANGED <<archived, archives, review, endedBy, stale>>
+       \/ /\ skip
+          /\ UNCHANGED <<archived, archives, review, endedBy, refusals, stale>>
     /\ pc' = [pc EXCEPT ![p] = "body"]
     /\ UNCHANGED <<claim, cur, later, saw, runs, rec, pushed, readDone, body,
                    mark, everFull, replies, ready, asked, reviews, kills, ended, wasted>>
@@ -227,7 +249,7 @@ Body(p) ==
     /\ pc' = [pc EXCEPT ![p] = AfterBody]
     /\ UNCHANGED <<claim, cur, later, saw, runs, rec, pushed, readDone, archived,
                    archives, replies, ready, asked, review, reviews, endedBy, kills,
-                   refusals, ended, wasted>>
+                   refusals, stale, ended, wasted>>
 
 \* Looking for the reply and posting it are two steps.
 Look(p) ==
@@ -236,7 +258,7 @@ Look(p) ==
     /\ pc' = [pc EXCEPT ![p] = "reply"]
     /\ UNCHANGED <<claim, cur, later, runs, rec, pushed, readDone, archived,
                    archives, body, mark, everFull, replies, ready, asked,
-                   review, reviews, endedBy, kills, refusals, ended, wasted>>
+                   review, reviews, endedBy, kills, refusals, stale, ended, wasted>>
 
 Reply(p) ==
     /\ pc[p] = "reply"
@@ -246,7 +268,7 @@ Reply(p) ==
                                ELSE "close"]
     /\ UNCHANGED <<claim, cur, later, saw, runs, rec, pushed, readDone, archived,
                    archives, body, mark, everFull, ready, asked, review,
-                   reviews, endedBy, kills, refusals, ended, wasted>>
+                   reviews, endedBy, kills, refusals, stale, ended, wasted>>
 
 Ready(p) ==
     /\ pc[p] = "ready"
@@ -254,7 +276,7 @@ Ready(p) ==
     /\ pc' = [pc EXCEPT ![p] = "request"]
     /\ UNCHANGED <<claim, cur, later, saw, runs, rec, pushed, readDone, archived,
                    archives, body, mark, everFull, replies, asked, review,
-                   reviews, endedBy, kills, refusals, ended, wasted>>
+                   reviews, endedBy, kills, refusals, stale, ended, wasted>>
 
 \* The review request: the role's reviewers, and the outside person where one
 \* of the run's commits ended their review.
@@ -265,7 +287,7 @@ Request(p) ==
     /\ pc' = [pc EXCEPT ![p] = "close"]
     /\ UNCHANGED <<claim, cur, later, saw, runs, rec, pushed, readDone, archived,
                    archives, body, mark, everFull, replies, ready, review,
-                   reviews, endedBy, kills, refusals, ended, wasted>>
+                   reviews, endedBy, kills, refusals, stale, ended, wasted>>
 
 \* The entry that closes the record, and the release of the claim.
 Close(p) ==
@@ -277,7 +299,7 @@ Close(p) ==
     /\ ended' = ended \cup {cur[p]}
     /\ UNCHANGED <<cur, later, saw, runs, pushed, readDone, archived, archives,
                    body, mark, everFull, replies, ready, asked, review, reviews, endedBy,
-                   kills, refusals, wasted>>
+                   kills, refusals, stale, wasted>>
 
 \* A later cycle resumes the run for a read that is due.
 Resume(p) ==
@@ -288,7 +310,7 @@ Resume(p) ==
     /\ pc' = [pc EXCEPT ![p] = "read"]
     /\ UNCHANGED <<saw, runs, rec, pushed, readDone, archived, archives, body,
                    mark, everFull, replies, ready, asked, review, reviews, endedBy,
-                   kills, refusals, ended, wasted>>
+                   kills, refusals, stale, ended, wasted>>
 
 \* A later cycle finishes a run whose read is recorded.
 Finish(p) ==
@@ -300,7 +322,7 @@ Finish(p) ==
     /\ wasted' = (wasted \/ runs \in ended)
     /\ UNCHANGED <<saw, runs, rec, pushed, readDone, archived, archives, body,
                    mark, everFull, replies, ready, asked, review, reviews, endedBy,
-                   kills, refusals, ended>>
+                   kills, refusals, stale, ended>>
 
 Kill(p) ==
     /\ pc[p] # "idle" /\ kills < MaxKills
@@ -309,7 +331,7 @@ Kill(p) ==
     /\ claim' = IF claim = p THEN None ELSE claim
     /\ UNCHANGED <<cur, later, saw, runs, rec, pushed, readDone, archived,
                    archives, body, mark, everFull, replies, ready, asked,
-                   review, reviews, endedBy, refusals, ended, wasted>>
+                   review, reviews, endedBy, refusals, stale, ended, wasted>>
 
 \* The outside person, who has authority, reviews what is on the branch.
 Review ==
@@ -319,7 +341,7 @@ Review ==
     /\ endedBy' = "none"
     /\ UNCHANGED <<claim, pc, cur, later, saw, runs, rec, pushed, readDone,
                    archived, archives, body, mark, everFull, replies, ready,
-                   asked, kills, refusals, ended, wasted>>
+                   asked, kills, refusals, stale, ended, wasted>>
 
 Next ==
     \/ \E p \in Procs :
@@ -359,10 +381,11 @@ OneReply == \A n \in Runs : replies[n] <= 1
 \* does not show it as done.
 OneArchive == archives <= 1
 
-\* *A resumed run claims the item and publishes on the same pull request*,
-\* and the words "SHALL claim the item as a worker's run does" in *A run that
-\* ended between its read and its review request is finished later*: no two
-\* processes work one artifact.
+\* *A resume for a read and a late request for review pass the item's gates*
+\* ("nobody holds a claim on it, this Igor included"), and the words "SHALL
+\* claim the item as a worker's run does" in *A run that ended between its
+\* read and its review request is finished later*: no two processes work one
+\* artifact.
 OneWorker == Cardinality({p \in Procs : pc[p] # "idle"}) <= 1
 
 \* *A run records what it still owes when it pushes its work*, and the words
@@ -376,6 +399,11 @@ OnlyForPushedWork ==
 \* *A run's last body says which push it covers*: a body the run wrote is
 \* not replaced by the line for a run cut short.
 BodyKept == \A n \in Runs : (n \in everFull /\ mark = n) => body = "full"
+
+\* *A run's last body says which push it covers*, its words "SHALL take no
+\* archive step once the body is written": no archive commit lands after the
+\* body that says whether the change is archived.
+BodyStaysTrue == ~stale
 
 \* *The review-request entry closes a run's record*: no later cycle starts
 \* on a run that reached its last step.

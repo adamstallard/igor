@@ -20,9 +20,9 @@ whatever *An Igor never goes silent on a claimed item* says of where a handoff g
 Where the budget gate refuses a run's consistency read or its fix round, a seat's limit cuts
 either off, or the read could not be made, the Igor SHALL release its claim and post no
 handoff. The one exception is a handoff `seat-budget` or `stuck-conditions` requires where *A
-refused read waits in silence only where the wait ends by itself* keeps no silence. This
-overrides *An Igor never goes silent on a claimed item* and `seat-budget`'s handoff for seats
-spent until a window resets.
+refused read waits in silence only where the wait ends by itself* keeps no silence. Where it
+keeps silence, posting none overrides *An Igor never goes silent on a claimed item* and
+`seat-budget`'s handoff.
 
 #### Scenario: A read refused by the budget ends the run without a handoff
 
