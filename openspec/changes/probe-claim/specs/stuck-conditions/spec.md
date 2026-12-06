@@ -3,15 +3,16 @@
 ### Requirement: A probe row names its bid, and a void row the probe row it ends
 
 A probe row is the row an Igor appends to the execution log to bid for a condition's probe. It SHALL
-name one condition's key, the item the Igor would take as the probe and an identifier unique to the
-row. A void row is the row an Igor appends to end a probe row of its own, and SHALL name that probe
-row's identifier. A probe item's run row SHALL name the identifier of each probe row appended in the
-bid that took that item.
+name one condition's key, the condition's last occurrence row as its bid read it, the item it would
+take and an identifier unique to the row, and belongs to that occurrence's cooldown whatever its
+storage order. A void row, appended to end an Igor's own probe row, SHALL name that row's
+identifier. A probe item's run row SHALL name each probe row the bid that took it appended.
 
 #### Scenario: A void row names the probe row it ends
 
 - **WHEN** an Igor appends a probe row for a role's condition key and item X, and later voids it
-- **THEN** the probe row names that key, X and the row's identifier
+- **THEN** the probe row names that key, the occurrence row the Igor read as current, X and the
+  row's identifier
 - **AND** the void row names that identifier
 
 #### Scenario: A probe item's run row names each of its probe rows
@@ -19,6 +20,13 @@ bid that took that item.
 - **WHEN** an Igor's item probes a role's condition and a seat's, its probe rows for both keys
   decide, and it runs the item
 - **THEN** the item's run row names the identifiers of both probe rows, and ends both
+
+#### Scenario: A probe row filed after a new occurrence stays in its own cooldown
+
+- **WHEN** at midnight a meeting run row is accepted late into the earlier day's partition, ahead in
+  storage order of a probe row whose bid read the earlier occurrence as current
+- **THEN** that probe row belongs to the earlier occurrence's cooldown and is judged with it, and it
+  neither decides nor is judged in the cooldown the meeting run row starts
 
 ### Requirement: An Igor's reread after its probe row lands is fresh, in storage order
 
@@ -56,11 +64,11 @@ unreadable.
 ### Requirement: A probe row ends with its run, its own void row or its lapse
 
 A probe row ends with a later run row naming it, a void row naming it wherever it lands, a
-judgement row of its cooldown not listing it, or its lapse under the lapse rule every Igor in the
-scope applies. It decides when it is the oldest unended probe row for its key newer than the
-condition's last occurrence, in storage order. It SHALL hold the scope until it ends, and for no
-Igor reading after its end lands; until then no other probe row for its key decides, save one
-landing ahead at midnight.
+judgement row of its cooldown omitting it, or its lapse under the shared lapse rule. It decides
+while it is the oldest unended probe row, in storage order, for its key and its occurrence, and that
+occurrence is the condition's last. It SHALL hold the scope until it ends, but not for an Igor that
+reads its end; until it ends, no other probe row for its key decides, save one the midnight
+exception allows.
 
 #### Scenario: An end accepted late into yesterday's partition is read
 
@@ -361,8 +369,8 @@ and the Igor SHALL judge nothing from it where the partition list or a partition
 ### Requirement: A cooldown's judgement is a row in the execution log
 
 The Igor that judges a cooldown SHALL append a judgement row naming the condition key, the
-occurrence row that started the cooldown, the verdict and every probe row of that cooldown it read.
-Any other probe row of that cooldown landed after that read, and SHALL be treated as given up,
+occurrence row that started the cooldown, the verdict and every probe row naming that occurrence
+its fresh read showed; any other such row landed after that read, and SHALL be treated as given up,
 holding no scope, taking no item. Where the append fails or is given up, an Igor later finding none
 SHALL judge again. Every Igor SHALL take the cooldown's judgement from its first judgement row in
 storage order.

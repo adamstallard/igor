@@ -75,6 +75,11 @@
       clearing run row of the cooldown, and judge nothing from it where task 2.3's read would
       fail. Tests: *A judging read shows a probe row landed before it*, *A read before the probe
       settle interval judges nothing* and *A judging read that fails judges nothing* and *A judging read that fails judges nothing*
+- [ ] 2.13 A probe row names the occurrence row its bid read as current, and belongs to that
+      occurrence's cooldown whatever its storage order: `conditionOf` picks the deciding probe
+      row, judges, and lists probe rows by the occurrence they name, not by where they sit after
+      the last occurrence.
+      Tests: *A probe row filed after a new occurrence stays in its own cooldown*
 
 ## 3. Tests
 
@@ -113,9 +118,11 @@
       names. File an issue for any need not met by then, and tick this task with a pointer to
       that issue, or to the issue bodies where every need is met:
       - #175 and #171: their copies of *A condition clears by not recurring, and a probe is what
-        observes that* restate this change's MODIFIED text, and their copies of *A condition's
-        scope is its cure's scope* drop the scenario *A probe is taken once*, which this change
-        keeps, reworded, under *A condition is rebuilt from the execution log alone*
+        observes that* must restate this change's MODIFIED text. Their copies of *A condition's
+        scope is its cure's scope* still carry the old scenario *A probe is taken once*, which this
+        change moves, reworded, to *A condition is rebuilt from the execution log alone*; they must
+        drop it, or once either of them and this change have both archived, the old scenario
+        contradicts the new one
       - #217 (`redact-state-branch`): an Igor matches its own probe row, and a void row to the
         probe row it names, by the identifier and item as the log holds them after redaction,
         the same way it looks up deferrals and watermarks by their redacted ids

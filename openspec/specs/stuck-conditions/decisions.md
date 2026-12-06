@@ -69,6 +69,15 @@
   already does in each of these cases, so that a rewrite of the probe keeps it.
   Evidence: TLC finds a violation of `HeldOnlyByItsProbe` in the change's model with this rule turned off, in `NoVoidAbandoned.cfg`, and none with it on in `ProbeClaim.cfg`, `ProbeClaimRounds.cfg`, `ProbeClaimLiveness.cfg` and `ProbeClaimLivenessLosses.cfg`, each of which lets one probe item end with no run row, which [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs
   Evidence: the probe row is voided where a probe item ends with no worker execution, [`serve.ts` on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/serve.ts#L183)
+- **Rationale: A probe row names its bid, and a void row the probe row it ends.**
+  A run row that met the condition is a new occurrence, and starts a new cooldown. At midnight a
+  meeting run row can be accepted late into the earlier day's file, ahead in storage order of a
+  probe row whose bid read the earlier occurrence as current. Taking a probe row's cooldown from
+  where it sits after the last occurrence would put that row in the new cooldown: the earlier
+  cooldown would be judged without it, and its run would count in a cooldown it was never a probe
+  of. Naming the occurrence its bid read ties the row to its own cooldown whatever its storage
+  order, and the judgement row lists probe rows of its own occurrence only.
+  Evidence: in `ProbeClaimMember.tla`, a meeting run row of occurrence 0's probe items starts occurrence 1, and rows land anywhere in storage order. `JudgedWithOwnCooldown` says a reader that finds a cooldown ready to judge judges it from the probe rows naming its occurrence. Where membership comes from the occurrence a row names, in `ProbeClaimMember.cfg`, the property holds by definition, so its passing is no evidence for the rule. The evidence is that TLC finds a violation where membership comes from storage order, in `negative/NoOccurrenceMember.cfg`: a meeting run row lands ahead of another probe item's row of the same occurrence, and the reader judges that occurrence's cooldown without it. [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs both, and requires the second to fail
 - **Rationale: A condition's probe items are judged together.**
   The change allows two probe items to run for one condition at midnight, where a probe row lands
   late, earlier in storage order than a row already read as deciding. Their run rows then land in
@@ -112,7 +121,7 @@
   The wait is timed from that read, not from a row's stamp, because no row's time orders rows. The
   entry for *A cooldown's probe items are judged once no probe row can still land* gives the wait's
   role.
-  Evidence: in `ProbeClaimJudge.tla`, TLC finds a violation of `JudgedTogether` where the judging read may miss rows that landed before it, in `negative/NoFreshReadJudge.cfg`: the read misses a probe row whose item still runs, and that item's run row names a probe row the judgement does not count. With the read fresh and made once the wait has passed, `JudgedTogether` holds, in `ProbeClaimJudge.cfg`. The model shows only the freshness part needed: with the take rule on, a fresh read made before the wait judges right too (`ProbeClaimJudgeNoWait.cfg`), so the wait's part rests on the role the entry for *A cooldown's probe items are judged once no probe row can still land* gives it. [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs both, and requires the first to fail
+  Evidence: in `ProbeClaimJudge.tla`, TLC finds a violation of `JudgedTogether` where the judging read may miss rows that landed before it, in `negative/NoFreshReadJudge.cfg`: the read misses a probe row whose item still runs, and that item's run row names a probe row the judgement does not count. With the read fresh and made once the wait has passed, `JudgedTogether` holds, in `ProbeClaimJudge.cfg`. The model shows only the freshness part needed: with the take rule on, a fresh read made before the wait judges right too (`ProbeClaimJudgeNoWait.cfg`), so the wait's part rests on the role the entry for *A cooldown's probe items are judged once no probe row can still land* gives it. Naming the occurrence leaves this as it is: the wait's part still rests on that role, since `ProbeClaimMember.tla` checks only which cooldown a row belongs to, not when the judging read is made. [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs all three configurations, and requires `NoFreshReadJudge.cfg` to fail
 - **Rationale: A cooldown's judgement is a row in the execution log.**
   *A condition is rebuilt from the execution log alone* leaves no other place to keep a judgement.
   Without a row, every reader judges afresh, and a given-up probe row that lands after the

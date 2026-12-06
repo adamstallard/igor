@@ -1,10 +1,12 @@
 # Runs TLC on the TLA+ models of the OpenSpec change probe-claim: ProbeClaim.tla,
 # the race for one condition's probe; ProbeClaimKeys.tla, an item bidding for
-# several conditions' keys; and ProbeClaimJudge.tla, how the probe items taken
-# in one cooldown are judged once no bid is still in flight, and the judgement
-# recorded in a row of the log. More than one such item can be taken because a
-# probe row that lands late at midnight goes into the earlier day's file, ahead
-# in storage order of rows already read as deciding.
+# several conditions' keys; ProbeClaimMember.tla, which cooldown a probe row
+# belongs to; and ProbeClaimJudge.tla, how the probe items taken in one
+# cooldown are judged once no bid is still in flight, and how that judgement is
+# recorded in a row of the log. A probe row that lands late at midnight goes
+# into the earlier day's file, ahead in storage order of a row another Igor
+# already read as the one deciding who takes the item; so more than one Igor
+# can take a probe item in one cooldown.
 #
 # - "TLC <config>": the change as specified. Each configuration the matrix
 #   below lists must pass, so a failure is a regression in the spec or the
@@ -18,7 +20,7 @@
 # moves that directory to openspec/changes/archive/<date>-probe-claim/model/, and
 # the change's task 4.5 then moves it to openspec/specs/stuck-conditions/model/
 # and points this workflow there. Until task 4.5 runs, each job runs TLC in
-# whichever of the first two directories exists.
+# the change directory if it exists, and otherwise in the archive directory.
 #
 # To move to another tla2tools.jar release, change TLA_TOOLS_VERSION and
 # TLA_TOOLS_SHA256 together: the checksum step rejects any other file.
@@ -68,6 +70,7 @@ jobs:
           - ProbeClaimJudge.cfg
           - ProbeClaimJudgeNoWait.cfg
           - ProbeClaimJudgeNoTake.cfg
+          - ProbeClaimMember.cfg
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
@@ -83,11 +86,13 @@ jobs:
         run: |
           cd "$(ls -d openspec/changes/probe-claim/model openspec/changes/archive/*-probe-claim/model 2>/dev/null | head -n 1)"
           # A configuration named ProbeClaimKeys* checks ProbeClaimKeys.tla, the
-          # model of bidding for several keys, and one named ProbeClaimJudge*
-          # checks ProbeClaimJudge.tla; every other one checks ProbeClaim.tla.
+          # model of bidding for several keys, one named ProbeClaimJudge* checks
+          # ProbeClaimJudge.tla, and one named ProbeClaimMember* checks
+          # ProbeClaimMember.tla; every other one checks ProbeClaim.tla.
           case "${{ matrix.config }}" in
             ProbeClaimKeys*) module=ProbeClaimKeys.tla ;;
             ProbeClaimJudge*) module=ProbeClaimJudge.tla ;;
+            ProbeClaimMember*) module=ProbeClaimMember.tla ;;
             *) module=ProbeClaim.tla ;;
           esac
           java -XX:+UseParallelGC -cp "$RUNNER_TEMP/tla2tools.jar" tlc2.TLC \
@@ -119,11 +124,13 @@ jobs:
           failed=""
           # A negative configuration whose name ends in Keys.cfg checks
           # ProbeClaimKeys.tla, one ending in Judge.cfg checks ProbeClaimJudge.tla,
-          # and every other one checks ProbeClaim.tla.
+          # one ending in Member.cfg checks ProbeClaimMember.tla, and every other
+          # one checks ProbeClaim.tla.
           for cfg in negative/No*.cfg; do
             case "$cfg" in
               *Keys.cfg) module=ProbeClaimKeys.tla ;;
               *Judge.cfg) module=ProbeClaimJudge.tla ;;
+              *Member.cfg) module=ProbeClaimMember.tla ;;
               *) module=ProbeClaim.tla ;;
             esac
             echo "::group::TLC $cfg"
