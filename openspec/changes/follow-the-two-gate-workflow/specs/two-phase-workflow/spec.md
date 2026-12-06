@@ -691,19 +691,17 @@ say which of the three happened, and name each such path.
 ### Requirement: Work a change leaves undone becomes an issue before the archive
 
 Where the worker archives the change, it SHALL first write, for each unticked task it wants
-carried on, an issue's title and body in `follow-up-issues.md` in the change's directory, and
+carried on, an issue's title and body in `follow-up-issues.md` in the run's outbox, and
 tick the task with `(issue: <title>)`. It SHALL remove each unticked task it judges no longer
 needed from `tasks.md`, with no reason. Before the loop builds the commit, it SHALL file an
-issue for each entry it may file, replace each `(issue: <title>)` with that issue's link, and
-remove the file.
+issue for each entry this capability lets it file, and replace each `(issue: <title>)` with that issue's link.
 
 #### Scenario: An unticked task carried on gets an issue and a pointer
 
 - **WHEN** the worker archives a change with one unticked task that it wants carried on, having
   written that task's title and body in the file and ticked the task with `(issue: <title>)`
 - **THEN** the loop files one issue with that title and body
-- **AND** in the archived `tasks.md` the task is ticked and links to that issue, and the file is
-  not in the commit
+- **AND** in the archived `tasks.md` the task is ticked and links to that issue
 
 #### Scenario: A task no longer needed is removed
 
@@ -713,7 +711,7 @@ remove the file.
 #### Scenario: A change left open files no issues
 
 - **WHEN** the worker does not archive the change
-- **THEN** no issue is filed from the file, and the file is removed from the tree
+- **THEN** no issue is filed from the file
 - **AND** each task the worker ticked with `(issue: <title>)` is unticked and loses that pointer
 
 ### Requirement: A follow-up issue is filed for a task, after the archive is checked
@@ -728,7 +726,7 @@ the tick and the `(issue: <title>)` from each task that carries one.
 
 - **WHEN** the worker archives the change, `follow-up-issues.md` holds one entry, and
   `openspec validate` fails on the tree
-- **THEN** no issue is filed, and `follow-up-issues.md` is not in the commit
+- **THEN** no issue is filed
 - **AND** the change is published open, with the entry's task unticked and without its
   `(issue: <title>)`
 
@@ -799,7 +797,7 @@ SHALL file no second one.
 
 ### Requirement: The follow-up file is a file read from the worker
 
-The loop takes `follow-up-issues.md` from the worker's tree, so `task-execution`'s *Every file
+The loop takes `follow-up-issues.md` from the worker's outbox, so `task-execution`'s *Every file
 read from the worker is a regular file with one link* SHALL apply to it. Where that
 requirement stops the run, the loop SHALL discard the archive step's changes, add no commit and
 request no review. The Igor SHALL post a handoff on the item that names the file, and release
@@ -808,7 +806,7 @@ its claim. Commits already pushed stay on the pull request.
 #### Scenario: A symbolic link as the follow-up file stops the run
 
 - **WHEN** the archive step leaves `follow-up-issues.md` as a symbolic link to a file outside the
-  tree
+  outbox
 - **THEN** the loop opens nothing through the link, and the Igor hands off on the item, naming
   `follow-up-issues.md`
 - **AND** no archive is committed, no review is requested, and the item is deferred as after
@@ -1412,8 +1410,7 @@ that cannot merge still runs.
 
 A revision and phase two SHALL take their claim on the item and not on the pull request,
 because the item is where people look and where a stop is read. While the specification's pull
-request is open, phase two SHALL open no second pull request, because that would split the
-review across two.
+request is open, phase two SHALL open no second pull request.
 
 #### Scenario: Phase two claims the item, not the pull request
 
@@ -1668,11 +1665,12 @@ answer, whatever `directed-interaction` says of a run that fails.
 
 ### Requirement: A refused state-branch write stops the role's new runs
 
-Where a write this capability makes to the state branch failed at once under *A state-branch write that lost a race is made again*, the
-process SHALL make one write each cycle to test the branch, and SHALL start no first run,
-phase two, revision or mention's run until such a test write lands. It SHALL keep the stop
-in memory, and SHALL say in each cycle's logged summary that the role is stopped, why, and
-what lifts it. A run already going, a read still due with its fix round, and a finish go on.
+Where the state branch refused a write outright, so that it failed at once under *A
+state-branch write that lost a race is made again*, the process that made the write SHALL
+make one write each cycle to test the branch, and until one lands SHALL start no first run,
+phase two, revision, mention's run or worker resolving a catch-up's conflict. It SHALL keep
+this stop in memory, and SHALL log in each cycle's summary that the role is stopped, why,
+and what lifts it.
 
 #### Scenario: The second item does not cost a worker run
 
@@ -1697,30 +1695,25 @@ what lifts it. A run already going, a read still due with its fix round, and a f
 
 ### Requirement: A role stopped by a refused write is paused for its mentions
 
-Under the stop of *A refused state-branch write stops the role's new runs*, each mention the role would answer SHALL be treated as
-`directed-interaction`'s *A mention waiting while its role is paused is told so* treats one
-whose role a condition stops: held back until the stop lifts, and given that requirement's
-one reply, which does not answer it. Where that reply would say what cures the condition,
-this one SHALL say that the state branch refuses writes, and that an answer follows the
-fix.
+Under `directed-interaction`'s *A mention waiting while its role is paused is told so*, the
+stop of *A refused state-branch write stops the role's new runs* SHALL give as its cause
+that the state branch refuses writes, and that an answer follows the fix.
 
-#### Scenario: A mention during the stop gets one reply
+#### Scenario: A mention during the stop is told the state branch refuses writes
 
 - **WHEN** a role is stopped in that way, and a person with write access mentions the Igor
   on one of its pull requests
-- **THEN** the mentions source holds the mention back, and the Igor replies once, linking
-  it, that the role is paused, that the state branch is refusing writes, and that it
-  answers once that is fixed
-- **AND** a later cycle of the stopped process posts no second such reply, and the mention
-  is answered once the stop has lifted
+- **THEN** the reply that the role is paused gives as its cause that the state branch is
+  refusing writes, and says that the Igor answers once that is fixed
 
 ### Requirement: An item the stop kept from starting holds its watermark back
 
 While the stop of *A refused state-branch write stops the role's new runs* stands, the process SHALL make no model call for triage, and SHALL
 leave each candidate that reaches the model stage untriaged with the stop as the reason,
-which holds its source's watermark as `work-triage` has it. An item triage chose in the
-cycle that set the stop, which the cycle did not start, SHALL hold its watermark as an
-item that a cycle chose and did not take holds it, whatever causes `work-discovery` lists.
+which holds its source's watermark as `work-triage` has it. An item that triage chose
+but had not started when the stop was set SHALL hold its watermark as an item that a
+cycle chose and did not take holds it, though `work-discovery` does not list the
+stop as a cause.
 
 #### Scenario: Candidates under the stop cost no triage call
 
@@ -1736,10 +1729,11 @@ item that a cycle chose and did not take holds it, whatever causes `work-discove
 
 ### Requirement: An item whose handoff could not be posted holds its watermark back
 
-Where a run pushed nothing because its record's write failed, at once or after its last
-try, and its handoff could not be posted, the watermark of the item's source SHALL NOT pass
+Where a run pushed nothing because the write of its transcript or record failed, at once or
+after its last try, and its handoff could not be posted, the watermark of the item's source SHALL NOT pass
 the item in that cycle, so that the next cycle finds it a candidate, as `work-discovery`
-has for an item a cycle chose and did not take, whatever causes it lists.
+has for an item a cycle chose and did not take, though such a failure is not among the
+causes it lists for that.
 
 #### Scenario: An item whose handoff could not be posted is offered again
 
@@ -1953,9 +1947,10 @@ tells the mention anything waits for that share.
 ### Requirement: A read that a mention's bounds admit is admitted with its fix round
 
 `conversation_share` and `requester_share` SHALL NOT refuse the fix round of a read they
-admitted for a mention's run, nor the read that follows that fix round, whatever
-`directed-interaction` says of the most that answering may spend. The spend of that fix round and
-that read SHALL still count against both shares.
+admitted for a mention's run, the read that follows that fix round, or a step's call before
+the push of the commit either of those two makes, whatever
+`directed-interaction` says of the most that answering may spend. Their spend SHALL still count
+against both shares.
 
 #### Scenario: A fix round follows its read though the requester's bound is then spent
 
@@ -1969,7 +1964,7 @@ that read SHALL still count against both shares.
 
 Where the budget gate admits a consistency read on a seat, it SHALL choose a seat for that
 read's fix round, and for the read after it, as for any call. Where it chooses none, and
-the read's seat is refused only for its reserve or for the role's `budget_share`, it SHALL
+the read's seat is refused only for a reserve or for the role's `budget_share`, it SHALL
 admit them on the read's seat, as `seat-budget`'s *A call admitted with the run before it
 may spend into the reserve* has it. A seat another rule passes over or stops, such as one
 at 100% of a window, SHALL still refuse them.
@@ -1977,7 +1972,7 @@ at 100% of a window, SHALL still refuse them.
 #### Scenario: A fix round follows its read though the seat's headroom is then spent
 
 - **WHEN** the gate admits a read on a seat, the read reports findings, and the gate then
-  chooses no seat, the read's seat being refused only for its reserve
+  chooses no seat, the read's seat being refused only for a reserve
 - **THEN** the fix round and the read after it run on that seat all the same
 - **AND** the read is not discarded and made again on a later cycle
 
@@ -2096,18 +2091,25 @@ read's run, a fix round and an archive step count as workers here.
 
 #### Scenario: A step runs though the worker used up the seat's headroom
 
-- **WHEN** a worker's run has ended, the role's only seat is then refused only for its
+- **WHEN** a worker's run has ended, the role's only seat is then refused only for a
   reserve, and the role's step makes a model call for the run's description
 - **THEN** the gate admits the call on that seat, and the run goes on to its push
 
+#### Scenario: A step after a fix round runs on the read's seat
+
+- **WHEN** a change in force puts a step before the push of a read's commit, a read's fix
+  round has ended, and the read's seat is then refused only for a reserve
+- **THEN** the gate admits the step's call on the read's seat, and the read's commit is
+  pushed
+
 ### Requirement: A step the gate still refuses costs the run and not the item
 
-Where the budget gate still refuses a call of a step between a worker's end and the push of
-its commit, or a seat's limit cuts the call off, the step SHALL count neither as one that
-refused a text nor as one that cannot be run. Where an earlier work of the run passed its
+Where the budget gate still refuses a step's call between a worker's end and its commit's
+push, or a seat's limit cuts the call off, the step SHALL count neither as refusing a
+text nor as one that cannot be run. Where an earlier work of the run passed its
 step, the run SHALL push that work alone and post no handoff. Otherwise it SHALL push
-nothing and end as the run of the worker before the step ends where the gate refuses that
-run or a limit cuts it off, with no deferral.
+nothing and end as if the gate had refused the worker before the step, with no deferral;
+after a read or fix round, as a refusal of that read or fix round.
 
 #### Scenario: A seat at its limit during the step defers nothing
 
@@ -2125,8 +2127,9 @@ run or a limit cuts it off, with no deferral.
 
 #### Scenario: A refused call after a fix round ends as a refused fix round does
 
-- **WHEN** a read's fix round has ended, and the gate refuses a call of the step for the
-  read's commit because the seat is at 100% of a window
+- **WHEN** a change in force puts a step before the push of a read's commit, a read's fix
+  round has ended, and the gate refuses a call of that step because the seat is at 100% of
+  a window
 - **THEN** the attempt is discarded and nothing is posted, as *A read the budget does not
   admit waits, with nothing posted* has it for a refused fix round
 

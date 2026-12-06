@@ -179,7 +179,7 @@
   Rejected: the changed files deciding the phase, under which an approval of such a pull
   request started nothing and nobody was told; and refusing all work on it until the files
   are removed.
-  Evidence: a consistency read of the change `follow-the-two-gate-workflow` in [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) found that, with the files deciding, an approval of a specification holding a person's other file started no build and drew no reply; the read's report is not published, and its finding was settled on 2026-12-05.
+  Evidence: a consistency read of the change `follow-the-two-gate-workflow` in [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) found that, with the files deciding, an approval of a specification holding a person's other file started no build and drew no reply; the read's report is not published.
 - **Rationale: An item whose run could not write its record is deferred.**
   `work-triage` defers a handed-back item only where the failure was the item's. Where
   the cause is the Igor's own setup, it leaves the item a candidate, and a state branch
@@ -249,8 +249,9 @@
   person cures any of them. Such a failure costs the run and leaves the item a candidate.
   The handoff is still posted, since `graceful-handoff` lets no claimed item be released
   in silence, and it says the item will be tried again. A failure that lasts, such as a long rate
-  limit, costs worker runs on each cycle until it ends. `work-claiming` ends a cycle after two
-  runs in a row that the code host failed, which bounds the cost at two runs a cycle. No
+  limit, costs worker runs on each cycle until it ends. That cost is accepted, where a
+  refused write's is not, because such a failure ends without a person, so its length
+  bounds the runs it costs. No
   person's answer shortens such a failure, so a deferral would only outlast it. Only a write the
   state branch refuses for another reason, such as a permission, defers the item.
   Rejected: deferring after any failed write, which leaves an item waiting for a person
@@ -292,20 +293,18 @@
   so *A step the gate still refuses costs the run and not the item* has it cost the
   run and defer nothing.
   Rejected: letting the gate refuse the step as it refuses any call, for the repeated
-  worker runs described. For a seat that still refuses: handing the item back and
-  deferring it until a person answers, though no person is needed; and pushing nothing
-  with no handoff, which `graceful-handoff` forbids for a claimed item.
+  worker runs described. Also rejected, for a seat that still refuses: handing the item back and
+  deferring it until a person answers, though no person is needed; and, for the item's
+  worker, pushing nothing with no handoff, which `graceful-handoff` forbids for a claimed item.
   Evidence: at commit [9594a11b](https://github.com/adamstallard/igor/pull/150/commits/9594a11b) of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150), the change's requirement *A run whose text its step refuses has failed before it published* has a run whose step "cannot be run" push nothing and its item deferred, and a step the gate refuses was such a step.
 - **Rationale: A role stopped by a refused write is paused for its mentions.**
   A person who mentions the Igor is waiting for an answer, and a stop kept in one
-  process's memory shows nowhere they can look. The mention gets one reply saying the
-  role is paused, and is answered after the stop lifts. Pull request #140, whose change archives before this one, gives
-  `directed-interaction` that reply for a role that a stuck condition keeps from new
-  work: the mention is held back in the mentions source, and the reply is not counted
-  as an answer. This capability's stop is not a condition, so the requirement extends
-  that treatment to it, and says what the reply gives where it would give a cure key's
-  words.
+  process's memory shows nowhere they can look. `directed-interaction` holds back the
+  mentions of a role that any rule in force keeps from new runs, replies once that the
+  role is paused with the cause the rule gives, and does not count that reply as an
+  answer. The requirement gives the cause for this capability's stop: what refuses, and
+  that the answer follows the fix.
   Rejected: holding the mention back in silence, with the process's log as the only
   notice; and answering it all the same, which starts a run whose record the state
   branch refuses.
-  Evidence: [adamstallard/igor#140](https://github.com/adamstallard/igor/pull/140) at commit 12af836f has, in *A mention waiting while its role is paused is told so*, "It SHALL reply once, linking the mention, that the role is paused", and "That reply does not answer the mention".
+  Evidence: [adamstallard/igor#140](https://github.com/adamstallard/igor/pull/140) at commit e6db693f has, in *A mention waiting while its role is paused is told so*, "Where a rule in force other than a spent seat or `budget_share` stops the role's new runs" and "It SHALL reply once, linking the mention, that the role is paused, with the cause where the rule gives one".
