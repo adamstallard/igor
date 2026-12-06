@@ -769,11 +769,12 @@ lists the mention. And separately, `work-triage` drops an untriaged candidate wh
 ties with one triaged that cycle, and the watermark passes it. The model of `directed-interaction`
 checks the first: with the hold off, TLC finds `MovesBackOnlyWithinMargin` violated
 (`negative/NoHoldUnanswered.cfg`), the property that a cycle moves the watermark back only within
-its read's margin, since bringing the mention back would take a move further than that. Carrying
-waiting mentions by id, as `pending` carries pull requests here, is untried: it was not modelled,
-and the hold, which the model checks, is the decision. The floor is bounded where `pending`'s
-rejected floor was not: each wait ends when its cause does, as a seat resets, a pause lifts or the
-share frees, and a mention that can no longer be answered is marked unanswerable and released.
+its read's margin: bringing the mention back would take a move further than that, so the violation
+is the lost mention. The floor is bounded where the floor `pending` replaced was not. A mention
+whose run is going is answered when the run ends, or handed on again if the run crashed; a mention
+left untriaged on a tie is triaged in a later cycle; a mention held back waits only until its cause
+ends, as a seat resets, a pause lifts or the conversation share frees; and a mention that can no
+longer be answered is marked unanswerable by its run's end record and released.
 
 **Offset paging is safe over a set that only grows, and `state=closed` is not one.** The old
 `state=all` sweep could not skip a row: a reopened pull request stays in `state=all`. Filtering to

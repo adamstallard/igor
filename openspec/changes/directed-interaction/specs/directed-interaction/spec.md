@@ -36,7 +36,7 @@ watermark* keeps below each waiting mention.
 #### Scenario: A mention on a repository the role does not work in
 
 - **WHEN** someone with write access mentions the Igor on a repository its role's sources do not
-  read and that holds none of its artifacts
+  read and that holds no open pull request or issue it opened
 - **THEN** the item does not reach triage
 
 ### Requirement: A mention waiting for its answer holds the mentions source's watermark
@@ -75,12 +75,11 @@ read.
 
 ### Requirement: A mentions source with no watermark finds what still waits
 
-A mentions source with no watermark, whether starting for the first time or after the state branch
-is lost, SHALL, besides `work-discovery`'s look-back read, list the open items in the repositories
-it reads and hand on each mention of the Igor posted on them in the last 30 days, by someone with
-write access, that is linked by no reply answering it. The 30 days keep it from reading a
-repository's entire open history, which `work-discovery`'s *A first run does not face the whole
-backlog* forbids.
+A mentions source with no watermark, on a first start or after a lost state branch, SHALL also list
+the open items updated in the last 30 days in the repositories it reads, and hand on each mention
+of the Igor posted on them in that time by someone with write access, save a stop or go-ahead, a
+mention a later stop on its item ended, and one an answering reply links. The 30 days keep it from
+reading a repository's entire open history, as `work-discovery` forbids.
 
 #### Scenario: A mention that waited is found after the state branch is lost
 
@@ -88,6 +87,13 @@ backlog* forbids.
 - **THEN** the mentions source, starting with no watermark, finds the mention on its open item
   and hands it on, since the only reply linking it gives the hour a seat is back, which does not
   answer it
+
+#### Scenario: A stopped mention is not listed again
+
+- **WHEN** the state branch is lost, and an open item holds a mention of the Igor and, after it, a
+  stop
+- **THEN** the mentions source, starting with no watermark, does not hand that mention on, since
+  the stop ended whatever the mention asked, whether or not a run had started
 
 #### Scenario: A mention older than 30 days is not listed
 
@@ -382,8 +388,9 @@ the mention.
 Where a rule in force other than a spent seat or `budget_share` stops the role's new runs, the
 mentions source SHALL hold back each mention the role would answer, except a stop and a go-ahead
 lifting a stop, until the rule lifts. After a `stuck-conditions` condition's cooldown, the earliest
-held mention whose run could hit its fault SHALL be the condition's probe. The source SHALL reply
-once to each held mention, linking it, that the role is paused, giving the rule's cause if any.
+held mention whose run could hit its fault SHALL be a probe item of the condition. The source SHALL
+reply once to each held mention, linking it, that the role is paused, giving the rule's cause if
+any.
 
 #### Scenario: A paused role says what would cure it
 
@@ -413,8 +420,10 @@ once to each held mention, linking it, that the role is paused, giving the rule'
 
 - **WHEN** the condition's cooldown has passed, and mentions are held back for it
 - **THEN** the earliest mention held for it whose run could hit the condition's fault, such as an
-  unset seat token, is the condition's probe item, and the condition clears or stays by that
-  run's outcome
+  unset seat token, is a probe item of the condition; at midnight *Exactly one Igor takes a due
+  probe, decided by the log after it writes* can let a second through, when a row whose append
+  timed out lands ahead of one already read as deciding; and the condition clears or stays by its
+  probe runs' outcomes, judged together as `stuck-conditions` judges a cooldown's probe items
 - **AND** its Igor bids for it with a probe row naming the mentioned item, and takes it only where
   `stuck-conditions`' *Exactly one Igor takes a due probe, decided by the log after it writes*
   lets it, or, where its run is answer-only, *An answer-only probe item is taken without a
@@ -635,6 +644,12 @@ ignore any other mention, and any from a bot account whatever its write-access r
 - **WHEN** a party has write access to one repository and not another
 - **THEN** their authority applies only where they hold it
 
+#### Scenario: A bot's stop is honoured
+
+- **WHEN** a bot account, without write access, comments "@igor-backend stop" on an item the
+  backend Igor holds
+- **THEN** the Igor stops, as `work-claiming` reads a stop from anyone
+
 #### Scenario: A bot's mention is ignored
 
 - **WHEN** a bot account mentions the Igor, such as another Igor's App or `dependabot[bot]`
@@ -682,9 +697,15 @@ a reply to a mention SHALL notify anybody, so injected words cannot make the Igo
 Answering runs SHALL spend at most `conversation_share`, a role-file fraction of what
 `budget_share` allows, or of the seats' allowance without it. A share of 0, `conversation_share` or
 a requester's part of it, SHALL be refused at load. Answering is every run a mention starts, filing
-an issue and work on an artifact the Igor authored included, but not a pickup of the issue a
-mention is on. The execution log SHALL mark each answering run. A mention waiting for the share
-SHALL be answered later.
+an issue and work on an artifact the Igor authored included, but not a pickup, a run that works an
+issue. The execution log SHALL mark each answering run. A mention waiting for the share SHALL be
+answered later.
+
+#### Scenario: A requester share of 0 is refused
+
+- **WHEN** a role file, or a base it extends, sets `requester_share`, the part of
+  `conversation_share` that one requester's mentions may spend, to 0
+- **THEN** Igor refuses the role at load
 
 #### Scenario: A conversation share of 0 is refused
 
@@ -709,6 +730,13 @@ SHALL be answered later.
   issue only to file another from it
 - **THEN** that run's spend counts against `conversation_share`, and where the share is spent the
   mention waits for it
+
+#### Scenario: Work on an issue opened on the claiming tracker is not answering
+
+- **WHEN** the role claims on Linear, and a mention on a GitHub issue asks for work, which the
+  Igor does in an issue it opened on Linear for the mention
+- **THEN** the run that works the Linear issue is a pickup, and its spend counts as any pickup's,
+  not against `conversation_share`
 
 #### Scenario: Work on an open issue is not answering
 

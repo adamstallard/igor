@@ -59,10 +59,11 @@
   When that run crashes or fails on a spent seat, the next read starts only 120 seconds below the
   watermark, so it no longer lists the mention. Separately, `work-triage` drops a candidate left
   untriaged that shares its `updatedAt` with one triaged that cycle, and the watermark then passes
-  it. Carrying waiting mentions by id, as `docs/architecture.md`'s `pending` carries pull requests,
-  is untried; the hold is the decision because the model checks it. The hold is bounded: each wait
-  ends when its cause does, as a seat resets, a pause lifts or the share frees, and a mention that
-  can no longer be answered is marked unanswerable and released.
+  it. The hold is bounded. A mention whose run is going is answered when the run ends, or handed on
+  again if the run crashed; a mention left untriaged on a tie is triaged in a later cycle; a
+  mention held back waits only until its cause ends, as a seat resets, a pause lifts or the
+  conversation share frees; and a mention that can no longer be answered is marked unanswerable by
+  its run's end record and released.
   Evidence: with the hold off, TLC finds a violation of the model of this change, `model/negative/NoHoldUnanswered.cfg` against `model/Mentions.tla`, [directed-interaction model](../../changes/directed-interaction/model/Mentions.tla)
 - **Rationale: A mentions source with no watermark finds what still waits.**
   A mentions source with no watermark reads back only `work-discovery`'s look-back window, so a

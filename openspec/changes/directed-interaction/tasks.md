@@ -35,7 +35,9 @@
       and pull requests updated in the last 30 days in each repository it reads (1.2e), read
       each one's body, comments and review bodies for mentions of the Igor (1.1's matching)
       posted in those 30 days, and hand on each mention by
-      someone with write access that no reply counting under 1.2c links; a reply giving only
+      someone with write access that is not a stop or go-ahead (1.2d), is not followed by a stop
+      on its item, since a later stop ends whatever the mention asked whether or not a run had
+      started, and that is linked by no reply that counts as its answer under 1.2c; a reply giving only
       the hour seats return, or saying the role is paused or waits for the share, does not
       count. Hand them on as a read since the watermark would. A mention on an item closed
       meanwhile is not found: the item no longer takes work. Never GitHub search, as in 1.1. Accept the one
