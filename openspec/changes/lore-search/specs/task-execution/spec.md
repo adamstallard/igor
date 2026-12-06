@@ -121,9 +121,9 @@ files SHALL apply to it as to a worker's run.
 
 #### Scenario: The Igor's own inquisitor run searches through igor lore-search
 
-- **WHEN** the Igor runs the inquisitor skill itself on an item of a public repository, and an
+- **WHEN** the Igor runs the inquisitor skill itself, and an
   entry outside the role's scope matches the question
-- **THEN** the run's filter 1 searches through `igor lore-search`, and that entry is not shown
+- **THEN** the inquisitor skill's first filter, its lore search, goes through `igor lore-search`, and that entry is not shown
 
 #### Scenario: The Igor's own inquisitor run that met a categorized question is flagged
 

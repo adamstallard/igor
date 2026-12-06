@@ -4,8 +4,8 @@
 
 Proposing SHALL group candidates by their **dominant author**, the author with the most provenance
 items, and open one pull request per dominant author holding that author's candidates, on a branch with a recognizable
-prefix, which recognizing a proposal MUST NOT depend on. Proposing SHALL work on any directory of candidates. A run's entry is the exception to this grouping and assignment, proposed and assigned as *The Igor proposes a run's lore entries as
-provisional* says.
+prefix, which recognizing a proposal MUST NOT depend on. Proposing SHALL work on any directory of candidates. *The Igor proposes a run's lore entries as provisional* and *A run entry goes to whoever gave the
+answer it records* govern a run's entry instead.
 
 #### Scenario: Batch split by dominant author
 
@@ -124,11 +124,12 @@ questions-branch answer and its log file, or a lesson from misses and its miss f
 
 ### Requirement: The Igor proposes a run's lore entries as provisional
 
-Where its role's `allow` lists `propose-lore` (`lore-from-corrections`), the Igor SHALL propose
-each entry its run reports, of any kind, as a `provisional` entry at `entries/<id>.md`, each in
-its own pull request. Besides *A public destination refuses privately-sourced entries*, it SHALL NOT propose one to a lore
-repository more visible than its most private source repository (*A run entry's source
-repositories are those it was drawn from*), an `internal` one counting as private.
+A run's record SHALL count the entries it reported that were not proposed. Where its role's
+`allow` lists `propose-lore`, the Igor SHALL propose each such entry, of any kind, as a
+`provisional` `entries/<id>.md`, each in its own pull request, unless *A public destination
+refuses privately-sourced entries* refuses it or the lore repository is more visible than the
+entry's most private source (*A run entry's source repositories are those it was drawn from*),
+`internal` counting as private.
 
 #### Scenario: A run's entry is proposed as provisional
 

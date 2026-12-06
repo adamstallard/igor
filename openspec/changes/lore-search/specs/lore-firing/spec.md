@@ -97,7 +97,7 @@ repository and as public for the item's.
 ### Requirement: The item's repository is where its work runs
 
 A run's *item's repository* SHALL be the GitHub repository holding its item or, for a Linear
-issue, the repository igor runs the item's work in; a Linear item SHALL count as private wherever this change compares the item's visibility. An agent
+issue, the repository igor runs the item's work in; a Linear item SHALL count as private wherever igor compares an item's visibility. An agent
 works *during an Igor's run* when it works for an Igor under its role: as its worker, or as an
 inquisitor run the Igor starts itself with no worker.
 
@@ -176,15 +176,16 @@ no citation.
 
 ### Requirement: A run's search channel is kept to its worker
 
-Under `igor serve`, a run's search channel SHALL be a Unix socket owned by the Igor's user and the
-group of the run's slot user, mode 0660, so only that run's worker and the Igor reach it, since
+Under `igor serve`, a run's search channel SHALL be a Unix socket of mode 0660, owned by the
+Igor's user and the group of the run's slot user, and the Igor SHALL answer on it only a peer whose
+user, as the socket reports it, is that slot user, since
 #242's *On its own host, each worker slot runs as a worker user of its own* gives each concurrent
 worker its own user and group. Under `igor run` the worker is the Igor's own user, so the channel is not kept apart.
 
 #### Scenario: No other process reaches a run's search channel
 
-- **WHEN** under `igor serve` a worker of another run, or any process other than this run's
-  worker, tries to send a request on this run's search channel
+- **WHEN** under `igor serve` a worker of another run, or another process of the Igor's own user,
+  such as the worker of an `igor run` started as that user on the same host, sends a request on this run's search channel
 - **THEN** the Igor answers nothing on it
 
 #### Scenario: Under igor run the search channel is not kept apart
@@ -880,17 +881,13 @@ the run SHALL write no transcript to the state branch, as *A flagged run writes 
   on the private `o/api`, and the lore repository is public
 - **THEN** that run's transcript path holds only the withheld line
 
-### Requirement: Only the process holding a private question's repository checks it
+### Requirement: Only the process holding a private question's handbacks file answers it
 
-Only a process whose state directory holds a more private question's `handbacks/` file SHALL run
-`miss-check` or `file-answer` for it. Others SHALL report each as when the script is not run
+A question about a repository more private than the lore repository is kept in a `handbacks/`
+file. Only a process whose state directory holds that file SHALL run `file-answer` for it. Any
+other process SHALL tell the later run that the answer was not given, as when the script is not run
 (*The Igor runs no skill script its worker could have written*).
 
-#### Scenario: A process on another state directory reports the question unchecked
-
-- **WHEN** a worker asks for a miss check on a question whose repository is held in another state
-  directory's `handbacks/` file
-- **THEN** the Igor runs no `miss-check` and reports the miss check as failed
 
 #### Scenario: A process on another state directory gives no answer to the later run
 

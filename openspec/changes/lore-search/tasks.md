@@ -28,7 +28,7 @@
       each entry's `claim`, `conditions` and body, ranked and capped as filter 1 does, dropping
       a `project:` entry 1.4's function keeps from firing. Tests for the scenarios of *igor
       lore-search matches lore as plain text*, *igor lore-search ranks and caps its lore hits as
-      filter 1 does* and *igor lore-search keeps a project entry from a more visible item's
+      the inquisitor skill's first filter does* and *igor lore-search keeps a project entry from a more visible item's
       run*
 - [ ] 2.5 The Igor runs the inquisitor skill's `branch-search` from the copy in the worker's
       pinned skills directory (the `pinned-skills` change), with its own App token, on the item's
@@ -81,8 +81,10 @@
 - [ ] 3.8 A person's answer: the Igor writes the comment's whole text, sets `authority` from the
       commenter's permission read with its App token, `answered_by` and `recorded_in` as the
       inquisitor's `log` command does, and `answers` from its handback record (4.4). Tests for
-      each scenario of the six `lore-firing` requirements from *A person's answer is written by
-      the Igor from the comment* to *The Igor names an answered file only from its record*
+      each scenario of the `lore-firing` requirements *A person's answer is written by the Igor
+      from the comment*, *The Igor sets an answer's authority from its author's access*, *Only the
+      process holding a private question's handbacks file answers it*, *The Igor pushes an answer only
+      for a question its record holds* and *The Igor names an answered file only from its record*
 - [ ] 3.9 A run's lore entries: proposed as `provisional` where the role allows `propose-lore`,
       checked for visibility and for an id an out-of-scope entry already holds, assigned and
       authored as *A run entry goes to whoever gave the answer it records* and *A run entry that records no person's answer names the Igor as its provenance author* say. Tests for each scenario of the

@@ -331,11 +331,11 @@ counts as no id, and `work-triage`'s
 
 ### Requirement: Under igor run a flagged run keeps nothing on the host
 
-Under `igor run`, where every worker runs as the Igor's own user and could read a kept file, every
-flagged run SHALL delete each session-log copy `pinned-skills` (#174) made of its execution, and
-one that stops on a question SHALL write no question file, add its hold's entry as under `igor
-serve`, naming a file name never written, and give its ledger row the `reason` `needs a person,
-question not kept`. Such a hold opens no `question not kept` notice: nothing failed.
+Under `igor run`, where any worker could read a kept file, every flagged run SHALL delete each
+session-log copy `pinned-skills` (#174) made of its execution. For one stopping on a question, the
+Igor SHALL write no question file, give its ledger row the `reason` `needs a person, question not
+kept` and, with a readable state-directory id, add a flagged-hold entry naming that id and a
+question file never written; that hold opens no `question not kept` notice, as nothing failed.
 
 #### Scenario: A flagged run under igor run keeps no question
 
