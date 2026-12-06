@@ -216,19 +216,30 @@
         the scope*, a probe is due only once no probe row holds the scope as well. #82's text must
         say that the instant its listing shows is when the cooldown passes, the earliest the probe
         can be due, and that a probe row still holding the scope can delay it
+      - #150 (`follow-the-two-gate-workflow`), a need apart from its keys: a two-phase probe run
+        goes on after its worker's push, through the consistency read, a fix round, a second read
+        and, at phase two, the archive step, so its run row can land after its probe row has
+        lapsed. #150's design leaves open whether the run row lands only at the end or this
+        change's bound grows for a two-phase probe. Its text must keep a probe item's life at least 5 minutes
+        inside `SWEEP_AFTER_MS`, as the Constraint in
+        `openspec/specs/task-execution/decisions.md` on lengthening a probe item's life requires
       - #82 and #208: their scenario *A stopped role leaves the service running* says the service
         "probes once the condition's cooldown has passed". Under this change a probe row of an
         earlier cooldown can hold the probe past that, and only the Igor whose row decides takes
         the item, so their text must say the service probes once the probe is due
-      - #150 and #173: each adds a role condition a probe item can probe, #150's
-        `role:<role>:drafts` and #173's role key for a missing App permission, and each key a
-        probe item bids on adds about 6 minutes 30 seconds to its probe row's life. With both
-        changes' keys, the sum in the Rationale entry for *A role whose claim settle interval would
-        break the lapse margin is refused* leaves 8 minutes, less than the 10-minute cap, so the
-        cap no longer fits. Whichever of the two archives second must redo that sum with both
-        changes' keys, and lower the cap, raise `SWEEP_AFTER_MS` or bound the keys one
-        item bids on, as the Constraint in `openspec/specs/task-execution/decisions.md` on
-        lengthening a probe item's life requires
+      - #150 and #173: each adds conditions a probe item can probe, #150's
+        `role:<role>:drafts` and `instance:<role>@<host>:spec-check` and #173's role key for a
+        missing App permission. Each condition key a probe item appends a probe row for adds about
+        6 minutes 30 seconds to that row's life: the 30-second append deadline, the 5 minutes 30
+        seconds of probe settle interval and the read after it, rounded up. Today an item can bid
+        on four keys; with #150's two and one of #173's, seven keys take 45 minutes 30 seconds of
+        the 55 the sum in the Rationale entry for *A role whose claim settle interval would break
+        the lapse margin is refused* has, and its allowances take 8 more, leaving 1 minute 30
+        seconds, far less than the 10-minute cap. Whichever of the two archives second must redo
+        that sum with both changes' keys and restore the margin, by raising `SWEEP_AFTER_MS`,
+        lowering the cap or another way; whichever it picks must not leave an item that no Igor
+        can take. The Constraint in `openspec/specs/task-execution/decisions.md` on lengthening a
+        probe item's life requires this
       - #173 (`pre-worker-breaker`): it keeps its workerless and cure-key run rows so that they end
         a probe, by item, as the probe code from #101, the change that added probes, reads them.
         Under this change a run row ends only the probe rows it names, so those rows name the
