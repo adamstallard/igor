@@ -1613,6 +1613,79 @@ what changed.
 - **THEN** the reply to the mention says that the run ended before it reported what changed,
   and points to the commits
 
+### Requirement: A run that cannot write its transcript or its record does not push
+
+Where a run cannot write its worker's transcript or its record to the state branch, it SHALL
+NOT push its worker's work, SHALL post nothing on the item, and SHALL release its claim. A
+later cycle SHALL then take the item as it takes any item whose run failed before it
+published.
+
+#### Scenario: A state branch that refuses the record stops the push
+
+- **WHEN** a revision's worker has finished, and the write of the run's record to the state
+  branch fails
+- **THEN** the run pushes nothing, posts nothing on the item and releases its claim
+- **AND** no work is on the branch that a record does not cover
+
+### Requirement: A read's report is kept where a later cycle can take it
+
+Before the commit that records a consistency read, the read's run SHALL write its report to
+the state branch: its findings, and how many pull requests and issues it was not given. The
+commit SHALL name the state-branch commit that holds the report, or none where that write
+failed. A cycle that finishes a run SHALL take from the report what the body says of the
+read. Where it cannot read one, the body SHALL say that the read's findings are not shown.
+
+#### Scenario: A run killed between its read and its body still shows the findings
+
+- **WHEN** a run was killed after the commit that records its read and before its last body
+- **THEN** the later cycle makes no read, takes the findings and the counts from the read's
+  report on the state branch, and writes them into the body as the unbroken run would have
+
+#### Scenario: A report that cannot be read is said to be missing
+
+- **WHEN** the read's commit names no report, or the later cycle cannot fetch the
+  state-branch commit it names
+
+- **THEN** the body says that a consistency read ran and that its findings are not shown
+
+### Requirement: The steps that follow a mention's run are answering too
+
+The consistency read, the fix round and the archive step that follow a run a mention started
+SHALL count, for `directed-interaction`'s bounds on what answering mentions may spend, as
+part of answering that mention, on any cycle. Such a bound is a share of a budget window
+and frees as the window moves on, so a read or fix round it refuses waits in silence under
+*A refused read waits in silence only where the wait ends by itself*. An archive step it
+refuses is left out as any refused one is.
+
+#### Scenario: A read that the requester's bound refuses waits in silence
+
+- **WHEN** a mention's run pushed its edit, and the requester's part of the role's share is
+  spent before the read's run starts
+- **THEN** the Igor releases its claim and posts nothing, and a later cycle runs the read
+  once the bound allows it
+
+### Requirement: Words taken from a transcript pass what an unbroken run's words pass
+
+Before a cycle publishes words it took from a transcript, they SHALL pass every step the same
+words pass in an unbroken run, a signing pass included. Each such step that is a model call
+SHALL go through the budget gate, and the cycle SHALL treat a refusal there as it treats a
+refused read. Where a step fails and its own rule allows no further try, the body and the
+reply SHALL be those of *Without the transcript, a resumed run says that it was cut short*.
+
+#### Scenario: A role that signs its text signs a resumed run's text too
+
+- **WHEN** the role's publishing requires its text to be signed, and a later cycle finishes a
+  run from its transcript
+- **THEN** the cycle runs the signing steps on the transcript's words before it writes the
+  body or the reply
+
+#### Scenario: Text that cannot be signed falls back to the reduced body and reply
+
+- **WHEN** the signing steps fail on the transcript's words, and the rule that defines
+  them allows no further try
+- **THEN** the cycle writes the line for a run cut short and the reduced reply, goes on to
+  its review request, and closes the record
+
 ### Requirement: A run's last body says which push it covers
 
 The last body a run writes, after its read where one is due, SHALL carry as its first line,

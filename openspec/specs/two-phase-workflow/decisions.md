@@ -96,3 +96,52 @@
   unarchived for another round; and acting on the review first, where the revision's run would also have to take the
   steps the cut-short run left undone.
   Evidence: the same read on 2026-12-05 found that the archive commit of a finishing cycle lands after a review submitted meanwhile, and that the change's own rule on when a review is current then leaves a change request that starts no revision ([adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150), the same unpublished report). TLC then found the wider case on the model `TwoPhaseFinish.tla` of that change: with the rule limited to a finishing cycle's archive commit, the invariant `ReviewAnsweredOrAskedAgain` fails for a review submitted between a push and the read's commit, with no kill.
+- **Rationale: A run that cannot write its transcript or its record does not push.**
+  The record is what lets a later cycle finish a run that was cut short, so pushed work
+  without one can be left with no reply and no review request. The record names the
+  transcript's commit, so a transcript that cannot be written is treated as a record that
+  cannot. In either case the run pushes nothing, and the item is taken again.
+  Rejected: pushing without a record, which keeps publishing free of the state branch and
+  leaves that hole open.
+  Evidence: at commit [800e3792](https://github.com/adamstallard/igor/pull/150/commits/800e3792) of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150), the change's `design.md` lists this case under "Choices the owner has not made", with the options named here.
+- **Rationale: A read's report is kept where a later cycle can take it.**
+  A cycle that finishes a run makes no read, and the worker's transcript holds nothing of
+  the read. The read's findings and counts, which a body must hold, come from the read's
+  own report on the state branch.
+  Rejected: running the read again, which spends a model call on a read already recorded;
+  and a body that only says the findings are not shown, which stays as the fallback where
+  the report cannot be read.
+  Evidence: at commit [800e3792](https://github.com/adamstallard/igor/pull/150/commits/800e3792) of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150), the change's `design.md` lists this case under "Choices the owner has not made", with the options named here.
+- **Rationale: The steps that follow a mention's run are answering too.**
+  A mention started them, so the bounds on what answering mentions may spend cover them.
+  A read that waits for such a bound waits in silence, since the bound's window ends by
+  itself.
+  Rejected: counting only the mention's own run, which lets a mention spend past its bound
+  through the read, the fix round and the archive step.
+  Evidence: at commit [800e3792](https://github.com/adamstallard/igor/pull/150/commits/800e3792) of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150), the change's `design.md` lists this case under "Choices the owner has not made", with the options named here.
+- **Rationale: Words taken from a transcript pass what an unbroken run's words pass.**
+  A role may have to sign what it publishes. Words read back from a transcript were written
+  before any signing step, so a later cycle runs the same steps on them, and falls back to
+  the reduced body and reply where they fail.
+  Rejected: always giving such a role the reduced texts on a resumed run, which loses the
+  worker's words after every wait for budget; and publishing the transcript's words
+  unsigned as quoted text, which shows readers text that the role's rule says is signed
+  first.
+  Evidence: at commit [800e3792](https://github.com/adamstallard/igor/pull/150/commits/800e3792) of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150), the change's `design.md` lists this case under "Choices the owner has not made", with the options named here.
+- **Rationale: The worker's work is pushed before its read.**
+  The work is pushed, and so can be seen, before its consistency read is recorded. Where
+  the code host offers drafts, a first pull request therefore opens as one, whatever the
+  role's `allow` lists, because no reviewer should see a ready specification before its
+  read. A draft is how GitHub says that a pull request is not yet for review.
+  Rejected: the role choosing, with `draft-pr` opening a draft and `pr` opening the pull
+  request ready, which lets a review start before the read.
+  Evidence: GitHub's documentation of [draft pull requests](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/about-pull-requests#draft-pull-requests) says that a draft cannot be merged and that code owners are not automatically asked to review one.
+- **Rationale: A specification that holds other paths is still a specification.**
+  The phase is read from the trailer the loop writes on its phase-two worker's commit. A
+  specification onto which a person pushed other files carries no such trailer, so it is
+  still at phase one, and an approval of it is noticed and answered with a reply that
+  names the files. No event on it goes unanswered.
+  Rejected: the changed files deciding the phase, under which an approval of such a pull
+  request started nothing and nobody was told; and refusing all work on it until the files
+  are removed.
+  Evidence: a consistency read of the change `follow-the-two-gate-workflow` in [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) found that, with the files deciding, an approval of a specification holding a person's other file started no build and drew no reply; the read's report is not published, and its finding was settled on 2026-12-05.

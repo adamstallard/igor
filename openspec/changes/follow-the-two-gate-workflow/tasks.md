@@ -666,8 +666,8 @@ Code is cited by file and name; line numbers drift.
       headroom, the role's `budget_share` of the seat used up, or a seat whose usage the Igor has yet
       to read; the gate this task is built on may have more. Build the sorting as one function over the gate's reasons that fails its test on a
       reason it does not know, so that a change adding a reason must sort it: silent where a
-      window's reset, the Igor's next reading of the seat's usage, another run's end, or
-      anything else that needs no person clears it; not silent for an open stuck condition on the seat, or where no seat serves
+      window's reset, the Igor's next reading of the seat's usage, another run's end, or anything else that needs no person clears it, and silent too where a bound on
+      answering mentions refused it (13.38); not silent for an open stuck condition on the seat, or where no seat serves
       the role. Otherwise, and where the step's run fails on
       its seat, the step ends through the path `runItem` takes for a worker's run so refused
       or failed, which posts a handoff only where `seat-budget` or `stuck-conditions`
@@ -675,7 +675,10 @@ Code is cited by file and name; line numbers drift.
       unarchived (9.3). A later resume asks the gate before it claims (13.15), so the
       handoff is not repeated. Tests for each scenario of the requirement and for *The read
       is a new run for the gate*
-- [ ] 13.38 Eight requirements: *A read resumed with no run to go on from ends with a review
+- [ ] 13.38 Twelve requirements: *A run that cannot write its transcript or its record does
+      not push*, *A read's report is kept where a later cycle can take it*, *The steps that
+      follow a mention's run are answering too*, *Words taken from a transcript pass what an
+      unbroken run's words pass*, *A read resumed with no run to go on from ends with a review
       request*, *A run records what it still owes when it pushes its work*,
       *The review-request entry closes a run's record*, *A run's last body says which push
       it covers*, *A resumed run takes the worker's text from the run's transcript*,
@@ -745,9 +748,25 @@ Code is cited by file and name; line numbers drift.
       each such person. Where 14.8's line is present, the order is 14.8's line, then
       14.9's lines, then the rest of the body; otherwise 14.9's lines come directly beneath
       the first text of 14.2 at phase one, and first in the body past phase one.
+      **Four further rules.** Where the write of the transcript or of the row fails, `runItem`
+      pushes nothing and takes the path it takes for a failed publish. The read's run
+      (13.10) writes its report to the state branch before the read's commit, beside the
+      item's transcript, and names that state-branch commit in a `Read-report:` trailer on the read's
+      commit, which carries no such trailer where the write failed; the finishing resume builds the body's findings and its counts of pull
+      requests and issues not given (13.13) from that report, or says in 14.11's line that
+      they are not shown. The read, fix round and archive step after a mention's run are
+      passed to `checkBudget` as answering for that mention's requester, so #140's
+      `conversation_share` and `requester_share` bound them, and 13.37 sorts a refusal by
+      either bound as one that ends without a person. Both resumes pass
+      the transcript's words through the same function an unbroken run passes its worker's
+      words through before it publishes them. That function holds no step on `main`; #153
+      adds its signing there. A model call in it goes through `checkBudget`, and a refusal
+      is sorted as 13.37 sorts a refused read. Where the function reports that a step
+      failed and may not be tried again, the resume writes 14.8's line and 14.10's reply.
+      The tests give the function a stand-in step that passes, is refused, or fails.
       Extend 5.2's `universalSkip` to admit the finishing resume. Its claim is exempt from
       the hand-over wait, as `work-claiming`'s delta makes every resume's claim. Tests for
-      each scenario of the eight requirements, for *A run stopped during its archive step
+      each scenario of the twelve requirements, for *A run stopped during its archive step
       is not finished while the stop stands*, *A run still going is not resumed beside
       itself* and *A read that waits for budget holds no watermark back*, and for
       `work-triage`'s *A specification of one's own whose run ended unfinished is a
@@ -932,6 +951,14 @@ when phase two starts.
       ```text
       I made changes for this, but the run ended before it reported what it changed, so I cannot describe them here. The commits on this pull request show them.
       ```
+- [ ] 14.11 The line a later cycle puts in the body, where the read's findings would stand,
+      when it cannot read the read's report (13.38). The wording is a first version for the
+      repository's owner to review, and may be reworded:
+
+      ```text
+      A consistency read of this pull request ran, but its findings could not be retrieved and are not shown here.
+      ```
+
 
 
 
@@ -1002,7 +1029,7 @@ when phase two starts.
       refusing the read or the archive step, several processes of the role, and a review
       that arrives meanwhile. Each rule that task 13.38 builds is a constant of the model,
       and each invariant's comment names the requirement it checks. The task is to build
-      13.15, 13.37 and 13.38 so that each constant's rule holds in the code: the row before the push;
+      13.15, 13.37 and 13.38 so that each constant's rule holds in the code: the row before the push, and no push where the row cannot be written;
       the finish only where the row's commit is on the branch; no archive step by a finish
       once the last body is written; the claim before any step;
       the look for a reply before posting one; the record's commit in the last body; the
