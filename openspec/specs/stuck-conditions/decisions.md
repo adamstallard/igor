@@ -68,7 +68,7 @@
   stop arrives before the worker runs, its row is one nobody works, holding the scope until it
   lapses, about an hour past the run ceiling. The requirement writes down what Igor's code on main
   already does in each of these cases, so that a rewrite of the probe keeps it.
-  Evidence: TLC finds a violation of `HeldOnlyByItsProbe` in the change's model with this rule turned off, in `NoVoidAbandoned.cfg`, and none with it on in `ProbeClaim.cfg`, `ProbeClaimRounds.cfg`, `ProbeClaimLiveness.cfg` and `ProbeClaimLivenessLosses.cfg`, each of which lets one probe item end with no run row, which [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs
+  Evidence: TLC finds a violation of `HeldOnlyByItsProbe` in the change's model with this rule turned off, in `NoVoidAbandoned.cfg`, and none with it on in `ProbeClaim.cfg` and `ProbeClaimRounds.cfg`, each of which lets one probe item end with no run row. `ProbeClaimLiveness.cfg` and `ProbeClaimLivenessLosses.cfg` also let one end so, with the rule on, and check only `DueProbed`, so their passes show the void keeps the probe from stalling. [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs them all
   Evidence: the probe row is voided where a probe item ends with no worker execution, [`serve.ts` on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/serve.ts#L183)
 - **Rationale: A probe row names its bid, and a void row the probe row it ends.**
   A run row that met the condition is a new occurrence, and starts a new cooldown. At midnight a
@@ -153,16 +153,17 @@
   something unique to be named by. On `main` no execution-log row carries one: a `SpendRecord`
   holds `at`, `kind`, `seat`, `role`, `costUsd`, `cures`, `denials`, `tokenFingerprint`,
   `workerless`, `item`, `key`, `met`, `discriminator` and `void`, and two rows can match on all of
-  them. At midnight two probe items of one cooldown can both meet the condition. Counting each as
-  a recurrence would lengthen the next cooldown twice where the condition came back once, and
-  would split the next cooldown's probe rows between two occurrence rows. Timestamps never order
-  rows, so the rule picks the occurrence row by storage order, and counts probe rows naming either
-  in its cooldown so that membership does not depend on which one a reader picked. No model checks
-  the rule for two meeting run rows: `ProbeClaim.tla` never has two of one cooldown, and
-  `ProbeClaimMember.tla` assumes, rather than checks, that a probe row naming either counts in the
-  cooldown the first starts, as their headers explain. So that rule rests on task 2.14's tests of
-  *Two meeting run rows at midnight start one cooldown* and *A meeting run row accepted late ahead
-  of the occurrence row replaces it*.
+  them. If two probe items of one cooldown run at midnight, though no path is yet shown to give
+  two, both can meet the condition. Counting each as a recurrence would lengthen the next cooldown
+  twice where the condition came back once, and would split the next cooldown's probe rows between
+  two occurrence rows. Timestamps never order rows, so this requirement picks the occurrence row
+  by storage order, and counts probe rows naming either in its cooldown so that membership does
+  not depend on which one a reader picked, which can change when a row accepted late at midnight
+  moves ahead. No model checks the rule for two meeting run rows: `ProbeClaim.tla` never has two
+  of one cooldown, and `ProbeClaimMember.tla` assumes, rather than checks, that a probe row naming
+  either counts in the cooldown the first starts, as the headers of those model files explain. So
+  that rule rests on task 2.14's tests of *Two meeting run rows at midnight start one cooldown*
+  and *A meeting run row accepted late ahead of the occurrence row replaces it*.
   Evidence: the `SpendRecord` interface in [src/budget.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/budget.ts#L243-L275) has no identifier field
 - **Rationale: An Igor's reread after its probe row lands is fresh, in storage order.**
   Every Igor appends through GitHub's contents API and reads the log back through it. A read that
@@ -188,9 +189,9 @@
   still disagree about a row near its lapse bound, but that only delays a probe. This requirement
   demands a bound at least 5 minutes past the longest a live row can last, a margin that task 4.3
   of the `probe-claim` change checks by measuring each part of a live row's life, and the clock
-  check keeps any two bidding Igors' clocks within those 5 minutes. Where both hold, no Igor reads
-  a live row as lapsed. A row near its bound is then dead, and the worst an Igor that still counts
-  it as holding does is take no item.
+  check keeps the clocks of any two Igors that bid or judge within those 5 minutes. Where both
+  hold, no Igor reads a live row as lapsed. A row near its bound is then dead, and the worst an
+  Igor that still counts it as holding does is take no item.
   Evidence: the lapse bound is the run ceiling plus an hour, counted from the time its writer stamped in the row, [`SWEEP_AFTER_MS` in src/sweep.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/sweep.ts#L25), and the age is the row's own time subtracted from now, [`probeRunning` in src/conditions.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/conditions.ts#L248-L257)
 - **Rationale: An item that would probe several conditions bids for them one at a time.**
   Igors that bid for every key at once and judge their rows only once all have landed can each

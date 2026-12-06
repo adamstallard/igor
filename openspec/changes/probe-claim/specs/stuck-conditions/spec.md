@@ -98,18 +98,26 @@ further recurrence, and a row naming it SHALL count in the cooldown the first st
 
 ### Requirement: A row that starts a cooldown is its occurrence row
 
-Whatever row starts a cooldown SHALL be that cooldown's occurrence row, which the cooldown's probe
-rows name by its identifier. This covers a cooldown that a rule in another capability starts after a
-probe run row that neither met nor cleared the condition, such as a full cooldown after a drafts
-probe that opened no pull request: that run row is its occurrence row.
+Whatever row starts a cooldown SHALL be that cooldown's occurrence row, and SHALL carry an
+identifier unique to it, which the cooldown's probe rows name. Where a rule in another capability
+starts a further cooldown after a probe that neither met nor cleared the condition, such as a full
+cooldown after a probe of a drafts condition that opened no pull request, the row ending that probe
+starts it: its run row, or its void row where the probe has no run row.
 
 #### Scenario: A further cooldown after a probe run that met nothing names that run row
 
-- **WHEN** a rule in another capability, such as a full cooldown after a drafts probe that opened no
-  pull request, starts a further cooldown after a probe run row that neither met nor cleared the
+- **WHEN** a rule in another capability, such as a full cooldown after a probe of a drafts condition
+  that opened no pull request, starts a further cooldown after a probe run row that neither met nor cleared the
   condition
 - **THEN** that run row is the further cooldown's occurrence row, and the next probe row names its
   identifier
+
+#### Scenario: A further cooldown after a probe with no run row names its void row
+
+- **WHEN** a rule in another capability starts a further cooldown after a probe whose item ended
+  with no run row, so that its Igor voided its probe row
+- **THEN** that void row is the further cooldown's occurrence row and, as any row starting a
+  cooldown does, carries an identifier of its own, which the next probe row names
 
 ### Requirement: A probe row ends with its run, its own void row or its lapse
 
@@ -208,6 +216,13 @@ earliest the probe can be due, since a probe row still holding the scope can del
 - **WHEN** a condition's cooldown has passed, no run row of the cooldown has counted as clearing, and every
   probe row for its key has ended
 - **THEN** the probe is due
+
+#### Scenario: The time shown for when a probe is due is when the cooldown passes
+
+- **WHEN** Igor shows when a condition's probe is due, and a probe row of an earlier cooldown still
+  holds the scope
+- **THEN** the time shown is when the cooldown passes, and the probe falls due only once that row
+  ends
 
 ### Requirement: Exactly one Igor takes a due probe, decided by the log after it writes
 
@@ -480,11 +495,11 @@ order.
 
 ### Requirement: An Igor whose clock is more than 2.5 minutes off bids for no probe
 
-Before each probe bid, an Igor SHALL compare the `Date` header of its latest response from GitHub
-with its own clock's reading when that response arrived. When the header and that reading are more
-than 2.5 minutes apart, it SHALL bid for no probe, though it takes other items, because the rules
-here assume any two Igors' machines agree within 5 minutes, which holds when each is within 2.5
-minutes of GitHub. It SHALL then write how far off its clock is to its own output, not the execution
+Before each probe bid or judging read, an Igor SHALL compare the `Date` header of its latest
+response from GitHub with its own clock's reading when that response arrived. When they are more
+than 2.5 minutes apart, it SHALL bid for no probe and judge no cooldown, though it takes other
+items, because the rules here assume any two Igors' clocks agree within 5 minutes, true when each is
+within 2.5 minutes of GitHub. It SHALL also write that offset to its own output, not the execution
 log.
 
 #### Scenario: An Igor whose clock is 3 minutes off bids for no probe
@@ -493,6 +508,14 @@ log.
   GitHub, and a probe is due in its scope
 - **THEN** it appends no probe row and takes no probe item
 - **AND** it writes to its own output that its clock is 3 minutes off
+
+#### Scenario: An Igor whose clock is 3 minutes ahead judges no cooldown
+
+- **WHEN** an Igor's clock is 3 minutes ahead of the `Date` header of its latest response from
+  GitHub, and a cooldown's probe items look ready to judge
+- **THEN** it appends no judgement row, so a live probe row is not judged as ended: with its clock
+  that far ahead and the row's writer's clock up to 2.5 minutes behind, it could read the row as
+  lapsed
 - **AND** it still takes an item that probes no condition
 
 #### Scenario: An Igor whose clock is 1 minute off bids as usual

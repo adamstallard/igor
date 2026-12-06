@@ -55,9 +55,11 @@
 - [ ] 2.6 Apply 2.1 to 2.5 at every caller: both loops in `src/serve.ts`, and the claim, catch-up
       and cycle paths in `src/cli.ts`
 - [ ] 2.7 In `src/state.ts`, keep the `Date` header of the latest GitHub response; in `probe` in
-      `src/wiring.ts`, before each bid, compare it with the Igor's clock. Beyond 2.5 minutes
-      apart, bid for no probe and write to the process's output, not the execution log, how far
-      off the clock is
+      `src/wiring.ts`, before each bid and each judging read, compare it with the Igor's clock.
+      Beyond 2.5 minutes apart, bid for no probe and judge no cooldown, and write to the
+      process's output, not the execution log, how far off the clock is. Tests: *An Igor whose
+      clock is 3 minutes off bids for no probe* and *An Igor whose clock is 3 minutes ahead
+      judges no cooldown*
 - [ ] 2.8 Refuse to load a role whose claim settle interval exceeds the largest value task 4.3
       records, fixed as a constant in the code, naming that value in the refusal. Do task 4.3
       before this one
@@ -104,10 +106,12 @@
       the cooldown the occurrence row starts. Tests: *A run row and a check row carry
       identifiers*, *A probe row names its occurrence row's identifier*, *Two meeting run rows
       at midnight start one cooldown* and *A meeting run row accepted late ahead of the
-      occurrence row replaces it*. Whatever row starts a cooldown is its occurrence row,
-      including a probe run row after which another capability's exception starts a further
-      cooldown. Tests: *A further cooldown after a probe run that met nothing names that run
-      row*
+      occurrence row replaces it*. Whatever row starts a cooldown is its occurrence row and
+      carries an identifier, including the row ending a probe after which another capability's
+      rule starts a further cooldown: that probe's run row, or, where the probe has no run row,
+      its void row, which then carries an identifier too. Tests: *A further cooldown after a
+      probe run that met nothing names that run row* and *A further cooldown after a probe with
+      no run row names its void row*
 
 ## 3. Tests
 
@@ -147,9 +151,9 @@
       that issue, or to the issue bodies where every need is met:
       - #175 and #171: their copies of *A condition clears by not recurring, and a probe is what
         observes that* must restate this change's MODIFIED text. Their copies of *A condition's
-        scope is its cure's scope* still carry the old scenario *A probe is taken once*, which this
-        change moves, reworded, to *A condition is rebuilt from the execution log alone*; they must
-        drop it, or once either of them and this change have both archived, the old scenario
+        scope is its cure's scope* carry a copy of the scenario *A probe is taken once*, which this
+        change rewords where it stands, under *A condition is rebuilt from the execution log
+        alone*; they must drop their copy, or once either of them and this change have both archived, the old scenario
         contradicts the new one
       - #217 (`redact-state-branch`): its text states that redaction keeps these matches working
         on the values as the log holds them, as it does for deferrals and watermarks: an Igor
@@ -161,13 +165,16 @@
         change's requirement stays general and does not change for #150: a probe run that neither
         meets nor clears the condition, such as a run that observes nothing, settles nothing, and
         the next item may probe at once, as that requirement's scenario *A probe run that observes
-        nothing settles nothing* shows. The occurrence row of #150's further cooldown is the probe
-        run row it follows, under this change's *A row that starts a cooldown is its
-        occurrence row*, so the next probe row names that run row's identifier
-      - #150 also owes this: #150 lets a role resume one of its own artifacts, such as a draft pull
-        request, and counts that resume as taking the drafts condition's probe item. That resume
-        bids with a probe row and waits for the reread like any other probe item, so that two
-        processes cannot each resume as the probe
+        nothing settles nothing* shows. Under this change's *A row that starts a cooldown is
+        its occurrence row*, the occurrence row of #150's further cooldown is the row ending the
+        drafts probe: its run row, or, where the probe has no run row, the void row ending its
+        probe row; that void row then carries an identifier of its own. The next probe row names that
+        row's identifier
+      - #140 (`directed-interaction`): #140 holds a mention while a condition stops the scope,
+        and makes the earliest held mention the condition's probe item. The Igor taking that
+        mention bids with a probe row and waits for the reread like any other probe item, its run
+        row names that probe row, and #140's text allows for a second probe item, as the midnight
+        exception lets through, rather than saying "one probe item"
       - #82 (`stopped-scope-visible`): its listing shows "when its probe is due" as an instant.
         Under this change's *A probe is due once its cooldown has passed and no probe row holds
         the scope*, a probe is due only once no probe row holds the scope as well. #82's text must
