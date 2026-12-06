@@ -69,7 +69,8 @@ of skips.
 
 `igor run` SHALL take, triage and reply to no mention, so a role's mentions are answered by its
 serving process alone, and a role nobody serves answers none. Under `--plan` it MAY list the
-mentions the mentions source would hand on, posting nothing and writing no record.
+mentions the mentions source would hand on or hold back, with any reply the serving process would
+post, posting nothing and writing no record.
 
 #### Scenario: `igor run` leaves a mention to the serving process
 
@@ -82,13 +83,20 @@ mentions the mentions source would hand on, posting nothing and writing no recor
 - **WHEN** `igor run --plan` runs for a role that has been mentioned
 - **THEN** it lists the mentions the source would hand on, and posts nothing
 
+#### Scenario: A dry run posts no wait reply
+
+- **WHEN** `igor run --plan` finds a mention it would hold back for a seat, for the
+  conversation share or for a pause
+- **THEN** it reports the reply the serving process would post, and posts nothing, as `role-config`'s dry run
+  requires
+
 ### Requirement: A run a mention starts ends with a reply
 
 A run a mention starts SHALL end with the role's bot account replying, linking the mention, except
 where a stop ends it or *A mention being answered counts as being acted on* leaves the mention to a
-later cycle. Where the mention can no longer take a reply, the run's end record SHALL instead mark
-it unanswerable, so the mentions source stops holding its watermark below it, and the cycle's
-report SHALL name it. A handoff message linking the mention counts as that reply.
+later cycle. Where the mention can no longer take a reply, the run's end record SHALL mark it
+unanswerable instead, releasing the mentions source's watermark, and the cycle report SHALL name
+it. A handoff linking it counts as that reply, unless posted because the run's seat budget ran out.
 
 #### Scenario: A finished run replies
 
@@ -109,6 +117,12 @@ role's seats return (the reply to a mention held back for a seat), says only tha
 paused or that the answer waits for `conversation_share`, or is a handoff posted because a seat's
 budget ran out. The Igor SHALL NOT answer an answered mention, or one its worker is acting on.
 Where only an issue the mention asked for links it, the Igor SHALL reply with the issue's link.
+
+#### Scenario: An edit to an answered mention is not a new request
+
+- **WHEN** someone edits a comment or body whose mention is answered, adding a new request
+- **THEN** the Igor does not answer it again, and a new comment mentioning the Igor is how to
+  ask again
 
 #### Scenario: A reply makes the mention answered
 
@@ -141,11 +155,11 @@ Where only an issue the mention asked for links it, the Igor SHALL reply with th
 ### Requirement: A mention being answered counts as being acted on
 
 From the start of a run that only answers a mention until that run ends, the mention SHALL count as
-one a worker is acting on, so that no other cycle starts a second run for it. A run that fails
-SHALL still reply, linking the mention, that it could not answer and that the person may mention
-the Igor again once the fault is fixed, unless it failed because its seat's budget ran out. A run
-that failed that way, or was cut off before it could reply, leaves the mention for a later cycle to
-answer.
+one a worker is acting on, so no other cycle starts a second run for it. An answer-only run that
+fails SHALL still reply, linking the mention, that it could not answer and that the person may
+mention the Igor again once the fault is fixed, unless it failed because its seat's budget ran out.
+A run that failed that way, or was cut off before it could reply, leaves the mention to a later
+cycle.
 
 #### Scenario: Two cycles do not answer one mention
 
@@ -267,13 +281,6 @@ the mention.
 - **THEN** the mentions source holds the mention back and replies, linking it, with the hour a
   seat is back
 
-#### Scenario: A dry run posts no wait reply
-
-- **WHEN** `igor run --plan` finds a mention it would hold back for a seat, for the
-  conversation share or for a pause
-- **THEN** it reports the reply it would post, and posts nothing, as `role-config`'s dry run
-  requires
-
 #### Scenario: The reset time is given while discovery returns the item
 
 - **WHEN** every seat of the role is spent, and a discovery source returns the mentioned item in
@@ -352,6 +359,8 @@ once to each held mention, linking it, that the role is paused, giving the rule'
 - **THEN** the earliest mention held for it whose run could hit the condition's fault, such as an
   unset seat token, is answered as the condition's one probe item, and the
   condition clears or stays by that run's outcome, as `stuck-conditions` says of a probe
+- **AND** where that run fails on a fault with a cure key, its end record records the cure key,
+  as a handoff would, so the fault counts as recurring and the condition stays
 
 #### Scenario: A mention does not probe a condition its run cannot hit
 
@@ -740,7 +749,8 @@ an interpretation, and the number of such questions SHALL NOT be capped. The ite
 
 Where work is done because somebody asked, the run's entry in the execution log on the state branch
 SHALL name the requester and carry their words, except that words from a private repository SHALL
-NOT be written to a state branch in a public repository; a link to the mention stands in for them.
+NOT be written to that entry on a state branch in a public repository; a link to the mention stands
+in for them.
 
 #### Scenario: A request is traceable to its requester
 

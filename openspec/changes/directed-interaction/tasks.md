@@ -10,7 +10,7 @@
       watermark (on
       GitHub, `issues/comments`, `issues` and `pulls/comments`, each with `since`, and the review
       bodies of each pull request that `issues` returns), and skips by id each comment, review or body
-      it already handed on whose mention is answered (1.2c). The source holds its watermark below every
+      it already handed on whose mention is answered (1.2c), even if it was edited since: an edit is not a new request. The source holds its watermark below every
       mention it handed on that the role would answer until that mention is answered, whether
       it is held back (1.2g, 5.0), left untriaged (a tie on `updatedAt` included), or being
       answered by a run that may still fail or crash (3.3). Once nothing is answering a
@@ -76,8 +76,10 @@
       (1.1). Reply once, linking the mention, that the role is paused, with the cause where the
       rule gives one, such as what a condition's cure key says would cure it; never post a second such reply to that mention. Where the
       rule is a stuck condition, once its cooldown has passed, answer the earliest held mention whose run could hit the condition's
-      fault, such as an unset seat token, as the condition's one probe
-      item, so a role whose only incoming work is mentions can clear its condition. A run that
+      fault, such as an unset seat token, as the condition's one probe item, so a role whose only incoming work is
+      mentions can clear its condition. An answer-only run that fails on a fault with a cure key
+      records that key in its end record, as a handoff would, so the fault counts as recurring
+      and the condition stays. A run that
       runs no commands, such as one on a fork's pull request (2.0a), cannot hit a condition about a
       refused command, so such a mention never probes one; where no held mention could, the
       condition waits for a discovered item to probe it
@@ -283,7 +285,9 @@
       an HMAC with a key the Igor keeps off the state branch, since short option texts are easy
       to guess from an unkeyed digest. Put them in a record with a kind, so that readers counting runs, such as spend attribution, skip it
 - [ ] 8.5 Act on a reply that mentions the asking Igor and names a recorded option, such as
-      `2b`, matched against that record and never against the artifact's text
+      `2b`, matched against that record and never against the artifact alone: where the record
+      holds digests, read the option's text from the artifact and act only where a keyed
+      digest of that text equals the recorded one
 - [ ] 8.6 A reply naming a question or option that was not recorded, including one edited into
       the description, acts on nothing and gets a reply saying the Igor has no record of it
 - [ ] 8.7 A reply mentioning a different Igor gets that Igor's answer only

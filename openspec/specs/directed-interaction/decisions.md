@@ -61,13 +61,13 @@
   conditions alone, so another change's rule that stops new runs can rely on it rather than add
   its own hold. The one reply tells the person why nothing is
   coming and, where the condition names a cure, what would fix it; a second reply each cycle
-  would only add noise to a thread nobody can unblock by waiting. A condition clears only through
-  a probe item after its cooldown, and the source holds back every mention the role would answer, so
-  for a role whose only incoming work is mentions the earliest held mention is the probe, where its
-  run could hit the condition's fault (a run with no commands cannot hit a refused-command
-  condition: it would finish without ever testing the fault, so probing one would clear it
-  uncured); otherwise that role's
-  condition would never clear. A refused-command condition on a role whose held mentions cannot
+  would only add noise to a thread nobody can unblock by waiting. A condition clears through a probe item after its cooldown (or, for one
+  that carries a discriminator, such as which credential failed, when that changes). The source
+  holds back every mention the role would answer, so for a role whose only incoming work is
+  mentions, nothing but a held mention could ever be the probe; without one, that role's
+  condition would never clear. So the earliest held mention is the probe, provided its run could
+  hit the condition's fault: a run with no commands cannot hit a refused-command condition, and
+  would finish without testing the fault, clearing the condition uncured. A refused-command condition on a role whose held mentions cannot
   hit it then waits for a discovered item, or for a person to cure the fault, since clearing it
   uncured would only restart the failures it stopped.
   Evidence: a condition stops its scope taking new items and says what would cure it, and clears only after a cooldown through one probe item, [stuck-conditions spec](../stuck-conditions/spec.md)
