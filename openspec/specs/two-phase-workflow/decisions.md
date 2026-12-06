@@ -128,7 +128,9 @@
 - **Rationale: A mention whose read waits for a share is told that it waits.**
   `directed-interaction` tells a mention that waits for `conversation_share` or
   `requester_share` that its answer waits. A mention whose run has pushed and whose read then waits is waiting in
-  the same way, so it gets the same reply, under the same conditions. The wait is silent
+  the same way, so it gets the same reply, under the same conditions but one. A reply posted before the
+  run's push does not count as already given: the person has since seen an edit pushed,
+  and would otherwise hear nothing of the new wait. The wait is silent
   only where `directed-interaction` is silent too, as for a role at its `budget_share`.
   Rejected: a silent wait, which is an exception to `directed-interaction` and leaves a
   person without a word for as long as the bound takes to free; and replying
@@ -185,7 +187,9 @@
   process keeps the record in memory when that write is refused too.
   Memory is lost at a restart and is not shared, so a restarted process, or another
   process of the role, can run the item once more before it defers it too: one repeated run for each
-  restart and each other process, until the record can be written. The item is deferred
+  restart and each other process, until the record can be written. A single cycle run
+  by hand is a new process each time and so repeats the run each time; the person who
+  started it sees the failure. The item is deferred
   only where the handoff was posted, so that no item waits for an answer to a message
   nobody received.
   Rejected: leaving the item a candidate, since the whole worker would then run again on
@@ -206,7 +210,10 @@
   The step runs before the push so that its texts can be stored with the record. Where it
   refuses a text for good, the run has nothing it may publish for that text, so it pushes
   nothing and is handed back as any run that fails before it publishes. Work then never
-  lands without the description or the reply that explains it.
+  lands without the description or the reply that explains it. Where the handoff was
+  posted the item is deferred. Left a candidate, it would have its whole worker run again
+  on every cycle, whether the step cannot be run, which `work-triage` counts as a fault of
+  the Igor's setup and does not defer, or refuses the text after every try it allows.
   Rejected: pushing all the same with a line saying the text could not be published, which
   puts work in front of a reviewer with no account of it; and doing that for the reply
   alone, which makes the two texts follow different rules for one fault.
@@ -219,3 +226,38 @@
   fix round, and a bound can be overrun by the fix round and that second read.
   Rejected: asking the bound again before the fix round, for the starvation described.
   Evidence: at commit [0cc5923a](https://github.com/adamstallard/igor/pull/150/commits/0cc5923a) of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150), the change's requirement *A read the budget does not admit waits, with nothing posted* has the loop "discard the attempt, with any edit the fix round made" where a fix round is refused, and `design.md` there describes the repetition that follows.
+- **Rationale: A refused record write stops the role's new runs.**
+  A state branch that refuses a record will refuse the next item's too, and each refusal
+  comes only after a worker's whole run. No stuck condition can open for it, since
+  conditions are rebuilt from the execution log, which is the thing that cannot be
+  written. The process therefore stops the role's new runs itself, in memory, says so in
+  its cycle report, and lifts the stop when one of its writes lands.
+  Rejected: deferring item by item, which costs a worker's run for every item; and
+  reporting the failure in the cycle report without stopping, which spends those runs
+  all the same.
+  Evidence: `stuck-conditions` in force says "A condition SHALL be rebuilt from the execution log on the state branch, with no condition state stored apart from that log".
+- **Rationale: A record write that only lost races or went unanswered defers nothing.**
+  A lost race and an unanswered call end by themselves, and no answer from a person cures
+  either. Such a failure costs the run and leaves the item a candidate. Only a write the
+  state branch refuses for another reason, such as a permission, defers the item.
+  Rejected: deferring after any failed write, which leaves an item waiting for a person
+  who has nothing to fix.
+  Evidence: the decision record of `work-discovery` in [adamstallard/igor#106](https://github.com/adamstallard/igor/pull/106) says that "a write to the state branch conflicts on that branch's ref whichever path it writes", so every writer to that branch can cost the record's write a race.
+- **Rationale: A refused text of a worker's second work leaves the first work to be published.**
+  Where a run starts its worker a second time, the first work is already committed and
+  has texts of its own. A second work that cannot be published should not cost the first,
+  so the first work's texts go through the step before the worker starts again, while the
+  work tree the step may read is still as the first work left it. A refused text of the
+  second work then leaves the first to be pushed with an account of it.
+  Rejected: pushing nothing of either, which throws away work that could be published.
+  Evidence: [adamstallard/igor#189](https://github.com/adamstallard/igor/pull/189) at commit 288c579a has a run whose second start of the worker (its "second run") cannot be published "publish the first run's changes as read before the second run".
+- **Rationale: A read that a seat admits is admitted with its fix round.**
+  A refused fix round discards its read, and a later cycle makes the read again. A seat
+  that admits a read and then refuses the fix round therefore spends a read on every try
+  and never finishes one. The gate admits the read, its fix round and the read after it
+  together, as it does for a mention's two shares, and the seat's headroom can be overrun
+  by the last two.
+  Rejected: resuming at the fix round on a later cycle, which needs a third kind of
+  resume and a test that nothing moved on the branch since the read; and leaving the
+  repeated reads.
+  Evidence: at commit [bd6239e6](https://github.com/adamstallard/igor/pull/150/commits/bd6239e6) of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150), the change's requirement *A read the budget does not admit waits, with nothing posted* has the loop "discard the attempt, with any edit the fix round made" where the gate refuses a fix round.

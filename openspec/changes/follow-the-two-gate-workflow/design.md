@@ -20,53 +20,6 @@
   after a draft is refused for any reason is a choice pull request #189 puts to this
   project's owner; this change does not make that retry.
 
-### Choices the owner has not made
-
-Each of these is open. Where the specs hold one option until the owner chooses, the bullet
-says which.
-
-- **Whether a failed record write stops the role.** Held in the specs for now: each item is
-  deferred by itself, so every further item costs a whole worker run before it is deferred,
-  and no stuck condition can open, since conditions are rebuilt from the log that cannot be
-  written. The other options: the first record write that fails for a reason other than a
-  lost race stops the role's new runs, in the process's memory, until a state-branch write
-  lands, and the cycle's report says so; or the cycle's report says that record writes are failing, and nothing stops.
-- **Which failed writes need a person.** Held in the specs for now: any failed write of the
-  record defers the item until its handoff is answered, a write that lost four races or got
-  no answer from the code host included. The other option: a write that got no answer is
-  tried again as a lost race is, and a write that failed only in those two ways discards
-  the run and leaves the item a candidate, so that only a write the state branch refuses for another reason, such as a
-  permission, defers it.
-- **`igor run` and a deferral kept in memory.** Every `igor run` is a new process, so while
-  the deferral record cannot be written each invocation runs the item's worker again. Held
-  in the specs for now: that is accepted. The other options: under `igor run` the deferral is
-  found from the handoff comment on the item; or `igor run` takes no item of a two-phase
-  role while the state branch refuses its writes.
-- **An item whose run failed at its publishing step.** The next section says what such a
-  step is. Where it refuses a text, or cannot be run, the run pushes nothing. A step that
-  cannot be run is a fault of the Igor's setup, so `work-triage` leaves the item a
-  candidate and its worker runs again each cycle. Held in the specs for now: nothing
-  prevents that, in either case. The other options:
-  defer the item as after a failed record write; or have the change that adds the step
-  open a stuck condition where its step cannot run.
-- **A second worker run whose text the publishing step refuses.** Pull request #189 has the
-  loop run the worker a second time after a failed check, and keeps the first run's work
-  where the second run cannot be published. Held in the specs for now: a refused
-  text of the last run pushes neither run's work. The other option: the step also runs on
-  the first run's texts, and a refused text of the second run falls back to the first
-  run's commit and texts.
-- **A second wait for one mention.** `directed-interaction` posts each of its two waiting
-  replies once for a mention. A mention that waited before its run started therefore gets
-  no word when its read waits later. Held in the specs for now: that second wait is silent.
-  The other options: count only replies posted since the run's push; or post again
-  whenever the stated hour has passed, which gives a second word only for a seat.
-- **A fix round that a seat refuses after its read.** For `conversation_share` and
-  `requester_share`, one admission covers a read, its fix round and the read after it.
-  For a seat it does not. Held in the specs for
-  now: a seat can admit the read and refuse the fix round, and the read is then discarded
-  and made again. The other options: the gate admits the three together on the seat too;
-  or the loop keeps the read's findings and resumes at the fix round.
-
 ## What a change that adds a publishing step has to provide
 
 No change in force gives a role's publishing a step that can refuse text, so the
@@ -105,8 +58,9 @@ finished by a later cycle to publish signed text, #153 has to provide these:
 Three other open pull requests touch the same function. #216's check that no line of a
 more private answer is published is a second step that can refuse text, and has to provide
 the same for its check. #189 can run the worker a second time after a failed check of its
-own; that second run has to end before the function returns, so that the texts stored are
-those of the last run whose changes are pushed. #190 puts a marker and a table heading before the
+own. Task 13.38 has `runItem` call the function for the worker's first work before the worker
+is started again, so that the first work is still published where a text of the second
+is refused; #189 has to start its second worker run through that path. #190 puts a marker and a table heading before the
 evidence section it adds to a body. It removes either from an unsigned summary, and sends a
 signed description that holds either back to be written again; both have to happen inside
 the function.

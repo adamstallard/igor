@@ -209,7 +209,9 @@ Start(p) ==
 
 \* The record is written, or the write fails. Where StopOnFailedRecord is TRUE,
 \* a run whose write failed pushes nothing and ends, and a new run can take
-\* the item; where StopOnFailedRecord is FALSE the run pushes all the same. A
+\* the item. The model leaves out both the item's deferral and *A refused
+\* record write stops the role's new runs*, so it allows every run the change
+\* allows and more, and an invariant that holds here holds for the change; where StopOnFailedRecord is FALSE the run pushes all the same. A
 \* write fails only where RecordFirst is TRUE, so that the configuration which
 \* turns RecordFirst off shows that one fault alone.
 \* A write can also be refused because another process moved the state branch.
