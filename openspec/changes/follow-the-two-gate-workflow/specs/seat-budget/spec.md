@@ -26,8 +26,9 @@ usage figures, SHALL still refuse.
 #### Scenario: A fix round does not run on a seat with no reading of a window
 
 - **WHEN** the gate admitted a consistency read on a seat, the read reports findings, and the
-  gate then chooses no seat, the read's seat being passed over because the gate has no capacity
-  figure for one of its windows (once #143 is in force, no reading of that window since it last reset)
+  gate then chooses no seat, the read's seat being passed over for want of usage figures for
+  one of its windows, which once #143 is in force means no reading of that window since it
+  last reset
 - **THEN** the gate refuses the fix round
 
 #### Scenario: An item's first call still stops at the reserve

@@ -474,7 +474,9 @@ Code is cited by file and name; line numbers drift.
       (13.15), or the script cannot run, the loop posts nothing, records no deferral and
       releases the claim (`graceful-handoff`). Where the script cannot run, it also records
       that in the execution log under a new instance-scoped cure key,
-      `instance:<role>@<host>:spec-check` (13.34); 13.26 has `stuck-conditions` count it. A loop started with
+      `instance:<role>@<host>:spec-check` (13.34). The entry names the artifact whose read it
+      could not make, so that 13.15 can resume that artifact, and 13.26 has `stuck-conditions`
+      count the entry. A loop started with
       `igor run` writes no such entry (*A loop under `igor run` counts nothing when the
       script is missing*, tested here). 13.15 then resumes the artifact on later
       cycles. Where the script runs and reports an error in the change, the loop posts a
@@ -512,7 +514,7 @@ Code is cited by file and name; line numbers drift.
       holds its claim, or a seat's limit ends one early, the loop resets its tree to the pushed head, requests
       no review and records no deferral. It posts nothing but a handoff of 13.37 or a reply of 13.38 that tells a mention its answer waits. `planCycle`
       treats an own open two-phase artifact as resumable where a read is due by the test of
-      13.3 and its item is not deferred. For such an artifact the cycle does not run the worker's work
+      13.3 and its item is not deferred, or, where 13.3's test cannot run (13.11), where the newest entry under the spec-check cure key names this artifact and its item is not deferred. For such an artifact the cycle does not run the worker's work
       again: it runs the read, and the fix round where the read reports findings, on
       whichever of the role's seats the gate admits, records the read (13.10) and requests
       review
@@ -583,7 +585,23 @@ Code is cited by file and name; line numbers drift.
       cause is counted; where the resume is the spec-check condition's probe, 13.11 puts the cure key on the
       probe's run row itself, so the code that judges #228's probe runs reads that row as having
       met the fault again (*In a probe run, the spec-check entry
-      is the run's row*, with a test for its scenario). *While a condition stops the role, a resume is tried only as its probe*: while a
+      is the run's row*, with a test for its scenario). *A two-phase probe run writes its run
+      row at the step that observes its key* and *The spec-check key's step is the script's
+      call, or a read's first model call* (`two-phase-workflow`): a resume for a read that is
+      the spec-check probe runs 13.3's test again once its claim settles, before the read. Where
+      the script names a read due, the probe-ending run row is written once the read's run has
+      spawned and its first model call has returned, carrying any cure key that call met; where
+      the script cannot run (13.40 included) or names no read, the row is written then, marked
+      as a run that started no worker (`workerless` in `src/conditions.ts`), so that it counts
+      as an observation only of the cure keys it carries and not as a clean run for the bid's
+      other keys. A first run or a revision that is the probe writes the row at its first call
+      of the script once the claim is verified, which is at the worker's commit; where the run
+      also probes the drafts key, it writes the row at 13.39's step instead. The run's later rows
+      name no probe row. Where run-counting code (`loadSpend`, #173's walk) would count the
+      probe-ending row and the run's own end row as two runs, give the probe-ending row a kind
+      of its own, which the probe code reads and run counting skips. #228 requires every row
+      that is not a run to carry a kind, so tell #228 that its probe code must read this kind
+      as a run row. Test every scenario of the two requirements. *While a condition stops the role, a resume is tried only as its probe*: while a
       condition other than 13.39's stops the role or its instance, `planCycle` offers a
       resume of 5.1 or 13.15 only as the probe's item, after it has passed its gates (5.4's for a resume of 5.1, 13.27's for one of 13.15) and the budget gate, and
       never holds back or offers as a probe the finishing resume of 13.38. *A finish leaves
@@ -592,7 +610,7 @@ Code is cited by file and name; line numbers drift.
       the change unarchived; as the one exception to "never holds back", `planCycle` offers
       no finishing resume while the App credential's condition is open; and a finish
       writes no row that `conditionOf` (`src/conditions.ts`) reads as a clean run ending a
-      count, while a step of it that fails is recorded as any failed step is; where a probe's script still cannot run, 13.11's execution-log entry names that probe's run. *A cycle on which the script runs ends the spec-check key's
+      count, while a step of it that fails is recorded as any failed step is. *A cycle on which the script runs ends the spec-check key's
       count*: on a cycle where an instance calls the script and it runs, and no condition is
       open under the key, the loop writes an execution-log entry of the kind `stuck-conditions` already reads as ending a count, naming that key alone; it writes none where the key has no count running. Test every scenario of these four `stuck-conditions` requirements, and the scenarios of *A run that ends before its consistency read is recorded posts no handoff* (`graceful-handoff`)
 - [ ] 13.27 *A stop or a lost claim after the worker's push ends the run where it stands*:
@@ -820,7 +838,7 @@ Code is cited by file and name; line numbers drift.
       each such person. Where 14.8's line is present, the order is 14.8's line, then
       14.9's lines, then the rest of the body; otherwise 14.9's lines come directly beneath
       the first text of 14.2 at phase one, and first among the body's visible lines past phase one.
-      **Further rules.** This rule covers every write to the state branch that this task, 13.11, 13.25, 13.29 and 13.35 make for `two-phase-workflow`: each such write
+      **Further rules.** This rule covers every write to the state branch that this task, 13.11, 13.25, 13.26, 13.29, 13.35 and 13.39 make for `two-phase-workflow`, the probe-ending run rows of 13.26 and 13.39 included: each such write
       that is refused because the branch or the file changed since it was read (a moved
       ref or a `sha` mismatch; both are tried again), or that the code host leaves
       unanswered (no status, a 5xx, a 408, a 429 or a rate-limit 403), is tried again: four tries in all, the first included. Each further try first reads the branch's head, counts the write as landed where the head already holds it (an unanswered write can have landed), and otherwise writes on that head; a try after a rate-limit answer waits the time that answer names; where that is over a minute no further try is made, and the write has failed as after its last try. The test for a landed write looks for the row or entry the write would add, and for the file it would write, each compared in the form the write would store, redacted or withheld as it would be. Where pull request #207's `noteHandoff` and `writeStateOver` are on `main` when this is built, they take this rule for `deferred.json`: four tries, the unanswered answers retried, and also a 409, and a 422 only for a write naming no `sha`, and the head read before each further try. A write refused for any other reason has failed at once. Where the write of the transcript or of
@@ -832,7 +850,7 @@ Code is cited by file and name; line numbers drift.
       posts the handoff of a run that fails before it publishes, defers the item where
       that handoff's post landed, and sets an in-memory stop on the role: `planCycle`
       starts no worker's run for the role, a mention's run, a revision and a catch-up's conflict worker included, while 13.15's resume and the finishing resume go on, save the case the stop's test write covers below (a finishing resume whose only step left is the record's closing entry). A cycle that fails before `planCycle` reaches the stop check, as #207's `loadDeferrals` fails one that cannot read `deferred.json`, makes no test write, so the stop lasts until reads work again. The stop is checked where `planCycle` checks a stuck condition that stops the role, after triage's earlier stages and before its model stage: a candidate that reaches the model stage gets no model call and is left untriaged with the stop as the reason, so it holds its watermark, and an item that triage chose and that had not started when the stop was set holds its watermark the same way. Where pull request #221's `passesMark` is on `main` when this is built, the stop is passed to it as a condition is, so that it holds the mark for such an item. Build the hand-over in the next sentence after #140's code is on `main`; nothing else in this paragraph waits for it. While the stop stands, `planCycle` passes it to the code that builds #140's *A mention waiting while its role is paused is told so* as a rule that stops the role's new runs, with 14.13's words as the cause it gives. Holding each mention back, the one reply to each, and not counting that reply as an answer are that code's, not this task's. The summary the process logs for each cycle while the stop stands (what pull requests #82 and #208 call the cycle's report) carries 14.14's lines; and, while the stop stands, each cycle of that process makes one test write to the state branch, and lifts the stop only when that write lands; another state-branch write that lands does not lift it. While the stop stands, a finishing resume whose only remaining step is an entry on the run's record is not started: the process makes that entry as its test write. The test write is such an entry where there is one, else the deferral where the process holds one in memory, and otherwise an
-      execution-log row of a kind of its own, which is not a run and which no reader counts toward spend, a recurrence or a condition. That row is itself the test write whose landing lifts the stop, and says that the role was stopped and from when. A failed write of an entry that closes or adds to a row, made after the push, ends the cycle, releases the claim and defers nothing; where it was refused outright it sets the stop, as a refused row does. A refused write of a read's report also sets it, and so does a refused write of a stored text, of `deferred.json`, or of any entry 13.11, 13.25, 13.29 or 13.35 writes under `two-phase-workflow`. After a failed closing entry, the finishing resume makes that
+      execution-log row of a kind of its own, which is not a run and which no reader counts toward spend, a recurrence or a condition. That row is itself the test write whose landing lifts the stop, and says that the role was stopped and from when. A failed write of an entry that closes or adds to a row, made after the push, ends the cycle, releases the claim and defers nothing; where it was refused outright it sets the stop, as a refused row does. A refused write of a read's report also sets it, and so does a refused write of a stored text, of `deferred.json`, or of any entry 13.11, 13.25, 13.26, 13.29, 13.35 or 13.39 writes under `two-phase-workflow`. After a failed closing entry, the finishing resume makes that
       record entry again. Where `deferred.json` cannot be written either, the process keeps the
       deferral in memory and writes it in the first later cycle in which a state-branch
       write lands. Where the handoff's post failed, nothing is deferred. A failed write of the transcript or of the row comes after the worker ran. Pull request #173's breaker
@@ -905,7 +923,13 @@ Code is cited by file and name; line numbers drift.
       `planCycle` still offers every resume and every build after a merged specification,
       and takes as its probe only the first run on an issue: the next candidate from a
       repository the entries name, or, where no such repository has a candidate, the next candidate of any
-      repository. Only that run's opened pull request clears it; where the probe's run opens no pull request and has no draft refused (nothing to publish,
+      repository. Only that run's opened pull request clears it. The probe's run row is
+      written as the pull request opens or its draft is refused, right after the push, also
+      where the run probes the spec-check key, and the run's later rows name no probe row
+      (`two-phase-workflow`'s *A two-phase probe run writes its run row at the step that
+      observes its key*, with a test for its two scenarios); a refused draft's row carries
+      `role:<role>:drafts`, and the handoff's own entry names no probe row (*A refused draft's
+      probe row carries the drafts key*, with a test for its scenario); where the probe's run opens no pull request and has no draft refused (nothing to publish,
       or a record whose write failed after its last try), `conditionOf` waits out, before the next probe, a cooldown of the
       same length as the one that preceded this probe, from that run's row or, where the run
       has no row, from #228's void row ending the probe. The condition's report
@@ -919,7 +943,11 @@ Code is cited by file and name; line numbers drift.
       the code host offers no draft*", the words "where the code host offers one" in
       `two-phase-workflow` and in `task-execution`'s delta, the sentence on a draft-only
       role in `proposal.md`'s `stuck-conditions` line, task 14.7, the mentions of
-      13.39 and 14.7 in tasks 13.16, 13.26 and 13.38, 13.42's clause building the drafts
+      13.39 and 14.7 in tasks 13.16, 13.26 and 13.38, the drafts clauses and the two drafts
+      scenarios of *A two-phase probe run writes its run row at the step that observes its key*,
+      *A refused draft's probe row carries the drafts key*, the drafts key in 13.43, the drafts
+      parts of the Rationale entries for those requirements in
+      `openspec/specs/two-phase-workflow/decisions.md`, 13.42's clause building the drafts
       condition's hold on mentions, and the sentences on the drafts
       condition in the model's opening comment: a refused draft then fails as any failed publish does (`design.md`)
 - [ ] 13.40 *A script that lacks the `openspec` it needs counts as a script that cannot run*:
@@ -982,11 +1010,18 @@ Code is cited by file and name; line numbers drift.
       *An item's first run is one with no artifact of the Igor's open or merged*, which 13.5 tests, judged from the item's artifacts before triage,
       and offers none as its probe. Tests for each scenario of those requirements
 
-- [ ] 13.43 Before archiving, check that #228's cap on the claim settle interval still keeps
-      its lapse margin for an item whose run may be the probe of five condition keys, bidding for each in turn: the
-      four #228 sizes its cap for, plus either this change's drafts key (probed by a first run)
-      or its spec-check key (probed by a resume). Those two never fall on one run, since a first
-      run is never a resume. Where it does not, report it to #228
+- [ ] 13.43 Before archiving, whichever of this change and #173 archives second recomputes the
+      sum in #228's Rationale for *A role whose claim settle interval would break the lapse
+      margin is refused*, and amends that entry, counting this change's drafts and spec-check
+      keys among the keys one item may bid on (a first run can probe both, so six with #228's
+      four), and everything between the worker's end and the probe-ending row that this change
+      adds: the transcript, stored texts and record writes with their retries and rate-limit
+      waits, the probe-ending row's own append, the spec-check script's call, and, where #189 is
+      in force, its check rounds and second worker run. At #228's 53e2a884 the sum does not fit
+      (the Rationale for *A two-phase probe run writes its run row at the step that observes its
+      key*). No fix is chosen yet: a lower cap on the claim settle interval, a longer lapse
+      bound, fewer keys to one item, or fewer retries while a probe row is live. Report the
+      result to #228, and do not archive until the sum fits
 
 ## 14. The texts people read
 

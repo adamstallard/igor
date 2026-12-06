@@ -2936,6 +2936,67 @@ require for a worker's run so refused or failed, and no more.
   refused for that cause, where it requires one; `work-triage` defers no item for it, so a
   review of the pull request is acted on as usual
 
+### Requirement: A two-phase probe run writes its run row at the step that observes its key
+
+Where a probe item's run probes the drafts or the spec-check key of `stuck-conditions`, it
+SHALL write the run row that ends its probe rows, one for each key its Igor bid for, at the
+step that observes that key, or at the later of the two steps where it probes both. None of
+its later rows SHALL name a probe row. For the drafts key, that step SHALL be the pull
+request's opening or its refused draft; *The spec-check key's step is the script's call, or a
+read's first model call* names the other.
+
+#### Scenario: A drafts probe's run row lands when its pull request opens
+
+- **WHEN** the drafts condition is open, a first run on an issue is its probe, and the run's
+  push opens the pull request as a draft
+- **THEN** the run row naming the probe row is written then, before the consistency read
+- **AND** the read, any fix round and the review request write no row that names the probe row
+
+#### Scenario: A first run probing both two-phase keys writes its row at the pull request
+
+- **WHEN** the drafts condition and the spec-check condition are both open on a role's instance,
+  and a first run on an issue is the probe of both
+- **THEN** the run row naming both probe rows is written when the pull request opens or its
+  draft is refused, after the script's call at the worker's commit
+
+### Requirement: A refused draft's probe row carries the drafts key
+
+Where the run of the drafts key's probe has its draft refused, the run row that *A two-phase
+probe run writes its run row at the step that observes its key* has it write SHALL carry
+`role:<role>:drafts`, so that *Which probe runs settle a condition* reads the probe as having met
+the condition again.
+
+#### Scenario: A drafts probe whose draft is refused meets its condition
+
+- **WHEN** the drafts condition is open, a first run on an issue is its probe, and the code host
+  refuses the run's draft
+- **THEN** the run row naming the probe row carries `role:<role>:drafts`
+- **AND** the handoff that follows writes no row that names the probe row
+
+### Requirement: The spec-check key's step is the script's call, or a read's first model call
+
+The spec-check key's step SHALL be the run's first call of spec-check's script once its claim
+has passed the claim settle interval and been verified, or the finding that the script cannot
+run. A resume for a read that probes the key SHALL make that call before the read starts. Where
+the script names a read due, the step SHALL instead be the return of the read's first model
+call, so that the row also records whether the read's seat met its own keys' faults.
+
+#### Scenario: A spec-check probe's run row lands after the read's first call
+
+- **WHEN** the spec-check condition is open, a resume for a read is its probe, its claim settles,
+  and the script runs and names the read due
+- **THEN** the run row naming the probe row is written once the read's run has spawned and its
+  first model call has returned
+- **AND** the rest of the read, any fix round and the second read write no row that names the
+  probe row
+
+#### Scenario: A spec-check probe whose script still cannot run starts no read
+
+- **WHEN** the spec-check condition is open, a resume for a read is its probe, and the script
+  still cannot run after its claim settles
+- **THEN** the run row naming the probe row is written then, carrying
+  `instance:<role>@<host>:spec-check`, and no read starts
+
 ### Requirement: The loop's own checks run nothing from the worker's tree
 
 Where the loop runs spec-check's script or `openspec validate` on a tree a worker wrote, it

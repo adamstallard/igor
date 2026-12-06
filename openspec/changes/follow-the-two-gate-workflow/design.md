@@ -22,17 +22,14 @@
 
 ### A choice still to make
 
-- **When a probe run's row lands.** #228 bounds how long a probe row may live, from its
-  append to the run row that ends it, and treats the row as no longer live (it *lapses*) 5
-  minutes past that bound. A two-phase probe run (a drafts probe's first run, or a resume for
-  a read that probes the spec-check key) goes on after its worker's push to the consistency
-  read, a fix round, a second read and, at phase two, the archive step, each with its own time
-  limit. If the run row lands only at the end, the probe row can lapse while the run is still
-  going, and a second Igor may take a probe. One choice is to write the probe's run row at the
-  worker's push. That ends the probe row early, but the push comes before the loop opens the
-  pull request, so the row is written before a drafts probe learns whether its draft is
-  refused. The other is to have #228 lengthen its bound for a two-phase probe. This change
-  makes neither choice yet.
+- **Whether phase one drops a path that #175 would stop the run for.** *A phase-one artifact
+  carries only its specification* sets aside every rule that would refuse a run over a path
+  phase one does not carry. #175, which this change builds on, stops every run in which a
+  changed path lies beneath a link, has more than one hard link, or cannot be read. As this
+  change is written, a phase-one run drops such a path outside the specification path and
+  publishes, where #175 would stop it. Dropping the path reads nothing from it, so nothing
+  leaks through it, but #175's stops are a security boundary. The choice is to keep #175's
+  stops for such paths, or to keep the text as written, which drops them.
 
 ## What a change that adds a publishing step has to provide
 

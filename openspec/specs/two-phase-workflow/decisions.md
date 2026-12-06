@@ -307,3 +307,39 @@
   notice; and answering it all the same, which starts a run whose record the state
   branch refuses.
   Evidence: [adamstallard/igor#140](https://github.com/adamstallard/igor/pull/140) at commit e6db693f has, in *A mention waiting while its role is paused is told so*, "Where a rule in force other than a spent seat or `budget_share` stops the role's new runs" and "It SHALL reply once, linking the mention, that the role is paused, with the cause where the rule gives one".
+- **Rationale: A two-phase probe run writes its run row at the step that observes its key.**
+  #228 treats a probe row as lapsed once it is older than the run ceiling plus 60 minutes. It
+  requires that a live probe row, from its append to the run row that ends it, end at least 5
+  minutes before that, and caps the claim settle interval at 10 minutes to that end. A two-phase run goes on past its worker's push to the
+  consistency read, a fix round, a second read and, in phase two, the archive step, each with
+  its own time limit. A run row written at the run's end would let the probe row lapse while
+  the run goes on, and a second Igor could then take a probe. So the row is written at the
+  step that sees the key's fault, which for the drafts key is the pull request's opening or
+  its refused draft. Those steps keep the reads and fix rounds out of the life, but the rest
+  of #228's sum, redone at #228's 53e2a884 for an item probing #228's four keys and both of
+  this change's, does not fit. The ceiling covers the worker's run, so the 60 minutes less the
+  5-minute margin, 55 minutes, must hold everything else. Six bids at 6 minutes 30 seconds
+  (39), #228's 8 minutes of allowances, 1 minute for spec-check's script and the 10-minute cap
+  come to 58 minutes, 3 over, and this change's retried writes before the row can add up to
+  6 more. Task 13.43 redoes the sum before the archive and holds the archive until it fits.
+  Rejected: writing the row at the worker's push, which comes before the loop learns whether
+  a draft is refused; and having #228 lengthen its lapse bound for a two-phase probe, which
+  would let a dead Igor's probe row hold its scope that much longer.
+  Evidence: [#228's Rationale for *A role whose claim settle interval would break the lapse margin is refused*](https://github.com/adamstallard/igor/blob/53e2a884103f7af489af887bf71bbaadd44d9433/openspec/specs/stuck-conditions/decisions.md#L183-L198) sums a live probe row's life at commit 53e2a884: 6 minutes 30 seconds per key, 8 minutes of allowances, and 55 minutes inside the lapse bound
+  Evidence: on 2026-12-05, `spec_check.py check` took 11 seconds of wall-clock time on igor's tree at commit ce1fa89c, which held seven open changes
+- **Rationale: The spec-check key's step is the script's call, or a read's first model call.**
+  In a resume for a read, `planCycle` asks spec-check's script whether a read is due before
+  the claim, and the script's next call, the read commit's signing, comes after the reads. The
+  resume therefore asks the script again once its claim settles, which puts the call inside
+  the run and before the read. A probe-ending row written at that call, before the read's model
+  call, would judge a seat's `token` and `credential` keys in the same bid as clean without
+  having used them, so where a read follows, the row waits for the return of the read's first
+  model call. That keeps the row before the fix round and second read. #228's lapse bound is
+  the run ceiling plus 60 minutes, and the read's run is a worker's run whose ceiling starts at
+  its spawn, so the wait from the spawn to that first call's return falls inside the ceiling.
+  Before the spawn, only the script's call is added to #228's sum.
+  Rejected: bidding for the spec-check key alone, so that the early row judges nothing it has
+  not observed. The spec-check condition stops every item on its host, and a seat's condition
+  stops every item drawing on that seat, so with both open on a host with one seat every item
+  would need both keys, and no item could ever be taken.
+  Evidence: [#228's *An item that would probe several conditions bids for them one at a time*](https://github.com/adamstallard/igor/blob/53e2a884103f7af489af887bf71bbaadd44d9433/openspec/changes/probe-claim/specs/stuck-conditions/spec.md#L324-L330) at commit 53e2a884 says an Igor "SHALL take the item only once its row for each key decides"
