@@ -385,14 +385,17 @@ block, even where the file is a pipe.
 
 ### Requirement: A refused move or delete is recorded only on the host
 
-A refused move or delete SHALL leave its path in place, and the Igor SHALL record the refusal and
-the path only in its own log on the host. A refused move of a session-log copy SHALL NOT count as a
-failed write of the question file, which says that copy is missing.
+A refused move or delete SHALL leave its path in place, and the Igor SHALL record the refusal, its
+item and the path only on the host: in its own log, and as a line in the file `refused-paths`
+directly in its state directory, mode 0600, appended without following a link; where that file is
+a link, the log alone records it. A refused move of a session-log copy SHALL NOT count as a
+failed write of the question file; the question file says that copy is missing.
 
 #### Scenario: A refused move of a session-log copy leaves the question kept
 
 - **WHEN** #174's copy of one of a flagged run's session logs is a symbolic link
-- **THEN** the Igor moves nothing through it and records its path only in its own log
+- **THEN** the Igor moves nothing through it, and records the copy's path and its item only in the
+  Igor's own log and the state directory's `refused-paths` file
 - **AND** the question file says that copy is missing, and the ledger row's `reason` is `needs a
   person`
 

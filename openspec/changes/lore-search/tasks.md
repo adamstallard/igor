@@ -210,8 +210,14 @@
 - [ ] 5.5 The three notices, `question not kept`, `release stuck` and `hold mismatch`, built
       beside `src/conditions.ts`'s conditions and not as condition keys: rebuilt each cycle,
       written to no branch, listed beside the conditions by `igor conditions <role>`, which reads
-      the ledger as that role's App with `igor run`'s credentials for it. Tests for each
-      scenario of the `stuck-conditions` requirements
+      the ledger as that role's App with `igor run`'s credentials for it. A release is stuck on
+      another state directory where the hold entry's id differs from the serving process's
+      state-directory id. That id is read from #242's serving record (*A serving process rewrites
+      its serving record every 5 minutes*), which #242 must extend to carry it, as #204 lists. A refused delete is read from the state
+      directory's `refused-paths` file, which every refused move or delete appends a line to, as
+      graceful-handoff's *A refused move or delete is recorded only on the host* says, and counts
+      while its item's hold is open. Tests for each scenario of the `stuck-conditions`
+      requirements and of that graceful-handoff requirement
 - [ ] 5.6 `worker-user`'s task 8.3 gives `deploy/docker-compose.yml` its `STATE_DIRECTORY`
       setting and trees volume. Check that they leave `flagged-questions` writable by the image's
       user and not hidden by the trees volume; change them only by citing that task

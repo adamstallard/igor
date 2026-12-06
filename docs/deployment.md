@@ -442,7 +442,8 @@ also releases it.
 A release was asked for and cannot finish, for one of two reasons. A delete was refused, or the
 role's serving process runs with a state directory other than the one the hold names.
 
-The Igor's log names the item, the state-directory id and, for a refused delete, the path. A
+The Igor's log names the item, the state-directory id and, for a refused delete, the path. The `refused-paths` file in the state directory where the delete
+was refused holds the item and the path too. A
 delete is refused when a file or a directory on its path is a link, a file has more than one
 hard link or is not a regular file, or the file name the hold records is not one Igor writes.
 In each case something other than Igor changed the directory or the record: read what is at

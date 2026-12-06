@@ -47,15 +47,30 @@ record, the ledger and a state directory's files disagree.
 ### Requirement: A notice is rebuilt each cycle and kept nowhere
 
 A notice SHALL have no stored record. Each process SHALL rebuild it each cycle from the ledger,
-the flagged-hold records, its own state directory and its own log of refused deletes, and write nothing of it to a branch; `igor conditions` SHALL rebuild it the same way from the state directory it resolves
-(`graceful-handoff`) and its host's log of refused deletes, writing nothing. A notice found in one host's state
-directory, such as `hold mismatch` over a file there, is listed only on that host.
+the flagged-hold records, the state-directory id in the role's serving record on the state branch
+(#242), and its own state
+directory with its `refused-paths` file, and write nothing of it to a branch; `igor conditions`
+SHALL rebuild it the same way from the state directory it resolves, writing nothing. A notice found in one host's state
+directory is listed only on that host.
 
 #### Scenario: A notice found on one host is listed there
 
 - **WHEN** a process on host A finds a file in its state directory that no open entry names
 - **THEN** `igor conditions` run on host A lists the `hold mismatch` notice, and nothing about it
   is written to the state branch
+
+#### Scenario: A refused delete is listed from the state directory's file
+
+- **WHEN** the serving process's delete of a flagged hold's file in state directory S was refused,
+  which keeps the hold open
+- **THEN** `igor conditions` run as the service user on S's host lists the `release stuck` notice,
+  read from S's `refused-paths` file
+
+#### Scenario: A release stuck on another state directory is listed from any host
+
+- **WHEN** a release is requested for a hold whose entry names state directory S, and the role's
+  serving record holds the state-directory id of another directory, T
+- **THEN** `igor conditions` run on any host lists the `release stuck` notice
 
 ### Requirement: The Igor's log names the items that keep a notice open
 
