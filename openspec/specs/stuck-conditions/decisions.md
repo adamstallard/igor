@@ -6,17 +6,6 @@
   Evidence: the lapse bound is the run ceiling plus an hour, [`SWEEP_AFTER_MS` in src/sweep.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/sweep.ts#L25)
   Holds while: the probe's lapse bound is derived from the worker's run ceiling.
   Paths: src/sweep.ts, src/conditions.ts, src/execute.ts
-- **Constraint: only a bid for a stuck condition's probe writes a probe row; a seat probe writes none.**
-  Because: a seat probe is one minimal model call on a seat's token that spends no item, and a probe row it wrote would hold a stopped scope as if an item were being probed.
-  Evidence: `read-seat-windows-from-the-stream` records each seat probe on a spend row marked as a seat probe, in its requirement *Every seat probe is recorded as spend on the seat it read*, [adamstallard/igor#143](https://github.com/adamstallard/igor/pull/143)
-  Holds while: seat probes are recorded as spend rows, apart from the condition rows the loop appends.
-  Paths: src/conditions.ts, src/budget.ts, src/wiring.ts
-
-- **Constraint: a change to `SWEEP_AFTER_MS` keeps it at least 5 minutes beyond the longest a live probe row can last.**
-  Because: the probe's lapse bound is that constant, which `task-execution` derives from a tree's life alone, without the probe and claim settle intervals a live probe row also waits through, and the 5 minutes cover the clock skew allowed between hosts.
-  Evidence: the probe's lapse and the tree sweep share one constant, [`SWEEP_AFTER_MS` in src/sweep.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/sweep.ts#L25)
-  Holds while: the probe's lapse bound is `SWEEP_AFTER_MS`.
-  Paths: src/sweep.ts
 
 ## Rejected
 - **Rejected: a conditional probe-row append, refused if the state branch moved since the read that decided.**
@@ -97,10 +86,11 @@
 - **Rationale: Every Igor in a scope judges a probe row's lapse alike, from the log.**
   Igors that disagree on a lapse disagree on which row decides. Igors whose clocks differ can
   still disagree about a row near its lapse bound, but that only delays a probe. This requirement
-  keeps the bound at least 5 minutes past the longest a live row can last, as the `probe-claim`
-  change's measurement task checks, and Igors' clocks agree within those 5 minutes, so no Igor
-  reads a live row as lapsed. A row near its bound is therefore dead, and an Igor that still
-  counts it as holding only takes no item.
+  demands a bound at least 5 minutes past the longest a live row can last, a margin that task 4.3
+  of the `probe-claim` change checks by measuring each part of a live row's life, and the clock
+  check keeps any two bidding Igors' clocks within those 5 minutes. Where both hold, no Igor reads
+  a live row as lapsed. A row near its bound is then dead, and the worst an Igor that still counts
+  it as holding does is take no item.
   Evidence: the lapse bound is the run ceiling plus an hour, counted from the row's own time, [`SWEEP_AFTER_MS` in src/sweep.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/sweep.ts#L25)
 - **Rationale: An item that would probe several conditions bids for them one at a time.**
   Igors that bid for every key at once and judge their rows only once all have landed can each

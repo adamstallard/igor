@@ -94,9 +94,14 @@
         the same way it looks up deferrals and watermarks by their redacted ids
       - #143 (`read-seat-windows-from-the-stream`): its copy of *Timing values are configurable
         with stated defaults* keeps this change's exceptions as well as #143's own exception for
-        the seat probe's intervals
+        the seat probe's intervals; and its edit to `openspec/specs/stuck-conditions/decisions.md`
+        adds a Constraint that a seat probe, the model call #143 makes on a seat's token to read
+        its window, writes no probe row: a seat probe takes no item, and a probe row would hold
+        a stopped scope as if an item were being probed
       - #242: its retry of every state write the branch refused leaves out a probe row's append,
-        which stops at its deadline; its copy of *Timing values are configurable with stated
+        which stops at its deadline; its copy of `work-claiming`'s *A claim is verified after a
+        settle interval* says "claim settle interval", as this change's does, so the claim's interval
+        stays named apart from the probe settle interval; its copy of *Timing values are configurable with stated
         defaults* keeps this change's exception for the probe's append deadline and settle
         interval; and its design decision 25, which leaves a probe keepalive and a 30-minute
         maximum poll interval to this change, drops them. This change needs neither if task

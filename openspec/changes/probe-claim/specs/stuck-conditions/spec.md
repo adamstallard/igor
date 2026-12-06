@@ -11,7 +11,7 @@ on and any later one another host wrote, and SHALL fail as a whole if any cannot
 #### Scenario: A row accepted late into yesterday's partition is read
 
 - **WHEN** an Igor has read yesterday's partition before another Igor's probe row, stamped just
-  before midnight, is accepted into it within the append deadline
+  before midnight, is accepted into it before the Igor that wrote it gives up on that append
 - **THEN** the first Igor's read that decides reads that partition again rather than reuse its
   earlier read, and shows the late row
 
@@ -31,22 +31,6 @@ on and any later one another host wrote, and SHALL fail as a whole if any cannot
 
 - **WHEN** another Igor's probe row landed in today's partition before the read that decides
 - **THEN** that read shows the row
-
-### Requirement: An item that would probe several conditions bids for them one at a time
-
-A probe row names one condition's key, the item and an identifier unique to the row. An item that
-would probe several conditions SHALL probe them one at a time, in the order of their keys. The Igor
-SHALL append its probe row for the next key only once its row for the previous key decides, and
-SHALL take the item only once its row decides for every key, because two Igors bidding for two keys at
-once can each win one, so that both take no item and void their rows, again at every probe.
-
-#### Scenario: One item probing two conditions
-
-- **WHEN** an Igor's item would probe both a role's condition and a seat's, and the role's key
-  sorts first
-- **THEN** it appends its probe row for the role's key, and appends one for the seat's key only
-  once that row decides
-- **AND** where its seat row then does not decide, it takes no item and voids both rows
 
 ### Requirement: A probe row ends with its run, its own void row or its lapse
 
@@ -196,6 +180,22 @@ from the event the rule counts from, such as its append: the assumed clock skew 
 - **THEN** both decide whether a probe row has lapsed by the same rule, applied to the same rows of
   the log
 
+### Requirement: An item that would probe several conditions bids for them one at a time
+
+A probe row names one condition's key, the item and an identifier unique to the row. An item that
+would probe several conditions SHALL probe them one at a time, in key order, because two Igors
+bidding for two keys at once can each win one key, void both rows and split the same way at every
+probe. The Igor SHALL append its row for the next key only once its row for the previous key
+decides, and SHALL take the item only once its row for each key decides.
+
+#### Scenario: One item probing two conditions
+
+- **WHEN** an Igor's item would probe both a role's condition and a seat's, and the role's key
+  sorts first
+- **THEN** it appends its probe row for the role's key, and appends one for the seat's key only
+  once that row decides
+- **AND** where its seat row then does not decide, it takes no item and voids both rows
+
 ### Requirement: A due probe is eventually taken
 
 Once the cooldown of a condition that clears by a probe item has passed, while some Igor in the
@@ -214,16 +214,15 @@ longer miss rows that had landed.
 
 ### Requirement: Every bid for a probe is decided on its own
 
-Processes of one role are one Igor under `role-config`, yet two bids for one probe can come from
-one Igor: from `igor run` beside the process serving its role, or from two worker slots of one
-process. Each bid SHALL be made as these requirements have an Igor bid, and SHALL count as its
+Processes of one role are one Igor under `role-config`, yet two bids for one probe can come from one
+Igor: one from `igor run` and one from the process serving its role, or two from that process. Each
+bid SHALL follow these requirements as if it came from an Igor of its own, and SHALL count as its
 own only the probe row it appended, never another bid's row for the same item.
 
-#### Scenario: Two worker slots of one process bid for one probe
+#### Scenario: Two bids from one process for one probe
 
-- **WHEN** two worker slots of the process serving `backend` both read the probe as due, and each
-  appends a probe row
-- **THEN** only the slot whose row comes first in storage order takes an item
+- **WHEN** the process serving `backend` makes two bids for one probe, each appending a probe row
+- **THEN** only the bid whose row comes first in storage order takes an item
 
 #### Scenario: Two processes of one role find the probe due together
 
