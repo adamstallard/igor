@@ -1,20 +1,5 @@
 ## Open Questions
 
-### For the owner
-
-- **Can a run's search channel be kept from another run's worker?** *An Igor runs its worker's
-  lore searches* has the Igor search on behalf of the run whose channel a search came by, and lets only
-  that run's worker reach it. But `worker-user` (#175) runs every worker of a role as one Unix
-  user, `one-process-per-role` (#242) runs them at once, and under `igor run` they run as the
-  Igor's own user; a process can read the environment and files of another process with the same
-  user, so neither a file mode nor a secret in the environment keeps one run's worker off
-  another's channel. A worker on a public item could then search as a private item's run and get
-  its questions-branch hits and `project:` entries. The alternatives: give each concurrent worker
-  its own Unix user, which #175 would have to add; run one worker per role at a time, since workers of different roles already run as different
-  users; or accept that
-  workers of one role share search results across items, which the withholding rules then cannot
-  prevent. Recommended: a Unix user per concurrent worker, asked of #175. Until the owner decides, that requirement's rule on the channel stands, and no implementation can meet it for concurrent workers.
-
 ### Facts a task measures
 
 Each entry's task measures the fact before anything resting on it is built.

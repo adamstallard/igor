@@ -147,9 +147,8 @@ carries injected lore. A search hit SHALL NOT be recorded as a firing.
 
 igor SHALL give every worker `igor lore-search`, which for a search takes no argument and reads a
 question, or terms to search for, on standard input; `--miss-check` asks for a miss check instead.
-The Igor, not the worker, SHALL run each search for the role of the run whose *channel*, the
-private connection from the command to its Igor, carried it; only that run's worker SHALL reach
-that channel. The command SHALL write nothing, record no firing and make no citation.
+The Igor, not the worker, SHALL run each search for the role of the run whose *channel*, the connection from the command to its Igor, carried it (*A run's search channel is kept to its worker*). The command SHALL write nothing, record no firing and make
+no citation.
 
 #### Scenario: A worker searches lore through its Igor
 
@@ -169,17 +168,32 @@ that channel. The command SHALL write nothing, record no firing and make no cita
 - **THEN** the Igor ignores that name and searches for the role of the run whose channel
   carried the request
 
-#### Scenario: No other process reaches a run's search channel
-
-- **WHEN** a worker of another run, or any process other than this run's worker, tries to send
-  a request on this run's search channel
-- **THEN** the Igor answers nothing on it
-
 #### Scenario: The search command writes nothing
 
 - **WHEN** a worker runs `igor lore-search`
 - **THEN** nothing is written to any repository or the state branch, no firing is recorded, and
   no citation is made
+
+### Requirement: A run's search channel is kept to its worker
+
+Under `igor serve`, a run's search channel SHALL be a Unix socket owned by the Igor's user and the
+group of the run's slot user, mode 0660, so only that run's worker and the Igor reach it, since
+#242's *On its own host, each worker slot runs as a worker user of its own* gives each concurrent
+worker its own user and group. Under `igor run` the worker is the Igor's own user, so the channel
+is not kept apart, as no skill script runs there either.
+
+#### Scenario: No other process reaches a run's search channel
+
+- **WHEN** under `igor serve` a worker of another run, or any process other than this run's
+  worker, tries to send a request on this run's search channel
+- **THEN** the Igor answers nothing on it
+
+#### Scenario: Under igor run the search channel is not kept apart
+
+- **WHEN** under `igor run` another process of the Igor's own user sends a request on a run's
+  search channel
+- **THEN** the Igor answers it for that run's role, since it cannot tell that process from the
+  worker
 
 ### Requirement: igor lore-search matches lore as plain text
 

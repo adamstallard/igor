@@ -19,11 +19,11 @@
       function firing uses. Tests for *A search never shows an out-of-scope entry*, *A search
       returns no entry that is not active* and *A search hit is not a firing*
 - [ ] 2.3 `igor lore-search`: offered to every worker whatever its role's `commands`, reading its
-      input on standard input, refusing empty input, and reaching the Igor on a channel only that
-      run's worker can reach; the implementation chooses the channel. Role validation never counts
-      listing the command as widening an inherited `commands`. Tests for each scenario of *An Igor
-      runs its worker's lore searches*, *Search results never arrive as injected lore*, and
-      `role-config`'s scenarios naming the command
+      input on standard input, refusing empty input, and reaching the Igor on the channel *A run's search channel is kept to its worker* sets: under `igor
+      serve`, a Unix socket of the Igor's user and the run's slot group, mode 0660. Role validation never rejects a role whose own `commands` lists the command for widening
+      the `commands` it inherits. Tests for each scenario of *An Igor runs its worker's lore
+      searches*, *A run's search channel is kept to its worker*, *Search results never arrive as
+      injected lore*, and `role-config`'s scenarios naming the command
 - [ ] 2.4 The lore search: whole-word, case-ignored matching of the question's terms against
       each entry's `claim`, `conditions` and body, ranked and capped as filter 1 does, dropping
       a `project:` entry 1.4's function keeps from firing. Tests for the scenarios of *igor
