@@ -55,11 +55,12 @@ unreadable.
 
 ### Requirement: A probe row ends with its run, its own void row or its lapse
 
-A probe row ends with a later run row naming its identifier, a void row naming it, wherever the
-void lands, or its lapse under the one lapse rule every Igor in the scope applies. It decides when
-it is the oldest unended probe row for its key newer than the condition's last occurrence, in
-storage order. It SHALL hold the scope until it ends, and for no Igor reading after its end
-landed; meanwhile no other probe row for its key decides, save one landing ahead at midnight.
+A probe row ends with a later run row naming it, a void row naming it wherever it lands, a
+judgement row of its cooldown not listing it, or its lapse under the lapse rule every Igor in the
+scope applies. It decides when it is the oldest unended probe row for its key newer than the
+condition's last occurrence, in storage order. It SHALL hold the scope until it ends, and for no
+Igor reading after its end lands; until then no other probe row for its key decides, save one
+landing ahead at midnight.
 
 #### Scenario: An end accepted late into yesterday's partition is read
 
@@ -330,6 +331,43 @@ given up before the judgement takes no item, even where it lands after.
   lands after that, ahead of rows already read
 - **THEN** that Igor takes no item and voids the row, and the judgement stands
 
+### Requirement: A cooldown's judgement is a row in the execution log
+
+The Igor that judges a cooldown's probe items SHALL append a judgement row naming the verdict and
+every probe row of the cooldown it read. A probe row of the cooldown that row does not list
+landed after that read; it SHALL be treated as given up, holding no scope, taking no item. Where
+the judgement row's append fails or is given up, an Igor that later finds no judgement row SHALL
+judge again. Every Igor SHALL take the judgement from the first judgement row of the
+cooldown in storage order.
+
+#### Scenario: A judgement row lists the probe rows it judged
+
+- **WHEN** an Igor judges a cooldown whose log shows two probe rows, one ended by a clearing run row
+  and one by a void row
+- **THEN** it appends a judgement row naming the verdict, that the condition clears, and both probe
+  rows
+
+#### Scenario: A probe row landing after the judgement row ends nothing
+
+- **WHEN** a probe row whose append its Igor gave up lands once the cooldown's judgement row has
+  been appended, yet ahead of that judgement row in storage order, which does not list it
+- **THEN** every Igor that reads it treats it as given up: it holds no scope, and the judgement
+  stands
+
+#### Scenario: A judgement row that fails to land is written again
+
+- **WHEN** the Igor that judged a cooldown gives up on its judgement row's append
+- **THEN** an Igor that next reads the log and finds no judgement row for the cooldown judges it
+  again from the log and appends a judgement row
+
+#### Scenario: Two judgement rows for one cooldown agree
+
+- **WHEN** a judgement row whose append its Igor gave up lands late, after another Igor appended a
+  judgement row for the same cooldown
+- **THEN** both name the same verdict, since both were read once every probe item had ended, though
+  they may list different probe rows; every Igor takes the judgement from the first in storage
+  order
+
 ### Requirement: An Igor whose clock is more than 2.5 minutes off bids for no probe
 
 Before each probe bid, an Igor SHALL compare the `Date` header of its latest response from GitHub
@@ -375,7 +413,7 @@ it, because a larger interval would let a live row lapse while its Igor still wo
 
 A condition SHALL be rebuilt from the execution log on the state branch, with no condition state
 stored apart from that log. It is rebuilt from the run rows carrying its cure key and the condition
-rows Igor appends for what no run shows, such as a bid for a probe. Every Igor appends to the one
+rows Igor appends for what no run shows, such as a bid for a probe or a judgement. Every Igor appends to the one
 log, so several Igors meeting one cure key share one condition. Rows that are not runs carry a kind,
 so every reader counting runs, such as spend attribution, skips them.
 

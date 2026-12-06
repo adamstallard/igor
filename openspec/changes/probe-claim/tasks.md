@@ -61,6 +61,14 @@
       the judgement takes no item, even where it lands after. Tests: *A late probe row is judged
       with the others*, *No bid follows a settling run row* and *A row given up before judging
       does not reopen it*
+- [ ] 2.11 The Igor that judges appends a judgement row of a new kind, naming the cooldown's
+      verdict and every probe row of the cooldown its read showed. `conditionOf` takes the
+      verdict from the first judgement row of the cooldown in storage order, and treats a probe
+      row of the cooldown that row does not list as ended. An Igor that finds no judgement row,
+      with the cooldown ready to judge, judges it, so a failed or given-up append is written again
+      at the next read. Tests: *A judgement row lists the probe rows it judged*, *A probe row landing
+      after the judgement row ends nothing*, *A judgement row that fails to land is written again*
+      and *Two judgement rows for one cooldown agree*
 
 ## 3. Tests
 

@@ -93,7 +93,21 @@
   void may fail to append, which gives no second item but holds the scope until A's row lapses.
   Since the judgement waits for every bid, a second probe item, if one can happen, is judged with
   the first.
-  Evidence: in `ProbeClaimJudge.tla`, `JudgedTogether` requires that once the probe items are judged, no probe item's row is open in any later state and the log gives the same verdict. TLC finds it holds for three bids, each landing at any position in storage order and taking an item or given up and landing late at any time, in `ProbeClaimJudge.cfg`, and finds a violation where judging does not wait for bids still in flight, in `NoWaitJudge.cfg`: a bid's row lands after the judgement, ahead of rows already in the log, and takes an item. [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs both, and requires the second to fail
+  Evidence: in `ProbeClaimJudge.tla`, `JudgedTogether` requires, reading only the log, that once the cooldown is judged no run row names a probe row the judgement does not count, and the log still gives the judgement's verdict. TLC finds it holds for three bids, each landing at any position in storage order and taking an item or given up and landing late at any time, in `ProbeClaimJudge.cfg`, and finds a violation where the probe settle interval can pass while a bid is in flight, in `NoWaitJudge.cfg`: the bid's row lands after the judgement, ahead of rows already in the log, and takes an item. [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs both, and requires the second to fail
+- **Rationale: A cooldown's judgement is a row in the execution log.**
+  *A condition is rebuilt from the execution log alone* leaves no other place to keep a judgement.
+  Without a row, every reader judges afresh, and a given-up probe row that lands after the
+  judgement, ahead in storage order, looks like an open probe item until its void lands, or until
+  it lapses if the void fails: the judgement is reopened for every reader in that window. Storage
+  order cannot tell that row from a probe row that landed before the judgement, since it can land
+  ahead, and timestamps never order rows. A judgement row that lists the probe rows it judged tells
+  them apart: any probe row of the cooldown it does not list landed after the judging read, when no
+  bid could still take an item. A judgement row's append can fail, be given up or land late, so the
+  next reader that finds none judges again, and two rows can land. Both are read from logs in which
+  every bid has landed or been given up and every probe item has ended, so no run row is still to
+  come and they agree on the verdict; they may list different probe rows, so taking the first in
+  storage order makes every reader pick the same one.
+  Evidence: in `ProbeClaimJudge.tla`, each of two judging attempts' rows lands at once, lands late anywhere in storage order, or never lands, and another attempt starts whenever the log shows no judgement row. Reading only the log, TLC finds that `JudgedTogether`, `JudgementsAgree` (every judgement row gives the same verdict) and `NeverReopened` (a reader that finds the cooldown judged finds it judged, with the same verdict, at every later step) hold in `ProbeClaimJudge.cfg`, and that `NeverReopened` fails where no judgement row is written, in `NoJudgeRowJudge.cfg`: after the cooldown reads as judged, a given-up probe row lands late, open until its void lands, and the next reader finds the cooldown not judged. [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs both, and requires the second to fail
 - **Rationale: An Igor's reread after its probe row lands is fresh, in storage order.**
   Every Igor appends through GitHub's contents API and reads the log back through it. A read that
   missed a row another client had landed would leave an older probe row out of storage order, so

@@ -1,17 +1,19 @@
 ---------------------------- MODULE ProbeClaimJudge ----------------------------
 (**************************************************************************)
 (* How a condition's probe items settle it when more than one is taken in *)
-(* one cooldown. The OpenSpec change `probe-claim` allows that, and two   *)
+(* one cooldown. The OpenSpec change `probe-claim` allows that, and three *)
 (* of its requirements specify how they are judged: "A condition's probe  *)
-(* items are judged together" and "A cooldown's probe items are judged    *)
-(* once no probe row can still land".                                     *)
+(* items are judged together", "A cooldown's probe items are judged once  *)
+(* no probe row can still land" and "A cooldown's judgement is a row in   *)
+(* the execution log".                                                    *)
 (*                                                                        *)
 (* More than one probe item in a cooldown can come only from the midnight *)
 (* gap: a probe row lands late, in the earlier day's partition, so        *)
 (* earlier in storage order than a row already read as deciding.          *)
 (* ProbeClaim.tla checks the race for a probe and leaves this gap out, so *)
 (* in that model at most one probe item runs per cooldown. This model is  *)
-(* written for any number of bids; ProbeClaimJudge.cfg checks three.      *)
+(* written for any number of bids and judging attempts;                   *)
+(* ProbeClaimJudge.cfg checks three bids and two attempts.                *)
 (*                                                                        *)
 (* It abstracts the race. The bids are the set Probes, all begun at the   *)
 (* start: the rule that no Igor bids once a run row of the cooldown has   *)
@@ -29,25 +31,39 @@
 (* met the condition (it recurred in the run), counted as clearing, or    *)
 (* observed nothing. Rows land in any interleaving.                       *)
 (*                                                                        *)
-(* With JudgeTogether TRUE, as specified, the condition is cleared by a   *)
-(* judgement, made once and recorded: at least one run counted as         *)
-(* clearing and none met the condition. With JudgeTogether FALSE, the     *)
-(* condition is read from the log at each state, and the newest run row   *)
-(* that met it or counted as clearing decides, which is the rule Igor's   *)
-(* `conditionOf` function on main applies; the judgement is still         *)
-(* recorded, but does not clear the condition. The Judge step waits until *)
-(* a run row has met the condition or counted as clearing, and until      *)
-(* every probe item whose probe row is in the log has had that row ended. *)
-(* With Wait TRUE, as specified, it also waits until no bid is still in   *)
-(* flight. The model has no clock: Wait stands for the probe settle       *)
-(* interval the spec requires, assumed here, not checked.                 *)
+(* The model has no clock. The variable waited says that a probe settle   *)
+(* interval has passed since the first run row that met the condition or  *)
+(* counted as clearing landed. The spec requires that interval to outlast *)
+(* every bid still in flight; the model assumes this, without checking    *)
+(* it: with Wait TRUE, as specified, waited becomes true only once no bid *)
+(* is in flight. With Wait FALSE it can become true while a bid is in     *)
+(* flight.                                                                *)
+(*                                                                        *)
+(* Once waited holds and every probe row in the log has ended, an Igor    *)
+(* judges: it reads the verdict from the log and appends a judgement row  *)
+(* naming the verdict and every probe row it read. Each attempt in Judges *)
+(* is one Igor's judgement, or a retry at a later cycle; an attempt's     *)
+(* append may land at once, land late, anywhere in storage order, or      *)
+(* never land. While an attempt is left, one can start whenever the log   *)
+(* shows no judgement row. The first judgement row in storage order is    *)
+(* the judgement. With JudgeRow FALSE, no judgement row is written, and   *)
+(* every reader judges from the log each time it reads.                   *)
+(*                                                                        *)
+(* Every property reads only the log and waited, never an Igor's own      *)
+(* state. With JudgeTogether TRUE, as specified, the condition is cleared *)
+(* by the judgement: at least one run counted as clearing and none met    *)
+(* the condition. With JudgeTogether FALSE, the last run row in storage   *)
+(* order that met the condition or counted as clearing decides, which is  *)
+(* the rule Igor's `conditionOf` function on main applies.                *)
 (**************************************************************************)
 EXTENDS Naturals, Sequences, FiniteSets, TLC
 
 CONSTANTS
     Probes,          \* the bids for one cooldown's probe, as model values
-    JudgeTogether,   \* clear only by a recorded judgement of all probe items
-    Wait             \* judge only once no bid is still in flight
+    Judges,          \* the attempts to judge the cooldown, as model values
+    JudgeTogether,   \* clear only by the judgement of all probe items
+    Wait,            \* the probe settle interval outlasts every bid in flight
+    JudgeRow         \* a judgement is a row appended to the log
 
 Outs == {"met", "clear", "nothing", "void"}
 
@@ -56,125 +72,178 @@ VARIABLES
     pc,       \* each bid: "bidding" (in flight), "taken" (row landed, item
               \* taken), "ended" (item's row ended), "gaveup" (no item, row
               \* not landed), "stray" (given-up row landed) or "voided"
-    judged,   \* whether the probe items have been judged
-    verdict   \* the judgement: "clear", "stop" or "none" (settles nothing)
+    waited,   \* a probe settle interval has passed since the first settling run row
+    jpc,      \* each attempt: "idle", "appending", "landed" or "lost"
+    jrow      \* each attempt's judgement row, once it has read the log
 
-vars == <<log, pc, judged, verdict>>
+vars == <<log, pc, waited, jpc, jrow>>
 
-Row(t, id, out) == [t |-> t, id |-> id, out |-> out]
+Row(t, id, out, ids) == [t |-> t, id |-> id, out |-> out, ids |-> ids]
+NoRow == Row("none", "none", "none", {})
 
 \* Puts row r at position k of the log, k = Len(log)+1 being the end.
 Insert(lg, k, r) == SubSeq(lg, 1, k-1) \o <<r>> \o SubSeq(lg, k, Len(lg))
 
+(* ---- Reading the log -------------------------------------------------- *)
+
+Idx(lg, t) == {k \in 1..Len(lg) : lg[k].t = t}
+Ids(lg) == {lg[k].id : k \in Idx(lg, "probe")}
+Ended(lg, p) == \E k \in 1..Len(lg) : lg[k].t \in {"run", "void"} /\ lg[k].id = p
+Open(lg) == {p \in Ids(lg) : ~Ended(lg, p)}
+Settling(lg) == {k \in Idx(lg, "run") : lg[k].out \in {"met", "clear"}}
+Met(lg) == \E k \in Idx(lg, "run") : lg[k].out = "met"
+Clear(lg) == \E k \in Idx(lg, "run") : lg[k].out = "clear"
+Verdict(lg) == IF Met(lg) THEN "stop" ELSE IF Clear(lg) THEN "clear" ELSE "none"
+Min(S) == CHOOSE m \in S : \A n \in S : m <= n
+Max(S) == CHOOSE m \in S : \A n \in S : n <= m
+
+\* Whether the log, read once waited holds, can be judged.
+Ready(lg) == waited /\ Open(lg) = {} /\ Settling(lg) # {}
+
+\* The judgement as a reader of the log finds it. With JudgeRow it is the
+\* first judgement row in storage order; without, the reader judges afresh.
+Judged(lg) == IF JudgeRow THEN Idx(lg, "judge") # {} ELSE Ready(lg)
+JRow(lg) == lg[Min(Idx(lg, "judge"))]
+JVerdict(lg) == IF JudgeRow THEN JRow(lg).out ELSE Verdict(lg)
+\* The probe rows the judgement counts.
+Counted(lg) == IF JudgeRow /\ Idx(lg, "judge") # {} THEN JRow(lg).ids ELSE Ids(lg)
+
+Cleared(lg) ==
+    IF JudgeTogether
+      THEN Judged(lg) /\ JVerdict(lg) = "clear"
+      ELSE /\ Settling(lg) # {}
+           /\ lg[Max(Settling(lg))].out = "clear"
+
+(* ---- Steps ------------------------------------------------------------ *)
+
 Init ==
     /\ log = <<>>
     /\ pc = [p \in Probes |-> "bidding"]
-    /\ judged = FALSE
-    /\ verdict = "none"
+    /\ waited = FALSE
+    /\ jpc = [j \in Judges |-> "idle"]
+    /\ jrow = [j \in Judges |-> NoRow]
 
 \* The bid's probe row lands within the append deadline, at the end or late,
 \* ahead of rows already landed, and its Igor takes a probe item.
 Take(p) ==
     /\ pc[p] = "bidding"
-    /\ \E k \in 1..Len(log)+1 : log' = Insert(log, k, Row("probe", p, "none"))
+    /\ \E k \in 1..Len(log)+1 : log' = Insert(log, k, Row("probe", p, "none", {}))
     /\ pc' = [pc EXCEPT ![p] = "taken"]
-    /\ UNCHANGED <<judged, verdict>>
+    /\ UNCHANGED <<waited, jpc, jrow>>
 
 \* The append passes its deadline: the Igor gives it up and takes no item.
 GiveUp(p) ==
     /\ pc[p] = "bidding"
     /\ pc' = [pc EXCEPT ![p] = "gaveup"]
-    /\ UNCHANGED <<log, judged, verdict>>
+    /\ UNCHANGED <<log, waited, jpc, jrow>>
 
 \* A given-up row lands late, anywhere in storage order, at any time.
 LandLate(p) ==
     /\ pc[p] = "gaveup"
-    /\ \E k \in 1..Len(log)+1 : log' = Insert(log, k, Row("probe", p, "none"))
+    /\ \E k \in 1..Len(log)+1 : log' = Insert(log, k, Row("probe", p, "none", {}))
     /\ pc' = [pc EXCEPT ![p] = "stray"]
-    /\ UNCHANGED <<judged, verdict>>
+    /\ UNCHANGED <<waited, jpc, jrow>>
 
 \* The Igor of a given-up row voids it once it has landed.
 VoidStray(p) ==
     /\ pc[p] = "stray"
-    /\ log' = Append(log, Row("void", p, "none"))
+    /\ log' = Append(log, Row("void", p, "none", {}))
     /\ pc' = [pc EXCEPT ![p] = "voided"]
-    /\ UNCHANGED <<judged, verdict>>
+    /\ UNCHANGED <<waited, jpc, jrow>>
 
 \* A probe item ends with its run row, or a void row where it ended with no
 \* run row.
 End(p) ==
     /\ pc[p] = "taken"
     /\ \E out \in Outs :
-         log' = Append(log, IF out = "void" THEN Row("void", p, "none") ELSE Row("run", p, out))
+         log' = Append(log, IF out = "void" THEN Row("void", p, "none", {})
+                                            ELSE Row("run", p, out, {}))
     /\ pc' = [pc EXCEPT ![p] = "ended"]
-    /\ UNCHANGED <<judged, verdict>>
+    /\ UNCHANGED <<waited, jpc, jrow>>
 
-(* ---- Reading the log -------------------------------------------------- *)
-
-Ids(lg) == {lg[k].id : k \in {j \in 1..Len(lg) : lg[j].t = "probe"}}
-Ended(lg, p) == \E k \in 1..Len(lg) : lg[k].t \in {"run", "void"} /\ lg[k].id = p
-\* The probe items whose probe rows are in the log and have not ended.
-ItemsOpen(lg) == {p \in Ids(lg) : pc[p] \in {"taken", "ended"} /\ ~Ended(lg, p)}
-Settling(lg) == {k \in 1..Len(lg) : lg[k].t = "run" /\ lg[k].out \in {"met", "clear"}}
-Met(lg) == \E k \in 1..Len(lg) : lg[k].t = "run" /\ lg[k].out = "met"
-Clear(lg) == \E k \in 1..Len(lg) : lg[k].t = "run" /\ lg[k].out = "clear"
-
-Verdict(lg) == IF Met(lg) THEN "stop" ELSE IF Clear(lg) THEN "clear" ELSE "none"
-
-Max(S) == CHOOSE m \in S : \A n \in S : n <= m
-
-(* ---- Judging ---------------------------------------------------------- *)
-
-\* The probe items are judged once a run row met the condition or counted as
-\* clearing, every probe item's row in the log has ended and, with Wait, no bid
-\* is still in flight. A run that observed nothing, or a void, settles nothing,
-\* and the next item may probe; this model leaves that next probe out.
-Judge ==
-    /\ ~judged
+\* A probe settle interval passes after the first settling run row landed.
+Elapse ==
+    /\ ~waited
     /\ Settling(log) # {}
-    /\ ItemsOpen(log) = {}
     /\ Wait => \A p \in Probes : pc[p] # "bidding"
-    /\ judged' = TRUE
-    /\ verdict' = Verdict(log)
-    /\ UNCHANGED <<log, pc>>
+    /\ waited' = TRUE
+    /\ UNCHANGED <<log, pc, jpc, jrow>>
+
+\* An Igor, or a later cycle, reads the log, finds no judgement row, and
+\* begins appending one.
+StartJudge(j) ==
+    /\ JudgeRow
+    /\ jpc[j] = "idle"
+    /\ Ready(log)
+    /\ Idx(log, "judge") = {}
+    /\ jpc' = [jpc EXCEPT ![j] = "appending"]
+    /\ jrow' = [jrow EXCEPT ![j] = Row("judge", "none", Verdict(log), Ids(log))]
+    /\ UNCHANGED <<log, pc, waited>>
+
+\* The judgement row lands, at once or late, anywhere in storage order.
+LandJudge(j) ==
+    /\ jpc[j] = "appending"
+    /\ \E k \in 1..Len(log)+1 : log' = Insert(log, k, jrow[j])
+    /\ jpc' = [jpc EXCEPT ![j] = "landed"]
+    /\ UNCHANGED <<pc, waited, jrow>>
+
+\* The append fails and the row never lands.
+LoseJudge(j) ==
+    /\ jpc[j] = "appending"
+    /\ jpc' = [jpc EXCEPT ![j] = "lost"]
+    /\ UNCHANGED <<log, pc, waited, jrow>>
 
 Done ==
     /\ \A p \in Probes : pc[p] \in {"ended", "gaveup", "voided"}
+    /\ \A j \in Judges : jpc[j] # "appending"
     /\ UNCHANGED vars
 
 Next ==
-    \/ Judge
+    \/ Elapse
     \/ Done
     \/ \E p \in Probes : Take(p) \/ GiveUp(p) \/ LandLate(p) \/ VoidStray(p) \/ End(p)
+    \/ \E j \in Judges : StartJudge(j) \/ LandJudge(j) \/ LoseJudge(j)
 
 Spec == Init /\ [][Next]_vars
-
-Cleared ==
-    IF JudgeTogether
-      THEN verdict = "clear"
-      ELSE /\ Settling(log) # {}
-           /\ log[Max(Settling(log))].out = "clear"
 
 (* ---- Properties ------------------------------------------------------- *)
 
 TypeOK ==
     /\ pc \in [Probes -> {"bidding", "taken", "ended", "gaveup", "stray", "voided"}]
-    /\ judged \in BOOLEAN
-    /\ verdict \in {"clear", "stop", "none"}
+    /\ waited \in BOOLEAN
+    /\ jpc \in [Judges -> {"idle", "appending", "landed", "lost"}]
 
 \* Requirement "A condition's probe items are judged together", with its
 \* scenarios "A meeting probe run outweighs a clearing one", "A meeting run that
 \* lands first still outweighs a clearing one" and "A clearing run does not
 \* clear while another probe row is open": the condition is never cleared while
-\* a probe item's row in the log has not ended, nor once a run row in the log
-\* met the condition.
+\* a probe row the judgement counts has not ended, nor once a run row in the
+\* log met the condition.
 \*
 \* Requirement "A cooldown's probe items are judged once no probe row can still
-\* land", with its scenarios "A late probe row is judged with the others" and
-\* "A row given up before judging does not reopen it": a judgement, once made,
-\* is never reopened. In every later state no probe item's row is open and the
-\* log gives the same verdict, whatever rows land after it.
+\* land", with its scenario "A late probe row is judged with the others", whose
+\* timing is waited, assumed: once judged, no run row in the log names a probe
+\* row the judgement does not count. So no probe item was taken after the
+\* judging read, and the log still gives the judgement's verdict.
 JudgedTogether ==
-    /\ Cleared => (ItemsOpen(log) = {} /\ ~Met(log))
-    /\ judged => (ItemsOpen(log) = {} /\ Verdict(log) = verdict)
+    /\ Cleared(log) => ({p \in Counted(log) : ~Ended(log, p)} = {} /\ ~Met(log))
+    /\ Judged(log) =>
+         /\ \A k \in Idx(log, "run") : log[k].id \in Counted(log)
+         /\ Verdict(log) = JVerdict(log)
+
+\* Requirement "A cooldown's judgement is a row in the execution log", with its
+\* scenario "Two judgement rows for one cooldown agree": every judgement row
+\* in the log gives the same verdict.
+JudgementsAgree ==
+    \A k, n \in Idx(log, "judge") : log[k].out = log[n].out
+
+\* Requirements "A cooldown's probe items are judged once no probe row can
+\* still land" and "A cooldown's judgement is a row in the execution log", with
+\* their scenarios "A row given up before judging does not reopen it", "A probe
+\* row landing after the judgement row ends nothing" and "A judgement row that
+\* fails to land is written again": a reader that finds the cooldown judged
+\* finds it judged, with the same verdict, at every later step, whatever rows
+\* land after.
+NeverReopened ==
+    [][Judged(log) => (Judged(log') /\ JVerdict(log') = JVerdict(log))]_vars
 ==============================================================================

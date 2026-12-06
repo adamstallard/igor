@@ -1,8 +1,10 @@
 # Runs TLC on the TLA+ models of the OpenSpec change probe-claim: ProbeClaim.tla,
 # the race for one condition's probe; ProbeClaimKeys.tla, an item bidding for
 # several conditions' keys; and ProbeClaimJudge.tla, how the probe items taken
-# in one cooldown are judged once no bid is still in flight. A probe row landing
-# late at midnight allows more than one such item.
+# in one cooldown are judged once no bid is still in flight, and the judgement
+# recorded in a row of the log. More than one such item can be taken because a
+# probe row that lands late at midnight goes into the earlier day's file, ahead
+# in storage order of rows already read as deciding.
 #
 # - "TLC <config>": the change as specified. Each configuration the matrix
 #   below lists must pass, so a failure is a regression in the spec or the
@@ -15,8 +17,8 @@
 # The models are in openspec/changes/probe-claim/model/ until `openspec archive`
 # moves that directory to openspec/changes/archive/<date>-probe-claim/model/, and
 # the change's task 4.5 then moves it to openspec/specs/stuck-conditions/model/
-# and points this workflow there. Until then each job runs
-# TLC in whichever of those two directories exists.
+# and points this workflow there. Until task 4.5 runs, each job runs TLC in
+# whichever of the first two directories exists.
 #
 # To move to another tla2tools.jar release, change TLA_TOOLS_VERSION and
 # TLA_TOOLS_SHA256 together: the checksum step rejects any other file.
