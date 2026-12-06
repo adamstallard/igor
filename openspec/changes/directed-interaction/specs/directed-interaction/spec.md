@@ -53,6 +53,12 @@ of skips.
   read and that holds none of its artifacts
 - **THEN** the item does not reach triage
 
+#### Scenario: A failed permission read holds the mention
+
+- **WHEN** the read of a mention's author's write access fails
+- **THEN** the source hands nothing on for that mention and posts nothing, and its watermark
+  stays below the mention, so the next read checks it again
+
 #### Scenario: A mention an `igor run` holds keeps the watermark below it
 
 - **WHEN** the mentions source skips a mention because an `igor run` on another host holds it,
@@ -127,8 +133,9 @@ answer.
 - **WHEN** a serving process reads a mention whose start record names an `igor run` on another
   host, with no end record
 - **THEN** it starts no run for the mention until an end record appears or `task-execution`'s
-  abandoned-tree threshold, the longest an `igor run` may last, has passed since the start, and
-  then answers it if no reply counts
+  abandoned-tree threshold has passed since the start, and then answers it if no reply counts
+- **AND** the threshold bounds the wait because a start record covers one answering run, and
+  the threshold is above the longest that run's working tree can be in use
 
 #### Scenario: A run started after the mention was handed on is not doubled
 
@@ -173,9 +180,10 @@ answer.
 
 A `work-claiming` stop SHALL NOT be read as a request, even where it names an option. A stop that
 ends a run a mention started SHALL count as that mention's answer, so it is not run again; no stop
-SHALL wait for a seat, nor a go-ahead lifting one, though an option a go-ahead chooses SHALL. A go-
-ahead lifting a stop in force SHALL NOT be read as a request either, unless it names an option the
-Igor recorded when it asked. A stop SHALL hold back answers on the item just as it holds back work.
+SHALL wait for a seat, nor a go-ahead lifting one, though an option a go-ahead chooses SHALL. A
+go-ahead lifting a stop in force SHALL NOT be read as a request either, unless it names an option
+the Igor recorded when it asked. A stop SHALL hold back answers on the item just as it holds back
+work.
 
 #### Scenario: A stop that mentions the Igor
 
@@ -304,12 +312,11 @@ the mention.
 
 ### Requirement: A mention waiting while its role is paused is told so
 
-Where a `stuck-conditions` condition stops the role or every seat it could answer on, or something
-but a spent seat or `budget_share`, such as a pace check, keeps the role from new work for a cycle,
-the mentions source SHALL hold back each mention it would answer, save a stop and a go-ahead
-lifting a stop, until the cause ends. It SHALL reply once, linking the mention, that the role is
-paused, naming a condition's cure, and SHALL NOT reply again. That reply does not answer the
-mention.
+Where a `stuck-conditions` condition stops the role, or every seat it could answer on, from taking
+new items, the mentions source SHALL hold back each mention it would answer, save a stop and a
+go-ahead lifting a stop, until the condition clears. It SHALL reply once, linking the mention, that
+the role is paused and what the condition's cure key says would cure it, and SHALL NOT reply again.
+That reply does not answer the mention.
 
 #### Scenario: A paused role says what would cure it
 
@@ -493,11 +500,11 @@ get only a reply.
 
 ### Requirement: Authority to instruct is write access on the artifact
 
-An Igor SHALL act on an instruction only from a party with write access to the repository
-holding the artifact, as `surface-adapter`'s *A tracker adapter reads whether a party may write
-to a repository* reports it; organization membership does not count. It SHALL ignore a mention
-from anyone else, or from a bot account whatever its read says. It SHALL decline, in a reply, a
-requested action the requester could not take directly, as `docs/architecture.md` §5.4 says.
+An Igor SHALL act on an instruction only from a party with write access to the repository holding
+the artifact, as `surface-adapter`'s *A tracker adapter reads whether a party may write to a
+repository* reports it; organization membership does not count. It SHALL ignore a mention from
+anyone else, or from a bot account whatever its write-access read says. Where the role may comment,
+it SHALL decline, in a reply, a requested action the requester could not take directly.
 
 #### Scenario: A colleague with write access directs work
 
@@ -566,11 +573,12 @@ a reply to a mention SHALL notify anybody, so injected words cannot make the Igo
 
 ### Requirement: Conversation is bounded by budget, not by a count of exchanges
 
-Answering runs SHALL spend at most `conversation_share`, a role-file fraction of what the role's
-`budget_share` lets it consume, counted as `seat-budget` counts `budget_share`. Unset, only the
-budget bounds them. Answering is every run a mention starts, work on an artifact the Igor authored
-included, except work on an open issue mentioned directly, a pickup. The execution log SHALL mark each answering run. A
-mention left unanswered because the share is spent SHALL be answered later.
+Answering runs SHALL spend at most `conversation_share`, a role-file fraction of what
+`budget_share` lets the role consume, or its seats where that key is unset, counted as
+`seat-budget` counts spend. Without the share, only the budget bounds them. Answering is every run
+a mention starts, including work on an artifact the Igor authored but not a pickup of the issue a
+mention is on. The execution log SHALL mark each. A mention left unanswered because the share is
+spent SHALL be answered later.
 
 #### Scenario: Talking cannot starve work
 

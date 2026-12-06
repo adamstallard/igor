@@ -25,9 +25,6 @@ normalized fields, and the time the comment, review or body holding it last chan
 - **WHEN** two people mention the Igor on one issue between two reads
 - **THEN** the adapter returns two candidates for the issue, each carrying its own mention as
   requester
-- **AND** each mention's author has their write access checked and gets their own reply, and
-  the spend answering each counts against that author's own part of `conversation_share`
-- **AND** only one of them can claim the issue, so it is worked at most once
 
 #### Scenario: A mention in a pull request review
 

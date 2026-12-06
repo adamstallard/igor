@@ -50,7 +50,7 @@
 - [ ] 1.2e Read only GitHub, and there only the repositories the role's `sources` name and those
       holding an open pull request or issue it opened (for a role whose sources are on Linear,
       only the latter), found from the surface rather than the state branch, so
-      that a lost state branch costs only API calls: list open pull requests and issues by the App's
+      that a lost state branch does not lose which repositories to read. To find them, list open pull requests and issues by the App's
       bot account with GitHub search's `author:app/<slug>`. Unlike a search for mentions, which 1.1
       rules out, a search by an App's author works: on 2026-12-05,
       `repo:adamstallard/igor-throwaway-tests author:app/igor-generalist` returned the App's
@@ -69,11 +69,10 @@
       states no reset hour for a role passed over for it. That reply does not answer the mention. Hold the source's watermark
       below a held mention, as task 5.0 does for a mention waiting for the conversation share
 - [ ] 1.2h In the mentions source, while a `stuck-conditions` condition stops the role or every
-      seat it could answer on, or something other than a spent seat or `budget_share`, such as a
-      pace check, keeps the role from new work for a cycle, hold back each mention the role would
-      answer, with 1.2g's exceptions for a stop and for a go-ahead lifting a stop, and keep the
-      watermark below it (1.1). Reply once, linking the mention, that the role is paused, naming
-      the condition's cure where it has one; never post a second such reply to that mention
+      seat it could answer on, hold back each mention the role would answer, with 1.2g's
+      exceptions for a stop and for a go-ahead lifting a stop, and keep the watermark below it
+      (1.1). Reply once, linking the mention, that the role is paused and what the condition's
+      cure key says would cure it; never post a second such reply to that mention
 - [ ] 1.3 Requests are their own source and are considered first
 - [ ] 1.4 Tests: mentioned outside the query reaches triage; a stranger's mention outside it
       does not; a request is screened like any other candidate; an answered mention is not
@@ -106,7 +105,10 @@
       hand-back (an item deferred until someone answers) under `work-triage`, until #141's *Only a
       writer answers a deferral* archives, right after this change in #204's order; this change
       leaves that gap as it is
-- [ ] 2.4 Treat a failed permission read as no write access
+- [ ] 2.4 Treat a failed permission read as granting nothing: act on nothing for that mention and
+      post nothing. Unlike a stranger's mention, which 1.1 never holds the watermark for, hold
+      the mentions source's watermark below it, as `work-discovery` leaves an
+      erroring source's watermark unchanged, so the next read checks it again
 - [ ] 2.5 Tests for each, including that an item a stranger mentioned is still eligible on its
       own merits, that an organization member without write access is a stranger, and that a
       failed read grants nothing
@@ -151,7 +153,9 @@
       serving record names, names the run's id and host. A process on that host blocks the
       mention while the run holds its run lock; a process on another host, which cannot read
       that lock, blocks it until the end record appears or `task-execution`'s abandoned-tree
-      threshold, the longest an `igor run` may last, has passed since the start. Just before
+      threshold has passed since the start. That threshold is above the longest one answering
+      run's working tree can be in use, and a start record covers one answering run, not the
+      whole `igor run` process. Just before
       any run for a mention starts, read the mention's records again, and start none where
       another run holds it or a reply counts as its answer. If a start record is never written, as
       when a host fails while writing it, a second run may start and the mention may get two
@@ -192,8 +196,9 @@
 - [ ] 5.0 Mark each run that answered a mention in the execution log (every run a mention starts,
       except work on an open issue), and hold the mentions
       source's watermark below a mention left unanswered because the share, or its requester's part
-      of it, was spent. Keep that mention's triage verdict in the execution log, so that it survives a restart and a cycle that hands it on again
-      makes no second model call for it
+      of it, was spent. Keep that mention's triage verdict in the execution log, so that the verdict survives a restart, and so that a cycle that
+      hands the mention on again makes no second model call for it. Still run triage's held,
+      closed and in-flight skips on it again when it is finally taken up, before its run starts, since the item may have changed while it waited
 - [ ] 5.0a Check the share after triage judges a mention, so a mention that triage hands to work on
       an open issue is never held for it. Reply once to each mention from someone with write access left
       waiting because the share, or its requester's part of it, is spent, linking it and saying the answer waits until the share
@@ -264,8 +269,9 @@
 - [ ] 8.3 Decline where the role does not grant the action, and do nothing for a requester
       without write access
 - [ ] 8.4 Where an Igor posts numbered questions with lettered options, write the questions and
-      options to the execution log on the state branch when it posts them, guarded as 6.1
-      guards a requester's words, in a record with a kind, so that readers counting runs, such as spend attribution, skip it
+      options to the execution log on the state branch when it posts them, holding a digest of
+      each question's and option's text instead of the text in the case where 6.1 keeps a
+      requester's words off the state branch (a private repository's, on a public state branch), in a record with a kind, so that readers counting runs, such as spend attribution, skip it
 - [ ] 8.5 Act on a reply that mentions the asking Igor and names a recorded option, such as
       `2b`, matched against that record and never against the artifact's text
 - [ ] 8.6 A reply naming a question or option that was not recorded, including one edited into
@@ -296,7 +302,7 @@
         candidate*, into `work-triage`'s *An item held by another party is never a candidate*;
       - from #171, its wording of `work-triage`'s *A candidate left untriaged is not a candidate
         triage decided about* (held seats, not a held pool), into this change's copy of that
-        requirement, keeping both of this change's exceptions: the reset-time reply in its
+        requirement, keeping both of this change's exceptions: the reset-time and pause replies in its
         scenario *Nothing is posted to an item nobody claimed*, and the sentence that keeps a
         mention's candidate when it ties on `updatedAt`, dropping only other candidates, with
         its scenario *A mention's tie is not conceded*.
@@ -317,8 +323,13 @@
       private repository is written to a public state branch* replaces this change's rule, in
       *A requested item records who asked and what they said*, that a link to the mention stands
       in for a private repository's words on a public state branch. Keep that rule and task
-      6.1's link until then. #220's archive removes the rule from the requirement, and removes
-      its scenario *A private repository's words stay off a public state branch*
+      6.1's link until then. #220 carries no `directed-interaction` delta today, so it owes two
+      `MODIFIED` copies: one of *A requested item records who asked and what they said* that
+      removes the link rule and its scenario *A private repository's words stay off a public
+      state branch*, and one of *An answer to a question the Igor asked may be acted on* that
+      removes the digest rule and its scenario *A question on a private repository keeps its
+      text off a public state branch*; #204's list of what each change owes
+      should say so
 - [ ] 9.2 When archiving, point `.github/workflows/tla-directed-interaction.yml` at the
       archived change's `model/` directory, both its path filters and its working directory, so
       the workflow does not fail on the push that moves the change

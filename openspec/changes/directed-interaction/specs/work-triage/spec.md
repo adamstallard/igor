@@ -231,6 +231,6 @@ its source triaged that cycle SHALL be dropped: the mark passes it until its ite
 #### Scenario: Nothing is posted to an item nobody claimed
 
 - **WHEN** the model stage is skipped for want of a seat
-- **THEN** no comment is posted to any candidate, except the reply `directed-interaction` posts to
-  a mention held back for a seat, giving the hour a seat returns
+- **THEN** no comment is posted to any candidate, except the two replies `directed-interaction`
+  posts to a mention it holds back: the hour a seat returns, and that the role is paused
 - **AND** the cycle's own report is where the Igor says what happened
