@@ -5,14 +5,15 @@
 # cooldown are judged once no bid is still in flight, and how that judgement is
 # recorded in a row of the log. A probe row that lands late at midnight goes
 # into the earlier day's file, ahead in storage order of a row another Igor
-# already read as the one deciding who takes the item; so more than one Igor
-# can take a probe item in one cooldown.
+# already read as deciding who takes the condition's probe item. So
+# ProbeClaimMember and ProbeClaimJudge allow more than one probe item in one
+# cooldown, which the change's record calls unproven rather than shown.
 #
 # - "TLC <config>": the change as specified. Each configuration the matrix
 #   below lists must pass, so a failure is a regression in the spec or the
 #   model. A configuration added to model/ runs only once it is listed.
 # - "TLC negative configurations": each rule the change adopts is switched on by
-#   a constant in a model, and each file in model/negative/ turns one of those rules off. TLC
+#   a constant in a model, and each file in model/negative/, all of which the job runs, turns one of those rules off. TLC
 #   run with each such file must find a violation; a file that passes means the
 #   models do not show that rule is needed.
 #

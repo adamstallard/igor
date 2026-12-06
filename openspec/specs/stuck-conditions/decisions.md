@@ -166,8 +166,10 @@
   and *A meeting run row accepted late ahead of the occurrence row replaces it*.
   Evidence: the `SpendRecord` interface in [src/budget.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/budget.ts#L243-L275) has no identifier field
 - **Rationale: A probe's append deadline and probe settle interval are fixed in code.**
-  The deadline is 30 seconds, about nine times the slowest append measured, a retry after a
-  refused write included. The probe settle interval is the longer of twice the deadline and the
+  The deadline is 30 seconds, about twelve times the slowest append measured: 2.01 seconds for
+  the contents GET and PUT, plus the GET of the branch ref that comes first, which was not timed:
+  a read, two requests, took at most 0.48 seconds, so one request takes no longer. A probe row's append makes no retry, so the slower appends measured with a
+  retry do not set the deadline. The probe settle interval is the longer of twice the deadline and the
   deadline plus 5 minutes, so 5 minutes 30 seconds. The factor of two is a chosen margin against
   error in the measured deadline, not a fitted value; at this deadline the 5 minutes set the
   interval. The 5 minutes cover clock skew at midnight, the most two Igors' clocks may differ,
@@ -176,21 +178,26 @@
   file, yet stamp it before midnight and file it ahead of that row; it lands within one deadline
   of beginning, so it has landed once the deadline plus 5 minutes have passed since that other row
   landed. The measurement covers one host and one small repository at one time of day; a deadline
-  nine times the slowest measured append is meant to absorb what it does not cover.
-  Evidence: on 2026-12-06 UTC, in `adamstallard/igor-throwaway-tests` on branches since deleted, so the result is checked by repeating these steps, one host running `gh` made each step as Igor's code makes it: 30 appends one after another, each `appendRecord`'s GET for content and sha then a PUT, took 1.18 to 2.01 seconds, median 1.34; 20 appends made two at once to one file, each retrying after a refused PUT, took 1.11 to 3.33 seconds with any retry, median 1.93, with 10 retries in all; 30 reads as `readLog` makes them, a directory listing then the partition, took 0.35 to 0.48 seconds; 5 shallow clones and checkouts as `CloneProvider.provision` makes them took 0.39 to 0.54 seconds for that repository and 0.59 to 0.66 seconds for `adamstallard/igor`; 5 publications as `createBranchWithFiles` and `openPullRequest` make them, a blob, tree, commit and branch then a draft pull request, took 2.93 to 3.59 seconds, [GitHub REST: create or update file contents](https://docs.github.com/en/rest/repos/contents#create-or-update-file-contents)
+  twelve times the slowest measured append is meant to absorb what it does not cover.
+  Evidence: on 2026-12-06 UTC, in `adamstallard/igor-throwaway-tests` on branches since deleted, so the result is checked by repeating these steps, one host running `gh` made each step as Igor's code makes it: 30 appends one after another, each the GET for content and sha and the PUT that `appendRecord` makes, leaving untimed the GET of the branch ref it makes first, took 1.18 to 2.01 seconds, median 1.34; 20 appends made two at once to one file, each retrying after a refused PUT, as #242's retry of state writes does for a run row's append and not for a probe row's, took 1.11 to 3.33 seconds with any retry, median 1.93, with 10 retries in all; 30 reads as `readLog` makes them, a directory listing then the partition, took 0.35 to 0.48 seconds; 5 shallow clones and checkouts as `CloneProvider.provision` makes them took 0.39 to 0.54 seconds for that repository and 0.59 to 0.66 seconds for `adamstallard/igor`; 5 publications as `createBranchWithFiles` and `openPullRequest` make them for one changed file, a blob, tree, commit and branch then a draft pull request, took 2.93 to 3.59 seconds, about 0.7 seconds a request, [GitHub REST: create or update file contents](https://docs.github.com/en/rest/repos/contents#create-or-update-file-contents)
 - **Rationale: A role whose claim settle interval would break the lapse margin is refused.**
-  The largest claim settle interval is 30 minutes. `SWEEP_AFTER_MS` is the run ceiling plus 60
-  minutes, and the ceiling counts from the worker's start, so those 60 minutes, less the 5-minute
-  margin, must cover everything else in a live probe row's life: 55 minutes. For each of at most
-  two condition keys, as when an item probes a role's condition and a seat's, the row's append up
-  to its 30-second deadline, the 5 minutes 30 seconds of probe settle interval and the read after
-  it take at most about 6 minutes 30 seconds, 13 minutes for two. Provisioning, publication and
-  the run row's append took seconds each when measured; 5 minutes for provisioning a larger
-  repository, 1 minute for publication and 1 minute for the run row's append leave 35 minutes for
-  the claim settle interval, rounded down to 30. The shipped default of 10 seconds is far under
-  it.
-  Evidence: the run ceiling counts from the worker's start, and the lapse bound is that ceiling plus an hour, [`SWEEP_AFTER_MS` in src/sweep.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/sweep.ts#L25)
-  Evidence: provisioning and publication as measured under the entry above, at most 0.66 and 3.59 seconds, and a run row's append, at most 3.33 seconds with a retry, [GitHub REST: create a pull request](https://docs.github.com/en/rest/pulls/pulls#create-a-pull-request)
+  The largest claim settle interval is 10 minutes. `SWEEP_AFTER_MS` is the run ceiling plus 60
+  minutes, and the ceiling counts from the worker's spawn, so those 60 minutes, less the 5-minute
+  margin, must cover everything else in a live probe row's life: 55 minutes. An item can probe up
+  to five condition keys, bidding for one at a time: its role's `commands` and `allow`, its seat's
+  `token` and `credential`, and its App's `credential`. For each, the row's append up to its
+  30-second deadline, the 5 minutes 30 seconds of probe settle interval and the read after it take
+  at most about 6 minutes 30 seconds, 32 minutes 30 seconds for five. The other steps took seconds
+  each when measured, or were not timed and make a few requests each, and get allowances: 5
+  minutes for provisioning a larger repository; 1 minute for publication, enough for about 80
+  changed files at the measured rate; 1 minute for the run row's append; and 1 minute for the rest
+  together, which is taking and verifying the claim and its comment, the merge that brings the
+  tree up to date before the worker, the claim checkpoint and the release or handoff comment after
+  the worker, and the state writes made before the run row. That leaves 14 minutes 30 seconds for the
+  claim settle interval, rounded down to 10. The shipped default of 10 seconds is far under it.
+  Evidence: the lapse bound is the run ceiling plus an hour, [`SWEEP_AFTER_MS` in src/sweep.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/sweep.ts#L25), and the ceiling's timer is set when the worker is spawned, [`watchWorker` in src/execute.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/execute.ts#L780-L786)
+  Evidence: an item's probes are its role's due conditions, its App's among them, and its seat's, [`gate` in src/wiring.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/wiring.ts#L112-L158), [`roleConditions` in src/conditions.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/conditions.ts#L287-L289)
+  Evidence: publication posts one blob per changed file, which the measurement under the entry above made for one file, [`createBranchWithFiles` in src/github.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/github.ts#L74-L81)
 - **Rationale: An Igor's reread after its probe row lands is fresh, in storage order.**
   Every Igor appends through GitHub's contents API and reads the log back through it. A read that
   missed a row another client had landed would leave an older probe row out of storage order, so
@@ -214,7 +221,7 @@
   Igors that disagree on a lapse disagree on which row decides. Igors whose clocks differ can
   still disagree about a row near its lapse bound, but that only delays a probe. This requirement
   demands a bound at least 5 minutes past the longest a live row can last, a margin that holds for
-  any claim settle interval up to 30 minutes, as the entry on refusing a larger one measures, and
+  any claim settle interval up to 10 minutes, as the entry on refusing a larger one measures, and
   the clock check keeps the clocks of any two Igors that bid or judge within those 5 minutes.
   Where both hold, no Igor reads a live row as lapsed. A row near its bound is then dead, and the
   worst an Igor that still counts it as holding does is take no item.

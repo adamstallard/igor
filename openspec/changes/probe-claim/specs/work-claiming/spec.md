@@ -4,10 +4,9 @@
 
 After claiming, an Igor SHALL wait a configurable **claim settle interval**, re-read the item,
 and stand down if another party holds it. Standing down MUST remove whatever still names the
-Igor as holder, such as its entry in a holder list, and MUST NOT remove anything naming another
-party. On a single-valued holder field, which then names the other party, the losing Igor only
-posts a reply that it is handing the item back. An item a person handed to the Igor takes no
-claim settle interval.
+Igor as holder, and MUST NOT remove anything naming another party. On a single-valued holder
+field, which already names the other party, the losing Igor posts a short reply on the item saying it is handing the item back, and changes nothing
+else. The claim settle interval does not apply to an item a person handed to the Igor.
 
 #### Scenario: Claim confirmed
 
@@ -18,7 +17,7 @@ claim settle interval.
 
 - **WHEN** a re-read shows another party holds the item
 - **THEN** the Igor stands down and performs no work
-- **AND** the Igor records the loss
+- **AND** the Igor records that it lost the claim
 
 #### Scenario: Losing Igor leaves a single-valued field alone
 

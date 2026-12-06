@@ -59,8 +59,8 @@
       process's output, not the execution log, how far off the clock is. Tests: *An Igor whose
       clock is 3 minutes off bids for no probe* and *An Igor whose clock is 3 minutes ahead
       judges no cooldown*
-- [ ] 2.8 Refuse to load a role whose claim settle interval exceeds 30 minutes, a constant in the
-      code that is the largest value task 4.3 records, naming that value in the refusal
+- [ ] 2.8 Refuse to load a role whose claim settle interval exceeds 10 minutes, a constant in the
+      code that is the largest value task 4.3 records, naming that constant in the refusal
 - [ ] 2.9 Judge a condition's probe outcome once every probe row taken in the cooldown has ended: it
       clears where at least one probe run counts as clearing and none meets it, and stops the scope
       for a cooldown longer than the one before where one meets it. A meeting run's row that lands
@@ -130,7 +130,7 @@
 - [x] 4.3 Check that `SWEEP_AFTER_MS` still exceeds by at least 5 minutes the longest a live probe
       row can go before the run row that ends it, and record the largest claim settle interval
       that keeps the margin, since the claim settle interval falls inside that life, between the
-      reread and the run. It is 30 minutes; the Rationale entry for *A role whose claim settle interval
+      reread and the run. It is 10 minutes, a sum that allows for an item probing all five condition keys an item can; the Rationale entry for *A role whose claim settle interval
       would break the lapse margin is refused* in `openspec/specs/stuck-conditions/decisions.md`
       holds the parts measured and the sum. Task 2.8 refuses a role over it, and the shipped
       default of 10 seconds is under it
@@ -204,6 +204,12 @@
         the step Claim lets a claim hold, beside ClaimLost, where it is lost, so taking an item
         with no claim behaves as a claim that always holds, which the model already checks.
         ```
+      - #189 (`loop-verifies-commands`): a second worker run and up to two rounds of checks, each round
+        allowed up to 60 minutes, fall inside a probe item's life between its probe row and its
+        run row, which the 55 minutes the lapse margin leaves cannot hold. #189's text must keep a
+        probe item's life at least 5 minutes inside `SWEEP_AFTER_MS`, by raising that constant or
+        by keeping the second run and the checks out of a probe item, as the same Constraint
+        requires
       - #82 (`stopped-scope-visible`): its listing shows "when its probe is due" as an instant.
         Under this change's *A probe is due once its cooldown has passed and no probe row holds
         the scope*, a probe is due only once no probe row holds the scope as well. #82's text must
@@ -232,8 +238,13 @@
         25, which leaves a probe keepalive and a 30-minute maximum poll interval to this change,
         drops them. This change needs neither the keepalive nor that poll interval: #242 left both
         to this change in case the lapse margin failed, and task 4.3 found that `SWEEP_AFTER_MS`
-        outlasts a live probe row by at least 5 minutes for any claim settle interval up to 30
-        minutes
+        outlasts a live probe row by at least 5 minutes for any claim settle interval up to 10
+        minutes.
+        #242's adopted claims wait for a free slot without being given back, so a probe
+        item adopted after a restart can wait out the workers ahead of it, which the lapse margin
+        does not allow for. #242's text must keep that wait inside the margin, or say what ends
+        the probe row of an adopted probe item, as the Constraint in
+        `openspec/specs/task-execution/decisions.md` on lengthening a probe item's life requires
 - [ ] 4.5 At archive, move this change's `model/` directory to `openspec/specs/stuck-conditions/model/`, where spec-check
       keeps a capability's models, and point `.github/workflows/tla-probe-claim.yml` at it in
       place of the archived change's path it watches today
