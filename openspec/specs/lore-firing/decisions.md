@@ -55,13 +55,15 @@
   What a run may be shown is bounded by where its output is published, so an entry drawn from a
   private repository must not reach a run whose work repository is public, whatever the entry's
   scope. Scope says which roles an entry is for, not who may read where it came from. The
-  repositories an entry was drawn from are those its provenance `url`s point into. An entry with
-  no `url` stands on the lore repository: a person wrote it there, and its words are already open
-  to that repository's readers whatever they drew on, or a run proposed it there, which happens
-  only where the lore repository is at least as private as the run's sources.
+  repositories an entry was drawn from are those its provenance items' `source`s name; whatever
+  mined an item recorded its `source`, and no `url` is parsed for one. An entry with no `source`
+  takes the lore repository as its source, which is safe however it got there. Either a person wrote it there,
+  and its words are already open to that repository's readers, whatever the person drew on. Or a
+  run proposed it there, which happens only where the lore repository is at least as private as
+  the run's sources.
   Evidence: [lore-review's *A public destination refuses privately-sourced entries*](../lore-review/spec.md), the same bound applied where an entry is proposed
   Evidence: [lore-review's *The Igor proposes a run's lore entries as provisional*](../lore-review/spec.md), which proposes no run entry to a lore repository more visible than its sources
-  Evidence: [`checkProvenanceVisibility` in `src/propose.ts`](../../../src/propose.ts), which reads an entry's source repositories from its provenance `url`s
+  Evidence: [#100](https://github.com/adamstallard/igor/pull/100), whose `lore-store` delta adds the `source` field and forbids reconstructing it from the `url`
 - **Rationale: A branch search that fails is named as not searched.**
   The Igor itself starts the inquisitor skill's Python script `branch-search`, with its own
   credentials, rather than the worker. A host may lack Python, though the deployment guide's

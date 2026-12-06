@@ -98,43 +98,63 @@ repository and as public for the item's.
 
 ### Requirement: No entry reaches a run more visible than its sources
 
-No lore entry, of any scope, SHALL fire into or be returned by `igor lore-search` to a run whose
-item's repository, its destination as *A Linear item takes its work repository's visibility as a
-destination and stays private as a source* defines, is more visible than even one of its sources:
-the repositories its provenance items' `url`s point into, or the lore repository where no item
-has a `url`. An unreadable source visibility, or a `url` naming no repository, SHALL count as
-private.
+No lore entry of any scope SHALL fire into, or be returned by `igor lore-search` to, a run whose
+item's repository, or for a Linear item its work repository, is more visible than one of the
+entry's sources. Those are the repositories its provenance items' `source`s name, or the lore
+repository where no item has a `source`. A source SHALL count as private where its visibility
+cannot be read, or where it is no GitHub repository and the Igor's configuration does not declare
+it public.
 
 #### Scenario: A global entry from a private repository is withheld from a public item's run
 
 - **WHEN** a run works an item in the public `o/web`, and an `active` `global` entry's provenance
-  `url` points into the private `o/api`
+  `source` is `github:o/api`, a private repository
 - **THEN** the entry does not fire into the run and does not count toward the firing budget
 - **AND** `igor lore-search` neither returns it to that run nor counts or mentions it
 
-#### Scenario: An entry with no source URL takes the lore repository's visibility
+#### Scenario: An entry with no source takes the lore repository's visibility
 
-- **WHEN** an `active` `role:` entry's provenance holds only authorship items, written by a person
-  with no `url`, the lore repository is private, and a run works an item in the public `o/web`
+- **WHEN** an `active` `role:` entry's provenance holds only authorship items, each written by a
+  person and carrying no `url` and no `source`, the lore repository is private, and a run works an
+  item in the public `o/web`
 - **THEN** the entry does not fire into the run
 
 #### Scenario: One private source among several withholds an entry
 
-- **WHEN** a run works an item in the public `o/web`, and an `active` entry's provenance `url`s
-  point into the public `o/docs` and the private `o/api`
+- **WHEN** a run works an item in the public `o/web`, and an `active` entry's provenance `source`s
+  are `github:o/docs`, a public repository, and `github:o/api`, a private one
 - **THEN** the entry does not fire into the run
 
 #### Scenario: An entry whose source cannot be read is withheld
 
 - **WHEN** a run works an item in the public `o/web`, and the Igor cannot read the visibility of
-  the repository an `active` entry's provenance `url` points into
+  the repository an `active` entry's provenance `source` names
+- **THEN** the entry does not fire into the run
+
+#### Scenario: A source naming no GitHub repository is withheld unless declared public
+
+- **WHEN** a run works an item in the public `o/web`, and an `active` entry's provenance `source`
+  is `jira:ACME`, which configuration does not declare public
 - **THEN** the entry does not fire into the run
 
 #### Scenario: An entry fires into a run as private as its sources
 
 - **WHEN** a run works an item in the private `o/web`, and an `active` `global` entry's provenance
-  `url` points into the private `o/api`
+  `source` is `github:o/api`, a private repository
 - **THEN** the entry fires into the run
+
+### Requirement: A run's ledger row counts the entries kept from it for visibility
+
+The run's ledger row SHALL count the `active`, in-scope entries that *A project entry does not fire
+into a more visible item's run* or *No entry reaches a run more visible than its sources* keeps
+from firing into the run, once each. It SHALL name none of them: no id, title or text.
+
+#### Scenario: Two entries kept from a public item's run are counted, not named
+
+- **WHEN** a run works an item in the public `o/web`, and two `active` `global` entries in its
+  role's scope each have a provenance `source` of `github:o/api`, a private repository
+- **THEN** the run's ledger row counts two entries kept from firing for visibility
+- **AND** it holds neither entry's id, title or text
 
 ### Requirement: The item's repository is where its work runs
 
