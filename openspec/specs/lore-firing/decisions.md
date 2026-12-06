@@ -44,12 +44,9 @@
   Evidence: [lore-firing's *The Igor withholds every hit from a more private questions branch*](spec.md)
   Evidence: [task-execution's *A flagged run publishes no excerpt of its result*](../task-execution/spec.md)
 - **Rationale: A later run gets only the answer to a question on a more private repository.**
-  The run gets the answer, not a refusal, because its work waits on that answer: a run denied it
-  would work without the decision it waited on. A worker can then restate the answer in its own
-  words in the work its item's repository publishes, less private than the answer's, which the
-  line check, *The loop publishes no line of a more private
-  answer*, does not catch. So the run's pull request body carries no excerpt of its result; the
-  worker's own words are still checked only line by line, a Known limit in `lore-search`'s design.
+  The run gets the answer, not a refusal, because the item's work waits on that answer: a run
+  denied it would work without the decision the item waited on. It gets nothing else of that
+  repository's questions branch, which its item's readers may not see.
   Evidence: [lore-firing's *A question about a more private repository is asked on its own questions branch*](spec.md), whose handback says the work waits on a question recorded elsewhere
 - **Rationale: No entry reaches a run more visible than its sources.**
   What a run may be shown is bounded by where its output is published, so an entry drawn from a

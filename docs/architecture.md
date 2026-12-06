@@ -326,9 +326,12 @@ among them, and the worker holds no GitHub credential.
 
 The Igor searches two kinds of place. It matches the question's words against the `active`
 entries in the run's role's scope, as plain text with no model, ranked and capped at 20 by the
-inquisitor's own rule. An entry is left out, as it is from firing, where any repository its
-provenance points into is more private than the item's repository, or where its project scope
-names a repository more private than that. It also runs the inquisitor skill's `branch-search`
+inquisitor's own rule. An entry is left out, as it is from firing, where any of its sources is
+more private than the repository of the item the run works, or where its project scope names a
+repository more private than the item's. An entry's sources are the repositories named by the
+`source` fields of its provenance items, the records of where it came from; igor never reads them
+from a provenance item's `url`. Where no provenance item has a `source`, the lore repository is
+the entry's source. It also runs the inquisitor skill's `branch-search`
 script on two `questions` branches, the item's repository's and the lore repository's. Those branches hold a file for each logged question and one for each answer. The script labels each hit, for
 instance with whether an answer may be acted on. The Igor withholds every hit from a branch whose
 repository is more private than the item's, and returns the rest with those labels unchanged. igor, the program, keeps no copy of the skill's labelling rules: who may answer is the skill's

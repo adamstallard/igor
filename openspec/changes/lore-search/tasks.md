@@ -19,6 +19,12 @@
       from firing, as a number alone. Tests for each scenario of *No entry reaches a run more
       visible than its sources* and *A run's ledger row counts the entries kept from it for
       visibility*
+- [ ] 1.6 One visibility comparison helper, used by every comparison this change adds. By default
+      it counts an unreadable repository as private where its content is compared, as an
+      answer's, a question's or an entry's source, and as public where something is shown or
+      written there; code for a requirement that states its own rule passes that rule instead.
+      It counts `internal` as private always. Tests for *An unreadable visibility counts the safe way where a comparison does
+      not say*
 
 ## 2. The search igor runs for its workers
 

@@ -1161,6 +1161,21 @@ elsewhere.
 - **THEN** it still posts that handback, and the question stays only in the run's report
 - **AND** its record holds no date or suffix for it, so later runs look for no file
 
+### Requirement: An unreadable visibility counts the safe way where a comparison does not say
+
+Where a visibility comparison in a `lore-firing`, `graceful-handoff` or `task-execution`
+requirement does not say what an unreadable visibility counts as, an unreadable repository SHALL
+count as private where its content is compared, as an answer's, a question's or an entry's
+source, and as public where something is shown or written there, as an item's repository or a
+lore repository receiving a file. An `internal` repository SHALL count as private in all of them.
+
+#### Scenario: A question about a repository whose visibility cannot be read is kept off a public item
+
+- **WHEN** a worker on an issue of the public `o/web` asks a question about `o/api`, and the Igor
+  cannot read `o/api`'s visibility
+- **THEN** the question is not in the run's handoff, which keeps out a question about a more
+  private repository
+
 ## REMOVED Requirements
 
 ### Requirement: Lore reaches the worker unbidden

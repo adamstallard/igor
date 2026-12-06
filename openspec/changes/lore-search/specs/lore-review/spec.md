@@ -169,9 +169,9 @@ SHALL count each as not proposed.
 
 The source repositories of an entry a run proposes SHALL be, for a promoted log file, those its
 `repository` and `asked_from` name and its `asked_in` points into; for a lesson from misses, those
-the miss files concern; and for a new entry, the repository it is about and the item's repository, or, for a Linear item, the item itself,
-counted as private.  Compared with the destination's, an unreadable visibility SHALL count as private for
-a source and public for the destination.
+the miss files concern; and for a new entry, the repository it is about and the item's repository, or, for a Linear item, the item itself, which lore-firing counts as
+private. Against the lore repository's, an unreadable visibility SHALL count as private for a
+source and public for the lore repository.
 
 #### Scenario: A lesson from private miss files is not proposed to a public lore repository
 
