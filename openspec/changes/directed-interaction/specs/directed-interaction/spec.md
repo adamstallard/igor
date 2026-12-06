@@ -390,10 +390,12 @@ once to each held mention, linking it, that the role is paused, giving the rule'
 
 - **WHEN** the condition's cooldown has passed, and mentions are held back for it
 - **THEN** the earliest mention held for it whose run could hit the condition's fault, such as an
-  unset seat token, is the condition's probe item: its Igor bids for it with a probe row naming
-  the mentioned item, and takes it only where `stuck-conditions`' *Exactly one Igor takes a due
-  probe, decided by the log after it writes* lets it, with no claim where its run is answer-only,
-  and the condition clears or stays by that run's outcome
+  unset seat token, is the condition's probe item, and the condition clears or stays by that
+  run's outcome
+- **AND** its Igor bids for it with a probe row naming the mentioned item, and takes it only where
+  `stuck-conditions`' *Exactly one Igor takes a due probe, decided by the log after it writes*
+  lets it, or, where its run is answer-only, *An answer-only probe item is taken without a
+  claim*
 - **AND** where that run fails on a fault with a cure key, the cure key goes on the run's row in
   the execution log, as on a pickup run's row, since `stuck-conditions` rebuilds a condition
   from those rows; so the fault counts as recurring and the condition stays
@@ -653,11 +655,11 @@ a reply to a mention SHALL notify anybody, so injected words cannot make the Igo
 ### Requirement: Conversation is bounded by budget, not by a count of exchanges
 
 Answering runs SHALL spend at most `conversation_share`, a role-file fraction of what
-`budget_share` allows, or of its seats' allowance without a `budget_share`, as `seat-budget` counts
-spend. A share of 0 SHALL be refused at load. Answering is every run a mention starts, filing an
-issue and work on an artifact the Igor authored included, but not a pickup of the issue a mention
-is on. The execution log SHALL mark each answering run. A mention waiting for the share SHALL be
-answered later.
+`budget_share` allows, or of the seats' allowance without it. A share of 0, `conversation_share` or
+a requester's part of it, SHALL be refused at load. Answering is every run a mention starts, filing
+an issue and work on an artifact the Igor authored included, but not a pickup of the issue a
+mention is on. The execution log SHALL mark each answering run. A mention waiting for the share
+SHALL be answered later.
 
 #### Scenario: A conversation share of 0 is refused
 

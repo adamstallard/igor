@@ -88,7 +88,10 @@
       fault, such as an unset seat token, as the condition's probe item: bid for it with a
       probe row naming the mentioned item, take it under `stuck-conditions`' *Exactly one Igor
       takes a due probe, decided by the log after it writes*, with no claim where the run is
-      answer-only, and have its run row name that probe row, so a role whose only incoming work is
+      answer-only (*An answer-only probe item is taken without a claim*), and have its run row
+      name that probe row. Allow a second probe item where *Exactly one Igor takes a due probe…*
+      lets one through at midnight, when a probe row its own Igor gave up on lands ahead of a
+      row already read as deciding, rather than assuming one probe item, so a role whose only incoming work is
       mentions can clear its condition. An answer-only run that fails on a fault with a cure key
       puts that key on its run row, since the rebuild of a condition reads
       its cure key from run rows, and not on its start or end record, which carry a kind that
@@ -117,7 +120,9 @@
       `user.permissions.push`
 - [ ] 2.0b Have the cycle report count mentions dropped because the permission read failed
 - [ ] 2.0a Have a run answering a mention on a pull request from a fork run none of the role's
-      `commands` on its head
+      `commands` on its head, and start its worker with no settings read from the checked-out
+      tree (`claude -p --setting-sources user`), so a `.claude/settings.json` in the fork's code
+      cannot add permissions or hooks that run commands with the seat's token
 - [ ] 2.1 Read write access from `user.permissions.push`, never from the coarse `permission`
       string — it reports `admin` for an admin and `write` for a maintainer, so a string
       comparison excludes the people with the most authority. Put the read and its cache
@@ -133,7 +138,9 @@
 - [ ] 2.4 Treat a failed permission read as granting nothing: act on nothing for that mention and
       post nothing. Unlike a stranger's mention, which 1.1 never holds the watermark for, hold
       the mentions source's watermark below it, as `work-discovery` leaves an
-      erroring source's watermark unchanged, so the next read checks it again
+      erroring source's watermark unchanged, so the next read checks it again. A read the
+      tracker answers by saying the author does not exist, such as for a deleted account, is
+      not a failed read but one that found no write access, so it never holds the watermark
 - [ ] 2.5 Tests for each, including that an item a stranger mentioned is still eligible on its
       own merits, that an organization member without write access is a stranger, and that a
       failed read grants nothing
@@ -231,13 +238,16 @@
       does not answer the mention, and posting it is not an answering run
 - [ ] 5.1 A `conversation_share` key in the role file, merged monotonically, refused at load
       where it is 0, since every mention would then wait and hold the watermark (the refusal
-      says to leave `comment` out of `allow` instead). The key is the fraction of
+      says to leave `comment` out of `allow` instead). Count answering runs' spend as
+      `seat-budget` counts spend. The key is the fraction of
       the role's budget that answering mentions may spend, where the budget is what its
       `budget_share` lets it spend from each seat in each of the seat's windows, the session and
       the week, as `src/budget.ts` applies `budget_share`, or, with
       `budget_share` unset, what the role's seats allow
 - [ ] 5.1a A `requester_share` key in the role file, merged monotonically: the fraction of
-      `conversation_share` that answering one person's mentions may spend in the same window
+      `conversation_share` that answering one person's mentions may spend in the same window.
+      Refuse it at load where it is 0, as 5.1 refuses a `conversation_share` of 0, since every
+      mention would then wait and hold the watermark
 - [ ] 5.2 Conversation stops before work does when the fraction is spent
 - [ ] 5.2a Answering one person stops when their `requester_share` is spent, while others are
       still answered; their waiting mention gets 5.0a's reply, holds the watermark as 5.0
@@ -374,12 +384,16 @@
       removes the digest rule and its scenario *A question on a private repository keeps its
       text off a public state branch*. #204's list of what each change owes says so
 - [ ] 9.4 #228 archives before this change in
-      [#204](https://github.com/adamstallard/igor/issues/204)'s order, and its *Exactly one Igor
-      takes a due probe, decided by the log after it writes* takes an item only where any claim
-      it takes holds. This change's `MODIFIED` copy of that requirement adds that an answer-only
-      run takes none, so a held mention that gets only an answer can still be a condition's
-      probe (1.2h). Just before archiving, take into that copy any wording #228 changed in that
-      requirement after this copy was written, as #228's task 4.4 gives it, and keep the copy within 500 characters
+      [#204](https://github.com/adamstallard/igor/issues/204)'s order. Its *Exactly one Igor
+      takes a due probe, decided by the log after it writes* takes an item only where its claim
+      holds, and an answer-only run takes none. This change leaves that rule untouched and adds,
+      in `stuck-conditions`, *An answer-only probe item is taken without a claim*, with its two
+      scenarios, in the words #228's task 4.4 gives: #228 wrote them because the requirement is an
+      exception to #228's rule, and they may be adapted to this change's terms but not weakened.
+      This change's copy makes "one", "each key", "meeting" and "voids" explicit. Add its Rationale entry in
+      `openspec/specs/stuck-conditions/decisions.md`. Just before archiving, check that the added
+      requirement still names #228's take rule and its two log checks as #228's text then
+      words them
 - [ ] 9.2 When archiving, point `.github/workflows/tla-directed-interaction.yml` at the
       archived change's `model/` directory, both its path filters and its working directory, so
       the workflow does not fail on the push that moves the change

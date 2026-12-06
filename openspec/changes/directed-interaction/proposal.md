@@ -1,9 +1,10 @@
 Builds on: probe-claim (adamstallard/igor#228)
 
-`probe-claim` (#228) archives first, and this change carries a `MODIFIED` copy of its *Exactly one
-Igor takes a due probe, decided by the log after it writes*, so that a held mention answered
-without a claim can still be a condition's probe. Unlike `core-igor-loop` below, which is archived,
-`probe-claim` is an open change whose text this one edits.
+`probe-claim` (#228) archives first. This change adds to `stuck-conditions` *An answer-only probe
+item is taken without a claim*, an exception to #228's *Exactly one Igor takes a due probe, decided
+by the log after it writes*, so that a mention held back while a condition pauses the role, and
+answered without a claim, can still be a condition's probe. Unlike `core-igor-loop` below, which is
+archived, `probe-claim` is an open change whose rule this one cites.
 
 ## Why
 

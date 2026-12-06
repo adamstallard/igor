@@ -9,6 +9,18 @@ is drastic. `conversation_share` bounds what an exchange spends, and a stop ends
 bounds its noise. *Recommended:* nothing for now, since no requirement of this change waits on
 the answer.
 
+### Whether to build the keyed digest that #220 removes
+
+Where the repository is private and the state branch public, *An answer to a question the Igor
+asked may be acted on* records a digest of each question and option, keyed by the Igor's secret, in
+place of the text, and task 8.4 builds that digest, its key and the match against the artifact.
+#220, four places after this change in #204's order, removes the rule (task 9.3), since #220's own
+guard keeps a private repository's words off a public state branch. Until #220 archives, the
+transcript of the same run already carries those words to the state branch, a known limit below, so
+the digest protects little in the meantime. *Recommended:* drop the digest rule, its scenario and
+all of task 8.4, write each question's and option's text into the question record as asked, and add
+that record to the transcript's known limit, which closes when #220 archives.
+
 ### Whether a role that claims on Linear asks numbered questions
 
 A role that claims on Linear opens its pull requests on GitHub. An option chosen there gets only

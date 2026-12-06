@@ -89,11 +89,11 @@
   hit it then waits for a discovered item, or for a person to cure the fault, since clearing it
   uncured would only restart the failures it stopped. #228, which archives before this change,
   lets a scope take its probe item only where its claim on the item holds, and an answer-only
-  run takes no claim; this change's copy of #228's rule exempts an answer-only probe from that
-  check alone, since only this change has such a run. Its
-  other two checks, that the earliest probe row, the execution-log row an Igor writes to bid for
-  the probe, is the Igor's own, and that no run settled the
-  condition during the cooldown, still keep a second Igor from probing.
+  run takes no claim; this change adds *An answer-only probe item is taken without a claim*,
+  which takes such a probe on that rule's two log checks alone, since only this change has such
+  a run. Those two checks, that the earliest probe row, the execution-log row an Igor writes to
+  bid for the probe, is the Igor's own, and that no run settled the condition during the
+  cooldown, still keep a second Igor from probing.
   Evidence: a condition stops its scope taking new items and says what would cure it, and clears only after a cooldown through one probe item, [stuck-conditions spec](../stuck-conditions/spec.md)
 - **Rationale: A mention narrows what an Igor may do.**
   An assignee counts as a holder because `work-claiming`'s *An item someone else holds is not
