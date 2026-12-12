@@ -30,6 +30,13 @@
       ignoring case, with no letter, digit or hyphen just before the `@` or just after the
       account name, and not in a quoted line or in code. Never GitHub search: it
       finds no mention of an App's account
+- [ ] 1.1b Each cycle, read by id each mention the source holds its watermark below that no run is
+      answering. Where the mention or its item is gone (deleted, transferred, or its repository
+      archived), write to the execution log an end record marked unanswerable, as 3.3c does, and
+      name the mention in the cycle report. Do the same for a mention whose author's write access
+      every read has failed to read for 24 hours, counted from the first failed read, whose time
+      the execution log records. A read by id that errors changes nothing; the next cycle reads
+      again
 - [ ] 1.1a When the mentions source has no watermark, on a role's first start or after the
       state branch is lost, alongside `work-discovery`'s look-back read, list the open issues
       and pull requests updated in the last 30 days in each repository it reads (1.2e), read
@@ -120,16 +127,22 @@
       `GET /repos/adamstallard/igor-throwaway-tests/collaborators/adamstallard/permission` and got
       `permission: admin`. Only an admin was read; a collaborator with write access only and a
       non-collaborator were not, and whether `user.permissions.push` came back was not recorded,
-      so 2.0c is open
+      so 2.0c is open. On 2026-12-07, read with a person's token instead, the endpoint on
+      igor-throwaway-tests returned `permission: none` and `push: false` for `octocat`, a
+      non-collaborator, and HTTP 404 with "is not a user" for a login that does not exist
 - [ ] 2.0c Before relying on 2.1, read the endpoint once with the installation token for a
       collaborator with write access only and for a non-collaborator, and record each response's
-      `user.permissions.push`
+      `user.permissions.push` (design.md)
 - [ ] 2.0b Have the cycle report count mentions dropped because the permission read failed
 - [ ] 2.0a Have a run answering a mention on a pull request from a fork run none of the role's
       `commands` on its head, and start its worker with no settings read from the checked-out
       tree (`claude -p --setting-sources user`), so a `.claude/settings.json` in the fork's code
-      cannot add permissions or hooks that run commands with the seat's token. Every other
-      worker run still reads the tree's settings;
+      cannot add permissions or hooks that run commands with the seat's token. On 2026-12-07,
+      with Claude Code 2.1.339, `--setting-sources user` kept a tree's `CLAUDE.md`,
+      `.claude/skills`, `.claude/agents` and `.mcp.json` all out of a `claude -p` run, while
+      `--setting-sources user,project` loaded all four. On 2026-12-12, a SessionStart hook in the
+      tree's `.claude/settings.json` ran under `user,project` and not under `user`. Every worker
+      run other than such an answer still reads the tree's settings;
       [#253](https://github.com/adamstallard/igor/issues/253) proposes the same flag for all of
       them
 - [ ] 2.1 Read write access from `user.permissions.push`, never from the coarse `permission`
@@ -282,8 +295,10 @@
       authority), bot accounts ignored
       rather than bounded like people, and an out-of-lane request answered rather than declined
 - [ ] 7.2 Record in `docs/architecture.md` that GitHub's moderation cannot restrain an Igor,
-      which holds write access, so locking a conversation does not reach it, and that what bounds
-      a runaway exchange there is open (`design.md`)
+      which holds write access, so locking a conversation does not reach it, and that on GitHub
+      nothing but `conversation_share` and a stop limits how many comments an exchange posts,
+      linking [#254](https://github.com/adamstallard/igor/issues/254), which leaves open whether
+      anything should
 
 ## 8. Filing an issue, and answering an Igor's own question
 
@@ -311,8 +326,9 @@
       issue linking the mention. `main` has no Linear adapter, so build the adapter with those two calls
 - [ ] 8.2c Before building 8.2b, measure whether Linear's API finds an issue by a link in its
       description (design.md)
-- [ ] 8.2a Where the role claims on another tracker and the mention is on a private repository,
-      file the issue with a link to the mention and the requester's name only, copying no words.
+- [ ] 8.2a Where the mention is on a private repository and the issue is filed anywhere but in
+      that repository, on another tracker or in another repository, file the issue with a link to
+      the mention and the requester's name only, copying no words.
       Read the repository's visibility from GitHub when filing, not from a cached value, since an
       owner can make a repository private at any time
 - [ ] 8.3 Decline where the role does not grant the action, and do nothing for a requester
@@ -386,10 +402,7 @@
       6.1's link until then. #220 carries no `directed-interaction` delta today, so it owes a
       `MODIFIED` copy of *A requested item records who asked and what they said* that removes
       the link rule and its scenario *A private repository's words stay off a public state
-      branch*. #204's list of what each change owes says #220 owes two copies. The second, of *An
-      answer to a question the Igor asked may be acted on*, was to remove a rule that a question
-      record holds a digest of a private repository's text; this change has no such rule, so
-      #204's line must drop that copy
+      branch*
 - [ ] 9.4 #228 archives before this change in
       [#204](https://github.com/adamstallard/igor/issues/204)'s order. Its *Exactly one Igor
       takes a due probe, decided by the log after it writes* takes an item only where its claim

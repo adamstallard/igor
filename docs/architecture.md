@@ -774,7 +774,9 @@ is the lost mention. The floor is bounded where the floor `pending` replaced was
 whose run is going is answered when the run ends, or handed on again if the run crashed; a mention
 left untriaged on a tie is triaged in a later cycle; a mention held back waits only until its cause
 ends, as a seat resets, a pause lifts or the conversation share frees; and a mention that can no
-longer be answered is marked unanswerable by its run's end record and released.
+longer be answered is marked unanswerable and released, by its run's end record or, where no run
+is answering it, by the source once the mention or its item is gone or every read of its author's
+write access has failed for 24 hours.
 
 **Offset paging is safe over a set that only grows, and `state=closed` is not one.** The old
 `state=all` sweep could not skip a row: a reopened pull request stays in `state=all`. Filtering to
@@ -1168,10 +1170,12 @@ novel part, not the only part.
   question costs a comment, and a bad guess costs a wrong artifact and somebody's time. The
   item then waits, through the deferral record, until someone answers.
 - **An Igor is never "busy", only out of budget.** It fans out subagents, so serial attention
-  is not its constraint the way it is a human's. Running out of budget is the one case where it
-  cannot take a request: when no seat of the role (a model subscription it pays with) has
-  headroom left, the role's process posts a fixed reply with the hour those seats are back. No
-  model writes it, so it spends nothing (`directed-interaction`). Silence is the worst available response.
+  is not its constraint the way it is a human's. When it cannot take a request yet, it says so
+  wherever it can: with no seat of the role (a model subscription it pays with) left with
+  headroom, the role's process posts a fixed reply with the earliest hour a seat is back, and a
+  role that is paused, or has spent the share it may spend answering, posts a fixed reply of its
+  own. Only where no such hour can be stated, as for a role held by its `budget_share`, does it
+  post nothing. No model writes these replies, so they spend nothing (`directed-interaction`). Silence is the worst available response.
 
 **Audit what was accepted.** Every instruction acted on, who gave it, and what changed as a
 result. If someone did successfully steer an Igor, that should be discoverable afterwards

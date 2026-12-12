@@ -1,14 +1,5 @@
 ## Open Questions
 
-### What bounds a runaway exchange on GitHub
-
-An exchange can keep going between an Igor and a person with write access. Discord and Slack, by
-contrast, moderate participants directly: mute, throttle, roles. On GitHub, locking a conversation still lets anyone with write access comment, so
-it restrains neither such a person nor an Igor, which has write access too; blocking an account
-is drastic. `conversation_share` bounds what an exchange spends, and a stop ends one; nothing
-bounds its noise. *Recommended:* nothing for now, since no requirement of this change waits on
-the answer.
-
 ### Whether U+200B keeps a copied `@` from notifying on Linear
 
 Where the role claims on Linear, an issue a mention asks for is filed on Linear, and no `@` in
@@ -35,6 +26,17 @@ update showed 10 to 12 seconds late. Approvals, reviews by someone other than th
 author, line comments and comment edits were not measured; task 1.1 says to measure each once
 before its code is written. If one lags longer, the fallback is a larger margin, ten times its
 lag. *Recommended:* measure them before task 1.1 is built.
+
+### Whether an installation token reads write access for every collaborator
+
+The mentions source reads a mention's author's write access from `user.permissions.push` with
+the role's App installation token. That token has read only an admin's permission so far; a
+person's token returned `push: false` for a non-collaborator and HTTP 404 for a login that does
+not exist. Task 2.0c is to read, with the installation token, a collaborator with write access
+only and a non-collaborator. If the token cannot read such people, every read of their write
+access fails, so each of their mentions is held and then released unanswered after 24 hours,
+named in the cycle report; the fallback is to read the collaborator list instead. *Recommended:* measure before task 2.1 is
+built.
 
 ## Known Limits
 

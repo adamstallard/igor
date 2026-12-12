@@ -3,10 +3,10 @@
 ### Requirement: A requested candidate enters triage as an ordinary candidate
 
 A candidate from `directed-interaction`'s mentions source SHALL go through the universal skips,
-lane and model stage as a discovered one, except where the held, closed and in-flight skips below
-pass it. A mention for which *A mention narrows what an Igor may do* allows no work, whatever
-triage finds, SHALL bypass the lane and the model stage. For any other, the model stage SHALL also
-judge if it asks for work; if not, or if the lane or model stage skips it, it SHALL be a skip, only
+lane and model stage as a discovered one, save where the held, closed and in-flight skips below
+pass it. A mention that *A mention narrows what an Igor may do* allows no work SHALL bypass the
+lane and the model stage. For any other, the model stage SHALL also judge if it asks for work; if
+not, or if the lane or the model stage skips it, it SHALL be recorded as a skip, with why, and only
 answered.
 
 #### Scenario: A request is screened like anything else
@@ -33,9 +33,8 @@ answered.
 
 The mentions source SHALL be a source of its own, considered before every discovery source. An item
 it and discovery both return in one cycle SHALL be taken as the mention's candidate. Triage SHALL
-record which candidates came from a mention. Answering is no outcome of triage: a mention that
-bypasses the lane and the model stage, or that the model stage finds asks for no work, SHALL be
-recorded as a skip, with why. A mention skipped, or passed over as in flight, is still answered.
+record which candidates came from a mention. A mention triage records as a skip is still answered
+where the role may comment.
 
 #### Scenario: Requests are considered first
 

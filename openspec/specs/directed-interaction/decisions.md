@@ -10,18 +10,10 @@
   Evidence: on 2026-10-04 the collaborator permission endpoint on this repository returned `permission: none` and `push: false` for `dependabot[bot]` and `github-actions[bot]`, two installed Apps, [bdc3dd4](https://github.com/adamstallard/igor/commit/bdc3dd4)
   Evidence: #156 settles that on GitHub every Igor is a GitHub App, and rules out one Igor's review acting on another Igor's work, [#156](https://github.com/adamstallard/igor/pull/156)
 - **Rationale: A run a mention starts ends with a reply.**
-  This requirement puts the worker's answer in a reply on the item, and a reply on a public
-  repository is public. A worker cannot be relied on not to repeat what it read, so a worker
-  answering there must not be shown lore, the notes a role's lore store gives its runs, more
-  private than the item. That guard belongs to `lore-firing`, for every run, a mention's run
-  included, so this requirement says nothing of what a reply may carry. #216 adds that guard,
-  and archives after this change in #204's order; until it archives, nothing withholds that
-  lore, a known limit in this change's design.
   A mention whose item was deleted or transferred, whose repository was archived, or whose role's
   App can no longer post there can never take a reply. Without an end record marking it
   unanswerable, it would hold the mentions source's watermark for good, and every later read
   would cover everything since; the cycle's report names it so a person learns of it.
-  Evidence: #216's *No entry reaches a run more visible than its sources*, not in force until #216 archives, withholds every lore entry, of any scope, from a run whose item's repository is more visible than even one of the entry's sources, [#216](https://github.com/adamstallard/igor/pull/216)
   Evidence: a source keeps a watermark so seen items are not reconsidered forever, [work-discovery spec](../work-discovery/spec.md)
 - **Rationale: An Igor learns it was addressed by being mentioned.**
   The mentions source reads from 120 seconds before its watermark, because GitHub lists a pull
@@ -49,9 +41,12 @@
   token, posts that reply, inviting the person to mention the Igor again once the fault is fixed;
   a new mention brings the retry. Retrying the first mention each cycle would fail silently while
   the fault lasts, and the person would never learn of it; retrying it once the fault is gone
-  would need the mentions source to tell when that is. Only a spent seat budget is known to end
-  on its own, at the seat's reset, so a run that failed on it posts nothing and is retried.
+  would need the mentions source to tell when that is. It can in two cases: a spent seat budget
+  ends at the seat's reset, and a condition's probe finds when the condition's fault is cured. So
+  a run that failed on a spent seat, or a probe run that met its condition's fault again, posts
+  nothing, and its mention is answered later.
   Evidence: a used-up seat's window resets so it can be spent again, [seat-budget spec](../seat-budget/spec.md)
+  Evidence: a condition clears when its probe item no longer meets its fault, [stuck-conditions spec](../stuck-conditions/spec.md)
 - **Rationale: A mention waiting for its answer holds the mentions source's watermark.**
   `docs/architecture.md` rejects a floor held behind unfinished work, because a floor held behind
   something that never clears re-reads everything newer every run. The mentions source holds one
@@ -62,11 +57,19 @@
   it. The hold is bounded. A mention whose run is going is answered when the run ends, or handed on
   again if the run crashed; a mention left untriaged on a tie is triaged in a later cycle; a
   mention held back waits only until its cause ends, as a seat resets, a pause lifts or the
-  conversation share frees; and a mention that can no longer be answered is marked unanswerable by
-  its run's end record and released.
+  conversation share frees; and a mention that can no longer be answered is marked unanswerable and
+  released, by its run's end record or, where no run is answering it, by the source once the
+  mention or its item is gone or every read of its author's write access has failed for 24 hours.
   Evidence: on 2026-12-05 a review's new `updated_at` showed 10 to 12 seconds late, stamped with the review's earlier time, so a read can pass a mention it never listed, [PR 35 in igor-throwaway-tests](https://github.com/adamstallard/igor-throwaway-tests/pull/35)
   Evidence: a candidate left untriaged on an `updatedAt` tie is dropped that cycle, [work-triage spec](../work-triage/spec.md)
   Evidence: with the hold off, TLC finds a violation of the model of this change, `model/negative/NoHoldUnanswered.cfg` against `model/Mentions.tla`, [directed-interaction model](../../changes/directed-interaction/model/Mentions.tla)
+- **Rationale: A waiting mention no run can answer is released.**
+  A mention held back, such as for a seat, starts no run until its cause ends. If the mention or
+  its item is deleted meanwhile, no later read lists it, so no run starts that could mark it
+  unanswerable, and it would hold the watermark for good. A mention whose author's write access
+  cannot be read never runs at all, so no run could mark it unanswerable either. The 24 hours let a passing outage of the permission read
+  heal, while still bounding the hold.
+  Evidence: with that release off, TLC finds `WatermarkAdvances` violated, `model/negative/NoReleaseDeleted.cfg` against `model/Mentions.tla`, [directed-interaction model](../../changes/directed-interaction/model/Mentions.tla)
 - **Rationale: A mentions source with no watermark finds what still waits.**
   A mentions source with no watermark reads back only `work-discovery`'s look-back window, so a
   mention that waited longer than that, for a seat, a pause or the conversation share, would never
@@ -131,9 +134,9 @@
   that is not the claiming tracker, such as Discord. A role that claims on Linear can then act on
   a mention on GitHub, as it acts on a request in a Discord channel.
   Evidence: a request on a surface that is not the claiming tracker is claimed on the claiming tracker, [work-claiming spec](../work-claiming/spec.md)
-- **Rationale: An issue filed off GitHub from a private repository carries no words.**
-  People in the claiming tracker's workspace may have no access to the repository, so copying a
-  private repository's words there would show them to readers the repository keeps out. A link
+- **Rationale: An issue filed away from a private repository carries no words.**
+  People in the claiming tracker's workspace, or readers of another repository, may have no access
+  to the private repository, so copying its words there would show them to readers it keeps out. A link
   shows them only to whoever can open the mention.
   Evidence: a private repository's issues are visible only to people given access to it, [GitHub's repository visibility docs](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility)
 - **Rationale: An answer to a question the Igor asked may be acted on.**
@@ -147,11 +150,12 @@
   Evidence: GitHub reports who edited a description only through GraphQL's `userContentEdits`, [GitHub's GraphQL reference](https://docs.github.com/en/graphql/reference/interfaces#comment)
   Evidence: #156 settles that on GitHub every Igor is a GitHub App, and rules out one Igor's review acting on another Igor's work, [#156](https://github.com/adamstallard/igor/pull/156)
 - **Rationale: A person with write access can have an Igor file an issue.**
-  The issue goes in the item's own repository, so words from a private repository stay where only
-  its collaborators can read them. Filing grants nothing, since a person with write access could
+  The issue goes in the item's own repository, where the item's work is tracked. Filing grants nothing, since a person with write access could
   open the issue themselves. Where the role claims on another tracker, the issue goes there
   instead, the tracker where `work-claiming` files a chat request's issue; from a private
-  repository it then carries only a link, as the entry *An issue filed off GitHub from a private repository carries no words* explains. No `@` in the issue notifies anybody, which keeps the people a
+  repository, when filed anywhere but the mention's own repository, it carries only a link and the
+  requester's name, as the entry
+  *An issue filed away from a private repository carries no words* explains. No `@` in the issue notifies anybody, which keeps the people a
   request names from being pinged by an issue they did not ask for. Each `@` is followed by
   U+200B, a zero-width space, rather than the copied words being wrapped in a code span, which a
   backtick or blank line in them would end early. Writing `@` as `&#64;` does not work either: it

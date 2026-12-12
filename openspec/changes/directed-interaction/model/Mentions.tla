@@ -35,7 +35,12 @@
 (* post there. A run for such a mention cannot reply. With                 *)
 (* ReleaseUnanswerable it writes an end record marking the mention         *)
 (* unanswerable; the source then skips that mention and no longer holds    *)
-(* its watermark for it.                                                   *)
+(* its watermark for it. Some of these mentions, such as one on a deleted  *)
+(* item, are also listed by no later read, so no run can start for one     *)
+(* that was waiting. With ReleaseDeleted the source itself marks such a    *)
+(* mention unanswerable once it is deleted, which reading it by id finds,  *)
+(* and no run is answering it (*A waiting mention no run can answer is     *)
+(* released*).                                                             *)
 (*                                                                         *)
 (* Each rule the model showed that the change needs is a TRUE/FALSE        *)
 (* constant, TRUE in the change as specified, and Margin is a number. Each *)
@@ -79,7 +84,8 @@ CONSTANTS
     HoldOnlyAnswerable, \* the watermark is held only for a mention the role would answer
     HoldUnanswered, \* the watermark is held below every mention handed on until it is answered
     MaxGone,        \* the most mentions whose item stops taking replies
-    ReleaseUnanswerable \* an end record marking a mention unanswerable releases the watermark
+    ReleaseUnanswerable, \* an end record marking a mention unanswerable releases the watermark
+    ReleaseDeleted  \* the source marks unanswerable a waiting mention that has been deleted
 
 \* Four mentions. m1 and m2 are on one item, by two writers, and m2 is listed
 \* two ticks late. m3 is on another item, posted in the same tick as m2. s1
@@ -116,12 +122,15 @@ VARIABLES
     reqSpent,   \* authors whose `requester_share` is spent
     crashes, fails, spends,
     gone,       \* mentions whose item no longer takes a reply
+    deleted,    \* the mentions in gone that no read lists any more
     unans       \* mentions an end record marks unanswerable
 
-gvars == <<gone, unans>>
+\* The variables only Read, Vanish and GiveUp may change; every other action
+\* leaves them unchanged.
+gvars == <<gone, deleted, unans>>
 vars == <<now, wm, phase, readAt, queue, taken, handedOn, held, run, rec,
           endReplied, replies, failed, pid, spent, reqSpent, crashes, fails, spends,
-          gone, unans>>
+          gone, deleted, unans>>
 
 Init ==
     /\ now = 0 /\ wm = 0 /\ phase = "idle" /\ readAt = 0
@@ -133,7 +142,7 @@ Init ==
     /\ failed = {}
     /\ pid = 0 /\ spent = FALSE /\ reqSpent = {}
     /\ crashes = 0 /\ fails = 0 /\ spends = 0
-    /\ gone = {} /\ unans = {}
+    /\ gone = {} /\ deleted = {} /\ unans = {}
 
 Max(S) == CHOOSE x \in S : \A y \in S : y <= x
 Min(S) == CHOOSE x \in S : \A y \in S : x <= y
@@ -167,16 +176,22 @@ Tick ==
 
 (* ------------------------------ a cycle -------------------------------- *)
 
-\* The source checks write access before it hands a mention on.
+\* The source checks write access before it hands a mention on. A waiting
+\* mention is one it holds the watermark for; where that mention has been
+\* deleted, which a read by id finds, and no run is answering it, the source
+\* marks it unanswerable.
 Read ==
     /\ phase = "idle"
-    /\ LET listed == {m \in Mentions : Visible(m) /\ Post[m] + Margin >= wm}
+    /\ LET listed == {m \in Mentions \ deleted : Visible(m) /\ Post[m] + Margin >= wm}
            new == {m \in listed : Writer[m] /\ ~Skip(m)}
+           lost == {m \in handedOn \cap deleted :
+                       WouldAnswer(m) /\ ~Answered(m) /\ ~RunActive(m)}
        IN /\ queue' = new
           /\ handedOn' = handedOn \cup new
+          /\ unans' = IF ReleaseDeleted THEN unans \cup lost ELSE unans
     /\ readAt' = now /\ phase' = "triage" /\ taken' = {}
     /\ UNCHANGED <<now, wm, held, run, rec, endReplied, replies, failed, pid,
-                   spent, reqSpent, crashes, fails, spends>>
+                   spent, reqSpent, crashes, fails, spends, gone, deleted>>
 
 Take(m) ==
     /\ phase = "triage" /\ m \in queue /\ Cardinality(taken) < Cap
@@ -259,6 +274,7 @@ Crash ==
 Vanish(m) ==
     /\ Cardinality(gone) < MaxGone /\ ~Answered(m)
     /\ gone' = gone \cup {m}
+    /\ deleted' \in {deleted, deleted \cup {m}}
     /\ UNCHANGED <<now, wm, phase, readAt, queue, taken, handedOn, held, run, rec,
                    endReplied, replies, failed, pid, spent, reqSpent, crashes, fails, spends, unans>>
 
@@ -274,7 +290,7 @@ GiveUp(m) ==
          THEN /\ unans' = unans \cup {m} /\ UNCHANGED failed
          ELSE /\ failed' = failed \cup {m} /\ UNCHANGED unans
     /\ UNCHANGED <<now, wm, phase, readAt, queue, taken, handedOn, held, endReplied,
-                   replies, pid, spent, reqSpent, crashes, fails, spends, gone>>
+                   replies, pid, spent, reqSpent, crashes, fails, spends, gone, deleted>>
 
 (* --------------------------- the budget -------------------------------- *)
 
@@ -297,12 +313,13 @@ Restore ==
                    endReplied, replies, failed, pid, crashes, fails, spends>>
 
 Serving ==
-    \/ Tick \/ Read \/ EndCycle \/ Crash \/ Spend \/ Restore
+    \/ Tick \/ EndCycle \/ Crash \/ Spend \/ Restore
     \/ \E m \in Mentions : Take(m) \/ Reply(m) \/ End(m) \/ BudgetFail(m)
     \/ \E a \in Authors : SpendRequester(a)
 
 Next ==
     \/ Serving /\ UNCHANGED gvars
+    \/ Read
     \/ \E m \in Mentions : Vanish(m) \/ GiveUp(m)
 
 \* Time passes until MaxTime, cycles keep running, runs finish, and a spent
@@ -310,7 +327,7 @@ Next ==
 \* failed runs, spending and items that stop taking replies are bounded and
 \* need no fairness.
 Fairness ==
-    /\ WF_vars(Tick /\ UNCHANGED gvars) /\ WF_vars(Read /\ UNCHANGED gvars)
+    /\ WF_vars(Tick /\ UNCHANGED gvars) /\ WF_vars(Read)
     /\ WF_vars(EndCycle /\ UNCHANGED gvars) /\ WF_vars(Restore /\ UNCHANGED gvars)
     /\ \A m \in Mentions : /\ WF_vars(Take(m) /\ UNCHANGED gvars)
                           /\ WF_vars(Reply(m) /\ UNCHANGED gvars)
@@ -333,15 +350,17 @@ TypeOK ==
 NoDoubleAnswer == \A m \in Mentions : replies[m] <= 1
 
 \* *A mention waiting for its answer holds the mentions source's watermark*: between cycles the
-\* watermark is not past a mention triage held back that is still unanswered.
+\* watermark is not past a mention triage held back that is still unanswered
+\* and not marked unanswerable.
 WatermarkHoldsHeld ==
-    phase = "idle" => \A m \in held : Answered(m) \/ wm <= Post[m]
+    phase = "idle" => \A m \in held : Answered(m) \/ m \in unans \/ wm <= Post[m]
 
 \* Every mention from someone with write access is eventually answered,
 \* where the role may comment, or marked unanswerable once its item stops
-\* taking replies. TLC checks this property with all of these rules in
+\* taking replies, unless it was deleted before any read handed it on. TLC checks this property with all of these rules in
 \* place: *A run a mention starts ends with a reply*, including its rule on a
-\* mention that can no longer take a reply; the watermark
+\* mention that can no longer take a reply; *A waiting mention no run can
+\* answer is released*; the watermark
 \* rule of *A mention waiting for its answer holds the mentions source's watermark*; "until
 \* neither holds" in *A mention waiting for a seat is told when one
 \* returns*; and "SHALL be answered later" in *Conversation is bounded by
@@ -350,7 +369,8 @@ WatermarkHoldsHeld ==
 \* replies that it could not answer, and a decline is a reply too; the model
 \* represents both as an ordinary Reply, so "answered" covers them.
 EveryWriterAnswered ==
-    \A m \in {k \in Mentions : Writer[k] /\ CanComment} : <>(Answered(m) \/ m \in unans)
+    \A m \in {k \in Mentions : Writer[k] /\ CanComment} : 
+        <>(Answered(m) \/ m \in unans \/ m \in (deleted \ handedOn))
 
 \* *A mention waiting for its answer holds the mentions source's watermark*: the watermark is
 \* held only for a mention "that the role would answer", so a mention the
