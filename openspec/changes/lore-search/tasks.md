@@ -65,7 +65,7 @@
       its worker could have written*
 - [ ] 2.6 The Igor runs `miss-check` for a reply a worker names, reading the reply by its id and
       the record (4.4) of the handback it answers, and `file-answer` for each question it pushed to a more private
-      repository. Tests for the scenarios of *The Igor checks a reply's miss file for its
+      repository, passing its answer as data, delimited as an item's text is. Tests for the scenarios of *The Igor checks a reply's miss file for its
       worker*, *The Igor runs a miss check only where its handback named*, *A later run gets
       only the answer to a question on a more private repository* and *Only the process holding a
       private question's handbacks file answers it*
@@ -124,7 +124,7 @@
       link's or image's square brackets and parentheses, keeping both its text and its URL. Where a line of that text equals an answer
       line with 6 or more characters left, it publishes none of that output and hands the item back. It
       compares no shorter answer line, and none that equals, stripped the same way, a line of a
-      file in the item's repository at the run's base commit or of the item's text or comments.
+      file in the item's repository at the run's base commit or, for a GitHub item, of the item's text or comments.
       Tests for *Which answer lines the line check compares*. Separately,
       where the answer is more private than the lore repository, whose visibility the state branch
       has, the Igor writes the run's ledger row, action log and transcript without their content,
@@ -236,8 +236,9 @@
 - [ ] 5.6 `worker-user`'s task 8.3 gives `deploy/docker-compose.yml` its `STATE_DIRECTORY`
       setting and trees volume. Check that they leave `flagged-questions` writable by the image's
       user and not hidden by the trees volume; change them only by citing that task
-- [ ] 5.7 Under #150's two-phase workflow, a probe's run row written before the run ends holds no
-      denied command and no changed path, and the limits of *A flagged run's ledger row keeps only names and fixed words* bind the row that
+- [ ] 5.7 Under #150's two-phase workflow, a run row written before the row that ends the run
+      holds no denied command and no changed path; the ending row keeps the run's denials unless
+      the run is flagged, and the limits of *A flagged run's ledger row keeps only names and fixed words* bind the row that
       ends the run and every row written after the flag. Tests for *A two-phase run's flagged
       limits bind its ending row and every row after the flag*
 

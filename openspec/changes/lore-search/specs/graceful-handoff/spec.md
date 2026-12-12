@@ -130,8 +130,6 @@ igor reads answers to these questions only from GitHub, not from people's replie
 
 - **WHEN** under an `igor run` whose worker can write the pinned `branch-search` script, which the
   Igor therefore never runs (`lore-firing`), an Igor hands back a Linear issue with two questions asked
-
-
 - **THEN** each question carries the line saying no later run can read its answer, and the
   handback does not end with the line naming the answer service
 

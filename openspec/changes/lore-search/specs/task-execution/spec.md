@@ -385,10 +385,10 @@ comment or a label.
 ### Requirement: A two-phase run's flagged limits bind its ending row and every row after the flag
 
 Where #150's *A two-phase probe run writes its run row at the step that observes its key* has a
-run write a row before the run ends, that row SHALL hold no denied command and no changed path,
-since whether the run will be flagged is not yet known. *A flagged run's ledger row keeps only
-names and fixed words* SHALL bind the row that ends the run, which #150 defines, and every row
-written after the run is flagged.
+run write a row before the row #150 defines as ending the run, that early row SHALL hold no
+denied command and no changed path, since the run may yet be flagged. The ending row SHALL keep the
+run's denials as any run's row does. Once the run is flagged, *A flagged run's ledger row keeps
+only names and fixed words* SHALL bind the ending row and every row written after the flag.
 
 #### Scenario: A probe's early row holds no denied command, and the ending row keeps names only
 
@@ -397,3 +397,9 @@ written after the run is flagged.
 - **THEN** the early row holds no denied command and no changed path
 - **AND** the row that ends the run keeps each denied command by name only and names no changed
   path
+
+#### Scenario: A refused draft's single row, which records the step and ends the run, keeps the run's denials
+
+- **WHEN** a two-phase run probing `stuck-conditions`' drafts key has its draft refused, so the row
+  written at that step also ends the run, and the run is not flagged
+- **THEN** that row keeps each command the sandbox denied, whole, as any run's row does

@@ -34,8 +34,9 @@
 - **Rationale: The loop publishes no line of an answer more private than the item's repository.**
   The check compares each answer line with at least 6 characters left once Markdown markup and
   whitespace are removed, except a line already in the item's repository at the run's base
-  commit or in the item's own thread. What the item's repository's readers can already read
-  cannot leak to them, so publishing it again reveals nothing new. Any other line of 6 or more
+  commit or in a GitHub item's own thread. What the item's repository's readers can already read
+  cannot leak to them, so publishing it again reveals nothing new. A Linear item counts as
+  private as a source, so a line found only in its thread is not exempt. Any other line of 6 or more
   characters can be a real excerpt, such as a private host and port. A line of markup alone,
   such as `---` or `- [ ]`, carries no text of the answer, and a line under 6 characters, such as
   `Yes.`, carries too little to be one. The floor of 6 is a judgment, not a measurement.

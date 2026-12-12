@@ -12,8 +12,6 @@ Selecting needs a rule, and any rule written before there is data to test it is 
 
 - **WHEN** the in-scope entries total less than the budget
 - **AND** none is barred from the item's run by its project scope's repository or by its sources
-
-
 - **THEN** all of them are injected
 
 #### Scenario: Two contradictory entries both reach the worker
@@ -192,8 +190,8 @@ private level in its run's files* says.
 
 Where a run on a Linear item writes a log or miss file, the item, as the place the file's question
 was asked from, SHALL count as private, the most private level, for that file, its `asked_in` link and
-the sources of a run entry the run draws from the item. Its words in a run's transcript or in text the run
-publishes are left to `visibility-guard` (#220), whose Open Question 8 takes up such text, though it names the state branch only.
+the sources of a run entry the run draws from the item. No requirement here limits its words in a
+run's transcript or in text the run publishes; `visibility-guard` (#220) is where such a limit belongs.
 
 #### Scenario: A Linear question's file stays off a public branch
 
@@ -509,16 +507,18 @@ SHALL stay input.
 ### Requirement: A later run gets only the answer to a question on a more private repository
 
 On each later run on an item, for each question file the Igor pushed for it to a more private
-repository, the Igor SHALL run the skill's `file-answer` with that repository and with the
-file name's date and suffix, which its handback record holds, and pass any answer to the worker as from a more private
-repository, not to be quoted in the item. The run SHALL see nothing else of that branch.
+repository, the Igor SHALL run the skill's `file-answer` with that repository and the file name's
+date and suffix, from its record of the asking handback. It SHALL pass any answer to the worker as
+data, delimited as an item's text is, saying it comes from a more
+private repository and must not be quoted in anything the run publishes. The run SHALL see nothing
+else of that repository's questions branch.
 
 #### Scenario: A later run receives the answer to its private question, and nothing else
 
 - **WHEN** a later run starts on an issue of the public `o/web` whose question the Igor pushed to
   the questions branch of the private `o/api`, and that file has an answer
-- **THEN** the Igor passes the answer to the worker, saying it comes from a more private
-  repository and must not be quoted in the item
+- **THEN** the Igor passes the answer to the worker as data, delimited as an item's text is, saying
+  it comes from a more private repository and must not be quoted in anything the run publishes
 - **AND** the run's `branch-search` still shows no file from the questions branch of `o/api`
 
 #### Scenario: An unanswered private question passes nothing to the run
@@ -560,8 +560,8 @@ repository, and the run's record SHALL note the refusal without the line.
 The line check of *The loop publishes no line of an answer more private than the item's
 repository* SHALL compare each answer line with 6 or more characters left once stripped of
 whitespace and Markdown markup, except one that, stripped the same way, equals a line of a file in
-the item's repository at the run's base commit or of the item's own text or comments, since the
-item's repository's readers can already read it.
+the item's repository at the run's base commit or, for a GitHub item, of the item's own text or
+comments, since the item's repository's readers can already read it.
 
 #### Scenario: A line already in the repository is not refused
 
@@ -569,6 +569,13 @@ item's repository's readers can already read it.
   the line `Run npm test before pushing.`, which `o/web`'s `CONTRIBUTING.md` holds at the run's
   base commit, and its pull request body holds that line
 - **THEN** that line does not stop the pull request
+
+#### Scenario: A line in a Linear item's own text is still compared
+
+- **WHEN** a run on a Linear issue whose work igor runs in the public `o/web` got from the private
+  `o/api` an answer holding a line the Linear issue's text also holds, and its pull request body
+  holds that line
+- **THEN** the Igor publishes no pull request and hands the item back
 
 ### Requirement: A run given an answer from a repository more private than its item's publishes no excerpt of its result
 
@@ -789,7 +796,7 @@ question about an organization or project, to its lore repository's.
 
 The Igor SHALL refuse a file from a run where the run wrote into it any of an answer, `authority`,
 `answered_by`, `recorded_in`, `asked_from`, `asked_in`, `answers`, `handled` or `closes`. It SHALL also refuse a miss file that holds
-`said_by`, and one that is *hash-only*: empty frontmatter and no body. 
+`said_by`, and one that is *hash-only*: empty frontmatter and no body.
 
 #### Scenario: A worker's file claiming an answer is refused
 
@@ -807,7 +814,7 @@ The Igor SHALL refuse a file from a run where the run wrote into it any of an an
 
 The Igor SHALL push a log file only for a question that one of its handbacks on the item asked, as
 its handback record shows, or that *A question about a more private repository is asked on its own questions branch* sends
-to that repository's questions branch. 
+to the questions branch of the more private repository it concerns.
 
 #### Scenario: A flagged run's question is logged nowhere
 
