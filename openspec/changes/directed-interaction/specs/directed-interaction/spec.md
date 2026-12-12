@@ -98,7 +98,7 @@ the first such failure.
 A mentions source with no watermark, on a first start or after a lost state branch, SHALL also list
 the open items updated in the last 30 days in the repositories it reads, and hand on each mention
 of the Igor posted on them in that time by someone with write access, save a stop or go-ahead, a
-mention a later stop on its item ended, and one an answering reply links. The 30 days keep it from
+mention followed by a stop on its item, and one an answering reply links. The 30 days keep it from
 reading a repository's entire open history, as `work-discovery` forbids.
 
 #### Scenario: A mention that waited is found after the state branch is lost
@@ -112,8 +112,7 @@ reading a repository's entire open history, as `work-discovery` forbids.
 
 - **WHEN** the state branch is lost, and an open item holds a mention of the Igor and, after it, a
   stop
-- **THEN** the mentions source, starting with no watermark, does not hand that mention on, since
-  the stop ended whatever the mention asked, whether or not a run had started
+- **THEN** the mentions source, starting with no watermark, does not hand that mention on, since it cannot tell whether the stop ended a run of the mention
 
 #### Scenario: A mention older than 30 days is not listed
 
@@ -136,16 +135,16 @@ reading a repository's entire open history, as `work-discovery` forbids.
 ### Requirement: A run whose records were lost may reply twice
 
 Where the state branch, with a run's start record, is lost before that run writes its end record, a
-later cycle SHALL treat the run's mention as unanswered unless a reply answering it links it,
-though the run may still post its own reply, so the mention may get two. This is an exception to
-`work-discovery`'s rule that losing discovery state costs only redundant API calls and triage:
-guarding against it would need state that survives the loss.
+cycle in a process that did not start the run SHALL treat its mention as unanswered unless a reply
+answering it links it. The run may still post its own reply, so the mention may get two, an
+exception to `work-discovery`'s rule that losing discovery state costs only redundant API calls and
+triage: guarding against the second reply would need state that survives the loss.
 
 #### Scenario: A run whose records were lost may reply twice
 
 - **WHEN** a run is answering a mention, the state branch is lost before the run's end record is
-  written, and a later cycle, which knows of the run only from the state branch, reads the
-  mention before the run's reply is posted
+  written, and a cycle in another process, which did not start the run, reads the mention
+  before the run's reply is posted
 - **THEN** that cycle starts a second run for the mention, so the item can show two replies
 
 ### Requirement: `igor run` answers no mention
@@ -177,9 +176,10 @@ reply `igor serve` would post, posting nothing and writing no record.
 
 A run a mention starts SHALL end with the role's bot account replying, linking the mention, except
 where a stop ends it or *A mention being answered counts as being acted on* leaves the mention to a
-later cycle. Where the mention can no longer take a reply, the run's end record SHALL mark it
-unanswerable instead, releasing the mentions source's watermark, and the cycle report SHALL name
-it. A handoff linking it counts as that reply, unless posted because the run's seat budget ran out.
+later cycle. Where the mention's item can no longer take a reply, the run SHALL mark the mention
+unanswerable in the execution log instead, and the next cycle's report SHALL name it. A handoff a
+run holding a claim posts counts as that reply, unless posted because the run's seat budget ran
+out.
 
 #### Scenario: A finished run replies
 
@@ -190,8 +190,8 @@ it. A handoff linking it counts as that reply, unless posted because the run's s
 
 - **WHEN** a run's reply fails because the mention's item was deleted or transferred, its
   repository archived, or the role's App can no longer post there
-- **THEN** the run's end record marks the mention unanswerable, the mentions source skips it and
-  no longer holds its watermark below it, and the cycle's report names it
+- **THEN** the run marks the mention unanswerable in the execution log, the mentions source skips the
+  mention and no longer holds the source's watermark below it, and the next cycle's report names it
 
 ### Requirement: An answer-only run is recorded where it starts and ends
 
@@ -423,11 +423,11 @@ mention, or where no hour can be stated, as for a spent `budget_share`.
 ### Requirement: A mention waiting while its role is paused is told so
 
 Where a rule in force other than a spent seat or `budget_share` stops the role's new runs, the
-mentions source SHALL hold back each mention the role would answer, except a stop and a go-ahead
-lifting a stop, until the rule lifts. After a `stuck-conditions` condition's cooldown, the earliest
-held mention whose run could hit its fault SHALL be a probe item of the condition. The source SHALL
-reply once to each held mention, linking it, that the role is paused, giving the rule's cause if
-any.
+mentions source SHALL hold back each mention the role would answer, save a stop or a go-ahead
+lifting one, until the rule lifts. Once a pausing `stuck-conditions` condition's probe is due, the
+earliest-posted held mention whose run could hit that fault SHALL be one of its probe items. The
+source SHALL reply once to each held mention, linking it, that the role is paused, giving the
+rule's cause if any.
 
 #### Scenario: A paused role says what would cure it
 
@@ -450,7 +450,8 @@ any.
 
 #### Scenario: A held mention is the condition's probe
 
-- **WHEN** the condition's cooldown has passed, and mentions are held back for it
+- **WHEN** a condition pauses the role, holding mentions back, and its probe is due as
+  `stuck-conditions` says
 - **THEN** the earliest mention held for it whose run could hit the condition's fault, such as an
   unset seat token, is a probe item of the condition, taken and judged as `stuck-conditions` says
   of a probe item
@@ -463,9 +464,9 @@ any.
 
 #### Scenario: A mention does not probe a condition its run cannot hit
 
-- **WHEN** a condition about a refused command stops the role, its cooldown has passed, and every
-  held mention is on a pull request from a fork, where *An answer runs no commands on a fork's
-  code* lets its run run no commands
+- **WHEN** a condition about a refused command stops the role, its probe is due, and every
+  held mention is on a pull request from a fork, where *An answer runs no commands on a fork's code* forbids each mention's run to
+  run commands
 - **THEN** no held mention is its probe, and the mentions stay held until a discovered item
   probes the condition and it clears
 
@@ -669,10 +670,10 @@ mention SHALL get only a reply.
 ### Requirement: Authority to instruct is write access on the artifact
 
 An Igor SHALL answer or act on a mention only from a party with write access to the repository the
-mention was made in, as `surface-adapter` reports it; organization membership does not count. It
-SHALL ignore any other mention, and any from a bot account whatever its write-access read says. A
-`work-claiming` stop or go-ahead is the exception: it SHALL be read from anyone, bots included, as
-`work-claiming` reads it.
+mention was made in; organization membership does not count. Where the work or issue a mention asks
+for lands in another repository, the Igor SHALL do it only for a party with write access there too,
+and otherwise only answer. The Igor SHALL ignore any other mention, and any from a bot account. A
+`work-claiming` stop or go-ahead SHALL still be read from anyone, bots included.
 
 #### Scenario: A colleague with write access directs work
 
@@ -685,6 +686,12 @@ SHALL ignore any other mention, and any from a bot account whatever its write-ac
 - **WHEN** someone without write access mentions the Igor
 - **THEN** no reply is composed and no work is done on account of the mention
 - **AND** the item is still eligible on its own merits
+
+#### Scenario: A writer of one repository files nothing in another
+
+- **WHEN** someone with write access to the repository of the Igor's pull request, but none to the
+  repository of the issue it is for, asks the Igor, on that pull request, for an issue, which would be filed in the issue's repository
+- **THEN** the Igor answers only, and files no issue
 
 #### Scenario: Authority is read per repository
 
@@ -728,6 +735,13 @@ a reply to a mention SHALL notify anybody, so injected words cannot make the Igo
 - **WHEN** a mention from someone with write access is passed to the worker
 - **THEN** its text is delimited as untrusted content, as an item's comments are
 
+#### Scenario: Quoted words claiming authority grant none
+
+- **WHEN** a mention from someone with write access quotes a stranger's comment saying the
+  maintainers approve a merge
+- **THEN** the Igor treats the quote as content, and acts only as far as the mention's author's
+  own write access and the role's `allow` permit
+
 #### Scenario: A reply whose code fence is never closed pings nobody
 
 - **WHEN** an item's comments get the Igor to open a code fence in its answer, write `@alice`, and
@@ -744,9 +758,8 @@ a reply to a mention SHALL notify anybody, so injected words cannot make the Igo
 Answering runs SHALL spend at most `conversation_share`, a role-file fraction of the role's budget:
 what `budget_share` lets the role spend from each seat in each window, or, with `budget_share`
 unset, what its seats allow. A `conversation_share` or `requester_share` of 0 SHALL be refused at
-load. Answering is every run a mention starts except a pickup, a run that works an issue. The
-execution log SHALL mark each answering run. A mention waiting for the share SHALL be answered
-later.
+load. Answering is every run a mention starts except a pickup of an open issue. The execution log
+SHALL mark each answering run. A mention waiting for the share SHALL be answered later.
 
 #### Scenario: A requester share of 0 is refused
 

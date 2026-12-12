@@ -37,18 +37,18 @@
       every read has failed to read for 24 hours, counted from the first failed read, whose time
       the execution log records. A read by id that errors changes nothing; the next cycle reads
       again
-- [ ] 1.1a When the mentions source has no watermark, on a role's first start or after the
-      state branch is lost, alongside `work-discovery`'s look-back read, list the open issues
-      and pull requests updated in the last 30 days in each repository it reads (1.2e), read
-      each one's body, comments and review bodies for mentions of the Igor (1.1's matching)
-      posted in those 30 days, and hand on each mention by
-      someone with write access that is not a stop or go-ahead (1.2d), is not followed by a stop
-      on its item, since a later stop ends whatever the mention asked whether or not a run had
-      started, and that is linked by no reply that counts as its answer under 1.2c; a reply giving only
-      the hour seats return, or saying the role is paused or waits for the share, does not
-      count. Hand them on as a read since the watermark would. A mention on an item closed
-      meanwhile is not found: the item no longer takes work. Never GitHub search, as in 1.1. Accept the one
-      duplicate reply a run in flight when its records were lost can cause; do not guard it
+- [ ] 1.1a When the mentions source has no watermark, on a role's first start or after the state
+      branch is lost, alongside `work-discovery`'s look-back read, list the open issues and pull
+      requests updated in the last 30 days in each repository it reads (1.2e), read each one's
+      body, comments and review bodies for mentions of the Igor (1.1's matching) posted in those 30
+      days, and hand on each mention that meets three conditions: it is by someone with write
+      access and is not a stop or go-ahead (1.2d); no stop follows it on its item, since the source
+      cannot tell whether such a stop ended a run of it; and no reply that counts as its answer
+      under 1.2c links it; a reply giving only the hour seats return, or saying the role is paused
+      or waits for the share, does not count. Hand them on as a read since the watermark would. A
+      mention on an item closed meanwhile is not found: the item no longer takes work. Never GitHub
+      search, as in 1.1. Accept the one duplicate reply a run in flight when its records were lost
+      can cause; do not guard it
 - [ ] 1.2 Carry provenance on a candidate: requested by whom, and their words, cut to their first 1,000
       characters with a link to the whole comment
 - [ ] 1.2a Fetch the mentioning comment for each mention. `dropStopped` fetches only comments
@@ -68,14 +68,16 @@
       recorded option also chooses it; a stop naming one does not. A go-ahead where no stop is in
       force is an ordinary mention
 - [ ] 1.2e Read only GitHub, and there only the repositories the role's `sources` name and those
-      holding an open pull request or issue it opened (for a role whose sources are on Linear,
-      only the latter), found from the surface rather than the state branch, so
-      that a lost state branch does not lose which repositories to read. To find them, list open pull requests and issues by the App's
-      bot account with GitHub search's `author:app/<slug>`. Unlike a search for mentions, which 1.1
-      rules out, a search by an App's author works: on 2026-12-05,
-      `repo:adamstallard/igor-throwaway-tests author:app/igor-generalist` returned the App's
-      three issues and its pull request. Read a mention in an item's body
-      with the item's author as requester
+      holding an open pull request or issue it opened (for a role whose sources are on Linear, only
+      the latter), found from the surface rather than the state branch, so that a lost state branch
+      does not lose which repositories to read. To find them, list open pull requests and issues by
+      the App's bot account with GitHub search's `author:app/<slug>`. Unlike a search for mentions,
+      which 1.1 rules out, a search by an App's author works: on 2026-12-05,
+      `repo:adamstallard/igor-throwaway-tests author:app/igor-generalist` returned the App's three
+      issues and its pull request. When a repository joins the set, read its changes back to when
+      the oldest open item the Igor has there was created, since search may index that item after
+      the source's last read. In any repository, the requester of a mention in an item's body is
+      the item's author
 - [ ] 1.2f Hold back answers on a stopped item until it is eligible again, without losing the
       mention
 - [ ] 1.2g In the mentions source, when no seat of the role has headroom or the role has spent its
@@ -88,31 +90,30 @@
       its `budget_share`, none can, since the share bounds the role's own spend and `src/budget.ts`
       states no reset hour for a role passed over for it. That reply does not answer the mention. Hold the source's watermark
       below a held mention, as task 5.0 does for a mention waiting for the conversation share
-- [ ] 1.2h In the mentions source, while a rule in force other than a spent seat or
-      `budget_share` (1.2g) stops the role's new runs, such as a `stuck-conditions` condition on
-      the role or on every seat it could answer on, hold back each mention the role would answer, with 1.2g's
+- [ ] 1.2h In the mentions source, while a rule in force other than a spent seat or `budget_share`
+      (1.2g) stops the role's new runs, such as a `stuck-conditions` condition on the role or on
+      every seat it could answer on, hold back each mention the role would answer, with 1.2g's
       exceptions for a stop and for a go-ahead lifting a stop, and keep the watermark below it
       (1.1). Reply once, linking the mention, that the role is paused, with the cause where the
-      rule gives one, such as what a condition's cure key says would cure it; never post a second such reply to that mention. Where the
-      rule is a stuck condition, once its cooldown has passed, answer the earliest held mention whose run could hit the condition's
-      fault, such as an unset seat token, as the condition's probe item: bid for it with a
-      probe row naming the mentioned item, take it under `stuck-conditions`' *Exactly one Igor
-      takes a due probe, decided by the log after it writes*, with no claim where the run is
-      answer-only (*An answer-only probe item is taken without a claim*), and have its run row
-      name each of its probe rows. Allow a second probe item where *Exactly one Igor takes a due probe…*
-      lets one through: at midnight, a probe row whose append its own Igor gave up on as timed
-      out can still land, ahead of a row another Igor already read as deciding. Do not assume
-      one probe item, so a role whose only incoming work is
-      mentions can clear its condition. An answer-only run that fails on a fault with a cure key
-      puts that key on its run row, since the rebuild of a condition reads
-      its cure key from run rows, and not on its start or end record, which carry a kind that
-      every reader counting runs, that rebuild included, skips. That way the fault counts as recurring
-      and the condition stays. A probe run that fails on its own condition's fault posts no reply
-      that it could not answer, and its mention stays held, to be answered once the condition
-      clears. A run that
-      runs no commands, such as one on a fork's pull request (2.0a), cannot hit a condition about a
-      refused command, so such a mention never probes one; where no held mention could, the
-      condition waits for a discovered item to probe it
+      rule gives one, such as what a condition's cure key says would cure it; never post a second
+      such reply to that mention. Where the rule is a stuck condition, once its probe is due,
+      answer the held mention posted earliest whose run could hit the condition's fault, such as an
+      unset seat token, as the condition's probe item: bid for it with a probe row naming the
+      mentioned item, take it under `stuck-conditions`' *Exactly one Igor takes a due probe,
+      decided by the log after it writes*, with no claim where the run is answer-only (*An
+      answer-only probe item is taken without a claim*), and have its run row name each of its
+      probe rows. Allow a second probe item where *Exactly one Igor takes a due probe…* lets one
+      through: at midnight, a probe row whose append its own Igor gave up on as timed out can still
+      land, ahead of a row another Igor already read as deciding. Do not assume one probe item, so
+      a role whose only incoming work is mentions can clear its condition. An answer-only run that
+      fails on a fault with a cure key puts that key on its run row, since the rebuild of a
+      condition reads its cure key from run rows, and not on its start or end record, which carry a
+      kind that every reader counting runs, that rebuild included, skips. That way the fault counts
+      as recurring and the condition stays. A probe run that fails on its own condition's fault
+      posts no reply that it could not answer, and its mention stays held, to be answered once the
+      condition clears. A run that runs no commands, such as one on a fork's pull request (2.0a),
+      cannot hit a condition about a refused command, so such a mention never probes one; where no
+      held mention could, the condition waits for a discovered item to probe it
 - [ ] 1.3 Requests are their own source and are considered first
 - [ ] 1.4 Tests: mentioned outside the query reaches triage; a stranger's mention outside it
       does not; a request is screened like any other candidate; an answered mention is not
@@ -219,9 +220,10 @@
       I could not answer this. Once the problem is fixed, mention me again and I will try once more.
       ```
 - [ ] 3.3c When a run's reply fails because the mention's item was deleted or transferred, its
-      repository archived, or the role's App can no longer post there, write the end record
-      marked unanswerable. 1.2c skips such a mention, 1.1 stops holding the watermark below it,
-      and the cycle's report names it
+      repository archived, or the role's App can no longer post there, write the end record marked
+      unanswerable, or, for a run doing work, which has no start or end record, mark it on that
+      run's row. 1.2c skips such a mention, 1.1 stops holding the watermark below it, and the
+      cycle's report names it
 - [ ] 3.3d `igor run` takes, triages and replies to no mention; under `--plan` it lists the
       mentions the source would hand on and posts nothing (#242's decision 3 keeps `igor run` a
       dev tool not coordinated with a served role)
@@ -229,10 +231,13 @@
       go-ahead reading, which looks at a comment's opening and at "stop" beside an Igor's name; if
       either matches, reword the reply until neither does, for instance by putting "Answer:"
       before an opening "stop"
-- [ ] 3.4 An answer that opens an issue or acts on a chosen option takes a claim on the item
-      first. On an artifact the Igor authored, the item is the one the artifact is for, found
-      through the tracker adapter's link from the artifact; a push to the artifact claims it too, and
-      the artifact holds no claim. Where the claim fails, answer only
+- [ ] 3.4 An answer that opens an issue or acts on a chosen option takes a claim on the item first.
+      Where the issue or the work lands in another repository than the mention's, such as the
+      repository of the issue the Igor's pull request is for, read the requester's write access
+      there too, and where they lack it, only answer: do no work there and file no issue. On an
+      artifact the Igor authored, the item is the one the artifact is for, found through the
+      tracker adapter's link from the artifact; a push to the artifact claims it too, and the
+      artifact holds no claim. Where the claim fails, answer only
 - [ ] 3.5 Pass a mention's and a reply's text to the worker delimited as untrusted content
 - [ ] 3.6 Tests: the holder keeps the item; a mention on a person's pull request gets an answer
       only; a mention cannot widen permissions; an answer that acts claims first; a mention's
@@ -289,11 +294,11 @@
 ## 7. Documentation
 
 - [ ] 7.1 `README.md`: how to ask an Igor for something, and who it listens to
-- [ ] 7.1a Where `docs/architecture.md` §5.4 states rules this change replaces, rewrite it to
-      this change's: no cap on exchanges per thread or on clarifying questions, authority as
+- [x] 7.1a Where `docs/architecture.md` §5.4 states rules this change replaces, rewrite those rules
+      to this change's: no cap on exchanges per thread or on clarifying questions, authority as
       write access on the artifact (a lore store's `reviewers` without write access are not
-      authority), bot accounts ignored
-      rather than bounded like people, and an out-of-lane request answered rather than declined
+      authority), bot accounts ignored rather than bounded like people, and an out-of-lane request
+      answered rather than declined
 - [ ] 7.2 Record in `docs/architecture.md` that GitHub's moderation cannot restrain an Igor,
       which holds write access, so locking a conversation does not reach it, and that on GitHub
       nothing but `conversation_share` and a stop limits how many comments an exchange posts,
@@ -372,9 +377,12 @@
         window the line shut states its crossing, marked approximate* does;
       - from #242, its wording of the scenario *An item the Igor itself holds is still a
         candidate*, into `work-triage`'s *An item held by another party is never a candidate*;
-      - from #242 too, unless it by then modifies `role-config` itself, its role-file key
-        `workers`: list it as a key in *A role declares its sources, lane, behaviour,
-        permissions, and reviewers*, rewording that requirement to stay within 500
+      - from #242 too, its wording of `work-discovery`'s *Watermarks reduce reconsideration
+        without governing it*, into this change's copy, keeping its clause on the mentions
+        source's own watermark;
+      - from #242 too, its role-file key `workers`, unless #242 by then modifies the two
+        requirements named next itself: list it as a key in *A role declares its sources, lane,
+        behaviour, permissions, and reviewers*, rewording that requirement to stay within 500
         characters, and as an override setting in *Merge semantics differ by field kind*;
       - from #171, its wording of `work-triage`'s *A candidate left untriaged is not a candidate
         triage decided about* (held seats, not a held pool), into this change's copy of that

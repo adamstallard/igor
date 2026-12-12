@@ -27,3 +27,9 @@ configurable.
 
 - **WHEN** someone with write access mentions the Igor on an item another party holds
 - **THEN** the Igor posts its answer without claiming the item
+
+#### Scenario: An issue filed on another tracker takes no claim
+
+- **WHEN** the role claims on Linear and someone with write access asks the Igor, on a GitHub
+  issue, to file an issue
+- **THEN** the Igor files it on Linear and claims neither the GitHub issue nor the new one

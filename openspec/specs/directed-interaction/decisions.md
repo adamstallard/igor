@@ -66,9 +66,7 @@
 - **Rationale: A waiting mention no run can answer is released.**
   A mention held back, such as for a seat, starts no run until its cause ends. If the mention or
   its item is deleted meanwhile, no later read lists it, so no run starts that could mark it
-  unanswerable, and it would hold the watermark for good. A mention whose author's write access
-  cannot be read never runs at all, so no run could mark it unanswerable either. The 24 hours let a passing outage of the permission read
-  heal, while still bounding the hold.
+  unanswerable, and it would hold the watermark for good. The source holds its watermark below a mention whose author's write access it cannot read, so that it can check again, yet hands that mention to no run, so no run could mark it unanswerable either.
   Evidence: with that release off, TLC finds `WatermarkAdvances` violated, `model/negative/NoReleaseDeleted.cfg` against `model/Mentions.tla`, [directed-interaction model](../../changes/directed-interaction/model/Mentions.tla)
 - **Rationale: A mentions source with no watermark finds what still waits.**
   A mentions source with no watermark reads back only `work-discovery`'s look-back window, so a
@@ -150,7 +148,7 @@
   Evidence: GitHub reports who edited a description only through GraphQL's `userContentEdits`, [GitHub's GraphQL reference](https://docs.github.com/en/graphql/reference/interfaces#comment)
   Evidence: #156 settles that on GitHub every Igor is a GitHub App, and rules out one Igor's review acting on another Igor's work, [#156](https://github.com/adamstallard/igor/pull/156)
 - **Rationale: A person with write access can have an Igor file an issue.**
-  The issue goes in the item's own repository, where the item's work is tracked. Filing grants nothing, since a person with write access could
+  The issue goes in the repository of the item the work is for, where that work is tracked: for a mention on the Igor's pull request, the repository of the issue the pull request is for. Filing grants nothing, since a person with write access to the repository it lands in could
   open the issue themselves. Where the role claims on another tracker, the issue goes there
   instead, the tracker where `work-claiming` files a chat request's issue; from a private
   repository, when filed anywhere but the mention's own repository, it carries only a link and the

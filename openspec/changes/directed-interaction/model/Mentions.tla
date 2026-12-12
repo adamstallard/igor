@@ -53,12 +53,13 @@
 (* which in the model covers one later held back, that the role would      *)
 (* answer, until it is answered or marked                                  *)
 (* unanswerable; "at or below" is the model's stand-in for the             *)
-(* requirement's "below". Without HoldUnanswered the model holds           *)
-(* the watermark only as the change once did, below a mention held back,   *)
-(* left untriaged, or whose run ended without its reply. That fails two    *)
-(* ways. First, a cycle can pass a mention whose run is still going, so    *)
-(* when that run crashes or fails on a spent seat budget the watermark has *)
-(* to move back below the read's lower bound to bring the mention back.    *)
+(* requirement's "below". Without HoldUnanswered the model holds the       *)
+(* watermark only below a mention held back, one left untriaged that ties  *)
+(* on `updatedAt` with no candidate taken that cycle, or one whose run     *)
+(* ended without its reply or whose process stopped. That fails two ways.  *)
+(* First, a cycle can pass a mention whose run is still going, so when     *)
+(* that run crashes or fails on a spent seat budget the watermark has to   *)
+(* move back below the read's lower bound to bring the mention back.       *)
 (* Second, work-triage's tie rule drops a candidate left untriaged that    *)
 (* shares its `updatedAt` with one its source triaged that cycle, and the  *)
 (* watermark then passes that mention for good. With HoldUnanswered and    *)
@@ -66,7 +67,6 @@
 (* mention, so a role whose `allow` lacks `comment` pins it below a        *)
 (* mention it never answers.                                               *)
 (*                                                                         *)
-(* TLC found that the spec lacked this watermark rule;                     *)
 (* negative/NoHoldUnanswered.cfg, where TLC finds                          *)
 (* MovesBackOnlyWithinMargin violated, shows the rule is needed.           *)
 (***************************************************************************)
@@ -208,7 +208,7 @@ Take(m) ==
 
 \* What the watermark is held below at the end of a cycle. With
 \* HoldUnanswered, every mention handed on and not yet answered. Without it,
-\* as the change once said: a candidate left untriaged unless it ties on
+\* only these: a candidate left untriaged unless it ties on
 \* `updatedAt` with one taken this cycle (work-triage), a mention held back
 \* for a spent bound, and a mention whose run ended without its reply or
 \* whose run's process no longer serves the role (task 3.3). Either way,

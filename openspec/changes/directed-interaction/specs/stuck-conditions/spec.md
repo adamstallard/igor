@@ -23,3 +23,43 @@ so that its Igor takes the item on that requirement's checks of the log alone.
 - **THEN** its Igor takes no item, so the mention stays held, and appends, for each of its own
   probe rows, a void row naming and ending only that row, as *A probe row names its bid, and a
   void row the probe row it ends* defines a void row
+
+## MODIFIED Requirements
+
+### Requirement: A condition that recurs stops the affected scope from taking new work
+
+Where one cure key is recorded as often as the recurrence threshold, as the cause of a handoff or
+of an answer-only run's failure, the scope that key names SHALL stop taking new items until the
+condition clears, and SHALL say which key stopped it and what would cure it.
+
+A first occurrence opens no condition, with one exception: a refused GitHub App credential opens
+the Igor-scoped condition on its first occurrence, since an Igor whose App is refused can do
+nothing on GitHub.
+
+#### Scenario: A recurring condition stops the scope
+
+- **WHEN** one cure key has been recorded, as the cause of a handoff or of an answer-only run's
+  failure, as often as the recurrence threshold
+- **THEN** the scope that key names takes no new items
+
+#### Scenario: A first occurrence is not a condition
+
+- **WHEN** a cure key is recorded for the first time
+- **THEN** work continues, because a person needs one occurrence to see the fault and its cure
+
+#### Scenario: A refused App credential stops at once
+
+- **WHEN** GitHub refuses the Igor's App credential once
+- **THEN** the Igor-scoped condition opens, and the Igor takes no new item
+
+#### Scenario: The stop names its cure
+
+- **WHEN** a scope stops on a condition
+- **THEN** it states the cure key and what changing it would take, rather than reporting itself
+  unavailable
+
+#### Scenario: The record says which kind of idle this is
+
+- **WHEN** a cycle takes no work because a condition is open
+- **THEN** the decision record names the condition and its key, distinctly from an exhausted
+  budget, from pacing, and from an empty queue

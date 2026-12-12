@@ -207,8 +207,7 @@ its source triaged that cycle SHALL be dropped: the mark passes it until its ite
 
 #### Scenario: A tie inside one source is conceded rather than looped on
 
-- **WHEN** a candidate is left untriaged and shares its `updatedAt` with a candidate the same
-  source triaged in that cycle
+- **WHEN** a candidate that is not a mention is left untriaged and shares its `updatedAt` with a candidate the same source triaged in that cycle
 - **THEN** the mark is not held below it, since no instant separates the two
 - **AND** that source's decided candidates are not triaged a second time
 

@@ -39,11 +39,12 @@ normalized fields, and the time the comment, review or body holding it last chan
 
 ### Requirement: A mention is found by reading the repositories, not by search
 
-A tracker adapter SHALL find a mention by reading the comments, reviews and item bodies changed on
-the given repositories since a time its caller gives. It SHALL match `@` and the Igor's account
-name, in any letter case, less any `[bot]` suffix, with no letter, digit or hyphen just before the
-`@` or just after the name, and not in a quoted line or in code. It SHALL NOT rely on the surface's
-search, which found no mention of an App's bot account where measured.
+A tracker adapter for a surface with repositories SHALL find a mention by reading the comments,
+reviews and item bodies changed on the given repositories since a time its caller gives. It SHALL
+match `@` and the Igor's account name, in any letter case, less any `[bot]` suffix, with no letter,
+digit or hyphen just before the `@` or just after the name, and not in a quoted line or in code. It
+SHALL NOT rely on the surface's search, which found no mention of an App's bot account where
+measured.
 
 #### Scenario: A mention of an App's account is found
 
@@ -99,8 +100,9 @@ read the surface answers by saying the party's account does not exist SHALL repo
 
 ### Requirement: A tracker adapter opens an issue and finds one that links a comment
 
-A tracker adapter SHALL open an issue in a given repository with a given title and body, and
-SHALL find an existing issue whose body links a given comment.
+A tracker adapter SHALL open an issue with a given title and body and, on a surface with
+repositories, in a given repository, and SHALL find an existing issue whose body links a given
+comment.
 
 #### Scenario: The issue is opened where it was asked
 
