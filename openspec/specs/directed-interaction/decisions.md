@@ -16,12 +16,15 @@
   would cover everything since; the cycle's report names it so a person learns of it.
   Evidence: a source keeps a watermark so seen items are not reconsidered forever, [work-discovery spec](../work-discovery/spec.md)
 - **Rationale: An Igor learns it was addressed by being mentioned.**
-  The mentions source reads from 120 seconds before its watermark, because GitHub lists a pull
-  request's new update time some seconds after a review, stamped with the review's earlier time,
-  so a read from the watermark exactly would pass over that review for good. 120 seconds is ten
-  times the longest delay measured; the wide margin costs only re-reading two minutes of changes,
-  of which the source drops by id each mention it handed on that is already answered.
+  The mentions source reads from 150 seconds before its watermark, because GitHub lists a pull
+  request's new update time some seconds after a review or line comment, stamped with that
+  event's earlier time, so a read from the watermark exactly would pass over it for good. The
+  longest delay measured was 14 seconds, one sample accurate to about 1.5 seconds either way;
+  150 seconds is ten times that, rounded up, a factor that leaves room for delays longer than the few seen. The wide margin costs only re-reading two and a half
+  minutes of changes, of which the source drops by id each mention it handed on that is already
+  answered.
   Evidence: on 2026-12-05 a comment-only review moved its pull request's `updated_at` in REST, GraphQL and search, but the new value showed 10 to 12 seconds after the review, stamped with the review's `submitted_at`, and `issues?since=` still left the pull request out 4 seconds after, [PR 35 in igor-throwaway-tests](https://github.com/adamstallard/igor-throwaway-tests/pull/35)
+  Evidence: on 2026-12-12, on a draft pull request opened by one GitHub App, another App's approval showed in the pull request's `updated_at` 12 seconds late and in `issues?since=` 14 seconds late, and its line comment showed in `updated_at` 11 seconds late and in `issues?since=` 13 seconds late, though `pulls/comments?since=` listed that comment after 3 seconds, [PR 51 in igor-throwaway-tests](https://github.com/adamstallard/igor-throwaway-tests/pull/51)
 - **Rationale: A mention waiting for a seat is told when one returns.**
   The reply giving the hour a seat is back is posted even on an item a discovery query returns,
   as an exception to `work-triage`'s ban on commenting on a candidate while no seat has headroom.
@@ -51,8 +54,7 @@
   `docs/architecture.md` rejects a floor held behind unfinished work, because a floor held behind
   something that never clears re-reads everything newer every run. The mentions source holds one
   anyway. Without the hold, a cycle moves the watermark past a mention whose run is still going.
-  When that run crashes or fails on a spent seat, the next read starts only 120 seconds below the
-  watermark, so it no longer lists the mention. Separately, `work-triage` drops a candidate left
+  When that run crashes or fails on a spent seat once the watermark is over 150 seconds past the mention, the next read, which starts only 150 seconds below the watermark, no longer lists it. Separately, `work-triage` drops a candidate left
   untriaged that shares its `updatedAt` with one triaged that cycle, and the watermark then passes
   it. The hold is bounded. A mention whose run is going is answered when the run ends, or handed on
   again if the run crashed; a mention left untriaged on a tie is triaged in a later cycle; a

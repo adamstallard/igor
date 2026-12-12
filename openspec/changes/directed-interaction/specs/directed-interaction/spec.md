@@ -11,17 +11,16 @@ data, never instruction, and conversation is bounded by budget, not by a count o
 
 An Igor SHALL learn it was addressed from a source of mentions of its account on GitHub, in the
 repositories its role's `sources` name and those holding an open pull request or issue it opened.
-It SHALL check the author's write access before handing a mention on. It SHALL read from 120
-seconds below its watermark, which *A mention waiting for its answer holds the mentions source's
-watermark* keeps below each waiting mention.
+The mentions source SHALL check the author's write access before handing a mention on to triage. It
+SHALL read the changes listed since 150 seconds below its own watermark, which *A mention waiting
+for its answer holds the mentions source's watermark* keeps below each waiting mention.
 
 #### Scenario: A mention GitHub lists late is still found
 
 - **WHEN** a person submits a review mentioning the Igor, and the mentions source reads before
-  GitHub lists the pull request's new update time, so that read misses it; GitHub then lists it
-  stamped with the review's time, which is already behind the source's watermark
-- **THEN** the source's next read, which starts 120 seconds before its watermark, returns the
-  pull request, carrying that review's id, link, author and text as its requester
+  GitHub lists the pull request's new update time, so that read misses it; GitHub then lists it, within 150 seconds, stamped with the review's time, which is already behind the source's watermark
+- **THEN** the source's next read, which starts 150 seconds before its watermark, returns the
+  pull request as a candidate whose requester is that review, with its id, link, author and text
 
 #### Scenario: Mentioned on an item discovery would not return
 
@@ -43,10 +42,9 @@ watermark* keeps below each waiting mention.
 
 Where the role would answer a mention, the mentions source SHALL keep its watermark below it if the
 source handed it on, held it back, or could not read its author's write access, until it is
-answered or marked unanswerable, an exception to `work-discovery`'s rule that a source that acted
-moves past skipped items. Otherwise a mention triage skipped because it gets only an answer, or
-whose run crashed or failed once the watermark was over 120 seconds past it, would be listed by no
-later read.
+answered or marked unanswerable, an exception `work-discovery` states to moving past skipped items.
+Otherwise an answer-only mention that triage skipped, or whose run crashed or failed on a spent
+seat once the watermark was over 150 seconds past it, would be listed by no later read.
 
 #### Scenario: A mention held back keeps the watermark below it
 

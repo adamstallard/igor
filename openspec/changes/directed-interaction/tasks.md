@@ -5,31 +5,35 @@
       run in CI by `.github/workflows/tla-directed-interaction.yml`. Keep it passing as the
       rules below change
 
-- [ ] 1.1 A mentions source, so a mention reaches triage through the existing machinery. It
-      lists what changed on each repository it reads (1.2e) since 120 seconds before its
-      watermark (on
-      GitHub, `issues/comments`, `issues` and `pulls/comments`, each with `since`, and the review
-      bodies of each pull request that `issues` returns), and skips by id each comment, review or body
-      it already handed on whose mention is answered (1.2c), even if it was edited since: an edit is not a new request. The source holds its watermark below every
-      mention it handed on that the role would answer until that mention is answered, whether
-      it is held back (1.2g, 5.0), left untriaged (a tie on `updatedAt` included), or being
-      answered by a run that may still fail or crash (3.3). Once nothing is answering a
-      mention still waiting for its answer, the next read hands it on again. The source stops
-      holding its watermark for a mention whose end record marks the mention unanswerable
-      (3.3c), and it never holds its watermark for a mention it will never answer, such as one from
-      someone without write access, or any mention where the role's `allow` lacks `comment`. The 120 seconds are there because a review in the comment
-      state, by the pull request's own author, moved its pull request's `updated_at`, but the new
-      value showed 10 to 12 seconds after the review, stamped with the review's earlier
-      `submitted_at`; 4 seconds after the review, `issues?since=` still left the pull request out.
-      By the time the value shows, the watermark may already be past that stamp
-      ([PR 35](https://github.com/adamstallard/igor-throwaway-tests/pull/35), 2026-12-05).
-      Discovery's own watermark has the same gap, which
-      [#252](https://github.com/adamstallard/igor/issues/252) fixes separately; this task does not. Approvals, reviews by someone
-      else, line comments and comment edits were not measured: measure each once before building,
-      and if one lags more than 12 seconds, raise the margin to ten times its lag. The source matches `@<account>`, the account's `[bot]` suffix dropped,
-      ignoring case, with no letter, digit or hyphen just before the `@` or just after the
-      account name, and not in a quoted line or in code. Never GitHub search: it
-      finds no mention of an App's account
+- [ ] 1.1 A mentions source, so a mention reaches triage through the existing discovery sources and
+      triage. It lists what changed on each repository it reads (1.2e) since 150 seconds before its
+      watermark (on GitHub, `issues/comments`, `issues` and `pulls/comments`, each with `since`,
+      and the review bodies of each pull request that `issues` returns), and skips by id each
+      comment, review or body it already handed on whose mention is answered (1.2c), even if it was
+      edited since: an edit is not a new request. The source holds its watermark below every
+      mention it handed on or held back that the role would answer, until that mention is answered:
+      one held back (1.2g, 5.0), left untriaged (a tie on `updatedAt` included), or being answered
+      by a run that may still fail or crash (3.3). Once nothing is answering a mention still
+      waiting for its answer, the next read hands it on again. The source stops holding its
+      watermark for a mention whose end record marks the mention unanswerable (3.3c), and it never
+      holds its watermark for a mention it will never answer, such as one from someone without
+      write access, or any mention where the role's `allow` lacks `comment`. The 150-second margin
+      is there because a review in the comment state, by the pull request's own author, moved its
+      pull request's `updated_at`, but the new value showed 10 to 12 seconds after the review,
+      stamped with the review's earlier `submitted_at`; 4 seconds after the review, `issues?since=`
+      still left the pull request out. By the time the value shows, the watermark may already be
+      past that stamp ([PR 35](https://github.com/adamstallard/igor-throwaway-tests/pull/35),
+      2026-12-05). Discovery's own watermark has the same gap, which
+      [#252](https://github.com/adamstallard/igor/issues/252) fixes separately; this task does not.
+      On 2026-12-12, on [PR 51](https://github.com/adamstallard/igor-throwaway-tests/pull/51), on a
+      pull request one GitHub App opened, a second App's approval showed in `issues?since=` 14
+      seconds late, and that second App's line comment 13 seconds late, so the margin is 150
+      seconds, ten times the longest lag, rounded up; each was measured once, accurate to about 1.5
+      seconds. A comment edit was not measured: measure it once before building, and if it lags
+      more than 15 seconds, raise the margin to ten times its lag (design.md). The source matches
+      `@<account>`, the account's `[bot]` suffix dropped, ignoring case, with no letter, digit or
+      hyphen just before the `@` or just after the account name, and not in a quoted line or in
+      code. Never GitHub search: it finds no mention of an App's account
 - [ ] 1.1b Each cycle, read by id each mention the source holds its watermark below that no run is
       answering. Where the mention or its item is gone (deleted, transferred, or its repository
       archived), write to the execution log an end record marked unanswerable, as 3.3c does, and
@@ -329,8 +333,12 @@
       `findLinking` and `createIssue`, which the chat path already uses
 - [ ] 8.2b Filing on Linear uses a Linear tracker adapter's issue creation and its search for an
       issue linking the mention. `main` has no Linear adapter, so build the adapter with those two calls
-- [ ] 8.2c Before building 8.2b, measure whether Linear's API finds an issue by a link in its
-      description (design.md)
+- [x] 8.2c Measure whether Linear's API finds an issue by a link in its description. Done on
+      2026-12-12 in a test issue in the frontend team of the Linear workspace the Igors use, a team
+      set aside for tests, since deleted. Its description held a GitHub comment link, as a filed
+      issue carries the link to its mention: `searchIssues` on that link or on the link's comment
+      id, and `issues(filter: {description: {contains: <link>}})`, each found it on the first try,
+      11 seconds after it was made, so 8.2b searches with either
 - [ ] 8.2a Where the mention is on a private repository and the issue is filed anywhere but in
       that repository, on another tracker or in another repository, file the issue with a link to
       the mention and the requester's name only, copying no words.
@@ -355,8 +363,13 @@
       [issue 28](https://github.com/adamstallard/igor-throwaway-tests/issues/28), nobody was
       notified, whereas the App's control comment with a plain `@`, on issue 27, sent a
       notification. Measured 2026-12-05; written into 8.2
-- [ ] 8.7b Before building filing on Linear, measure whether `@`, U+200B and a name notifies
-      anybody in a Linear issue's description, as 8.7a did on GitHub (design.md)
+- [x] 8.7b Measure whether `@`, U+200B and a name makes a mention in a Linear issue's description,
+      as 8.7a did on GitHub. Done on 2026-12-12 in the same test issue, written through
+      `issueCreate`: a plain `@` and the name became a user mention node, with its `notify`
+      attribute unset, which Linear's API documentation describes as a mention that does not
+      notify; `@`, U+200B and the name stayed plain text. So 8.2's U+200B rule applies on Linear
+      unchanged. Whether a plain `@` notifies there was not measured, since U+200B makes no mention
+      at all
 - [ ] 8.8 Tests for each, including an edited-in question, a reply from someone without write
       access, a second request for the same issue, a copied `@` (compare code points, since
       U+200B is invisible), a fence line inside a `<details>` block, and a filed issue that a role's query finds
