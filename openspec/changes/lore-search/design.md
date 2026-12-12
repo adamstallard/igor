@@ -92,8 +92,8 @@ on miss checks, and
   pull request body. The worker can still restate the answer in its own words in the item's
   repository, whose readers may not see the repository the answer came from. Against that stands only
   the note passed with the answer, that it comes from a more private repository and is not to be
-  quoted in the item; it does not forbid restating. The answer is given so that the public work
-  can use it. With output that repeats a compared answer line refused, and the result left out of the pull
+  quoted in anything the run publishes. The note does not forbid restating, since the answer is
+  given so that the work in the item's repository can use it. With output that repeats a compared answer line refused, and the result left out of the pull
   request body, the risk left is the worker restating private detail in its own words, whether
   or not the item's text steered it. Why
   the run gets the answer, and why such runs are not held for a person, is in the Rationale and

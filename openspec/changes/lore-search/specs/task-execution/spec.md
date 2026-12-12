@@ -401,5 +401,6 @@ only names and fixed words* SHALL bind the ending row and every row written afte
 #### Scenario: A refused draft's single row, which records the step and ends the run, keeps the run's denials
 
 - **WHEN** a two-phase run probing `stuck-conditions`' drafts key has its draft refused, so the row
-  written at that step also ends the run, and the run is not flagged
+  written at that step also ends the run, the run is not flagged, and it was given no answer more
+  private than the lore repository, since `lore-firing` gives such a run a flagged run's ledger row
 - **THEN** that row keeps each command the sandbox denied, whole, as any run's row does

@@ -190,8 +190,9 @@ private level in its run's files* says.
 
 Where a run on a Linear item writes a log or miss file, the item, as the place the file's question
 was asked from, SHALL count as private, the most private level, for that file, its `asked_in` link and
-the sources of a run entry the run draws from the item. No requirement here limits its words in a
-run's transcript or in text the run publishes; `visibility-guard` (#220) is where such a limit belongs.
+the source repositories of a lore entry the run proposes from the item
+(*A run entry's source repositories are those it was drawn from*), so only a private lore
+repository receives the entry.
 
 #### Scenario: A Linear question's file stays off a public branch
 
