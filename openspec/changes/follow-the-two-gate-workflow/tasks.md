@@ -525,9 +525,9 @@ Code is cited by file and name; line numbers drift.
       and with no reviewers; review is then requested separately, through 7.3, from the people
       tasks 4.0 to 4.3 accept.
       *A run makes its held writes when it ends, not while its read waits*: `runItem` makes them
-      at the review-request entry, a lost claim (opening a first run's pull request as
-      `main`'s lost-claim rule publishes work) or a handoff after the push with no read still due, and leaves them unmade in the held
-      store while 13.15's wait or a stop lasts. *An unflagged run that loses its claim offers its work as a draft*: only an unflagged run whose pull request is not yet open, a first run or a build, opens that draft pull request, with a body built from the held store; tests for its scenarios. *A flagged run that loses its claim opens nothing*: a flagged one opens nothing and makes no held write; a test for its scenario. *A lost claim's draft carries only text that passed its steps*: the code writes that body from the passed texts the held store keeps, never from the transcript; a test for its scenario. Phase two's review request (9.5) goes to the people tasks 4.0 to 4.3 accept too
+      at the review-request entry, a lost claim (opening the pull request of a first run or
+      build as `main`'s lost-claim rule publishes work) or a handoff after the push with no read still due, and leaves them unmade in the held
+      store while 13.15's wait or a stop lasts. *An unflagged run that loses its claim offers its work as a draft*: only an unflagged first run or build whose pull request is not yet open opens that draft pull request, with a body built from the held store; tests for its scenarios. *A flagged run that loses its claim opens nothing*: a flagged one opens nothing and makes no held write; a test for its scenario. *A lost claim's draft carries only text that passed its steps*: the code writes that body as any body is built, taking the worker's words only from the passed texts the held store keeps where the role has a step, and from the transcript where it has none; a test for its scenario. Phase two's review request (9.5) goes to the people tasks 4.0 to 4.3 accept too
 - [ ] 13.17 *A review is not acted on while a read is due*: `planCycle` puts the read-due
       resume of 13.15 ahead of `actionableReview` (5.1), so that no revision and no phase two
       starts on an artifact while a read is due on it
@@ -756,7 +756,7 @@ Code is cited by file and name; line numbers drift.
       Where #188's action log is on `main` when this is built, `runItem` puts the log in the held store with the transcript wherever the log holds more than tool names, and writes it as the run ends.
       
       
-      *Each cycle's configuration governs that cycle's steps*: a resuming or finishing cycle uses the role and lore its process holds then; a test for its scenario. *A run cut short starts over*: a held store that cannot be read counts as keeping nothing, and a start-over goes through `planCycle`'s triage and gates as a new run does and moves no watermark; tests for its scenarios. A failed write to the held store is recorded as a failed run, and passed to #173's breaker where #173 is on `main`.
+      *Each cycle's configuration governs that cycle's steps*: a resuming or finishing cycle uses the role and lore its process holds then; a test for its scenario. *A run cut short starts over*: a held store that cannot be read counts as keeping nothing, and a start-over goes through `planCycle`'s triage and gates as a new run does, and is kept out of `toClaim`, the `untaken` ids `settle` receives and the verdicts `passesMark` reads, so it moves no watermark and holds none; tests for its scenarios. A failed write to the held store is recorded as a failed run, and passed to #173's breaker where #173 is on `main`.
       The handoffs of *A role that may open only drafts hands off where the host offers none* and *The follow-up file is a file read from the worker* name the pushed branch, and the loop appends with each the entry that closes the run's record.
       *A first run starts a fresh branch where an unopened branch cannot be finished*: the new branch is named by 13.32's numbering (*A branch name already taken gets a number*), and this task's start-over of a first run whose pull request is not yet open uses it too, and the cycle report names the old branch; the loop deletes no branch; a test for its scenario. `runItem` puts the
       worker's transcript and the paths it left out in the held store, then appends an
@@ -836,7 +836,7 @@ Code is cited by file and name; line numbers drift.
       commit: the findings, the name of each cited issue the read was not given, and both of 13.13's counts, of the pull requests left out of the read and of those left out for an unread permission. A resume of either kind builds what the body says of each read commit since the
       row's commit, other than a read it made itself, from that read's report, or puts 14.11's
       line where the held store keeps none.
-      Every model call the loop makes for a mention's run from its read onward (the read, the fix round and the archive step among them), where #140 counts that run as answering, is passed to `budgetGate` as answering for that mention's requester. A pickup is not such a run: #257 defines it as a run that claims an open issue with no work in flight and works that issue. The spend of those calls counts against #140's `conversation_share` and `requester_share`, which may refuse them except where this paragraph exempts a call below, and 13.37 sorts a refusal by
+      Every model call the loop makes for a mention's run from its read onward (the read, the fix round and the archive step among them), where #257 counts that run as answering a requester (a run a mention asked for), is passed to `budgetGate` as answering for that mention's requester. A pickup is not such a run, since #257 counts it as the Igor's own work, not an answer. The spend of those calls counts against #140's `conversation_share` and `requester_share`, which may refuse them except where this paragraph exempts a call below, and 13.37 sorts a refusal by
       either bound as one that ends without a person. `budgetGate` ties a read to its fix round and the read after that: it chooses a seat for each of those two as for any call, and where it chooses none, and the read's seat is refused only for a reserve (the seat's, or the role's where a change in force gives a role one) or for the role's `budget_share`, it admits the call on that seat. Where #143 is on `main`, a seat counts as refused for a reserve while #143 holds it back because the usage line #143 checks the seat's readings against for the role, the larger of the seat's and the role's reserve, which rises through the window, has passed the seat's last reading, until #143 reads the seat again. A seat that #143 passes over, because none of its readings of some window was taken since that window last reset, still refuses, since nothing then shows it is under 100% of that window. Neither `conversation_share` nor `requester_share` refuses the fix round or the read after it, nor the call of a step a text must pass before the push of a commit that the read, its fix round or the read after it makes. A seat at 100% of a window still refuses them, and so does an open stuck condition on the seat or any rule other than a reserve or `budget_share` that keeps the gate off a seat. `budgetGate` is still called for them, so that each call is given its seat and its spend is recorded against that seat and both bounds. Where either bound refuses the read, the loop posts #140's
       reply that tells a mention its answer waits for the share, under #140's
       conditions for that reply, counting as already given only a reply posted since the
@@ -873,8 +873,7 @@ Code is cited by file and name; line numbers drift.
 - [ ] 13.39 *A role that may open only drafts hands off where the host offers none*
       (`two-phase-workflow`), and `stuck-conditions`' *The first refused draft opens the drafts
       condition*, *A draft-only role on a repository without drafts is a condition on the role*,
-      *The drafts condition's report names its repositories and its cures*, *The drafts
-      condition clears when the role's file changes* and *The drafts condition takes no probe, and no run clears it*. In `openPullRequest`, the error 1.4
+      *The drafts condition's report names its repositories and its cures*, *The drafts condition clears when the role's file changes*, *The drafts condition takes no probe, and no run clears it* and *The drafts condition's cure says to restart the Igor*. In `openPullRequest`, the error that task 1.4
       records for a repository without drafts becomes the handoff, whose execution-log entry
       holds the repository's name and, as its discriminator, a hash of the role's file and of the `allow` it inherits. In
       `src/conditions.ts`: `scopeOf`, `thresholdFor` and `probeAt` for the key;
@@ -883,10 +882,11 @@ Code is cited by file and name; line numbers drift.
       the repository's name, the match against a candidate's repository uses the redacted form.
       Correct each comment and text these requirements make false, in the version on `main`
       when this is built (#224's rewrite once #224 has merged). Tests for every scenario of
-      those six requirements. Where 1.4 finds that error cannot be told from other refusals,
-      build none of this task, and take those six requirements, *The drafts condition holds back only a mention whose run would open a pull request*, *The drafts condition's paused reply
-      names no repository*, 12.6, 14.16 and every passage naming them out of the change before
-      it is archived
+      those seven requirements. Where 1.4 finds that error cannot be told from other refusals,
+      build none of this task, and before the change is archived remove from it those seven
+      requirements, *The drafts condition holds back only a mention whose run would open a pull
+      request*, *The drafts condition's paused reply names no repository*, 12.6, 14.16 and every
+      passage naming them
 - [ ] 13.40 *A script that lacks the `openspec` it needs counts as a script that cannot run*
       and *An open spec-check condition clears on a passing check at a cycle's start*
       (`stuck-conditions`): before each call of spec-check's script, and at the start of each
@@ -932,7 +932,7 @@ Code is cited by file and name; line numbers drift.
       condition takes no held mention as its probe* in `planCycle`. Tests for each scenario of
       every requirement this task names
 - [ ] 13.46 A held mention probes a condition ahead of a run waiting to resume (scenario *A held
-      mention probes ahead of a waiting resume*), an ordering #140 does not state, so this change's scenario states it. Build `planCycle` to offer a held
+      mention probes ahead of a waiting resume*), an ordering #140 does not state, so this change's *While a condition stops the role, a resume is tried only as its probe* states it. Build `planCycle` to offer a held
       mention as the probe before any waiting resume, for a condition that takes a held mention
       as its probe (neither the spec-check nor the drafts condition takes one), with a test for the scenario
 - [x] 13.47 Cite #228's *A held scope stops only claims and bids* in *A probe row holds back no

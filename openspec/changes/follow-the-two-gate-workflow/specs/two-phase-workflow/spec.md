@@ -1198,8 +1198,8 @@ not publish onto a closed pull request's branch*.
 
 ### Requirement: A spec pull request merged without an approval defers its item
 
-Where the Igor's own phase-one artifact merged before phase two published and carried no
-actionable approval then, the Igor SHALL ask on the item, once, whether to build it, saying
+Where the Igor's own phase-one artifact merged before phase two published and carried no actionable approval at its merge, the Igor SHALL ask on the item, once and only in a cycle with a seat to pay for
+triage, as in #141, whether to build it, saying
 that the specification was merged with nothing built and that a reply from a person with
 write access starts the build. The item SHALL then wait. The loop SHALL find that hold from
 its question among the item's comments, not from a stored record.
@@ -1416,9 +1416,9 @@ before a hand-over that followed the merge of the item's phase-two artifact.
 ### Requirement: A first run starts a fresh branch where an unopened branch cannot be finished
 
 Where a run pushed an item's branch, opened no pull request on it and had its record closed,
-because the run was flagged and lost its claim or because its handoff closed it, the item's next
-first run SHALL start a fresh branch from the base. So SHALL a first run started over with no
-pull request open, since nothing shows the old run unflagged. Each new branch is named under *A branch name already taken gets a number*. The cycle
+by a flagged run's lost claim or by its handoff, the item's next
+first run SHALL start a fresh branch from the item's base branch. So SHALL a first run or build
+started over with no pull request open, since no held entry shows the old run unflagged. Each new branch is named under *A branch name already taken gets a number*. The cycle
 report SHALL name the old branch, which the Igor SHALL NOT delete.
 
 #### Scenario: A first run does not build on a flagged run's commit
@@ -1428,6 +1428,26 @@ report SHALL name the old branch, which the Igor SHALL NOT delete.
   the item a later cycle takes it
 - **THEN** the new first run works on a fresh branch from the base, the old branch is left as it
   is, and that cycle's report names it
+
+#### Scenario: A handoff that closed the record leaves its branch behind
+
+- **WHEN** a first run's draft was refused, its handoff closed the run's record and named the
+  pushed branch, and once the repository offers drafts a later cycle takes the item
+- **THEN** the new first run works on a fresh branch from the base, and the old branch is left
+  as it is
+
+### Requirement: An unopened branch with an open record is work in flight
+
+Where an Igor's own run pushed an item's branch, opened no pull request on it and its record is
+still open, the loop SHALL treat the item as having work in flight, as it would an open pull
+request of its own, so a mention on the item gets an answer only and no new run starts on it.
+
+#### Scenario: A pushed branch whose read waits holds its item
+
+- **WHEN** a first run pushed its branch and its read waits for a seat, and a person mentions the
+  Igor on the item asking for work
+- **THEN** the Igor answers the mention and starts no new run on the item
+
 
 
 ### Requirement: An item whose implementation merged starts again only on a new hand-over
@@ -1662,8 +1682,8 @@ its reply.
 
 ### Requirement: A two-phase run holds what a flagged run would withhold until it ends
 
-A two-phase run SHALL keep in the Igor's held store, which neither the code host nor a state-branch reader can read, every write a flagged run would withhold: each model step's transcript, the run's action log (#188) unless that log holds tool names only, the paths left out of its commit and each read's report. It SHALL make those writes, and open its pull request, only as the run ends, and only where it ends unflagged;
-where any step was flagged, #216's rules SHALL decide each of them.
+A two-phase run SHALL keep in the Igor's held store, which nobody can read through the code host or the state branch, every write a flagged run would withhold: each model step's transcript, the run's action log (#188), the paths left out of its commit and each read's report. It SHALL make those writes, and open its pull request, only as the run ends; where any step was flagged, #216's rules SHALL decide each
+write and whether the pull request opens.
 
 #### Scenario: A flag in the fix round keeps the first worker's transcript unwritten
 
@@ -1747,12 +1767,12 @@ the configuration and lore its process holds at that cycle, as the code on `main
 
 ### Requirement: A run cut short starts over
 
-A run is cut short where the held store keeps nothing for it, or the store cannot be read, when a
-later cycle would resume or finish it. That cycle SHALL start it over: rerun the worker as a run
-of its record's kind on the artifact's head (for a first run with no pull request open, a fresh
-branch), answering what the record names; the new run's review-request entry closes the old
-record. A start-over SHALL pass triage and every gate a new run of its kind
-passes, and SHALL move no watermark.
+Where a later cycle would resume or finish a run and the held store keeps nothing for it, or
+cannot be read, that cycle SHALL start the run over: rerun the worker as a run of the kind its
+record names, answering what that record names, on its pull request's head or, with none open,
+a fresh branch. The new run's review-request entry closes the old record. A start-over SHALL
+pass every gate a new run passes, triage included, and, as no source found it, SHALL neither
+move nor hold back a watermark.
 
 #### Scenario: A revision whose process died is started over
 
@@ -2519,7 +2539,7 @@ requested (*Review is requested only from those whose review counts*).
 Where the code host refuses a draft because the repository offers none, and the role's
 `allow` lists `draft-pr` and not `pr`, the loop SHALL open no pull request, and the Igor SHALL
 hand off on the item, saying that the repository offers no draft pull requests and naming the
-pushed branch. With the handoff the loop SHALL write the entry that closes the run's record, and SHALL record the handoff under the cure key `role:<role>:drafts`, with the repository's name in that entry.
+pushed branch. With the handoff the loop SHALL write the entry that closes the run's record, and SHALL record the handoff in that closing entry, under the cure key `role:<role>:drafts` and with the repository's name.
 
 #### Scenario: A role that may open only drafts hands off where there are none
 
@@ -2563,8 +2583,10 @@ since a resumed read's fix round can still flag the run.
 ### Requirement: The held store keeps a run's entry until its record is closed
 
 A run's entry SHALL leave the held store only once the entry that closes its record is written,
-or where #216's rule deletes it (*Under igor run a flagged run's entry may be deleted from the held store*). A run that ends having pushed nothing SHALL delete its entry and make none of its held writes. A cycle that finishes a run whose held writes were made before the closing entry's write
-failed SHALL make none of them again, and SHALL take what the finish needs from the run's held-store entry.
+or where #216's rule deletes it (*Under igor run a flagged run's entry may be deleted from the held store*). But a run that
+pushed nothing SHALL make a failed run's held writes, under #216's rules if flagged, then delete
+its entry. A cycle finishing a run that made its held writes and then failed to write its
+closing entry SHALL make none of them again, taking what it needs from the run's entry.
 
 #### Scenario: A closing entry that failed is finished from the held store
 
@@ -2601,8 +2623,9 @@ and to *An unflagged run that loses its claim offers its work as a draft*.
 ### Requirement: A lost claim's draft carries only text that passed its steps
 
 The body of the draft *An unflagged run that loses its claim offers its work as a draft* opens
-SHALL be one the loop's code writes from what the held store keeps, holding only text that passed
-every step of *Text that must pass a step is passed before the push and stored*.
+SHALL be one the loop's code writes from what the held store keeps, holding only those of the worker's words that passed every step of *Text that must pass a step
+is passed before the push and stored*, or, for a role with no step, the worker's words from the
+transcript.
 
 #### Scenario: A lost claim's draft carries the passed description, not the transcript
 

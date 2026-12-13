@@ -73,13 +73,13 @@ message on the item naming what was committed.
   `openspec/changes/` and one under `src/`
 - **THEN** the commit onto the branch carries the first file and not the second
 
-#### Scenario: With no artifact open, the general rule for a loss applies
+#### Scenario: With no artifact open, the general rule for a loss applies, flagged runs aside
 
 - **WHEN** phase two runs on a fresh `-build` branch after a merged specification, no pull
   request is open for it, and the run loses its claim after its worker finished
 - **THEN** what exists is published as a draft with no reviewers, as *Work finished before a
-  claim is lost is offered, not discarded* has it, unless #216 flagged the run, which then publishes nothing
-  (`two-phase-workflow`'s *An unflagged run that loses its claim offers its work as a draft*)
+  claim is lost is offered, not discarded* has it, unless #216 flagged the run, in which case nothing is published
+  (`two-phase-workflow`'s *A flagged run that loses its claim opens nothing*, tested there)
 
 ### Requirement: The message a lost claim leaves on a two-phase item defers it
 

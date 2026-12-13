@@ -79,12 +79,12 @@ The condition under the spec-check cure key SHALL take no held mention as its pr
 
 ### Requirement: While a condition stops the role, a resume is tried only as its probe
 
-While an open stuck condition stops a role, or the role's instance, from taking items, a
-resume that `two-phase-workflow` gives one of that role's artifacts for a read, a revision or
-phase two SHALL count as taking an item, so the loop makes one only as the condition's probe.
-A resume that finishes a killed run SHALL NOT be held back and SHALL NOT be a probe. *A
-draft-only role on a repository without drafts is a condition on the role* holds back no
-resume at all.
+While an open condition stops a role or its instance from taking items, a
+resume of one of that role's artifacts for a read, a revision or
+phase two SHALL count as taking an item, which a stopped role does only as its probe, a held
+mention taking that probe first. A resume that finishes a killed run SHALL be
+neither held back nor a probe, save as the next requirement says. *A draft-only role on a repository without drafts is a
+condition on the role*'s condition holds back no resume.
 
 #### Scenario: Waiting reads are not all tried while the condition is open
 

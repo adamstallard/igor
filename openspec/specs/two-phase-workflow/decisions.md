@@ -81,10 +81,9 @@
   as it ends unflagged, and opens its pull request only then. A later cycle resumes a run only
   from that store, and a run whose writes it lost is started over (*A run cut short starts
   over*), since nothing published can stand in for them.
-  #188's action log is held with them wherever it holds more than tool names. #188 writes a log
+  #188's action log is held with them. #188 writes a log
   for every run that started the worker, and a log written at the push would therefore publish
-  the first worker's commands and output before a fix round could flag the run. A log of tool
-  names only, which #216's *A flagged run's action log keeps names only* writes for a flagged run, carries no text of the run
+  the first worker's commands and output before a fix round could flag the run.
   ([#188's rule at commit f521f166](https://github.com/adamstallard/igor/blob/f521f166311d3f9f2264343e4a33330816f90814/openspec/changes/keep-action-log/specs/task-execution/spec.md#L3-L8)).
   Rejected: judging the flag per phase, which lets a later phase's flag leave the earlier
   phase's transcript published; and recording the gap as a known limit, which leaves a flagged
@@ -353,13 +352,14 @@
 - **Rationale: Each cycle's configuration governs that cycle's steps.**
   A two-phase run whose read waits, or that a later cycle finishes, spans cycles, and each cycle
   takes the steps it runs under the configuration it read, as on `main`. A cure a person makes,
-  such as raising a reserve or changing `reviewers`, reaches a waiting run at the first step a
-  cycle takes after the process has read it (on `main`, after a restart), and a run's steps use
-  the skills that process loaded for the role as it now reads it.
+  such as editing a role's file or changing `reviewers`, reaches a waiting run at the first step
+  a cycle takes after the process has read the changed file (on `main`, after a restart), and a run's steps use
+  the skills that cycle has for the role: under `igor run` those the process loaded, under
+  `igor serve` those #174 loads from disk for the call.
   Rejected: freezing the configuration of the cycle that started the run, which kept a drafts
   cure from reaching a waiting run, read `workflow` two ways (the run's frozen copy for its steps, the cycle's own for whether to resume it), held a removed seat in use, and
   needed a lore commit `main` does not keep.
-  Evidence: the split read of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at commit d153540c found each of these against the freeze, citing [#208's lore pull at commit 843b995b](https://github.com/adamstallard/igor/blob/843b995b6aa31c075297cd30816edd62205a2c4a/openspec/changes/lore-pull/proposal.md#L210-L212), #153 and #174.
+  Evidence: the split read of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at commit d153540c found these four against the freeze, citing [#208's lore pull at commit 843b995b](https://github.com/adamstallard/igor/blob/843b995b6aa31c075297cd30816edd62205a2c4a/openspec/changes/lore-pull/proposal.md#L210-L212), #153, #174, and #171's *A removed seat file always takes effect*.
 - **Rationale: A run cut short starts over.**
   A run is cut short where the held store, the Igor's own store outside the state branch and the
   code host, keeps nothing for it. A run's transcript, left-out paths and reports are written out only as the run ends, from the held store, so a
