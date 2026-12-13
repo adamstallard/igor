@@ -88,7 +88,7 @@ the function.
 A run's *completed report*, under #216's *A run is flagged when it met a category or lacks its
 completed report*, is the whole report a worker writes to its outbox, marked as whole, holding
 its flag. A run whose model step ends before the Igor has its step's report is flagged under
-#216. #216's *Every model step of an execution counts as a worker run* (at daf99e66) has each
+#216. #216's *Every model step of an execution counts as a worker run* (at ef97cc9a) has each
 model step send such a report, save a step that runs a prompt fixed in Igor's code and is given
 no text of the item. #150's read, fix round and archive step are each given the change, which
 is text of the item, so each sends one, as does a step another change adds before a push, such
@@ -97,8 +97,12 @@ report of every model step after the worker (its proposal's question 4 at 140c50
 read's prompt holds the read's brief and nothing else (*The read's run is a worker's run whose
 prompt is the read's brief alone*), so no instruction of the role can ask the read for its
 report. A change may cite only what is in force when it archives, and #216 archives after
-#150, so #150 cannot name #216's rule as an exception to its own; #216 has to say how the
-read's prompt asks for the report.
+#150, so #150 cannot name #216's rule as an exception to #150's *The read's run is a worker's
+run whose prompt is the read's brief alone*. #216 instead adds to that requirement Igor's fixed
+instruction to send the report (at ef97cc9a). Until #216
+archives, #150 sets the same flag for its own runs in its own words (*A two-phase run is flagged
+by any of its model steps*), and says what a flagged run writes (*A flagged run writes that its
+texts were withheld*).
 
 ## A run finishes in the process that started it
 
@@ -134,16 +138,17 @@ claim of its role* (#242) adopts it: the adopting process catches up an item who
 is open and gives the claim back, and triages any other item again, so the run is started over.
 This change may cite #242's rule because #242 archives before it in issue #204's order.
 
-**What a run holds.** A run keeps the texts #216 withholds from a flagged run in its held store,
+**What a run holds.** A run keeps the texts a flagged run withholds in its held store,
 the memory of its own process, written to no file (*The held store lives only in the run's
-process*). Under `igor serve` each worker runs as a user of its own (#175), so no worker can read it. Under `igor run` a worker runs as the Igor's own user and may read the process's memory, for example through `/proc`; this is a known limit of `igor run`, of the same kind as one #216's design accepts for its lore checkout, where such a worker can read entries outside its role's scope. The run publishes
-what it holds only as it ends, under #216's rules where a step was flagged.
+process*). Under `igor serve` each worker runs as a user of its own (#175), so no worker can read it. Under `igor run` a worker runs as the Igor's own user and may read the process's memory, for example through `/proc`; this is a known limit of `igor run`, of the same kind as one #216's design accepts for its lore checkout, where such a worker can read entries outside its role's scope. The run writes and
+publishes what it holds only after its last model step, just before its push, or at an earlier
+end, and where a step flagged the run, writes only that each text was withheld (*A flagged run writes that its texts were withheld*).
 
 **The push comes after the read** (*The worker's work is pushed after its read*). The run commits
 the worker's work in its tree, makes every read that is due with its fix round and, at phase
 two, the archive step, and pushes everything in one push. A run that ends without publishing
-leaves nothing on the host. Four ends push before the review request without being a run
-that ends without publishing: a lost claim pushes the work and leaves a message on the item,
+leaves nothing on the host but the follow-up issues it filed. Four other ends push but never
+reach a review request, and are not ends without publishing: a lost claim pushes the work and leaves a message on the item,
 and an error the read found in the change, a refused draft and a refused follow-up file each
 push and hand off. A process killed between its push and its review request leaves the push; the entry the
 run wrote before the push lets a later cycle ask its reviewers (*A request for review that could
@@ -161,9 +166,10 @@ each model step's cost as the step ends*).
 
 **A refused step waits in its process for up to an hour** (*A step refused for a seat waits in
 its process up to an hour*). A fix round, the read after it and a step's call are admitted on
-the seat of the call before them where only a reserve or `budget_share` refuses it, so the
-refusals left for them are a seat that #242 passes over because a worker running now spends
-from it, a seat at 100% of a window, a seat with no usage figures, and a removed seat file.
+the seat of the call before them where only a reserve or `budget_share` refuses that seat. The
+refusals left for them include a seat that #242 passes over because a worker running now spends
+from it, a seat at 100% of a window, a seat with no usage figures, and a removed seat file; the
+list is not complete, since an open condition on a seat can refuse them too.
 The first read goes to the gate as a new run, so a reserve reached, a spent `budget_share` and,
 for a mention's run, #140's two bounds can refuse it as well. Each of these refusals clears
 without a person acting, except a removed seat file, which clears so only where another seat

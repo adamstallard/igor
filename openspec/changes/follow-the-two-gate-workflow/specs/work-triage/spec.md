@@ -104,7 +104,8 @@ such a resume before it is claimed.
 #### Scenario: An approval after phase two published is still skipped
 
 - **WHEN** an item's in-flight artifact is this Igor's own, phase two has published on it as
-  `two-phase-workflow` defines that, and a person with authority approves it
+  `two-phase-workflow` defines that, its title no longer carries the specification marker,
+  and a person with authority approves it
 - **THEN** it is skipped: no review is actionable for that phase but a change request, because
   nothing is left for the Igor to do after phase two but merge, which a person does
 

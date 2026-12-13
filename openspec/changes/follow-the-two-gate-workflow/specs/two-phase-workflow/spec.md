@@ -775,11 +775,11 @@ entry's title.
 ### Requirement: A follow-up issue notifies nobody and is filed once
 
 The loop SHALL open each follow-up issue through `surface-adapter`'s *A tracker adapter opens
-an issue*, under which no `@` in it notifies anybody, with a body ending in the adapter's
-non-closing reference to the item. It SHALL log the item and the entry's title in the
-execution log before filing, the URL after. A start-over SHALL reuse an issue logged for the same item
-and title, finding one with no URL as #257's *A filing run records its intent before it
-files* does, and file no second one.
+an issue*, under which no `@` notifies anybody, its body ending in the adapter's non-closing
+reference to the item. Before filing, it SHALL log the repository, item and entry title in the
+execution log, and the URL after. A start-over SHALL reuse an issue logged for the same
+repository, item and title, looking up one logged with no URL as #257's *A filing run records
+its intent before it files* does.
 
 #### Scenario: A mention in an entry notifies nobody
 
@@ -796,7 +796,7 @@ files* does, and file no second one.
 #### Scenario: An issue whose run is never started over stays open
 
 - **WHEN** a phase two filed an issue for an entry and then ended without publishing, and no
-  start-over follows
+  start-over follows or its start-over writes no entry of that title
 - **THEN** the issue stays open, linked from nothing on the branch
 
 ### Requirement: The follow-up file is a file read from the worker
@@ -986,11 +986,11 @@ the item.
 
 ### Requirement: A phase two killed after its push is started over on its pull request's head
 
-Where an own open two-phase artifact's head holds commits with phase two's trailer and its title
-still carries the specification marker, the item SHALL be a candidate for a new phase-two run on
-that head, answering the approval the cut-off run answered though that run's push ended it. *A phase two that implements nothing hands off* SHALL measure that
-run's implementation from the approved commit, and the run SHALL write the title, body and
-linkage as phase two does.
+Where a commit of an own open two-phase pull request records a phase-two worker's answer and the
+pull request's title still carries the specification marker, the item SHALL be a candidate for
+a new phase-two run on its head, answering the approval the killed run's push ended. It SHALL first make any read that is due. *A phase two that implements nothing hands
+off* SHALL measure its implementation from the approved commit, and the run SHALL write the
+title, body and linkage as phase two does.
 
 #### Scenario: A phase two killed before its title was rewritten is started over
 
@@ -1597,12 +1597,12 @@ mention's run, which requests no other review, SHALL make this request after its
 
 ### Requirement: A two-phase run holds back, until its last model step, what a flagged run would withhold
 
-A two-phase run SHALL keep in its held store every text a flagged run would withhold in full or
-in part: its transcripts, its reads' reports, the paths it left out, its steps' citations and
-its questions-branch files, and any excerpt of a step's output. It SHALL write or publish them
-only after its last model step and
-before its push, or at a lost claim, a handoff that ends it, a stop or an end without
-publishing; where the run is flagged, it SHALL write only what a flagged run may.
+A two-phase run SHALL keep in its held store every text a flagged run would withhold: each model
+step's transcript and citations, its reads' reports, the paths it left out, its questions-branch
+files and any excerpt of a step's output. It SHALL write or publish them only after its last
+model step and before its push, or at a lost claim, a handoff that ends it, a stop or an end
+without publishing; a flagged run SHALL write them only as *A flagged run writes that its
+texts were withheld* allows.
 
 #### Scenario: A flag in the fix round keeps the first worker's transcript unwritten
 
@@ -1621,9 +1621,11 @@ publishing; where the run is flagged, it SHALL write only what a flagged run may
 
 ### Requirement: A two-phase run is flagged by any of its model steps
 
-A two-phase run SHALL count as *flagged* where any of its model steps reports a sensitive
-question, or ends before the Igor has that step's whole report, written to its outbox and
-marked whole by the step.
+A two-phase run SHALL count as *flagged* where the report of any of its model steps marks any
+value as met, a category Igor does not know included, or where a step asked for a report
+ends before the Igor has its whole report, written to its outbox and marked whole by the step.
+A step that runs a prompt fixed in Igor's code and is given no text of the item is asked for no
+report.
 
 #### Scenario: A read cut off before its report flags the run
 
@@ -1631,13 +1633,26 @@ marked whole by the step.
   report
 - **THEN** the run counts as flagged, though the worker's own report was whole
 
+### Requirement: A flagged run writes that its texts were withheld
+
+Where a two-phase run is flagged, it SHALL write, in place of each text its held store keeps,
+only a line saying that text was withheld, an exception to `task-execution`'s *Transcripts and
+outcomes are captured to the state branch*. It SHALL publish no excerpt of a step's output,
+and SHALL still write its outcome and its steps' cost rows.
+
+#### Scenario: A flagged run writes a withheld line for its transcript
+
+- **WHEN** a first run's fix round flags the run, and the run then ends
+- **THEN** the state branch holds the run's outcome and a line saying its transcript was
+  withheld, and none of the transcript's words
+
 ### Requirement: A two-phase run records each model step's cost as the step ends
 
-Each model step of a two-phase run SHALL be recorded as the step ends, in an execution-log row
-of its own kind, which the code that counts runs skips, carrying the seat the step ran on, the time
-it ended and its cost, so that `seat-budget` charges the cost to that seat and window. The
-run's outcome SHALL be written as the run ends. A process killed between steps leaves the rows
-of the steps that ended.
+Each model step of a two-phase run SHALL be recorded as the step ends, in an execution-log row of
+its own kind, which the code that counts runs or conditions skips, carrying the role, the seat the
+step ran on, the time it ended and its cost, so that `seat-budget` charges the cost to that seat
+and window. The run's outcome SHALL be written as the run ends. A process killed between steps
+leaves the rows of the steps that ended.
 
 #### Scenario: A read on another seat is charged to that seat
 
@@ -1650,6 +1665,19 @@ of the steps that ended.
 - **WHEN** the process is killed during a run's fix round, after its worker and read ended
 - **THEN** the rows of the worker and the read are already written, and the gate counts their
   cost
+
+### Requirement: An answering run's step rows count as its spend
+
+Where #140 counts a run as answering a mention, each of its step rows SHALL carry the answering
+mark and the requester, and spend counted for that run SHALL include them, an exception to #140's
+*An answer-only run is recorded where it starts and ends*, under which a run's spend stays on its
+run row.
+
+#### Scenario: A mention's run counts its read toward the requester's bound
+
+- **WHEN** a first run answering a mention runs its worker and then its read
+- **THEN** both step rows carry the answering mark and the requester, and the requester's spend
+  counts both
 
 ### Requirement: The held store lives only in the run's process
 
@@ -1668,16 +1696,17 @@ with the process where the process dies first.
 #### Scenario: A killed process leaves nothing held
 
 - **WHEN** the process is killed during a run's fix round
-- **THEN** nothing the run held is kept anywhere, and the run's next attempt starts with its
-  worker
+- **THEN** nothing the run held reaches the state branch or the code host, and the item's
+  start-over begins with a new worker
 
 ### Requirement: A two-phase run ends in the process that started it
 
 Every step of a two-phase run, from its worker to its review request or reply, SHALL run in the
 process that claimed the item, and no later cycle SHALL resume or finish it. Where a
-step cannot be taken in that process, the run SHALL end without publishing (*A run that ends
-without publishing is started over*). Resuming an artifact for a read due with no run under way,
-and a late request for review, are separate acts that take up no run's state.
+step before the push cannot be taken in that process, the run SHALL end without publishing (*A
+run that ends without publishing is started over*); one after the push ends the run, leaving
+the artifact as pushed. A resume for a read and a late request for review are separate acts that take up no
+run's state.
 
 #### Scenario: A killed process leaves no run for a later cycle
 
@@ -1733,8 +1762,7 @@ without publishing.
 
 Wherever this capability says a run's *model step*, it SHALL mean a model step, as #174 defines
 the term, that the loop makes for the run: the worker, the consistency read, the fix round, the
-archive step, and each model step another change in force adds before a push, such as #153's
-prose pass.
+archive step, and each model step another change in force adds before a push.
 
 #### Scenario: A fix round is one of the run's model steps
 
@@ -1933,10 +1961,9 @@ transcript, and publish them, not the transcript's words.
 ### Requirement: A run whose text its step refuses has failed before it published
 
 Where such a step refuses a run's description or its reply and allows no further try, or
-cannot be run, the run SHALL push nothing, and SHALL write its transcript and its outcome as any
-failed run does. Where the handoff of a run that fails before it publishes was posted, the
-Igor SHALL defer the item until that handoff
-is answered by what `work-triage` counts as an answer, whatever `work-triage` says of a failure
+cannot be run, the run SHALL push nothing and write its transcript and its outcome as any
+failed run does; a two-phase run writes its transcript, or withholds it if flagged, at that end.
+Where that run's handoff was posted, the Igor SHALL defer the item until the handoff is answered by what `work-triage` counts as an answer, whatever `work-triage` says of a failure
 caused by the Igor's own setup.
 
 #### Scenario: A step that cannot be run stops the push
@@ -1949,7 +1976,7 @@ caused by the Igor's own setup.
 
 - **WHEN** a revision's worker has finished, and the role's step refuses the reply with no
   further try allowed
-- **THEN** the run pushes nothing, its transcript is written as a failed run's is, the item gets
+- **THEN** the run pushes nothing, its transcript is written as the run ends, the item gets
   the handoff of a run that fails before it publishes, and the item is deferred until
   that handoff is answered
 
@@ -2130,9 +2157,10 @@ with no reviewers, as `task-execution`'s *Work finished before a claim is lost i
 discarded* publishes a lost claim's work, even where a read is due or `allow` lists `pr`, an
 exception to the opening rule of *The worker's work is pushed after its read*.
 
-#### Scenario: A first run that loses its claim during its read still offers its work
+#### Scenario: A first run that loses its claim after its read still offers its work
 
-- **WHEN** a first run's worker has committed, and its claim is found lost while its read runs
+- **WHEN** a first run's worker has committed, and its claim is found lost after its read
+  ended and before its fix round
 - **THEN** the run ends, pushes the worker's commit, makes its held writes, and opens its pull
   request as a draft with no reviewers, and the run's message on the item names that pull
   request
@@ -2157,7 +2185,7 @@ is passed before the push and stored*, or, for a role with no such step, the wor
 
 #### Scenario: A lost claim's draft carries the passed description, not the transcript
 
-- **WHEN** an unflagged first run loses its claim during its read, and the held store keeps its
+- **WHEN** an unflagged first run loses its claim after its read ended, and the held store keeps its
   worker's transcript and the description that passed its step
 - **THEN** the draft's body holds that description and none of the transcript's words
 

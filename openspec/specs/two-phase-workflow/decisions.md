@@ -73,13 +73,16 @@
   Evidence: the same run on 2026-12-05 as in the entry above: after a recorded read and then `openspec archive`, the script's value named `openspec/specs/two-phase-workflow/decisions.md` as still to be read, [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150)
 - **Rationale: A two-phase run holds back, until its last model step, what a flagged run would withhold.**
   A two-phase run goes on past its first worker to a read, a fix round and, at phase two, an
-  archive step, and any of them can flag the run: #216 flags a run whose worker met a sensitive question, and a flagged run withholds its transcript and any excerpt of its work. #216's rules for a flagged run cover the
-  whole execution, so a flag in the fix round must still keep the first worker's transcript,
+  archive step, and any of them can flag the run (*A two-phase run is flagged by any of its
+  model steps*), and a flagged run writes only that its transcript was withheld and publishes no
+  excerpt of its work (*A flagged run writes that its texts were withheld*). Those rules cover
+  the whole run, so a flag in the fix round must still leave the first worker's transcript,
   the paths left out of the commit and the read's report unwritten, and the pull request's
   body free of excerpts. A run that had already written them could not meet that. So the run
   keeps them in a store no reader of the code host or the state branch sees, writes them only
   as it ends unflagged, and opens its pull request only then. The store is its process's memory,
-  so a run whose process dies has published nothing and is started over.
+  so a run whose process dies before its push has published nothing but any follow-up issue it
+  filed, and is started over.
   #188's action log is held with them, since #216 reduces that log for a flagged run. #188 writes a log
   for every run that started the worker, and a log written before the run ends would therefore
   publish the first worker's commands and output before a fix round could flag the run.
@@ -115,7 +118,8 @@
   the run is done. It pushes once, after its last read, with the read's and the archive's commits,
   and opens its pull request as that push lands, since the opening is one of the writes a flagged
   run withholds (*A two-phase run holds back, until its last model step, what a flagged run would withhold*). A run
-  that ends without publishing then leaves nothing on the code host.
+  that ends without publishing then leaves nothing on the code host but any follow-up issue it
+  filed.
   Rejected: pushing before the read, which leaves a branch that a run ending without publishing
   abandons and that its start-over must step around.
   Evidence: at commit 377d5ed8 the change's entry for *The worker's work is pushed before its read* gave as its only reason "so that a later cycle can run a read that waited for budget", [openspec/specs/two-phase-workflow/decisions.md at 377d5ed8](https://github.com/adamstallard/igor/blob/377d5ed8/openspec/specs/two-phase-workflow/decisions.md)
@@ -233,14 +237,15 @@
   posting nothing meanwhile. Only where the run then ends without publishing does the Igor post
   #171's handoff, before it releases the claim, and that handoff defers nothing. Posted at once,
   the handoff would say the item will be tried again while the same run might still find a seat
-  and publish, leaving a handoff beside published work. #216 flags the run, since #216 flags any run a step of which ended before it sent its
-  completed report, and a model step's report is what #216 judges.
+  and publish, leaving a handoff beside published work. The run is flagged, since the step
+  ended before the Igor had its whole report (*A two-phase run is flagged by any of its model
+  steps*).
   Where no other seat is left, nothing ends the wait but a person, so the run ends at once.
   Rejected: counting it as a kill, which posts nothing, and leaves #171's handoff unposted; and
   letting an archive step a removed seat file ended go on unarchived, as a refused archive
   does, since the seat's loss says nothing about the budget and another seat usually runs the
   step within the hour.
-  Evidence: [#171's seat-budget spec at commit 5b83ea47](https://github.com/adamstallard/igor/blob/5b83ea47/openspec/changes/seat-files/specs/seat-budget/spec.md) ends every worker using a removed seat and hands off its item.
+  Evidence: [#171's seat-budget spec at commit 5b83ea47](https://github.com/adamstallard/igor/blob/5b83ea47/openspec/changes/seat-files/specs/seat-budget/spec.md) ends every worker using a removed seat and hands off its item; #216 at commit ef97cc9a flags any run one of whose steps ended before the step sent its completed report, in `task-execution`'s *A run is flagged when it met a category or lacks its completed report*.
 - **Rationale: A two-phase run ends in the process that started it.**
   A start-over costs one worker run; cross-cycle finishing required a lifecycle across processes
   that kept generating contradictions. A run that a later cycle could finish needed a record
@@ -261,8 +266,8 @@
   worker slot and the run's tree. A session window is five hours, so a seat refused at an
   unknown point of its window comes back within five hours; an hour waits out the resets in the
   first fifth of that, while keeping the slot's idle time well under the six hours a worker may
-  run. A weekly limit that resets past the hour, or any reset named past it, ends the run at
-  once, and its start-over costs one worker run.
+  run. Where every seat the role draws on names a reset past the hour, as a weekly limit does,
+  the run ends at once, and its start-over costs one worker run.
   The waiting run holds no seat: each time it retries during the wait it asks the gate, and the gate chooses a seat
   under the same admission rules as at the first ask, so the run keeps no seat from the role's other workers.
   Rejected: waiting for any reset, which can hold a slot for days; and not waiting, which

@@ -22,8 +22,8 @@ unlike those on other hosts.
 
 - **WHEN** a loop that a person started with `igor run`, whose runs name no instance, cannot
   run spec-check's script
-- **THEN** that loop writes no entry under the key, and each later cycle of it tries the read
-  again
+- **THEN** that loop writes no entry under the key, and each later cycle of that loop tries the
+  script again
 
 ### Requirement: A cycle on which the script runs ends the spec-check key's count
 

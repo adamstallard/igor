@@ -71,7 +71,8 @@ measured yet, each with a fallback.
 - **A run finishes in the process that started it, or starts over.** Every step of a run, from
   its worker to its review request or reply, runs in the process that claimed the item. A step the
   budget gate refuses for a cause that clears without a person (a seat at 100% of a window, a
-  reserve, a share or a mention bound) waits in that process for up to an hour. Where a step is
+  reserve, a share or a mention bound) waits in that process for up to an hour, save a mention's
+archive step that the mention's share refuses, which goes on unarchived. Where a step is
   refused for a cause that needs a person, or is still refused after the hour, the run ends
   without publishing: it pushes nothing, releases its claim in silence save for a handoff
   `seat-budget`, `stuck-conditions` or #171 requires for its cause, and any Igor serving
@@ -79,15 +80,17 @@ measured yet, each with a fallback.
   did not ask (a late review request), or run a consistency read made due on an open artifact
   by a change such as a base merge. A phase two killed after its push is not resumed: a new
   phase-two run takes the item on its pull request's head.
-- **Until a run ends, it publishes none of the texts #216 would withhold were the run later
-  flagged.** #216 flags a run that met a sensitive question, and a flagged run withholds its
-  transcript and any excerpt of its work. A two-phase run keeps those texts in the memory of
-  its own process and publishes them only as it ends; #216's rules decide what a flagged run
-  writes.
+- **Until a run ends, it publishes none of the texts a flagged run withholds.** A run is
+  flagged where any of its model steps reports any value as met, or ends without its whole
+  report, and a flagged run writes only that its transcript and each other held text were
+  withheld, and publishes no excerpt of its work. A two-phase run keeps those texts in the
+  memory of its own process and publishes them only after its last model step, before its
+  push.
 - **The in-flight skip gains exceptions for two-phase artifacts.** An Igor's own phase-one artifact carrying a
   current approval or change request is resumed rather than skipped, as an artifact of its own
-  that can no longer merge already is. So is one past phase one that carries a change request, and
-  any own two-phase artifact on which a consistency read is due.
+  that can no longer merge already is. The same holds for its own artifact past phase one that
+  carries a change request, any own two-phase artifact on which a consistency read is due, and one whose phase two was
+  killed after its push, which a new phase-two run takes.
 
 This change is stacked on seven open changes, as this proposal's `Builds on:` lines say: #175,
 #228, #82, #100, #140, #257 and #141. It needs nothing of #100's own: #100 is listed only because
@@ -130,8 +133,8 @@ Explicitly out of scope:
 `model/RunLifecycle.tla` is a TLA+ model of two-phase runs that finish in the process that
 started them. Two processes of the role take an item's runs; either can be killed between any
 two steps, the budget gate can refuse a step for longer than the run waits, and a person can review
-meanwhile. TLC checks what the code host and the execution log are left holding: nothing a run
-ends without publishing reaches the host, a start-over never builds on a branch an earlier run
+meanwhile. TLC checks what the code host and the execution log are left holding: nothing of a run
+that ends without publishing reaches the host (follow-up issues it filed are left out of the model), a start-over never builds on a branch an earlier run
 left without a pull request, and a run killed after its push still gets its reviewers asked.
 Each invariant's comment names the requirement it checks. Each lifecycle rule the change adopts is a
 constant of the model, TRUE as specified, and each configuration under `model/negative/`
