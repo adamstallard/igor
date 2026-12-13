@@ -66,6 +66,15 @@
   still hold up, and a reply saying the answer waits for the share would name the wrong cause; the pause reply says why the answer waits and gives no time. One
   reply, not both, keeps the mention from getting two fixed replies that disagree.
   Evidence: a condition clears only when its probe finds the fault cured, at no time known in advance, [stuck-conditions spec](../stuck-conditions/spec.md)
+- **Rationale: A run that ends to be started over leaves its mention waiting.**
+  Only a run that does work for a mention, which `mention-work` adds, can end this way; an
+  answer-only run publishes nothing but its reply. Such a run, ending without publishing because a
+  step could not be taken in its process, leaves its item to a later run, which starts it over and
+  answers the mention. A failure reply would count as the answer and ask the person to mention the
+  Igor again, though nothing is broken and the answer is still coming. So the run posts nothing
+  and its end record answers nothing. The rule is in this change's own words because #150, which
+  ends runs this way, archives after this change, so its requirement cannot be cited here yet.
+  Evidence: a two-phase run that cannot finish in its process ends without publishing, posts only a handoff its cause requires, releases its claim, and is started over by any Igor of the role, [#150](https://github.com/adamstallard/igor/pull/150)
 - **Rationale: A mention being answered counts as being acted on.**
   A failed run's reply counts as the mention's answer, so the mention stops being acted on once
   it is posted. A run that fails for any reason but a spent seat budget, such as an unset seat

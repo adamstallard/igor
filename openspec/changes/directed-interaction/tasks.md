@@ -266,6 +266,12 @@
       ```
       I could not answer this (cause: <what is stuck, by its kind>). Once the problem is fixed, mention me again for a new answer.
       ```
+
+      A run a mention started that ends without publishing its work because a step could not be
+      taken in its process, such as a read that waited past its hour for a seat, leaving its item
+      to be started over, posts no reply at all. It writes its end record marked started over,
+      which 1.2c does not skip, so the mention waits again (1.1) and the later run that takes the
+      item answers it
 - [ ] 3.3c When a run's reply fails, for any reason, write the end record marked
       unanswerable. 1.2c skips such a mention, it stops waiting (1.1), and the
       cycle's report names it
