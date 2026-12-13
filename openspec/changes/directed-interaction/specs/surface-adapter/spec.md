@@ -114,3 +114,64 @@ read the surface answers by saying the party's account does not exist SHALL repo
 - **WHEN** the permission endpoint returns an error
 - **THEN** the adapter reports that it could not read, not that the party lacks write access
 
+### Requirement: A reply or issue a tracker adapter posts notifies nobody
+
+No `@` in a reply to a mention that a tracker adapter posts, or in the title or body of an issue it
+opens, SHALL notify anybody. On GitHub the adapter SHALL first decode outside code each HTML entity
+GitHub reads as `@`, such as `&#64;`, then write U+200B after every `@` outside code, a package
+scope included, except one inside a URL or right after a letter, digit or `_`, as in
+`git@github.com`, leaving `@` in code as written and writing U+200B where unsure whether an `@` is
+in code or a URL.
+
+#### Scenario: A copied mention notifies nobody
+
+- **WHEN** a reply or an issue body the adapter posts quotes `@alice`
+- **THEN** it shows the name, and Alice is not notified
+
+#### Scenario: A team mention notifies nobody
+
+- **WHEN** a reply the adapter posts holds `@acme/everyone`
+- **THEN** it shows the name, and nobody is notified
+
+#### Scenario: An at sign written as an entity notifies nobody
+
+- **WHEN** a reply or an issue body the adapter posts holds `&#64;alice`
+- **THEN** nobody is notified
+
+#### Scenario: A code fence never closed lets no mention through
+
+- **WHEN** a reply the adapter posts opens a code fence, writes `@alice`, and never closes the fence
+- **THEN** nobody is notified, whichever way the fence is read
+
+#### Scenario: A stray backtick does not let a mention notify
+
+- **WHEN** text the adapter posts holds a single backtick, then later `@alice`, and no backtick
+  closes a code span
+- **THEN** nobody is notified, since a lone backtick opens no code
+
+#### Scenario: A blank line does not let a mention notify
+
+- **WHEN** text the adapter posts holds a backtick, a blank line, `@alice` and another backtick
+- **THEN** nobody is notified, since a code span does not cross a blank line
+
+#### Scenario: Code keeps its at sign
+
+- **WHEN** text the adapter posts holds `npm install @types/node` in a fenced block
+- **THEN** the `@` is written unchanged, so the command can be copied as it stands
+
+#### Scenario: A package scope in prose gets a zero-width space
+
+- **WHEN** text the adapter posts names `@types/node` outside code
+- **THEN** U+200B follows its `@`, since the adapter cannot tell it from a team mention such as
+  `@acme/web-team`
+
+#### Scenario: An at sign after a hyphen or full stop gets a zero-width space
+
+- **WHEN** text the adapter posts holds `cc.@alice` and `x-@alice`
+- **THEN** U+200B follows each `@`, and Alice is not notified
+
+#### Scenario: An identifier keeps its at sign
+
+- **WHEN** text the adapter posts holds `git@github.com:acme/web.git` and
+  `https://example.com/@alice`
+- **THEN** the `@` in each is written unchanged, so each can be copied as it stands

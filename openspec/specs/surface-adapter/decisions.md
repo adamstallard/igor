@@ -13,6 +13,17 @@
   mentions of an App with no user of that name was not measured; reading the repositories
   does not depend on it.
   Evidence: on 2026-10-04 `mentions:dependabot[bot]` and `mentions:github-actions[bot]` returned 0 results, against 3.9 million for `mentions:dependabot`, [bdc3dd4](https://github.com/adamstallard/igor/commit/bdc3dd4); the qualifier is defined for a user, [GitHub's search documentation](https://docs.github.com/en/search-github/searching-on-github/searching-issues-and-pull-requests#search-by-a-user-thats-mentioned-within-an-issue-or-pull-request)
+- **Rationale: A reply or issue a tracker adapter posts notifies nobody.**
+  Each `@` in a reply or an opened issue outside code is followed by U+200B, a zero-width space,
+  so a mention's words that it repeats cannot make the Igor ping anybody. One rule serves both, so
+  replies and issues cannot drift apart. An `@` inside a URL or right after a
+  letter, digit or `_` is left without U+200B: GitHub reads no mention there, and a U+200B would
+  break a URL or address a reader copies. Writing `@` as `&#64;` does not work:
+  it still mentions, since GitHub decodes the entity first. An `@` inside code is left as written,
+  since GitHub does not read it as a mention there, so code the reply carries still works when
+  copied.
+  Evidence: on 2026-12-05 in adamstallard/igor-throwaway-tests, `&#64;name` rendered a mention link and recorded a `mentioned` event, [issue 23](https://github.com/adamstallard/igor-throwaway-tests/issues/23); `@`, U+200B and the name rendered as plain text with no `mentioned` event, [issue 27](https://github.com/adamstallard/igor-throwaway-tests/issues/27#issuecomment-7445984830); that form, posted by the igor-generalist App on issue 28, notified nobody, [issue 28](https://github.com/adamstallard/igor-throwaway-tests/issues/28); the App's plain `@` on issue 27 notified within about 20 seconds, [issue 27](https://github.com/adamstallard/igor-throwaway-tests/issues/27) (igor-throwaway-tests is a private repository; its links open only for its collaborators)
+  Evidence: an `@` only inside an inline code span and a fenced block on PR 51 left the pull request out of `issues?mentioned=`, [directed-interaction design](../../changes/directed-interaction/design.md)
 - **Rationale: A tracker adapter opens an issue.**
   The adapter decodes each entity GitHub reads as `@` to `@`, then writes U+200B after each
   `@` outside code in an issue it opens, so that a name the issue quotes notifies nobody. Inside code,
