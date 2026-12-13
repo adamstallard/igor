@@ -60,6 +60,16 @@ An open condition under the spec-check cure key SHALL clear only through its pro
   calls the script and it runs
 - **THEN** the condition stays open until its probe settles it
 
+### Requirement: The spec-check condition takes no held mention as its probe
+
+The condition under the spec-check cure key SHALL take no held mention as its probe, as an exception to `directed-interaction`'s *A held mention probes the condition that paused its role*: a held mention's run might make no consistency read, and so might never call spec-check's script.
+
+#### Scenario: A held mention is not the spec-check condition's probe
+
+- **WHEN** the spec-check condition is open on an instance, its probe is due, and a mention
+  held because of it is the earliest posted
+- **THEN** the mention is not taken as the probe, and stays held until the condition clears
+
 ### Requirement: While a condition stops the role, a resume is tried only as its probe
 
 While an open stuck condition stops a role, or the role's instance, from taking items, a
@@ -187,7 +197,7 @@ with no artifact of the Igor's open or merged* decides, and SHALL take none as i
 
 - **WHEN** that condition is open, and someone with write access mentions the Igor on an
   issue on which the Igor has opened no two-phase artifact that is open or merged
-- **THEN** the mention is held back as a first run is, gets the paused reply, and is not the  condition's probe
+- **THEN** the mention is held back as a first run is, gets the paused reply, and is not the condition's probe
 - **AND** where it asks the Igor to work that issue, a pickup, it is held and replied to all the
   same, though `directed-interaction`'s pause rule holds only mentions it counts as answering
 
@@ -221,7 +231,7 @@ The probe under `role:<role>:drafts` SHALL be a first run on an issue, perhaps t
 ### Requirement: A drafts probe that settles nothing is followed by a cooldown
 
 Where the drafts probe's run opens no pull request and has no draft
-refused, or a void row ended its probe row where its Igor took the item, the condition SHALL stay open, the next probe waiting a cooldown, as exceptions to *A condition clears by not recurring, and a probe is what observes that* and *Which probe runs settle a condition*. It SHALL be as long as the one before and run from the row ending this probe, its occurrence row under *A row that starts a cooldown is its occurrence row*.
+refused, or a void row recording its item taken ended the probe row, the condition SHALL stay open, as exceptions to *A condition clears by not recurring, and a probe is what observes that* and *Which probe runs settle a condition*. The next probe SHALL wait a cooldown as long as the one before this probe, run from the row ending this probe, which is its occurrence row under *A row that starts a cooldown is its occurrence row*.
 
 #### Scenario: A probe that opens no pull request settles nothing
 
@@ -230,3 +240,8 @@ refused, or a void row ended its probe row where its Igor took the item, the con
 - **THEN** that run counts neither as a recurrence nor as a clearing: the condition stays
   open, and the next issue chosen as the requirement above chooses is the probe only after a
   cooldown of the same length, not at once: each probe costs a worker's whole run
+
+#### Scenario: A void row recording its item never taken starts no further cooldown
+
+- **WHEN** the drafts condition's probe row won its bid, the Igor's claim on the item failed before it took the item, and it appended a void row recording the item never taken
+- **THEN** no further cooldown starts from that void row, as #228's *A void row records whether its item was taken* has it, and the probe stays due

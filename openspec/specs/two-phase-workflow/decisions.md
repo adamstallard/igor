@@ -341,9 +341,10 @@
   security stops, which keep the Igor from reading through, or running, what the worker
   controls. The fourth, the unreadable file, is kept with them so that a phase-one run stops
   wherever any other run stops on a path the worker left: #175 applies all four to every
-  changed path, and a phase-one run is stopped by them wherever any run is, and never commits a
+  changed path, and a phase-one run that holds its claim is stopped by them wherever a run of any other kind that holds its claim is, and never commits a
   path phase one drops; after a lost claim an unreadable file does not stop the run: under #120's rules for a lost claim, the run leaves it out and names it in the lost claim's message, because #120 refuses an unreadable path only for a run that holds its claim.
   Rejected: dropping the path and publishing, which reads nothing from it but would make a
   phase-one run the one kind of run that publishes past those stops.
   Evidence: [#175's *The Igor reads no file on the worker's behalf through a link*](https://github.com/adamstallard/igor/blob/99ba4cf662f95efe49755544337acc25cbbb2e94/openspec/changes/worker-user/specs/task-execution/spec.md#L209-L271) at commit 99ba4cf6 says "A changed path beneath a link, or with more than one hard link, SHALL stop the run", and its scenario *A file the worker made unreadable is not dropped* stops the run on a file the Igor cannot read
   Evidence: [#175's *Nothing the worker writes is executed by the Igor*](https://github.com/adamstallard/igor/blob/99ba4cf662f95efe49755544337acc25cbbb2e94/openspec/changes/worker-user/specs/task-execution/spec.md#L160-L208) at commit 99ba4cf6 says "A changed nested repository with working content SHALL stop the run, naming it"
+  Evidence: [#120's *A path execution cannot read is never silently omitted*](https://github.com/adamstallard/igor/blob/e76bfbeb6c85472f228f954bdc7f8f35bb273cd3/openspec/changes/rename-arrives-whole/specs/task-execution/spec.md#L3-L9) at commit e76bfbeb says a run with an unreadable path "SHALL publish nothing for that run ... and SHALL hand the item off naming the path. Where the claim was lost, the loss rules SHALL govern, their message naming the path"
