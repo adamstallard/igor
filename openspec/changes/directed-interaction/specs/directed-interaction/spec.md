@@ -230,26 +230,6 @@ may get two, an accepted cost.
   before the run's reply is posted
 - **THEN** that cycle starts a second run for the mention, so the item can show two replies
 
-### Requirement: A process that took over a role re-reads before it answers
-
-Where a process that took over a role from a process on another host, which may still be running,
-starts a run for a mention the other process had started a run for, it SHALL re-read the mention's
-item for a reply from the role's App linking the mention before starting the run, starting none if
-it finds one, and again before posting, posting nothing if it finds one. A second reply left
-despite both re-reads SHALL be accepted, as in *A run whose records were lost may reply twice*.
-
-#### Scenario: A reply posted before the new process starts is not repeated
-
-- **WHEN** a process takes over a role from one on another host, whose run for a mention posts its
-  reply before the new process starts a run for that mention
-- **THEN** the new process's re-read finds the reply, and it starts no run for the mention
-
-#### Scenario: A reply posted during the new process's run stops its own
-
-- **WHEN** a process takes over a role from one on another host, starts a run for a mention, and
-  the other process's run posts its reply while the new process's run is going
-- **THEN** the new process's re-read before posting finds that reply, and it posts nothing
-
 ### Requirement: `igor run` answers no mention
 
 `igor run` SHALL take, triage and reply to no mention, so a role's mentions are answered only by
@@ -868,22 +848,19 @@ and otherwise only answer. The Igor SHALL ignore any other mention, and any from
   mentions the Igor
 - **THEN** the mention is treated as a stranger's
 
-### Requirement: A reply built from a more private issue quotes none of its lines
+### Requirement: A run whose reply is more public than an issue it draws on gets only a link to it
 
-Where a run answering a mention works from an issue in a repository more private than the
-mention's, as for a mention on the Igor's pull request for a private issue, its reply SHALL pass
-the line check of `lore-firing`'s "The loop publishes no line of an answer more private than the
-item's repository", which #216 adds later, with that issue's text and comments as the private
-source. On a match, the Igor SHALL post only a notice, in place of the reply, that it held more
-private text.
+Where a run answering a mention would draw on an issue in a repository that some readers of its
+reply cannot read, such as the private issue of the Igor's pull request in a public repository, the
+run SHALL get that issue only as a link, never its text or comments. An issue in another private
+repository counts as one, since each private repository has its own readers.
 
-#### Scenario: A public reply does not quote its private issue
+#### Scenario: A run on a public pull request sees the private issue it is for only as a link
 
 - **WHEN** someone with write access mentions the Igor on its pull request in a public repository,
-  the pull request is for an issue in a private repository, and the run's reply holds a line of
-  that issue's text
-- **THEN** the reply is not posted, and the Igor posts only that the answer held text from a more
-  private repository
+  and the pull request is for an issue in a private repository
+- **THEN** the run answering the mention is given a link to that issue and none of its text or
+  comments, so its reply cannot quote them
 
 ### Requirement: A requester's words are ingested content
 

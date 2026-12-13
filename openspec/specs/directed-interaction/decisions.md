@@ -105,7 +105,12 @@
   the mention again, and preventing that would need a record that survives the loss of the records.
   One duplicate reply, visible on the item, is the accepted cost, and `work-discovery` lists it
   among the losses lost state may cause.
+  It is the only duplicate accepted. A takeover, where a new process serves the role in place of
+  one that no longer does, adds none: under #242, which archives before this change, the
+  displaced process stops its workers before any of them claims, publishes or posts, and a reply
+  a worker posted before then answers the mention, so the mentions source skips it.
   Evidence: every run's transcript and outcome, the execution log's records among them, are written to the state branch, [task-execution spec](../task-execution/spec.md)
+  Evidence: #242's *A serving process that cannot rewrite its record stops its workers* has a displaced process stop its workers before any claim, publication or post, [#242](https://github.com/adamstallard/igor/pull/242)
 - **Rationale: `igor run` answers no mention.**
   `igor run` is a dev tool. Letting it answer mentions would mean coordinating it with a served
   role: a start record naming the host `igor run` runs on, an `igor serve` process on another host
@@ -188,20 +193,13 @@
   that could answer but never act would reply to requests for work it cannot take.
   Evidence: `src/` on `main` holds `github-adapter.ts` and no Linear adapter, [src](../../../src)
   Evidence: #251 holds this change's rules for a role that claims on Linear, [#251](https://github.com/adamstallard/igor/issues/251)
-- **Rationale: A process that took over a role re-reads before it answers.**
-  Under #242, a role moves to another host when a new process takes it over, and the old process,
-  if only paused, can keep running a worker, and the new process reads that worker's start record as belonging to a process that
-  no longer serves the role, so it would answer the mention again. Re-reading for a reply linking
-  the mention before the run and again before posting leaves only a reply posted between the
-  second re-read and the post, an accepted cost, as a lost start record's is.
-  Evidence: #242's design says a paused `igor serve`'s workers can run beside a process on another host that took over, [#242](https://github.com/adamstallard/igor/pull/242)
-- **Rationale: A reply built from a more private issue quotes none of its lines.**
+- **Rationale: A run whose reply is more public than an issue it draws on gets only a link to it.**
   A mention on the Igor's pull request is worked from the issue the pull request is for, which can
-  be in a more private repository, so a public reply could repeat that issue's words. #216's line
-  check, specified in #216 and built with its implementation, refuses the lines of a lore answer
-  from a more private repository in published output, so this change reuses it, with #216
-  widened to take the issue as a source, rather than adding a second check.
-  Evidence: #216 adds the line check, [#216](https://github.com/adamstallard/igor/pull/216)
+  be in a more private repository, so a public reply could repeat that issue's words. What a run
+  may see is bounded by where its output is published: limiting what the run is given, rather than
+  filtering what it writes, keeps the issue's words out of the reply. So nothing waits on the line
+  check #216 adds, an output filter whose change archives after this one.
+  Evidence: this change's *Work on an Igor's own artifact claims the item the artifact is for* has triage judge the issue a pull request is for, not the pull request, [#140](https://github.com/adamstallard/igor/pull/140)
 - **Rationale: A person with write access can have an Igor file an issue.**
   The issue goes in the repository of the item the work is for, where that work is tracked: for a mention on the Igor's pull request, the repository of the issue the pull request is for. Filing grants nothing, since a person with write access to the repository it lands in could
   open the issue themselves. For a mention on a repository that is not public, an issue filed anywhere but the mention's own repository carries only a link and the

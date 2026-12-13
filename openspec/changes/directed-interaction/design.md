@@ -51,16 +51,6 @@ they said* covers none of the three: it puts a link in place of the words only i
 item's own record in the execution log. This closes when #220's implementation merges: its *Nothing from a private
 repository is written to a public state branch* covers all three.
 
-### A public reply's line check against a private issue comes with #216
-
-*A reply built from a more private issue quotes none of its lines* uses the line check that #216
-(`lore-search`) adds, which this change does not build. Until #216's implementation merges, a reply
-built from an issue more private than the mention's repository, such as a public reply built from a
-private issue, is not checked, and can quote it. #216's check compares a reply only with the
-answers its `file-answer` step hands a run from a more private repository's lore. #216 itself must
-widen the check to take such an issue's text and comments as a source too, which issue #204 lists
-among what #216 owes; this change then passes the issue to that check.
-
 ### Lore more private than the item can reach a public reply
 
 A reply on a public repository can repeat lore the worker was given, and `lore-firing` in force

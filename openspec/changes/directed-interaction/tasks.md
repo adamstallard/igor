@@ -252,20 +252,20 @@
       mention whose run on a phase-one pull request waits for its consistency read. Have 1.2c
       skip a mention whose start record has no end record, unless the serving record of the
       process that wrote the start record, as #242's `role-process` defines it, shows that process
-      no longer serves the role, so that a run that crashed blocks nothing. A process the serving record shows no longer serves
-      the role may still be running, as a paused `igor serve` on another host can under #242, so a
-      process that took over the role from it re-reads the item for a reply from the
-      role's App linking the mention before it starts a run for such a mention and again before it
-      posts, starting no run or posting nothing where it finds one; a second reply left despite
-      both re-reads is accepted, as for a lost start record. A lost start record costs at most one duplicate reply, since 1.2c's
+      no longer serves the role, so that a run that crashed blocks nothing. A takeover, where a new process serves
+      the role in place of one that no longer does, adds no second reply: the displaced process,
+      unable to rewrite its serving record, stops its workers before any of them claims, publishes
+      or posts, under #242's *A serving process that cannot rewrite its record stops its workers*;
+      and a reply a worker posted before that is one 1.2c counts, so 1.2c skips the mention. The
+      only duplicate accepted is the one a lost start record allows: with the state branch lost
+      while a run is going, 1.2c finds no start record and hands the mention on again. A lost start record costs at most one duplicate reply, since 1.2c's
       skip of a mention with a reply that counts stops a third reply. Give both records a kind, so that
       readers counting runs, such as spend attribution, skip them. As 1.1 says, the source's
       watermark stays below the mention until it is answered
-- [ ] 3.3e Where a run answering a mention is built from an issue in a repository more private
-      than the mention's, run #216's line check on its reply with that issue's text and comments
-      as the more private source, and on a match post only that the answer held text from a more
-      private repository. Build this on #216's line check once #216's implementation has merged;
-      until then, the missing check is the known limit design.md states
+- [ ] 3.3e Where a run answering a mention would draw on an issue in a repository that some
+      readers of its reply cannot read, including any other private repository, such as the private issue an Igor's pull request in
+      a public repository is for, give the run a link to that issue and none of its text or
+      comments
 - [ ] 3.3a Before an answer-only run posts its reply, read the item for a stop since the run
       started, as a claim's re-read does; on a stop, post nothing and write the end record marked
       stopped. A run that failed because its seat's budget ran out posts no failure reply; one that
