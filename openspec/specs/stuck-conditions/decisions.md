@@ -80,13 +80,13 @@
   cooldown while the other is still running. If that occurrence released the scope, a probe item
   of the new cooldown could be taken while the earlier one runs, and two would run in the stopped
   scope at once. A reader cannot tell such a row from one whose void row is merely in flight, so
-  every unended row holds the scope until it ends by any of the ends the requirement *What ends a probe row* lists. For a row whose void row is merely in flight, the cost is a wait no longer than the lapse rule allows, since no keepalive keeps that row alive. The hold exists to keep a stopped scope stopped, so a clear other
+  every unended row holds the scope until it ends by any of the ends the requirement *What ends a probe row* lists. For a row whose void row is merely in flight, its Igor's keepalives keep the row alive until that void row lands or the Igor gives up appending it, after which the row lapses within the lapse bound; that wait is the cost. A row whose Igor died holds the scope no longer than the lapse rule allows. The hold exists to keep a stopped scope stopped, so a clear other
   than by a probe run, as by a new discriminator, ends the row: no stopped scope is left to keep,
   and the row's hold would stop claims the clear has already let through. The clear ends only the
   probe rows of the condition that cleared (*A clear another way ends only its condition's probe
   rows*): an item probing several keys still probes the others, whose scopes stay stopped, so
   its rows go on holding those scopes, and its run row goes on settling those keys: under *A
-  probe row names its bid, and a void row the probe row it ends*, a run row counts in the cooldown of each of its probe rows not lapsed, ended at a 14-minute gap or ended by its condition clearing. If those rows stopped holding,
+  probe row names its bid, and a void row the probe row it ends*, a run row counts in the cooldown of each of its probe rows not ended for good by a 14-minute gap in its stamps or a clear another way. If those rows stopped holding,
   another Igor's probe of an open key would run beside the item; the evidence for that is the
   `ProbeClaimKeys.tla` Evidence line below. A probe row the clear ended stays ended if the
   condition reopens, so the reopened condition's probe is not held back by a run that no longer

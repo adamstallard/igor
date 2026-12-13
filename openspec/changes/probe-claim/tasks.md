@@ -293,10 +293,9 @@
         and its *A voided probe run's later rows end none of its probe rows* says no later row
         SHALL name them as ending them
       - #150 (`follow-the-two-gate-workflow`): its *A probe row holds back no run its condition lets
-        start* cites *What ends a probe row* for the hold. It must cite *A held scope stops only
-        claims and bids* instead, which says what a hold stops, and keep only what it adds beyond
-        that requirement: that a resume, a run #150 starts again on an item already worked, is no new item the hold
-        stops, though it takes a claim
+        start* must cite *A held scope stops only claims and bids*, which says what a hold stops,
+        and keep only what it adds beyond that requirement: the runs a probe row does not hold back even though each takes its item, which the hold would otherwise stop as taking a new item. #150 at 960fe4e5 meets this need: it cites that requirement,
+        and names three such runs, a resume that finishes a run cut short, a resume, while the drafts condition is open, of an artifact already open, and a build after a merged specification
       - #150 (`follow-the-two-gate-workflow`): where its text says a cooldown takes in meeting rows
         until a new occurrence row starts the next, it must cite this change's *A run already
         under way counts in the cooldown it lands in* and *An occurrence row carries an

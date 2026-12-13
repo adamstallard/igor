@@ -41,11 +41,12 @@ complete list of them, and SHALL fail whole if one of them, or their list, is un
 
 ### Requirement: A probe row names its bid, and a void row the probe row it ends
 
-An Igor bids for a probe with one probe row per key its item probes. The row SHALL name that key,
-the current cooldown's occurrence row as its bid read it, the item and a unique identifier, and
-SHALL count in that cooldown whatever its storage order. A void row SHALL name the identifier of
-the probe row it ends. A probe item's run row SHALL name, and so end, each probe row of its bid,
-and SHALL count in the cooldown of each one not lapsed, ended at a 14-minute gap or by its condition clearing.
+An Igor bids with one probe row per key its item probes. The row SHALL name that key, the current
+cooldown's occurrence row as its bid read it, the item and a unique identifier, and SHALL count in
+that cooldown whatever its storage order. A void row SHALL name the identifier of the probe row it
+ends. A probe item's run row SHALL name, and so end, each probe row of its bid, and SHALL count in
+the cooldown of each one not ended for good by a 14-minute gap in its stamps or a clear another
+way.
 
 #### Scenario: A void row names the probe row it ends
 
@@ -99,11 +100,11 @@ change may end a probe with a row of its own kind.
 
 ### Requirement: An occurrence row carries an identifier, and a cooldown has one occurrence row
 
-Every run row, `check` row (an observation spending no item) and void row SHALL carry an
-identifier unique in the log; a probe row names its occurrence row by that identifier. Of the meeting run rows and `check` rows counting in a cooldown, rows of runs already under way included, the first in storage
-order in a reader's read SHALL be the occurrence row starting the next cooldown; a later
-one SHALL count as no further recurrence, and a row naming one counts in the cooldown the first
-starts.
+Every run row, `check` row (an observation spending no item) and void row, any of which may start a
+cooldown, SHALL carry an identifier unique in the log; a probe row names its occurrence row by it.
+Of a cooldown's meeting run and `check` rows, rows of runs already under way included, the first in
+storage order in a reader's read SHALL be the occurrence row starting the next cooldown; a later
+one SHALL count as no further recurrence, and a probe row naming it counts in the first's cooldown.
 
 #### Scenario: A run row, a check row and a void row carry identifiers
 
@@ -480,7 +481,8 @@ whose Igor keeps it alive, the append deadline, and 5 minutes, the clock skew as
 
 #### Scenario: A role's intervals leave the probe lapse bound unchanged
 
-- **WHEN** a role sets every interval it may set, its claim settle interval and cooldown among them
+- **WHEN** a role sets every interval it may set, its claim settle interval and a condition's
+  cooldown among them
 - **THEN** a probe row lapses 20 minutes after the newest stamp in it or its keepalives, the same
   bound a role that sets no interval gets
 
