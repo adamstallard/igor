@@ -14,7 +14,7 @@
       comment, review or body it already handed on whose mention is answered (1.2c), even if it was
       edited since: an edit is not a new request. The source holds its watermark below every
       mention it handed on or held back that the role would handle, until that mention is answered:
-      one held back (1.2g, 5.0), left untriaged (a tie on `updatedAt` included), or being answered
+      one held back (1.2g, 1.2h, 5.0), or being answered
       by a run that may still fail or crash (3.3). Once nothing is answering a mention still
       waiting for its answer, the next read hands it on again. Keep the set of mentions the
       watermark is held below on the state branch, so a restart keeps it; after a lost state
@@ -39,7 +39,7 @@
       own time, so it needs no more margin. The source matches
       `@<account>`, the account's `[bot]` suffix dropped, ignoring case, with no letter, digit or
       hyphen just before the `@` or just after the account name, and not in a quoted line or in
-      code. Never GitHub search: it finds no mention of an App's account
+      code. Never use GitHub search to find mentions: a search for mentions of an App's bot account finds none
 - [ ] 1.1b Each cycle, read by id each mention the source holds its watermark below that no run is
       answering; read a mention in an item's body, which has no id of its own, at its item's
       address. Do not follow redirects, and count a redirect as a failed read: a transferred issue
@@ -50,7 +50,8 @@
       form 3.3c gives a run's, though no run is behind it, and name the mention in the cycle
       report. The 24 hours are a judgment, one day of failed reads, not a measured figure. Do not
       tell why a read fails: a deleted mention or item, a transfer and the role's App leaving the
-      repository are each released the same way, after the same 24 hours. A mention in a body
+      repository are each released the same way, after the same 24 hours. Also release, the same way, a held mention
+      whose author has no write access when it is read again, with no 24-hour wait. A mention in a body
       stays held while its item reads, even after an edit removes it from the body, as a comment
       mention stays held after its comment is edited
 - [ ] 1.1a When the mentions source has no watermark, on a role's first start or after the state
@@ -80,8 +81,7 @@
       replies do not count as that reply: one giving only the hour a seat returns, from 1.2g or
       from another change's rule, such as the one #150 posts when a mention's run has pushed an
       edit and no seat can run the consistency read of it; one saying only that the role is
-      paused (1.2h); and one saying only that the answer waits for the share (5.0a). The mentions source skips a mention that has any of the following: an end record or run row
-      marking it unanswerable, a reply that counts, a run answering it, or a run that a stop ended (a stop from anyone, as `work-claiming` reads one, ended the run)
+      paused (1.2h); and one saying only that the answer waits for the share (5.0a). The mentions source skips a mention that has any of the following: an end record marking it unanswerable, a reply that counts, a run answering it, or a run that a stop ended (a stop from anyone, write access or not, as `work-claiming` reads one, ended the run)
 - [ ] 1.2d Read a comment that is a stop under `work-claiming` as a stop, never as a request, and
       a go-ahead that lifts a stop in force as a go-ahead, never as a request. A go-ahead where no
       stop is in force is an ordinary mention

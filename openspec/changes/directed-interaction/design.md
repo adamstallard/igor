@@ -13,6 +13,17 @@ each of their mentions is held and then released unanswered after 24 hours, name
 report. Either way the fallback is to read the collaborator list instead.
 *Recommended:* measure before task 2.1 is built.
 
+### Whether answering is built before #220's guard
+
+#220 archives after this change in the archive order issue #204 sets, and code is built in that
+order, so this
+change's code can run before #220's *Nothing from a private repository is written to a public
+state branch* does. Until then, an answering run's transcript can carry a private repository's
+mention to a state branch in a public repository (see *Known Limits* below). The options are to build
+answering after #220's code merges, or to accept the limit until then. *Recommended:* build
+answering after #220's code, since a role whose state branch is in a public repository and that
+answers mentions in a private one is the only case exposed, and the cost of waiting is only that answering is built later.
+
 ## What measurement showed
 
 Each entry names the requirements whose GitHub behaviour it measured. A requirement that rests on
@@ -24,7 +35,7 @@ GitHub behaviour no entry measured is listed under *Waiting* below.
   rounded up, rose from 120 to 150 seconds. A comment edit reached `issues?since=` 4 seconds
   after the edit, stamped with the edit's own time, well inside 150 seconds. Each update kind was
   measured once, accurate to about 1.5 seconds either way.
-- **Searching for mentions of an App's account finds none, and searching for what an App opened finds it**, for *A mention is
+- **Searching for mentions of an App's bot account finds none, and searching for what an App opened finds those items**, for *A mention is
   found by reading the repositories, not by search* and *An Igor learns it was addressed by being
   mentioned*. On 2026-10-04 `mentions:dependabot[bot]` returned no results (`surface-adapter`'s
   decisions.md). On 2026-12-05 `repo:adamstallard/igor-throwaway-tests author:app/igor-generalist`

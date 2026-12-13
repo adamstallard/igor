@@ -80,8 +80,9 @@ claim or work it.
 
 Triage SHALL skip any item the adapter reports as having work already in flight, unless the
 artifact in flight is the Igor's own and cannot merge, or the item comes from a mention by someone
-with write access. An item from a mention gets the answer that `directed-interaction` gives it.
-This rule is universal and MUST NOT be configurable; only its detection is adapter-supplied.
+with write access. Such an item from a mention gets past this skip only to be answered, as
+`directed-interaction` says. This rule is universal and MUST NOT be configurable; only its
+detection is adapter-supplied.
 
 #### Scenario: Item with an open linked artifact skipped
 
@@ -199,6 +200,6 @@ changes.
 #### Scenario: Nothing is posted to an item nobody claimed
 
 - **WHEN** the model stage is skipped for want of a seat
-- **THEN** no comment is posted to any candidate, except the fixed replies `directed-interaction` posts to a mention, such as one giving
-  the hour a seat returns or one saying the role is paused. A mention waiting for a seat is held back before triage, so the reply that it waits for `conversation_share`, posted after triage, is not among them
+- **THEN** no comment is posted to any candidate, except the fixed replies `directed-interaction`
+  posts to a mention the mentions source holds back for a seat or a pause
 - **AND** the cycle's own report is where the Igor says what happened
