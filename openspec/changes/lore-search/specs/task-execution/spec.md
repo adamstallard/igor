@@ -384,9 +384,10 @@ comment or a label.
 
 ### Requirement: A flagged two-phase run's reply names no path left out of its commit
 
-Where #150 has a two-phase run name, in the reply it posts on the item as the run ends, the paths
-it left out of its commit, a flagged run's reply SHALL give only how many there are, as this
-spec's *A flagged run names no path it changed* has it for outcomes and handoffs.
+Where #150 has a two-phase run's reply on the item, posted as the run ends, name the paths the
+run left out of its commit, a flagged run's reply SHALL give only how many there are, as this
+spec's *A flagged run names no path it changed* has it for outcomes and handoffs, since a path any
+of the run's workers chose can hold the sensitive words that flagged the run.
 
 #### Scenario: A two-phase run flagged in its fix round names no left-out path
 
