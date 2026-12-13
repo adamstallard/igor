@@ -1,0 +1,199 @@
+# Runs TLC on the four TLA+ models of the OpenSpec change probe-claim:
+# ProbeClaim.tla, the race for one condition's probe; ProbeClaimKeys.tla, an
+# item bidding for several conditions' keys; ProbeClaimMember.tla, which
+# cooldown a probe row belongs to; and ProbeClaimJudge.tla, how the probe items
+# taken in one cooldown are judged once no bid is still in flight, and how that
+# judgement is recorded in a row of the log.
+#
+# The models allow for two probe items of one cooldown running at once in three ways.
+# First, at midnight a probe row may land late in the earlier day's file, ahead
+# of a probe row that another Igor already read as deciding who takes the
+# item. Whether such a landing ever lets a second item be
+# taken is unproven, as
+# openspec/specs/stuck-conditions/decisions.md says, so the models allow for
+# it. A probe row whose keepalives all fail lapses while its item still runs.
+# And an Igor may void its probe row and then run its item anyway.
+#
+# ProbeClaimMember and ProbeClaimJudge allow for a late midnight row in every
+# configuration. Of their configurations that must pass, only two let a row lapse
+# while its item still runs, ProbeClaimJudgeLapse.cfg and ProbeClaimMemberLapse.cfg;
+# negative configurations may too. ProbeClaim lets a row lapse while its item
+# still runs in ProbeClaimLiveLapse.cfg and ProbeClaimLivenessLiveLapse.cfg. Among the
+# configurations that must pass, only ProbeClaimJudgeLapse.cfg lets
+# an item void its row and then run, and only in ProbeClaimJudgeResidue.cfg
+# can a residue row land, the row a run wrote before its Igor read that the
+# condition had stopped its scope, and a probe run write a row after its run row.
+#
+# Items of two cooldowns can also run at once
+# after the condition clears another way than by a probe's run and then
+# reopens. One such clear is a change in what the condition's runs observe, a
+# new discriminator. The configurations of
+# ProbeClaimMember named *Clear* check that case, and ProbeClaimKeysClear.cfg
+# checks that such a clear of one condition leaves an item's probe row for
+# another condition holding. Once the condition reopens, the earlier item's
+# run is a run under way in a stopped scope, so its Igor ends it at its next
+# reread of the log, within a keepalive interval; no model checks that bound.
+#
+# - "TLC <config>": each configuration the matrix below lists must pass, so a
+#   failure is a regression in the spec or the model. Most have every rule on;
+#   ProbeClaimJudgeNoWait.cfg and ProbeClaimJudgeNoTake.cfg each turn off one
+#   rule, the wait before judging or the take rule, to show that JudgedTogether
+#   holds without it, and ProbeClaimCommitOrder.cfg turns off the probe settle
+#   interval in a store that files no row late, a store the change does not use. The change keeps both rules as a guard against a fault in
+#   either, as openspec/specs/stuck-conditions/decisions.md says. A configuration added to model/ runs only once it is listed.
+# - "TLC negative configurations": each rule the change adopts is switched on by
+#   a constant in a model, and the job runs every file in model/negative/ whose
+#   name matches No*.cfg. Each
+#   turns off one or more of those rules (NoWaitJudge.cfg turns off two, the
+#   wait and the take rule, since either alone keeps JudgedTogether), and may
+#   raise a bound such as MaxLapses or MaxVoidRuns from 0 so the rule has a case
+#   to act on; NoKeepalive.cfg instead lets a working Igor's row lapse as it
+#   would with no keepalives. TLC run with each
+#   such file must find a violation, and a file that passes fails the job: the
+#   models would then not show that what the file turns off is needed.
+#
+# The models are in openspec/changes/probe-claim/model/ until `openspec archive`
+# moves that directory to openspec/changes/archive/<date>-probe-claim/model/, and
+# the change's task 4.5 then moves it to openspec/specs/stuck-conditions/model/
+# and points this workflow there. Until task 4.5 runs, each job runs TLC in
+# the change directory if it exists, and otherwise in the archive directory.
+#
+# To move to another tla2tools.jar release, change TLA_TOOLS_VERSION and
+# TLA_TOOLS_SHA256 together: the checksum step rejects any other file.
+name: TLA+ probe-claim
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'openspec/changes/probe-claim/**'
+      - 'openspec/changes/archive/*-probe-claim/**'
+      - '.github/workflows/tla-probe-claim.yml'
+  pull_request:
+    paths:
+      - 'openspec/changes/probe-claim/**'
+      - 'openspec/changes/archive/*-probe-claim/**'
+      - '.github/workflows/tla-probe-claim.yml'
+
+permissions:
+  contents: read
+
+env:
+  TLA_TOOLS_VERSION: v1.7.4
+  TLA_TOOLS_SHA256: 936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88
+
+jobs:
+  tlc:
+    name: TLC ${{ matrix.config }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        config:
+          - ProbeClaim.cfg
+          - ProbeClaimNothing.cfg
+          - ProbeClaimLateStale.cfg
+          - ProbeClaimCrash.cfg
+          - ProbeClaimCommitOrder.cfg
+          - ProbeClaimRounds.cfg
+          - ProbeClaimRoundsLate.cfg
+          - ProbeClaimLiveness.cfg
+          - ProbeClaimLivenessRoles.cfg
+          - ProbeClaimLivenessLosses.cfg
+          - ProbeClaimLivenessRounds.cfg
+          - ProbeClaimKeys.cfg
+          - ProbeClaimKeysWide.cfg
+          - ProbeClaimKeysClear.cfg
+          - ProbeClaimJudge.cfg
+          - ProbeClaimJudgeNoWait.cfg
+          - ProbeClaimJudgeNoTake.cfg
+          - ProbeClaimMember.cfg
+          - ProbeClaimLiveLapse.cfg
+          - ProbeClaimLivenessLiveLapse.cfg
+          - ProbeClaimJudgeLapse.cfg
+          - ProbeClaimJudgeResidue.cfg
+          - ProbeClaimJudgeCheck.cfg
+          - ProbeClaimMemberLapse.cfg
+          - ProbeClaimMemberClear.cfg
+          - ProbeClaimMemberLivenessClear.cfg
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Fetch tla2tools.jar and check its checksum
+        run: |
+          curl -fsSLo "$RUNNER_TEMP/tla2tools.jar" \
+            "https://github.com/tlaplus/tlaplus/releases/download/$TLA_TOOLS_VERSION/tla2tools.jar"
+          echo "$TLA_TOOLS_SHA256  $RUNNER_TEMP/tla2tools.jar" | sha256sum -c -
+      - name: Run TLC
+        run: |
+          cd "$(ls -d openspec/changes/probe-claim/model openspec/changes/archive/*-probe-claim/model 2>/dev/null | head -n 1)"
+          # A configuration named ProbeClaimKeys* checks ProbeClaimKeys.tla, the
+          # model of bidding for several keys, one named ProbeClaimJudge* checks
+          # ProbeClaimJudge.tla, and one named ProbeClaimMember* checks
+          # ProbeClaimMember.tla; every other one checks ProbeClaim.tla.
+          case "${{ matrix.config }}" in
+            ProbeClaimKeys*) module=ProbeClaimKeys.tla ;;
+            ProbeClaimJudge*) module=ProbeClaimJudge.tla ;;
+            ProbeClaimMember*) module=ProbeClaimMember.tla ;;
+            *) module=ProbeClaim.tla ;;
+          esac
+          java -XX:+UseParallelGC -cp "$RUNNER_TEMP/tla2tools.jar" tlc2.TLC \
+            -workers auto -cleanup -metadir "$RUNNER_TEMP/states" \
+            -config "${{ matrix.config }}" "$module"
+
+  negative:
+    name: TLC negative configurations
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Fetch tla2tools.jar and check its checksum
+        run: |
+          curl -fsSLo "$RUNNER_TEMP/tla2tools.jar" \
+            "https://github.com/tlaplus/tlaplus/releases/download/$TLA_TOOLS_VERSION/tla2tools.jar"
+          echo "$TLA_TOOLS_SHA256  $RUNNER_TEMP/tla2tools.jar" | sha256sum -c -
+      - name: Run TLC on each negative configuration, expecting a violation
+        run: |
+          cd "$(ls -d openspec/changes/probe-claim/model openspec/changes/archive/*-probe-claim/model 2>/dev/null | head -n 1)"
+          # TLC exits 12 for a broken invariant and 13 for a broken temporal
+          # property. Any other code, including 0, fails this step. Each file
+          # finds its violation within a few thousand states, so one worker is
+          # enough.
+          failed=""
+          # A negative configuration whose name ends in Keys.cfg checks
+          # ProbeClaimKeys.tla, one ending in Judge.cfg checks ProbeClaimJudge.tla,
+          # one ending in Member.cfg checks ProbeClaimMember.tla, and every other
+          # one checks ProbeClaim.tla.
+          for cfg in negative/No*.cfg; do
+            case "$cfg" in
+              *Keys.cfg) module=ProbeClaimKeys.tla ;;
+              *Judge.cfg) module=ProbeClaimJudge.tla ;;
+              *Member.cfg) module=ProbeClaimMember.tla ;;
+              *) module=ProbeClaim.tla ;;
+            esac
+            echo "::group::TLC $cfg"
+            set +e
+            java -XX:+UseParallelGC -cp "$RUNNER_TEMP/tla2tools.jar" tlc2.TLC \
+              -workers 1 -cleanup -metadir "$RUNNER_TEMP/states-$(basename "$cfg")" \
+              -config "$cfg" "$module"
+            code=$?
+            set -e
+            echo "::endgroup::"
+            case $code in
+              12|13) echo "$cfg: violation found, as required" ;;
+              *) echo "::error file=$PWD/$cfg::TLC exited $code; a violation was required"
+                 failed="$failed $cfg" ;;
+            esac
+          done
+          if [ -n "$failed" ]; then
+            echo "Failed:$failed"
+            exit 1
+          fi
