@@ -250,6 +250,21 @@ now reads a role's file only at its start.
 - **THEN** its report names the cures and says to update the Igor's copy of the roles and
   restart the Igor; the condition clears when the restarted Igor reads the changed file
 
+### Requirement: No answer-only mention is held for the spec-check or state-directory condition
+
+While the spec-check or the state-directory condition stops the role's instance, a mention whose
+run would only answer it SHALL be neither held back for that condition nor sent its pause reply,
+an exception to `directed-interaction`'s *A mention waiting while its role is paused is told so*.
+Such a run uses neither spec-check's script nor the held store, so it cannot show whether either
+fault is cured, and its row SHALL neither count toward either condition nor clear it.
+
+#### Scenario: A question asked on a host without spec-check is answered
+
+- **WHEN** the spec-check condition stops the role's instance on a host, and someone with write
+  access mentions the Igor, on an item that instance watches, asking a question
+- **THEN** the mention is not held, gets no pause reply, and is answered
+- **AND** the answering run's row neither counts toward the condition nor clears it
+
 ### Requirement: The drafts condition holds back only a mention whose run would open a pull request
 
 Of mentions, pickups included, the drafts condition SHALL hold back only those whose run would be a first run (`two-phase-workflow`'s *An item's first run is one with no artifact of the Igor's open or merged*) or a build in a recorded repository. Holding only these is an exception to *A mention waiting while its role is paused is told so*, whose reply each held one SHALL get.

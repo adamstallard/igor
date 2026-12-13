@@ -693,7 +693,8 @@ Code is cited by file and name; line numbers drift.
       holds its read back, and the cycle that records the read posts the reply; test its
       scenario. For *A read that could not be made is retried, with nothing posted*:
       13.11's cure key is `instance:<role>@<host>:spec-check`, written to the execution
-      log, with a test; it has the shape of #175's instance keys. For *The
+      log in the `occurrence` row kind #228 adds for a key with no run of its own, as this condition takes no probe run (only the row's kind waits on #228: until #228 lands, leave it
+      unset in code), with a test; the key has the shape of #175's instance keys. For *The
       body names each cited issue the read was not given*:
       `prBody` names each issue the change cites that 13.13 could not save for the read,
       in another repository or after a failed fetch, with a test
@@ -887,8 +888,9 @@ Code is cited by file and name; line numbers drift.
       (`two-phase-workflow`), and `stuck-conditions`' *The first refused draft opens the drafts
       condition*, *A draft-only role on a repository without drafts is a condition on the role*,
       *The drafts condition's report names its repositories and its cures*, *The drafts condition clears when the role's file changes*, *The drafts condition takes no probe, and no run clears it* and *The drafts condition's cure says to restart the Igor*. In `openPullRequest`, the error that task 1.4
-      records for a repository without drafts becomes the handoff, whose execution-log entry
-      holds the repository's name and, as its discriminator, a hash of the role's file and of the `allow` it inherits. In
+      records for a repository without drafts becomes the handoff, whose execution-log entry,
+      in the `occurrence` row kind #228 adds for a key with no run of its own, as this condition takes no probe run (only the row's kind waits on #228), holds the
+      repository's name and, as its discriminator, a hash of the role's file and of the `allow` the role inherits. In
       `src/conditions.ts`: `scopeOf`, `thresholdFor` and `probeAt` for the key;
       `carriesDiscriminator` holds for the drafts key too, `discriminatorOf` reads the hash from the handoff's row, and the `current` callback, which `conditionsFrom` takes and passes on to `conditionOf`, gives the hash of what `loadRole` last read (on `main`, `serve` calls `loadRole` only at start, so there the condition closes only after a restart), so a changed hash closes the condition with no row, as `main`'s rule that a changed discriminator closes a condition does. While the condition is open, `planCycle` holds first runs in every repository, and holds builds only in a
       recorded repository; `describeCondition` prints 14.16's cure lines. Where #217 redacts
@@ -956,7 +958,7 @@ Code is cited by file and name; line numbers drift.
       and *An open state-directory condition clears on a write at a cycle's start*. In
       `src/held.ts`, each failed write returns its failure to the caller, which records it under
       `instance:<role>@<host>:state-dir` on the row of the handoff it posts, or else appends an
-      entry of its own, which, where #99 is on `main`, carries the fault's identity (such as
+      entry of its own in the `occurrence` row kind #228 adds for a key with no run of its own, as this condition takes no probe run (only the row's kind waits on #228); where #99 is on `main`, the entry carries the fault's identity (such as
       `EROFS` or `ENOSPC`) and origin as #99's *A recorded failure carries what a reader who was
       not there can act on* has it; `igor run` appends nothing under the key. In `src/conditions.ts`:
       `scopeOf` makes the key instance-scoped, `thresholdFor` counts it as handoffs are
@@ -982,7 +984,11 @@ Code is cited by file and name; line numbers drift.
       condition with no probe stops takes work again once that condition clears. Build this
       after #82's code is on `main`. Tests for the four scenarios this change adds or changes: *A stopped role leaves the
       service running* and the spec-check, drafts and state-directory listing scenarios
-
+- [ ] 13.52 *No answer-only mention is held for the spec-check or state-directory
+      condition*: in the code that holds #140's paused mentions, an answer-only mention is not
+      held for either condition, as #140's code exempts one under a refused-command condition,
+      and its run's row settles nothing for either; a test for its scenario. Build this after
+      #140's code is on `main`
 
 ## 14. The texts people read
 
