@@ -229,10 +229,9 @@
   The issue goes in the repository of the item the work is for, where that work is tracked: for a mention on the Igor's pull request, the repository of the issue the pull request is for. Filing grants nothing, since a person with write access to the repository it lands in could
   open the issue themselves. For a mention on a repository that is not public, an issue filed anywhere but the mention's own repository carries only a link and the
   requester's name, as the rationale entry
-  *An issue filed elsewhere for a mention in a private or internal repository copies none of the mention's words* explains. The Igor makes sure no `@` in the issue notifies anybody, which keeps the people a
-  request names from being pinged by an issue they did not ask for. Each `@` is followed by
-  U+200B, a zero-width space, rather than the copied words being wrapped in a code span, which a
-  backtick or blank line in them would end early.
+  *An issue filed elsewhere for a mention in a private or internal repository copies none of the mention's words* explains. No `@` in the issue notifies anybody, which keeps the people a request names from being
+  pinged by an issue they did not ask for; the `surface-adapter` entry *A tracker adapter opens an
+  issue* says how.
   Evidence: a private repository's issues are visible only to people given access to it, [GitHub's repository visibility docs](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility); write access includes opening issues, [GitHub's repository roles](https://docs.github.com/en/organizations/managing-user-access-to-your-organizations-repositories/managing-repository-roles/repository-roles-for-an-organization)
   Evidence: `@` followed by U+200B in an issue body the App opened notified nobody, while a bare `@` did, [surface-adapter decisions](../surface-adapter/decisions.md)
 - **Rationale: A run doing work gets the issue it works in full.**
@@ -295,11 +294,11 @@
   Evidence: without that check, TLC finds `NoSecondReply` violated, `model/negative/Filing/NoSkipLiveRun.cfg` against `model/Filing.tla`, [mention-work model](../../changes/mention-work/model/Filing.tla)
 - **Rationale: A filing run starts no worker and spends nothing.**
   Triage's model call already reads the mention to decide that it asks for an issue, so it also
-  gives the title and the account of what was asked. A worker would add nothing the issue needs,
-  since the issue carries the requester's own words, and it would spend a seat and the share,
+  gives the title. A worker would add nothing the issue needs, since the issue carries the
+  requester's own words, or, filed elsewhere from a repository that is not public, only a link, and it would spend a seat and the share,
   run commands, and read the item's context, including a private issue the filed issue could
-  leak. With no worker the run spends nothing, waits for no seat or share, and cannot test a
-  refused command's fault.
+  leak. With no worker the run spends nothing after triage, whose model call a seat pays for, waits for no seat or
+  share once triaged, and cannot test a refused command's fault.
   Evidence: triage's model stage reads each candidate that reaches it, [work-triage spec](../work-triage/spec.md)
 - **Rationale: A role that may not comment gets no work from a mention.**
   `directed-interaction` holds no watermark for a mention on such a role and lets it post nothing

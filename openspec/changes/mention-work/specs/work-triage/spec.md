@@ -33,15 +33,14 @@ a skip.
 
 Where triage proceeds on a mention's candidate that *A requested candidate enters triage as an
 ordinary candidate* triages, its verdict SHALL also name the work: a pickup of the open issue,
-acting on a recorded option, or filing an issue, the last with the new issue's title and an account
-of what was asked. The outcome stays proceed or skip, as *The triage outcome is binary and carries
-no confidence score* requires.
+acting on a recorded option, or filing an issue, the last with the new issue's title. The outcome
+stays proceed or skip, as *The triage outcome is binary and carries no confidence score* requires.
 
 #### Scenario: A request to file an issue gets a filing verdict
 
 - **WHEN** someone with write access, on an open issue in the role's lane that nobody else holds,
   asks the Igor to file an issue about a flaky test it mentions
-- **THEN** triage proceeds, naming filing, with a title and an account of what was asked
+- **THEN** triage proceeds, naming filing, with a title for the new issue
 - **AND** a filing run files that issue, and nothing works the open issue
 
 #### Scenario: A request to fix an issue gets a pickup verdict
@@ -63,6 +62,7 @@ discovery's watermark may pass it, as it may not pass a candidate left untriaged
 - **WHEN** a discovery source and the mentions source both return one issue in a cycle, and the
   mention asks for work
 - **THEN** triage considers it once, as the mention's candidate
+- **AND** discovery's watermark moves past the issue, as past any candidate triage decided
 
 ### Requirement: A mention's candidate left untriaged on a tie is not dropped
 

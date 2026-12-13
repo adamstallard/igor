@@ -229,11 +229,11 @@ A claim left by a process that no longer serves the role SHALL hold nothing back
 
 ### Requirement: A mention waiting for the share keeps its triage verdict
 
-A mention waiting for the share SHALL keep its triage verdict across cycles, recorded in the
-execution log as its kind and any chosen option, with none of the mention's words, and its model
-stage SHALL NOT run again. Where that verdict gave it work other than a pickup (a pickup never
-waits for the share), and by the time its run starts the item is held by another party or closed,
-or the Igor's artifact the work is on is closed, that run SHALL only answer.
+A mention waiting for the share, or held under a refused-command condition, SHALL keep its triage
+verdict across cycles, recorded in the execution log as its kind of work and any chosen option,
+with none of the mention's words, and its model stage SHALL NOT run again. Where by the time its
+run starts the item the work is for is held by another party or closed, or the Igor's artifact the
+work is on is closed, that run SHALL only answer.
 
 #### Scenario: A waiting mention whose item changed gets only an answer
 
@@ -316,6 +316,12 @@ filed and answered, its row counting as *A filing run's row meets only its own c
 - **THEN** it keeps its earlier verdict, from the execution log, no model call triages it again,
   and it stays held with no second pause reply
 
+#### Scenario: A pickup kept through a pause whose issue closed gets only an answer
+
+- **WHEN** a mention held under a refused-command condition keeps a pickup verdict, and its issue
+  is closed before the condition clears
+- **THEN** once the condition clears, the Igor answers the mention and does not work the issue
+
 ### Requirement: A requested item records who asked and what they said
 
 Where work is done because somebody asked, the run's entry in the execution log on the state branch
@@ -366,11 +372,11 @@ A role without `issue` in `allow` SHALL NOT file an issue for a mention.
 
 ### Requirement: An issue filed elsewhere for a mention in a private or internal repository copies none of the mention's words
 
-This requirement overrides what *A person with write access can have an Igor file an issue* says of
-carrying what was asked. Where a mention on a repository that is not public (a private or internal
-one) asks for an issue that the Igor files in another repository, the issue SHALL link the mention and
-name who asked, and SHALL copy no words from the mention or its item, so those words stay where
-only the mention's repository's readers can read them.
+This requirement overrides *A person with write access can have an Igor file an issue* on carrying
+what was asked. Where a mention on a repository that is not public (a private or internal one) asks
+for an issue filed in another repository, the issue SHALL link the mention and name who asked,
+under the fixed title "Issue requested in a mention", and SHALL copy no words from the mention or
+its item, nor triage's title, so they stay readable only where the mention is.
 
 #### Scenario: A private pull request's request reaches a public issue as a link
 
@@ -439,10 +445,10 @@ work, matched against the record, never the artifact alone.
 ### Requirement: A filing run starts no worker and spends nothing
 
 A filing run, the run that files an issue for a mention, SHALL start no worker and make no model
-call: it files the title and account of the request that triage's verdict gives, under *A proceed
-on a mention's candidate names the work it gets*. It SHALL spend no seat and no share, and so waits
-for neither. Of the item the mention is on, and of the issue it concerns, for the Igor's pull
-request the issue that pull request is for, it SHALL carry only links.
+call. The issue holds triage's title, the mention's words, the mention's link and who asked, save
+as *An issue filed elsewhere for a mention in a private or internal repository copies none of the
+mention's words* says, and of the item the mention is on and, where different, the issue it
+concerns, only links. After triage, the run SHALL spend no seat or share, so waits for neither.
 
 #### Scenario: A filing run does not wait for the share
 
@@ -450,13 +456,14 @@ request the issue that pull request is for, it SHALL carry only links.
   issue nobody else holds, asks the Igor to file a new issue about what that issue discusses
 - **THEN** the Igor files the issue and answers the mention without waiting, and spends nothing
   of the share
+- **AND** the filing run starts no worker and makes no model call
 
 #### Scenario: A filing run copies nothing but the mention's words
 
 - **WHEN** someone with write access, on the Igor's pull request, asks the Igor to file an issue
 - **THEN** the issue is filed in the repository of the issue that pull request is for, carrying the
   mention's words and links to the pull request and that issue, and none of either's text or
-  comments, since the filing run reads neither
+  comments
 
 ### Requirement: A filing run takes no claim and is recorded as it starts and ends
 
@@ -473,11 +480,11 @@ filed, failed, or found the mention unanswerable.
 
 ### Requirement: A filing run records its intent before it files
 
-A filing run SHALL append a record naming the mention and the repository before it calls
-`createIssue`, and the issue's URL once it has one, before replying. A filing run that finds an
-intent record with no URL record SHALL first list the issues the App opened in that repository
-since the intent, and where one links the mention, record its URL and reply rather than file. That
-an issue was filed SHALL be read from these records and that listing, never from search.
+A filing run SHALL record the mention and repository before calling `createIssue`, and the issue's
+URL before replying. Where it finds an intent with no URL record, or `createIssue` fails, it SHALL
+list every page of the issues the App opened there since 150 seconds before the intent, a margin
+for clock skew, and where one links the mention, record its URL and reply as for a filed issue.
+Whether an issue was filed SHALL be read from these records and that listing, never search.
 
 #### Scenario: A run that filed and stopped files nothing twice
 
@@ -492,6 +499,13 @@ an issue was filed SHALL be read from these records and that listing, never from
 - **THEN** the next filing run for the mention finds the issue among those the App opened in that
   repository since the intent, records its URL, files nothing, and replies with the issue's link
 
+#### Scenario: A filing call that times out after opening the issue files nothing twice
+
+- **WHEN** a filing run's `createIssue` call times out, but GitHub opened the issue
+- **THEN** the run finds the issue among those the App opened since 150 seconds before its
+  intent, records its URL,
+  and replies with its link, not that it could not file
+
 #### Scenario: A lost state branch may cost a second issue
 
 - **WHEN** a run files an issue for a mention, and the state branch, with its records, is lost
@@ -501,10 +515,11 @@ an issue was filed SHALL be read from these records and that listing, never from
 
 ### Requirement: A filed issue with no reply gets one
 
-Where the execution log records an issue filed for a mention, no reply answers the mention, and no
-run the mention started is under way, the process serving the role in the cycle that finds this
-SHALL post a fixed reply with the issue's link, starting no run and spending no share. Where that
-reply fails, the process SHALL mark the mention unanswerable, with no retry.
+Where the execution log records an issue filed for a mention, no reply answers the mention, the
+mention is not marked unanswerable, and no run the mention started is under way, the process
+serving the role in the cycle that finds this SHALL post a fixed reply with the issue's link,
+starting no run and spending no share. Where that reply fails, the process SHALL mark the mention
+unanswerable, with no retry.
 
 #### Scenario: Filed, but the reply was never posted
 
@@ -532,7 +547,15 @@ mention. Where the reply fails, the run SHALL mark the mention unanswerable.
   repository
 - **THEN** the run replies, linking the mention, that it could not file the issue and that the
   person may mention the Igor again once that is fixed
-- **AND** no later cycle files for the mention
+- **AND** its end record is marked failed, and no later cycle files for the mention
+
+#### Scenario: A filing run whose reply fails marks the mention unanswerable
+
+- **WHEN** a filing run files the issue and its reply fails, as on a repository archived since the
+  mention
+- **THEN** the run marks the mention unanswerable, and the next cycle's report names it
+- **AND** the serving process posts no fixed reply for the mention, since it is marked
+  unanswerable
 
 ### Requirement: A role that may not comment gets no work from a mention
 
@@ -560,3 +583,19 @@ does not have.
 - **WHEN** a role whose claiming tracker is Linear is asked on GitHub, by someone with write
   access, to fix an open issue
 - **THEN** its Igor answers the mention, and claims, files and works nothing for it
+
+### Requirement: Ambiguity is asked about rather than guessed at
+
+Where an item cannot be acted on as written, an Igor SHALL say what it needs rather than choose
+an interpretation, and the number of such questions SHALL NOT be capped. The item then waits as
+`work-triage`'s *An item handed back is not re-worked until something answers* says.
+
+#### Scenario: An item that does not say enough
+
+- **WHEN** a worker cannot act on an item as written
+- **THEN** the message on the item says what would let it proceed
+
+#### Scenario: A second question is asked too
+
+- **WHEN** a person's answer still leaves the item unclear
+- **THEN** the Igor asks again, and nothing stops it at a count

@@ -18,8 +18,7 @@
       candidate, and keeps triage's held and closed skips. It gets past only the in-flight skip,
       and only on the Igor's own open pull request, so it reaches triage as the item that pull request is for. On a proceed,
       its model stage's verdict also names the work: a pickup of the open issue, acting on a
-      recorded option, or filing an issue, with the issue's title and an account of what was
-      asked. A skip, including one for a mention that asks for no work, gets an answer only,
+      recorded option, or filing an issue, with the new issue's title. A skip, including one for a mention that asks for no work, gets an answer only,
       recorded as a skip, with why
 - [ ] 1.3 A mention on the Igor's own pull request enters triage as the item the pull request is
       for. Triage's skip of items with work in flight lets a writer's mention through (1.2)
@@ -50,7 +49,8 @@
       condition a mention is held only once triage gives it work* sends only a mention that may get
       work to triage), and is
       answered, as `directed-interaction`'s task 1.2h says. Keep a held mention's verdict in the
-      execution log, as 2.2 does, so a cycle that hands it on again makes no second model call
+      execution log, as 2.2 does, so a cycle that hands it on again makes no second model call,
+      and, as 2.2 does, run triage's held and closed skips on it again when its run starts
 - [ ] 1.7 A go-ahead from someone with write access that lifts a stop and names a recorded option also chooses it; a stop naming
       one does not. The choice, unlike the go-ahead, is held back for a seat like any request
 - [ ] 1.8 Tests: a request is screened like any other candidate; an answer that acts claims
@@ -90,7 +90,9 @@
       tokens. #217 archives and is built before this change in the archive order issue #204 sets,
       so its redaction exists when this is built. Write them with no check of
       visibility: #220's *Nothing from a private repository is written to a public state branch*,
-      built before this change, keeps a private repository's words off a public state branch
+      built before this change, keeps a private repository's words off a public state branch,
+      once #220's guard also re-reads the mention's repository for a mention on a private pull
+      request for a public issue, which #204's line for #220 requires #220's author to add
 - [ ] 3.2 Test that discovered items are unchanged
 
 ## 4. Filing an issue
@@ -101,19 +103,21 @@
       looks for one that links the message*, and gating it would stop a role that never asked for
       mention filing from filing from chat
 - [ ] 4.2 Asked by someone with write access to file an issue, where a mention may get work
-      done, take no claim and start no worker: file the title and account of the request that
-      triage's verdict gives (1.2), with the mention's link and who asked, and carry only links to
+      done, take no claim and start no worker: file the title triage's verdict gives (1.2),
+      the mention's words, its link and who asked, or, where task 4.5 applies, what 4.5 files instead, and carry only links to
       the mention's item and to the issue it concerns. First write the answer-only start record
-      (`directed-interaction`'s task 3.3). Then, where a record of the issue's URL names the
-      mention, file nothing and reply with that issue's link. Where an intent record names it with no URL record, list the issues
-      the App opened in the target repository since the intent
-      (`GET /repos/{owner}/{repo}/issues?creator=<app slug>[bot]&since=<intent time>&state=all`;
+      (`directed-interaction`'s task 3.3). Then, where an intent record names the mention with no URL record, list every page of the
+      issues the App opened in the target repository since 150 seconds before the intent, a
+      margin for the difference between the host's clock and GitHub's
+      (`GET /repos/{owner}/{repo}/issues?creator=<app slug>[bot]&since=<intent time less 150 s>&state=all`;
       on 2026-12-13 this listed, with the App's token, the two issues the igor-generalist App had
       opened a minute before), and where one links the mention, record its URL and reply instead
       of filing. Otherwise write the intent record, naming the mention and the repository, call
       `createIssue`, and write the issue's URL in a record naming the mention before replying.
       Write the end record after replying, after finding the issue already filed, or after
-      failing. Where `createIssue` fails, reply with `directed-interaction`'s failure line (its
+      failing. Where `createIssue` fails, first list as above, since a call that timed out may still have
+      opened the issue, and where one links the mention, record its URL and reply as for a filed
+      issue; otherwise reply with `directed-interaction`'s failure line (its
       task 3.3a), with the words "file the issue" in place of "answer"; where a reply fails, mark the mention
       unanswerable. Give the filing run's run row no seat and no cost, and a cure key only where
       its own GitHub call failed on one, such as a refused App credential. In the GitHub adapter's
@@ -121,8 +125,8 @@
       U+200B (zero-width space) right after every `@` in the title and body, inside code too, as
       `surface-adapter`'s *A tracker adapter opens an issue* says, except an `@` inside a URL or
       right after a letter, digit, `.`, `-` or `_`, as in `git@github.com`, which a reader may
-      copy (design.md lists, as waiting to be measured, whether GitHub reads such an `@` as a
-      mention). Do not wrap copied words in a code span
+      copy and which GitHub did not read as a mention when the App opened issue 55 of
+      igor-throwaway-tests on 2026-12-13. Do not wrap copied words in a code span
       instead: a backtick or blank line in them would end the span early and leave the rest able
       to mention. Accept the second issue that a lost state branch can cause, as *A filing run
       records its intent before it files* does. Do not work the issue
@@ -136,7 +140,13 @@
       since `main` has none and no test here could check those rules
 - [ ] 4.5 Where the mention is on a repository that is not public (a private or internal one) and the issue is filed in another
       repository, file the issue with a link to
-      the mention and the requester's name only, copying no words.
+      the mention and the requester's name only, under the fixed title below, copying no words, triage's
+      title included. The title may be reworded, but must name no words of the mention:
+
+      ```
+      Issue requested in a mention
+      ```
+
       Read the repository's visibility from GitHub when filing, not from a cached value, since an
       owner can change a repository's visibility at any time. Where that read fails, copy no
       words, as for a repository that is not public
@@ -180,3 +190,14 @@
       `MODIFIED` copy replaces the whole requirement, so its copy must carry `issue` and the scenario *Opening an issue is an action a role may list*. Before
       `lore-from-corrections` archives, check that it does; if not, its author adds `issue` to its
       copy, as #204's line for it says
+- [ ] 7.2 On archiving, move `model/` to `openspec/specs/directed-interaction/model/mention-work/`,
+      point `.github/workflows/tla-mention-work.yml` there, both its path filters and its working
+      directory, and repoint every link in `openspec/specs/directed-interaction/decisions.md` and
+      `openspec/specs/work-triage/decisions.md` that names this change's directory, each model link
+      to the moved model and every other link naming this change's directory to the directory `openspec archive` creates for this change
+
+## 8. Asking rather than guessing
+
+- [ ] 8.1 An item that cannot be acted on as written produces a question, not a guess
+- [ ] 8.2 Confirm the deferral record already holds such an item until something lifts it, as `work-triage`
+      says in the version in force when this is built, and test that it does rather than assuming it

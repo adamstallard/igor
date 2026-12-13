@@ -41,8 +41,8 @@ pull request lives only in a comment thread, where no discovery query finds it a
   mention: no answer, as `directed-interaction` says, and no work, since it could not reply.
 - **A mention's pickup is not answering.** A pickup of an open issue that a mention starts
   spends as any pickup does, not from `conversation_share`, and runs even with answering off.
-  Acting on a chosen option is answering, since it is not a pickup of an open issue, which is
-  the work the role's budget already bounds. Filing an issue starts no worker and spends nothing.
+  Acting on a chosen option is answering: it continues work the Igor already offered on its own
+  pull request, rather than picking up an open issue, the work the role's budget bounds. Filing an issue starts no worker and, after triage, spends nothing.
 - **A requested item records who asked and what they said.** The decision log already carries
   the item, the stage, the outcome and triage's reason, and the execution record adds the seat,
   the cost, what changed and what was refused. For a discovered item that is complete, because
@@ -73,6 +73,15 @@ pull request lives only in a comment thread, where no discovery query finds it a
   Mentioning a different Igor gets that Igor's answer only, since it did not author the
   artifact; for that Igor's role to do the work, the person opens an issue for the role, or has an
   Igor file one.
+- **Ambiguity is asked about rather than guessed at, and nothing counts the questions.** A
+  question costs a comment; acting on a bad guess costs a wrong pull request and somebody's
+  time reading it. The bias belongs on the side of asking, and budget bounds it as it bounds
+  everything else.
+
+  Asking about ambiguity is the existing hand-back phrased as a question rather than a new path: an item the
+  worker cannot act on already produces a message carrying its own account of why. The
+  deferral record already supplies the waiting: a handed-back item stays quiet until something
+  `work-triage` names lifts the hold, such as a reply or an edit.
 
 ## Capabilities
 
@@ -82,7 +91,7 @@ None.
 
 ### Modified Capabilities
 
-- `directed-interaction`: a mention narrowing the action space to work it may get; a role that
+- `directed-interaction`: asking rather than guessing, moved from #140; a mention narrowing the action space to work it may get; a role that
   claims on Linear, or may not comment, getting no work; a mention's pickup of an open issue, which is not
   answering; filing an issue; acting on an option the Igor offered; and recording who asked.
 - `work-triage`: a mention that may get work is triaged as a discovered candidate, keeping the

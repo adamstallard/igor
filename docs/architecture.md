@@ -1193,11 +1193,9 @@ No task in `directed-interaction` builds these. Building them is #162, which rem
   through the handoff machinery (§6.4).
 - **Requested work, which is served ahead of discovered work, is bounded per requester**, so one
   person's requests cannot crowd out the role's discovered work. This bound covers a mention's
-  pickup, the run that works an open issue a mention asks to have worked. A run acting on an
-  option a mention chose, one of the lettered options the Igor offered on its own pull request,
-  spends as answering does: against `conversation_share`, and per requester against
-  `requester_share`, the part of that share one requester's mentions may spend. Filing an issue starts no worker and spends nothing. Acting on a chosen option continues work the Igor already
-  offered on its own pull request, so it is budgeted with the conversation, not as new work.
+  pickup, the run that works an open issue a mention asks to have worked. Other runs a mention
+  starts are bounded already: acting on an option the Igor offered spends from
+  `conversation_share`, and a filing run spends nothing after triage.
 - **Lore is queryable by humans, not only injected into agents.** "What's our convention for
   X?" is a legitimate question to put to an Igor. A question lore cannot answer is a
   repeated-retrieval miss, which is already a consolidation salience signal (§3.5), so questions

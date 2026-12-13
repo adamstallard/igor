@@ -17,8 +17,10 @@
   The adapter writes U+200B after each `@` in an issue it opens, so that a name the issue quotes
   notifies nobody, and does so inside code too, since a backtick or blank line in quoted words
   could end a code span early. An `@` inside a URL or right after a letter, digit, `.`, `-` or `_`
-  stays as written, so a reader can copy the URL or an address such as `git@github.com`; whether
-  GitHub reads either as a mention is listed in `mention-work`'s design.md as waiting to be
-  measured. A package scope such as `@types/node` gets U+200B too, since it has the
-  shape of a team mention; `mention-work`'s design.md lists what would let it stay as written.
+  stays as written, so a reader can copy the URL or an address such as `git@github.com`; GitHub
+  read neither as a mention. A package scope such as `@types/node` gets U+200B too, since it has the
+  shape of a team mention, `@org/team`; `mention-work`'s design.md lists what would let it stay
+  as written.
   Evidence: on 2026-12-13 in adamstallard/igor-throwaway-tests, the igor-generalist App opened issue 53 with `@`, U+200B and a name in its body, which recorded no `mentioned` event and notified nobody, and issue 54 with the bare name, which recorded a `mentioned` event and notified that account with reason `mention` about 20 seconds later (igor-throwaway-tests is a private repository; its links open only for its collaborators), [issue 53](https://github.com/adamstallard/igor-throwaway-tests/issues/53), [issue 54](https://github.com/adamstallard/igor-throwaway-tests/issues/54)
+  Evidence: on 2026-12-13 the igor-generalist App opened issue 55 of igor-throwaway-tests naming an account only in `https://example.com/@<name>/post` and in `build@<name>`, which recorded no `mentioned` event and notified nobody, [issue 55](https://github.com/adamstallard/igor-throwaway-tests/issues/55)
+  Evidence: GitHub mentions a team written `@org/team`, [GitHub's basic writing and formatting syntax](https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax#mentioning-people-and-teams)

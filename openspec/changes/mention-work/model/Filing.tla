@@ -14,7 +14,9 @@
 (* crash can fall between any two. A crash ends the run; the process       *)
 (* restarts at once with a new id, so a start record of the old id        *)
 (* belongs to a process that no longer serves the role. Only one process   *)
-(* serves a role at a time (`role-process`).                               *)
+(* serves a role at a time (`role-process`). A `createIssue` call may      *)
+(* also fail, before or after GitHub opened the issue; the run then lists  *)
+(* what the App opened, as below.                                          *)
 (*                                                                         *)
 (* A filing run that finds an intent record with no URL record lists the   *)
 (* issues the App opened in that repository since the intent, and where    *)
@@ -31,7 +33,8 @@ EXTENDS Naturals
 
 CONSTANTS
     MaxCrashes,
-    LookUpIntent,   \* a run that finds an intent with no URL lists what the App opened before filing
+    LookUpIntent,   \* a run lists what the App opened: before filing, where it finds an intent
+                    \* with no URL, and after a failed `createIssue` call
     SkipLiveRun     \* the cycle posts no fixed reply while the filing run that wrote the URL is still going
 
 VARIABLES
@@ -50,13 +53,18 @@ Init ==
     /\ pid = 0 /\ start = <<"none", 0>> /\ intent = FALSE /\ url = FALSE
     /\ issues = 0 /\ replies = 0 /\ step = "none" /\ crashes = 0
 
-(* A cycle of the serving process, while no filing run is going in it; a
-   cycle beside a running run is CycleBeside below. Where a URL record names the mention and
+(* A cycle of the serving process. It reads the start record: while one is
+   open under the serving process's own id, a run is still going and the
+   cycle takes no step; one under an older id belongs to a process that no
+   longer serves the role, and the cycle treats it as no run. CycleBeside,
+   below, exists only with SkipLiveRun off. Where a URL record names the mention and
    no reply answers it, it posts the fixed reply with the issue's link and
    starts no run (*A filed issue with no reply gets one*). Otherwise, where
    no reply answers the mention, it starts a filing run. *)
+LiveRun == start[1] = "open" /\ start[2] = pid
+
 Cycle ==
-    /\ step = "none" /\ replies = 0
+    /\ ~LiveRun /\ replies = 0
     /\ IF url
          THEN /\ replies' = replies + 1
               /\ UNCHANGED <<start, step>>
@@ -82,6 +90,23 @@ Create ==
     /\ step = "create"
     /\ issues' = issues + 1 /\ step' = "url"
     /\ UNCHANGED <<pid, start, intent, url, replies, crashes>>
+
+(* The call fails, by a timeout or otherwise, whether or not GitHub opened
+   the issue. The run lists
+   what the App opened since its intent: where an issue links the mention it
+   records the URL and replies as for a filed issue, and otherwise replies
+   that it could not file, which also answers the mention. *)
+CreateTimesOut ==
+    /\ step = "create"
+    /\ issues' \in {issues, issues + 1} /\ step' = "recheck"
+    /\ UNCHANGED <<pid, start, intent, url, replies, crashes>>
+
+Recheck ==
+    /\ step = "recheck"
+    /\ IF LookUpIntent /\ issues > 0
+         THEN /\ url' = TRUE /\ step' = "reply"
+         ELSE /\ step' = "reply" /\ UNCHANGED url
+    /\ UNCHANGED <<pid, start, intent, issues, replies, crashes>>
 
 WriteUrl ==
     /\ step = "url"
@@ -113,24 +138,26 @@ CycleBeside ==
     /\ UNCHANGED <<pid, start, intent, url, issues, step, crashes>>
 
 Next ==
-    \/ Cycle \/ Check \/ WriteIntent \/ Create \/ WriteUrl \/ Reply \/ End
+    \/ Cycle \/ Check \/ WriteIntent \/ Create \/ CreateTimesOut \/ Recheck
+    \/ WriteUrl \/ Reply \/ End
     \/ Crash \/ CycleBeside
 
 Spec == Init /\ [][Next]_vars /\ WF_vars(Cycle) /\ WF_vars(Check) /\ WF_vars(WriteIntent)
                               /\ WF_vars(Create) /\ WF_vars(WriteUrl) /\ WF_vars(Reply)
-                              /\ WF_vars(End)
+                              /\ WF_vars(End) /\ WF_vars(Recheck)
 
 (* ---------------------------- properties ------------------------------- *)
 
 TypeOK ==
-    /\ step \in {"none", "check", "intent", "create", "url", "reply", "end"}
+    /\ step \in {"none", "check", "intent", "create", "recheck", "url", "reply", "end"}
     /\ start[1] \in {"none", "open", "closed"}
 
 \* *A filing run records its intent before it files*: a crash between
 \* `createIssue` and the URL record files no second issue.
 NoSecondIssue == issues <= 1
 
-\* *A filed issue with no reply gets one*, with the start record's check: the
+\* *A filed issue with no reply gets one*, with the rule SkipLiveRun turns
+\* off: the
 \* fixed reply and the run's own reply never both answer the mention.
 NoSecondReply == replies <= 1
 
