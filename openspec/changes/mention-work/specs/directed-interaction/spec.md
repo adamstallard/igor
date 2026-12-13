@@ -434,10 +434,11 @@ so*, which holds every mention back with that reply.
 ### Requirement: A filing request is filed under a refused-command condition
 
 While only conditions about a refused command stop the role, a mention that triage gives a filing
-SHALL be filed and answered, an exception to `stuck-conditions`' *A condition that recurs stops the
-affected scope from taking new work*, since a filing run runs no command. The filing run's row in
-the execution log, carrying no refused command, SHALL neither count toward that condition nor clear
-it.
+SHALL be filed and answered: such a condition stops the role taking new items, and a filing run
+claims none and runs no command. Only a condition on the Igor's own App credential, or
+`work-claiming`'s *Two runs in a row that the surface failed stop a cycle*, stops a filing run.
+Having tested no command, its execution-log row SHALL neither count toward a refused-command
+condition nor clear it.
 
 #### Scenario: A filing request under a refused-command condition is filed
 
@@ -705,10 +706,10 @@ where one links the mention, record its URL and reply with it. It SHALL never se
 
 #### Scenario: A lost state branch may cost a second issue
 
-- **WHEN** a run files an issue for a mention, and the state branch, with its records, is lost
-  before the run replies
-- **THEN** a later cycle may file a second issue for the mention, a loss accepted as *A run whose
-  records were lost may reply twice* accepts a second reply
+- **WHEN** a run files an issue for a mention, its process stops before the run replies, and the
+  state branch, with the run's records, is lost
+- **THEN** a later cycle may file a second issue for the mention, a duplicate accepted because it
+  shows on the tracker and can be closed by hand
 
 ### Requirement: A filed issue with no reply gets one
 

@@ -352,8 +352,13 @@
   It takes the intent's time from GitHub's clock, so the host's clock plays no part, and lists
   from 150 seconds before it, a margin judged, not measured, against GitHub's servers' clocks
   differing, that costs only a few more issues listed. So neither the lag nor any clock, the host's or GitHub's, makes the run miss an issue an earlier
-  call opened. Within one Igor, only a lost state branch, which loses the intent too, can cost a second issue,
-  accepted as a lost state branch's second reply is. The chat path still finds an earlier issue
+  call opened. Only the Igor a mention names answers it, so no other Igor files for it. With the
+  intent and the listing, only one case can cost a second issue: the state branch, holding the
+  intent, is lost, and the filing run's process stops before the run replies. While the run lives,
+  its process starts no second run for the mention (`directed-interaction`'s *A process checks its
+  own live runs before starting one for a mention*). That second issue, visible on the tracker and
+  closable by hand, is accepted rather than keeping a record that survives the state branch's
+  loss. The chat path still finds an earlier issue
   by search; issue [#258](https://github.com/adamstallard/igor/issues/258) is to move it to a
   record of the same kind.
   Evidence: on 2026-12-13 `issues?creator=igor-generalist[bot]&since=…`, read with the App's token, listed issues 53 and 54 of igor-throwaway-tests, opened by the App a minute before (igor-throwaway-tests is a private repository; its links open only for its collaborators), [issue 53](https://github.com/adamstallard/igor-throwaway-tests/issues/53)
