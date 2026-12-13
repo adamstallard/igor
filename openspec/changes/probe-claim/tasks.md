@@ -29,8 +29,9 @@
       run in `src/loop.ts` and `src/execute.ts`. Try a failed keepalive append again within the
       interval, and go on with the bid or the run whatever those appends do. A keepalive row
       spends nothing and settles nothing, so spend attribution and `conditionOf` skip it except to
-      read its stamp. Tests: *A probe run longer than the lapse bound keeps its row* and *A row
-      whose keepalives all fail lapses while its run goes on*
+      read its stamp. Tests: *A probe run longer than the lapse bound keeps its row*, *A failed
+      keepalive is tried again before the next is due* and *A row whose keepalives all fail
+      lapses while its run goes on*
 - [ ] 1.2d A lapsed probe row stays ended: in `probeRunning`, end a row for good at the first gap
       of 14 minutes or more between consecutive stamps of the row, its keepalives and its run or
       void row, in stamp order, as well as lapsing it when the newest is `PROBE_LAPSE_MS` old; in
@@ -150,7 +151,12 @@
       in storage order starts the next cooldown. A clearing one counts as clearing in that
       cooldown's judgement. Neither ends a probe row. Tests: *A clearing run already under way is judged with the probe
       items*, *A clearing run already under way with no probe row clears the condition* and *A
-      meeting run already under way starts a new cooldown*
+      meeting run already under way starts a new cooldown*. A row naming, in `followsProbe`, a field
+      of `SpendRecord` (`src/budget.ts`) named as #150 names it, the probe rows of the probe item
+      whose run it continues is no run already under way, ends no probe row, and settles nothing
+      while its condition stops the scope. Tests: *A row continuing a probe run after its run row is no run already under
+      way*, *A row continuing a probe run that meets the condition starts no cooldown* and *A row
+      continuing a probe run ends no probe row*
 
 ## 3. Tests
 
@@ -210,12 +216,11 @@
         the item never taken, as after a lost claim or a probe row that did not decide. #150's clause
         that, where the probe has no run row, counts the further cooldown from the log row
         appended when the item was taken as the probe, its probe row under this change, must count
-        it from that void row instead. The next probe row names that
-        row's identifier. #150 also starts a further cooldown at the probe row's lapse where both
-        the run row and the void row failed to land. A lapse is no row and records nothing about
-        whether the item was taken, so #150 must say which row that cooldown's next probe row
-        names, and whether a lapse starts the cooldown at all when the log cannot show that the
-        item was taken
+        it from that void row instead, and the next probe row names that void
+        row's identifier. Already done in #150 at 8fcc558d: where both the run row and the void
+        row fail to land and the probe row lapses, #150 starts no cooldown and the probe is due
+        again, which this change allows, since a lapse is no row and records nothing about
+        whether the item was taken
       - #140 (`directed-interaction`): #140 defers a mention while a condition stops work in the
         scope, and makes the earliest held mention whose run could hit the condition's fault the condition's probe
         item. The Igor taking that mention bids with a probe row and waits for the reread like
@@ -270,10 +275,16 @@
         the scope*, a probe is due only once no probe row holds the scope as well. #82's text must
         say that the instant its listing shows is when the cooldown passes, the earliest the probe
         can be due, and that a probe row still holding the scope can delay it
-      - #150 (`follow-the-two-gate-workflow`): its *A probe's step row counts as the probe item's
-        run row* states again what this change's *A row that names probe rows as ending them is
-        their run row* states. #150's text must cite this change's requirement instead, and have
-        its step row name the probe rows it ends
+      - #150 (`follow-the-two-gate-workflow`): already done in #150 at 8fcc558d, which no longer
+        states its own run-row rule, and whose *A two-phase probe run writes its run row at the step
+        that observes its key* cites this change's *A row that names probe rows as ending them is
+        their run row*. Still needed: #150's *A probe run's later rows name the probe rows
+        they follow* states for its own rows what this change's *A row that continues a probe
+        item's run is no run already under way* states for every probe run. #150's text must cite
+        this change's requirement instead, keeping its `followsProbe` field as the separate field
+        that requirement asks for and leaves unnamed. #150's clauses *no later row of the run SHALL
+        name a probe row* and *no later row of the run SHALL name the voided rows* must say "name as
+        ending", since under that requirement a later row names those rows in `followsProbe`
       - #150 (`follow-the-two-gate-workflow`), needs apart from its keys: its two-phase probe run
         writes its run row at the observing step, before the consistency read, fix round, second
         read and archive step that follow its worker's push, and keeps its keepalive going until
@@ -282,14 +293,9 @@
         text must make that row name the identifiers of the probe rows it ends, as *A probe row
         names its bid, and a void row the probe row it ends* requires, and #150's code must extend
         this change's probe code to read that row as a run row, ending those probe rows and
-        counting in their cooldowns. #150's text also stops saying this change lapses a probe row
-        at the run ceiling plus 60 minutes or at `PROBE_LAPSE_MS`, and stops counting steps
-        against a lapse sum, wherever it does: in its design, its Rationale entries *A two-phase
-        probe run writes its run row at the step that observes its key* and *The spec-check key's
-        step is the script's call, or a read's first model call*, its Rejected entry against a
-        longer lapse bound, its task 13.43, and its Evidence links to a Rationale entry on refusing a larger claim
-        settle interval, which `openspec/specs/stuck-conditions/decisions.md` no longer holds. A probe row lapses 20 minutes
-        after its newest stamp, and no margin sum is owed
+        counting in their cooldowns. Already done in #150 at 8fcc558d: its text no longer says
+        this change lapses a probe row at the run ceiling plus 60 minutes or at a fixed age from
+        the probe row, or counts steps against a lapse sum
       - #82 and #208: their scenario *A stopped role leaves the service running* says the service
         "probes once the condition's cooldown has passed". Under this change a probe row of an
         earlier cooldown can hold the probe past that, and only the Igor whose row decides takes

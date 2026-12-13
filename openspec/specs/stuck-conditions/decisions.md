@@ -101,6 +101,21 @@
   of the change's models starts with a run under way, so none covers these runs; the tests
   `probe-claim`'s task 2.15 adds check the rule.
   Evidence: the walk from the newest row counts each row observing the scope that meets the condition and stops at the first that does not, [`conditionOf` in src/conditions.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/conditions.ts#L199-L202)
+- **Rationale: A row that continues a probe item's run is no run already under way.**
+  A probe run can write rows after the row ending its probe rows, as #150's two-phase probe does
+  after its step row, the row of #150's own kind that ends the probe rows at the step observing
+  their key. Such a row names no probe row as ending it, so it looks like a run begun before the
+  condition stopped the scope, and would be counted as one. Where the probe run met the condition,
+  a later row of that run observing the scope without it would then land in the new cooldown and
+  clear the condition there with no probe. A separate field lets the row name its probe rows
+  without ending them, and one rule for that field spares each change a rule of its own, so a
+  change whose probe run writes such rows cites it. While the condition stops the scope such a
+  row settles nothing: where a run row ended the probe rows, that row already settled what the
+  run observed, and where a void row or a lapse ended them, the probe settles nothing by the
+  rules for those ends, which a later row of the same run must not undo. Once no condition stops
+  the scope there is no probe to protect, so the row counts as any run's.
+  Evidence: on main, any row observing the scope settles the condition, the newest deciding, so an unmarked later row would, [`conditionOf` in src/conditions.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/conditions.ts#L199-L202)
+  Evidence: #150's two-phase probe run writes rows after its probe rows have ended, whether by its step row, a void row or a lapse, and needs them marked so that no reader counts them as runs already under way, [#150's *A probe run's later rows name the probe rows they follow* at 8fcc558d](https://github.com/adamstallard/igor/blob/8fcc558dc297b38165c734d00b1d4213829d61fc/openspec/changes/follow-the-two-gate-workflow/specs/two-phase-workflow/spec.md#L3062-L3067)
 - **Rationale: A cooldown's probe items are judged once no probe row can still land.**
   A probe row can land late, at midnight, ahead of rows already read, and a late row that takes a
   probe item adds a run to the cooldown. Judging as soon as the probe items' rows in the log have
