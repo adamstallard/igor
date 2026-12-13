@@ -218,10 +218,11 @@ reply `igor serve` would post, posting nothing and writing no record.
 ### Requirement: A run a mention starts ends with a reply
 
 A run a mention starts SHALL end with the role's bot account replying, linking the mention, except
-where a `work-claiming` stop ends it, or it ends unanswered on a spent seat budget or as a probe
-meeting its fault again, as *A mention being answered counts as being acted on* allows. Where the
-reply fails, the run SHALL instead mark the mention unanswerable in the execution log, for the next
-cycle's report to name, even where the failure would pass.
+where a `work-claiming` stop ends it; where it ends unanswered on a spent seat budget or as a probe
+meeting its condition's fault again, as *A mention being answered counts as being acted on* allows;
+or where it is left to be started over. Where posting a reply fails, the run SHALL instead mark the
+mention unanswerable in the execution log, for the next cycle's report, even for a transient
+failure.
 
 #### Scenario: A finished run replies
 
@@ -273,14 +274,29 @@ an answered mention, or one its worker is acting on.
   mentions source because the reply updated it
 - **THEN** the Igor does not answer the mention again
 
+### Requirement: A run that ends to be started over leaves its mention waiting
+
+A run a mention starts that ends without publishing its work, such as a pull request, because a
+step of it could not be taken in the process that started it, leaving its item for a later run to
+start over, SHALL post no reply, neither an answer nor the failure reply. Its end record SHALL say
+it was left to be started over, which answers nothing, so the mention waits again and the later run
+that takes the item answers it.
+
+#### Scenario: A run left to be started over posts nothing
+
+- **WHEN** a run a mention started cannot take a step in its process, ends without publishing,
+  and leaves its item to be started over
+- **THEN** it posts no reply, its end record says it was left to be started over, the mention
+  waits again, and the later run that takes the item answers it
+
 ### Requirement: A mention being answered counts as being acted on
 
 Until a run that only answers a mention ends, the mention SHALL count as one a worker is acting on,
-so no other cycle starts a second run for it. Where that run fails, it SHALL reply, linking the
-mention, that it could not answer and that the person may mention the Igor again once the fault is
-fixed, unless its seat's budget ran out or *A probe run that meets its condition again leaves its
-mention held* applies. A run whose process stops before it replies leaves the mention to a later
-cycle.
+so no cycle starts a second run for it. Where that run fails, it SHALL reply that it could not
+answer and that the person may mention the Igor again once the cause is fixed, unless its seat's
+budget ran out, *A probe run that meets its condition again leaves its mention held* applies, or it
+is left to be started over. A run whose process dies before it replies leaves the mention to a
+later cycle.
 
 #### Scenario: Two cycles do not answer one mention
 
