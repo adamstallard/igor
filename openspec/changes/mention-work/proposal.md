@@ -32,6 +32,11 @@ pull request lives only in a comment thread, where no discovery query finds it a
 - **A mention that may get work enters triage as an ordinary candidate.** Same path, same
   guardrails, held and closed skips included; only provenance differs. It passes the in-flight
   skip only on the Igor's own pull request, since that pull request is the in-flight work for the mention's item.
+- **Only a role that claims on GitHub handles mentions.** Work a mention gets is claimed first, and
+  a role that claims on Linear would claim there, through an adapter `main` does not have. Such a
+  role handles no mention, answers included, since a role that could answer but never act would
+  reply to requests for work it cannot take. This lasts until the rules for such a role, which
+  issue #251 holds, are built.
 - **A mention's pickup is not answering.** A pickup of an open issue that a mention starts
   spends as any pickup does, not from `conversation_share`, and runs even with answering off.
   Acting on a chosen option and filing an issue are answering, since neither is a pickup of an
@@ -74,8 +79,9 @@ None.
 
 ### Modified Capabilities
 
-- `directed-interaction`: a mention narrowing the action space to work it may get; a mention's
-  pickup; filing an issue; acting on an option the Igor offered; and recording who asked.
+- `directed-interaction`: a mention narrowing the action space to work it may get; a role that
+  claims on Linear handling no mention; a mention's pickup of an open issue, which is not
+  answering; filing an issue; acting on an option the Igor offered; and recording who asked.
 - `work-triage`: a mention that may get work is triaged as a discovered candidate, keeping the
   held and closed skips.
 - `role-config`: `allow` gains `issue`.

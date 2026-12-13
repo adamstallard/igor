@@ -6,7 +6,8 @@ A mention from someone with write access SHALL get work only on an open artifact
 or an open issue with no work in flight, where triage would work the item (for an artifact, the
 item it is for) and nobody but the Igor holds or is assigned it, claimed as *Work a mention gets is
 claimed first* says. Every other mention from someone with write access, including one on such an
-item that asks for no work, SHALL get only an unclaimed reply.
+item that asks for no work, SHALL get no work, only `directed-interaction`'s answer, which claims
+nothing.
 
 #### Scenario: A mention triage would not work is answered
 
@@ -43,7 +44,7 @@ Work a mention gets, including acting on an option the Igor offered in its own q
 claimed first, on the item the work is for, which, for work on an artifact the Igor authored, is
 the item the artifact is for, as *Work on an Igor's own artifact claims the item the artifact is
 for* says. Filing an issue at a mention's request SHALL first claim the item the mention concerns,
-too.
+too. Where the claim cannot be taken, the mention SHALL get only an answer.
 
 #### Scenario: An answer that acts takes a claim first
 
@@ -51,6 +52,12 @@ too.
   issue that triage would work and that nobody holds or is assigned, asks the Igor to file an
   issue
 - **THEN** the Igor claims that item before it files the issue
+
+#### Scenario: A claim that fails leaves only an answer
+
+- **WHEN** someone with write access asks the Igor to fix an open issue, and the claim on it
+  cannot be taken because another Igor claimed it first
+- **THEN** the Igor answers the mention and does no work
 
 ### Requirement: Work on an Igor's own artifact claims the item the artifact is for
 
@@ -127,6 +134,20 @@ mention starts, acting on a chosen option or filing an issue included, is answer
   asking for work on an open issue that triage would work
 - **THEN** the issue is picked up as any discovered item is, and nothing says it waits
 
+### Requirement: A mention's pickup that waits keeps the watermark below it
+
+A mention held back for a seat or a pause whose run would be a mention's pickup SHALL keep the
+mentions source's watermark below that mention until the pickup starts. This holds even with
+`conversation_share` at 0, an exception to *A conversation share of 0 turns answering off*, though
+no reply then says the mention waits.
+
+#### Scenario: A pickup held for a seat with answering off is not lost
+
+- **WHEN** a role sets `conversation_share: 0`, someone with write access asks its Igor to fix an
+  open issue triage would work, and no seat has headroom
+- **THEN** no reply says the mention waits, the watermark stays below it, and the issue is picked
+  up once a seat returns
+
 ### Requirement: A run doing work gets the issue it works in full
 
 A run a mention starts that does work, acting on a chosen option or as a mention's pickup, SHALL
@@ -158,10 +179,8 @@ write access on the artifact* reads it, and otherwise only answer.
 
 A handoff from a run that a mention started and that claimed the item SHALL link the mention and
 answer it, save one for a spent seat, which says only that the budget ran out, so the mention is
-answered later. A claim taken to act on a mention SHALL hold back a second answer, and a mention
-whose option was acted on stays answered. Where the execution log records an issue filed for the
-mention and no reply links it, the serving process SHALL post a fixed reply with its link, starting
-no run.
+answered later. Once a run has acted on an option a mention chose and replied linking the mention,
+that reply SHALL keep answering the mention after the run releases its claim.
 
 #### Scenario: A handoff answers the mention
 
@@ -174,24 +193,52 @@ no run.
   its claim
 - **THEN** the mention still counts as answered, and the option is not acted on again
 
+#### Scenario: A handoff for a spent seat does not answer the mention
+
+- **WHEN** a run a mention started holds a claim on the item, and its seat's budget runs out
+- **THEN** the run hands the item back, releasing its claim, as `graceful-handoff` requires
+- **AND** that handoff does not answer the mention, and a later cycle hands the mention on again
+  and replies to it
+
+### Requirement: A claim taken for a mention holds back a second answer
+
+While a run a mention started holds a claim it took for that mention, and the process that started
+the run still serves the role, as #242's serving record, which names the process serving each role,
+shows, the mentions source SHALL NOT hand the mention on again. A claim left by a process that no
+longer serves the role SHALL hold nothing back.
+
 #### Scenario: A claim under way holds back a second answer
 
 - **WHEN** the Igor holds a claim it took to act on a mention, and the mention comes back
 - **THEN** it does not answer the mention again
 
+#### Scenario: A claim left by a crashed process holds nothing back
+
+- **WHEN** the process running a mention's pickup stops before the run replies, and the claim's
+  label stays on the item
+- **THEN** once the serving record shows that process no longer serves the role, the mention is
+  handed on again
+
+### Requirement: A filed issue with no reply gets one
+
+Where the execution log records an issue filed for a mention and no reply answers the mention, the
+process serving the role in the cycle that finds this SHALL post a fixed reply with the issue's
+link, starting no run and spending no share.
+
 #### Scenario: Filed, but the reply was never posted
 
 - **WHEN** a mention asked for an issue, the execution log records an issue filed for it, and no
-  reply from the role's bot account links it
+  reply from the role's bot account answers the mention
 - **THEN** the serving process files nothing and posts a fixed reply with the issue's link,
   starting no run
 
 ### Requirement: A mention waiting for the share keeps its triage verdict
 
 A mention waiting for the share SHALL keep its triage verdict across cycles, recorded in the
-execution log, and SHALL NOT be triaged again. Where that verdict gave it work, as one on a chosen
-option can, and by the time its run starts the item, or the Igor's artifact the work is on, is held
-by another party or closed, that run SHALL only answer.
+execution log, and its model stage SHALL NOT run again. Where that verdict gave it work, as one
+asking to act on a chosen option or to file an issue can, both being answering, and by the time its
+run starts the item is held by another party or closed, or the Igor's artifact the work is on is
+closed, that run SHALL only answer.
 
 #### Scenario: A waiting mention whose item changed gets only an answer
 
@@ -207,12 +254,13 @@ by another party or closed, that run SHALL only answer.
 - **WHEN** a mention waiting for the share is handed on again on a later cycle
 - **THEN** it keeps its earlier triage verdict, recorded in the execution log so that a restart
   keeps it too, and no model call triages it again
+
 ### Requirement: A go-ahead that names an option chooses it
 
-A `work-claiming` stop SHALL NOT be read as choosing an option it names. A go-ahead that lifts a
-stop and names an option the Igor recorded SHALL be read as choosing that option, an exception to
-*A stop is read as a stop, never as a request*, and the choice, unlike the go-ahead, SHALL wait for
-a seat.
+A go-ahead from someone with write access that lifts a stop and names an option the Igor recorded
+SHALL be read as choosing that option, an exception to *A stop is read as a stop, never as a
+request*, which reads no go-ahead lifting a stop as a request. A stop naming an option stays only a
+stop. The choice, unlike the go-ahead, SHALL wait for a seat.
 
 #### Scenario: A go-ahead's option waits for a seat
 
@@ -229,13 +277,20 @@ a seat.
 - **THEN** the Igor stops, as for any stop
 - **AND** it does not act on option b
 
+#### Scenario: A choice phrased as a go-ahead is still a choice
+
+- **WHEN** someone with write access replies "@igor-backend go ahead with 2b" on a pull request
+  where that Igor was stopped and offered question 2, while a seat has headroom
+- **THEN** the stop is lifted, and the Igor acts on option b of question 2
+
 ### Requirement: Under a refused-command condition a mention is held only once triage gives it work
 
 While a condition about a refused command stops the role, a mention SHALL be handed on to triage,
 which still runs, and SHALL be held back, with the pause reply, only where triage gives it work, an
 exception to *A mention waiting while its role is paused is told so*, which holds a mention before
-triage. A mention triage gives no work is answered, under *No answer-only mention is held for a
-refused-command condition*.
+triage. A held mention SHALL keep its verdict, as one waiting for the share does. A mention that
+triage gives no work is answered, under *No answer-only mention is held for a refused-command
+condition*.
 
 #### Scenario: Under a refused-command condition a mention is held only after triage gives it work
 
@@ -330,7 +385,9 @@ anybody. The run that files it SHALL NOT work it.
 
 A run that files an issue for a mention SHALL record the issue's URL in the execution log, naming
 the mention, before it replies. Whether an issue was already filed for a mention SHALL be read from
-those records, not from search.
+those records, not from search. Where the state branch is lost between filing and replying, a
+second issue may be filed, a loss accepted as *A run whose records were lost may reply twice*
+accepts a second reply.
 
 #### Scenario: A run that filed and stopped files nothing twice
 
@@ -391,14 +448,6 @@ never the artifact alone.
   with write access replies mentioning it and writing `2b`
 - **THEN** the Igor acts on option b of question 2
 
-#### Scenario: A choice phrased as a go-ahead is still a choice
-
-- **WHEN** someone with write access replies "@igor-backend go ahead with 2b" on a pull request
-  where the Igor offered question 2
-- **THEN** the Igor acts on option b of question 2
-- **AND** it lifts the stops of those Igors that `work-claiming` reads the go-ahead as
-  naming
-
 #### Scenario: A lost question record fails safe
 
 - **WHEN** the state branch lost the question record, and someone with write access replies
@@ -427,3 +476,17 @@ never the artifact alone.
 - **WHEN** someone edits the artifact's description to add a question or an option the Igor never
   recorded, and a reply mentioning the Igor chooses it
 - **THEN** the Igor acts on nothing, and replies that it has no record of that choice
+
+### Requirement: Only a role that claims on GitHub handles mentions
+
+A role whose claiming tracker is not GitHub, such as Linear, SHALL handle no mention, answers
+included, an exception to `directed-interaction`'s answering: it SHALL read no mentions source and
+answer or act on no mention; a stop posted on an item the role holds still takes effect, through
+`work-claiming`'s own read. Its process SHALL log once, at load, that it handles none.
+
+#### Scenario: A role that claims on Linear handles no mention
+
+- **WHEN** a role whose claiming tracker is Linear is mentioned on GitHub
+- **THEN** its Igor posts nothing and acts on nothing for the mention, though a stop that
+  `work-claiming` reads on an item the role holds still takes effect
+- **AND** the role's process logged once, at load, that the role handles no mentions

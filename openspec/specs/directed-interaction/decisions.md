@@ -223,7 +223,7 @@
   still mentions, since GitHub decodes the entity first. The accepted cost is that the hidden character copies with the text,
   so a literal search for `@name` misses the issue.
   Evidence: a private repository's issues are visible only to people given access to it, [GitHub's repository visibility docs](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility); write access includes opening issues, [GitHub's repository roles](https://docs.github.com/en/organizations/managing-user-access-to-your-organizations-repositories/managing-repository-roles/repository-roles-for-an-organization)
-  Evidence: on 2026-12-05 in adamstallard/igor-throwaway-tests, `&#64;name` rendered a mention link and recorded a `mentioned` event, [issue 23](https://github.com/adamstallard/igor-throwaway-tests/issues/23); `@`, U+200B and the name rendered as plain text with no `mentioned` event, [issue 27](https://github.com/adamstallard/igor-throwaway-tests/issues/27#issuecomment-7445984830); that form, posted by the igor-generalist App, notified nobody, whereas the App's plain `@` on issue 27 notified within about 20 seconds, [issue 28](https://github.com/adamstallard/igor-throwaway-tests/issues/28)
+  Evidence: on 2026-12-05 in adamstallard/igor-throwaway-tests, `&#64;name` rendered a mention link and recorded a `mentioned` event, [issue 23](https://github.com/adamstallard/igor-throwaway-tests/issues/23); `@`, U+200B and the name rendered as plain text with no `mentioned` event, [issue 27](https://github.com/adamstallard/igor-throwaway-tests/issues/27#issuecomment-7445984830); that form, posted by the igor-generalist App on issue 28, notified nobody, [issue 28](https://github.com/adamstallard/igor-throwaway-tests/issues/28); the App's plain `@` on issue 27 notified within about 20 seconds, [issue 27](https://github.com/adamstallard/igor-throwaway-tests/issues/27) (igor-throwaway-tests is a private repository; its links open only for its collaborators)
 - **Rationale: A run doing work gets the issue it works in full.**
   A run acting on an option chosen on the Igor's pull request does the work of the issue that
   pull request is for, and a mention's pickup does its issue's work, each as any pickup of that
@@ -242,5 +242,17 @@
   The run that files an issue writes its URL before it replies, so a later cycle that finds the
   record and no reply knows the issue exists without asking search, whose index of a new issue
   nobody measured. A run that stops between filing and replying then costs one fixed reply,
-  never a second issue.
+  never a second issue. Only a lost state branch, between the filing and the reply, can cost a
+  second issue, accepted as a lost state branch's second reply is: one duplicate, visible on the
+  tracker, is cheaper than a record that survives the loss of the state branch, which nothing here
+  can keep.
   Evidence: the execution log is written to the state branch for every run, [task-execution spec](../task-execution/spec.md)
+- **Rationale: Only a role that claims on GitHub handles mentions.**
+  This change has a mention's work claimed first, and a
+  role whose claiming tracker is Linear would claim there, through a Linear adapter `main` does
+  not have, so no test could check the rules for claiming and filing on Linear. Their text waits
+  in #251 for whoever adds that adapter. Until then such a role handles no mention at all,
+  answers included, and its load log says so: a role that could answer but never act would reply
+  to requests for work it cannot take.
+  Evidence: `src/` on `main` holds `github-adapter.ts` and no Linear adapter, [src](../../../src)
+  Evidence: #251 holds this change's rules for a role that claims on Linear, [#251](https://github.com/adamstallard/igor/issues/251)

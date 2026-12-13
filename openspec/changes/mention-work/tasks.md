@@ -20,19 +20,28 @@
       for, found through the tracker adapter's link from the artifact; a push to the artifact
       claims it too, and the artifact holds no claim. Where the claim fails, answer only
 - [ ] 1.5 Have `directed-interaction`'s mentions source (its task 1.2c) also skip a mention whose
-      item holds a claim taken by a run the mention started. A handoff from such a run links the
+      item holds a claim taken by a run the mention started, but only while the process that
+      started the run still serves the role, as #242's serving record shows, in the way
+      `directed-interaction`'s task 3.3 skips a start record only while the process that wrote it
+      still serves the role. A handoff from such a run links the
       mention and answers it, unless posted when the run's seat was spent. A run doing work starts as any pickup does and writes no answer-only start or end
       record (`directed-interaction`'s task 3.3), so where its reply fails, mark the mention
       unanswerable on the run's own row in the execution log, as `directed-interaction`'s task 3.3c does on an answer-only run's end record
 - [ ] 1.6 While a condition about a refused command stops the role, hand a mention on an item in
       the role's lane to triage before holding it, and hold it, with the pause reply, only where
       triage gives it work. A mention that task 1.1 allows only an answer needs no triage for this, and is
-      answered, as `directed-interaction`'s task 1.2h says
-- [ ] 1.7 A go-ahead lifting a stop that names a recorded option also chooses it; a stop naming
+      answered, as `directed-interaction`'s task 1.2h says. Keep a held mention's verdict in the
+      execution log, as 2.2 does, so a cycle that hands it on again makes no second model call
+- [ ] 1.7 A go-ahead from someone with write access that lifts a stop and names a recorded option also chooses it; a stop naming
       one does not. The choice, unlike the go-ahead, is held back for a seat like any request
 - [ ] 1.8 Tests: a request is screened like any other candidate; an answer that acts claims
-      first; a mention on a held or closed item that asks for work gets an answer only; a
-      writer of one repository files nothing in another
+      first; a claim that fails leaves only an answer; a mention on a held or closed item that
+      asks for work gets an answer only; a writer of one repository files nothing in another; a
+      mention's candidate that ties on `updatedAt` is not dropped; a claim left by a crashed
+      process holds nothing back
+- [ ] 1.9 Give a role whose claiming tracker is not GitHub no mentions source, and log that once
+      at load. The rules and tasks for such a role wait in
+      [#251](https://github.com/adamstallard/igor/issues/251) for whoever adds a Linear adapter
 
 ## 2. Budget
 
@@ -41,10 +50,12 @@
       and one acting on a chosen option, are answering. Check the share after triage, so a
       mention that triage hands on as a pickup is never held for the share, while one asking
       only for an issue to be filed from that open issue is. With `conversation_share` at 0, a
-      mention may still start a pickup
+      mention may still start a pickup, and one held back for a seat or a pause still keeps the
+      watermark below it, though no reply says it waits
 - [ ] 2.2 Keep the triage verdict of a mention waiting for the share in the execution log, so that
       the verdict survives a restart, and so that a cycle that hands the mention on again makes no
-      second model call for it. Still run triage's held, closed and in-flight skips on it again
+      second model call for it. Still run triage's held,
+      closed and in-flight skips on it again
       when its run starts, since the item may have changed while it waited; where one skips it,
       the run only answers
 
@@ -53,7 +64,8 @@
 - [ ] 3.1 The run's entry in the execution log carries the requester and their words for a
       requested item. Write the words only as an item's own content may reach the state branch:
       redacted as #217 redacts every state-branch write, which removes secrets such as
-      tokens. For a mention from a repository that is not public (a private or internal one),
+      tokens; #217 is an open pull request, so write the words only once its code has merged. The
+      requester's name and the link need no such wait. For a mention from a repository that is not public (a private or internal one),
       write a link to the mention instead of the words where the state branch's repository is
       public
 - [ ] 3.2 Test that discovered items are unchanged
@@ -72,7 +84,8 @@
       U+200B (zero-width space) right after every `@` in it, copied or not, including any inside
       code, so that one rule covers all of it; `directed-interaction`'s task 8.2 measured that
       form. Do not wrap the copied words in the issue in a code span instead: a backtick or blank
-      line in it would end the span early and leave the rest able to mention. Do not work the
+      line in it would end the span early and leave the rest able to mention. Accept the second issue that a lost state branch can cause between filing and replying, as
+      *A filed issue is found by its record, not by search* does. Do not work the
       issue. Use the adapter's `createIssue`, which the chat path already uses
 - [ ] 4.3 Where an execution-log record of a filed issue names a mention and no reply that counts as its answer under `directed-interaction`'s task 1.2c links it, have the serving process post a fixed-text reply with the issue's link in
       the cycle that finds this, starting no run and spending no share, and have
