@@ -12,7 +12,12 @@
       unended row exists (task 1.4a); otherwise it is found among the probe rows of the current
       cooldown, those whose named occurrence row (task 2.13) is the current cooldown's
       occurrence row or the other meeting run row counted as the same recurrence (task 2.14): the
-      first of them, in storage order, that has not ended, a lapse being one way to end. Read storage order as each partition's line order, earlier days first, and
+      first of them, in storage order, that has not ended by any of the ends *A probe row ends with its run, its own void row or its
+      lapse* lists, among them its lapse and its condition clearing other than by a probe run, as
+      by a new discriminator; a row ended by that clear stays ended though the condition reopens.
+      Tests:
+      *A probe row holds nothing once its condition clears another way* and *A probe row ended
+      by a clear stays ended when its condition reopens*. Read storage order as each partition's line order, earlier days first, and
       accept that it can differ from the order the store accepted the rows at midnight, where a
       row stamped before midnight can be accepted after a row already in the next day's file.
       This replaces the walk that answers from the newest probe row. Test: *Storage order, not
@@ -48,8 +53,10 @@
       whole*
 - [ ] 1.3 A void row ends only the probe row whose identifier it carries, wherever it lands; a
       probe's run row carries the identifier of each probe row of its bid, and ends only those
-- [ ] 1.3a Treat a row of any kind but a void or judgement row as the run row of the probe rows
-      it names as ending, ending them and counting in their cooldowns. Test: *A row of another kind ends the probe
+- [ ] 1.3a Treat a row that names probe rows as the rows it ends, of any kind but a void,
+      judgement, keepalive or probe row, as their run row, ending them and counting in each one's
+      cooldown while that one's condition is open. Once a condition has cleared other than by a
+      probe run, count that row, and every other row of its run, as any run's. Test: *A row of another kind ends the probe
       rows it names*
 - [ ] 1.4 Expose, beside `conditionOf`, which probe row holds the scope, so the caller can tell
       whether it is its own

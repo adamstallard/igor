@@ -44,8 +44,8 @@ complete list of them, and SHALL fail whole if one of them, or their list, is un
 A probe row is what an Igor appends to bid for a probe, one per key its item probes. It SHALL name
 that key, the occurrence row of the condition's current cooldown as its bid read it, the item and a
 unique identifier, and SHALL count in that cooldown whatever its storage order. A void row SHALL
-name the identifier of the Igor's own probe row it ends. A probe item's run row SHALL name, and so
-end, each probe row of the bid that took the item, and SHALL count in the cooldowns those rows name.
+name the identifier of the probe row it ends. A probe item's run row SHALL name, and so end, each
+probe row of its bid, and SHALL count in each one's cooldown while that one's condition is open.
 
 #### Scenario: A void row names the probe row it ends
 
@@ -151,9 +151,26 @@ capability may also start one from a void row, which is then its occurrence row 
 
 ### Requirement: A probe row ends with its run, its own void row or its lapse
 
-A probe row ends with a run row naming it filed after it, a void row naming it anywhere, its
-lapse, its ending for good by the 14-minute gap, or its cooldown's judgement row not listing it.
-Until it ends it SHALL hold its key's scope, for each Igor until that Igor reads its end.
+Six things end a probe row: a run row naming it filed after it, a void row naming it anywhere, its
+lapse, a 14-minute gap between its stamps, its cooldown's judgement row not listing it, and its
+condition clearing other than by a probe run. A row ended by that last stays ended though the
+condition reopens, and every row its run writes counts as any run's. Until it ends it SHALL hold its key's scope, stopping other
+work there and further bids, for each Igor until that Igor reads its end.
+
+#### Scenario: A probe row holds nothing once its condition clears another way
+
+- **WHEN** a condition with a discriminator has a probe item running, and its scope yields a new
+  discriminator, clearing the condition while the probe row is unended
+- **THEN** for every Igor that reads the condition cleared, the probe row has ended and holds
+  nothing, work in the scope goes on, and every row the probe item's run writes, the run row that
+  names the probe row included, counts as any run's row
+
+#### Scenario: A probe row ended by a clear stays ended when its condition reopens
+
+- **WHEN** a condition clears another way while a probe item runs, and then opens again before
+  that item's run row lands
+- **THEN** the earlier probe row holds nothing and is no unended row of an earlier cooldown, so
+  the reopened condition's probe falls due as its own cooldown allows, while the earlier run goes on
 
 #### Scenario: A probe row of an earlier cooldown holds the scope after a later occurrence
 
