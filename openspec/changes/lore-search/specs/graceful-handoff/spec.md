@@ -457,19 +457,6 @@ question file never written; that hold opens no `question not kept` notice, as n
   flagged-held until `igor release` or a writer's edit releases it, clearing the entry as for any
   hold whose question was not kept
 
-### Requirement: Under igor run a flagged run keeps nothing in #150's held store
-
-Once a run under `igor run` is flagged, the Igor SHALL delete what #150's held store holds of the
-run and keep nothing more of it there, so that no later cycle finishes the run from the store and
-the run starts over, since there a worker runs as the Igor's own user and can read the store.
-
-#### Scenario: A flagged two-phase run under igor run leaves the held store empty
-
-- **WHEN** under `igor run` a two-phase run's fix round reports the flag, and the run is killed
-  before it ends
-- **THEN** the Igor deleted what #150's held store held of the run when the flag came, the store
-  holds nothing of it, and the next cycle starts the run over
-
 ### Requirement: A question that cannot be kept does not stop the handoff
 
 Where the Igor cannot write the question file, it SHALL still post the handoff at once, write the

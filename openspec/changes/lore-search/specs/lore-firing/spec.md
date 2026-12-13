@@ -597,22 +597,22 @@ refuses only a line of the answer copied whole, and an excerpt can hold it rewor
 - **THEN** the pull request's body holds no excerpt of the worker's result and no link to a
   transcript
 
-### Requirement: #150's held store keeps both of a run's privacy marks
+### Requirement: A two-phase run's held writes keep its privacy limits
 
-#150's held store SHALL keep, with a run's held writes, whether `file-answer` gave the run an
-answer more private than the item's repository and whether it gave one more private than the lore
-repository. A cycle finishing the run from the store SHALL apply this spec's line check and its
-no-excerpt rule for the first mark, and its rule that a run's records are written without their
-content for the second.
+Where #150, the change that adds two-phase runs, holds a run's writes until it ends, the run
+SHALL, as it makes those writes at its end, apply this spec's line check and no-excerpt rule where
+`file-answer` gave the run an answer more private than the item's repository, and this spec's
+*A run given an answer more private than the lore repository writes its records without their
+content* where `file-answer` gave it one more private than the lore repository.
 
-#### Scenario: A run finished from the held store keeps the rule for an answer more private than the lore repository
+#### Scenario: A two-phase run given an answer more private than the lore repository ends without content
 
-- **WHEN** a run on an issue of the private `o/web` got an answer from the private `o/api`, the
-  lore repository is public, and a later cycle finishes the run from #150's held store
-- **THEN** that cycle writes the run's transcript, action log, ledger row and refusal record
-  without their content, as
-  *A run given an answer more private than the lore repository writes its records without their
-  content* has it
+- **WHEN** a two-phase run on an issue of the private `o/web` got an answer from the private
+  `o/api`, the lore repository is public, and the run ends unflagged, so no flagged run's rule
+  replaces its records
+- **THEN** as it makes its held writes, it writes its transcript and action log without their
+  content, as *A run given an answer more private than the lore
+  repository writes its records without their content* has it
 
 ### Requirement: An Igor publishes the citations its worker reports
 

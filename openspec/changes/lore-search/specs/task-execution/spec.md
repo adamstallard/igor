@@ -382,14 +382,15 @@ comment or a label.
 - **THEN** `secret` appears in the question's file on the Igor's host, with its mark
 - **AND** it appears in no ledger row, nothing on the state branch, no comment and no label
 
-### Requirement: A flagged two-phase run's reply names no path left out of its commit
+### Requirement: A flagged two-phase run names no changed path it left out of its commit
 
-Where #150 has a two-phase run's reply on the item, posted as the run ends, name the paths the
-run left out of its commit, a flagged run's reply SHALL give only how many there are, as this
+Where #150, the change that adds two-phase runs, has such a run name the changed paths it did not
+commit, in its reply on the pull request or in the pull request's body, a flagged run SHALL give only how many there are, as this
 spec's *A flagged run names no path it changed* has it for outcomes and handoffs, since a path any
 of the run's workers chose can hold the sensitive words that flagged the run.
 
 #### Scenario: A two-phase run flagged in its fix round names no left-out path
 
 - **WHEN** a two-phase run left two paths out of its commit, and its fix round reports the flag
-- **THEN** as the run ends, its reply says two paths were left out and names neither
+- **THEN** as the run ends, whichever of its reply on the pull request and the pull request's body
+  names its left-out paths says two paths were left out and names neither

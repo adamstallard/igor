@@ -152,10 +152,11 @@
       visibility as a destination and stays private as a source* and *A Linear item's words take
       the most private level in its run's files*, once
       #161 gives igor a Linear item to run
-- [ ] 3.12 #150's held store keeps both of the run's privacy marks, and a cycle finishing a run
-      from it applies, for the item-repository mark, 3.10's line check and the excerpt rule, and for
-      the lore-repository mark, the records rule. Tests for
-      *#150's held store keeps both of a run's privacy marks*
+- [ ] 3.12 A two-phase run making the writes #150 held applies 3.10's line check and no-excerpt
+      rule where it got an answer more private than the item's repository, and *A run given an
+      answer more private than the lore repository writes its records without their content*
+      where it got one more private than the lore repository. Tests for *A two-phase run's held
+      writes keep its privacy limits*
 
 ## 4. The handback
 
@@ -235,10 +236,9 @@
 - [ ] 5.6 `worker-user`'s task 8.3 gives `deploy/docker-compose.yml` its `STATE_DIRECTORY`
       setting and trees volume. Check that they leave `flagged-questions` writable by the image's
       user and not hidden by the trees volume; change them only by citing that task
-- [ ] 5.7 A flagged two-phase run's reply under #150 gives only how many paths it left out of its
-      commit, and names none. A test for *A two-phase run flagged in its fix round names no
-      left-out path*. Under `igor run`, once a run is flagged the Igor deletes what #150's held store holds of it; a test
-      for *Under igor run a flagged run keeps nothing in #150's held store*
+- [ ] 5.7 A flagged two-phase run under #150 gives only how many paths it left out of its commit,
+      in its reply on the pull request and in the pull request's body, and names none. A test for
+      *A two-phase run flagged in its fix round names no left-out path*
 
 ## 6. Identity
 
