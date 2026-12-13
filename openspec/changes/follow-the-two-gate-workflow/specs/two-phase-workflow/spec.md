@@ -706,7 +706,8 @@ Where the worker archives the change, it SHALL first write, for each unticked ta
 carried on, an issue's title and body in `follow-up-issues.md` in the run's outbox, and
 tick the task with `(issue: <title>)`. It SHALL remove each unticked task it judges no longer
 needed from `tasks.md`, with no reason. The loop SHALL replace each `(issue: <title>)` in the
-archived `tasks.md` with the link of the issue it files for that entry, in a commit of its own.
+archived `tasks.md` with the link of the issue it files for that entry, in a commit of its own
+pushed after the issues are filed.
 
 #### Scenario: An unticked task carried on gets an issue and a pointer
 
@@ -728,12 +729,11 @@ archived `tasks.md` with the link of the issue it files for that entry, in a com
 
 ### Requirement: A follow-up issue is filed for a task, after the archive is checked
 
-The loop SHALL file issues from `follow-up-issues.md` only after the run's last model step,
-before its push, and once the archive has passed every test of *An archive that is not checked
-is discarded*. It SHALL then file one issue for each
-entry whose title a ticked task carries, unless *A follow-up issue is filed only for a task
-the approved specification held* withholds it. Where the change stays open, it SHALL remove
-the tick and the `(issue: <title>)` from each task that carries one.
+Once the archive has passed every test of *An archive that is not checked is discarded*, the
+loop SHALL list in the run record one issue for each entry whose title a ticked task carries
+and that *A follow-up issue is filed only for a task the approved specification held* lets it
+file, and SHALL file the listed issues only after the run's push. Where the change stays open, it
+SHALL remove the tick and the `(issue: <title>)` from each task that carries one.
 
 #### Scenario: A failed validation files no issue
 
@@ -793,50 +793,35 @@ checks, before it commits the archive.
 
 The loop SHALL open each follow-up issue through `surface-adapter`'s *A tracker adapter opens
 an issue*, under which no `@` notifies anybody, its body ending in the adapter's non-closing
-reference to the item. Before filing, it SHALL log the repository, item and entry title in the
-execution log, and the URL after.
+reference to the item. It SHALL file each issue a run record lists exactly once (*Each follow-up issue
+a run record lists is filed exactly once*).
 
 #### Scenario: A mention in an entry notifies nobody
 
 - **WHEN** an entry's body holds `@someone`
 - **THEN** the filed issue shows that text and `someone` is not notified
 
-### Requirement: A later run reuses a follow-up issue logged for its item
+### Requirement: Each follow-up issue a run record lists is filed exactly once
 
-Any later run on the item SHALL reuse an issue logged for the same repository, item and entry
-title while that issue is open, and, for an issue logged before its filing with no URL yet, SHALL find it on the
-tracker as #257's *A filing run records its intent before it files* finds its issue. Where
-`createIssue` fails after the run's last model step, the run SHALL end without publishing.
+Before filing an issue a run record lists, the loop SHALL log a row naming the record and the
+entry's title, and a row with the URL after. Where no URL row follows such a row, it SHALL file
+the issue only where #257's *A filing run records its intent before it files* finds no such
+issue. The link commit SHALL follow the last filing.
 
-#### Scenario: A phase two that runs again files no second issue
+#### Scenario: A run killed between two filings has only the rest filed
 
-- **WHEN** a phase two filed an issue for an entry and logged its URL, then was killed before
-  its push, and a later phase two writes an entry with the same title
-- **THEN** the loop puts the link of the issue already filed on the entry's task, and files no
-  other
+- **WHEN** a phase two pushed, filed the first of the two issues its run record lists and logged
+  its URL, and was killed before filing the second
+- **THEN** a later cycle's late finish files only the second issue, and pushes the commit
+  linking both
 
-#### Scenario: A revision that archives the change reuses the issue
+#### Scenario: A filing that fails is made on a later cycle
 
-- **WHEN** a phase two filed an issue and was killed before its push, the next phase two left
-  the change open, and a revision after it archives the change with an entry of the same title
-- **THEN** the revision links the issue already filed, and files no other
-
-#### Scenario: A closed follow-up issue is not reused
-
-- **WHEN** a phase two filed an issue for an entry and was killed before its push, the issue was
-  then closed, and a later phase two writes an entry with the same title
-- **THEN** the loop files a new issue for the entry
-
-#### Scenario: An issue no later run names stays open
-
-- **WHEN** a phase two filed an issue for an entry and was then killed before its push, and no
-  later run writes an entry of that title
-- **THEN** the issue stays open, linked from nothing on the branch
-
-#### Scenario: A failed filing ends the run unpublished
-
-- **WHEN** `createIssue` fails for an entry after the run's last model step
-- **THEN** the run ends without publishing, and pushes nothing
+- **WHEN** `createIssue` fails for an issue a run record lists, after the run's push
+- **THEN** the run makes its title, body and reply but requests no review, so no later commit
+  ends a review it asked for
+- **AND** a later cycle's late finish files the issue and pushes the link commit, and a late
+  request then asks for review of that head
 
 ### Requirement: The follow-up file is a file read from the worker
 
@@ -938,9 +923,9 @@ such a person.
 
 ### Requirement: A request for review that could not be made is made on a later cycle
 
-A run's review-request entry names the commit it pushes and whom to ask. Each cycle, taking no claim, the loop SHALL check each own open
+A run's run record names the commit it pushes and whom to ask. Each cycle, taking no claim, the loop SHALL check each own open
 two-phase artifact with no read due or actionable review, whose item is not deferred, claimed or
-held after a flag, and whose head commit an entry names. It SHALL ask each person with authority
+held after a flag, and whose head is a run record's commit or its link commit. It SHALL ask each person with authority
 named there who, since that commit's push, was not asked, did not review and is not listed as
 refused.
 
@@ -954,15 +939,15 @@ refused.
 #### Scenario: A run that asked nobody leaves nobody to ask later
 
 - **WHEN** a run that a mention started on a phase-one artifact has recorded its read, and its
-  execution-log entry names nobody to ask, as *A mention on a phase-one artifact gets work
+  run record names nobody to ask, as *A mention on a phase-one artifact gets work
   that changes only the specification* has it
 - **THEN** a later cycle requests review from nobody
 
 #### Scenario: A run killed after its push gets its review requested later
 
 - **WHEN** a revision's run pushed, and its process was killed before it requested review
-- **THEN** a later cycle requests review from each person the run's entry names, taking no
-  claim and starting no worker
+- **THEN** a later cycle requests review from each person with authority the run's record names
+  who was not asked, taking no claim and starting no worker
 
 #### Scenario: A reviewer already asked is not asked again
 
@@ -970,58 +955,70 @@ refused.
   commit, and has since removed that request
 - **THEN** a later cycle makes no further request of that reviewer
 
-### Requirement: A run logs its review-request entry before its push, and a failed write publishes nothing
+### Requirement: A run logs its record before its push, and a failed write publishes nothing
 
-Before its push, a run that holds its claim SHALL log an entry naming the commit it will push,
-whether the run is a phase two, each review it answers, whom to ask, and the title, body and
-reply it will publish. Those texts have passed every step and are about to be published, so the
-entry may hold them, though the held store writes nothing to a file. Where the write fails, the
-run SHALL push nothing and end without publishing, and the cycle's report SHALL count the run as
-failed.
+Before its push, a run that still holds its claim SHALL log a run record naming the commit it
+will push, whether the run is a phase two, each review it answers, whom to ask, the follow-up
+issues it will file, and the title, body and reply it will publish. By then the run's flag is
+final and those texts have passed every step, so the record may hold them. Where the write
+fails, the run SHALL push nothing and end without publishing, and the cycle's report SHALL count
+the run as failed.
 
-#### Scenario: A run whose entry could not be written pushes nothing
+#### Scenario: A run whose record could not be written pushes nothing
 
-- **WHEN** the write of a phase two's review-request entry fails on its last try
+- **WHEN** the write of a phase two's run record fails on its last try
 - **THEN** the run pushes nothing and ends without publishing, and the cycle's report counts it
   as failed
 - **AND** once the claim is free, the approval starts a new phase two
 
 ### Requirement: A later cycle finishes the writes a run left after its push
 
-Each cycle, taking no claim, for each own open two-phase artifact whose item passes the stop
-and deferral gates and is not claimed, and whose branch holds a commit a review-request
-entry names, the loop SHALL make from the newest such entry each write its run left unmade: the
-reply, and for a phase two the title, body, linkage and the entry recording that phase two has
-published. A write the artifact or the log already shows counts as made. This late finish
-SHALL precede any run on the artifact.
+Each cycle, taking no claim, for each own open two-phase artifact whose branch holds a commit a
+run record names, and whose item is unclaimed, not held and passes the stop and deferral gates,
+the loop SHALL make each write the newest such record's run left: the title, body and reply the
+record holds, and for a phase two the follow-up issues, their link commit, the linkage and the
+log's entry that phase two has published. This late finish SHALL precede any run there.
 
-#### Scenario: A phase two killed after its push is finished from its entry
+#### Scenario: A phase two killed after its push is finished from its record
 
 - **WHEN** phase two's run pushed, and its process was killed before it rewrote the title and
   body
-- **THEN** a later cycle writes the title, body and linkage the run's entry holds, and logs that
+- **THEN** a later cycle writes the title, body and linkage the run's record holds, and logs that
   phase two has published
 - **AND** no phase two starts again on the approval
 
 #### Scenario: A revision killed after its push gets its reply
 
 - **WHEN** a revision's run pushed, and its process was killed before it replied
-- **THEN** a later cycle posts the reply the run's entry holds, naming the change requests the
+- **THEN** a later cycle posts the reply the run's record holds, naming the change requests the
   revision answered, and no revision starts again for them
 
 #### Scenario: A person's commit on top does not stop the finish
 
 - **WHEN** phase two's run pushed and was killed, and a person then pushed a commit onto the
   branch
-- **THEN** a later cycle writes the title, body and linkage from the run's entry, and makes no
+- **THEN** a later cycle writes the title, body and linkage from the run's record, and makes no
   late request for review
 
-### Requirement: A late request asks only for the head its entry names
+### Requirement: A run record is marked done once its writes are made
+
+A run, or the late finish making its writes, SHALL add to its record a row saying the record is
+done once every write it lists is made. No late finish SHALL act on a done record, so a person's
+later edit of the title or body stands.
+
+#### Scenario: A person's edit after the run is not overwritten
+
+- **WHEN** a phase two made every write its record lists and marked the record done, and a person
+  then edits the pull request's title
+- **THEN** no later cycle rewrites the title
+
+### Requirement: A late request asks only for the head its record names
 
 The loop SHALL make a late request for review only where the artifact's head is the commit its
-entry names. Where the head has moved past that commit, a base merge included, no late request
-SHALL be made; the head stays unasked until the next run on the artifact, whatever starts it,
-requests review for the head that run pushes.
+run record names, or the loop's commit linking that record's follow-up issues. Where the head
+has moved past both, a base merge included, no late request SHALL be made; the head stays
+unasked until the next run on the artifact, whatever starts it, requests review for the head
+that run pushes.
 
 #### Scenario: A head a base merge moved is asked for by the next run
 
@@ -1033,20 +1030,19 @@ requests review for the head that run pushes.
 ### Requirement: A person the code host refuses to ask is listed as refused
 
 Where the code host answers a request for a person's review with a refusal, the loop SHALL
-list that person as refused: at a run, in its review-request entry; on a later cycle, in an
-execution-log row of the entry's kind naming that entry's head commit; that row counts as part
-of the entry. No answer, a 5xx, a 408, a 429 or a rate-limit 403 is not a refusal.
+list that person as refused in a row of the run record, naming the record's commit; the run
+adds the row at its own request, and a later cycle at a late request. No answer, a 5xx, a 408, a 429 or a rate-limit 403 is not a refusal.
 
 #### Scenario: A reviewer the code host refused is not asked again
 
 - **WHEN** a run's review request for a person with authority was refused by the code host
-- **THEN** the run's entry lists that person as refused, and no later cycle asks them for that
-  commit
+- **THEN** a row of the run's record lists that person as refused, and no later cycle asks them
+  for that commit
 
 #### Scenario: A reviewer refused on a later cycle is listed by a row of its own
 
-- **WHEN** a later cycle asks a person the entry names, and the code host refuses the request
-- **THEN** the loop writes a row naming the entry's head commit that lists the person as
+- **WHEN** a later cycle asks a person the record names, and the code host refuses the request
+- **THEN** the loop writes a row naming the record's commit that lists the person as
   refused, and no cycle after it asks them for that commit
 
 ### Requirement: Phase two rewrites the artifact's title and body
@@ -1072,7 +1068,7 @@ the item.
 ### Requirement: A phase two that implements nothing hands off
 
 Where nothing outside `openspec/changes/` differs between the worker's tree and the newest commit
-a phase-one run's review-request entry names on the branch (or, with none, the run's first head),
+a phase-one run's run record names on the branch (or, with none, the head this phase two started on),
 the Igor SHALL make no commit and leave the title and body as they are. It SHALL reply on the
 artifact naming the review it answers, saying that nothing was implemented and naming each path
 the worker edited, none published, and SHALL release its claim. The same review SHALL NOT be
@@ -1083,7 +1079,7 @@ acted on again.
 - **WHEN** a phase two lost its claim after its worker finished, its work went onto the branch,
   and a later approval starts a phase two whose worker changes nothing
 - **THEN** that phase two does not hand off as implementing nothing, since the branch differs
-  from the commit the last phase-one run's entry names
+  from the commit the last phase-one run's record names
 
 #### Scenario: An implementation confined to the spec path is not published
 
@@ -1388,8 +1384,8 @@ it is the hand-over that *A hand-over is the go for a spec merged unapproved* co
 ### Requirement: An artifact is at phase one until phase two has published on it
 
 Phase two has published on an artifact once its branch holds a commit that a phase two's
-review-request entry names, or once the log holds the separate entry the loop writes after phase
-two's title, body and linkage are written. An Igor's own two-phase artifact SHALL be at phase one
+run record names, or once the log holds the separate entry the loop writes after phase
+two's title, body and linkage. An Igor's own two-phase artifact SHALL be at phase one
 until then, and past phase one (a phase-two artifact) from then. The phase SHALL NOT be read
 from the title, the body (whose line on it is for people), the changed paths or the workers'
 answers on its commits.
@@ -1409,6 +1405,12 @@ answers on its commits.
 
 - **WHEN** a person pushes a change under `src/` onto a phase-one artifact's branch
 - **THEN** the artifact is still at phase one, and holds another path
+
+#### Scenario: A rewritten branch keeps the phase
+
+- **WHEN** phase two published and the loop logged its entry, and a person then rebased the
+  branch so that it no longer holds the commit the run record names
+- **THEN** the artifact is still past phase one
 
 #### Scenario: A phase two killed after its push leaves a phase-two artifact
 
@@ -1808,15 +1810,29 @@ handoff* says.
 
 ### Requirement: A flagged run records its hold before its handoff
 
-A flagged two-phase run SHALL record the hold on its item in its outcome row, written to the
-execution log before the handoff is posted. Where that write fails, the Igor SHALL post nothing,
+A flagged two-phase run SHALL record the hold on its item in a run record naming no commit,
+written to the execution log before the handoff is posted. Where that write fails, the Igor SHALL post nothing,
 whatever *An Igor never goes silent on a claimed item* says, and the run SHALL count as failed in the cycle's report. A process killed before the write ends
 the run without publishing, and the run is started over with no hold.
 
 #### Scenario: A hold that cannot be recorded posts nothing
 
-- **WHEN** a flagged run's write of its outcome row fails
+- **WHEN** a flagged run's write of its run record fails
 - **THEN** no handoff is posted, the item is not held, and the run counts as failed
+
+### Requirement: A cycle that cannot read the run records acts on no two-phase item
+
+Each cycle SHALL read the execution log's run records before it acts on a two-phase item, since
+they hold each hold on an item and, with what each branch holds, each artifact's phase. Where
+that read fails, the cycle SHALL start no run, read, late request or late finish on any
+two-phase item, and post nothing on one.
+
+#### Scenario: An unreadable log stops two-phase work for the cycle
+
+- **WHEN** a cycle's read of the execution log fails
+- **THEN** the cycle starts no run, read, late request or late finish on a two-phase item, and
+  posts nothing on one
+- **AND** a later cycle that reads the log acts as the records say
 
 ### Requirement: A two-phase run records each model step's cost as the step ends
 
@@ -1912,7 +1928,7 @@ late finish take up no run's state.
 - **WHEN** phase two's run pushed, and its process was killed before it rewrote the title and
   body
 - **THEN** no later cycle takes up that run's steps or starts phase two again, and a late finish
-  makes, from the run's entry, the writes the run left
+  makes, from the run's record, the writes the run left
 
 ### Requirement: A step refused for a seat waits in its process up to an hour
 
@@ -2030,19 +2046,19 @@ once.
 
 #### Scenario: A write that lost a race is made again
 
-- **WHEN** the write of a run's review-request entry is refused because another process moved
+- **WHEN** the write of a run's run record is refused because another process moved
   the state branch first
-- **THEN** the run writes the entry again on what the branch then holds
+- **THEN** the run writes the record again on what the branch then holds
 
 #### Scenario: A write refused on its last try has failed
 
-- **WHEN** the write of a run's review-request entry is refused because the state branch moved,
+- **WHEN** the write of a run's run record is refused because the state branch moved,
   and each of the three further tries is refused for the same reason
 - **THEN** the write has failed
 
 #### Scenario: A write met by a server error is made again
 
-- **WHEN** the write of a run's review-request entry gets a server error from the code host
+- **WHEN** the write of a run's run record gets a server error from the code host
 - **THEN** the run reads the branch again, and makes the write again where the branch does
   not already hold it
 
@@ -2055,13 +2071,13 @@ after its last try.
 
 #### Scenario: An unanswered write that landed is not written a second time
 
-- **WHEN** the code host gives no answer to the write of a run's review-request entry, and the
-  branch, read again, holds that entry
+- **WHEN** the code host gives no answer to the write of a run's run record, and the
+  branch, read again, holds that record
 - **THEN** the run makes no second write and goes on to its push
 
 #### Scenario: A rate limit of ten minutes ends the tries
 
-- **WHEN** the write of a run's review-request entry meets a rate limit that names a wait of
+- **WHEN** the write of a run's run record meets a rate limit that names a wait of
   ten minutes
 - **THEN** no further try is made, the write has failed, and the run pushes nothing
 

@@ -138,10 +138,10 @@ written, and rules for each step a later cycle could take or skip. Each review r
 rules found new cases where two of them disagreed.
 
 **A process that dies holding a claim.** Its run ends with the process. Nothing of the run is
-on the code host, save any follow-up issue filed just before its push, unless the process died
-after its push. It may then have died at one of two moments: before the pull request opened,
-which leaves a branch the next first run leaves alone and does not build on; or after it opened
-and before its review request. The claim
+on the code host unless the process died after its push. A first run may then have died before
+its pull request opened, which leaves a branch the next first run leaves alone and does not
+build on. Any run may have died after its pull request was open and before its review request,
+which the late finish below covers. The claim
 stays on the item until `role-process`'s *A process that takes over adopts or gives back every
 claim of its role* (#242) adopts it: the adopting process catches up an item whose pull request
 is open and gives the claim back, and triages any other item again, so the run is started over.
@@ -156,31 +156,47 @@ end, and where a step flagged the run, writes only that each text was withheld (
 **The push comes after the read** (*The worker's work is pushed after its read*). The run commits
 the worker's work in its tree, makes every read that is due with its fix round and, at phase
 two, the archive step, and pushes everything in one push. A run that ends without publishing
-leaves nothing on the host but the follow-up issues it filed. Four other ends push but never
-reach a review request, and are not ends without publishing: an unflagged lost claim pushes the
+leaves nothing on the host: it pushes nothing, and a run files follow-up issues only after a
+push. Four other ends, listed next, push but never reach a review request, and are not ends without publishing: an unflagged lost claim pushes the
 work and leaves a message on the item, and an error the read found in the change, a draft the code
 host refused and, where no pull request is open, a follow-up file the loop refused each push and
-hand off. Before its push a run logs an entry naming the commit, whether the run is a phase two,
-the reviews it answers, whom to ask and the texts it will publish, and a run whose entry cannot
-be written pushes nothing (*A run logs its review-request entry before its push, and a failed
-write publishes nothing*). A process killed after its push, before the writes that follow it,
-leaves the push and the entry. A later cycle, taking no claim, makes from that entry each write
-the run left: the reply, and for a phase two the title, body, linkage (the tracker's closing
-reference to the item) and the entry recording that phase two has published (*A later cycle
-finishes the writes a run left after its push*). It asks the entry's reviewers only where the
-head is still the commit the entry names (*A late request asks only for the head its entry
-names*); where a base merge moved the head, the head waits, unasked, until a run next works on
-the artifact. With no review pending, only a person's review or mention starts that run. Phase
-two has published once the branch holds a commit a phase two's entry names, so no phase two
-starts again on a head that carries its code, and a change request there gets a revision past
-phase one (*A change request at phase two is answered on the same branch*).
+hand off.
 
-Because the entry is written first, a run killed after its push is finished from its entry and
-never run again. So this change needs none of the rules a re-run of phase two on its own commits
-would need: a line marking phase two's commits with the review they answer, an approval kept
-current through those commits, a phase two answering a change request on them, or an empty
-commit recording the answer of a phase two that added nothing. For the same reason the entry's
-write must land: where it fails, the run pushes nothing.
+**The run record.** Before its push a run logs a run record in the execution log, naming the
+commit, whether the run is a phase two, the reviews it answers, whom to ask, the follow-up
+issues it will file and the texts it will publish. A run whose record cannot be written pushes
+nothing (*A run logs its record before its push, and a failed write publishes nothing*). After
+the push the run files the follow-up issues and pushes the commit linking them, then opens the
+pull request or rewrites its title and body, posts its reply and requests review, and marks the
+record done. A process killed after its push, before those writes, leaves the push and the
+record. A later cycle, taking no claim, makes from that record each listed write the run left:
+the title, body and reply it holds, and for a phase two the follow-up issues and their link
+commit, the linkage (the tracker's closing reference to the item) and the entry recording that
+phase two has published (*A later cycle finishes the writes a run left after its push*). A
+done record gets no late finish, so a person's later edit stands. The late finish asks the
+record's reviewers only where the head is still the record's commit or its link commit (*A
+late request asks only for the head its record names*); where a base merge moved the head, the
+head waits, unasked, until a run next works on the artifact. With no review pending, only a
+person's review or mention starts that run. Phase two has published once the branch holds a
+commit a phase two's record names, so no phase two starts again on a head that carries its
+code, and a change request on such a head gets the revision a phase-two artifact gets (*A
+change request at phase two is answered on the same branch*).
+
+Because the record is written before the push, a run killed after its push is finished from its
+record and never run again. A re-run of phase two on its own commits would need four rules this
+change does without: a line marking phase two's commits with the review they answer, so that
+the next rule could find them; an approval kept current through those commits, so that phase
+two could start again at all; a phase two answering a change request on them, since a phase-one
+revision would describe only the specification; and an empty commit recording the answer of a
+phase two that added nothing, so that the archive step read the current answer. For the same
+reason the record's write must land: where it fails, the run pushes nothing.
+
+Each follow-up issue a record lists is filed exactly once, after the push, so a run that ends
+without publishing files none, and no later run looks for an earlier run's issues to reuse. A
+flagged run's hold is a run record too, naming no commit. The records give each hold, and, with
+what each branch holds, each artifact's phase, so a cycle that cannot read them acts on no
+two-phase item (*A cycle that cannot read the run records acts on no two-phase item*) rather
+than guess either.
 
 **Cost is recorded per step.** Each model step's cost is recorded as the step ends, in a row
 with its own seat and time, so a kill loses only the step under way (*A two-phase run records

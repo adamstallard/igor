@@ -79,12 +79,13 @@ measured yet, each with a fallback.
   the hour, the run ends
   without publishing: it pushes nothing, releases its claim in silence save for a handoff
   `seat-budget`, `stuck-conditions` or #171 requires for its cause, and any Igor serving
-  the role may take the item for a new run. No later cycle takes up a run's steps. Before its push a run logs an entry in the execution
-  log, holding the texts it will publish, and pushes nothing where that write fails. A later
-  cycle may only ask the reviewers a killed run did not ask (a late review request), make from
-  that entry the writes a run killed after its push left (a late finish), so no phase two runs
-  twice, or run a consistency read made due on an open artifact by a change such as a base
-  merge. A run waiting
+  the role may take the item for a new run. No later cycle takes up a run's steps up to its push. Before its push a run logs a run record
+  in the execution log, holding the texts it will publish and the follow-up issues it will file,
+  and pushes nothing where that write fails; it files those issues only after its push. A later
+  cycle does only three things for a run: it asks the reviewers a killed run did not ask (a late
+  review request); it makes from the record the writes a run killed after its push left (a late
+  finish), which, with the record written before the push, means no phase two runs twice; and it
+  runs a consistency read made due on an open artifact by a change such as a base merge. A run waiting
   for a seat gets a freed seat before any other item's run of its role.
 - **Until a run ends, it publishes none of the texts a flagged run withholds.** A run is
   flagged where any of its model steps reports as met one of the categories #216 defines that a
@@ -94,8 +95,8 @@ measured yet, each with a fallback.
   nothing that step wrote. A flagged run publishes nothing but a handoff in fixed words: no push, archive,
   follow-up issue, title, body or reply. On the state branch it writes only that each held text was
   withheld, and no Igor works its item again until a person with write access edits it in a way #141
-  counts as an answer, such as a relabel. The
-  hold is recorded before the handoff is posted. A two-phase run keeps its texts in the
+  counts as an answer, such as a relabel. Before the handoff is posted, the hold is recorded in the same kind of run record a publishing
+  run logs. A two-phase run keeps its texts in the
   memory of its own process and publishes them only after its last model step, before its
   push.
 - **The in-flight skip gains exceptions for two-phase artifacts.** An Igor's own phase-one artifact carrying a
@@ -148,8 +149,7 @@ Explicitly out of scope:
 started them. Two processes of the role take an item's runs; either can be killed between any
 two steps, the budget gate can refuse a step for longer than the run waits, and a person can review
 meanwhile. TLC checks what the code host and the execution log are left holding: nothing of a run
-that ends without publishing reaches the host (follow-up issues it filed are left out of the
-model); a start-over never builds on a branch an earlier run left without a pull request; a run
+that ends without publishing reaches the host; a start-over never builds on a branch an earlier run left without a pull request; a run
 killed after its push still gets its reviewers asked; an approval leads to phase two publishing
 even where a phase two was killed between its push and its rewrite of the title and body; and
 no phase-one run starts on a commit a phase two pushed.

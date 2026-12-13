@@ -94,10 +94,9 @@
   Evidence: [#216's design at commit 833203e8](https://github.com/adamstallard/igor/blob/833203e8c3672266becb68b59b0f484495bed4a6/openspec/changes/lore-search/design.md) lists, under its decisions for a person, that a two-phase run flagged in its fix round has already written its first worker's transcript, the left-out paths and the read's report, and opened its pull request with a body.
 - **Rationale: A review that a run's own commit ended is requested again.**
   A run's push carries its read's commit and, at phase two, the archive's. Any commit but a
-  clean merge of the base makes a review submitted before it no longer current, except that an
-  approval stays current through its own phase two's commits, so a review a person submits while the
-  run is under way is ended by the run's push, and a change request would start no revision
-  with nobody told. The loop asks the reviewer again and says why, as it does for an approval
+  clean merge of the base makes a review submitted before it no longer current, so a review a
+  person submits while the run is under way is ended by the run's push. Unless the loop asked again, a change request would
+  then start no revision, and nobody would be told. The loop asks the reviewer again and says why, as it does for an approval
   that a read's commit ended.
   Rejected: acting on the review first, which needs a second run beside the one under way.
   Evidence: the same read on 2026-12-05 found that an archive commit made after a run's push lands after a review submitted meanwhile, and that the change's own rule on when a review is current then leaves a change request that starts no revision ([adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150), the same unpublished report).
@@ -298,10 +297,10 @@
   Rejected: opening a flagged run's draft with no quotation from the worker's output in its body,
   which still opens a pull request for the item before that release.
   Evidence: `main`'s `task-execution` requirement *Work finished before a claim is lost is offered, not discarded*, [openspec/specs/task-execution/spec.md](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/openspec/specs/task-execution/spec.md)
-- **Rationale: A late request asks only for the head its entry names.**
-  A review request asks for a review of the head as it stands, and an entry names the commit the
-  run pushed. Where a base merge moved the head, the commit the entry names is no longer what a
-  reviewer would see, so no late request is made, and the next run on the artifact asks for the
+- **Rationale: A late request asks only for the head its record names.**
+  A review request asks for a review of the head as it stands. A run record names the commit the
+  run pushed, and a later row of it names the link commit pushed after its follow-up issues. Where a base merge
+  moved the head, the commit the record names is no longer what a reviewer would see, so no late request is made, and the next run on the artifact asks for the
   head it pushes.
   Rejected: accepting a head whose commits since the entry's are all merges of the base, which
   asks for review of commits no read covered.
@@ -309,45 +308,41 @@
   run on the artifact, which may need a person to start it; that cost was accepted over asking
   for commits no read covered.
 - **Rationale: An artifact is at phase one until phase two has published on it.**
-  Phase two has published once the loop writes its execution-log entry saying so, after phase
-  two's title, body and linkage and before its review request. The body carries a line saying
-  the same for people to read, but a person can edit the body, so the phase is read from the
-  loop's own entry. A phase two killed
-  between its push and that entry leaves the artifact at phase one with its approval still
-  current (*An approval stays current through its own phase two's commits*), so phase two's
-  ordinary start runs again on the head, where its worker finds the implementation already
-  there; what it implemented is measured from the tree before phase two's first commit, and on a head that already
-  holds the archive it archives nothing. The entry is read rather than the title, which a
-  person may tidy, or the commits' recorded answers, which a killed run leaves on the branch whether or not
-  phase two published. A change
-  request on such a head is answered by a phase two rather than a phase-one revision, since a
-  phase-one revision would confine itself to the specification and describe only it, on a
-  branch that already carries code. A phase two whose worker adds nothing records its answer in
-  an empty marked commit, so the archive step is decided on the current answer and not on the
-  killed run's. Every
-  commit a phase two makes is marked with the review it answers, since a recorded answer sits
-  only on the worker's commit and on a read's commit after a fix round, and phase two's other
-  commits (a read's commit with no fix round, the archive commit and the link commit) would
-  otherwise end the approval.
-  Rejected: a start-over of its own for such a run, triggered by phase-two commits under a
-  specification title, which needed its own trigger, gates and in-flight exception, matched a
-  phase two that had lost its claim, and was blocked by a person tidying the title.
-  Evidence: the consistency read, split among several readers, of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at 7ad5939c found the start-over's trigger catching a lost-claim phase two and a tidied title blocking it; at 971a78a7 the phase was set by the first commit recording an answer, so the killed run's own push moved the artifact past phase one and ended its approval.
+  Before its push a run logs a run record naming the commit, whether the run is a phase two and
+  the texts it will publish, and pushes nothing where that write fails (*A run logs its record
+  before its push, and a failed write publishes nothing*). Phase two has published once the
+  branch holds a commit a phase two's record names, or once the loop's entry saying so is in the
+  log. A phase two killed after its push is therefore past phase one at once, and a later cycle
+  makes the writes it left from its record (*A later cycle finishes the writes a run left after
+  its push*), so no phase two ever runs again on its own commits. The body carries a line on the
+  phase for people, but a person can edit the body, and a person can tidy the title, so neither
+  gives the phase; nor do the workers' met or not-met answers recorded on its commits.
+  Rejected: reading the phase only from the entry written after phase two's last write. That left
+  a window between the push and that entry in which the head carried phase two's code at phase
+  one, and living with it took four rules: a line marking phase two's commits with the review they
+  answer, an approval kept current through those commits, a phase two answering a change request
+  on them, and an empty commit recording the answer of a phase two that added nothing. The
+  entry then written before the push could fail without stopping the push, which left the window
+  open whenever it did. Also rejected: doing phase two on a side branch and fast-forwarding the
+  pull request's branch at the end, which only moves the window to the fast-forward, and adds a
+  sweep for abandoned branches.
+  Evidence: the root-cause review of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150)'s rounds 59 to 61, at d0c8372e, traced about seventeen of their findings to that window; the earlier reads, at 7ad5939c and 971a78a7, found a start-over trigger catching a lost-claim phase two and a killed run's own push ending its approval.
 - **Rationale: A follow-up issue notifies nobody and is filed once.**
-  Follow-up issues are filed after the run's last model step and before its push, once the
-  run's flag is final, so a step after the filing cannot flag a run whose words are already in
-  an issue; the loop then writes the issues' links into the archived tasks in a commit of its
-  own. A process killed between the filing and the push, a filing that fails after earlier ones,
-  or a stop after the filing leaves filed issues that no branch links. The run logs each issue as it files it, so any later run on the item
-  reuses them, while they are open, rather than filing again; a closed issue was settled by a
-  person, so it is not reused, and a new issue is filed. A `createIssue` that keeps failing ends each run
-  unpublished; issue #204 records that #173's breaker, which sets an item down after repeated failures, must
-  count those failures. Only where no later run writes an entry of that title is
-  an issue left linked from nothing, which is accepted. A failed filing ends the run without
-  publishing, since the archived tasks would otherwise carry a pointer to no issue.
-  Rejected: filing after the push, which leaves the pushed archive commit unable to link the
-  issues it ticks tasks for.
-  Evidence: the consistency read, split among several readers, of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at 9500b15b found that filing after the push broke the archived tasks' links.
+  The run record lists the follow-up issues, and the loop files them only after the run's push,
+  when the flag is final and the run has pushed, logging each against the record; the
+  commit linking them in the archived tasks follows, pushed on its own. A run that ends without
+  publishing files none, and a run killed between filings leaves the rest to a later cycle's
+  late finish, which files only the issues the record lists with no URL logged. So each issue is
+  filed once for its record, and no run looks for an earlier run's issues to reuse. A
+  `createIssue` that keeps failing leaves the late finish retrying each cycle, and nothing in this
+  change bounds that; issue #204 records that #173's breaker, which sets an item down after
+  repeated failures, must count those failures, which bounds them.
+  Rejected: filing before the push, with a later run reusing an open issue an earlier run had
+  logged for the same title. A run killed between the filing and the push left issues no branch
+  linked, and the reuse rules needed exceptions for closed issues and for titles no later run
+  wrote. Also rejected: filing after the push with no commit after it, which leaves the
+  pushed archive commit unable to link the issues it ticks tasks for.
+  Evidence: the consistency read, split among several readers, of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at 9500b15b found that filing after the push, with no link commit after it, broke the archived tasks' links; the root-cause review at d0c8372e found the reuse rules and the unbounded `createIssue` failures among the findings that writes around the push caused.
 - **Rationale: A two-phase run records each model step's cost as the step ends.**
   `seat-budget` charges spend to the seat and the window it was spent in, and the gate admits a
   run's later steps against what is already recorded. A row per step, written as it ends with
@@ -405,10 +400,12 @@
   words fixed in Igor's code, and its item is held until a person with write access edits it
   (*A flagged two-phase run's item is held until a writer edits it*), as #216 holds the item of
   a flagged run that stopped on a question. An approval does not release it, since a reviewer
-  approving the pull request has not seen what flagged the run. The hold is recorded in the
-  run's outcome row before the handoff is posted (*A flagged run records its hold before its
+  approving the pull request has not seen what flagged the run. Before the handoff is
+  posted, the hold is recorded in a run record that names no commit (*A flagged run records its hold before its
   handoff*), so no handoff announces a hold the log lacks; a failed write posts nothing, and a
-  kill before the write leaves the run to start over.
+  kill before the write leaves the run to start over. The run records give each hold and, with
+  what each branch holds, each artifact's phase, so a cycle that cannot read them acts on no
+  two-phase item rather than miss a hold.
   Rejected: publishing a flagged run's work with each of its texts withheld, which needed a rule
   for every body line, reply and issue, and left an archive commit with a read's commit on top of
   it when the read after the archive flagged the run.

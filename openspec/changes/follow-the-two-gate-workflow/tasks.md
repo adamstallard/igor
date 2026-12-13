@@ -197,7 +197,7 @@ Code is cited by file and name; line numbers drift.
       403 that 13.38 counts as no answer, still counts as made, so no later cycle
       repeats it, since the host would refuse it again, as it refuses a person who cannot
       review; a call that gets no answer in 13.38's sense counts as not made. The run adds each
-      login so refused to its review-request entry, which 13.25 reads. Where pull
+      login so refused to a row of its run record, which 13.25 reads. Where pull
       request #205, which makes this `requestReviewers` return the host's reason for a
       refusal, is on `main`, that reason goes in the cycle's report. This task needs
       the host's status to tell a refusal from no answer, but `requestReviewers` on `main`
@@ -278,30 +278,29 @@ Code is cited by file and name; line numbers drift.
       each task ticked with `(issue: <title>)` loses its tick and that pointer, and in the
       last case the body lists each entry's title. The word `issue` in `allow` is the action
       #257 adds; build this task after #257's code is on `main`. A flagged run files
-      nothing (13.69). Where none of those cases holds and the run is unflagged, after the run's last model step and before its push, the loop files through the tracker adapter one issue for each heading
-      whose title a ticked task carries, where `tasks.md` held that task unticked both at the commit before
-      phase two's first commit on the branch and when the archive step began, and replaces that task's `(issue: <title>)`
-      in the archived `tasks.md` with the issue's link, in a commit of the loop's own after the
-      run's last commit. Where a task's pointer names a
+      nothing (13.69). Where none of those cases holds and the run is unflagged, the loop lists in 13.25's record
+      one issue for each heading whose title a ticked task carries, where `tasks.md` held that task (matched by its task number) unticked both at the commit before
+      phase two's first commit on the branch and when the archive step began, and after the push
+      files each listed issue through the tracker adapter and replaces that task's `(issue:
+      <title>)` in the archived `tasks.md` with the issue's link, in a commit of the loop's own,
+      logged in a row of the record and then pushed. Where a task's pointer names a
       heading that fails that test, the archive is discarded as in 9.3 and the body names the
       task. A heading no task carries is left unfiled and named in the body. This serves *A follow-up issue is filed for a task,
       after the archive is checked* and *A follow-up issue is filed only for a task the approved
       specification held*. For *A follow-up issue notifies nobody and is filed
-      once*, the loop opens each issue through #257's `createIssue`, under which no `@` notifies
+      once* and *Each follow-up issue a run record lists is filed exactly once*, the loop opens each issue through #257's `createIssue`, under which no `@` notifies
       anybody (`surface-adapter`'s *A tracker adapter opens an issue*), and ends
-      each issue's body with the non-closing reference to the item (6.4). Before filing, the loop logs
-      in the execution log, in a row of a kind of its own, the repository, the item's reference
-      and the heading's title, and, after filing, the issue's URL. For *A later run reuses a
-      follow-up issue logged for its item*, any later run on the item that writes the
-      same heading for the same item and repository, while the logged issue is open (the
-      tracker adapter's read of the issue's open or closed state), uses the logged issue's link for the task and files no second issue; where the row logged
-      before filing has no URL, it finds the issue as #257's filing run does (`directed-interaction`'s
-      *A filing run records its intent before it files*); a closed one is not reused, and the
-      entry gets a new issue. Where `createIssue` fails, the run ends without publishing (13.59)
+      each issue's body with the non-closing reference to the item (6.4). Before filing, the loop logs a row of 13.25's
+      record kind naming the record and the heading's title, and, after filing, a row with the
+      issue's URL. Where no URL row follows such a row, it files the issue only where #257's filing run would
+      find none (`directed-interaction`'s *A filing run records its intent before it files*).
+      The link commit follows the last filing. Where `createIssue` fails, the run makes its other
+      writes but requests no review, and a later cycle's late finish (13.25) files the issue,
+      pushes the link commit, and leaves the review request to 13.25's late request
 - [ ] 9.11 Tests for each scenario of the requirements that 9.3 and 9.10 name
 - [ ] 9.4 Where nothing outside `openspec/changes/` differs between the worker's tree and the
-      newest commit on the branch that a phase-one run's 13.25 entry names, or the head the run
-      started on where no entry names one, the run makes no commit, leaves the title and
+      newest commit on the branch that a phase-one run's 13.25 record names, or the head the run
+      started on where no record names one, the run makes no commit, leaves the title and
       body unchanged, replies on the pull request naming the review it answers, and releases
       without deferring the item (`graceful-handoff`'s *A two-phase run with nothing to publish hands off on
       its pull request*)
@@ -420,11 +419,12 @@ Code is cited by file and name; line numbers drift.
       condition requires, or #171's for a removed seat file. Write the
       release with no handoff as the exception to §6.4's rule that exhaustion produces a posted
       state-of-work. In §5.0.2, which says correctness never depends on state, add that a
-      two-phase run takes every step in the process that started it, keeps what it withholds in
-      that process's memory, and logs 13.25's entry, holding the texts it will publish, before its push, so that a later
-      cycle can make from that entry each write a run killed after its push left (a late
-      finish); a late request, a late finish and a read-due resume are acts of their own that
-      take up no run
+      two-phase run takes every step up to its push in the process that started it and keeps
+      what it withholds in that process's memory. Add, as the one exception to §5.0.2, that the
+      run logs 13.25's record, holding the texts it will publish, before its push, so that a
+      later cycle can make from that record each write a run killed after its push left (a late
+      finish); a failed write of the record stops the push, so no push goes without one. A late
+      request, a late finish and a read-due resume are acts of their own that take up no run
 - [ ] 12.6 *The first refused draft opens the drafts condition* (`stuck-conditions`): in
       `igor.config.example.yaml`'s comment on the condition settings and the comment on
       `thresholdFor` in `src/conditions.ts`, whichever text is on `main` (#224's rewrite where #224 is on `main`), name `role:<role>:drafts` (13.39) beside the App credential's key, as the other key that opens on its first occurrence whatever `threshold` says
@@ -616,36 +616,46 @@ Code is cited by file and name; line numbers drift.
       tree*: 13.10 builds its guard on spec-check's script and on git, and 9.3 its guard on
       `openspec validate`. Task 9.11 tests *The archive step is budgeted and confined to
       `openspec/`*
-- [ ] 13.25 *A run logs its review-request entry before its push, and a failed write publishes
-      nothing*, *A later cycle finishes the writes a run left after its push* and *A request for
-      review that could not be made is made on a later cycle*: before its push, after its last
-      check of the claim, a run writes an execution-log entry, with a row kind of its own so that
-      code counting runs in the log skips it, naming the commit it is about to push, whether the
-      run is a phase two, the review ids it answers, the people it is to ask (the role's
-      `reviewers` after a first run or phase two, the answered reviews' authors after a revision,
-      and after a mention's run nobody but a reviewer 13.38 asks again), and the title, body and
-      reply it will publish, taken from the held store (13.63). Where that write fails after the
-      tries *A state-branch write that lost a race is made again* allows, the run pushes nothing,
-      ends without publishing (13.59) and counts as failed in the cycle's report. A lost claim's
-      commit (13.2) writes no entry. The run adds to the entry, in rows of the entry's kind, each
-      login 7.3 lists as refused. Each cycle, before `planCycle` starts any run, for each own open
-      two-phase artifact whose item passes the stop and deferral gates and is not claimed, and
-      whose branch holds the commit of such an entry (the code host's comparison of that commit
-      with the head), take the newest such entry and make each write its run left, each only where it is
-      missing: the reply, where none of the Igor's replies names the entry's reviews (3.5); and,
-      for a phase two, the title and body, where they differ from the entry's; the linkage,
-      where the body lacks it; and 9.5's entry, where the log lacks it. Each
-      cycle, for each own open two-phase artifact on which no read is due by 13.3 and
-      `actionableReview` finds no actionable review, whose item is neither deferred, claimed nor held after a flag (13.69), and whose head commit has such an entry, read the permission
-      (4.1) of each person the entry names for whom the pull request's timeline shows,
-      after that commit, neither a review request nor a review, and whom the entry does not
-      list as refused (7.3), and request review from
-      each whom tasks 4.0 to 4.3 accept, one login to a call, listing each login the code host refuses
-      in a row of the entry's kind, which run-counting code skips, that names the entry's head commit
-      and, where #99 is on `main`, carries the refusal's status and the place it came from, as #99
-      has a failure record carry them; this task reads that row with the
-      entry. Take no claim and start no run for either act. Tests for each scenario, *A run killed
-      after its push gets its review requested later* among them
+- [ ] 13.25 *A run logs its record before its push, and a failed write publishes nothing*, *A
+      later cycle finishes the writes a run left after its push*, *A run record is marked done
+      once its writes are made*, *A cycle that cannot read the
+      run records acts on no two-phase item* and *A request for review that could not be made is
+      made on a later cycle*: before its push, after its last check of the claim, a run writes a
+      run record to the execution log, with a row kind of its own so that code counting runs in
+      the log skips it, naming the commit it is about to push, whether the run is a phase two,
+      the review ids it answers, the people it is to ask (the role's `reviewers` after a first
+      run or phase two, the answered reviews' authors after a revision, and after a mention's run
+      nobody but a reviewer whose review the run's own commit ended, 13.38), the follow-up issues 9.10 lists, and the title,
+      body and reply it will publish, taken from the held store (13.63). Where that write fails
+      after the tries *A state-branch write that lost a race is made again* allows, the run pushes
+      nothing, ends without publishing (13.59) and counts as failed in the cycle's report. A lost
+      claim's commit (13.2) writes no record. The run adds to its record, in rows of the record's
+      kind, each login 7.3 lists as refused, each follow-up issue's URL (9.10), and the link
+      commit before pushing it. A flagged run's hold is a record of the same kind naming no
+      commit (13.69). Each cycle reads the records once, before `planCycle` acts; where that read
+      fails, the cycle starts no two-phase run, read, late request or late finish and posts
+      nothing on a two-phase item. A run adds to its record a row marking it done once every write the record lists is made
+      (*A run record is marked done once its writes are made*). Each cycle, before `planCycle`
+      starts any run, for each own open two-phase artifact whose item is not claimed, not held
+      after a flag (13.69) and passes the stop and deferral gates, and whose branch holds the
+      commit of such a record (the code host's comparison of that commit with the head), take
+      the newest such record and, unless it is marked done, make each write its run left, each
+      only where it is missing: the title, body and reply, where they differ from the record's
+      or, for the reply, where none of the Igor's replies names the record's reviews (3.5); and,
+      for a phase two, each follow-up issue with no logged URL, filed as 9.10 files it, then the
+      link commit where the branch lacks one, the linkage where the body lacks it, and 9.5's
+      entry where the log lacks it. Then mark the record done. Each cycle, for each own open two-phase artifact on which no read is due by
+      13.3 and `actionableReview` finds no actionable review, whose item is neither deferred,
+      claimed nor held after a flag (13.69), and whose head commit is a record's commit or its
+      logged link commit, read the permission (4.1) of each person the record names for whom
+      the pull request's timeline shows, after that commit, neither a review request nor a
+      review, and whom the record does not list as refused (7.3), and request review from each
+      whom tasks 4.0 to 4.3 accept, one login to a call, listing each login the code host
+      refuses in a row of the record's kind, which run-counting code skips, that names the
+      record's commit and, where #99 is on `main`, carries the refusal's status and the place
+      it came from, as #99 has a failure record carry them; this task reads that row with the
+      record. Take no claim and start no run for either act. Tests for each scenario, *A run
+      killed after its push gets its review requested later* among them
 - [ ] 13.26 `stuck-conditions`' *A spec-check script that cannot run is an occurrence without a
       handoff*, *A cycle on which the script runs ends the spec-check key's count*, *An open
       spec-check condition clears on a passing check at a cycle's start* and *While a condition
@@ -795,17 +805,18 @@ Code is cited by file and name; line numbers drift.
       `main`, each commit is signed as it is made), then runs each read due with its fix round and, at phase two,
       the archive step and the reads after it, then passes its texts through the pre-publish
       function below, so that the description covers every commit pushed. It then makes its
-      held writes (13.16) and its last check of the claim (13.2), files any follow-up issues
-      and makes their link commit (9.10), writes 13.25's entry naming the head it is about to
-      push, pushes once, opens the pull request or rewrites the title and body, posts the reply and requests
-      review.
+      held writes (13.16) and its last check of the claim (13.2), writes 13.25's record
+      naming the head it is about to push and the follow-up issues to file, pushes the run's work
+      once, files the follow-up issues and pushes their link commit (9.10), opens the pull request or
+      rewrites the title and body, posts the reply, requests review, and marks the record
+      done (13.25).
       Where #188's action log is on `main` when this is built, `runItem` keeps the whole log
       with the transcript in the held store (13.63), the process's memory, and writes both with its
       other held writes (13.16) where the run is unflagged, an end without publishing included; a flagged run and a killed run
       discard the log with the store, and every run discards the entries of a step cut off from
       outside. Where
       #217 is on `main`, every comparison this change makes of a value read back from the state
-      branch or from a text the Igor posted (13.25's entries and refusal rows found by commit,
+      branch or from a text the Igor posted (13.25's records and refusal rows found by commit,
       refused logins against the timeline's, an earlier reply) compares it with the value it
       holds in memory, after redacting that value, as #217's *A value read back is compared in
       its redacted form* has it.
@@ -1100,13 +1111,14 @@ Code is cited by file and name; line numbers drift.
       by a seat's limit, a person's stop, the loss of the claim, a removed seat file or the death
       of the process sets no flag; its outbox and its action-log entries are discarded, and, unless
       the process died, the run goes on as 13.59, 13.27 or 13.49 has it. A step `runItem` ends at its own silence or
-      ceiling limit is not cut off from outside. *A flagged run records its hold before its handoff*: the outcome row
-      of a flagged run carries `held: true` and is written before 14.17's handoff; where that write
+      ceiling limit is not cut off from outside. *A flagged run records its hold before its handoff*: a flagged run
+      writes a 13.25 record naming no commit and carrying `held: true` before 14.17's handoff; where that write
       fails, nothing is posted and the cycle's report counts the run as failed. Tests for every scenario of
       the six requirements
-- [ ] 13.66 *A late request asks only for the head its entry names*: 13.25's late request
-      compares the artifact's head with the entry's commit and asks nobody where they differ;
-      the next run's own entry and request (13.25) then cover its head. *A resume for a read
+- [ ] 13.66 *A late request asks only for the head its record names*: 13.25's late request
+      compares the artifact's head with the record's commit and its logged link commit, and asks
+      nobody where the head is neither; the next run then requests review for the head it
+      pushes. *A resume for a read
       and a late request for review pass the item's gates*: a label naming this Igor's role whose `labeled`
       event names a person, as `main`'s adapter reads for *A label a person added is not a competing
       claim*, counts as no claim. Tests for their scenarios
@@ -1300,8 +1312,8 @@ when phase two starts.
       must find an invariant or property violated, and each invariant's comment names the requirement it checks. The
       task is to build 13.16, 13.25, 13.59, 13.60 and 13.63 so that each constant's rule holds
       in the code: `PushAfterRead`, no push before the run's last read is recorded;
-      `EntryFirst`, 13.25's entry before the push; `EntryMustLand`, no push after a failed write
-      of that entry; `LateRequest`, a late finish and late request after a kill between the push
+      `EntryFirst`, 13.25's record before the push; `EntryMustLand`, no push after a failed
+      write of that record; `LateRequest`, a late finish and late request after a kill between the push
       and the review request; `FreshBranch`, a fresh branch where a pushed
       branch has no pull request open; `NothingOnGiveUp`, a run that ends without publishing
       pushes nothing; and `InProcess`, no process taking up a run another started: the held

@@ -6,34 +6,36 @@
 (* though #242 allows only one process to serve a role at a time; running *)
 (* both is a deliberate over-approximation. A run's steps are: its        *)
 (* worker, whose commit stays in the run's tree; the read, with its fix   *)
-(* round folded in; the review-request entry; one push; opening the pull  *)
-(* request where none is open; and the review request, which releases the *)
-(* claim.                                                                 *)
+(* round folded in; the run record, which the model calls the entry; one  *)
+(* push; opening the pull request where none is open; and the review      *)
+(* request, after which the run releases the claim.                       *)
 (*                                                                         *)
 (* A process can be killed between any two steps. The killed run's claim  *)
 (* stays held until it is freed, which stands for `role-process`'s        *)
 (* adoption of a dead process's claims. A read the budget refuses for     *)
 (* longer than the run waits is a give-up: the run ends without           *)
-(* publishing and releases its claim. The write of the review-request     *)
-(* entry can fail too, and the run then ends without publishing. Either   *)
-(* process may then start a new run on the item. A run on an open pull    *)
-(* request is a revision, started by a change request, or a phase two,    *)
-(* started by an approval while phase two has not published; with none    *)
-(* open it is a first run. The review-request entry, written before the   *)
-(* push, names the run's commit and whether the run is a phase two. Phase *)
-(* two has published once the pull request's head is a commit a phase     *)
-(* two's entry names, or once the phase two's last step is done. In the   *)
-(* model the head is always a run's commit, so the head being that commit *)
-(* stands for the spec's branch holding it. Phase two's last step is the  *)
-(* review request, made together with its rewrite of the title, the body  *)
-(* and the linkage (the tracker's closing reference to the item) and the  *)
-(* execution-log entry recording that phase two has published. So after a *)
-(* phase two is killed between its push and that last step, no phase two  *)
-(* starts again. Any process, taking no claim, finishes late where the    *)
-(* pull request's head is a commit an entry names: it asks for review     *)
-(* where nobody was asked for that commit, and for a phase two it makes   *)
-(* the rewrite and logs that phase two has published, from the texts the  *)
-(* entry holds.                                                           *)
+(* publishing and releases its claim. The write of the entry can fail     *)
+(* too, and the run then ends without publishing. Either process may then *)
+(* start a new run on the item. A run on an open pull request is a        *)
+(* revision, started by a change request, or a phase two, started by an   *)
+(* approval while phase two has not published; a run on a head a phase    *)
+(* two pushed is counted as a phase two too. With no pull request open, a *)
+(* run is a first run. The entry, written before the push, names the      *)
+(* run's commit and whether the run is a phase two. Phase two has         *)
+(* published once the pull request's head is a commit a phase two's entry *)
+(* names, or once the phase two's last step is done. The model has no     *)
+(* commits but runs' commits, and every run after a phase two's push is   *)
+(* counted as a phase two, so the head stays a commit a phase two's entry *)
+(* names; that stands for the spec's branch holding such a commit. Phase  *)
+(* two's last step is the review request, made together with its rewrite  *)
+(* of the title, the body and the linkage (the tracker's closing          *)
+(* reference to the item) and the log line, separate from the entry,      *)
+(* recording that phase two has published. So after a phase two is killed *)
+(* between its push and that last step, no phase two starts again. Any    *)
+(* process, taking no claim, finishes late where the pull request's head  *)
+(* is a commit an entry names: it asks for review where nobody was asked  *)
+(* for that commit, and for a phase two it makes the rewrite and logs     *)
+(* that phase two has published, from the texts the entry holds.          *)
 (*                                                                         *)
 (* Left out: the texts a run holds and how a flagged run's are decided;   *)
 (* the model keeps only whether a run that publishes still has its held   *)
@@ -44,13 +46,13 @@
 (* review, as a kill or a give-up; the error spec-check's script finds in *)
 (* a change, after which the worker's commit is pushed unread and the     *)
 (* item waits for a person; commits a person pushes, and merges of the    *)
-(* base, onto the artifact's head; follow-up issues filed before the      *)
-(* push; a phase two's worker finding its implementation already on the   *)
-(* head; the archive step's work on an archived head; a phase two that    *)
-(* implements nothing; the reply to an approval of a phase-one artifact   *)
-(* that changes paths outside its specification; a flagged run, which     *)
-(* ends an approval with nothing published, and the hold on its item; and *)
-(* mentions.                                                              *)
+(* base, onto the artifact's head; follow-up issues and their link        *)
+(* commit, made after the push; a phase two's worker finding its          *)
+(* implementation already on the head; a phase two on a head that already *)
+(* holds its archive; a phase two that implements nothing; the reply to   *)
+(* an approval of a phase-one artifact whose changes hold paths outside   *)
+(* its specification; a flagged run, which answers an approval with       *)
+(* nothing published, and the hold on its item; and mentions.             *)
 (*                                                                         *)
 (* The model keeps a change request current after a run meant to answer   *)
 (* it was killed after its push, though in the spec that push ends the    *)
@@ -75,14 +77,14 @@ CONSTANTS
     MaxRuns,         \* runs that may start on the item, start-overs included
     MaxKills,        \* kills of a process, over the whole behaviour
     MaxGiveUps,      \* reads refused for longer than the run waits
-    MaxEntryFails,   \* writes of a review-request entry that fail
+    MaxEntryFails,   \* writes of an entry that fail
     MaxReviews,      \* change requests a person submits
     MaxApprovals,    \* approvals a person submits
     PushAfterRead,   \* the worker's commit is pushed only after its read
     FreshBranch,     \* a first run starts a branch no earlier run pushed
     InProcess,       \* no process takes up a run another process started
     NothingOnGiveUp, \* a run that ends without publishing pushes nothing
-    EntryFirst,      \* the review-request entry is written before the push
+    EntryFirst,      \* the entry is written before the push
     EntryMustLand,   \* a run whose entry write fails pushes nothing
     LateRequest      \* a later cycle finishes from the entry, asks for review
 
@@ -114,8 +116,8 @@ VARIABLES
     pushedBr,   \* branches some run pushed
     pushed,     \* commits pushed; a run's commit is its id
     readDone,   \* commits whose read is recorded
-    entries,    \* commits a review-request entry names
-    ph2Entries, \* commits a phase two's review-request entry names
+    entries,    \* commits an entry names
+    ph2Entries, \* commits a phase two's entry names
     asked,      \* commits review was requested for
     unpub,      \* runs that ended without publishing
     onOld,      \* a first run pushed onto a branch pushed before it started
@@ -210,8 +212,8 @@ GiveUp(p) ==
                    approvals, published, ph2Runs, wrongPhase, prOpen, prBr,
                    readDone, entries, ph2Entries, asked, foreign, noHeld>>
 
-(* The review-request entry names the run's commit, and whether the run   *)
-(* is a phase two.                                                        *)
+(* With EntryFirst TRUE, the entry names the run's commit, and whether   *)
+(* the run is a phase two.                                                *)
 Entry(p) ==
     /\ run[p].pc = "entry"
     /\ entries' = IF EntryFirst THEN entries \cup {run[p].rid} ELSE entries
@@ -414,10 +416,11 @@ HeadIsAsked ==
 (* last step leaves no entry to finish from, and nothing published.       *)
 ApprovalLeadsToPublish == appr ~> (published \/ cr \/ runs = MaxRuns)
 
-(* *A run logs its review-request entry before its push, and a failed     *)
-(* write publishes nothing*: no run starts as phase one on a head a phase *)
-(* two pushed. With EntryFirst or EntryMustLand FALSE, a change request   *)
-(* after a phase two killed after its push starts a phase-one revision on *)
-(* that head.                                                             *)
+(* *A run logs its record before its push, and a failed write publishes  *)
+(* nothing*: no run starts as phase one on a head a phase two pushed.     *)
+(* Without the entry, a killed phase two's head is not known to be past   *)
+(* phase one.                                                             *)
+(* With EntryFirst or EntryMustLand FALSE, a change request after a phase *)
+(* two killed after its push starts a phase-one revision on that head.    *)
 NoPhaseOneRunOnPhaseTwoCommit == ~wrongPhase
 =============================================================================
