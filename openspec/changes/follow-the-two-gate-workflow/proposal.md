@@ -1,7 +1,9 @@
+Builds on: rename-arrives-whole (adamstallard/igor#120)
 Builds on: worker-user (adamstallard/igor#175)
 Builds on: probe-claim (adamstallard/igor#228)
 Builds on: stopped-scope-visible (adamstallard/igor#82)
 Builds on: provenance-names-its-source (adamstallard/igor#100)
+Builds on: one-process-per-role (adamstallard/igor#242)
 Builds on: directed-interaction (adamstallard/igor#140)
 Builds on: mention-work (adamstallard/igor#257)
 Builds on: defer-a-closed-pull-request (adamstallard/igor#141)
@@ -71,9 +73,10 @@ measured yet, each with a fallback.
 - **A run finishes in the process that started it, or starts over.** Every step of a run, from
   its worker to its review request or reply, runs in the process that claimed the item. A step the
   budget gate refuses for a cause that clears without a person (a seat at 100% of a window, a
-  reserve, a share or a mention bound) waits in that process for up to an hour, save a mention's
-archive step that the mention's share refuses, which goes on unarchived. Where a step is
-  refused for a cause that needs a person, or is still refused after the hour, the run ends
+  reserve, the role's `budget_share` or a mention's share) waits in that process for up to an
+  hour, and so does a refused archive step whatever the cause. Where a step other than the
+  archive step is refused for a cause that needs a person, or any step is still refused after
+  the hour, the run ends
   without publishing: it pushes nothing, releases its claim in silence save for a handoff
   `seat-budget`, `stuck-conditions` or #171 requires for its cause, and any Igor serving
   the role may take the item for a new run. No later cycle takes up a run's steps. A later cycle may only ask the reviewers a killed run
@@ -92,13 +95,16 @@ archive step that the mention's share refuses, which goes on unarchived. Where a
   carries a change request, any own two-phase artifact on which a consistency read is due, and one whose phase two was
   killed after its push, which a new phase-two run takes.
 
-This change is stacked on seven open changes, as this proposal's `Builds on:` lines say: #175,
-#228, #82, #100, #140, #257 and #141. It needs nothing of #100's own: #100 is listed only because
-#140 builds on it. It also cites #242's `role-process` for the adoption of a dead process's
-claims, without building on #242, since it modifies nothing of #242's and #242 archives before
-it in issue #204's order.
+This change is stacked on nine open changes, as this proposal's `Builds on:` lines say: #120,
+#175, #228, #82, #100, #242, #140, #257 and #141. It lists each change whose text its deltas
+need in force, such as #120 for its rules on a path a run that lost its claim cannot read and
+#242 for `role-process`'s adoption of a dead process's claims. It also lists each change that a
+listed one rests on: #100 only because #140 rests on it, and #242 also because #257 does. It cites #171,
+#174 and #143 by number only: it describes their behaviour without needing their text in force
+to archive, so they need no `Builds on:` line, and each archives before it in issue #204's
+order, so citing them is allowed.
 
-One of #175's rules reaches a file this change adds. Phase two's worker, before the archive step of the change it builds, lists in one file the issues to open for unfinished tasks, and the loop reads that file.
+One of #175's rules reaches a file this change adds. Phase two's archive step lists in one file the issues to open for unfinished tasks, and the loop reads that file.
 #175's `worker-user` has the Igor refuse any file from a worker that is a link, so that a
 worker cannot make it read a file outside the tree. This change applies that rule to the
 file unchanged. From

@@ -89,6 +89,12 @@ such a resume before it is claimed.
   actionable change request
 - **THEN** it is not skipped, and is resumed for a revision
 
+#### Scenario: A phase two cut off after its push is a candidate
+
+- **WHEN** an item's in-flight artifact is this Igor's own pull request, one of its own commits
+  records a phase-two worker's answer, and its title still carries the specification marker
+- **THEN** it is not skipped, and is resumed for a new phase-two run on its head
+
 #### Scenario: A specification awaiting review is still skipped
 
 - **WHEN** an item's in-flight artifact is this Igor's own phase-one artifact and carries no

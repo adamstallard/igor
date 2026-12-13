@@ -98,7 +98,9 @@ Code is cited by file and name; line numbers drift.
       merges of the base and is answered only by name*: an actionable change request outweighs an
       actionable approval
 - [ ] 5.2 `universalSkip` (`src/predicate.ts`) admits an own phase-one artifact with an
-      actionable review, alongside an own artifact that cannot merge
+      actionable review, and an own artifact one of whose own commits carries 13.32's
+      `Requirements-met` trailer under a title that still carries the specification marker
+      (13.65), alongside an own artifact that cannot merge
 - [ ] 5.3 `planCycle` finds these by scanning every result, next to the catch-up scan
       (`src/loop.ts`). They go into a `toResume` list beside `toCatchUp`
       (`src/loop.ts`), carrying whether they are to be revised or implemented. A conflicting
@@ -123,7 +125,8 @@ Code is cited by file and name; line numbers drift.
 - [ ] 5.8 Tests for each scenario of *An actionable review answers a handoff* and *A two-phase reply on
       the pull request defers nothing*, and for the scenarios *A specification of one's own
       whose read is due is a candidate* and *A change request past phase one is a candidate* of
-      *An own two-phase artifact with a review or a read waiting is not skipped as in flight*
+      *An own two-phase artifact with a review or a read waiting is not skipped as in flight*,
+      and for its scenario *A phase two cut off after its push is a candidate*
 - [ ] 5.9 *The phase rules bind only while the role's workflow is two-phase*: `planCycle`
       (`src/loop.ts`) passes the effective `workflow` of the Igor's role, as task 2.2 parses it
       (`src/role.ts`), to `actionableReview` (5.1). Unless the value is `two-phase`,
@@ -251,19 +254,21 @@ Code is cited by file and name; line numbers drift.
       straight after the worker's commit where no read is due (13.3). The archive step is a
       new worker run on the same tree, with a fresh prompt that asks for two things: the
       follow-up file of 9.10, then `openspec archive` on the change. The loop never runs that
-      command itself. The loop commits the archive only where three things hold. The step
+      command itself. The loop commits the archive only where four things hold. The step
       ended with the change under `openspec/changes/archive/`. `openspec validate`, run on the
       tree with the `openspec` the Igor itself has installed, passes. And every `(issue:
       <title>)` the step wrote has a `## <title>` heading of the same title in the follow-up
-      file (9.10), and no two tasks carry the same title; an absent file has no heading, so it fails this only where the step wrote a pointer. The loop
-      checks all three before it files any issue, and puts the commit after the read's commit.
+      file (9.10), the task carrying it was held unticked as 9.10's test requires, and no two tasks carry the same title; where the step wrote no pointer, an absent follow-up file passes. And
+      where the file holds a heading, the role's `allow` lists `issue`. The loop
+      checks all four before it files any issue, and puts the commit after the read's commit.
       Where one does not hold, the loop resets the tree to the branch's head as it was when the
       step began, and the pull request's body (9.5) gives the reason, and names each task whose
       pointer had no heading or shared its title with another task's. *The archive step is budgeted and confined to `openspec/`*:
-      the step goes through the budget gate like any worker run. Where the gate refuses it, a
-      seat's limit cuts it off, or it changed a path outside `openspec/`, the loop commits
-      nothing from the step, resets the tree as above where the step ran, and has the body say
-      which of the three happened and name each such path
+      the step goes through the budget gate like any worker run. Where the gate refuses it or a
+      seat's limit cuts it off, for any cause, the run waits as 13.59 has it and, past that wait,
+      ends without publishing (13.59). Where it changed a path outside `openspec/`, the loop
+      commits nothing from the step, resets the tree as above, and has the body name each such
+      path
 - [ ] 9.10 *Work a change leaves undone becomes an issue before the archive*: phase two's
       archive step's prompt (9.3) asks the worker, before it archives, to write `follow-up-issues.md` in
       the run's outbox (the directory #175's *A declaration is read only from the run's own outbox* reads declarations from, though this file is no declaration), with a `## <title>` heading and a body for each unticked task it
@@ -274,11 +279,14 @@ Code is cited by file and name; line numbers drift.
       role allows opening an issue*). In each of those cases the change is published open,
       each task ticked with `(issue: <title>)` loses its tick and that pointer, and in the
       last case the body lists each entry's title. The word `issue` in `allow` is the action
-      #257 adds; build this task after #257's code is on `main`. Where none of those cases holds, before
-      the archive is committed, the loop files through the tracker adapter one issue for each heading
+      #257 adds; build this task after #257's code is on `main`. A flagged run (13.69)
+      files nothing and publishes the change open with no entry's title in the body (*A
+      flagged run files no follow-up issue*). Where none of those cases holds and the run is
+      unflagged, after the run's last model step and before its push, the loop files through the tracker adapter one issue for each heading
       whose title a ticked task carries, where `tasks.md` held that task unticked both at the commit before
       phase two's first commit on the branch and when the archive step began, and replaces that task's `(issue: <title>)`
-      in the archived `tasks.md` with the issue's link. Where a task's pointer names a
+      in the archived `tasks.md` with the issue's link, in a commit of the loop's own after the
+      run's last commit. Where a task's pointer names a
       heading that fails that test, the archive is discarded as in 9.3 and the body names the
       task. A heading no task carries is left unfiled and named in the body. This serves *A follow-up issue is filed for a task,
       after the archive is checked* and *A follow-up issue is filed only for a task the approved
@@ -287,7 +295,8 @@ Code is cited by file and name; line numbers drift.
       anybody (`surface-adapter`'s *A tracker adapter opens an issue*), and ends
       each issue's body with the non-closing reference to the item (6.4). Before filing, the loop logs
       in the execution log, in a row of a kind of its own, the repository, the item's reference
-      and the heading's title, and, after filing, the issue's URL. A start-over that writes the
+      and the heading's title, and, after filing, the issue's URL. For *A start-over reuses a
+      follow-up issue its earlier run logged*, a start-over that writes the
       same heading for the same item and repository uses the logged issue's link for the task and files no second issue; where the row logged
       before filing has no URL, it finds the issue as #257's filing run does (`directed-interaction`'s
       *A filing run records its intent before it files*)
@@ -543,7 +552,7 @@ Code is cited by file and name; line numbers drift.
       run that loses its claim offers its work as a draft*: only an unflagged first run or build
       whose pull request is not yet open opens that draft pull request, with a body built from
       the held store; tests for its scenarios. *A flagged run that loses its claim opens
-      nothing*: a flagged one pushes nothing, opens nothing and makes only the writes #216 has a flagged run make; a test for
+      nothing*: a flagged one pushes nothing, opens nothing and makes only the writes 13.69 has a flagged run make; a test for
       its scenario. *A lost claim's draft carries only text that passed its steps*: the code
       writes that body as any body is built, taking the worker's words only from the passed
       texts the held store keeps where the role has a step, and from the transcript where it has
@@ -584,7 +593,7 @@ Code is cited by file and name; line numbers drift.
       item naming the file and the run's branch. *A follow-up file's handoff ends the run as its
       pull request allows*: with no pull request open, the run pushes its commits but the
       archive step's, opens no pull request, requests no review and releases its claim; with one
-      open, it goes on as after a refused archive step, and the deferral the handoff writes
+      open, it goes on as after a discarded archive, and the deferral the handoff writes
       holds back none of its remaining steps. Build this after #175's code is on `main`. Tests
       for every scenario of those two requirements
 - [ ] 13.23 Tests for each scenario of the requirements that 13.17, 13.18 and 13.20 to 13.22
@@ -746,17 +755,17 @@ Code is cited by file and name; line numbers drift.
       requires one; this task adds no handoff code beside it. Whether it posted a handoff or nothing, the loop then resets the tree as 13.15 does. A read or
       fix round refused for a reason that ends by itself waits as 13.59 has it; one refused for a
       reason that needs a person, or whose run failed on its seat, ends the run without
-      publishing at once; after a refused archive step the run requests review with the change
-      unarchived (9.3). Tests for each scenario of the requirement and for *The read
+      publishing at once, save an archive step, which waits as 13.59 has it whatever the cause
+      (9.3), and for which the handoff is posted only where its wait ends with the step still
+      refused. Tests for each scenario of the requirement and for *The read
       is a new run for the gate*
-- [ ] 13.38 Fourteen requirements, and `seat-budget`'s *A call admitted with the run
+- [ ] 13.38 Thirteen requirements, and `seat-budget`'s *A call admitted with the run
       before it may spend into the reserve*, some of them built by the two admissions that **Admissions**
       below has `budgetGate` make (a read with its fix round, and a step's call with its
       worker): *A write is not made twice, and a long rate limit ends its tries*, *A state-branch
       write that lost a race is made again*, *A step's calls are admitted with the worker's run*,
       *A step the gate still refuses costs the run and not the item*, *A step that a stop or a
-      lost claim ends has not refused the text*, *A share that refuses a mention's archive step
-      does not make it wait*, *A refused text of a worker's second work leaves the first work to
+      lost claim ends has not refused the text*, *A refused text of a worker's second work leaves the first work to
       be published*, *A read that a seat admits is admitted with its fix round*, *A read that a
       mention's bounds admit is admitted with its fix round*, *A run whose text its step refuses
       has failed before it published*, *The steps that follow a mention's run are answering
@@ -766,11 +775,14 @@ Code is cited by file and name; line numbers drift.
       `main`, each commit is signed as it is made), then runs each read due with its fix round and, at phase two,
       the archive step and the reads after it, then passes its texts through the pre-publish
       function below, so that the description covers every commit pushed. It then makes its
-      held writes (13.16), its last check of the claim (13.2), writes 13.25's entry, pushes
-      once, opens the pull request or rewrites the title and body, posts the reply and requests
+      held writes (13.16) and its last check of the claim (13.2), files any follow-up issues
+      and makes their link commit (9.10), writes 13.25's entry naming the head it is about to
+      push, pushes once, opens the pull request or rewrites the title and body, posts the reply and requests
       review.
       Where #188's action log is on `main` when this is built, `runItem` keeps the whole log
-      with the transcript in the held store (13.63) and writes both as the run ends. Where
+      with the transcript in the held store (13.63) and writes both as the run ends; a flagged
+      run writes the log with only the names of the commands it ran, as #188's code writes a
+      flagged run's log. Where
       #217 is on `main`, every comparison this change makes of a value read back from the state
       branch or from a text the Igor posted (13.25's entries and refusal rows found by commit,
       refused logins against the timeline's, an earlier reply) compares it with the value it
@@ -815,8 +827,8 @@ Code is cited by file and name; line numbers drift.
       window still refuses them, and so does an open stuck condition on the seat or any rule
       other than a reserve or `budget_share` that keeps the gate off a seat. `budgetGate` is
       still called for them, so that each call is given its seat and its spend is recorded
-      against that seat and both bounds. Where either bound refuses the archive step, the run
-      goes on unarchived as 13.37 has it, with no reply about the share.
+      against that seat and both bounds. Where either bound refuses the archive step, the run waits
+      as 13.59 has it.
       **The pre-publish function.** `runItem` passes the worker's description and reply through
       one function, the pre-publish function, before 13.2's last check of the claim. It
       publishes nothing: it returns the text to publish. This task adds that function with no
@@ -1029,7 +1041,8 @@ Code is cited by file and name; line numbers drift.
       as 5.4 has them; 5.2 makes the in-flight skip let it through. `runItem` first makes any
       read that is due (13.3), then runs it as any phase two (section 9) on the head, answering the approval the killed run
       answered, and 9.4 measures what it implemented from the approved commit rather than from
-      the head. Tests for both scenarios
+      the head. Where the head already holds the change under `openspec/changes/archive/`, the
+      archive step is not started and no archive commit is made. Tests for its three scenarios
 - [ ] 13.64 *A two-phase run records each model step's cost as the step ends*: as each model
       step ends, `runItem` appends to `executions.ndjson` a row of a kind of its own, which the
       code that counts runs and conditions (`observes`, `conditionOf`, #173's count, the cycle
@@ -1039,8 +1052,12 @@ Code is cited by file and name; line numbers drift.
       from, lets these rows through, so that the spend its callers in `src/wiring.ts` and
       `src/cli.ts` compute counts them; `spendInInstance` (`src/capacity.ts`) and
       `spendByRole` (`src/budget.ts`) count them too, and #140's spend for a run counts them with
-      its run row. The run's
-      outcome row is written as it ends, with no cost of its own. Tests for both scenarios
+      its run row (*An answering run's step rows count as its spend*, with a test for its
+      scenario). The run's
+      outcome row is written as the run ends, with no cost of its own. For *A run's outcome and
+      condition rows name its first step's seat*, the outcome row and every condition row the
+      run writes name the seat of the run's first worker step, or, with no worker, of its first model
+      step. Tests for both scenarios and for that requirement's scenario
 - [ ] 13.69 *A two-phase run is flagged by any of its model steps*: `runItem` sets the run's
       flag where a model step's report marks any value as met, or where a step asked for a
       report ends before its whole report is in its outbox; a step running a prompt fixed in

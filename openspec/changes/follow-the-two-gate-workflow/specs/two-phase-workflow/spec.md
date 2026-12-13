@@ -630,11 +630,10 @@ archive` on the change. The loop SHALL NOT run that command.
 
 ### Requirement: An archive that is not checked is discarded
 
-The loop SHALL commit the archive step's result only where all three hold: the step archived
-the change; `openspec validate` passes on its tree; and each `(issue: <title>)` the step wrote
-has an entry of that exact title in the follow-up file, and no second task's pointer has that
-title. The commit goes after the read's, or after phase two's own where no read was due.
-Otherwise the loop SHALL discard the step's changes, and the body SHALL say why, naming each
+The loop SHALL commit the archive step's result only where the step archived the change,
+`openspec validate` passes on its tree, and each `(issue: <title>)` the step wrote names an
+entry of the follow-up file that no other task's pointer names and that the loop may file
+under *A follow-up issue is filed only for a task the approved specification held*. Otherwise the loop SHALL discard the step's changes, and the body SHALL say why, naming each
 task whose pointer fails that test.
 
 #### Scenario: A worker that cannot run openspec leaves the change open
@@ -667,17 +666,22 @@ task whose pointer fails that test.
 
 ### Requirement: The archive step is budgeted and confined to `openspec/`
 
-The loop SHALL put the archive step to the budget gate as any worker run, but SHALL NOT wait
-for it. Where the gate does not admit it, a seat's limit cuts it off, or it changed a path
-outside `openspec/`, the loop SHALL commit nothing from it, explain why in the body as *An
-archive that is not checked is discarded* has it, and request review with the change open; a
-refusal during a removed seat file's wait instead keeps the run waiting.
+The loop SHALL put the archive step to the budget gate as any worker run. Where the gate refuses
+it, a seat's limit cuts it off or it fails on its seat, whatever the cause, the run SHALL wait
+as *A step refused for a seat waits in its process up to an hour* has it, ending without
+publishing only where the wait ends with the step still refused. Where the step changed a path outside `openspec/`, the loop SHALL commit nothing,
+explain why in the body, and request review with the change open.
 
-#### Scenario: An archive step the budget refuses leaves the change open
+#### Scenario: An archive step the budget refuses waits
 
-- **WHEN** phase two's read is recorded, and the budget gate does not admit the archive step
-- **THEN** no archive is committed, and review is requested with the change still open
-- **AND** the pull request's body says that the budget did not admit the archive step
+- **WHEN** phase two's read is recorded, and the budget gate refuses the archive step for a seat
+  at 100% of a window that resets within the hour
+- **THEN** the run waits holding its claim, and runs the archive step once the gate admits it
+
+#### Scenario: An archive step still refused after the hour ends the run
+
+- **WHEN** the budget gate still refuses phase two's archive step when the hour's wait ends
+- **THEN** the run ends without publishing, and no review is requested with the change open
 
 #### Scenario: An archive step that edits code is discarded whole
 
@@ -690,8 +694,8 @@ refusal during a removed seat file's wait instead keeps the run waiting.
 Where the worker archives the change, it SHALL first write, for each unticked task it wants
 carried on, an issue's title and body in `follow-up-issues.md` in the run's outbox, and
 tick the task with `(issue: <title>)`. It SHALL remove each unticked task it judges no longer
-needed from `tasks.md`, with no reason. Before the loop builds the commit, it SHALL file an
-issue for each entry this capability lets it file, and replace each `(issue: <title>)` with that issue's link.
+needed from `tasks.md`, with no reason. The loop SHALL replace each `(issue: <title>)` in the
+archived `tasks.md` with the link of the issue it files for that entry, in a commit of its own.
 
 #### Scenario: An unticked task carried on gets an issue and a pointer
 
@@ -713,8 +717,9 @@ issue for each entry this capability lets it file, and replace each `(issue: <ti
 
 ### Requirement: A follow-up issue is filed for a task, after the archive is checked
 
-The loop SHALL file issues from `follow-up-issues.md` only once the archive has passed every
-test of *An archive that is not checked is discarded*. It SHALL then file one issue for each
+The loop SHALL file issues from `follow-up-issues.md` only after the run's last model step,
+before its push, and once the archive has passed every test of *An archive that is not checked
+is discarded*. It SHALL then file one issue for each
 entry whose title a ticked task carries, unless *A follow-up issue is filed only for a task
 the approved specification held* withholds it. Where the change stays open, it SHALL remove
 the tick and the `(issue: <title>)` from each task that carries one.
@@ -744,7 +749,8 @@ archive that is not checked is discarded* has it, and the body SHALL name the ta
 #### Scenario: An entry no task names is not filed
 
 - **WHEN** `follow-up-issues.md` holds an entry whose title no ticked task carries
-- **THEN** no issue is filed for that entry, and the pull request's body names the entry
+- **THEN** no issue is filed for that entry, and, unless the run is flagged, the pull
+  request's body names the entry
 
 #### Scenario: An entry for a task ticked earlier is not filed
 
@@ -752,12 +758,25 @@ archive that is not checked is discarded* has it, and the body SHALL name the ta
   two's worker had ticked that task before the archive step began
 - **THEN** no issue is filed for the entry, and the archive is discarded
 
+### Requirement: A flagged run files no follow-up issue
+
+Where a run is flagged, the loop SHALL file no follow-up issue. Where this run's archive
+step archived the change, rather than an earlier run's commit on the head, it SHALL publish the change open, as after a failed validation, with
+the flag, not the validation, as the reason in the body and no entry's title there.
+
+#### Scenario: A read after the archive that flags the run stops the filing
+
+- **WHEN** the archive step leaves one entry, and the read after the archive flags the run
+- **THEN** no issue is filed, and the change is published open with the entry's task unticked
+- **AND** the pull request's body names no entry
+
 ### Requirement: Follow-up issues are filed only where the role allows opening an issue
 
 The loop SHALL file a follow-up issue only where the role's `allow` lists `issue`. Where it
 does not and `follow-up-issues.md` holds an entry, the loop SHALL file nothing and SHALL publish
 the change open, as after a failed validation, and the pull request's body SHALL list each
-entry's title.
+entry's title unless the run is flagged. It SHALL make this check with the archive's other
+checks, before it commits the archive.
 
 #### Scenario: A role that may not open issues leaves the change open
 
@@ -777,26 +796,30 @@ entry's title.
 The loop SHALL open each follow-up issue through `surface-adapter`'s *A tracker adapter opens
 an issue*, under which no `@` notifies anybody, its body ending in the adapter's non-closing
 reference to the item. Before filing, it SHALL log the repository, item and entry title in the
-execution log, and the URL after. A start-over SHALL reuse an issue logged for the same
-repository, item and title, looking up one logged with no URL as #257's *A filing run records
-its intent before it files* does.
+execution log, and the URL after.
 
 #### Scenario: A mention in an entry notifies nobody
 
 - **WHEN** an entry's body holds `@someone`
 - **THEN** the filed issue shows that text and `someone` is not notified
 
+### Requirement: A start-over reuses a follow-up issue its earlier run logged
+
+A start-over SHALL reuse an issue logged for the same repository, item and entry title, and
+SHALL look up by the item's reference and the entry's title an issue logged with no URL, as #257's *A filing
+run records its intent before it files* looks up its issue.
+
 #### Scenario: A phase two that runs again files no second issue
 
-- **WHEN** a phase two filed an issue for an entry and logged its URL, then ended without
-  publishing (filing is not publishing), and its start-over writes an entry with the same title
+- **WHEN** a phase two filed an issue for an entry and logged its URL, then was killed before
+  its push, and its start-over writes an entry with the same title
 - **THEN** the loop puts the link of the issue already filed on the entry's task, and files no
   other
 
 #### Scenario: An issue whose run is never started over stays open
 
-- **WHEN** a phase two filed an issue for an entry and then ended without publishing, and no
-  start-over follows or its start-over writes no entry of that title
+- **WHEN** a phase two filed an issue for an entry and was then killed before its
+  push, and no start-over follows or its start-over writes no entry of that title
 - **THEN** the issue stays open, linked from nothing on the branch
 
 ### Requirement: The follow-up file is a file read from the worker
@@ -825,8 +848,8 @@ pull request allows* has it.
 After the handoff of *The follow-up file is a file read from the worker*, a run with no pull
 request open SHALL push its commits except the archive step's, open no pull request, request no
 review, and release its claim; the item is deferred as after any handoff. A run whose pull
-request is open SHALL go on with the change unarchived, as after a refused archive step, an
-exception to #175's stop for a refused file, and the handoff's deferral SHALL hold back none of
+request is open SHALL go on with the change unarchived, as after a discarded archive. Both are
+exceptions to #175's stop for a refused file, and the handoff's deferral SHALL hold back none of
 its remaining steps.
 
 #### Scenario: A build whose pull request is open still asks for review
@@ -986,11 +1009,11 @@ the item.
 
 ### Requirement: A phase two killed after its push is started over on its pull request's head
 
-Where a commit of an own open two-phase pull request records a phase-two worker's answer and the
-pull request's title still carries the specification marker, the item SHALL be a candidate for
-a new phase-two run on its head, answering the approval the killed run's push ended. It SHALL first make any read that is due. *A phase two that implements nothing hands
-off* SHALL measure its implementation from the approved commit, and the run SHALL write the
-title, body and linkage as phase two does.
+Where an own open two-phase pull request has a commit recording a phase-two worker's answer and
+its title still carries the specification marker, the item SHALL be a candidate for
+a new phase-two run on its head, answering the approval the killed run's push ended. The new run SHALL first make any read that is due,
+judge from the approved commit whether it implemented anything, archive nothing where the change is already archived, and write the title, body and
+linkage as phase two does.
 
 #### Scenario: A phase two killed before its title was rewritten is started over
 
@@ -1005,6 +1028,13 @@ title, body and linkage as phase two does.
   implementation
 - **THEN** the run does not hand off as one that implemented nothing, and rewrites the title
   and body
+
+#### Scenario: A start-over on an archived head archives nothing
+
+- **WHEN** the killed phase two pushed its archive commit, and its start-over's worker judges
+  every requirement met
+- **THEN** the loop starts no archive step and makes no archive commit, and the run publishes
+  with the change as archived
 
 ### Requirement: A phase two that implements nothing hands off
 
@@ -1624,8 +1654,8 @@ texts were withheld* allows.
 A two-phase run SHALL count as *flagged* where the report of any of its model steps marks any
 value as met, a category Igor does not know included, or where a step asked for a report
 ends before the Igor has its whole report, written to its outbox and marked whole by the step.
-A step that runs a prompt fixed in Igor's code and is given no text of the item is asked for no
-report.
+A step that runs a prompt fixed in Igor's code and is given no text of the item, its
+repository or an earlier run is asked for no report.
 
 #### Scenario: A read cut off before its report flags the run
 
@@ -1637,8 +1667,9 @@ report.
 
 Where a two-phase run is flagged, it SHALL write, in place of each text its held store keeps,
 only a line saying that text was withheld, an exception to `task-execution`'s *Transcripts and
-outcomes are captured to the state branch*. It SHALL publish no excerpt of a step's output,
-and SHALL still write its outcome and its steps' cost rows.
+outcomes are captured to the state branch*. It SHALL publish no excerpt of a step's output, whatever another rule says a body or reply
+shows: a worker's reason for leaving a change open, a read's findings and a left-out path are
+such excerpts. It SHALL still write its outcome and its steps' cost rows.
 
 #### Scenario: A flagged run writes a withheld line for its transcript
 
@@ -1649,9 +1680,9 @@ and SHALL still write its outcome and its steps' cost rows.
 ### Requirement: A two-phase run records each model step's cost as the step ends
 
 Each model step of a two-phase run SHALL be recorded as the step ends, in an execution-log row of
-its own kind, which the code that counts runs or conditions skips, carrying the role, the seat the
-step ran on, the time it ended and its cost, so that `seat-budget` charges the cost to that seat
-and window. The run's outcome SHALL be written as the run ends. A process killed between steps
+its own kind, which the code that counts runs or conditions skips, carrying the role, the step's
+seat, its end time and its cost, which `seat-budget` charges to that seat and to
+the window holding its end time. The run's outcome SHALL be written as the run ends. A process killed between steps
 leaves the rows of the steps that ended.
 
 #### Scenario: A read on another seat is charged to that seat
@@ -1666,12 +1697,23 @@ leaves the rows of the steps that ended.
 - **THEN** the rows of the worker and the read are already written, and the gate counts their
   cost
 
+### Requirement: A run's outcome and condition rows name its first step's seat
+
+A two-phase run's outcome row, and any condition row it writes, SHALL name the seat of the
+run's first worker step, or, for a run with no worker, of its first model step; each step's
+cost row keeps its own seat.
+
+#### Scenario: A read on another seat leaves the outcome on the worker's seat
+
+- **WHEN** a first run's worker runs on one seat and its read on another, and the run publishes
+- **THEN** the run's outcome row names the worker's seat, and the read's cost row names its own
+
 ### Requirement: An answering run's step rows count as its spend
 
 Where #140 counts a run as answering a mention, each of its step rows SHALL carry the answering
-mark and the requester, and spend counted for that run SHALL include them, an exception to #140's
-*An answer-only run is recorded where it starts and ends*, under which a run's spend stays on its
-run row.
+mark and the requester, and spend counted for that run SHALL include them as well as its run row,
+where #140's *An answer-only run is recorded where it starts and ends* counts an answer-only
+run's spend from its run row alone.
 
 #### Scenario: A mention's run counts its read toward the requester's bound
 
@@ -1681,8 +1723,9 @@ run row.
 
 ### Requirement: The held store lives only in the run's process
 
-A run's held store SHALL be the memory of the process running it, written to no file, so that
-under `igor serve`, where each worker runs as a user of its own, no worker can read it. Under `igor run` a worker runs as the Igor's own user
+A run's held store SHALL be the memory of the process running it, and the store SHALL write
+nothing to a file, so that under `igor serve`, where each worker runs as a user of its own, no worker can
+read it. Under `igor run` a worker runs as the Igor's own user
 and may read that memory, a known limit of `igor run`. The store SHALL end with the run, and
 with the process where the process dies first.
 
@@ -1690,8 +1733,8 @@ with the process where the process dies first.
 
 - **WHEN** under `igor serve` a worker runs while another run of the same process holds a
   transcript
-- **THEN** the worker cannot read that transcript, as no file holds it and the worker runs as
-  another user
+- **THEN** the worker cannot read that transcript, as the store writes no file and the worker
+  runs as another user
 
 #### Scenario: A killed process leaves nothing held
 
@@ -1725,9 +1768,9 @@ run's state.
 
 ### Requirement: A step refused for a seat waits in its process up to an hour
 
-Where the gate refuses a read, a fix round or a step's call after a run's worker, or a seat's
-limit cuts one off, for a cause that ends without a person (a window, reserve, share or mention
-bound), the run SHALL keep its claim and tree and ask the gate again, checking each time for a
+Where the gate refuses a read, a fix round or a step's call, or a seat's
+limit cuts one off, for a cause that ends without a person (such as a window, a reserve, or a role's or a
+mention's share), the run SHALL keep its claim and tree and ask the gate again, checking each time for a
 stop and its claim, at most 60 minutes in all from the run's first refusal. Where that time
 passes, or every seat the role draws on names a reset after those 60 minutes, the run SHALL end
 without publishing.
@@ -1883,18 +1926,6 @@ answering that mention for
 - **THEN** the read after that run's worker is put to the budget gate as any run's read, and
   neither share refuses it
 
-### Requirement: A share that refuses a mention's archive step does not make it wait
-
-Where `conversation_share` or `requester_share` refuses the archive step of a mention's
-run, the run SHALL go on with the change unarchived, and the Igor SHALL post no reply that
-tells the mention anything waits for that share.
-
-#### Scenario: A refused archive step after a mention's run does not wait
-
-- **WHEN** a mention's run on an artifact past phase one has its read recorded, and one of
-  the two shares refuses its archive step
-- **THEN** the run goes on with the change unarchived, and no reply says that anything waits
-
 ### Requirement: A read that a mention's bounds admit is admitted with its fix round
 
 `conversation_share` and `requester_share` SHALL NOT refuse the fix round of a read they
@@ -1909,7 +1940,8 @@ against both shares.
   and that read's spend uses up what the bound allows
 - **THEN** the fix round and the read after it run all the same, and their spend counts
   against the bound
-- **AND** the read is kept, and the run goes on to its push
+- **AND** the read is kept, and the run goes on to its archive step, where it has one, and to
+  its push
 
 #### Scenario: A step before the read's commit is not refused by the requester's bound
 
@@ -2121,12 +2153,12 @@ it, with the commits made before that step.
 
 ### Requirement: A step ended by a removed seat file waits for a seat
 
-Each model step, the archive step included, SHALL count as a worker for #171's *A removed seat
-file always takes effect*. Where that rule ends a step after the worker, the loop SHALL discard the
-step's changes and the run SHALL wait as a step refused for a seat does. Where no other seat is
-left, or the run then ends without publishing, the Igor SHALL post #171's handoff, adding that
-the item will be tried again, then release the claim, deferring nothing whatever `work-triage`
-or #171 says.
+Each model step SHALL count as a worker for #171's *A removed seat
+file always takes effect*. Where it ends a step after the worker, the loop SHALL discard its
+changes and the run SHALL wait as a refused step does. Where no other seat is
+left, any step but the archive step SHALL end the run at once. Where the run ends without
+publishing, the Igor SHALL post #171's handoff, adding that the item will be tried again, and
+release the claim, deferring nothing whatever `work-triage` or #171 says.
 
 #### Scenario: A read whose seat file is removed runs on another seat
 
@@ -2140,15 +2172,14 @@ or #171 says.
 #### Scenario: An archive step whose seat file is removed waits like any step
 
 - **WHEN** phase two's archive step runs on a seat, and that seat's file is removed
-- **THEN** the step's changes are discarded and the run waits for another seat, as for a read,
-  rather than requesting review with the OpenSpec change left unarchived
+- **THEN** the step's changes are discarded and the run waits for another seat
 
 #### Scenario: A run whose archive step is refused for budget during its seat wait keeps waiting
 
 - **WHEN** a removed seat file ended phase two's archive step, and on another seat the gate
   refuses the archive step for spent headroom
-- **THEN** the run keeps waiting within the same hour, since it is already waiting for a seat,
-  and past the hour ends without publishing
+- **THEN** the run keeps waiting within the same hour, as for any refused archive step, and past
+  the hour ends without publishing
 
 ### Requirement: An unflagged run that loses its claim offers its work as a draft
 
@@ -2547,10 +2578,10 @@ request* says.
 
 A run whose read, fix round, archive step or step's call the gate refuses SHALL post no
 handoff where a mention bound refused it, or a seat is held back only by what ends without a
-person, such as spent headroom. Where every seat needs a person, or the step's run fails on
-its seat, the Igor SHALL do only what `seat-budget` and `stuck-conditions` require for a worker
-so refused or failed; the run then ends without publishing at once, except that an archive
-step goes on unarchived.
+person. Where every seat needs a person, or the step fails on its
+seat, the Igor SHALL do only what `seat-budget` and `stuck-conditions` require for a worker
+so refused or failed, and the run ends without publishing at once, unless the refused step is
+the archive step, which waits first.
 
 #### Scenario: Seats that are only spent keep the wait silent
 
@@ -2594,16 +2625,14 @@ step goes on unarchived.
 - **AND** on a cycle where that read is not the probe, the loop does not put it to the budget
   gate, so there is no refusal and nothing is posted on its item
 
-#### Scenario: An archive step no seat can run leaves the change unarchived
+#### Scenario: An archive step no seat can run ends the run after the hour
 
 - **WHEN** phase two's read is recorded, and the gate refuses the archive step because every
   seat the role draws on is passed over for an open stuck condition
-- **THEN** no archive is committed, and review is requested with the change still under
-  `openspec/changes/`, as *The archive step is budgeted and confined to `openspec/`* has it
-  after any refusal
+- **THEN** the run waits within the hour as *The archive step is budgeted and confined to
+  `openspec/`* has it, and where the gate still refuses it then, ends without publishing
 - **AND** the Igor posts on the item the handoff `seat-budget` requires for a worker's run
-  refused for that cause, where it requires one; `work-triage` defers no item for it, so a
-  review of the pull request is acted on as usual
+  refused for that cause, where it requires one
 
 ### Requirement: The loop's own checks run nothing from the worker's tree
 

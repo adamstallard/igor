@@ -223,9 +223,9 @@
   a run kept open across cycles and retries the draft on every cycle until then.
   Evidence: the consistency read, split among several readers, of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at commit d153540c found that nothing ended such a run.
 - **Rationale: A follow-up file's handoff ends the run as its pull request allows.**
-  With no pull request open, the run pushes its commits but the archive's and hands off, so the
+  With no pull request open, the run pushes every commit except the archive's and hands off, so the
   work is on its branch for the person who answers. With one open, the run goes on as after a
-  refused archive step: the push, the title, the body and the review request still follow.
+  discarded archive: the push, the title, the body and the review request still follow.
   Rejected: ending the run with a pull request open, which leaves its title and body unwritten
   and asks no reviewer to look.
   Evidence: the consistency review of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at commit a33d761e, split among five readers, found that the handoff ended the run on an open pull request with no review requested.
@@ -240,11 +240,12 @@
   and publish, leaving a handoff beside published work. The run is flagged, since the step
   ended before the Igor had its whole report (*A two-phase run is flagged by any of its model
   steps*).
-  Where no other seat is left, nothing ends the wait but a person, so the run ends at once.
-  Rejected: counting it as a kill, which posts nothing, and leaves #171's handoff unposted; and
-  letting an archive step a removed seat file ended go on unarchived, as a refused archive
-  does, since the seat's loss says nothing about the budget and another seat usually runs the
-  step within the hour.
+  Where no other seat is left, nothing ends the wait but a person, so the run ends at once, save
+  at an archive step, which waits out its hour as any refused archive step does.
+  Rejected: counting a step a removed seat file ended as a kill, which posts nothing, and leaves
+  #171's handoff unposted; and letting the run go on with the change unarchived after a removed
+  seat file ended its archive step, since the seat's loss says
+  nothing about the change and another seat usually runs the step within the hour.
   Evidence: [#171's seat-budget spec at commit 5b83ea47](https://github.com/adamstallard/igor/blob/5b83ea47/openspec/changes/seat-files/specs/seat-budget/spec.md) ends every worker using a removed seat and hands off its item; #216 at commit ef97cc9a flags any run one of whose steps ended before the step sent its completed report, in `task-execution`'s *A run is flagged when it met a category or lacks its completed report*.
 - **Rationale: A two-phase run ends in the process that started it.**
   A start-over costs one worker run; cross-cycle finishing required a lifecycle across processes
@@ -314,8 +315,11 @@
   could not describe the implementation, since the killed run's texts died with its process.
   Evidence: the consistency read, split among several readers, of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at 9500b15b found that the loop's rewrite left the body's description with nothing to draw on.
 - **Rationale: A follow-up issue notifies nobody and is filed once.**
-  Follow-up issues are filed before the push, so a run that then ends without publishing has
-  filed issues no branch links. The run logs each issue as it files it, so its start-over
+  Follow-up issues are filed after the run's last model step and before its push, once the
+  run's flag is final, so a step after the filing cannot flag a run whose words are already in
+  an issue; the loop then writes the issues' links into the archived tasks in a commit of its
+  own. Only a process killed between the filing and the push leaves filed issues that no branch
+  links. The run logs each issue as it files it, so its start-over
   reuses them rather than filing again. Only where no start-over follows is an issue left
   linked from nothing, which is accepted.
   Rejected: filing after the push, which leaves the pushed archive commit unable to link the
@@ -324,15 +328,40 @@
 - **Rationale: A two-phase run records each model step's cost as the step ends.**
   `seat-budget` charges spend to the seat and the window it was spent in, and the gate admits a
   run's later steps against what is already recorded. A row per step, written as it ends with
-  its own seat and time, gives both; a kill loses only the step under way.
+  its own seat and time, gives both; a kill loses only the step under way. A run's outcome row
+  and its condition rows name the seat of its first worker step, the seat the gate admitted the
+  run on, so a condition on a seat is read from the rows of runs that seat admitted.
   Rejected: one write of the run's cost as it ends, which charges every step to one seat and
   time, leaves the gate blind to the run's spend while it goes on, and loses a killed run's
-  spend.
-  Evidence: the consistency read, split among several readers, of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at 9500b15b found that `main`'s `recordExecution` writes one row with one seat, stamped as it is written.
+  spend; and naming in the outcome row the seat of the run's last step, which moves with every
+  wait and would put a condition on a seat the run's worker never used.
+  Evidence: the consistency read, split among several readers, of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at 9500b15b found that `main`'s `recordExecution` writes one row with one seat, stamped as it is written; the read at 7ad5939c found no rule for which seat the outcome row names once steps run on several seats.
 - **Rationale: A two-phase run is flagged by any of its model steps.**
   The read, the fix round and the archive step see the worker's tree and the worker's output, so
   what any of them meets, or a report any of them fails to finish, decides what the run may
   publish. This change states the rule in its own words, since #216, which holds the general
-  rule for a flagged run, archives after it.
+  rule for a flagged run, archives after it. Until #216 archives, no model step is
+  asked for a report, so the rule flags no run at all; the scenarios that flag a run through a
+  step's report describe the rule once #216 asks each step for one. That is accepted, and #216's instruction to send a completed report makes the rule whole.
+  Rejected: having the read's brief ask for a report before #216 archives, which would write
+  #216's report format into this change ahead of the change that defines it.
   Evidence: #216's `task-execution` requirement *A run is flagged when it met a category or lacks
   its completed report*, [at ef97cc9a](https://github.com/adamstallard/igor/blob/ef97cc9a8798ae6a0856d03b1720b9c760360647/openspec/changes/lore-search/specs/task-execution/spec.md#L185-L191).
+- **Rationale: The archive step is budgeted and confined to `openspec/`.**
+  An archive step the gate refuses, for any cause, waits as any refused step does, and the run
+  ends without publishing past the wait. One rule for every refusal of the archive step
+  replaces three that gave three outcomes for an archive step refused while the role's seats were
+  held back: a
+  mention's share let the run go on unarchived, the archive rule requested review with the
+  change open, and a removed seat file's wait kept waiting.
+  Rejected: publishing with the change unarchived, which asks a reviewer to approve a
+  build whose specification is still open, and leaves the archive undone on a pull request a
+  person may merge.
+  Evidence: the consistency read, split among several readers, of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at 7ad5939c found the three outcomes.
+- **Rationale: A flagged run files no follow-up issue.**
+  An issue's title and body are the archive step's words, which a flagged run may not publish.
+  The change is published open, as where the role may not open issues, so a person sees the
+  tasks still unticked.
+  Rejected: filing the issues with a withheld line for each body, which leaves issues that say
+  nothing a reader can act on.
+  Evidence: the consistency read, split among several readers, of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at 7ad5939c found that a step after the filing could flag a run whose archive step's words were already in issues.

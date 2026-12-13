@@ -49,8 +49,9 @@ to publish signed text, #153 has to provide these:
   a person, since otherwise each further item costs a worker's whole run before it is
   deferred;
 - every model call it makes between the worker's end and the push, the signing of a
-  commit included, passed to the budget gate as a call of the latest read, fix round or worker's run before it, so
-  that the gate admits it as *A step's calls are admitted with the worker's run* has it;
+  commit included, passed to the budget gate as a call of the latest model run before it (the read, fix round,
+  archive step or worker's run, whichever came last), so that the gate admits it with that run as
+  *A step's calls are admitted with the worker's run* has it;
 - where a provider refuses a call of its step for a limit, a record that the seat is at
   100% of a window, as the loop records one for a worker's run that a provider refuses
   for a limit, so that the gate stops admitting calls on that seat;
@@ -90,16 +91,16 @@ completed report*, is the whole report a worker writes to its outbox, marked as 
 its flag. A run whose model step ends before the Igor has its step's report is flagged under
 #216. #216's *Every model step of an execution counts as a worker run* (at ef97cc9a) has each
 model step send such a report, save a step that runs a prompt fixed in Igor's code and is given
-no text of the item. #150's read, fix round and archive step are each given the change, which
-is text of the item, so each sends one, as does a step another change adds before a push, such
+no text of the item. This change's read, fix round and archive step are each given the change, which
+is text of the item, so once #216 archives each sends one, as does a step another change adds before a push, such
 as #153's prose pass. #216's rule thus answers #153's question of which change specifies the
 report of every model step after the worker (its proposal's question 4 at 140c50b8). The
 read's prompt holds the read's brief and nothing else (*The read's run is a worker's run whose
 prompt is the read's brief alone*), so no instruction of the role can ask the read for its
 report. A change may cite only what is in force when it archives, and #216 archives after
 #150, so #150 cannot name #216's rule as an exception to #150's *The read's run is a worker's
-run whose prompt is the read's brief alone*. #216 instead adds to that requirement Igor's fixed
-instruction to send the report (at ef97cc9a). Until #216
+run whose prompt is the read's brief alone*. #216's task 8.1 instead has #216 add to that
+requirement Igor's fixed instruction to send the report (at ef97cc9a). Until #216
 archives, #150 sets the same flag for its own runs in its own words (*A two-phase run is flagged
 by any of its model steps*), and says what a flagged run writes (*A flagged run writes that its
 texts were withheld*).
@@ -130,9 +131,10 @@ written, and rules for each step a later cycle could take or skip. Each review r
 rules found new cases where two of them disagreed.
 
 **A process that dies holding a claim.** Its run ends with the process. Nothing of the run is
-on the code host unless the process died after its push, in one of two places: before the pull
-request opened, which leaves a branch the next first run leaves alone and does not build on; or
-after it opened and before its review request. The claim
+on the code host, save any follow-up issue filed just before its push, unless the process died
+after its push. It may then have died at one of two moments: before the pull request opened,
+which leaves a branch the next first run leaves alone and does not build on; or after it opened
+and before its review request. The claim
 stays on the item until `role-process`'s *A process that takes over adopts or gives back every
 claim of its role* (#242) adopts it: the adopting process catches up an item whose pull request
 is open and gives the claim back, and triages any other item again, so the run is started over.
@@ -148,9 +150,10 @@ end, and where a step flagged the run, writes only that each text was withheld (
 the worker's work in its tree, makes every read that is due with its fix round and, at phase
 two, the archive step, and pushes everything in one push. A run that ends without publishing
 leaves nothing on the host but the follow-up issues it filed. Four other ends push but never
-reach a review request, and are not ends without publishing: a lost claim pushes the work and leaves a message on the item,
-and an error the read found in the change, a refused draft and a refused follow-up file each
-push and hand off. A process killed between its push and its review request leaves the push; the entry the
+reach a review request, and are not ends without publishing: an unflagged lost claim pushes the
+work and leaves a message on the item, and an error the read found in the change, a draft the code
+host refused and, where no pull request is open, a follow-up file the loop refused each push and
+hand off. A process killed between its push and its review request leaves the push; the entry the
 run wrote before the push lets a later cycle ask its reviewers (*A request for review that could
 not be made is made on a later cycle*), where the head is still the commit the entry names. Where a base merge moved the head, no
 late request is made; the head waits, unasked, until a run next works on the artifact, which may
