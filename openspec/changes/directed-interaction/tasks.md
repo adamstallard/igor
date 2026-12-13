@@ -128,8 +128,11 @@
       kind that every reader counting runs, that rebuild included, skips. That way the fault counts
       as recurring and the condition stays. A probe run that fails on its own condition's fault
       posts no reply that it could not answer, and its mention stays held, to be answered once the
-      condition clears. An answer-only run never probes a condition about a refused command. It
-      may answer without running any command, and would then clear the condition uncured. On a
+      condition clears. Never let an answer-only run probe a condition about a refused command:
+      triage the earliest held mention whose run could hit the fault before taking it as that
+      probe, and pass over a mention that triage gives no work, since its run would be
+      answer-only. Such a run might answer without running any command, and would then clear the
+      condition uncured. On a
       fork's pull request (2.0a), a run answering a mention runs none of the role's commands at
       all. Where no held mention could probe the condition, it waits for a discovered item to
       probe it, or for a person to cure the fault
@@ -245,7 +248,9 @@
       run's row. 1.2c skips such a mention, 1.1 stops holding the watermark below it, and the
       cycle's report names it
 - [ ] 3.3d `igor run` takes, triages and replies to no mention; under `--plan` it lists the
-      mentions the source would hand on and posts nothing (#242's decision 3 keeps `igor run` a
+      mentions the source would hand on or hold back, with each holding reply `igor serve` would post for
+      them (the hour seats return, that the role is paused, or that the answer waits for the
+      share); it starts no run and posts nothing (#242's decision 3 keeps `igor run` a
       dev tool not coordinated with a served role)
 - [ ] 3.3b Before posting a reply to a mention, check it with `work-claiming`'s own stop and
       go-ahead reading, which looks at a comment's opening and at "stop" beside an Igor's name; if

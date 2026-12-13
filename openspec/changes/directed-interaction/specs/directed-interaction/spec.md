@@ -437,10 +437,11 @@ mention, or where no hour can be stated, as for a spent `budget_share`.
 ### Requirement: A mention waiting while its role is paused is told so
 
 Where a rule in force other than a spent seat or `budget_share` stops the role's new runs, the
-mentions source SHALL hold back each mention the role would answer, save a stop or a go-ahead
-lifting one, until the rule lifts. The source SHALL reply once to each held mention, linking it,
-saying that the role is paused and why, where the rule gives a cause, within the limits of *A pause
-reply quotes no setup detail*.
+mentions source SHALL hold back each mention the role would answer until the rule lifts except a
+stop, a go-ahead lifting a stop, and a probe the Igor takes under *A held mention probes the
+condition that paused its role*. The source SHALL reply once to each held mention, linking it,
+saying the role is paused and, where the rule gives a cause, why, within *A pause reply quotes no
+setup detail*.
 
 #### Scenario: A paused role says what would cure it
 
@@ -470,11 +471,11 @@ reply quotes no setup detail*.
 ### Requirement: A held mention probes the condition that paused its role
 
 Once a pausing `stuck-conditions` condition's probe is due, the earliest-posted mention held
-because of that condition, whose run could hit the condition's fault, such as by reading a seat's
-token, SHALL be its next probe item, ahead of any discovered item. An answer-only run, one that
-only answers a mention, SHALL NOT probe a condition about a refused command: if it ran no command,
-`stuck-conditions` would count it as observing the scope without the fault, and the condition would
-clear uncured.
+because of that condition, whose run could hit the condition's fault, such as reading a seat's
+token, SHALL be the condition's next probe item, ahead of any discovered item. For a condition
+about a refused command, only a mention that triage, run before the Igor takes it, gives work SHALL
+probe: an answer-only run might run no command, finish without meeting the fault, and so clear the
+condition uncured.
 
 #### Scenario: A held mention is the condition's probe
 
@@ -489,6 +490,15 @@ clear uncured.
   claim*
 - **AND** where that run fails on the condition's fault, its cure key goes on its run row, as
   *An answer-only run's fault counts toward its condition* says, so the condition stays
+
+#### Scenario: A mention that triage gives no work does not probe a refused-command condition
+
+- **WHEN** a condition about a refused command pauses the role, its probe is due, and the
+  earliest held mention is on an open issue in the role's lane, where triage's verdict decides
+  whether it gets work, and triage judges it to ask only a question
+- **THEN** that mention is not the probe
+- **AND** the next-earliest held mention is triaged, and becomes the probe if triage gives it
+  work
 
 #### Scenario: A mention does not probe a condition its run cannot hit
 
