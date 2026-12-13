@@ -5,8 +5,8 @@
 A refused-command condition SHALL NOT stop a filing run, which runs none of the role's `commands`,
 an exception to *A condition that stops a scope stops its runs that claim nothing*. The filing
 run's row SHALL neither count toward nor clear such a condition, an exception to *Only a probe run
-clears, and a meeting row naming no probe row is a recurrence*. It SHALL carry a cure key only
-where its own GitHub call failed with one, as on a refused App credential.
+clears, and a meeting row naming no probe row is a recurrence*. The row SHALL carry a cure key only
+where its own GitHub call failed in a way that has a cure key, as a refused App credential does.
 
 #### Scenario: A filing run's row leaves a refused-command condition as it was
 
@@ -14,7 +14,7 @@ where its own GitHub call failed with one, as on a refused App credential.
   an issue
 - **THEN** the run's row neither counts toward the condition's recurrences nor clears it
 
-#### Scenario: A filing run refused its App credential counts toward the Igor's condition
+#### Scenario: A filing run whose App credential is refused opens the Igor-scoped condition
 
 - **WHEN** a filing run's `createIssue` call is refused because the Igor's App credential is
   refused

@@ -243,8 +243,17 @@
   An assignee counts as a holder because `work-claiming`'s *An item someone else holds is not
   claimed* forbids claiming an item assigned to a person. On GitHub an Igor's claim is its
   `igor:<role>` label, which names no person, while an assignment names one, so the requirement
-  names both "holds" and "is assigned".
+  names both "holds" and "is assigned". The requirement defines a mention that may get work by
+  tests made before triage only, so that which mentions go to triage never depends on what triage
+  decides.
   Evidence: the in-force requirement, [work-claiming spec](../work-claiming/spec.md)
+- **Rationale: A waiting filing verdict's title is kept only in memory.**
+  Triage's title for a filed issue is drawn from the mention's words, which a waiting verdict's record
+  on the state branch never holds, since those words may be private while the branch is public, so
+  a filing verdict that waits keeps its title in memory. Keeping only the verdict's kind
+  would leave the filing run with no title, and asking triage again on every cycle would spend a
+  model call each time; triaging again only after a restart spends one call, and only then.
+  Evidence: the kept triage verdict holds only its kind and any chosen option, [directed-interaction spec](spec.md)
 - **Rationale: An issue filed elsewhere for a mention in a private or internal repository copies none of the mention's words.**
   Readers of another repository may have no access
   to a repository that is not public (a private or internal one), so copying the mention's words

@@ -8,9 +8,11 @@
 
 ## 1. What a mention may get
 
-- [ ] 1.1 A mention gets work done only where triage would work the item and nobody else holds or
-      is assigned it: an open artifact the Igor authored, or an open issue with no work in
-      flight. Claim the work first, on the item the work is for, except filing an issue (4.2), which
+- [ ] 1.1 Decide before triage whether a mention may get work: it may where it is from someone
+      with write access on an open issue with no work in flight, or on an open artifact the Igor
+      authored, and nobody but the Igor holds or is assigned the issue or, for an artifact, the
+      item it is for, found as 1.4 says. It gets work only where triage then gives it work.
+      Claim the work first, on the item the work is for, except filing an issue (4.2), which
       needs the same conditions but takes no claim. Elsewhere, and where the claim fails, it gets
       `directed-interaction`'s answer. A role whose `allow` lacks `comment` gets no work from a
       mention, filing included, and posts nothing for it
@@ -30,12 +32,16 @@
 - [ ] 1.4 Work a mention gets, acting on a chosen option included, takes a claim on the item
       first; filing an issue takes none (4.2). Where the filed issue, or the item the work is for, lands in another repository than the
       mention's, such as the repository of the issue the Igor's pull request is for, read the
-      requester's write access there too, and where they lack it, only answer: do no work there
-      and file no issue. Where that read fails, keep the mention waiting with its triage verdict
-      in the execution log, as 2.2 keeps one, and mark it unanswerable after 24 hours of failed reads, as
-      `directed-interaction`'s task 1.1b marks a mention whose author's write access cannot be read. On an artifact the Igor authored, the item is the one the artifact is
+      requester's write access there too, after triage and before starting any run for the
+      mention, and where they lack it, only answer: do no work there and file no issue. Where
+      that read fails, keep the mention waiting with its triage verdict, only its kind and any
+      chosen option, in the execution log, as 2.2 keeps a verdict, and mark it unanswerable after 24 hours of failed reads, as
+      `directed-interaction`'s task 1.1b marks a mention whose author's write access cannot be read. Keep a
+      waiting filing verdict's title only in the serving process's memory, never on the state
+      branch; where the process restarts before the filing run starts, triage the mention again,
+      accepting the second model call. On an artifact the Igor authored, the item is the one the artifact is
       for, found through the tracker adapter's link from the artifact; a push to the artifact
-      claims it too, and the artifact holds no claim. Where the claim fails, answer only
+      needs that claim too, and the artifact itself holds no claim. Where the claim fails, answer only
 - [ ] 1.5 Have `directed-interaction`'s mentions source (its task 1.2c) also skip a mention whose
       item holds a claim taken by a run the mention started, but only while the process that
       started the run still serves the role, as #242's serving record shows, in the way

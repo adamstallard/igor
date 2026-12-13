@@ -2,12 +2,12 @@
 
 ### Requirement: A mention narrows what an Igor may do
 
-A mention from someone with write access SHALL get work only on an open artifact the Igor authored
-or an open issue with no work in flight, where triage would work the item (for an artifact, the
-item it is for) and nobody but the Igor holds or is assigned it, claimed as *Work a mention gets is
-claimed first* says. Every other mention from someone with write access, including one on such an
-item that asks for no work, SHALL get no work, only `directed-interaction`'s answer, which claims
-nothing.
+A mention that may get work is one from someone with write access whose item nobody but the Igor
+holds or is assigned, the item being an open issue with no work in flight or, for a mention on an
+open artifact the Igor authored, the item that artifact is for. Such a mention SHALL get work only
+where triage gives it work, claimed as *Work a mention gets is claimed first* says. Every other
+mention SHALL get no work; one from someone with write access gets only `directed-interaction`'s
+answer.
 
 #### Scenario: Asked for help on an item somebody holds
 
@@ -202,11 +202,12 @@ access, and otherwise only answer.
 
 ### Requirement: A failed read of write access in another repository leaves the mention waiting
 
-Where the read fails of a requester's write access in the other repository that *Work in another
-repository needs write access there* names, the mention SHALL wait, keeping its triage verdict,
-until a read succeeds or 24 hours of failed reads have it marked unanswerable, as
-`directed-interaction`'s *A waiting mention no run can answer is released* marks a mention whose
-author's write access cannot be read.
+The read of a requester's write access in the other repository that *Work in another repository
+needs write access there* names SHALL be made after triage, which says where the work lands, and
+before any run for the mention starts. Where the read itself fails, the mention SHALL wait with its
+triage verdict until a read succeeds, or until the mentions source marks it unanswerable after 24
+hours of failed reads, as for a failed read of the mention's author's write access in its own
+repository.
 
 #### Scenario: A failed read of write access in the other repository leaves the mention waiting
 
@@ -214,13 +215,36 @@ author's write access cannot be read.
   on that pull request, for an issue to be filed
   in the repository of the issue the pull request is for, and the read of their write access there
   fails
-- **THEN** the Igor files nothing and posts nothing, and the mention waits, so a later cycle reads
-  that access again
+- **THEN** the Igor files nothing and posts nothing, no filing run starts, and the mention waits, so
+  a later cycle reads that access again
 
 #### Scenario: A write-access read in the other repository that keeps failing is released
 
 - **WHEN** the read of a requester's write access in the other repository has failed for 24 hours
 - **THEN** the mention is marked unanswerable and stops waiting
+
+### Requirement: A waiting filing verdict's title is kept only in memory
+
+While a mention whose triage verdict names a filing waits for its filing run, triage's title for
+the issue SHALL be kept only in the serving process's memory, never in the verdict's record on the
+state branch, since the title is drawn from the mention's words, which may be private while the
+branch is public. The mention keeps its verdict without a second model call while that process
+lives; where the process stops before the filing run starts, the mention SHALL be triaged again.
+
+#### Scenario: A filing verdict's title stays off the state branch
+
+- **WHEN** triage gives a mention a filing in another repository, and the read of the requester's
+  write access there fails
+- **THEN** the mention waits, the execution log records the verdict's kind and no title, and the
+  title stays in the process's memory
+
+#### Scenario: A restart while a filing verdict waits triages the mention again
+
+- **WHEN** a mention with a filing verdict waits, and its serving process restarts before the
+  filing run starts
+- **THEN** the next cycle triages the mention again in full, making a second model call, reads the
+  requester's write access again, and files with the new title if triage again gives a filing and
+  that read shows write access
 
 ### Requirement: A mention on an item a worker is working gets only an answer
 
@@ -461,13 +485,13 @@ answering off* says.
 ### Requirement: A filing request is filed under a refused-command condition
 
 While only conditions about a refused command stop the role, a mention that triage gives a filing
-SHALL be filed and answered: `stuck-conditions`' *A filing run under a refused-command condition
-settles nothing* exempts a filing run from such a condition.
+SHALL be filed, and answered by its filing run's reply: `stuck-conditions`' *A filing run under a
+refused-command condition settles nothing* says such a condition does not stop a filing run.
 
 #### Scenario: A filing request under a refused-command condition is filed
 
 - **WHEN** a condition about a refused command stops the role, and someone with write access asks
-  the Igor to file an issue, on an item where a mention may get work
+  the Igor to file an issue, in a mention that may get work
 - **THEN** the issue is filed and the mention answered, with no pause reply
 - **AND** the filing run's row neither counts toward the condition nor clears it
 
