@@ -1,7 +1,11 @@
 ## 1. Reading the log
 
 - [ ] 1.1 Give every probe row an identifier unique to it, and have a void row carry the
-      identifier of the row it ends
+      identifier of the row it ends and whether its Igor took the item: taken where the
+      Igor took the item, going on under task 2.1 because its row holds the scope for every key,
+      and then ended it with no run row; never taken where it voids its row without taking the
+      item. Tests: *A void row after a probe item is taken records it taken* and *A
+      void row after a lost claim records it never taken*
 - [ ] 1.2 Make `probeRunning`, which answers for one condition key, return the probe row that
       holds the condition's scope, which stops work in that scope while the probe runs. That row
       is the oldest unended probe row of an earlier cooldown where there is one (task 1.4a);
@@ -137,8 +141,8 @@
       rows at midnight start one cooldown* and *A meeting run row accepted late ahead of the
       occurrence row replaces it*. Whatever row starts a cooldown is its occurrence row and
       carries an identifier, including the row ending a probe after which another capability's
-      rule starts a further cooldown: that probe's run row, or, where the probe has no run row,
-      its void row. Tests: *A further cooldown after a probe run that met nothing names that run
+      rule starts a further cooldown: that probe's run row, or, where the item was taken and has
+      no run row, its void row. Tests: *A further cooldown after a probe run that met nothing names that run
       row* and *A further cooldown after a probe with no run row names its void row*
 - [ ] 2.15 Count a run row from a run begun before its condition stopped the scope, which names no
       probe row, in the cooldown whose occurrence row is the latest before it in storage order, as
@@ -200,11 +204,18 @@
         nothing settles nothing* shows. Under this change's *A row that starts a cooldown is
         its occurrence row*, the occurrence row of #150's further cooldown is the row ending the
         drafts probe: its run row, or, where the probe has no run row, the void row ending its
-        probe row, which carries an identifier of its own as every void row does. #150's clause
+        probe row, which carries an identifier of its own as every void row does. #150's text must
+        start its further drafts cooldown only from a void row that records the item as taken, as
+        *A void row records whether its item was taken* defines it, and never from one recording
+        the item never taken, as after a lost claim or a probe row that did not decide. #150's clause
         that, where the probe has no run row, counts the further cooldown from the log row
         appended when the item was taken as the probe, its probe row under this change, must count
         it from that void row instead. The next probe row names that
-        row's identifier
+        row's identifier. #150 also starts a further cooldown at the probe row's lapse where both
+        the run row and the void row failed to land. A lapse is no row and records nothing about
+        whether the item was taken, so #150 must say which row that cooldown's next probe row
+        names, and whether a lapse starts the cooldown at all when the log cannot show that the
+        item was taken
       - #140 (`directed-interaction`): #140 defers a mention while a condition stops work in the
         scope, and makes the earliest held mention whose run could hit the condition's fault the condition's probe
         item. The Igor taking that mention bids with a probe row and waits for the reread like

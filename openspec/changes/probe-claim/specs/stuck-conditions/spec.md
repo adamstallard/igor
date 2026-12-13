@@ -67,6 +67,24 @@ end, each probe row of the bid that took the item, and SHALL count in the cooldo
 - **THEN** that probe row belongs to the earlier occurrence's cooldown and is judged with it, and it
   neither decides nor is judged in the cooldown the meeting run row starts
 
+### Requirement: A void row records whether its item was taken
+
+A void row SHALL record whether its Igor took the probe item: taken where it took the item, as
+*Exactly one Igor takes a due probe, decided by the log after it writes* decides, and then ended it
+with no run row, and never taken where it voids its row without taking the item. Where a rule in
+another capability starts a further cooldown after a probe, it SHALL start none from a void row
+recording the item never taken, since that Igor ran no probe.
+
+#### Scenario: A void row after a probe item is taken records it taken
+
+- **WHEN** an Igor takes a probe item, and the item's worker cannot start
+- **THEN** its void row records the item as taken
+
+#### Scenario: A void row after a lost claim records it never taken
+
+- **WHEN** an Igor's probe row decides and its claim on the item is lost to somebody else
+- **THEN** its void row records the item as never taken, and no further cooldown starts from it
+
 ### Requirement: A row that names probe rows as ending them is their run row
 
 A row other than a void row or judgement row that names probe rows as the rows it ends SHALL count
@@ -124,7 +142,8 @@ Whatever row starts a cooldown SHALL be that cooldown's occurrence row, and SHAL
 identifier unique to it, which the cooldown's probe rows name. Where a rule in another capability
 starts a further cooldown after a probe that neither met nor cleared the condition, such as a full
 cooldown after a probe of a drafts condition that opened no pull request, the row ending that probe
-starts it: its run row, or its void row where the probe has no run row.
+starts it: the probe's run row, or, where the probe's item was taken and has no run row, the probe's
+void row.
 
 #### Scenario: A further cooldown after a probe run that met nothing names that run row
 
@@ -136,8 +155,9 @@ starts it: its run row, or its void row where the probe has no run row.
 
 #### Scenario: A further cooldown after a probe with no run row names its void row
 
-- **WHEN** a rule in another capability starts a further cooldown after a probe whose item ended
-  with no run row, so that its Igor voided its probe row
+- **WHEN** an Igor took a probe item, the item ended with no run row, and the Igor voided its
+  probe row, recording the item taken, and a rule in another capability then starts a further
+  cooldown after that probe
 - **THEN** that void row is the further cooldown's occurrence row and, as any row starting a
   cooldown does, carries an identifier of its own, which the next probe row names
 

@@ -185,6 +185,15 @@
   counts as its run row whatever its kind, and a change that adds one cites this rule rather
   than redefining a run row.
   Evidence: #150's step row stands in for a probe item's run row, [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150)
+- **Rationale: A void row records whether its item was taken.**
+  A void row ends a probe row whether or not its Igor took the item, and judging needs nothing
+  more, since a void row settles nothing whichever it records. A rule that starts a further cooldown after a
+  probe with no run row does need more: #150 starts a full drafts cooldown after a drafts probe
+  that opened no pull request. A void row recording the item never taken ends a bid that ran no
+  probe, since another Igor took the item or none did, so a cooldown from it would stop the scope
+  on a bid alone. A taken item that ends with no run row was the probe, even where its worker never
+  started. Nothing else in the log tells the two apart, so the void row records it.
+  Evidence: #150's further drafts cooldown after a probe that opened no pull request, [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150)
 - **Rationale: An Igor keeps its probe row alive until the row ends.**
   A probe row nobody ends must stop holding the scope, and one whose Igor still works it must not.
   A fixed age cannot do both: it must outlast the longest a probe item can live, which grows with
