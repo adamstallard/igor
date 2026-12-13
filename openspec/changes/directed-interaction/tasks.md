@@ -62,12 +62,19 @@
       an edit removed it from a comment, a review or an item's body. Where the role's lore store
       is public and a waiting mention's repository is private or internal, as when the store was
       made public while the mention waited, drop the mention from the waiting set with no
-      execution-log record; with the store public, treat as private a mention whose repository's
-      visibility cannot be read, dropping it from the waiting set or, if new, neither handing it on
-      nor keeping it waiting: the execution log lives on the state branch, which is public, and
+      execution-log record: the execution log lives on the state branch, which is then public, and
       `visibility-guard` writes nothing there about such a repository except the `stuck-conditions`
       condition on its visibility. Name the mention in the cycle report instead, which is written
-      to the host's output, not the state branch
+      to the host's output, not the state branch. Its earlier records stay in the branch's
+      history; dropping it stops any further one. With the store public, a mention whose
+      repository's visibility cannot be read is neither dropped nor kept waiting: hold the mentions
+      source's watermark back below it, as `visibility-guard` holds a candidate's, write nothing
+      about it to the state branch, and read it again each cycle. Keep the time of its first failed
+      visibility read in the process's memory, since the public execution log must not hold it, and after
+      24 hours of failed reads move the watermark past it with no execution-log record, naming it
+      in the cycle report; a restart starts the 24 hours again. A mention already waiting when
+      this happens stays waiting, read by id each cycle, and leaves the waiting set the same way
+      after 24 hours, with no execution-log record
 - [ ] 1.1a When the mentions source has no watermark, on a role's first start or after the state
       branch is lost, alongside `work-discovery`'s look-back read, list the open issues and pull
       requests updated in the last 30 days in each repository it reads (1.2e), read each one's

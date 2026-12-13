@@ -122,8 +122,8 @@ Where the role's lore store is private and a mention's repository's visibility r
 cycle, the mentions source SHALL keep the mention waiting, new or not, and move the source's
 watermark past it, an exception to `visibility-guard`'s *An unanswered visibility read at a cycle
 leaves its repository unworked*, until *A waiting mention no run can answer is released* releases
-it. With a public store, *A mention whose repository is kept from a public store is not held*
-applies instead.
+it. With a public store, *A mention of unknown visibility holds a public store's watermark* applies
+instead.
 
 #### Scenario: A failed visibility read leaves the mention waiting
 
@@ -232,19 +232,9 @@ run beside it.
 
 ### Requirement: An answer-only run takes a worker slot and a seat
 
-An answer-only run SHALL take a free worker slot and a seat as any worker run does under
-`role-process`'s *A role's workers run at once, each in a slot of its own* and *Running workers do
-not share a seat*, its mention waiting while either is lacking. A mention's candidate SHALL NOT be
-passed over because a worker of the process is working its item, an exception to *An item a worker
-holds is passed over, and a stop on it reaches that worker* and to the slot rule's "each on a
-different item".
-
-#### Scenario: A mention on an item a worker is working is answered
-
-- **WHEN** a role has two worker slots, one working an issue, and someone with write access
-  mentions the Igor on that issue
-- **THEN** the mention is not passed over, and an answer-only run in the free slot, on a seat the
-  first worker does not spend from, answers it
+An answer-only run, a run that only answers a mention, SHALL take a free worker slot and a seat as
+any worker run does under `role-process`'s *A role's workers run at once, each in a slot of its
+own* and *Running workers do not share a seat*, its mention waiting while either is lacking.
 
 #### Scenario: A mention that finds no free slot waits
 
@@ -252,6 +242,21 @@ different item".
   mentions the Igor
 - **THEN** no run starts for the mention, nothing is posted, and the mention waits for a later
   cycle
+
+### Requirement: A mention's candidate is not passed over for a worker on its item
+
+The candidate the mentions source hands on for a mention SHALL NOT be passed over because a worker
+of the process is working its item: its answer-only run runs beside that worker. This is an
+exception to the passing-over half of *An item a worker holds is passed over, and a stop on it
+reaches that worker*, whose stop half still holds, and to *A role's workers run at once, each in a
+slot of its own*'s "each on a different item".
+
+#### Scenario: A mention on an item a worker is working is answered
+
+- **WHEN** a role has two worker slots, one working an issue, and someone with write access
+  mentions the Igor on that issue
+- **THEN** the mention is not passed over, and an answer-only run in the free slot, on a seat the
+  first worker does not spend from, answers it
 
 ### Requirement: `igor run` answers no mention
 
@@ -539,6 +544,12 @@ mention that got the seat or share reply before the pause began SHALL get the pa
 - **WHEN** answering has spent the role's `conversation_share`, a stuck condition pauses the role,
   and someone with write access mentions the Igor
 - **THEN** the mention gets the pause reply and no reply saying the answer waits for the share
+
+#### Scenario: A mention held through a pause gets the seat reply once the pause lifts
+
+- **WHEN** a mention got only the pause reply while no seat of the role had headroom, and the pause
+  lifts while still no seat has headroom
+- **THEN** the mention gets the reply giving the hour a seat is back
 
 #### Scenario: A mention told the hour a seat is back is told of a later pause
 
@@ -956,13 +967,36 @@ budget, because a count bounds only a proxy for that spend.
   fourth
 - **THEN** it is answered, budget permitting, and no count of earlier answers stops it
 
+### Requirement: A mention of unknown visibility holds a public store's watermark
+
+Where the role's lore store is public and a mention's repository's visibility read fails, the
+mentions source SHALL hold its watermark below the mention, as `visibility-guard` holds an
+unreadable repository's candidate's, and SHALL post nothing about the mention and write nothing
+about it to the state branch; one already waiting stays waiting. After 24 hours of failed
+visibility reads, counted in memory, it SHALL move past the mention with no execution-log record,
+naming it in the cycle report.
+
+#### Scenario: A mention whose visibility cannot be read holds the watermark on a public store
+
+- **WHEN** the role's lore store is public, someone with write access mentions the Igor, and the
+  read of the mention's repository's visibility fails
+- **THEN** the mentions source's watermark stays below the mention, nothing is posted on it and
+  nothing about it is written to the state branch, and the next cycle reads it again
+
+#### Scenario: A mention whose visibility stays unreadable for a day is released
+
+- **WHEN** the role's lore store is public and a mention's repository's visibility read has failed
+  for 24 hours
+- **THEN** the watermark moves past the mention, no execution-log record names it, and the cycle
+  report names it
+
 ### Requirement: A mention whose repository is kept from a public store is not held
 
 Where the role's lore store, whose repository holds the state branch, is public and a mention's
-repository is private or internal, or its visibility cannot be read, the source SHALL neither hand
-on, hold back nor keep waiting that mention, SHALL post nothing about it, and SHALL write no
-execution-log record of it, dropping one already waiting from the waiting set. The cycle report,
-which goes to the host's output and not the state branch, SHALL name each such mention.
+repository is private or internal, the source SHALL neither hand on, hold back nor keep waiting
+that mention, SHALL post nothing about it, and SHALL write no execution-log record of it, dropping
+one already waiting from the waiting set. The cycle report, which goes to the host's output and not
+the state branch, SHALL name each such mention.
 
 #### Scenario: A private repository's mention with a public store holds nothing
 
@@ -977,13 +1011,6 @@ which goes to the host's output and not the state branch, SHALL name each such m
   made public
 - **THEN** the mentions source stops keeping the mention waiting, posts nothing, writes no
   execution-log record of it, and names it in the cycle's report
-
-#### Scenario: A mention whose visibility cannot be read leaves no record on a public store
-
-- **WHEN** the role's lore store is public, someone with write access mentions the Igor, and the
-  read of the mention's repository's visibility fails
-- **THEN** the mention is not handed on or kept waiting, nothing is posted on it, no
-  execution-log record names it, and the cycle report names it
 
 ### Requirement: An answer-only run gets lore only from its item's repository or a public one
 
