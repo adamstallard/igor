@@ -3044,7 +3044,7 @@ drafts key *A drafts probe that settles nothing is followed by a cooldown* appli
 
 ### Requirement: A two-phase probe run whose step row fails voids its probe rows
 
-Where a two-phase probe run's step row failed after its last try or was refused outright, and a fresh read of the execution log does not show it, the run SHALL void its probe rows and go on, each void row recording its item taken, as #228's *A void row records whether its item was taken* has it for an item taken and ended with no run row. No later row of the run SHALL name the voided rows as ending them. A probe row whose void row fails lapses.
+Where a probe run's step row failed after its last try or was refused outright, and a fresh read of the execution log does not show it, the run SHALL void its probe rows and go on, each void row recording its item taken under #228's *A void row records whether its item was taken*. A probe row whose void row fails lapses, unless its step row lands.
 
 #### Scenario: A drafts probe whose pull request opened but whose row failed is voided
 
@@ -3065,12 +3065,23 @@ Where a two-phase probe run's step row failed after its last try or was refused 
 - **AND** the handoff's entry is written on its own, carrying `role:<role>:drafts` and the
   repository, as a row continuing the probe item's run
 
+### Requirement: A voided probe run's later rows end none of its probe rows
+
+No later row of a two-phase probe run that voided its probe rows SHALL name them as ending them,
+as an exception to #228's *A probe row names its bid, and a void row the probe row it ends*,
+under which the probe item's run row would name them.
+
+#### Scenario: A voided probe run's end row names no probe row
+
+- **WHEN** a probe run's step row failed, the run voided its probe rows, and the run then ends
+- **THEN** the row that records its end names none of those probe rows as rows it ends
+
 ### Requirement: A step row that lands beside its void rows counts as no run
 
-Where a probe run's step row, given up on after its last try, lands anyway, and a void row of the same run names the same probe rows, in either storage order,
+Where a probe run's given-up step row lands anyway, and a void row of the same run names the same probe rows, in either storage order,
 that row SHALL settle nothing and count as no run, and each void row SHALL stay the row ending its
-probe row, as exceptions to #228's *A row that names probe rows as ending them is their run row*
-and *A row that starts a cooldown is its occurrence row*.
+probe row, as exceptions to #228's *A row that names probe rows as ending them is their run row*,
+*A row that starts a cooldown is its occurrence row* and *An occurrence row carries an identifier, and a cooldown has one occurrence row*, which would make it one.
 
 #### Scenario: A step row that lands after its void rows settles nothing
 
