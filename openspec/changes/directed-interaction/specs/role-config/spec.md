@@ -17,13 +17,14 @@ drop mentions it should answer.
 
 ### Requirement: Merge semantics differ by field kind
 
-Inheritance SHALL apply three merge semantics, selected per field:
+Inheritance SHALL merge fields by kind:
 
-- **Monotonic** for permission-shaped fields (`allow`, `commands`, `budget_share`,
-  `conversation_share`, `requester_share`, repositories and surfaces in reach): a role MAY restrict what it inherits and MUST NOT widen it.
-- **Override** for settings (`seat`, poll interval, claim settle interval, cooldown): the most specific
-  level wins.
-- **Append** for `instructions` and `lane`: levels accumulate, with lane constraints conjoined.
+- **Monotonic** for permissions (`allow`, `commands`, `budget_share`, `reserve`,
+  `conversation_share`, `requester_share`, repositories and surfaces in reach): a role MAY restrict
+  what it inherits and MUST NOT widen it, a higher `reserve` being the narrower.
+- **Override** for settings (`seat`, `workers`, poll, settle and cooldown intervals): the most
+  specific wins.
+- **Append** for `instructions` and `lane`: levels accumulate, lanes conjoined.
 
 #### Scenario: Role narrows a permission
 
@@ -69,12 +70,13 @@ Inheritance SHALL apply three merge semantics, selected per field:
 
 ### Requirement: A role declares its sources, lane, behaviour, permissions, and reviewers
 
-A role file SHALL support: `extends`, `seat`, `sources`, `lane`, `instructions`, `allow`,
-`commands`, `budget_share`, `conversation_share`, `requester_share` and `reviewers`. Each `sources`
-entry MUST name a `tracker` and carry its tracker's query verbatim. A `sources` entry failing
-validation SHALL be rejected. `commands` names the shell commands a worker may run, the only thing
-that lets it run any. It is declared only in role files and their bases, never in the repository
-the worker works in.
+A role file SHALL support: `extends`, `seat`, `workers`, `sources`, `lane`, `instructions`,
+`allow`, `commands`, `budget_share`, `reserve`, `conversation_share`, `requester_share`, and
+`reviewers`. Each `sources` entry MUST name a `tracker` and carry that tracker's own query
+verbatim. Entries failing validation SHALL be rejected.
+
+`commands` names the only shell commands a worker may run. It is declared only in role files and
+the bases they extend, never in the repository the worker is working.
 
 #### Scenario: Well-formed role accepted
 

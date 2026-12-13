@@ -70,17 +70,18 @@
   Evidence: on 2026-12-12 an edit to a comment on that pull request moved the pull request's `updated_at` to the edit's own time, and `issues?since=` listed the pull request 4 seconds after the edit, [PR 51 in igor-throwaway-tests](https://github.com/adamstallard/igor-throwaway-tests/pull/51) (igor-throwaway-tests is a private repository; its links open only for its collaborators)
 - **Rationale: A mention waiting for a seat is told when one returns.**
   The reply giving the hour a seat is back is posted even on an item a discovery query returns,
-  as an exception to `work-triage`'s ban on commenting on a candidate while no seat has headroom.
+  as an exception to `work-triage`'s ban on commenting on a candidate while every seat serving the
+  role is held.
   Without that exception, the ban would block the reply on every cycle for an item in the role's
   query and lane: triage cannot judge such an item without a seat, so it holds discovery's
   watermark below it and is a candidate again each cycle. The person who mentioned the Igor
   there would hear nothing until a seat was back and the reply no longer mattered.
-  Under #143, which archives before this change, a seat's owner, the person whose subscription
-  it is, keeps back a share of it, and a seat at or past the line that share sets is not one the
-  role can spend. While every seat of the role is at or past its line, a mention waits as for a
-  spent seat, with the same reply, since answering would spend the share the owners keep back.
-  The line rises through the window, so the hour in that reply can come before the seat's reset.
-  The requirement *A mention waiting for a seat is told when one returns* gains this rule from #143's text when this change archives, by task 9.1.
+  The requirement uses #143's *a seat it can spend*, since #143 archives before this change. A
+  seat's owner, the person whose subscription it is, keeps back a share of it, and a seat at or
+  past the line that share sets is not one the role can spend. While every seat of the role is at
+  or past its line, a mention waits as for a spent seat, with the same reply, since answering
+  would spend the share the owners keep back. The line rises through the seat's usage window, so a
+  seat can be spent again before its reset, and the hour in that reply can come before it.
   Evidence: a candidate left untriaged holds its source's watermark back, [work-triage spec](../work-triage/spec.md); a seat at or past its line is not one the role can spend, and the line rises through the window, [#143](https://github.com/adamstallard/igor/pull/143)
 - **Rationale: A paused role's held mention gets only the pause reply.**
   A pause has no known end, so the hour a seat is back would promise an answer the pause may
@@ -231,14 +232,15 @@
 - **Rationale: No answer-only mention is held for a refused-command condition.**
   A refused-command condition stops the role, yet *No answer-only mention is held for a refused-command
   condition* excepts from the hold a mention whose run would only answer it and claim no
-  item, and `stuck-conditions`' *No refused-command condition applies to a run that claims nothing*
+  item, and `stuck-conditions`' *A refused-command condition stops no run that claims nothing*
   lets that run start.
   Such a run may answer, as for "why does this fail?", without running the command, so it cannot
   be relied on to test the fault: as a probe it could clear the condition uncured. Held, it would
   wait until a discovered item probes and clears the condition, since allowing the command does
   not clear the condition, only a probe whose run does not meet the fault again; for a role asked
   mostly questions, such an item may never come. So the mention is answered, and its run's row in
-  the execution log neither counts toward that condition, nor resets its count, nor clears it.
+  the execution log is no evidence about the command, as `stuck-conditions`' *A run that claims
+  nothing is no evidence about a refused command* says.
   Evidence: `exercisedNothing` treats a run as testing nothing only where it started no worker or its credential was refused, so a worker run with no commands counts as a probe's test of a refused-command condition and would clear it, [src/conditions.ts](../../../src/conditions.ts)
 - **Rationale: An answer-only run gets an issue from another repository only as a link unless that repository is public.**
   A run answering a mention on the Igor's pull request draws on the issue the pull request is for,
@@ -282,12 +284,15 @@
   would leave the filing run with no title, and asking triage again on every cycle would spend a
   model call each time; triaging again only after a restart spends one call, and only then.
   Evidence: `visibility-guard` keeps a private repository's text off a public state branch, writing a run's records without their content where it cannot rule that out, [#220](https://github.com/adamstallard/igor/pull/220)
-- **Rationale: An issue filed elsewhere for a mention in a private or internal repository copies none of the mention's words.**
-  Readers of another repository may have no access
-  to a repository that is not public (a private or internal one), so copying the mention's words
-  to the other repository would show them to readers the mention's repository keeps out. A link
-  shows them only to whoever can open the mention.
-  Evidence: a private repository's issues are visible only to people given access to it, [GitHub's repository visibility docs](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility)
+- **Rationale: An issue filed for a mention from a more private repository says only that a mention asked for it.**
+  A repository more private than the one the issue lands in keeps out readers that one lets in.
+  Copying the mention's words would show them to those readers, and a link or the repository's
+  name would still tell them that the private repository exists and that someone there asked for
+  this, so the issue says only that a mention asked for it. The reply on the mention links the
+  issue, so the person who asked can find it. The issue carries the filing intent's random
+  identifier, which names nothing, so a filing run that lost track of its call can still find the
+  issue it opened.
+  Evidence: a private repository's issues are visible only to people given access to it, and an internal one's to the enterprise's members, [GitHub's repository visibility docs](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility)
 - **Rationale: An answer to a question the Igor asked may be acted on.**
   A reply chooses an option in a comment that mentions the Igor, not by ticking a checkbox in the
   description. Who ticked a box shows only in GraphQL's edit history, while the mentions source
@@ -300,9 +305,9 @@
   Evidence: #156 settles that on GitHub every Igor is a GitHub App, and rules out one Igor's review acting on another Igor's work, [#156](https://github.com/adamstallard/igor/pull/156)
 - **Rationale: A person with write access can have an Igor file an issue.**
   The issue goes in the repository of the item the work is for, where that work is tracked: for a mention on the Igor's pull request, the repository of the issue the pull request is for. Filing grants nothing, since a person with write access to the repository it lands in could
-  open the issue themselves. For a mention on a repository that is not public, an issue filed anywhere but the mention's own repository carries only a link and the
-  requester's name, as the rationale entry
-  *An issue filed elsewhere for a mention in a private or internal repository copies none of the mention's words* explains. No `@` in the issue notifies anybody, which keeps the people a request names from being
+  open the issue themselves. Where the mention's repository is more private than the one the issue lands in, the issue says
+  only that a mention asked for it, as the rationale entry *An issue filed for a mention from a
+  more private repository says only that a mention asked for it* explains. No `@` in the issue notifies anybody, which keeps the people a request names from being
   pinged by an issue they did not ask for; the `surface-adapter` entry *A reply or issue a tracker adapter
   posts notifies nobody* says how.
   Evidence: a private repository's issues are visible only to people given access to it, [GitHub's repository visibility docs](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility); write access includes opening issues, [GitHub's repository roles](https://docs.github.com/en/organizations/managing-user-access-to-your-organizations-repositories/managing-repository-roles/repository-roles-for-an-organization)
@@ -337,7 +342,7 @@
   Where the role's lore store is public and the item the artifact is for is in a repository that
   is not, `visibility-guard` skips that item before triage every cycle. The mention is on a public
   pull request, since `directed-interaction` hands on no mention from a private repository while
-  the store is public, and it would then wait for good, since nothing answers or releases it, so it gets only
+  the store is public, and the mention would then wait for good, since nothing answers or releases it, so it gets only
   an answer. A visibility read that fails is retried each cycle, so that mention waits instead,
   and is released after 24 hours of failed reads, as any mention whose visibility cannot be read.
   Evidence: a candidate whose repository and the store are a mismatch is skipped before triage, [visibility-guard spec](https://github.com/adamstallard/igor/pull/220)
@@ -358,24 +363,11 @@
   Without the skip, the item would get two pickups; without the adopted run answering, the
   mention would never be answered.
   Evidence: a process taking over adopts each claim the Igor itself set, catching up and giving back one on an item with the Igor's open pull request and triaging any other again, to work it under a fresh claim message or give it back, [#242](https://github.com/adamstallard/igor/pull/242)
-- **Rationale: A filing run takes no claim and is recorded as it starts and ends.**
-  Within one role, the only use a claim on the mention's item would have is to keep a second run
-  for the same mention from starting while the first is under way. The start record an answer-only run already
-  writes does that: one process serves a role, so no second process starts a run before reading
-  that record. A claim would also
-  be blocked in a scope a refused-command condition stops, though filing is not held there, and
-  would need a claim comment on the mention's item, and a release of that claim when the run
-  ends, though nobody works that item. Across Igors, a claim would also make the item held for a
-  second Igor mentioned in the same comment, so that only one of them filed. Without it, such a
-  comment gets one issue from each Igor, which is no duplicate, since the person asked each Igor
-  for one.
-  Evidence: one process serves each role, [#242](https://github.com/adamstallard/igor/pull/242)
-  Evidence: a condition's scope takes no new items until it clears, [stuck-conditions spec](../stuck-conditions/spec.md); triage skips an item another party holds, [work-triage spec](../work-triage/spec.md)
 - **Rationale: A requested item records who asked and what they said.**
   A requester's words go to the state branch with no check of this change's own. #220's guard
   re-reads the visibility of a run's own repository before writing that run's records. Under a
   public store, `directed-interaction` hands on no mention from a repository that is not public,
-  so words from one reach a run only where the store is made public after the cycle that handed
+  so words from such a repository reach a run only where the store is made public after the cycle that handed
   the mention on. Of the records this change adds, the kept triage verdict holds only the kind of
   work it names and any chosen option. The question record, written by a run that asks the
   person a question, and a filing run's intent record, which keeps triage's title drawn from the
@@ -396,7 +388,7 @@
   The run records that it is about to file before it calls `createIssue`, and the issue's URL
   before it replies. A run that stops after filing and before the URL record leaves an intent with
   no URL; the next filing run lists the issues the App opened in that repository since the intent
-  and finds the one linking the mention, so the stop costs no second issue. Search is not used,
+  and finds the one carrying the intent's identifier, so the stop costs no second issue. Search is not used,
   since nobody measured how soon it indexes a new issue, while the listing showed the App's new
   issue within 12 seconds. The run lists at least 60 seconds, five times that lag, after the
   intent plus `createIssue`'s timeout, so a slow call cannot open the issue after the wait began.
@@ -420,11 +412,23 @@
   The serving process posts the fixed reply only where no run the mention started is under way,
   so the filing run's own reply and the fixed reply never both answer the mention.
   Evidence: without that check, TLC finds `NoSecondReply` violated, `model/negative/Filing/NoSkipLiveRun.cfg` against `model/Filing.tla`, [mention-work model](../../changes/mention-work/model/Filing.tla)
-- **Rationale: A filing run starts no worker and spends nothing.**
+- **Rationale: A filing run is a run that claims nothing.**
   Triage's model call already reads the mention to decide that it asks for an issue, so it also
   gives the title. A worker would add nothing the issue needs, since the issue carries the
-  requester's own words, or, filed elsewhere from a repository that is not public, only a link, and it would spend a seat and the share,
+  requester's own words, or, from a more private repository, only that a mention asked for it, and it would spend a seat and the share,
   run commands, and read the item's context, including a private issue the filed issue could
-  leak. With no worker the run spends nothing after triage, whose model call a seat pays for, waits for no seat or
-  share once triaged, and cannot test a refused command's fault.
+  leak. With no worker the run spends nothing after triage, whose model call a seat pays for, waits for no seat, worker
+  slot or share once triaged, and cannot test a refused command's fault.
+  Within one role, the only use a claim on the mention's item would have is to keep a second run
+  for the same mention from starting while the first is under way. The start record an answer-only run already
+  writes does that: one process serves a role, so no second process starts a run before reading
+  that record. A claim would also
+  be blocked in a scope a refused-command condition stops, though filing is not held there, and
+  would need a claim comment on the mention's item, and a release of that claim when the run
+  ends, though nobody works that item. Across Igors, a claim would also make the item held for a
+  second Igor mentioned in the same comment, so that only one of them filed. Without it, such a
+  comment gets one issue from each Igor, which is no duplicate, since the person asked each Igor
+  for one.
   Evidence: triage's model stage reads each candidate that reaches it, [work-triage spec](../work-triage/spec.md)
+  Evidence: one process serves each role, [#242](https://github.com/adamstallard/igor/pull/242)
+  Evidence: a condition's scope takes no new items until it clears, [stuck-conditions spec](../stuck-conditions/spec.md); triage skips an item another party holds, [work-triage spec](../work-triage/spec.md)

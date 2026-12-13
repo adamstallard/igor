@@ -1,35 +1,36 @@
 -------------------------------- MODULE Filing --------------------------------
 (***************************************************************************)
-(* One mention asking an Igor to file an issue, as the OpenSpec change     *)
-(* `mention-work` specifies the filing run and the serving process that    *)
-(* finds a filed issue with no reply.                                      *)
+(* One mention asking an Igor to file an issue, under the OpenSpec change  *)
+(* `mention-work`'s rules for the filing run and for the serving process   *)
+(* that finds a filed issue with no reply.                                 *)
 (*                                                                         *)
-(* Two writers share the execution log's records of the mention: the      *)
+(* Two writers share the execution log's records of the mention: the       *)
 (* filing run, and the cycle of the process serving the role, which reads  *)
 (* those records to decide whether to start a filing run or to post the    *)
 (* fixed reply with the issue's link. The run writes its start record,     *)
-(* then its intent record naming the mention and the repository, then      *)
-(* opens the issue through `createIssue`, then records the issue's URL,    *)
-(* then replies, then writes its end record, each a separate step, so a    *)
-(* crash can fall between any two. A crash ends the run; the process       *)
-(* restarts at once with a new id, so a start record of the old id        *)
-(* belongs to a process that no longer serves the role. Only one process   *)
-(* serves a role at a time (`role-process`). A `createIssue` call may      *)
-(* also fail, before or after GitHub opened the issue; the run then lists  *)
-(* what the App opened, as below.                                          *)
+(* then its intent record naming the mention, the repository and an        *)
+(* identifier, then opens the issue, carrying that identifier, through     *)
+(* `createIssue`, then records the issue's URL, then replies, then writes  *)
+(* its end record, each a separate step, so a crash can fall between any   *)
+(* two. A crash ends the run; the process restarts at once with a new id,  *)
+(* so a start record of the old id belongs to a process that no longer     *)
+(* serves the role. Only one process serves a role at a time               *)
+(* (`role-process`). A `createIssue` call may also fail, before or after   *)
+(* GitHub opened the issue; the run then lists what the App opened, as     *)
+(* below.                                                                  *)
 (*                                                                         *)
 (* A filing run that finds an intent record with no URL record lists the   *)
 (* issues the App opened in that repository since the intent, and where    *)
-(* one links the mention, records its URL instead of filing again. GitHub  *)
-(* listed an issue the App had just opened 12 seconds after opening it,    *)
-(* measured on 2026-12-13; the run lists at least 60 seconds after the     *)
-(* intent plus `createIssue`'s timeout, and the model takes that listing   *)
-(* as complete: it holds every issue the App opened by then.               *)
+(* one carries the intent's identifier, records its URL instead of filing  *)
+(* again. GitHub listed an issue the App had just opened 12 seconds after  *)
+(* opening it, measured on 2026-12-13; the run lists at least 60 seconds   *)
+(* after the intent plus `createIssue`'s timeout, and the model takes that *)
+(* listing as complete: it holds every issue the App opened by then.       *)
 (*                                                                         *)
-(* Each rule that the model showed the change needs is a TRUE/FALSE       *)
-(* constant,                                                               *)
-(* TRUE in the change as specified. Each file in negative/ turns one off,  *)
-(* and TLC run on it finds the violation the file's comment names.         *)
+(* Each rule the model showed the change must have is a TRUE/FALSE         *)
+(* constant, TRUE in the change as specified. Each file in negative/ turns *)
+(* one off, and TLC run on it finds the violation the file's comment       *)
+(* names.                                                                  *)
 (***************************************************************************)
 EXTENDS Naturals
 
@@ -44,7 +45,7 @@ VARIABLES
     start,      \* <<state, pid>> of the latest start record: state "none", "open" or "closed"
     intent,     \* an intent record names the mention
     url,        \* a URL record names the mention
-    issues,     \* issues opened that link the mention
+    issues,     \* issues opened that carry the mention's intent identifier
     replies,    \* replies that answer the mention
     step,       \* the run's next step, or "none" where no run is going in this process
     crashes
@@ -58,8 +59,9 @@ Init ==
 (* A cycle of the serving process. It reads the start record: while one is
    open under the serving process's own id, a run is still going and the
    cycle takes no step; one under an older id belongs to a process that no
-   longer serves the role, and the cycle treats it as no run. CycleBeside,
-   below, exists only with SkipLiveRun off. Where a URL record names the mention and
+   longer serves the role, and the cycle treats it as no run. SkipLiveRun
+   acts only through CycleBeside, below, which is enabled only with it off.
+   Where a URL record names the mention and
    no reply answers it, it posts the fixed reply with the issue's link and
    starts no run (*A filed issue with no reply gets one*). Otherwise, where
    no reply answers the mention, it starts a filing run. *)
@@ -95,7 +97,8 @@ Create ==
 
 (* The call fails, by a timeout or otherwise, whether or not GitHub opened
    the issue. The run lists
-   what the App opened since its intent: where an issue links the mention it
+   what the App opened since its intent: where an issue carries the intent's
+   identifier it
    records the URL and replies as for a filed issue, and otherwise replies
    that it could not file, which also answers the mention. *)
 CreateTimesOut ==
@@ -158,9 +161,8 @@ TypeOK ==
 \* `createIssue` and the URL record files no second issue.
 NoSecondIssue == issues <= 1
 
-\* *A filed issue with no reply gets one*, with the rule SkipLiveRun turns
-\* off: the
-\* fixed reply and the run's own reply never both answer the mention.
+\* *A filed issue with no reply gets one*, with the rule that SkipLiveRun TRUE
+\* keeps and its negative file turns off: the fixed reply and the run's own reply never both answer the mention.
 NoSecondReply == replies <= 1
 
 \* The mention is answered, however the crashes fall.

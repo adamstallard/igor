@@ -5,8 +5,8 @@
 A mention's candidate that *A mention narrows what an Igor may do* lets get work SHALL be triaged
 as a discovered one, an exception to *A mention's candidate is answered without the lane or model
 stage* and *Items with work already in flight are skipped*: it keeps the held and closed skips and
-the deferral gate, passes the in-flight skip only where the mention is on the Igor's own pull
-request with no other work in flight, and the model stage judges whether the mention asks for work.
+the deferral gate, keeps the in-flight skip but passes a mention on the Igor's own pull request with
+no other work in flight, and the model stage judges whether the mention asks for work.
 
 #### Scenario: A request is screened like anything else
 
@@ -38,8 +38,9 @@ request with no other work in flight, and the model stage judges whether the men
 ### Requirement: A mention's candidate that gets no work is answered
 
 Where the model stage finds that a mention asks for no work, or triage skips the candidate that *A
-requested candidate enters triage as an ordinary candidate* triages, the mention SHALL be answered,
-and triage SHALL record a skip.
+requested candidate enters triage as an ordinary candidate* triages, triage SHALL record a skip, and
+the mention SHALL be answered, save at `conversation_share` 0, where `directed-interaction`'s *A
+mention that may get work waits for triage even with answering off* has it stop waiting unanswered.
 
 #### Scenario: A mention on an item outside the lane is answered
 
@@ -49,9 +50,9 @@ and triage SHALL record a skip.
 ### Requirement: A mention's candidate meets the deferral gate after its verdict
 
 Triage SHALL apply the deferral gate to a mention's candidate triaged under *A requested candidate
-enters triage as an ordinary candidate* after the model stage, not among the stages before it, as
-`seat-files`' *Triage's model call is made only where a seat can pay for it* orders them, and SHALL let a verdict naming a filing
-through the gate. A mention whose candidate gets any other verdict, on a handed-back item with no
+enters triage as an ordinary candidate* after the model stage, an exception to the order
+`seat-files`' *Triage's model call is made only where a seat can pay for it* sets, which runs the
+gate before the call, and SHALL let a verdict naming a filing through the gate. A mention whose candidate gets any other verdict, on a handed-back item with no
 reply since the handoff, SHALL get only an answer.
 
 #### Scenario: A filing verdict on a handed-back item passes the gate
@@ -112,7 +113,8 @@ waits until it is answered* says, and a later cycle reads it by its id and triag
 
 Where a discovery source and the mentions source return the same item in a cycle, and *A mention
 narrows what an Igor may do* lets the mention get work, triage SHALL consider the item once, as the
-mention's candidate, an exception to *The mentions source is considered first*.
+mention's candidate, an exception to *The mentions source is considered first*, under which discovery's copy would be
+considered too, after the mention's.
 
 #### Scenario: An item both sources return is the mention's
 

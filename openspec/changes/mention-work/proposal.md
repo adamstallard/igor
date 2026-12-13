@@ -38,7 +38,7 @@ pull request lives only in a comment thread, where no discovery query finds it a
   Igor's pull request, the issue that pull request is for.
 
   Where the person who *holds* the item mentions the Igor, that could be an invitation to open
-  a draft pull request on their item, which a mention may not get. This change leaves that out:
+  a draft pull request on their item, which a mention may not get. This change does not let such a mention get one:
   an answer carrying a small change already covers most such requests.
 - **A mention that may get work enters triage as an ordinary candidate.** Same path, same
   guardrails, held and closed skips included. It differs in three ways: its provenance; a
@@ -60,8 +60,9 @@ pull request lives only in a comment thread, where no discovery query finds it a
   the provenance is the query. For a requested one it is not: the person and their words are
   missing, and the record reads only "triage said proceed".
 
-  So the record gains a field for the requester and their words, and no second mechanism. That
-  field is what distinguishes a request from an injection after the fact, and "who told
+  So the record gains a field for the requester and their words, and no second mechanism. Read
+  after the fact, that field shows that a person asked for the work, which work injected
+  through an item's text carries no such record of, and "who told
   it to" is the first question anybody asks about an Igor that did something odd.
 - **A person with write access can have an Igor file an issue.** Asked to track something on a pull
   request it authored, or on an issue nobody holds, an Igor opens an issue
@@ -70,10 +71,10 @@ pull request lives only in a comment thread, where no discovery query finds it a
   own records of an issue filed for the request, and the adapter that opens the issue neutralizes each `@` that could mention someone, so the
   issue notifies nobody.  Opening an issue is a new role
   action and must be granted like any other, so a mention still cannot widen a role. A mention on an Igor's pull request files its issue in the repository of the issue that pull
-  request is for, which may be another repository. When the mention is on a repository that is not
-  public and the issue is filed in another repository, the issue carries a link to the mention and
-  who asked, not the words. Roles that claim on another tracker, such as Linear, are left to #251,
-  which holds their rules for whoever adds a Linear adapter to carry into that change. Filing for a
+  request is for, which may be another repository. When the mention's repository is more private than
+  the one the issue lands in, the issue says only that a mention asked for it: no words, no link
+  and no name of the repository or of who asked. Roles that claim on another tracker, such as Linear, are left to #251,
+  which holds their rules for whoever adds a Linear adapter to carry into the change that adds it. Filing for a
   mention is separate from the chat path: `work-claiming` already has an Igor file an issue on the claiming
   tracker for a request made in a chat channel, such as Discord.
 - **An answer to a question the Igor asked may be acted on.** An Igor that posts a decision with
@@ -110,6 +111,7 @@ None.
 - `work-claiming`: an issue filed for a mention needs no claim.
 - `role-config`: `allow` gains `issue`.
 - `surface-adapter`: an adapter opens an issue.
+- `work-discovery`: a lost state branch may cost a second filed issue.
 - `stuck-conditions`: a filing run's row carries a cure key only for its own GitHub call.
 
 ## Impact

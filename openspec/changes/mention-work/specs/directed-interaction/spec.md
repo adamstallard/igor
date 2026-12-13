@@ -4,10 +4,9 @@
 
 A mention that may get work is one from someone with write access, on an item nobody but the
 Igor holds or is assigned, to a role whose `allow` has `comment` and whose claims are taken on
-GitHub. The item is an open issue with no work in flight or, for a mention on an open artifact the
+GitHub. The item is an open issue that triage's in-flight skip passes or, for a mention on an open artifact the
 Igor authored, the item that artifact is for. Such a mention SHALL get work only where triage gives
-it work. Every other mention SHALL get no work, filing included, and at most an answer-only run's
-answer.
+it work. Every other mention SHALL get no work, filing included, and at most an answer.
 
 #### Scenario: Asked for help on an item somebody holds
 
@@ -45,36 +44,57 @@ answer.
   access, to fix an open issue
 - **THEN** its Igor answers the mention, and claims, files and works nothing for it
 
-### Requirement: A filing run starts no worker and spends nothing
+### Requirement: A filing run is a run that claims nothing
 
-A filing run, the run that files an issue for a mention, SHALL start no worker and make no model
-call. The issue holds triage's title, the mention's words, the mention's link and who asked, save
-as *An issue filed elsewhere for a mention in a private or internal repository copies none of the
-mention's words* says. Of the item the mention is on and, where different, the issue it concerns,
-it holds only links. After triage, the run SHALL spend no seat or share, so waits for neither.
+A filing run, the run that files an issue for a mention, SHALL start no worker, make no model call
+and take no claim, worker slot, seat or share, so it waits for none, an exception to *A mention
+waiting for a seat is told when one returns*. It SHALL write the records of *An answer-only run is
+recorded where it starts and ends*, keep a second run from starting for its mention as an
+answer-only run does, and be treated by `stuck-conditions` as a run that claims nothing.
 
-#### Scenario: A filing run does not wait for the share
+#### Scenario: A filing run waits for no share once triaged
 
-- **WHEN** answering has spent the conversation share, and someone with write access, on an open
-  issue nobody else holds, asks the Igor to file a new issue about what that issue discusses
-- **THEN** the Igor files the issue and answers the mention without waiting, and spends nothing
-  of the share
-- **AND** the filing run starts no worker and makes no model call
+- **WHEN** triage gave a mention a filing verdict, and answering then spends the conversation share
+  before the filing run starts
+- **THEN** the filing run starts, files the issue and answers the mention, and spends nothing of
+  the share
+- **AND** it starts no worker and makes no model call
 
-#### Scenario: A filing run copies nothing but the mention's words
+#### Scenario: A filing waits for no seat
 
-- **WHEN** someone with write access, on the Igor's pull request in a public repository, asks the
-  Igor to file an issue
-- **THEN** the issue is filed in the repository of the issue that pull request is for, carrying the
-  mention's words and links to the pull request and that issue, and none of either's text or
-  comments
+- **WHEN** a mention's triage verdict names a filing, and then the role has no seat it can spend
+- **THEN** the filing run starts, files the issue and replies, and no reply gives the hour a seat
+  is back
+
+#### Scenario: A filing run takes no worker slot
+
+- **WHEN** every worker slot of the role's process is busy, and a mention has a filing verdict
+- **THEN** the filing run starts and files the issue
+
+#### Scenario: A filing run claims nothing
+
+- **WHEN** someone with write access, on an open issue, asks the Igor to file another issue
+- **THEN** the filing run puts no claim on the open issue
+- **AND** its start record keeps the next cycle from handing the mention on while it runs
+
+#### Scenario: A filing run a condition ends leaves its mention waiting
+
+- **WHEN** a filing run is under way and a condition that clears by a probe item stops its role,
+  ending the run before it calls `createIssue`
+- **THEN** it files and posts nothing, it is left to be started over, and once the role takes
+  work again the mention is handed on and a filing run files the issue
+
+#### Scenario: A failed read before filing leaves the mention waiting
+
+- **WHEN** a filing run's read of the execution log just before it calls `createIssue` fails
+- **THEN** it files and posts nothing, it is left to be started over, and its mention waits
 
 ### Requirement: Work a mention gets is claimed first
 
 Work a mention gets, acting on an option the Igor offered included, SHALL be claimed first, on the
 item the work is for, which for an artifact the Igor authored is the item that artifact is for, as *Work on an
 Igor's own artifact claims the item the artifact is for* says. Filing an issue, which a filing run
-does, claims nothing: see *A filing run takes no claim and is recorded as it starts and ends*.
+does, claims nothing: see *A filing run is a run that claims nothing*.
 Where a claim this requires cannot be taken, the mention SHALL get only an answer.
 
 #### Scenario: An answer that acts takes a claim first
@@ -119,8 +139,9 @@ Igor filed counts as an open issue, not as the Igor's artifact.
 Where an open artifact the Igor authored, on which a mention asks for work, is for no item, or the
 role's lore store, whose repository holds the role's state branch, is public while the item's
 repository is read as not public, that mention SHALL get only an answer, without triage. Where the
-item's repository's visibility cannot be read, the mention SHALL wait, as `directed-interaction`'s *A
-mention whose visibility read fails waits instead of holding the watermark* says.
+item's repository's visibility cannot be read, the mention SHALL wait, released after 24 hours as
+*A waiting mention no run can answer is released* releases one whose repository's visibility cannot
+be read.
 
 #### Scenario: An artifact for no item gets a reply
 
@@ -197,20 +218,20 @@ A mention that may get work, handed on to triage or held back, SHALL wait until 
 as `directed-interaction`'s *A mention waits until it is answered* says, even with
 `conversation_share` at 0, an exception to *A conversation share of 0 turns answering off*. Where
 triage's verdict names a pickup or a filing, it SHALL wait until that run starts. Where it names
-neither and the share is 0, it SHALL stop waiting, unanswered, posting nothing; otherwise it is
+neither, the mention SHALL stop waiting at share 0, unanswered, posting nothing, and above 0 it is
 answered.
 
 #### Scenario: A pickup held for a seat with answering off is not lost
 
 - **WHEN** a role sets `conversation_share: 0`, someone with write access asks its Igor to fix an
-  open issue triage would work, and no seat has headroom
+  open issue triage would work, and the role has no seat it can spend
 - **THEN** no reply says the mention waits, it still waits, and the issue is picked
   up once a seat returns
 
 #### Scenario: An answer held for a seat with answering off is released once triaged
 
 - **WHEN** a role sets `conversation_share: 0`, someone with write access chooses an option on the
-  Igor's pull request while no seat has headroom, and a seat then returns
+  Igor's pull request while the role has no seat it can spend, and it then has one
 - **THEN** triage's verdict classes the mention as answering, so it stops waiting, unanswered,
   and nothing is posted or run for it
 
@@ -254,10 +275,9 @@ access, and otherwise only answer.
 
 The read of a requester's write access in the other repository that *Work in another repository
 needs write access there* names SHALL be made after triage, which says where the work lands, and
-before any run for the mention starts. Where the read itself fails, the mention SHALL wait with its
-triage verdict until a read succeeds, or until the mentions source marks it unanswerable after 24
-hours of failed reads, as for a failed read of the mention's author's write access in its own
-repository.
+before any run for the mention starts. Where the read itself fails, the mention SHALL wait until a
+read succeeds, released after 24 hours as *A waiting mention no run can answer is released*
+releases a mention whose author's write access cannot be read.
 
 #### Scenario: A failed read of write access in the other repository leaves the mention waiting
 
@@ -313,10 +333,10 @@ says.
 ### Requirement: A mention whose work is under way or done counts as answered
 
 A handoff from a run that a mention started and that claimed the item SHALL link, and so answer,
-the mention, except in three cases, where it SHALL NOT link it. First, a handoff because the run's
-seat ran out of budget: a later cycle hands the mention on to be triaged again. Second, a handoff
-from the mention's run as a condition's probe that met its fault again: the mention stays held
-until the condition clears. Third, the case *A started-over run's handoff answers nothing* gives.
+the mention. Where the run's outcome under *A run doing work or filing for a mention ends with one
+recorded outcome* leaves the mention waiting, the handoff SHALL NOT link it, and a later cycle
+hands the mention on again, or, after a probe met its fault again, it stays held until the
+condition clears.
 
 #### Scenario: A handoff answers the mention
 
@@ -349,13 +369,13 @@ a later run for a mention whose option has that record SHALL only answer it.
 - **THEN** the later run finds the record that the option was acted on, answers the mention, and
   pushes nothing
 
-### Requirement: A run doing work for a mention is recorded where it starts and ends
+### Requirement: A run doing work or filing for a mention ends with one recorded outcome
 
-A run doing work that a mention started SHALL write the start and end records that
-`directed-interaction`'s *An answer-only run is recorded where it starts and ends* specifies. Its
-end record SHALL say whether it replied, handed off answering the mention, handed off for a spent
-seat, was stopped, failed, met its condition's fault again as a probe, found the mention
-unanswerable, was ended by a condition, or was left to be started over.
+A run doing work or filing that a mention starts SHALL end with one end-record outcome. Replied,
+handed off linking the mention, found its issue filed, stopped, and marked the mention unanswerable
+SHALL each end the mention's wait. Handed off for a spent seat, met its probe's fault again, left to be
+started over and, for a filing run, failed on a fault with a cure key SHALL each post no reply and
+leave the mention waiting, exceptions to *A run a mention starts ends with a reply*.
 
 #### Scenario: A stopped pickup is not run again for its mention
 
@@ -363,13 +383,18 @@ unanswerable, was ended by a condition, or was left to be started over.
 - **THEN** the run's end record says it was stopped, and, since a stop counts as the mention's
   answer under `directed-interaction`, no run starts for that mention again
 
+#### Scenario: A run that leaves its mention waiting posts no reply
+
+- **WHEN** a pickup a mention started hands its item back because its seat's budget ran out
+- **THEN** its end record says so, it posts no reply, and the mention waits to be handed on again
+
 ### Requirement: A run that ends to be started over leaves its mention waiting
 
-A run doing work that a mention started SHALL post no reply where it ends unpublished, leaving its
-item to be started over, because its `igor serve` process could not take one of its steps, such as
-one waiting for a seat, or because a condition's stop ended it under `stuck-conditions`' *A stop
-ends the runs under way in its scope, unpublished, and they start over*. Its end record, saying
-which, answers nothing, so the mention waits.
+A run doing work or filing that a mention started is left to be started over where it ends
+unpublished because its `igor serve` process could not take a step, such as a step waiting for a seat,
+or because `stuck-conditions`' *A stop ends the runs under way in its scope, unpublished, and they
+start over* ends it, after a failed read before a write included. It SHALL post no reply, and a
+handoff its cause requires SHALL NOT link the mention.
 
 #### Scenario: A run left to be started over posts nothing
 
@@ -377,12 +402,6 @@ which, answers nothing, so the mention waits.
   ends without publishing, and leaves its item to be started over
 - **THEN** it posts no reply, its end record says it was left to be started over, the mention
   waits again, is handed on again, and is answered as any waiting mention is
-
-### Requirement: A started-over run's handoff answers nothing
-
-Where a run is left to be started over, and the cause that ended it requires a handoff, that
-handoff SHALL NOT link or answer the mention, an exception to *A mention whose work is under way or done counts as answered*;
-the mention waits for the later run.
 
 #### Scenario: A required handoff from a run left to be started over answers nothing
 
@@ -393,9 +412,9 @@ the mention waits for the later run.
 ### Requirement: A failed work run says so
 
 A run doing work that a mention started, which fails, SHALL post the could-not-answer reply that
-`directed-interaction`'s *A failed answer-only run says so* defines, linking the
-mention, except where its seat's budget was spent, it was left to be started over, or it was a
-stuck condition's probe meeting that fault again, which leaves the mention held. Where the run
+`directed-interaction`'s *A failed answer-only run says so* defines, linking the mention,
+except where its outcome under *A run doing work or filing for a mention ends with one recorded
+outcome* leaves the mention waiting. Where the run
 posts a handoff for its failure, the handoff SHALL carry the reply, which is the mention's one
 answer.
 
@@ -431,14 +450,14 @@ claim given back at a takeover SHALL hold nothing back, and the mention is hande
 - **THEN** the mentions source skips the mention while the adopted claim is held, and the run
   working that claim answers it
 
-### Requirement: A mention waiting for the share keeps its triage verdict
+### Requirement: A triaged mention keeps its verdict until its run starts
 
-A mention waiting for the share, or held under a refused-command condition, SHALL keep its triage
-verdict across cycles, recorded in the execution log as its kind of work and any chosen option,
-with none of the mention's words, and its model stage SHALL NOT run again. Where, by the time its
-run starts, the item the work is for is held by another party, closed or has work in flight other
-than the Igor's own pull request, or the Igor's artifact the work is on is closed, that run SHALL
-only answer.
+A mention triage gave a verdict SHALL keep it, whatever it waits for, until its run starts: in the
+log as its kind of work and any chosen option, without the mention's words, and not
+triaged again, except as *A waiting filing verdict's title is kept only in memory* says. As the run
+starts, triage's held, closed and in-flight skips SHALL run again; where one skips it, or its
+artifact has closed, the run SHALL only answer, or at `conversation_share` 0 the mention stops
+waiting, posting nothing.
 
 #### Scenario: A waiting mention whose item changed gets only an answer
 
@@ -451,7 +470,7 @@ only answer.
 
 #### Scenario: A mention waiting for the share is not triaged again
 
-- **WHEN** a mention waiting for the share is handed on again on a later cycle
+- **WHEN** a mention waiting for the share with a verdict is handed on again on a later cycle
 - **THEN** it keeps its earlier triage verdict, recorded in the execution log so that a restart
   keeps it too, and no model call triages it again
 
@@ -461,11 +480,23 @@ only answer.
   another party claims the issue the pull request is for before the share has room again
 - **THEN** once the share has room, the Igor answers the mention and pushes nothing
 
+#### Scenario: A kept pickup whose issue closed stops waiting with answering off
+
+- **WHEN** `conversation_share` is 0, a mention keeps a pickup verdict through a refused-command
+  hold, and its issue is closed by the time its run would start
+- **THEN** no run starts, nothing is posted, and the mention stops waiting
+
+#### Scenario: A mention waiting on a write-access read keeps its verdict
+
+- **WHEN** triage gives a mention a pickup in another repository, the read of the requester's
+  write access there fails, and a later cycle's read succeeds
+- **THEN** the pickup starts on the kept verdict, and no model call triages the mention again
+
 ### Requirement: A go-ahead that names an option chooses it
 
 A go-ahead from someone with write access that lifts a stop and names an option the Igor recorded
-SHALL choose that option and SHALL reach triage as a mention, an exception to three rules that keep
-a go-ahead lifting a stop out of the mentions source: *A stop is read as a stop, never as a
+SHALL choose that option and SHALL reach triage as a mention, an exception to three rules under
+which a go-ahead lifting a stop does nothing but lift it: *A stop is read as a stop, never as a
 request*, *Authority to instruct is write access on the artifact* and *A mentions source with no
 watermark finds what still waits*. A stop naming an option stays only a stop.
 
@@ -479,7 +510,7 @@ watermark finds what still waits*. A stop naming an option stays only a stop.
 #### Scenario: A choice phrased as a go-ahead is still a choice
 
 - **WHEN** someone with write access replies "@igor-backend go ahead with 2b" on a pull request
-  where that Igor was stopped and offered question 2, while a seat has headroom
+  where that Igor was stopped and offered question 2, while the role has a seat it can spend
 - **THEN** the stop is lifted, and the Igor acts on option b of question 2
 
 ### Requirement: A go-ahead's chosen option is held as a mention is
@@ -507,11 +538,10 @@ go-ahead that lifts a stop.
 ### Requirement: Under a refused-command condition a mention is held only once triage gives it work
 
 While only conditions about a refused command stop the role, every mention that may get work SHALL
-go to triage. Only one triage gives work other than filing SHALL be held back, with its
-verdict and the pause reply, an exception to *A mention waiting while its role is paused is told
-so*. With `conversation_share` at 0, a pickup is held with no reply, and a mention given work on
-the Igor's own artifact stops waiting, as *A mention that may get work waits for triage even with
-answering off* says.
+go to triage, and only a mention triage gives work other than filing SHALL be held back, an exception to *A
+mention waiting while its role is paused is told so*. It SHALL get the pause reply unless
+`conversation_share` is 0 or it got the share reply after the condition opened. A filing run goes
+on, as *A filing run is a run that claims nothing* says.
 
 #### Scenario: Under a refused-command condition a mention is held only after triage gives it work
 
@@ -542,6 +572,12 @@ answering off* says.
   is closed before the condition clears
 - **THEN** once the condition clears, the Igor answers the mention and does not work the issue
 
+#### Scenario: A mention told it waits for the share gets no pause reply too
+
+- **WHEN** a condition about a refused command stops the role, a mention that may get work waits
+  untriaged with the share reply, and once the share has room triage gives it a pickup
+- **THEN** the mention is held with its verdict, and gets no pause reply
+
 ### Requirement: A requested item records who asked and what they said
 
 Where work is done because somebody asked, the run's entry in the execution log on the state branch
@@ -561,10 +597,10 @@ carry content.
 ### Requirement: A person with write access can have an Igor file an issue
 
 Asked by someone with write access, where *A mention narrows what an Igor may do* allows work, the
-Igor SHALL open an issue through `surface-adapter`'s *A tracker adapter opens an issue*, unless the
-execution log records one filed for the mention. It goes in the repository of the issue the mention
-concerns (for the Igor's pull request, the issue it is for), holding what *A filing run starts no
-worker and spends nothing* lists. The run that files it SHALL NOT work it.
+Igor SHALL open an issue in the repository of the issue the mention concerns (for the Igor's pull
+request, the issue it is for), through `surface-adapter`'s *A tracker adapter opens an issue*, unless
+the execution log records one filed for the mention. The run that files it SHALL NOT work
+it.
 
 #### Scenario: Asked to file an issue by someone with write access
 
@@ -580,6 +616,20 @@ worker and spends nothing* lists. The run that files it SHALL NOT work it.
   filed for it
 - **THEN** the Igor files no second issue
 
+### Requirement: A filed issue holds the request and only links to what it concerns
+
+An issue filed for a mention SHALL hold triage's title, the mention's words, the mention's link and
+who asked, and of the mention's item and the issue it concerns only links, save as *An issue filed
+for a mention from a more private repository says only that a mention asked for it* says.
+
+#### Scenario: A filing run copies nothing but the mention's words
+
+- **WHEN** someone with write access, on the Igor's pull request in a public repository, asks the
+  Igor to file an issue
+- **THEN** the issue is filed in the repository of the issue that pull request is for, carrying the
+  mention's words and links to the pull request and that issue, and none of either's text or
+  comments
+
 ### Requirement: Filing an issue for a mention needs the `issue` action
 
 Triage SHALL give no filing verdict for a role whose `allow` lacks `issue`, so the role files no
@@ -592,29 +642,34 @@ issues, so that an answer to a request for one says so.
   issue
 - **THEN** the Igor files nothing, and answers that its role may not file issues
 
-### Requirement: An issue filed elsewhere for a mention in a private or internal repository copies none of the mention's words
+### Requirement: An issue filed for a mention from a more private repository says only that a mention asked for it
 
-This requirement overrides *A person with write access can have an Igor file an issue* on carrying
-what was asked. Where a mention on a repository that is not public (a private or internal one), or
-whose visibility the run could not read, asks for an issue filed in another repository, the issue
-SHALL link the mention and name who asked, under the fixed title "Issue requested in a mention",
-and copy no words from the mention or its item, nor triage's title.
+Where the mention's repository is more private than the one the issue is filed in (private beside
+internal or public, internal beside public), or either's visibility cannot be read, the issue
+SHALL be titled "Issue requested in a mention" and say only that a mention asked for it, beside its
+filing intent's identifier: it SHALL NOT link the mention, name its repository or who asked, or
+copy words from the mention, its item or triage's title.
 
-#### Scenario: An unread visibility copies no words
+#### Scenario: An unread visibility leaves only the fixed text
 
 - **WHEN** a mention asks for an issue filed in another repository, and the read of the mention's
   repository's visibility fails
-- **THEN** the issue links the mention and names who asked, under the fixed title, and copies none
-  of the mention's words
+- **THEN** the issue, under the fixed title, says only that a mention asked for it, and neither
+  links the mention nor names who asked
 
-#### Scenario: A private pull request's request reaches a public issue as a link
+#### Scenario: A private pull request's request reaches a public repository as fixed text
 
 - **WHEN** the role claims on GitHub, and someone with write access, on the Igor's pull request in
   a private repository, asks for an issue, and the issue the pull request is for is in a public
   repository
-- **THEN** the Igor files the new issue in that public repository, linking the mention and naming
-  who asked
-- **AND** it holds none of the words the mention or the pull request contain
+- **THEN** the Igor files the new issue in that public repository, saying only that a mention
+  asked for it
+- **AND** it neither links the pull request nor names its repository or the person who asked
+
+#### Scenario: A request between two private repositories is filed in full
+
+- **WHEN** a mention in a private repository asks for an issue filed in another private repository
+- **THEN** the issue carries triage's title, the mention's words, its link and who asked
 
 ### Requirement: An answer to a question the Igor asked may be acted on
 
@@ -671,77 +726,14 @@ work, matched against the record, never the artifact alone.
   recorded, and a reply mentioning the Igor chooses it
 - **THEN** the Igor acts on nothing, and replies that it has no record of that choice
 
-### Requirement: A mention with a filing verdict is not held for a seat
-
-A mention whose triage verdict names a filing SHALL NOT be held back for want of a seat, an
-exception to `directed-interaction`'s *A mention waiting for a seat is told when one returns*, since
-its filing run spends no seat.
-
-#### Scenario: A filing waits for no seat
-
-- **WHEN** a mention's triage verdict names a filing, and then no seat of the role has headroom
-- **THEN** the filing run starts, files the issue and replies, and no reply gives the hour a seat
-  is back
-
-### Requirement: A filing run a condition ends leaves its mention waiting
-
-Where a condition other than a refused-command one ends a filing run under `stuck-conditions`' *A
-stop ends the runs under way in its scope, unpublished, and they start over*, the run SHALL file
-and post nothing more, and its end record SHALL say a condition ended it. That record SHALL NOT
-count as the mention's answer, so the mention waits. If the run had filed the issue, once the
-condition clears the serving process posts the fixed reply under *A filed issue with no reply gets
-one*.
-
-#### Scenario: A filing run a condition ends leaves its mention waiting
-
-- **WHEN** a filing run is under way and a condition other than a refused-command one stops its
-  role, ending the run before it calls `createIssue`
-- **THEN** it files and posts nothing, its end record says a condition ended it, and once the
-  role takes work again the mention is handed on and a filing run files the issue
-
-### Requirement: A mention whose run would only answer stops waiting with answering off
-
-With `conversation_share` at 0, no mention waits for the share, so a verdict is kept only through a
-refused-command hold. A mention whose verdict was so kept SHALL stop waiting, unanswered, with nothing posted, where its run would now only answer: under *A
-mention waiting for the share keeps its triage verdict*, where its item is held by another party,
-closed or has work in flight, or its artifact is closed. Answering is off, so the answer is never
-given, as with a verdict naming no work.
-
-#### Scenario: A kept pickup whose issue closed stops waiting with answering off
-
-- **WHEN** `conversation_share` is 0, a mention keeps a pickup verdict through a refused-command
-  hold, and its issue is closed by the time its run would start
-- **THEN** no run starts, nothing is posted, and the mention stops waiting
-
-### Requirement: A filing run takes no claim and is recorded as it starts and ends
-
-A filing run SHALL take no claim. It SHALL write the start and end records an answer-only run
-writes under `directed-interaction`'s *An answer-only run is recorded where it starts and ends*,
-the end record saying whether it filed the issue, found the issue filed, was stopped by a stop on
-its mention's item, was ended by a condition, failed, or found the mention unanswerable. Until the
-end record is written, while its process serves the role, no cycle SHALL start a second run for the
-mention.
-
-#### Scenario: A filing run claims nothing
-
-- **WHEN** someone with write access, on an open issue, asks the Igor to file another issue
-- **THEN** the filing run puts no claim on the open issue
-- **AND** its start record keeps the next cycle from handing the mention on while it runs
-
-#### Scenario: A filing run's end record says how it ended
-
-- **WHEN** a filing run ends having filed the issue, having found it already filed, stopped,
-  ended by a condition, having failed, or having found the mention unanswerable (deleted, or
-  edited to drop the Igor)
-- **THEN** its end record says which of the six it was
-
 ### Requirement: A filing run records its intent before it files
 
-A filing run SHALL record the mention, repository and title before `createIssue`, and the
-issue's URL before replying. Where it finds an intent with no URL record, or `createIssue` fails,
-it SHALL wait until 60 seconds after the intent plus `createIssue`'s timeout, then list the issues
-the Igor's App opened in the intent's repository since 150 seconds before the intent, by
-GitHub's clock, and where one links the mention, record its URL and reply with it. It SHALL never search for the issue.
+Before `createIssue`, a filing run SHALL record the mention, repository, title and a random
+identifier the issue's body carries, and before replying, the issue's URL. Where it finds an
+intent with no URL record, or `createIssue` fails, it SHALL wait 60 seconds past the intent plus
+`createIssue`'s timeout, list, never search, the issues the Igor's App opened in the intent's repository from
+150 seconds before the intent, by GitHub's clock, and record and reply with one carrying the
+identifier.
 
 #### Scenario: A run that filed and stopped files nothing twice
 
@@ -791,14 +783,14 @@ crashed run filed, rather than a new model call giving the mention other work.
 ### Requirement: A filing intent with no title is triaged again
 
 Where a mention's filing intent record keeps no title, as where `visibility-guard` wrote it without
-its content for want of a visibility read, and the filing run's listing finds no issue linking the
-mention, the mention SHALL be triaged again for the title, an exception to *A mention with an
+its content for want of a visibility read, and the filing run's listing finds no issue carrying the
+intent's identifier, the mention SHALL be triaged again for the title, an exception to *A mention with an
 unfinished filing goes back to its filing run*.
 
 #### Scenario: An intent written without its content gets a title from triage
 
 - **WHEN** a filing run's intent record was written without its content, the run stopped before
-  recording the issue's URL, and the listing finds no issue linking the mention
+  recording the issue's URL, and the listing finds no issue carrying the intent's identifier
 - **THEN** the mention is triaged again, and a filing run files with the title triage gives
 
 ### Requirement: A filing run passes the deferral gate, and a stop stops it
@@ -807,8 +799,7 @@ A mention on an item handed back that nobody has replied to since still gets its
 `work-triage`'s *A mention's candidate meets the deferral gate after its verdict* lets a filing
 through the gate. Where the run's re-read of the mention's item, just before it calls
 `createIssue`, finds a stop, the run SHALL file and post nothing, and its end record SHALL say it
-was stopped. That end record SHALL count as the mention's answer, as an answer-only run's does, so
-no later cycle files it.
+was stopped.
 
 #### Scenario: A filing request on a handed-back item is filed
 
@@ -849,7 +840,8 @@ the stop.
 Where the execution log records an issue filed for a mention, no reply answers the mention, it is
 not marked unanswerable, and no run the mention started is under way, the process serving the role
 SHALL post a fixed reply with the issue's link, starting no run and spending no share. If the reply
-fails, it SHALL mark the mention unanswerable.
+fails, it SHALL mark the mention unanswerable, save on a fault with a cure key, where the mention
+waits.
 
 #### Scenario: Filed, but the reply was never posted
 
@@ -866,9 +858,9 @@ fails, it SHALL mark the mention unanswerable.
 
 ### Requirement: A filed issue's fixed reply waits out a condition
 
-While a condition that clears by a probe item, other than a refused-command one, stops the role,
-the fixed reply *A filed issue with no reply gets one* posts SHALL wait, as a stopped role writes
-nothing outside the execution log.
+While a condition other than a refused-command one stops the role or the whole Igor, the fixed reply
+*A filed issue with no reply gets one* posts SHALL wait, as a stopped scope writes nothing outside
+the execution log.
 
 #### Scenario: The fixed reply waits out a condition on the role
 
@@ -877,13 +869,20 @@ nothing outside the execution log.
 - **THEN** the serving process posts nothing while the condition holds, and posts the fixed reply
   once it clears
 
+#### Scenario: The fixed reply waits out a refused App credential
+
+- **WHEN** the execution log records an issue filed for a mention with no reply, and the Igor's App
+  credential is refused, opening the Igor-scoped condition
+- **THEN** the serving process posts nothing while the condition holds, marks nothing
+  unanswerable, and posts the fixed reply once it clears
+
 ### Requirement: A filing run that fails says so
 
-Where `createIssue` fails and the listing finds no issue linking the mention, the filing run SHALL
-reply, linking the mention, that it could not file the issue and that the mention's author may
-mention the Igor again once the blocker is fixed, naming the blocker by its kind, such as issues
-off, never by a cure key, extending *A fixed-text reply names no cure key* to this reply. It
-answers the mention. If that reply fails, the run SHALL mark the mention unanswerable.
+Where `createIssue` fails and the listing finds no issue with the intent's identifier, the filing
+run SHALL reply, linking the mention, that it could not file the issue, naming the blocker by kind,
+never by cure key, and that the Igor may be mentioned again once it is fixed. If that reply fails,
+it SHALL mark the mention unanswerable. Where `createIssue` or the reply fails on a fault with a
+cure key, such as a refused App credential, the run SHALL instead post nothing more.
 
 #### Scenario: A filing run that cannot open the issue says so
 
@@ -901,6 +900,14 @@ answers the mention. If that reply fails, the run SHALL mark the mention unanswe
 - **THEN** the run marks the mention unanswerable, and the next cycle's report names it
 - **AND** the serving process posts no fixed reply for the mention, since it is marked
   unanswerable
+
+#### Scenario: A filing run whose App credential is refused leaves its mention waiting
+
+- **WHEN** a filing run's `createIssue` call is refused because the Igor's App credential is
+  refused
+- **THEN** the run posts nothing and marks nothing unanswerable, and the mention waits
+- **AND** once the condition the refusal opened clears, a filing run lists the issues the App
+  opened since the intent, and files or replies as it finds
 
 ### Requirement: Ambiguity is asked about rather than guessed at
 
