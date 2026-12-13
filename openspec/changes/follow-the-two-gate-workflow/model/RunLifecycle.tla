@@ -1,382 +1,282 @@
 ---------------------------- MODULE RunLifecycle ----------------------------
 (***************************************************************************)
-(* A model of the lifecycle table in this change's design.md: the record  *)
-(* of a two-phase run on one item, written by the run's own process, by a *)
-(* later cycle that finishes it, and by a run that starts it over. The    *)
-(* model lets any process finish a run, which allows more than the rule  *)
-(* that only the record's holder does, and so still covers it. A run is in "pre" until its push, then "pushed"  *)
-(* while its own process works it, "waiting" while nobody holds the claim *)
-(* and steps are owed, "finishing" while a later cycle works it, and      *)
-(* "closed" once the entry that closes its record is written. A run that  *)
-(* ends before its push is "ended".                                       *)
+(* A model of two-phase runs on one item, each run worked from its worker *)
+(* to its review request in the process that claimed the item. Two        *)
+(* processes serve the role. A run's steps are: its worker, whose commit  *)
+(* stays in the run's tree; the read, with its fix round folded in; the   *)
+(* review-request entry; one push; opening the pull request where none is *)
+(* open; and the review request, which releases the claim.               *)
 (*                                                                         *)
-(* The events are the table's: the last step, a failed write of the       *)
-(* closing entry, a failed write to the held store before the push, a     *)
-(* kill before or after the push, a follow-up file's handoff, a lost      *)
-(* claim, flagged or not, and the loss of the held store's entry while    *)
-(* the run waits. A person's stop, which posts nothing, and a removed     *)
-(* seat file, whose handoff the model does not track, move a run to       *)
-(* "waiting" as a kill does, so the kill stands for all three. Left out:  *)
-(* a record's write refused before the push, which TwoPhaseFinish.tla     *)
-(* checks, and one that fails after its last try, left out because it    *)
-(* would only repeat FailBeforePush without the occurrence; a failed      *)
-(* write into the held store after the push, which changes no state; a    *)
-(* handoff while a read is due, which moves a run to "waiting" as a kill  *)
-(* does; and the test write that closes a record under the stop on        *)
-(* refused state-branch writes.                                           *)
+(* A process can be killed between any two steps. The killed run's claim  *)
+(* stays held until it is freed, which stands for `role-process`'s        *)
+(* adoption of a dead process's claims. A read the budget refuses for     *)
+(* longer than the run waits is a give-up: the run ends without           *)
+(* publishing and releases its claim. Either process may then start a new *)
+(* run on the item. A run on an open pull request is a revision, started  *)
+(* by a change request; with none open it is a first run. Any process     *)
+(* asks for review late, taking no claim, where the pull request's head   *)
+(* is a commit an entry names and nobody was asked for it.                *)
 (*                                                                         *)
-(* A run's pull request is either open when it starts (pr) or opened only *)
-(* as it ends, as for a first run or a build on a fresh branch. A         *)
-(* deferral holds the item back for the rest of a behaviour, since        *)
-(* nothing in the model answers it. FollowUpHandoff stands for the drafts *)
-(* handoff as well; where it closes the record, it posts and closes in    *)
-(* one step, so a failed closing entry of such a handoff, and the waiting *)
-(* run that then owes only the handoff, are left out. Also left out,      *)
-(* after the push: #216's rules for a flagged run, save at a lost claim;  *)
-(* the reads; the texts a run publishes, its description, reply and body  *)
-(* among them; a failed row the run adds to its record; and a model step  *)
-(* that stops on a question. Left out before the push: a lost claim, a    *)
-(* removed seat file, a step that refuses a text or that the budget gate  *)
-(* refuses, and a second work's refused text. TwoPhaseFinish.tla checks   *)
-(* the steps between the push and the closing entry.                      *)
+(* Left out: the texts a run holds and how #216 decides them, beyond      *)
+(* whether a run publishing them still has its held store; phase two's    *)
+(* archive step, which runs before the push as the read does; a step's    *)
+(* call refused after the read, since only a refused read is modelled; a  *)
+(* lost claim, a stop and a handoff, which the model counts only as ends  *)
+(* that request no review, as a kill or a give-up does; the error spec-   *)
+(* check's script finds in a change, after which the worker's commit is   *)
+(* pushed unread and the item waits for a person; merges of the base onto *)
+(* the artifact's head; the change request that a killed revision's push  *)
+(* ends, which the model leaves standing, so it explores more revisions   *)
+(* than the spec allows; and mentions.                                    *)
 (*                                                                         *)
-(* Each rule is a constant, TRUE in the change as specified. Each         *)
-(* configuration under negative/lifecycle/ sets one FALSE, and TLC must   *)
-(* then find a violation, which shows that the rule is needed.            *)
+(* Each lifecycle rule is a constant, TRUE in the change as specified.    *)
+(* Each configuration under negative/lifecycle/ sets one FALSE, and TLC   *)
+(* must then find a violation, which shows that the rule is needed.       *)
 (***************************************************************************)
 EXTENDS Naturals, FiniteSets, TLC
 
 CONSTANTS
-    Procs,                \* processes of the role, as model values
-    None,                 \* no process, as a model value
-    MaxRuns,              \* runs that may start on the item, start-overs included
-    MaxKills,             \* kills, stops, removed seat files and lost claims together
-    MaxFaults,            \* failed writes and lost held entries together
-    OccurrenceNotBreaker, \* a failed held-store write is an occurrence of the
-                          \* state-directory condition, not a failure
-                          \* #173's pre-worker breaker counts, and defers
-                          \* nothing; FALSE has it defer the item, as that
-                          \* breaker would
-    KeepOpenWithPR,       \* a follow-up file's handoff with a pull request open
-                          \* leaves the record open, and the run goes on
-    FreshBranch,          \* a first run, or a start-over with no pull request
-                          \* open, starts a fresh branch
-    WriteOnce,            \* a finish makes no held write the run already made
-    UnopenedInFlight      \* an unopened branch with an open record is work in
-                          \* flight, so no new run starts on its item
+    Procs,           \* processes of the role, as model values
+    None,            \* no process, as a model value
+    MaxRuns,         \* runs that may start on the item, start-overs included
+    MaxKills,        \* kills of a process, over the whole behaviour
+    MaxGiveUps,      \* reads refused for longer than the run waits
+    MaxReviews,      \* change requests a person submits
+    PushAfterRead,   \* the worker's commit is pushed only after its read
+    FreshBranch,     \* a first run starts a branch no earlier run pushed
+    InProcess,       \* no process takes up a run another process started
+    NothingOnGiveUp, \* a run that ends without publishing pushes nothing
+    EntryFirst,      \* the review-request entry is written before the push
+    LateRequest      \* a later cycle asks for review from the entry
+
+ASSUME MaxRuns \in Nat /\ MaxKills \in Nat /\ MaxGiveUps \in Nat
+       /\ MaxReviews \in Nat
 
 Runs == 1..MaxRuns
-States == {"none", "pre", "pushed", "waiting", "finishing", "closed", "ended"}
-Active == {"pre", "pushed", "finishing"}
-Open == {"pushed", "waiting", "finishing"}
+Branches == 1..MaxRuns
+Steps == {"idle", "work", "read", "entry", "push", "open", "ask"}
+NoRun == [pc |-> "idle", rid |-> 0, br |-> 0, before |-> {}, held |-> FALSE]
 
 VARIABLES
-    claim,    \* the process holding the item's claim, or None
-    runs,     \* runs started so far
-    st,       \* each run's state
-    pr,       \* TRUE where the run's pull request was open when it started
-    br,       \* each run's branch, by number
-    branches, \* branches made so far
-    prOpen,   \* the item's pull request is open
-    prBr,     \* that pull request's branch
-    lastBr,   \* the branch of the latest run with no pull request open
-    oldOf,    \* for a start-over, the run it starts over, else 0
-    held,     \* TRUE where the held store keeps the run's entry
-    writes,   \* times the run's held writes were made
-    reviewed, \* TRUE where the run's review request was made
-    lost,     \* TRUE where the run lost its claim
-    handed,   \* TRUE where the run posted a follow-up file's handoff
-    dead,     \* branches whose run's record closed with no pull request open
-    onDead,   \* TRUE once a run pushed onto such a branch
-    retry,    \* TRUE where a handoff said the item will be tried again
-    deferred, \* the item is set down or deferred
-    count,    \* occurrences under the state-directory cure key; no invariant
-              \* reads it, it shows where a failure goes
-    kills, faults
+    claim,      \* the process holding the item's claim, or None
+    dead,       \* whether the claim is held by a process that was killed
+    run,        \* per process: its run's step, id, branch, the branches
+                \* pushed when it started, and whether it has its held store
+    orphan,     \* the run a killed process left, NoRun where none
+    runs, kills, giveUps, reviews,
+    cr,         \* an unanswered change request on the open pull request
+    prOpen, prBr, head,
+    pushedBr,   \* branches some run pushed
+    pushed,     \* commits pushed; a run's commit is its id
+    readDone,   \* commits whose read is recorded
+    entries,    \* commits a review-request entry names
+    asked,      \* commits review was requested for
+    unpub,      \* runs that ended without publishing
+    onOld,      \* a first run pushed onto a branch pushed before it started
+    foreign,    \* a run was taken up by a process that did not start it
+    noHeld      \* a run published without the texts its held store kept
 
-vars == <<claim, runs, st, pr, br, branches, prOpen, prBr, lastBr, oldOf, held,
-          writes, reviewed, lost, handed, dead, onDead, retry, deferred, count,
-          kills, faults>>
+vars == <<claim, dead, run, orphan, runs, kills, giveUps, reviews, cr, prOpen,
+          prBr, head, pushedBr, pushed, readDone, entries, asked, unpub, onOld,
+          foreign, noHeld>>
 
 Init ==
-    /\ claim = None
-    /\ runs = 0
-    /\ st = [n \in Runs |-> "none"]
-    /\ pr = [n \in Runs |-> FALSE]
-    /\ br = [n \in Runs |-> 0]
-    /\ branches = 0
-    /\ prOpen = FALSE
-    /\ prBr = 0
-    /\ lastBr = 0
-    /\ oldOf = [n \in Runs |-> 0]
-    /\ held = [n \in Runs |-> FALSE]
-    /\ writes = [n \in Runs |-> 0]
-    /\ reviewed = [n \in Runs |-> FALSE]
-    /\ lost = [n \in Runs |-> FALSE]
-    /\ handed = [n \in Runs |-> FALSE]
-    /\ dead = {}
-    /\ onDead = FALSE
-    /\ retry = FALSE
-    /\ deferred = FALSE
-    /\ count = 0
-    /\ kills = 0
-    /\ faults = 0
+    /\ claim = None /\ dead = FALSE
+    /\ run = [p \in Procs |-> NoRun] /\ orphan = NoRun
+    /\ runs = 0 /\ kills = 0 /\ giveUps = 0 /\ reviews = 0
+    /\ cr = FALSE /\ prOpen = FALSE /\ prBr = 0 /\ head = 0
+    /\ pushedBr = {} /\ pushed = {} /\ readDone = {} /\ entries = {}
+    /\ asked = {} /\ unpub = {} /\ onOld = FALSE /\ foreign = FALSE
+    /\ noHeld = FALSE
 
-(* A run is superseded while a start-over of it is under way. The entry   *)
-(* that closes the start-over's record closes the old record too, and     *)
-(* every record the old one was started over for.                         *)
-Superseded(n) ==
-    \E m \in Runs : oldOf[m] = n /\ st[m] \in {"pre", "pushed", "waiting", "finishing"}
+Max(S) == CHOOSE x \in S : \A y \in S : y <= x
 
-(* The held writes, made once where WriteOnce holds.                      *)
-Wrote(n) == IF WriteOnce /\ writes[n] > 0 THEN writes
-            ELSE [writes EXCEPT ![n] = @ + 1]
-
-(* A new run's branch: the pull request's where one is open; else a fresh *)
-(* branch, or, without FreshBranch, the last one a run without a pull     *)
-(* request used.                                                          *)
-NewRun(n, p, isPr, old) ==
-    /\ runs' = n
-    /\ st' = [st EXCEPT ![n] = "pre"]
-    /\ pr' = [pr EXCEPT ![n] = isPr]
-    /\ IF isPr
-         THEN /\ br' = [br EXCEPT ![n] = prBr]
-              /\ UNCHANGED <<branches, lastBr>>
-         ELSE IF FreshBranch \/ lastBr = 0
-           THEN /\ branches' = branches + 1
-                /\ br' = [br EXCEPT ![n] = branches + 1]
-                /\ lastBr' = branches + 1
-           ELSE /\ br' = [br EXCEPT ![n] = lastBr]
-                /\ UNCHANGED <<branches, lastBr>>
-    /\ oldOf' = [oldOf EXCEPT ![n] = old]
-    /\ claim' = p
-
-(* A pull request is open on the run's branch now: from its start, or     *)
-(* opened since.                                                          *)
-PrNow(n) == pr[n] \/ (prOpen /\ prBr = br[n])
-
-(* Triage takes the item for a new run. A run whose record is open blocks *)
-(* it: always where a pull request is open on its branch now, and with    *)
-(* its branch unopened only where UnopenedInFlight holds.                 *)
+(* A run starts where nobody holds the claim and there is work: no pull    *)
+(* request open, or an unanswered change request on the open one.         *)
 Start(p) ==
-    /\ runs < MaxRuns
-    /\ claim = None
-    /\ ~deferred
-    /\ \A n \in Runs : st[n] \notin Active
-    /\ \A n \in Runs : st[n] \in Open => (~PrNow(n) /\ ~UnopenedInFlight)
-    /\ NewRun(runs + 1, p, prOpen, 0)
-    /\ UNCHANGED <<prOpen, prBr, held, writes, reviewed, lost, handed, dead,
-                   onDead, retry, deferred, count, kills, faults>>
+    /\ claim = None /\ run[p].pc = "idle" /\ runs < MaxRuns
+    /\ ~prOpen \/ cr
+    /\ LET n == runs + 1
+           b == IF prOpen THEN prBr
+                ELSE IF FreshBranch \/ pushedBr = {} THEN n
+                ELSE Max(pushedBr)
+       IN run' = [run EXCEPT ![p] = [pc |-> "work", rid |-> n, br |-> b,
+                                     before |-> pushedBr, held |-> TRUE]]
+    /\ claim' = p /\ runs' = runs + 1
+    /\ UNCHANGED <<dead, orphan, kills, giveUps, reviews, cr, prOpen, prBr,
+                   head, pushedBr, pushed, readDone, entries, asked, unpub,
+                   onOld, foreign, noHeld>>
 
-(* The transcript's write to the held store fails before the push: the    *)
-(* run pushes nothing, posts a handoff saying the item will be tried      *)
-(* again, and keeps no entry. The writes it makes of what it held are not *)
-(* tracked.                                                               *)
-FailBeforePush(n) ==
-    /\ st[n] = "pre"
-    /\ faults < MaxFaults
-    /\ faults' = faults + 1
-    /\ st' = [st EXCEPT ![n] = "ended"]
-    /\ claim' = None
-    /\ retry' = TRUE
-    /\ IF OccurrenceNotBreaker
-         THEN /\ count' = count + 1
-              /\ UNCHANGED deferred
-         ELSE /\ deferred' = TRUE
-              /\ UNCHANGED count
-    /\ UNCHANGED <<runs, pr, br, branches, prOpen, prBr, lastBr, oldOf, held,
-                   writes, reviewed, lost, handed, dead, onDead, kills>>
+(* Pushing the run's commit onto its branch, and onto the pull request     *)
+(* where the branch is the open one's.                                     *)
+PushVars(r) ==
+    /\ pushed' = pushed \cup {r.rid}
+    /\ pushedBr' = pushedBr \cup {r.br}
+    /\ head' = IF prOpen /\ prBr = r.br THEN r.rid ELSE head
+    /\ onOld' = (onOld \/ (r.br \in r.before /\ ~(prOpen /\ prBr = r.br)))
 
-(* A kill between the record and the push: nothing is pushed. The model  *)
-(* ends the run at once; in the system the next cycle closes its record   *)
-(* and deletes its entry.                                                 *)
-KillBeforePush(n) ==
-    /\ st[n] = "pre"
-    /\ kills < MaxKills
+Work(p) ==
+    /\ run[p].pc = "work"
+    /\ run' = [run EXCEPT ![p].pc = "read"]
+    /\ IF PushAfterRead THEN UNCHANGED <<pushed, pushedBr, head, onOld>>
+       ELSE PushVars(run[p])
+    /\ UNCHANGED <<claim, dead, orphan, runs, kills, giveUps, reviews, cr,
+                   prOpen, prBr, readDone, entries, asked, unpub, foreign,
+                   noHeld>>
+
+Read(p) ==
+    /\ run[p].pc = "read"
+    /\ readDone' = readDone \cup {run[p].rid}
+    /\ run' = [run EXCEPT ![p].pc = "entry"]
+    /\ UNCHANGED <<claim, dead, orphan, runs, kills, giveUps, reviews, cr,
+                   prOpen, prBr, head, pushedBr, pushed, entries, asked, unpub,
+                   onOld, foreign, noHeld>>
+
+(* The read is refused for longer than the run waits: the run ends without *)
+(* publishing and releases its claim.                                      *)
+GiveUp(p) ==
+    /\ run[p].pc = "read" /\ giveUps < MaxGiveUps
+    /\ giveUps' = giveUps + 1
+    /\ unpub' = unpub \cup {run[p].rid}
+    /\ IF NothingOnGiveUp THEN UNCHANGED <<pushed, pushedBr, head, onOld>>
+       ELSE PushVars(run[p])
+    /\ run' = [run EXCEPT ![p] = NoRun] /\ claim' = None
+    /\ UNCHANGED <<dead, orphan, runs, kills, reviews, cr, prOpen, prBr,
+                   readDone, entries, asked, foreign, noHeld>>
+
+Entry(p) ==
+    /\ run[p].pc = "entry"
+    /\ entries' = IF EntryFirst THEN entries \cup {run[p].rid} ELSE entries
+    /\ run' = [run EXCEPT ![p].pc = "push"]
+    /\ UNCHANGED <<claim, dead, orphan, runs, kills, giveUps, reviews, cr,
+                   prOpen, prBr, head, pushedBr, pushed, readDone, asked, unpub,
+                   onOld, foreign, noHeld>>
+
+Push(p) ==
+    /\ run[p].pc = "push"
+    /\ PushVars(run[p])
+    /\ run' = [run EXCEPT ![p].pc = IF prOpen /\ prBr = run[p].br
+                                    THEN "ask" ELSE "open"]
+    /\ UNCHANGED <<claim, dead, orphan, runs, kills, giveUps, reviews, cr,
+                   prOpen, prBr, readDone, entries, asked, unpub, foreign,
+                   noHeld>>
+
+(* Opening the pull request publishes the run's body, written from its     *)
+(* held store.                                                             *)
+Open(p) ==
+    /\ run[p].pc = "open"
+    /\ prOpen' = TRUE /\ prBr' = run[p].br /\ head' = run[p].rid
+    /\ noHeld' = (noHeld \/ ~run[p].held)
+    /\ run' = [run EXCEPT ![p].pc = "ask"]
+    /\ UNCHANGED <<claim, dead, orphan, runs, kills, giveUps, reviews, cr,
+                   pushedBr, pushed, readDone, entries, asked, unpub, onOld,
+                   foreign>>
+
+(* The review request, with the reply that answers the change request,    *)
+(* written from the held store; the run then releases its claim.          *)
+Ask(p) ==
+    /\ run[p].pc = "ask"
+    /\ asked' = asked \cup {run[p].rid}
+    /\ entries' = entries \cup {run[p].rid}
+    /\ noHeld' = (noHeld \/ ~run[p].held)
+    /\ cr' = FALSE
+    /\ run' = [run EXCEPT ![p] = NoRun] /\ claim' = None
+    /\ UNCHANGED <<dead, orphan, runs, kills, giveUps, reviews, prOpen, prBr,
+                   head, pushedBr, pushed, readDone, unpub, onOld, foreign>>
+
+(* A kill ends the process's run; its held store, the process's memory,    *)
+(* ends with it. The claim stays held until it is freed.                  *)
+Kill(p) ==
+    /\ run[p].pc # "idle" /\ kills < MaxKills
     /\ kills' = kills + 1
-    /\ st' = [st EXCEPT ![n] = "ended"]
-    /\ claim' = None
-    /\ UNCHANGED <<runs, pr, br, branches, prOpen, prBr, lastBr, oldOf, held,
-                   writes, reviewed, lost, handed, dead, onDead, retry,
-                   deferred, count, faults>>
+    /\ orphan' = run[p]
+    /\ run' = [run EXCEPT ![p] = NoRun]
+    /\ dead' = TRUE
+    /\ UNCHANGED <<claim, runs, giveUps, reviews, cr, prOpen, prBr, head,
+                   pushedBr, pushed, readDone, entries, asked, unpub, onOld,
+                   foreign, noHeld>>
 
-Push(n) ==
-    /\ st[n] = "pre"
-    /\ st' = [st EXCEPT ![n] = "pushed"]
-    /\ held' = [held EXCEPT ![n] = TRUE]
-    /\ onDead' = (onDead \/ br[n] \in dead)
-    /\ UNCHANGED <<claim, runs, pr, br, branches, prOpen, prBr, lastBr, oldOf,
-                   writes, reviewed, lost, handed, dead, retry, deferred, count,
-                   kills, faults>>
+(* `role-process`'s adoption frees a dead process's claim.                 *)
+Free ==
+    /\ dead /\ claim # None
+    /\ claim' = None /\ dead' = FALSE /\ orphan' = NoRun
+    /\ UNCHANGED <<run, runs, kills, giveUps, reviews, cr, prOpen, prBr, head,
+                   pushedBr, pushed, readDone, entries, asked, unpub, onOld,
+                   foreign, noHeld>>
 
-(* Closing a run's record, and every record it was started over for: each *)
-(* entry leaves the held store, and a branch left with no pull request    *)
-(* open is dead. `opened` is TRUE where the closing step opened one on    *)
-(* the run's branch.                                                      *)
-RECURSIVE Chain(_)
-Chain(n) == IF oldOf[n] = 0 THEN {n} ELSE {n} \cup Chain(oldOf[n])
-Closing(n) == Chain(n)
-Left(n, opened) ==
-    {br[m] : m \in {k \in Closing(n) : ~PrNow(k) /\ ~(opened /\ br[k] = br[n])}}
-CloseRun(n, opened) ==
-    /\ st' = [m \in Runs |-> IF m \in Closing(n) THEN "closed" ELSE st[m]]
-    /\ held' = [m \in Runs |-> IF m \in Closing(n) THEN FALSE ELSE held[m]]
-    /\ dead' = dead \cup Left(n, opened)
+(* Where a process may take up a run another process started, it goes on  *)
+(* from the step the run had reached, without the held store that died    *)
+(* with the run's process.                                                *)
+TakeUp(p) ==
+    /\ ~InProcess
+    /\ dead /\ orphan.pc \in {"entry", "push", "open", "ask"}
+    /\ run[p].pc = "idle"
+    /\ run' = [run EXCEPT ![p] = [orphan EXCEPT !.held = FALSE]]
+    /\ claim' = p /\ dead' = FALSE /\ orphan' = NoRun /\ foreign' = TRUE
+    /\ UNCHANGED <<runs, kills, giveUps, reviews, cr, prOpen, prBr, head,
+                   pushedBr, pushed, readDone, entries, asked, unpub, onOld,
+                   noHeld>>
 
-(* The last step: the review request, whose entry closes the record and   *)
-(* the record of the run this one starts over.                            *)
-LastStep(n) ==
-    /\ st[n] \in {"pushed", "finishing"}
-    /\ writes' = Wrote(n)
-    /\ reviewed' = [m \in Runs |-> IF m \in Chain(n) THEN TRUE ELSE reviewed[m]]
-    /\ CloseRun(n, TRUE)
-    /\ prOpen' = TRUE
-    /\ prBr' = br[n]
-    /\ claim' = None
-    /\ UNCHANGED <<runs, pr, br, branches, lastBr, oldOf, lost, handed, onDead,
-                   retry, deferred, count, kills, faults>>
+(* The late request: taking no claim, ask for review of the head where an *)
+(* entry names it and nobody was asked for it.                            *)
+Late ==
+    /\ LateRequest /\ prOpen /\ claim = None
+    /\ head \in entries /\ head \notin asked
+    /\ asked' = asked \cup {head}
+    /\ UNCHANGED <<claim, dead, run, orphan, runs, kills, giveUps, reviews, cr,
+                   prOpen, prBr, head, pushedBr, pushed, readDone, entries,
+                   unpub, onOld, foreign, noHeld>>
 
-(* The closing entry's write fails after the run's writes and review      *)
-(* request: the run waits for a later cycle to write the entry.           *)
-CloseFails(n) ==
-    /\ st[n] \in {"pushed", "finishing"}
-    /\ faults < MaxFaults
-    /\ faults' = faults + 1
-    /\ writes' = Wrote(n)
-    /\ reviewed' = [m \in Runs |-> IF m \in Chain(n) THEN TRUE ELSE reviewed[m]]
-    /\ st' = [st EXCEPT ![n] = "waiting"]
-    /\ prOpen' = TRUE
-    /\ prBr' = br[n]
-    /\ claim' = None
-    /\ UNCHANGED <<runs, pr, br, branches, lastBr, oldOf, held,
-                   lost, handed, dead, onDead, retry, deferred, count, kills>>
+Review ==
+    /\ prOpen /\ ~cr /\ reviews < MaxReviews
+    /\ cr' = TRUE /\ reviews' = reviews + 1
+    /\ UNCHANGED <<claim, dead, run, orphan, runs, kills, giveUps, prOpen,
+                   prBr, head, pushedBr, pushed, readDone, entries, asked,
+                   unpub, onOld, foreign, noHeld>>
 
-(* A kill, a person's stop, or a removed seat file.                      *)
-Interrupt(n) ==
-    /\ st[n] \in {"pushed", "finishing"}
-    /\ kills < MaxKills
-    /\ kills' = kills + 1
-    /\ st' = [st EXCEPT ![n] = "waiting"]
-    /\ claim' = None
-    /\ UNCHANGED <<runs, pr, br, branches, prOpen, prBr, lastBr, oldOf, held,
-                   writes, reviewed, lost, handed, dead, onDead, retry,
-                   deferred, count, faults>>
-
-(* A follow-up file's handoff, made before the review request. With no    *)
-(* pull request open it closes the record. With one open the run goes on where KeepOpenWithPR holds, and  *)
-(* otherwise the record closes with no review request.                    *)
-FollowUpHandoff(n) ==
-    /\ st[n] \in {"pushed", "finishing"}
-    /\ ~handed[n]
-    /\ ~reviewed[n]
-    /\ handed' = [handed EXCEPT ![n] = TRUE]
-    /\ IF PrNow(n) /\ KeepOpenWithPR
-         THEN UNCHANGED <<st, held, dead, writes, claim>>
-         ELSE /\ writes' = Wrote(n)
-              /\ CloseRun(n, FALSE)
-              /\ claim' = None
-    /\ UNCHANGED <<runs, pr, br, branches, prOpen, prBr, lastBr, oldOf,
-                   reviewed, lost, onDead, retry, deferred, count, kills,
-                   faults>>
-
-(* A lost claim closes the record. With no pull request open, an         *)
-(* unflagged run offers its work as a draft, which opens one, and a       *)
-(* flagged one opens nothing and makes no write, which leaves its branch  *)
-(* dead. With one open, the run closes there, and only an unflagged run   *)
-(* makes its writes: the ELSE branch below holds both kinds.              *)
-LoseClaim(n, flagged) ==
-    /\ st[n] \in {"pushed", "finishing"}
-    /\ kills < MaxKills
-    /\ kills' = kills + 1
-    /\ lost' = [m \in Runs |-> IF m \in Chain(n) THEN TRUE ELSE lost[m]]
-    /\ IF flagged /\ ~PrNow(n)
-         THEN /\ CloseRun(n, FALSE)
-              /\ UNCHANGED <<writes, prOpen, prBr>>
-         ELSE /\ writes' = IF flagged THEN writes ELSE Wrote(n)
-              /\ CloseRun(n, TRUE)
-              /\ prOpen' = TRUE
-              /\ prBr' = br[n]
-    /\ claim' = None
-    /\ UNCHANGED <<runs, pr, br, branches, lastBr, oldOf, reviewed, handed,
-                   onDead, retry, deferred, count, faults>>
-
-(* The held store loses a waiting run's entry: #216's deletion under      *)
-(* `igor run`, or a store that cannot be read.                            *)
-LoseHeld(n) ==
-    /\ st[n] = "waiting"
-    /\ held[n]
-    /\ faults < MaxFaults
-    /\ faults' = faults + 1
-    /\ held' = [held EXCEPT ![n] = FALSE]
-    /\ UNCHANGED <<claim, runs, st, pr, br, branches, prOpen, prBr, lastBr,
-                   oldOf, writes, reviewed, lost, handed, dead, onDead, retry,
-                   deferred, count, kills>>
-
-(* A later cycle takes up a waiting run: it finishes it from the held     *)
-(* store, or, where the store keeps nothing, starts it over.              *)
-Resume(p, n) ==
-    /\ st[n] = "waiting"
-    /\ claim = None
-    /\ ~Superseded(n)
-    /\ ~deferred
-    /\ \A m \in Runs : st[m] \notin Active
-    /\ IF held[n]
-         THEN /\ st' = [st EXCEPT ![n] = "finishing"]
-              /\ claim' = p
-              /\ UNCHANGED <<runs, pr, br, branches, lastBr, oldOf>>
-         ELSE /\ runs < MaxRuns
-              /\ NewRun(runs + 1, p, prOpen, n)
-    /\ UNCHANGED <<prOpen, prBr, held, writes, reviewed, lost, handed, dead,
-                   onDead, retry, deferred, count, kills, faults>>
+Step(p) == Work(p) \/ Read(p) \/ Entry(p) \/ Push(p) \/ Open(p) \/ Ask(p)
 
 Next ==
-    \/ \E p \in Procs : Start(p)
-    \/ \E n \in Runs :
-         \/ FailBeforePush(n) \/ Push(n) \/ LastStep(n) \/ CloseFails(n)
-         \/ Interrupt(n) \/ FollowUpHandoff(n) \/ LoseHeld(n) \/ KillBeforePush(n)
-         \/ \E f \in BOOLEAN : LoseClaim(n, f)
-    \/ \E p \in Procs, n \in Runs : Resume(p, n)
+    \/ \E p \in Procs : Start(p) \/ Step(p) \/ GiveUp(p) \/ Kill(p) \/ TakeUp(p)
+    \/ Free \/ Late \/ Review
+
+Fairness ==
+    /\ \A p \in Procs : WF_vars(Step(p)) /\ WF_vars(Start(p))
+    /\ WF_vars(Free) /\ WF_vars(Late)
 
 Spec == Init /\ [][Next]_vars
+LiveSpec == Spec /\ Fairness
 
 Symmetry == Permutations(Procs)
 
------------------------------------------------------------------------------
-
 TypeOK ==
-    /\ claim \in Procs \cup {None}
-    /\ st \in [Runs -> States]
-    /\ writes \in [Runs -> 0..MaxFaults + 2]   \* once per closing attempt at most
+    /\ claim \in Procs \cup {None} /\ dead \in BOOLEAN
+    /\ \A p \in Procs : run[p].pc \in Steps
+    /\ orphan.pc \in Steps
+    /\ pushed \subseteq Runs /\ pushedBr \subseteq Branches
+    /\ readDone \subseteq Runs /\ entries \subseteq Runs /\ asked \subseteq Runs
 
-(* *The held store keeps a run's entry until its record is closed*: a     *)
-(* finish makes no held write a second time.                              *)
-WritesOnce == \A n \in Runs : writes[n] <= 1
+(* *The worker's work is pushed after its read*: no commit reaches the     *)
+(* code host before its read is recorded.                                 *)
+PushedOnlyAfterRead == pushed \subseteq readDone
 
-(* *A failed write to the held store is an occurrence on its instance*,   *)
-(* and *A transcript the held store refuses, or a record write that       *)
-(* failed after its last try, defers nothing*: no behaviour with a        *)
-(* handoff saying the item will be tried again holds a deferral. Here the *)
-(* only deferral is the one FailBeforePush sets where                     *)
-(* OccurrenceNotBreaker is FALSE. Were the follow-up file's deferral      *)
-(* modelled too, an earlier retry would make this whole-behaviour         *)
-(* invariant fail although that deferral is right, so it would have to be *)
-(* stated for each handoff.                                               *)
-NoRetryAndDefer == retry => ~deferred
+(* *A first run starts a fresh branch where a pushed branch has no pull   *)
+(* request*: no run with no pull request open pushes onto a branch that   *)
+(* an earlier run pushed.                                                 *)
+NoWorkOnOldBranch == ~onOld
 
-(* *A follow-up file's handoff ends the run as its pull request allows*:  *)
-(* a run whose pull request was open, and which did not lose its claim,   *)
-(* closes only once it has requested review.                              *)
-OpenPullRequestIsReviewed ==
-    \A n \in Runs : (st[n] = "closed" /\ pr[n] /\ ~lost[n]) => reviewed[n]
+(* *A run that ends without publishing is started over*: a run that ended *)
+(* without publishing pushed nothing.                                     *)
+UnpublishedPushedNothing == unpub \cap pushed = {}
 
-(* *A first run starts a fresh branch where an unopened branch cannot be  *)
-(* finished*: no run pushes onto a branch whose record closed with no     *)
-(* pull request open.                                                     *)
-NoWorkOnDeadBranch == ~onDead
+(* *A two-phase run ends in the process that started it* and *The held    *)
+(* store lives only in the run's process*: nothing a run publishes from   *)
+(* its held store is published by a process that no longer has it. With  *)
+(* InProcess FALSE the run taken up elsewhere publishes without it.       *)
+PublishedWithHeldTexts == ~noHeld
 
-(* *An unopened branch with an open record is work in flight*: an item    *)
-(* has at most one open record that no start-over supersedes.             *)
-OneOpenRecord ==
-    Cardinality({n \in Runs : st[n] \in Open /\ ~Superseded(n)}) <= 1
-
+(* *A request for review that could not be made is made on a later        *)
+(* cycle*: the open pull request's head comes to be a commit review was   *)
+(* requested for, whichever process asks.                                 *)
+HeadIsAsked == <>[](prOpen => head \in asked)
 =============================================================================

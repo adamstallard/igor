@@ -1,6 +1,7 @@
 Builds on: worker-user (adamstallard/igor#175)
 Builds on: probe-claim (adamstallard/igor#228)
 Builds on: stopped-scope-visible (adamstallard/igor#82)
+Builds on: provenance-names-its-source (adamstallard/igor#100)
 Builds on: directed-interaction (adamstallard/igor#140)
 Builds on: mention-work (adamstallard/igor#257)
 Builds on: defer-a-closed-pull-request (adamstallard/igor#141)
@@ -65,17 +66,24 @@ measured yet, each with a fallback.
   that read, a model run that did not write the change compares it with every other spec,
   open change and open pull request. A commit
   carrying the read's `Spec-check:` trailer records that the read covered the change. The
-  loop starts that reader as a separate run, after the worker's run, and requests no review
-  until such a commit is on the branch.
-- **Until a run ends, it publishes none of the texts #216 would withhold were the run later flagged; it still pushes its worker's commit before the read, which #216 does not withhold.** #216 flags a run that met a sensitive question, and a flagged run withholds its transcript and any excerpt of its work. A two-phase run keeps the text of every write #216 withholds from a flagged run in a held store, out of every reader's sight, puts off opening its pull request, and publishes those texts, to the state branch and the pull request, only as the
-  whole run ends unflagged; #216's rules decide what a flagged run writes. A later cycle resumes a run only from that store; a run whose
-  writes the store lost starts over.
+  loop starts that reader as a separate run, after the worker's run, and pushes the item's run's
+  commits and requests review only once such a commit is made.
+- **A run finishes in the process that started it, or starts over.** Every step of a run, from
+  its worker to its review request or reply, runs in the process that claimed the item. A step the
+  budget gate refuses because of a seat's state waits in that process for up to an hour. Where a step cannot be taken, the run ends
+  without publishing: it pushes nothing, releases its claim in silence, and any Igor serving
+  the role may take the item for a new run. No later cycle resumes or finishes a run.
+- **Until a run ends, it publishes none of the texts #216 would withhold were the run later
+  flagged.** #216 flags a run that met a sensitive question, and a flagged run withholds its
+  transcript and any excerpt of its work. A two-phase run keeps those texts in the memory of
+  its own process and publishes them only as it ends; #216's rules decide what a flagged run
+  writes.
 - **The in-flight skip gains a second exception.** An Igor's own phase-one artifact carrying a
   current approval or change request is resumed rather than skipped, as an artifact of its own
   that stopped merging already is. So is one past phase one that carries a change request.
 
-This change is stacked on six open changes, as this proposal's `Builds on:` lines say: #175,
-#228, #82, #140, #257 and #141.
+This change is stacked on seven open changes, as this proposal's `Builds on:` lines say: #175,
+#228, #82, #100, #140, #257 and #141. It needs nothing of #100's own; #140 builds on it.
 
 One of #175's rules reaches a file this change adds. Phase two's worker, before the archive step of the change it builds, lists in one file the issues to open for unfinished tasks, and the loop reads that file.
 #175's `worker-user` has the Igor refuse any file from a worker that is a link, so that a
@@ -109,23 +117,16 @@ Explicitly out of scope:
 
 ## The model
 
-`model/TwoPhaseFinish.tla` is a TLA+ model of the steps a run takes after its worker has
-finished: the record, the push, the consistency read, the archive step, the body, the reply
-and the review request. A process can be killed between any two of them, the budget gate can
-refuse the read or the archive step, a second process of the role can act at any time, and a
-person can review meanwhile. TLC checks that a run whose work was pushed is finished once:
-one reply, one archive, a body that is not overwritten, a review request, a closed record,
-and a new request to a reviewer whose review one of the loop's own commits ended. Each
-invariant's comment names the requirement it checks. Each rule the change adopts for these
-steps is a constant of the model, TRUE as specified, and each configuration under
-`model/negative/` sets one FALSE and must fail. CI runs every configuration, those that must
-pass and those that must fail. The model's opening comment lists what it leaves out, among
-them a lost claim, a person's stop, the fix round, the transcript the held store keeps, a run that starts over,
-and the stuck conditions
-under which a finish is held back. `model/RunLifecycle.tla` checks the lost claim and the
-start-over among them, and the code's tests check the rest.
-`model/RunLifecycle.tla` models the lifecycle table of a run's record in `design.md`, with a
-negative configuration under `model/negative/lifecycle/` for each of its rules.
+`model/RunLifecycle.tla` is a TLA+ model of two-phase runs that finish in the process that
+started them. Two processes of the role take an item's runs; either can be killed between any
+two steps, the budget gate can refuse a step for longer than the run waits, and a person can review
+meanwhile. TLC checks what the code host and the execution log are left holding: nothing a run
+ends without publishing reaches the host, a start-over never builds on a branch an earlier run
+left without a pull request, and a run killed after its push still gets its reviewers asked.
+Each invariant's comment names the requirement it checks. Each lifecycle rule the change adopts is a
+constant of the model, TRUE as specified, and each configuration under `model/negative/`
+sets one FALSE and must fail. CI runs every configuration, those that must pass and those that
+must fail.
 
 ## Capabilities
 
@@ -147,11 +148,11 @@ negative configuration under `model/negative/lifecycle/` for each of its rules.
   publishing a draft.
 - `work-claiming`: where a person has handed an item to an Igor, a revision or phase two of
   the Igor's own two-phase pull request is not blocked by the rule that the Igor waits while
-  work is in flight.
+  work is in flight. A run that ends without publishing releases its claim with no message.
 - `graceful-handoff`: where a revision or phase two has nothing to publish, the Igor's reply on
-  its pull request is its handoff, and it posts none on the item. A run whose consistency read
-  (spec-check's read of the change against the other specs) waits for budget, or could not be
-  made, ends with no handoff.
+  its pull request is its handoff, and it posts none on the item. A run that ends without
+  publishing, because its consistency read (spec-check's read of the change against the other
+  specs) waited past its hour for budget or could not be made, ends with no handoff.
 - `seat-budget`: a consistency read's fix round and the read after it, and a model call of
   a publishing step that follows a worker, may spend into a seat's reserve and past a
   role's `budget_share`, so that work already done is not discarded.
@@ -160,10 +161,8 @@ negative configuration under `model/negative/lifecycle/` for each of its rules.
   taking items and names the cure; it clears at the start of a cycle that finds the script.
   A role that may open only drafts hands off where a repository refuses it a draft, and from
   the first such handoff starts no first run until its role file changes, as when a person
-  adds `pr` to its `allow`, or makes drafts available and then edits the file. It still revises open pull requests, and builds merged specifications outside the repositories it recorded under the condition. A host whose state directory cannot
-  be written stops taking items, and that condition clears at the start of a cycle that can write
-  to it. None of the three
-  conditions takes a probe run.
+  adds `pr` to its `allow`, or makes drafts available and then edits the file. It still revises open pull requests, and builds merged specifications outside the repositories it recorded under the condition. Neither the
+  spec-check nor the drafts condition takes a probe run.
 - `role-config`: a role may declare `workflow: two-phase`, in the key list and as an overriding
   setting.
 - `surface-adapter`: each tracker adapter supplies a non-closing reference beside its linkage.

@@ -42,18 +42,17 @@ comment about the hand-over.
 - **THEN** the Igor posts one comment naming that pull request and saying that if it is closed
   without merging, the Igor asks what the close meant rather than starting again
 
-### Requirement: A run that ends with its consistency read still due releases without a message
+### Requirement: A run that ends without publishing releases without a message
 
-Where `two-phase-workflow` has a run end with its consistency read still due, because the
-budget gate refused the read, its fix round or the call of a step that a change in force puts
-before the read's commit, a seat's limit cut any of them off, or the read could not be made, the Igor SHALL release its claim
-and SHALL NOT say so on the item, whatever *A claim that cannot be kept is given back, out
-loud* says. This silence withholds no handoff that `two-phase-workflow` has such a run
-post.
+Where `two-phase-workflow` has a run end without publishing (*A run that ends without
+publishing is started over*), the Igor SHALL release its claim and SHALL NOT say so on the item,
+whatever *A claim that cannot be kept is given back, out loud* says. This silence withholds no
+handoff that `two-phase-workflow` has such a run post.
 
 #### Scenario: A read the budget refused ends the run with a silent release
 
-- **WHEN** a run's worker commit is pushed and the budget gate does not admit its read
+- **WHEN** a run's worker has committed and the budget gate does not admit its read within the
+  hour the run waits
 - **THEN** the claim is released, and no message about the release is posted on the item
 
 ### Requirement: Only a hand-over after the merge, by a person with write access, builds a spec merged unapproved

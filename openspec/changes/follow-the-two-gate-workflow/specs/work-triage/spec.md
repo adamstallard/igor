@@ -73,8 +73,8 @@ spec merged unapproved* counts.
 
 Whatever *Items with work already in flight are skipped* says, triage SHALL NOT skip an item
 for work in flight where that work is the triaging Igor's own two-phase artifact and
-`two-phase-workflow` has the Igor resume it: for an actionable review, for a consistency read
-that is due, or to finish or start over a run that ended with its record open. The item is then a candidate, and passes the gates `two-phase-workflow` names for
+`two-phase-workflow` has the Igor resume it: for an actionable review, or for a consistency
+read that is due. The item is then a candidate, and passes the gates `two-phase-workflow` names for
 such a resume before it is claimed.
 
 #### Scenario: An approved specification of one's own is a candidate
@@ -100,20 +100,6 @@ such a resume before it is claimed.
 - **WHEN** an item's only open artifact is this Igor's own two-phase pull request, and
   `two-phase-workflow` says a consistency read of it is due
 - **THEN** the item is a candidate, for the read alone
-
-#### Scenario: A specification of one's own whose run ended unfinished is a candidate
-
-- **WHEN** an item's only open artifact is this Igor's own two-phase artifact, its pull request
-  or the branch a run pushed before opening one, no read is due on it, and a run on that artifact waits for a later cycle to finish it under `two-phase-workflow`
-- **THEN** the item is a candidate, only for the steps that run left undone: at phase two, the
-  archive step and the new title; the body, a reply the run owed, opening the pull request where
-  the run has not yet opened it, the review request, and the entry that closes the record
-- **AND** where the run owes only a handoff whose closing entry failed, the item is a candidate
-  for that closing entry and handoff alone, as `two-phase-workflow`'s *A handoff that closes a
-  record is posted only after its closing entry* has it
-- **AND** where the held store keeps nothing for that run, the item is a candidate for its
-  start-over instead
-
 
 #### Scenario: An approval after phase two published is still skipped
 

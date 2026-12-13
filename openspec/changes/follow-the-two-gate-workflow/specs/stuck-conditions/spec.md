@@ -40,7 +40,8 @@ While no condition is open under the spec-check cure key, a cycle on which an in
 ### Requirement: An open spec-check condition clears on a passing check at a cycle's start
 
 The spec-check condition SHALL clear only where a cycle of its instance starts by finding
-spec-check's script and an `openspec` new enough for it, and takes no probe (*The spec-check, drafts and state-directory conditions take no probe, held mention or cooldown*).
+spec-check's script and an `openspec` new enough for it; the condition takes no probe (*The
+spec-check and drafts conditions take no probe, held mention or cooldown*).
 
 #### Scenario: Installing spec-check clears the condition at the next cycle
 
@@ -65,9 +66,9 @@ spec-check's script and an `openspec` new enough for it, and takes no probe (*Th
   calls the script and it runs
 - **THEN** the condition stays open until a cycle's start finds the script and `openspec`
 
-### Requirement: A check row of the three conditions counts and starts no cooldown
+### Requirement: A check row of the spec-check or drafts condition counts and starts no cooldown
 
-Each `check` row with `met: true` recorded under the spec-check, drafts or state-directory key
+Each `check` row with `met: true` recorded under the spec-check or drafts key
 SHALL count as one occurrence of that key and SHALL start no cooldown, though *A row that starts
 a cooldown is its occurrence row* has a `check` row opening a condition start one, and though
 *A condition that recurs stops the affected scope from taking new work* counts only handoffs and
@@ -79,9 +80,9 @@ failed answers.
 - **THEN** the condition is open with no cooldown and no probe due, and the row counts as one
   occurrence
 
-### Requirement: The spec-check, drafts and state-directory conditions take no probe, held mention or cooldown
+### Requirement: The spec-check and drafts conditions take no probe, held mention or cooldown
 
-The spec-check, drafts and state-directory conditions SHALL each take no probe, no held mention
+The spec-check and drafts conditions SHALL each take no probe, no held mention
 as its probe and no cooldown, and SHALL clear only as its own requirement says. These are exceptions to *A condition clears by not recurring, and a probe is
 what observes that*, *No recurrence count or cooldown is fixed here* and `directed-interaction`'s
 *A held mention probes the condition that paused its role*.
@@ -96,10 +97,9 @@ what observes that*, *No recurrence count or cooldown is fixed here* and `direct
 
 While an open condition stops a role or its instance from taking items, a resume of one of the
 role's artifacts for a read, a revision or phase two SHALL count as taking an item, which a
-stopped role does only as its probe; a held mention waiting SHALL get the probe first. A resume
-that finishes a waiting run SHALL be neither held back nor a probe, save as the next requirement
-says. *A draft-only role on a repository without drafts is a
-condition on the role*'s condition holds back no resume.
+stopped role does only as its probe; a held mention waiting SHALL get the probe first. The condition
+of *A draft-only role on a repository without drafts is a condition on the role* holds back no
+resume.
 
 #### Scenario: Waiting reads are not all tried while the condition is open
 
@@ -109,86 +109,11 @@ condition on the role*'s condition holds back no resume.
 - **AND** were the open condition one that takes no probe, such as the spec-check condition on
   the role's instance, no cycle would resume any of them until it cleared
 
-#### Scenario: A run is finished while its role is stopped
-
-- **WHEN** a condition on the role's seats stops the role, and a run of the role waits for a
-  later cycle to finish it under `two-phase-workflow`
-- **THEN** a cycle finishes that run, and where every step of the finish succeeds the
-  condition neither clears nor counts a recurrence for it
-- **AND** where the finish reaches phase two's archive step, the budget gate decides that
-  step as it does on any cycle
-
 #### Scenario: A held mention probes ahead of a waiting resume
 
 - **WHEN** an unset seat token stops the role, a read waits for its resume, and a mention is
   held because the role is stopped
 - **THEN** the held mention is the condition's next probe, ahead of that waiting read
-
-### Requirement: A finish leaves out what an open condition says is broken
-
-While a condition on the role's instance says that a worker cannot be spawned or spec-check's
-script cannot run, a resume that finishes a run SHALL skip phase two's archive step, which
-needs both, and request review with the change unarchived. As the one exception to "SHALL NOT
-be held back", the loop SHALL try no finish while the condition on the Igor's App credential
-is open.
-
-#### Scenario: A finish under an instance's condition does not archive
-
-- **WHEN** the condition for a worker that cannot be spawned, or for a spec-check script that
-  cannot run, is open on the role's instance, and a phase-two run of the role was killed
-  before its archive step
-- **THEN** the later cycle starts no archive step, finishes the rest, and requests review with
-  the change unarchived
-
-#### Scenario: A finish is not tried while the App is refused
-
-- **WHEN** the condition on the Igor's App credential is open
-- **THEN** no cycle tries to finish a run, and the record that `two-phase-workflow` has the
-  run write at its push stays open until the condition clears
-
-### Requirement: A finish neither ends a condition's count nor clears it
-
-A finish SHALL write no execution-log entry that ends a condition's count or clears an open
-condition, save that a finish whose call to spec-check's script runs ends the spec-check key's
-count, and one whose held-store writes land ends the state-directory key's. This is an exception
-to #175's *A failed worker spawn is a condition on its instance*, under which any clean run ends
-an instance's count. A failed step of the finish SHALL count as any failed step does.
-
-#### Scenario: A finish under an open condition leaves the condition as it was
-
-- **WHEN** a condition on the role's seats is open, and a later cycle finishes a waiting run of
-  the role, and none of the finish's steps meets the condition
-- **THEN** the condition neither clears nor counts a recurrence for that finish
-
-### Requirement: Every row of a resume taken as a probe names its probe rows
-
-Every row that a resume taken as a condition's probe item writes, and every row a later cycle
-writes in finishing that run, SHALL name each probe row of the bid the Igor made for the item, one
-per condition key the item probes, as #228's *A probe row names its bid, and a void row the probe
-row it ends* has every row of a probe item's run do. Under that rule the first such row ends the
-probe row and settles its probe; the later rows, a finish's
-included, start no cooldown.
-
-#### Scenario: A resumed read taken as a probe names its probe row in every row
-
-- **WHEN** a condition on the role's seats stops the role, and a cycle takes a waiting read as
-  the condition's probe item, its bid's probe row naming the item
-- **THEN** the read's row, its fix round's row and the review-request entry each name that
-  probe row, and only the first of them ends it
-
-### Requirement: A probe row holds back no run its condition lets start
-
-Though #228's *A held scope stops only claims and bids* has a probe row (the execution-log row with which an Igor bids for a condition's probe item) stop new items in its
-scope, a probe row SHALL hold back no resume that finishes a waiting run (save under the App
-credential's condition, under which no finish is tried): the finish claims its item, which the
-hold would otherwise stop, but the condition itself lets a finish start.
-
-#### Scenario: A finish runs while a probe row holds the role
-
-- **WHEN** a condition other than the App credential's stops the role, its probe row holds the
-  role's scope, and a run of the role was killed
-  after its push
-- **THEN** a cycle finishes that run while the probe runs
 
 ### Requirement: The first refused draft opens the drafts condition
 
@@ -279,14 +204,13 @@ now reads a role's file only at its start.
 - **THEN** its report names the cures and says to update the Igor's copy of the roles and
   restart the Igor; the condition clears when the restarted Igor reads the changed file
 
-### Requirement: No answer-only or filing mention is held for the spec-check or state-directory condition
+### Requirement: No answer-only or filing mention is held for the spec-check condition
 
-While the spec-check or state-directory condition stops an instance, each mention on an item
-where work may start SHALL go to triage, as under `directed-interaction`'s *Under a
-refused-command condition a mention is held only once triage gives it work*, and only a mention
-triage gives work other than filing an issue SHALL be held, with the pause reply. Holding no
-other, on such an item or elsewhere, is an exception to *A mention waiting while its role is
-paused is told so*.
+While the spec-check condition stops an instance, each mention on an item where work may start
+SHALL go to triage, as under `directed-interaction`'s *Under a refused-command condition a
+mention is held only once triage gives it work*. Only a mention given work other than filing
+an issue (a filing mention) SHALL be held, with the pause reply. Holding no other, there or
+elsewhere, is an exception to *A mention waiting while its role is paused is told so*.
 
 #### Scenario: A question asked on a host without spec-check is answered
 
@@ -294,17 +218,16 @@ paused is told so*.
   access mentions the Igor, on an item that instance watches, asking a question
 - **THEN** triage gives it only an answer, and it is not held, gets no pause reply, and is answered
 
-### Requirement: An answer-only or filing run under the spec-check or state-directory condition settles nothing
+### Requirement: An answer-only or filing run under the spec-check condition settles nothing
 
 As an exception to *A condition that recurs stops the affected scope from taking new work*,
-neither the spec-check nor the state-directory condition SHALL stop the run of a mention to which
-triage gives only an answer or a filing, and such a run's row SHALL neither be counted under
-either condition's key nor clear an open one: the run needs neither spec-check's script nor the
-held store.
+the run of a mention to which triage gives only an answer or a filing SHALL neither be stopped
+by the spec-check condition nor have its row counted under that key or clear it: the run needs
+no spec-check script.
 
-#### Scenario: An answer given while the state directory is read-only counts nothing
+#### Scenario: An answer given on a host without spec-check counts nothing
 
-- **WHEN** the state-directory condition stops an instance, and triage gives a mention there only
+- **WHEN** the spec-check condition stops an instance, and triage gives a mention there only
   an answer
 - **THEN** the answering run starts and replies
 - **AND** its row neither counts toward the condition nor clears it
@@ -387,7 +310,7 @@ where the host offers none*.
 
 ### Requirement: The drafts condition takes no probe, and no run clears it
 
-No run SHALL clear the drafts condition, which takes no probe (*The spec-check, drafts and state-directory conditions take no probe, held mention or cooldown*).
+No run SHALL clear the drafts condition, which takes no probe (*The spec-check and drafts conditions take no probe, held mention or cooldown*).
 
 #### Scenario: No run clears the condition, and no item probes it
 
@@ -395,60 +318,6 @@ No run SHALL clear the drafts condition, which takes no probe (*The spec-check, 
   condition lets start, opens its pull request in a repository that offers drafts
 - **THEN** the condition stays open
 - **AND** however long it stays open, the role takes no item as its probe
-
-### Requirement: A failed write to the held store is an occurrence on its instance
-
-Each write to `two-phase-workflow`'s held store that fails SHALL count as one occurrence of the
-cure key `instance:<role>@<host>:state-dir`, recorded on the row of the handoff the failure posts
-where it posts one, else in a condition row of kind `check` with `met: true`. Under `igor run`
-nothing is recorded under the key, on either row. The key's scope SHALL be the role's instance, and its report SHALL
-name as its cure making the Igor's state directory writable.
-
-#### Scenario: A read-only state directory becomes a condition on its host
-
-- **WHEN** the held store's writes fail on as many cycles as it takes handoffs with one cure key
-  to open a condition, because the state directory on `host-a` is read-only
-- **THEN** the condition under `instance:<role>@host-a:state-dir` opens, and the role's processes
-  on `host-a` take no new item
-- **AND** the stop names as its cure making the state directory writable
-
-#### Scenario: A transcript write that fails is counted once
-
-- **WHEN** a run's transcript cannot be put in the held store, and the Igor posts the handoff
-  saying the item will be tried again
-- **THEN** that handoff's row is the one occurrence under the key, and no other entry is written
-  for it
-
-### Requirement: A write to the held store that lands ends the state-directory key's count
-
-While no condition is open under the state-directory cure key, a write to the held store that
-lands SHALL end its instance's count under the key. Only such a write SHALL end it; a clean run, which ends an instance's count under *A failed worker
-spawn is a condition on its instance*, does not.
-
-#### Scenario: A write that lands starts the count again
-
-- **WHEN** a held-store write failed on one cycle, a write on a later cycle lands, and one on a
-  cycle after that fails
-- **THEN** the count under the key starts again at one, so the two failures are not counted
-  together
-
-### Requirement: An open state-directory condition clears on a write at a cycle's start
-
-The state-directory condition SHALL clear only where a cycle of its instance starts by writing a
-test file to the held store and deleting it, and takes no probe (*The spec-check, drafts and state-directory conditions take no probe, held mention or cooldown*).
-
-#### Scenario: A writable state directory clears the condition at the next cycle
-
-- **WHEN** the state-directory condition is open on an instance, and a person makes its state
-  directory writable
-- **THEN** the instance's next cycle writes and deletes its test file at its start, and the
-  condition clears, which the cycle records in the execution log
-- **AND** no item or mention is taken as the condition's probe
-
-#### Scenario: A failed test write keeps the condition open and counts nothing
-
-- **WHEN** the state-directory condition is open, and a cycle's test write fails
-- **THEN** the condition stays open, and the failed test write is no occurrence under the key
 
 ## MODIFIED Requirements
 
@@ -591,9 +460,3 @@ from an execution log it cannot read. Reading the listing SHALL change nothing.
 - **WHEN** a role's drafts condition is open
 - **THEN** the listing shows no probe time, and says that the Igor's next read of a changed file
   for the role clears it
-
-#### Scenario: A state-directory condition says a writable state directory clears it
-
-- **WHEN** `instance:dev@host-a:state-dir` is open
-- **THEN** the listing shows its count and no probe time, and says that a cycle on `host-a`
-  that starts by writing to its held store clears it

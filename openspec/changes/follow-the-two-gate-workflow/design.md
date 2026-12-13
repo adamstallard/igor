@@ -24,36 +24,26 @@
 ## What a change that adds a publishing step has to provide
 
 No change in force gives a role's publishing a step that can refuse text, so the
-requirements on stored text apply to no role yet. Pull request #153, which is open,
+requirements on text that such a step passed apply to no role yet. Pull request #153, which is open,
 proposes one: a model step that writes and signs the description and the reply. For a run
-finished by a later cycle to publish signed text, #153 has to provide these:
+to publish signed text, #153 has to provide these:
 
-- a step that runs on the description and on the reply inside the function that task
-  13.38 adds. `runItem` calls that function before it writes the record and pushes. #153
-  also signs each commit and can refuse one, which changes what is pushed, so the step
-  has to run once the signing of a commit is over, for each commit the worker's work is committed in, in turn (a run commits the work of each start of its worker): the stored texts then
+- a step that runs on the description and on the reply inside the pre-publish function that
+  task 13.38 adds, which `runItem` calls before it pushes. #153 also signs each commit and can
+  refuse one, which changes what is pushed. So for each commit the run makes from a start of
+  its worker, in turn, the step runs after that commit is signed, and the passed texts then
   describe the commits that are pushed;
-- redaction before signing in that step: the loop redacts every text it puts in the held store, so a text
-  signed before it is stored would change after its signature and no longer pass its check;
+- redaction before signing in that step: a text redacted after its signature would change
+  and no longer pass its check;
 - for a mention's run on a two-phase artifact, the files #153 calls goals, in which the
   worker says what each text must cover, for the reply and for the description, as #153
   has a revision's worker write them;
-- a statement that a later cycle runs its check of a text, `prose verify-post`, alone and
-  with no model call, and a statement of which tree and index that check uses when no
-  worker's tree exists;
-- where that check fails on a later cycle, no return of the text to a model step, no record
-  of the item as failed and no handoff, since this change then writes task 14.12's line and
-  goes on to the review request;
-- an exception, in its rule that the description is exactly one signed span and in its
-  rule that a description is rewritten and signed again, for task 14.12's line, which is
-  written unsigned where that span would be; and a statement that neither the read's commit,
-  which holds a fix round's edits, nor the archive's commit causes a stored description
-  to be rewritten;
-- lists of the texts the loop writes without signing, and where each sits against the
-  signed span, that include the texts of tasks 14.9, 14.11 and 14.12, the HTML comment at the top
-  of the body that holds the record's commit, a read's findings, the three other texts
-  *Text a run wrote is shown in a body as text* names (a worker's reason for leaving a
-  change open, an unfiled follow-up entry's title, and a discarded archive's task text), and #140's replies that tell a mention its answer waits, for one of its two shares (`conversation_share` or `requester_share`) or for a seat;
+- lists of the texts the loop writes without signing, saying whether each sits inside or
+  outside the signed part of the body, that include the text of task 14.9, a read's findings, the three
+  other texts *Text a run wrote is shown in a body as text* names (a worker's reason for
+  leaving a change open, an unfiled follow-up entry's title, and a discarded archive's task
+  text), and #140's replies that tell a mention its answer waits, for one of its two shares
+  (`conversation_share` or `requester_share`) or for a seat;
 - the stuck-condition keys under which its check cannot run, and a stuck condition of
   #153's own that stops the role where #153's step cannot be run for a cause that needs
   a person, since otherwise each further item costs a worker's whole run before it is
@@ -110,79 +100,73 @@ report. A change may cite only what is in force when it archives, and #216 archi
 #150, so #150 cannot name #216's rule as an exception to its own; #216 has to say how the
 read's prompt asks for the report.
 
-## A run's lifecycle
+## A run finishes in the process that started it
 
-A two-phase run's record (*A run records what it still owes when it pushes its work*) is
-written by more than one process: the run's own, a later cycle of the record's holder (the
-host and process kind whose held store keeps the run's entry) that resumes or finishes it, and the run that starts it over. This table is where the requirements on that
-record come from. A requirement states one cell, or the rule a column shares; none restates
-another cell. The TLA+ model `model/RunLifecycle.tla` checks the table.
+A two-phase run's *model step* is any model step (#174's term for one part of Igor's work done
+by a model) that the loop makes for the run: the worker, the consistency read, the fix round, the
+archive step, and each model step another change in force adds before a push (#153's prose pass
+is one).
 
-A run's *model step* is any model step (#174's term for one part of Igor's work done by a model)
-that the loop makes for the run:
-the worker, the consistency read, the fix round, the archive step, and each model step another
-change in force adds before a push (#153's prose pass is one).
+**Every step of a run runs in the process that claimed its item** (*A two-phase run ends in the
+process that started it*). Where a step cannot be taken there, the run ends without publishing:
+it pushes nothing, defers nothing and releases its claim in silence, posting only a handoff
+that `seat-budget`, `stuck-conditions` or #171 requires for the cause it ended on. Any Igor serving the role may then take the item for
+a new run, which passes every gate a new run passes and starts on a fresh branch where no pull
+request is open (*A run that ends without publishing is started over*). Where a first run, or
+a build (phase two on a fresh `-build` branch), ends so, the watermark of the item's source
+stays below the item, so a later cycle finds it again.
 
-**States.** Before its push a run is in none of these four states (*Before the push*, below).
+Reason: a start-over costs one worker run; cross-cycle finishing required a lifecycle across
+processes that kept generating contradictions. Rejected: finishing a run in a later cycle from a
+record on the state branch and a held store in the state directory. It needed a record whose
+holder could be named across hosts, takeovers and `igor run`, a closing entry for every way a run
+ends, a stop for refused state-branch writes, a condition for a state directory that cannot be
+written, and rules for each step a later cycle could take or skip. Each review round of those
+rules found new cases where two of them disagreed.
 
-- **pushed:** the run's own process holds the claim, the worker's work is on the branch, and
-  the record is open.
-- **waiting:** the record is open and nobody holds the claim. A read is due, or steps are owed.
-- **finishing:** a later cycle holds the claim and takes the owed steps from the held store.
-- **closed:** the entry that closes the record is written. The run's entry has left the held
-  store, and nothing more is done for the run.
+**A process that dies holding a claim.** Its run ends with the process. Nothing of the run is
+on the code host unless the process died between its push and its review request. The claim
+stays on the item until `role-process`'s *A process that takes over adopts or gives back every
+claim of its role* (#242) adopts it. `main` has no rule that frees a dead process's claim, so
+until #242 is in force such an item stays claimed until a person removes the claim.
 
-**Events in pushed or finishing.**
+**What a run holds.** A run keeps the texts #216 withholds from a flagged run in its held store,
+the memory of its own process, written to no file (*The held store lives only in the run's
+process*). Under `igor run` as under `igor serve`, no worker can read it. The run publishes
+what it holds only as it ends, under #216's rules where a step was flagged.
 
-| Event | Next state | Held store and its writes | Posted |
-|---|---|---|---|
-| last step done | closed, by the review-request entry | writes made, then the entry deleted | the review request, or a mention's reply |
-| after the push, the write of a row the run adds to its record on the state branch, other than the closing entry, fails after its last try | waiting: the run ends and releases its claim, and a later cycle finishes it (the last sentence of *A state-branch write that lost a race is made again*) | kept | nothing beyond what was already posted |
-| the closing entry's write fails | waiting | writes already made, never made again | nothing more |
-| a write into the held store fails, such as a read's report | unchanged; the run goes on, and a read whose report was not stored still makes its commit | that text is missing from the store; the run's own process keeps it in memory and uses it in the body it writes, and a later cycle that writes the body puts a line in its place | an occurrence under `instance:<role>@<host>:state-dir` |
-| kill | waiting | kept | nothing |
-| a person's stop | waiting, until the stop gate lets the item through | kept | nothing |
-| seat file removed | waiting, until the item passes the resume's gates and the budget gate admits, on a seat the role draws on, the step that #171 ended for the removed file | kept | #171's handoff, which defers nothing, whatever `work-triage` says of an item handed back |
-| the closing entry of the drafts handoff, or of a follow-up file's handoff with no pull request open, fails after its last try | waiting, with nothing posted (*A handoff that closes a record is posted only after its closing entry*) | kept until closed | nothing until then |
-| the drafts or follow-up file's handoff, no pull request open | closed, by the handoff's entry | writes made, then the entry deleted | the handoff, naming the pushed branch |
-| the follow-up file's handoff, a pull request open | unchanged; the run goes on unarchived | kept until closed | the handoff |
-| any other handoff while a read is due | waiting | kept | the handoff |
-| lost claim | closed | unflagged: writes made and a draft opened where no pull request is; flagged: no write | the lost claim's message |
+**The push comes after the read** (*The worker's work is pushed after its read*). The run commits
+the worker's work in its tree, makes every read that is due with its fix round and, at phase
+two, the archive step, and pushes everything in one push. A run that ends without publishing
+leaves nothing on the host. Four ends push before the review request without being a run
+that ends without publishing: a lost claim pushes the work and leaves a message on the item,
+and an error the read found in the change, a refused draft and a refused follow-up file each
+push and hand off. A process killed between its push and its review request leaves the push; the entry the
+run wrote before the push lets a later cycle ask its reviewers (*A request for review that could
+not be made is made on a later cycle*). The pull request's body and the run's reply are not
+written then, since no later cycle finishes the run.
 
-#216's rules decide every write and post of a flagged run, in every row. A run whose model step
-ends before its completed report is flagged under #216, whatever ended it.
+**A refused step waits in its process for up to an hour** (*A step refused for a seat waits in
+its process up to an hour*). A fix round, the read after it and a step's call are admitted on
+the seat of the call before them where only a reserve or `budget_share` refuses it, so the
+refusals left for them are a seat at 100% of a window, a seat with no usage figures, and a
+removed seat file. The first read goes to the gate as a new run, so spent headroom or a spent
+`budget_share` can refuse it as well. Each of these but a removed seat file ends without a
+person; a removed seat file ends without one only where another seat the role draws on is
+left. A run that waits holds a worker slot and its tree, and the slot does nothing else
+meanwhile. A session window is five hours, so a seat refused at an unknown point of its window
+comes back within the next five hours; an hour waits out the resets that fall in its first
+fifth, while it keeps the slot's idle time well under the six-hour `ABSOLUTE_CEILING_MS` of
+`src/execute.ts`. Where every seat the role draws on names a reset past
+the hour, as a weekly limit does, the run ends at once rather than wait for nothing. A wait that
+outlasts the hour costs a start-over, one worker run, which is accepted.
 
-**Events in waiting.** What a later cycle that would resume or finish the run finds, and the
-state the run moves to:
-
-| The later cycle finds | Next state |
-|---|---|
-| the held store keeps the run's entry | finishing, where the item passes the resume's gates (*A resume for a read and a late request for review pass the item's gates*), a deferral that a follow-up file's handoff wrote not counting against the deferral gate (*A follow-up file's deferral holds back no step of the run*); else still waiting |
-| the run owes only a handoff whose closing entry failed, as the held entry names | closed: the first cycle of the record's holder that finds it, where the item passes the resume's gates, writes the closing entry and posts the handoff, finishing no other step |
-| the run owes only its closing entry, and the process of the record's holder is stopped for refused state-branch writes | closed, not by a later cycle that finds it but by that stopped process's test write (*The stop's test write is a write the process owes*) |
-| the held store keeps nothing, or cannot be read | still waiting while a start-over runs: a new run of the record's kind, which passes every gate a new run passes, triage included; the entry that closes the start-over's record, whether its review-request entry, a handoff's or a lost claim's, closes the old record and each earlier record in its chain of start-overs |
-
-**Before the push.**
-
-| Event | What happens | Item |
-|---|---|---|
-| the transcript's write to the held store fails | nothing is pushed; a handoff saying the item will be tried again, and an occurrence under the state-directory key | not deferred |
-| a step of the pre-publish function refuses the worker's description or reply, or cannot be run | no text stored, no record written, nothing pushed; the transcript and outcome written as a failed run's (*A run whose text its step refuses has failed before it published*) | deferred where its handoff was posted |
-| a step refuses a text of the worker's second work, its work after a change in force starts it again | the first work is pushed with its passed texts, nothing of the second (*A refused text of a worker's second work leaves the first work to be published*) | as after the first work's push |
-| the budget gate refuses a step's call though it admitted the run's worker, or a seat's limit cuts the call off | an earlier work that passed its step is pushed alone with no handoff; else nothing is pushed (*A step the gate still refuses costs the run and not the item*) | not deferred |
-| the record's write is refused outright, with no retry | nothing is pushed; the handoff for a run that failed before it published | deferred where its handoff was posted, and the process's new runs stop until a test write lands |
-| the record's write fails after its last try | nothing is pushed; a handoff saying the item will be tried again | not deferred |
-| a kill after the record and before the push | nothing is pushed or posted; the first cycle of the record's holder that finds it open and naming a commit not on the branch closes it, and makes the run's held writes as a failed run's and deletes its entry (*A record whose commit was never pushed is closed by the next cycle*) | taken again as a candidate |
-| the claim is found lost | no record is written and the run's ordinary push is not made; for a revision or phase two, the lost-claim rule commits and pushes the worker's change onto the open artifact's branch (`task-execution`'s *A claim lost during a revision or phase two commits onto the open artifact*), and otherwise an unflagged run's change is offered as a draft, as *Work finished before a claim is lost is offered, not discarded* has it, while a flagged run opens nothing | held by whoever took the claim, and deferred by the lost claim's message (`task-execution`'s rule for a two-phase lost claim) |
-| seat file removed | nothing is pushed; #171's handoff | as #171 has it, which this change does not settle |
-
-Where nothing is pushed and the run ends in its own process, that process writes what the held
-store keeps of the run to the state branch, as a failed run's transcript goes there, under
-#216's rules where the run is flagged, and deletes the run's entry where it has one. After a
-kill between the record and the push, the next cycle does this, as that row of this table says.
-
-**After closed.** Where the record closed with the item's branch pushed and no pull request
-open, the item's next run that is a first run or a build starts a fresh branch from the base.
+**The tree is kept from the sweep** (*A two-phase run keeps its tree from the sweep*). The sweep
+deletes a working tree older than `SWEEP_AFTER_MS`, seven hours (`src/sweep.ts`: the six-hour ceiling plus one hour), measured
+from the newest of the tree root's birth, modification and change times. That threshold allows
+one worker's longest life. A two-phase run can run several model steps and wait an hour on one
+tree, which can outlive that threshold, so the run renews the tree's modification time before each model step
+after its worker and every 30 minutes while it waits.
 
 ## Measured
 
