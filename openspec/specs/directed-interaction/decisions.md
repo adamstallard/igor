@@ -255,6 +255,23 @@
   otherwise clear the condition uncured. Whether a mention gets
   work is triage's verdict, so triage judges it before anything holds it.
   Evidence: `exercisedNothing` treats a run as testing nothing only where it started no worker or its credential was refused, [src/conditions.ts](../../../src/conditions.ts)
+- **Rationale: A filing run takes no claim and is recorded as it starts and ends.**
+  The only use a claim on the mention's item would have is to keep a second run for the same
+  mention from starting while the first is under way. The start record an answer-only run already
+  writes does that: one process serves a role, so no second process starts a run before reading
+  that record. A claim would also
+  be blocked in a scope a refused-command condition stops, though filing is not held there, and
+  would need a claim comment and a handoff for an item nobody works.
+  Evidence: one process serves each role, [role-process spec](../role-process/spec.md)
+- **Rationale: A requested item records who asked and what they said.**
+  A requester's words go to the state branch with no check of this change's own. #220's guard
+  re-reads the visibility of a run's own repository before writing that run's records, which as
+  it stands misses three cases: a mention on a private pull request for a public issue, whose run
+  works the public issue, and the kept triage verdict and the question record, which are not a
+  run's records. #220 is required to cover those three as well, through its line in the archive
+  order issue #204, so one guard keeps private words off a public state branch, rather than this
+  change also writing a link in place of the words.
+  Evidence: #220's guard keys on the run's repository, [visibility-guard spec](https://github.com/adamstallard/igor/pull/220)
 - **Rationale: A filed issue is found by its record, not by search.**
   The run that files an issue writes its URL before it replies, so a later cycle that finds the
   record and no reply knows the issue exists without asking search, whose index of a new issue

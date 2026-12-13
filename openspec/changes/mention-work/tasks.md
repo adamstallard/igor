@@ -50,8 +50,8 @@
 ## 2. Budget
 
 - [ ] 2.1 Leave a mention's pickup, a pickup of an open issue a mention starts, unmarked as
-      answering: it spends as any pickup does. A run that claims an issue only to file another,
-      and one acting on a chosen option, are answering. Check the share after triage, so a
+      answering: it spends as any pickup does. A run that files an issue, and one acting on a chosen
+      option, are answering. Check the share after triage, so a
       mention that triage hands on as a pickup is never held for the share, while one asking
       only for an issue to be filed from that open issue is. With `conversation_share` at 0, a
       mention may still start a pickup, and one held back for a seat or a pause still keeps the
@@ -82,15 +82,18 @@
       looks for one that links the message*, and gating it would stop a role that never asked for
       mention filing from filing from chat
 - [ ] 4.2 Asked by someone with write access to file an issue, where a mention may get work
-      done, claim the item the work is for (for the Igor's pull request, the issue it is for).
-      Then look in the execution log for a record of an issue filed for the mention, and file one
-      only if none names it: in the repository of the issue the work is for, naming what was
+      done, take no claim. First write the answer-only start record (`directed-interaction`'s task
+      3.3); write its end record after replying, or after finding the issue already filed. Before
+      filing, look in the execution log for a record of an issue filed for the mention, and file one
+      only if no record names the mention: in the repository of the issue the work is for, naming what was
       asked, where, and by whom. Write the filed issue's URL to the execution log, in a record
-      naming the mention, before posting the reply. So that the issue notifies nobody, write
-      U+200B (zero-width space) right after every `@` in it, copied or not, including any inside
-      code, so that one rule covers all of it; `directed-interaction`'s task 8.2 measured that
-      form. Do not wrap the copied words in the issue in a code span instead: a backtick or blank
-      line in it would end the span early and leave the rest able to mention. Accept the second issue that a lost state branch can cause between filing and replying, as
+      naming the mention, before posting the reply. In the GitHub adapter's `createIssue`, so that
+      every issue it opens notifies nobody, the chat path's included, write U+200B (zero-width
+      space) right after every `@` in the title and body: copied words or not, inside code or not,
+      as `surface-adapter`'s *A tracker adapter opens an issue* says. Unlike a reply, whose code a
+      reader may copy and so keeps its `@`s, an issue quotes text. Do not wrap copied
+      words in a code span instead: a backtick or blank line in them would end the span early and
+      leave the rest able to mention. Accept the second issue that a lost state branch can cause between filing and replying, as
       *A filed issue is found by its record, not by search* does. Do not work the
       issue. Use the adapter's `createIssue`, which the chat path already uses
 - [ ] 4.3 Where an execution-log record of a filed issue names a mention, and the mention has no reply counting as its answer under `directed-interaction`'s task 1.2c and no run under way (1.5), have the serving process post a fixed-text reply with the issue's link in

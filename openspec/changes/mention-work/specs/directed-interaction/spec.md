@@ -43,15 +43,14 @@ nothing.
 Work a mention gets, including acting on an option the Igor offered in its own question, SHALL be
 claimed first, on the item the work is for, which, for work on an artifact the Igor authored, is
 the item the artifact is for, as *Work on an Igor's own artifact claims the item the artifact is
-for* says. Filing an issue at a mention's request SHALL first claim the item the mention concerns,
-too. Where the claim cannot be taken, the mention SHALL get only an answer.
+for* says. Where the claim cannot be taken, the mention SHALL get only an answer.
 
 #### Scenario: An answer that acts takes a claim first
 
-- **WHEN** the role claims on GitHub, and someone with write access, in a mention on an open
-  issue that triage would work and that nobody holds or is assigned, asks the Igor to file an
-  issue
-- **THEN** the Igor claims that item before it files the issue
+- **WHEN** the role's claims are taken on GitHub, not on another tracker, and someone with write
+  access, in a mention on an open issue that triage would work and that nobody holds or is
+  assigned, asks the Igor to fix it
+- **THEN** the Igor claims that issue before it works it
 
 #### Scenario: A claim that fails leaves only an answer
 
@@ -111,8 +110,8 @@ mention starts, acting on a chosen option or filing an issue included, is answer
 
 #### Scenario: Filing an issue from an open issue is answering
 
-- **WHEN** a mention on an open issue asks the Igor to file an issue, and the Igor claims the open
-  issue only to file another from it
+- **WHEN** someone with write access, in a mention on an open issue, asks the Igor to file a new
+  issue about what that open issue discusses
 - **THEN** that run's spend counts against `conversation_share`, and where the share is spent the
   mention waits for it
 
@@ -329,11 +328,12 @@ SHALL name the requester and carry their words.
 
 ### Requirement: A person with write access can have an Igor file an issue
 
-Asked by someone with write access, where a mention may get work under *A mention narrows what an
-Igor may do*, the Igor SHALL open an issue in the repository of the issue the mention concerns (on
-the Igor's pull request, the issue it is for), with what was asked, linking the mention and naming
-who asked, unless the execution log records an issue filed for it. No `@` in the issue SHALL notify
-anybody. The run that files it SHALL NOT work it.
+Asked by someone with write access, where *A mention narrows what an Igor may do* allows work, the
+Igor SHALL open an issue through `surface-adapter`'s *A tracker adapter opens an issue*, so no `@`
+in it notifies, unless the execution log records one filed for the mention. It goes in the
+repository of the issue the mention concerns (for the Igor's pull request, the issue it is for),
+with what was asked, linking the mention and naming who asked. The run that files it SHALL NOT work
+it.
 
 #### Scenario: Asked to file an issue by someone with write access
 
@@ -348,21 +348,6 @@ anybody. The run that files it SHALL NOT work it.
 - **WHEN** an Igor reads a mention asking for an issue, and the execution log records an issue
   filed for it
 - **THEN** the Igor files no second issue
-
-#### Scenario: A copied mention notifies nobody
-
-- **WHEN** the request quotes `@alice`
-- **THEN** the filed issue shows the name, and Alice is not notified
-
-#### Scenario: A backtick in the copied words does not free a mention
-
-- **WHEN** the request's words hold a backtick before `@alice`
-- **THEN** the filed issue still notifies nobody
-
-#### Scenario: A blank line in the copied words does not free a mention
-
-- **WHEN** the request's words hold a blank line before `@alice`
-- **THEN** the filed issue still notifies nobody
 
 ### Requirement: A filed issue is found by its record, not by search
 
@@ -473,3 +458,18 @@ answer or act on no mention; a stop posted on an item the role holds still takes
 - **THEN** its Igor posts nothing and acts on nothing for the mention, though a stop that
   `work-claiming` reads on an item the role holds still takes effect
 - **AND** the role's process logged once, at load, that the role handles no mentions
+
+### Requirement: A filing run takes no claim and is recorded as it starts and ends
+
+A run that files an issue for a mention SHALL take no claim. It SHALL write the start and end
+records that `directed-interaction`'s *An answer-only run is recorded where it starts and ends*
+gives an answer-only run. Its start record keeps the mentions source from handing the mention on
+again while it is under way, and its end record tells a later cycle it finished. Only one process
+serves a role, so no other process can start a second run for the mention before reading that start
+record.
+
+#### Scenario: A filing run claims nothing
+
+- **WHEN** someone with write access, on an open issue, asks the Igor to file another issue
+- **THEN** the filing run puts no claim on the open issue
+- **AND** its start record keeps the next cycle from handing the mention on while it runs
