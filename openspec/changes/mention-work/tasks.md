@@ -10,8 +10,7 @@
 
 - [ ] 1.1 A mention gets work done only where triage would work the item and nobody else holds or
       is assigned it: an open artifact the Igor authored, or an open issue with no work in
-      flight, where a branch the Igor pushed for the issue, with no pull request opened yet,
-      counts as work in flight. Claim the work first, on the item the work is for, except filing an issue (4.2), which
+      flight. Claim the work first, on the item the work is for, except filing an issue (4.2), which
       needs the same conditions but takes no claim. Elsewhere, and where the claim fails, it gets
       `directed-interaction`'s answer. A role whose `allow` lacks `comment` gets no work from a
       mention, filing included, and posts nothing for it
@@ -41,10 +40,13 @@
       that process's: skip the mention while it is held, and have the run working the adopted
       claim answer the mention, which the predecessor's run record names. Test a takeover: the
       skip, and the adopted run's answer. A handoff from such a run links the
-      mention and answers it, unless posted when the run's seat was spent. A run doing work starts as any pickup does and writes no answer-only start or end
-      record (`directed-interaction`'s task 3.3), so where its reply fails, mark the mention
-      unanswerable on the run's own row in the execution log, as `directed-interaction`'s task 3.3c does on an answer-only run's end record, and have the
-      mentions source skip a mention whose run row marks it so
+      mention and answers it, unless posted when the run's seat was spent. A run doing work starts as any pickup does and also writes start and end records
+      naming the mention, as `directed-interaction`'s task 3.3 has an answer-only run write, its
+      end record saying whether it replied, handed off answering the mention, handed off for a
+      spent seat, was stopped, failed, found the mention unanswerable, or was left to be started
+      over (`directed-interaction`'s task 3.3a). So 1.2c skips a mention whose run replied, handed
+      off answering it, was stopped, failed with its reply, or marked it unanswerable, and hands on
+      again one whose run handed off for a spent seat or was left to be started over
 - [ ] 1.6 While a condition about a refused command (one `stuck-conditions` opens when a command a
       role ran was refused) stops the role, hand every mention that may get work (1.1) to triage
       first. After triage, hold it, with the pause reply, only where triage gives it work other

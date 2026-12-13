@@ -50,13 +50,19 @@ confidence score* requires.
   nobody else holds and that has no work in flight
 - **THEN** triage proceeds, naming a pickup of that issue
 
+#### Scenario: A request to file another issue leaves the item to discovery
+
+- **WHEN** a discovery source and the mentions source return the same open issue in a cycle, and
+  the mention asks the Igor to file another issue
+- **THEN** triage's filing verdict does not decide the open issue, and discovery's copy of it is
+  triaged on its own
+
 ### Requirement: A mention's candidate left untriaged waits by its id
 
-A mention's candidate that the cap on a cycle's model calls leaves untriaged, or that triage drops
-for sharing its `updatedAt` with a candidate it took, SHALL NOT hold the mentions source's
-watermark back, an exception to *A candidate left untriaged is not a candidate triage decided
-about*. The mention stays waiting, as `directed-interaction`'s *A mention waits until it is
-answered* says, and the next cycle reads it by its id.
+A mention's candidate left untriaged by the cap on a cycle's model calls SHALL NOT hold the
+mentions source's watermark back, an exception to *A candidate left untriaged is not a candidate
+triage decided about*. The mention stays waiting, as `directed-interaction`'s *A mention waits
+until it is answered* says, and the next cycle reads it by its id.
 
 #### Scenario: A mention left untriaged by the cap is triaged later
 
@@ -66,11 +72,11 @@ answered* says, and the next cycle reads it by its id.
 
 ### Requirement: An item a mention asks to have worked is the mention's alone
 
-Where a discovery source and the mentions source return the same item in a cycle and the mention
-may get work, triage SHALL consider the item once, as the mention's candidate, an exception to *The
-mentions source is considered first*, which would triage it twice. Discovery's copy SHALL count as
-decided by that triage, so discovery's watermark may pass it, save after a filing verdict, which
-works no part of the item, when discovery's copy is triaged on its own.
+Where a discovery source and the mentions source return the same item in a cycle, and *A mention
+narrows what an Igor may do* lets the mention get work, triage SHALL consider the item once, as the
+mention's candidate, an exception to *The mentions source is considered first*. Discovery's copy
+SHALL count as decided, so its watermark may pass it, except after a filing verdict or a skip for
+asking no work, neither of which judges the item; then discovery's copy is triaged on its own.
 
 #### Scenario: An item both sources return is the mention's
 
