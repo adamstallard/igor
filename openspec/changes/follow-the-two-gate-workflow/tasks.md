@@ -754,7 +754,10 @@ Code is cited by file and name; line numbers drift.
       recreating the container keeps it. *The held store keeps texts redacted, with the run's flag*: `src/held.ts` takes each text through the code that redacts a transcript (#217) before it writes it, and keeps the run's flag and both privacy marks that #216's *#150's held store keeps both of a run's privacy marks* names (an answer more private than the item's repository, and one more private than the lore repository), and a finishing resume follows #216's rules for each; a finishing resume treats as flagged a run killed while a model step ran, before that step's completed report. Tests for its scenario.
       *Under igor run a flagged run's entry may be deleted from the held store*: `src/held.ts` exports the deletion #216's rule makes, and a run whose entry is gone is cut short; a test for its scenario.
       Where #188's action log is on `main` when this is built, `runItem` puts the log in the held store with the transcript wherever the log holds more than tool names, and writes it as the run ends.
-      *A run that spans cycles works under the configuration of the cycle that started it*: the execution-log row this task appends before the push holds the lore commit the starting cycle read, and a cycle that resumes or finishes the run loads the role and lore from that commit; a test for its scenario.
+      
+      
+      *Each cycle's configuration governs that cycle's steps*: a resuming or finishing cycle uses the role and lore its process holds then; a test for its scenario. *A run cut short starts over*: a held store that cannot be read counts as keeping nothing, and a start-over goes through `planCycle`'s triage and gates as a new run does and moves no watermark; tests for its scenarios. A failed write to the held store is recorded as a failed run, and passed to #173's breaker where #173 is on `main`.
+      The handoffs of *A role that may open only drafts hands off where the host offers none* and *The follow-up file is a file read from the worker* name the pushed branch, and the loop appends with each the entry that closes the run's record.
       *A first run starts a fresh branch where an unopened branch cannot be finished*: the new branch is named by 13.32's numbering (*A branch name already taken gets a number*), and this task's start-over of a first run whose pull request is not yet open uses it too, and the cycle report names the old branch; the loop deletes no branch; a test for its scenario. `runItem` puts the
       worker's transcript and the paths it left out in the held store, then appends an
       execution-log row, then makes its last check of the claim (13.2), then pushes. As the run ends, `runItem` writes what the held store
@@ -828,7 +831,7 @@ Code is cited by file and name; line numbers drift.
       record entry again. Where `deferred.json` cannot be written either, the process keeps the
       deferral in memory and writes it in the first later cycle in which a state-branch
       write lands. Where the handoff's post failed, nothing is deferred. A failed write of the transcript or of the row comes after the worker ran. Pull request #173's breaker
-      counts only failures that happen before the worker starts, and does not count it. After the read's run (13.10) ends,
+      counts failures that happen before the worker starts; where #173 is on `main`, a failed write to the held store is passed to it as a failed run as well. After the read's run (13.10) ends,
       the loop puts the read's report in the run's entry in the held store before it makes the read's
       commit: the findings, the name of each cited issue the read was not given, and both of 13.13's counts, of the pull requests left out of the read and of those left out for an unread permission. A resume of either kind builds what the body says of each read commit since the
       row's commit, other than a read it made itself, from that read's report, or puts 14.11's
@@ -1059,16 +1062,16 @@ when phase two starts.
       It starts work again when its test write to the state branch lands.
       ```
 - [ ] 14.16 The cause #140's paused reply gives while the drafts condition holds a mention
-      (*The drafts condition's paused reply names no repository*), and the cure lines of the
+      (*The drafts condition's paused reply names no repository*, *The drafts condition's cure says to restart the Igor*), and the cure lines of the
       condition's report (*The drafts condition's report names its repositories and its
       cures*). `<key>` is `role:<role>:drafts` and `<repositories>` lists those recorded under
       it. The wording is a first version for the repository's owner to review, and may be
       reworded, but the reply never names a repository:
       ```text
-      A repository I work in offers no draft pull requests, and this role may open only drafts (`<key>`). I'll answer once a person adds `pr` to the role's `allow` (and to the `allow` it inherits, where that lacks it) or makes draft pull requests available, then, either way, edits the role's file, and I next read it.
+      A repository I work in offers no draft pull requests, and this role may open only drafts (`<key>`). I'll answer once a person adds `pr` to the role's `allow` (and to the `allow` it inherits, where that lacks it) or makes draft pull requests available, and then, in either case, also edits the role's file, updates my copy of the roles and restarts me.
       ```
       ```text
-      role <role> starts no first run on any issue, and no build in <repositories>, which offer no draft pull requests. To cure it, add `pr` to the role's `allow` (and to the `allow` it inherits, where that lacks it), or make each repository public or move its owner to a plan that offers drafts, and then edit the role's file; the condition clears when the Igor next reads that file.
+      role <role> starts no first run on any issue, and no build in <repositories>, which offer no draft pull requests. To cure it, add `pr` to the role's `allow` (and to the `allow` it inherits, where that lacks it), or make each repository public or move its owner to a plan that offers drafts, and then edit the role's file, update the Igor's copy of the roles and restart the Igor.
       ```
 ## 15. What the loop's own checks run
 

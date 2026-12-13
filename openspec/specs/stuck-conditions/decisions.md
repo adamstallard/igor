@@ -23,11 +23,20 @@
   clears the condition, because a clear on request would serve an operator who believes they
   fixed the credential and has not, and the seat would go straight back to failing items.
   Evidence: budget reporting showed a stopped seat as having an unreadable credential when its usage reading failed, bug-hunter finding 1 on adamstallard/igor#65
+- **Rationale: A finish neither ends a condition's count nor clears it.**
+  A two-phase run on a condition's probe item writes several rows: first a run row naming the
+  item's probe row, then rows for its read, its push and its review request. Under #228's rework
+  each probe row has one end and only probe runs clear a condition, so that first row ends the
+  probe row and settles the probe, and the later rows are ordinary rows. A finish of a killed run
+  writes only later rows of a run already begun, so it ends no condition's count of recurrences
+  and clears nothing; a start-over is a new run and writes a first row of its own.
+  Rejected: a continuation field on those later rows, which #228's rework makes unneeded.
+  Evidence: [#228's *A run already under way counts in the cooldown it lands in* at commit 79fe944b](https://github.com/adamstallard/igor/blob/79fe944ba55325ea57e6abe775c55c0ab9f35fc8/openspec/changes/probe-claim/specs/stuck-conditions/spec.md); #228's author is asked to confirm this in its rework.
 - **Rationale: The drafts condition clears when the role's file changes.**
   The condition a draft-only role's handoff opens, under `role:<role>:drafts`, takes no probe. A role that may open only drafts is refused a draft pull request because of something no worker's
   run can change: the role's `allow`, the repository's visibility, or the plan its owner pays
   for. The cure is always a person's action, and the person can tell the Igor by editing the
-  role's file, which the Igor already reads from its local copy of the repository holding its roles (on `main`, only at each start, so the person updates that copy and restarts the Igor). Carrying the file's hash as the condition's
+  role's file, which the Igor already reads from its local copy of the repository holding its roles (on `main`, only at each start, so the person updates that copy and restarts the Igor, and the report and paused reply say so; #208's task 6 removes the restart wording from the report and the paused reply once the Igor rereads role files each cycle). Carrying the file's hash as the condition's
   discriminator lets `main`'s rule that a changed discriminator clears a condition do the rest,
   with no new action on the code host and no new kind of row.
   Rejected: a drafts probe run, which spent a worker's whole run to see what an edit shows and

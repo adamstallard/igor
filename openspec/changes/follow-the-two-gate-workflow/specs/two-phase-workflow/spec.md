@@ -868,8 +868,8 @@ SHALL file no second one.
 The loop takes `follow-up-issues.md` from the worker's outbox, so `task-execution`'s *Every
 file read from the worker is a regular file with one link* SHALL apply to it. Where that
 requirement stops the run, the loop SHALL discard the archive step's changes, add no commit and
-request no review. The Igor SHALL post a handoff on the item that names the file, and release
-its claim.
+request no review. The Igor SHALL post on the item a handoff that names the file and the pushed branch, write with
+it the entry that closes the run's record, and release the run's claim.
 
 #### Scenario: A symbolic link as the follow-up file stops the run
 
@@ -1415,11 +1415,11 @@ before a hand-over that followed the merge of the item's phase-two artifact.
 
 ### Requirement: A first run starts a fresh branch where an unopened branch cannot be finished
 
-Where a flagged run pushed an item's branch, opened no pull request on it and had its record
-closed by a lost claim, the item's next first run SHALL start a fresh branch from the base, as
-SHALL the start-over of a first run whose pull request is not yet open, which cannot show it was
-unflagged. Each new branch is named under *A branch name already taken gets a number*. The cycle
-report SHALL name the old branch, and the Igor SHALL NOT delete it.
+Where a run pushed an item's branch, opened no pull request on it and had its record closed,
+because the run was flagged and lost its claim or because its handoff closed it, the item's next
+first run SHALL start a fresh branch from the base. So SHALL a first run started over with no
+pull request open, since nothing shows the old run unflagged. Each new branch is named under *A branch name already taken gets a number*. The cycle
+report SHALL name the old branch, which the Igor SHALL NOT delete.
 
 #### Scenario: A first run does not build on a flagged run's commit
 
@@ -1734,26 +1734,25 @@ what the held store keeps for that run, and write them as an unbroken run does.
   written them; the worker's words and the paths come from the held store, and the findings from
   the read the cycle made
 
-### Requirement: A run that spans cycles works under the configuration of the cycle that started it
+### Requirement: Each cycle's configuration governs that cycle's steps
 
-A cycle that resumes or finishes a two-phase run SHALL apply the role's
-configuration and lore as the cycle that started the run read them, not as it reads them itself,
-as #208 has a worker publish under the lore commit its cycle read.
+A cycle that resumes or finishes a two-phase run SHALL take each step it runs for that run under
+the configuration and lore its process holds at that cycle, as the code on `main` does in any cycle.
 
-#### Scenario: A role's reviewers changed while a read waited
+#### Scenario: A resumed run asks the reviewers the role now names
 
 - **WHEN** a run's read waited for budget, and the role's `reviewers` changed before a later
   cycle resumed the run
-- **THEN** the resumed run requests review from the reviewers the starting cycle read
+- **THEN** the resumed run requests review from the reviewers the role names at the time of the resume
 
 ### Requirement: A run cut short starts over
 
-A run is cut short where the held store keeps nothing for it when a later cycle would resume
-or finish it. That cycle SHALL start it over: run its worker again as a run of the
-record's kind, on the artifact's head (for a first run with no pull request open, a fresh
-branch), answering what the record's identifiers name; the new run's review-request entry closes
-the old record. A start-over SHALL be held back by every stop, condition and skip that keeps a
-new run of that kind from starting.
+A run is cut short where the held store keeps nothing for it, or the store cannot be read, when a
+later cycle would resume or finish it. That cycle SHALL start it over: rerun the worker as a run
+of its record's kind on the artifact's head (for a first run with no pull request open, a fresh
+branch), answering what the record names; the new run's review-request entry closes the old
+record. A start-over SHALL pass triage and every gate a new run of its kind
+passes, and SHALL move no watermark.
 
 #### Scenario: A revision whose process died is started over
 
@@ -1776,7 +1775,7 @@ new run of that kind from starting.
 A run SHALL NOT push its worker's work where the write of that worker's transcript to the held
 store, or of its record to the state branch, has failed. A run whose write failed has failed before it published, and
 the Igor SHALL post the handoff it posts for such a run. A failed write to the held store SHALL
-defer nothing and stop no role.
+defer nothing and stop no role, and SHALL count as a failed run, in #173's breaker too, though it comes after the worker.
 
 #### Scenario: A state branch that refuses the record stops the push
 
@@ -2520,7 +2519,7 @@ requested (*Review is requested only from those whose review counts*).
 Where the code host refuses a draft because the repository offers none, and the role's
 `allow` lists `draft-pr` and not `pr`, the loop SHALL open no pull request, and the Igor SHALL
 hand off on the item, saying that the repository offers no draft pull requests and naming the
-pushed branch. The loop SHALL record the handoff under the cure key `role:<role>:drafts`, and the repository with it.
+pushed branch. With the handoff the loop SHALL write the entry that closes the run's record, and SHALL record the handoff under the cure key `role:<role>:drafts`, with the repository's name in that entry.
 
 #### Scenario: A role that may open only drafts hands off where there are none
 

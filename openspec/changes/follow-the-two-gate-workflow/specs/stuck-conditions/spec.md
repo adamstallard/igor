@@ -237,6 +237,18 @@ condition clears when the role's file changes*).
 - **THEN** its report names that repository, and says to add `pr` to the role's `allow`, or to
   make drafts available there and then edit the role's file
 
+### Requirement: The drafts condition's cure says to restart the Igor
+
+The drafts condition's report and its paused reply SHALL tell the person, after the cure, to
+update the Igor's copy of the repository holding its roles and restart the Igor, since the Igor
+now reads a role's file only at its start.
+
+#### Scenario: The report says to restart the Igor after the cure
+
+- **WHEN** the drafts condition is open
+- **THEN** its report names the cures and says to update the Igor's copy of the roles and
+  restart the Igor; the condition clears when the restarted Igor reads the changed file
+
 ### Requirement: The drafts condition holds back only a mention whose run would open a pull request
 
 Of mentions, pickups included, the drafts condition SHALL hold back only those whose run would be a first run (`two-phase-workflow`'s *An item's first run is one with no artifact of the Igor's open or merged*), would open the pull request of a branch a run pushed, or would be a build in a recorded repository. Holding only these is an exception to *A mention waiting while its role is paused is told so*, whose reply each held one SHALL get.

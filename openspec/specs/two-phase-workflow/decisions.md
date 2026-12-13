@@ -107,8 +107,10 @@
   the held store first, and a later cycle needs both it and the record to finish the run, so a
   run whose transcript cannot be stored pushes nothing either. In either case the run has
   failed before it published, so the Igor posts the handoff of such a run. A held-store write is
-  made once and defers nothing; a state-branch write that lost a race or met no answer is made again
-  before it counts as failed.
+  made once and defers nothing, but counts as a failed run for #173's breaker, though it comes after the worker: a full or
+  read-only state directory fails every item that way, and without the count no condition would
+  open for it;
+  a state-branch write that lost a race or met no answer is made again before it counts as failed.
   After such a run the Igor posts its handoff. Where the state branch refused the write
   outright, *An item whose run could not write its record is deferred* keeps the worker
   from running again until the handoff is answered.
@@ -339,20 +341,35 @@
   Rejected: building on the old branch, which publishes the flagged commit; and deleting it,
   which destroys that work with nobody having seen it.
   Evidence: in [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at commit 5cc97b43, the spec left a flagged first run that lost its claim with its commit on a pushed branch that no rule would open, finish or delete.
-- **Rationale: A run that spans cycles works under the configuration of the cycle that started it.**
-  A two-phase run whose read waits, or that a later cycle finishes, spans cycles, and each
-  cycle can read a newer lore commit. The worker's work was made under the starting cycle's
-  configuration, so the fix round's `commands`, the opening's `allow` and the review request's
-  `reviewers` follow that cycle too, as #208 has a worker publish under its cycle's commit.
-  Rejected: the resuming cycle's own configuration, which can mix two configurations in one run.
-  Evidence: [#208's decision 22 at commit 843b995b](https://github.com/adamstallard/igor/blob/843b995b6aa31c075297cd30816edd62205a2c4a/openspec/changes/lore-pull/proposal.md#L210-L212): "A worker publishes under its cycle's commit, so an item's whole run uses one configuration and one set of lore entries"
+- **Rationale: A role that may open only drafts hands off where the host offers none.**
+  The handoff closes the run's record and names the pushed branch, as the follow-up file's
+  handoff does. An unopened branch whose record stays open counts as an open artifact, so the
+  finish would try the refused draft every cycle; with the record closed, the item is picked up
+  fresh once the cure is in, on a fresh branch (*A first run starts a fresh branch where an
+  unopened branch cannot be finished*).
+  Rejected: leaving the record open for a finish to open the pull request after the cure, which
+  retries the draft, and posts a handoff, on every cycle until then.
+  Evidence: the split read of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at commit d153540c found that nothing closed such a run's record.
+- **Rationale: Each cycle's configuration governs that cycle's steps.**
+  A two-phase run whose read waits, or that a later cycle finishes, spans cycles, and each cycle
+  takes the steps it runs under the configuration it read, as on `main`. A cure a person makes,
+  such as raising a reserve or changing `reviewers`, reaches a waiting run at the first step a
+  cycle takes after the process has read it (on `main`, after a restart), and a run's steps use
+  the skills that process loaded for the role as it now reads it.
+  Rejected: freezing the configuration of the cycle that started the run, which kept a drafts
+  cure from reaching a waiting run, read `workflow` two ways (the run's frozen copy for its steps, the cycle's own for whether to resume it), held a removed seat in use, and
+  needed a lore commit `main` does not keep.
+  Evidence: the split read of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at commit d153540c found each of these against the freeze, citing [#208's lore pull at commit 843b995b](https://github.com/adamstallard/igor/blob/843b995b6aa31c075297cd30816edd62205a2c4a/openspec/changes/lore-pull/proposal.md#L210-L212), #153 and #174.
 - **Rationale: A run cut short starts over.**
   A run is cut short where the held store, the Igor's own store outside the state branch and the
   code host, keeps nothing for it. A run's transcript, left-out paths and reports are written out only as the run ends, from the held store, so a
   later cycle can finish a killed run only from that store. Where the store keeps the run,
   the finish publishes what the unbroken run would have, saying which reads the finish cannot show, under
-  #216's rules for a flagged run where a step was flagged. Where the store keeps nothing, nothing
-  published can stand in for what was lost, so the run starts over. A run killed while a model step
+  #216's rules for a flagged run where a step was flagged. Where the store keeps nothing, or cannot be read, nothing
+  published can stand in for what was lost, so the run starts over. A start-over is a new run in
+  all but the record it closes, so it passes triage and every gate a new run passes. It moves no
+  watermark, because it is started from its record, not found through a source whose watermark
+  could move. A run killed while a model step
   runs, before that step reported its completion and its flag, counts as flagged, since that step's flag is unknown, so its finish withholds
   what #216 withholds from a flagged run.
   Rejected: starting over every killed run, which repeats a worker's whole run even where the
