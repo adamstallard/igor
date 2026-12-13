@@ -289,9 +289,9 @@
 
 ## 4. Asking rather than guessing
 
-- [ ] 4.1 An item that cannot be acted on as written produces a question, not a guess
-- [ ] 4.2 Confirm the deferral record already holds it until something lifts it, as `work-triage`
-      says in the version in force when this is built, and test that it does rather than assuming it
+- [x] 4.1 Moved, with its requirement *Ambiguity is asked about rather than guessed at* and task
+      4.2, to `mention-work` (#257): asking rather than guessing governs a run that works an item
+      and hands it back, and this change has only answer-only runs
 
 ## 5. Budget
 
@@ -343,7 +343,9 @@
 
 ## 8. Replies that notify nobody
 
-- [ ] 8.1 In every reply to a mention, write U+200B (zero-width space) right after every `@`
+- [ ] 8.1 In every reply to a mention, first turn every HTML entity GitHub decodes to `@`, such
+      as `&#64;`, `&#x40;` and `&commat;`, outside code into `@` (`&#64;name` still mentions,
+      8.2), then write U+200B (zero-width space) right after every `@`
       outside fenced code blocks and inline code spans, since GitHub does not turn an `@` inside code into a mention
       (measured on PR 51, design.md), so code the reply carries, such as a suggested patch, still
       works when copied, which an invisible U+200B inside it would break. Find code spans by GFM's
@@ -439,8 +441,8 @@
       `openspec/specs/directed-interaction/model/`, where spec-check keeps a capability's models,
       as #228 does for its own. Point `.github/workflows/tla-directed-interaction.yml` there,
       both its path filters and its working directory, so the workflow does not fail on the push
-      that moves the change, and repoint the three links in
-      `openspec/specs/directed-interaction/decisions.md` that name this change's directory: the two
-      model links, to the moved `model/`, and the design.md link, to the directory `openspec archive` creates for this change
+      that moves the change, and repoint every link in
+      `openspec/specs/directed-interaction/decisions.md` that names this change's directory, each
+      model link to the moved `model/` and each design.md link to the directory `openspec archive` creates for this change
       under `openspec/changes/archive/`, whose name starts with the archive date. Its order
       against 9.1 and 9.4 does not matter

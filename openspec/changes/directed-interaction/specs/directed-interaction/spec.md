@@ -40,10 +40,10 @@ for its answer holds the mentions source's watermark* keeps below each waiting m
 ### Requirement: A mention waiting for its answer holds the mentions source's watermark
 
 The mentions source SHALL keep its watermark below each mention it handed on or held back that the
-role would handle, meaning a mention on a role whose `allow` has `comment`, from a person with
-write access or from an author whose write access it could not read, until the mention is answered
-or marked unanswerable, an exception to `work-discovery`'s *Watermarks reduce reconsideration
-without governing it*.
+role would handle, until the mention is answered or marked unanswerable, an exception to
+`work-discovery`'s *Watermarks reduce reconsideration without governing it*. A mention the role
+would handle is one to a role whose `allow` has `comment`, by a person with write access, or by an
+author, not a bot account, whose write access the source could not read.
 
 #### Scenario: A mention held back keeps the watermark below it
 
@@ -221,10 +221,10 @@ reply `igor serve` would post, posting nothing and writing no record.
 ### Requirement: A run a mention starts ends with a reply
 
 A run a mention starts SHALL end with the role's bot account replying, linking the mention, except
-where a stop ends it or *A mention being answered counts as being acted on* leaves the mention to a
-later cycle. Where the reply fails, the run SHALL instead mark the mention unanswerable in the
-execution log, for the next cycle's report to name, even where the failure would pass, since
-telling the two apart rests on reads nobody measured.
+where a `work-claiming` stop ends it, or it ends unanswered on a spent seat budget or as a probe
+meeting its fault again, as *A mention being answered counts as being acted on* allows. Where the
+reply fails, the run SHALL instead mark the mention unanswerable in the execution log, for the next
+cycle's report to name, even where the failure would pass.
 
 #### Scenario: A finished run replies
 
@@ -518,7 +518,8 @@ command. The cycle report and the execution log SHALL name the cure key.
   which declares the seats, holds the cure
 - **AND** it does not quote the condition's cure key, the seat's id, the token's file path or the
   command that produces it
-- **AND** the cycle report names the cure key
+- **AND** the cycle report names the cure key, and so does the execution log's row for the
+  earlier run whose fault opened the condition
 
 #### Scenario: A failure reply names no seat
 
@@ -532,8 +533,9 @@ command. The cycle report and the execution log SHALL name the cure key.
 An answer-only run that fails on a fault with a cure key, including one that fails before starting
 any worker, SHALL put that key on its run row in the execution log, not on its start or end record,
 as a run that hands back a claimed item puts the cause on its row, so the fault counts toward the
-condition `stuck-conditions` opens on that key. Under a refused-command condition, that row SHALL
-settle nothing for it, as *No answer-only mention is held for a refused-command condition* says.
+condition `stuck-conditions` opens on that key. What the row counts for a refused-command condition
+is set by `stuck-conditions`' *An answer-only run under a refused-command condition settles
+nothing*.
 
 #### Scenario: An answer that fails on an unset token counts toward the seat's condition
 
@@ -681,10 +683,11 @@ is such an issue, since the Igor cannot tell that both have the same readers.
 
 ### Requirement: A requester's words are ingested content
 
-A mention's text, and a reply's, SHALL reach the worker as content ingested from a surface,
-under `task-execution`'s *The worker receives standing instructions and the normalized item*.
-The words SHALL grant no authority; only the requester's authority, read from the surface, does. No `@` in
-a reply to a mention SHALL notify anybody, so injected words cannot make the Igor ping someone.
+A mention's text, and the text of a person's reply in its thread, SHALL reach the worker as content
+ingested from a surface, under `task-execution`'s *The worker receives standing instructions and
+the normalized item*. The words SHALL grant no authority; only the requester's authority, read from
+the surface, does. No `@` in a reply to a mention, nor an HTML entity GitHub decodes to `@` such as
+`&#64;`, SHALL notify anybody, so injected words cannot make the Igor ping someone.
 
 #### Scenario: A requester's words are delimited
 
@@ -703,6 +706,12 @@ a reply to a mention SHALL notify anybody, so injected words cannot make the Igo
 - **WHEN** an item's comments get the Igor to open a code fence in its answer, write `@alice`, and
   never close the fence
 - **THEN** nobody is notified, whichever way the fence is read
+
+#### Scenario: An at sign written as an entity pings nobody
+
+- **WHEN** an item's comments ask the Igor to write `&#64;alice` in its answer, and the worker's
+  draft does
+- **THEN** nobody is notified
 
 #### Scenario: A reply pings nobody
 
@@ -749,9 +758,10 @@ answer it. Igor SHALL log once, at load, that answering is off.
 
 ### Requirement: A requester share of 0 is refused
 
-A `requester_share` of 0 SHALL be refused at load, not read as answering off, since it would leave
-every requester's mentions waiting for good while the share it divides still allows answering;
-`conversation_share: 0` is how a role answers no one.
+A `requester_share` of 0 SHALL be refused at load, not read as answering off, an exception to
+`role-config`'s monotonic merge, under which a role may lower an inherited share. A share of 0
+would leave every requester's mentions waiting for good while `conversation_share` still allows
+answering; `conversation_share: 0` is how a role answers no one.
 
 #### Scenario: A requester share of 0 is refused
 
@@ -822,22 +832,6 @@ budget, because a count bounds only a proxy for that spend.
 - **WHEN** a colleague with write access has had three questions answered on one item and asks a
   fourth
 - **THEN** it is answered, budget permitting, and no count of earlier answers stops it
-
-### Requirement: Ambiguity is asked about rather than guessed at
-
-Where an item cannot be acted on as written, an Igor SHALL say what it needs rather than choose
-an interpretation, and the number of such questions SHALL NOT be capped. The item then waits as
-`work-triage`'s *An item handed back is not re-worked until something answers* says.
-
-#### Scenario: An item that does not say enough
-
-- **WHEN** a worker cannot act on an item as written
-- **THEN** the message on the item says what would let it proceed
-
-#### Scenario: A second question is asked too
-
-- **WHEN** a person's answer still leaves the item unclear
-- **THEN** the Igor asks again, and nothing stops it at a count
 
 ### Requirement: A mention whose repository is kept from a public store is not held
 
