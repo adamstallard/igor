@@ -535,7 +535,7 @@ HeldOnlyByItsProbe ==
         \/ \E i \in Igors : attempt[i] = p.id /\ pc[i] \in Active
         \/ \E f \in inflight : f.row.t \in {"void", "run"} /\ Ends(f.row, p)
 
-\* Requirement *A probe row ends with its run, its own void row or its lapse*:
+\* Requirement *What ends a probe row*:
 \* a probe row holds the scope for its key until it ends, even after a later
 \* occurrence lands. So no Igor takes a probe item while a probe row of an
 \* earlier cooldown is unended, as that row's probe item may still be

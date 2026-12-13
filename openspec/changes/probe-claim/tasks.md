@@ -12,16 +12,17 @@
       unended row exists (task 1.4a); otherwise it is found among the probe rows of the current
       cooldown, those whose named occurrence row (task 2.13) is the current cooldown's
       occurrence row or the other meeting run row counted as the same recurrence (task 2.14): the
-      first of them, in storage order, that has not ended by any of the ends *A probe row ends with its run, its own void row or its
-      lapse* lists, among them its lapse and its condition clearing other than by a probe run, as
-      by a new discriminator; a row ended by that clear stays ended though the condition reopens.
-      Tests:
-      *A probe row holds nothing once its condition clears another way* and *A probe row ended
-      by a clear stays ended when its condition reopens*. Read storage order as each partition's line order, earlier days first, and
-      accept that it can differ from the order the store accepted the rows at midnight, where a
-      row stamped before midnight can be accepted after a row already in the next day's file.
-      This replaces the walk that answers from the newest probe row. Test: *Storage order, not
-      stamps, picks the deciding row*
+      first of them, in storage order, that has not ended by any of the ends *What ends a probe
+      row* lists, among them its lapse and its condition clearing other than by a probe run, as
+      by a new discriminator. A probe row naming an occurrence row that a later clear another
+      way cleared has ended, whenever it landed, and stays ended though the condition reopens.
+      Read storage order as each partition's line order, earlier days first, and accept that it
+      can differ from the order the store accepted the rows at midnight, where a row stamped
+      before midnight can be accepted after a row already in the next day's file. This replaces
+      the walk that answers from the newest probe row. Tests: *A probe row holds nothing once its
+      condition clears another way*, *A probe row that lands after a clear another way holds
+      nothing*, *A probe row ended by a clear stays ended when its condition reopens* and
+      *Storage order, not stamps, picks the deciding row*
 - [ ] 1.2a The lapse 1.2 uses: a probe row has lapsed once `PROBE_LAPSE_MS`, a new constant of 20
       minutes in `src/conditions.ts`, has passed since the newest time stamped in it or in a
       keepalive row naming it. `probeRunning` uses it in place of `SWEEP_AFTER_MS`, which goes on
@@ -80,7 +81,9 @@
       again, and goes on only where its own row decides: the row holding the scope, of the current
       cooldown, with no earlier cooldown's probe row unended. Where its row belongs to an earlier
       cooldown, because a later occurrence row landed before its reread, it voids it and takes no
-      item. An item that would probe
+      item. Where, by the time of its reread, its row's cooldown has cleared another way, it voids
+      its row and takes no item, whether or not the condition has reopened since. Test: *A probe row that lands after a clear another way
+      holds nothing*. An item that would probe
       several keys bids for them one at a time, in key order, appending the next key's row only
       once the previous one decides, and is taken only where its row decides for every key; change
       `probe` in `src/wiring.ts`, which appends every key's row at once

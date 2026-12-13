@@ -150,13 +150,14 @@ which is then its occurrence row too.
 - **THEN** that row is the first cooldown's occurrence row, and each probe row of that cooldown
   names its identifier
 
-### Requirement: A probe row ends with its run, its own void row or its lapse
+### Requirement: What ends a probe row
 
-Six things end a probe row: a run row naming it filed after it, a void row naming it anywhere, its
-lapse, a 14-minute gap between its stamps, its cooldown's judgement row not listing it, and its
-condition clearing other than by a probe run. A row ended by that last stays ended though the
-condition reopens, and every row its run writes counts as any run's. Until it ends it SHALL hold its key's scope, stopping other
-work there and further bids, for each Igor until that Igor reads its end.
+Six things end a probe row: a run row naming it filed after it; a void row naming it anywhere;
+its lapse; a 14-minute gap among its and its rows' stamps; its cooldown's judgement row not
+listing it; and its condition clearing other than by a probe run. Such a clear ends a row for
+good, even one landing after the clear, and that row's run's rows count as any run's. Until it
+ends, a probe row SHALL hold its key's scope, stopping other work and bids, for each Igor
+until that Igor reads its end.
 
 #### Scenario: A probe row holds nothing once its condition clears another way
 
@@ -165,6 +166,14 @@ work there and further bids, for each Igor until that Igor reads its end.
 - **THEN** for every Igor that reads the condition cleared, the probe row has ended and holds
   nothing, work in the scope goes on, and every row the probe item's run writes, the run row that
   names the probe row included, counts as any run's row
+
+#### Scenario: A probe row that lands after a clear another way holds nothing
+
+- **WHEN** an Igor's probe-row append is under way as its condition clears another way, and the
+  row lands later than the clear, wherever it is filed
+- **THEN** the row holds nothing, even where the condition reopens before its void row lands, and
+  its Igor, finding at its reread that its row's cooldown has cleared, takes no item and voids the
+  row, whether or not the condition has reopened by then
 
 #### Scenario: A probe row ended by a clear stays ended when its condition reopens
 
@@ -615,8 +624,8 @@ as any run's row would.
 
 - **WHEN** a row naming, in its own field, a probe row whose item's run it continues is filed
   ahead of the row ending that probe row, as a write accepted late at midnight can be
-- **THEN** that probe row stays unended until one of the ends *A probe row ends with its run, its
-  own void row or its lapse* lists ends it
+- **THEN** that probe row stays unended until one of the ends *What ends a probe row* lists ends
+  it
 
 ### Requirement: A cooldown's probe items are judged once no probe row can still land
 
@@ -766,9 +775,9 @@ so every reader counting runs, such as spend attribution, skips them.
 - **WHEN** a condition's cooldown has passed and one Igor's probe row decides, under *Exactly one
   Igor takes a due probe, decided by the log after it writes*
 - **THEN** no other Igor takes a probe item for that condition until that probe row has ended, in
-  one of the ways *A probe row ends with its run, its own void row or its lapse* lists, save where
-  *Exactly one Igor takes a due probe, decided by the log after it writes* allows a second taker,
-  or a clear another way ended the row and the condition reopened
+  one of the ways *What ends a probe row* lists, save where a row filed late at midnight decides
+  too, as *Exactly one Igor takes a due probe, decided by the log after it
+  writes* allows, or a clear another way ended the row and the condition reopened
 
 #### Scenario: The count survives the process
 
