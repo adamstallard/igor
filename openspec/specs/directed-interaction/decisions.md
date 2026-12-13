@@ -10,8 +10,8 @@
   Evidence: on 2026-10-04 the collaborator permission endpoint on this repository returned `permission: none` and `push: false` for `dependabot[bot]` and `github-actions[bot]`, two installed Apps, [bdc3dd4](https://github.com/adamstallard/igor/commit/bdc3dd4)
   Evidence: #156 settles that on GitHub every Igor is a GitHub App, and rules out one Igor's review acting on another Igor's work, [#156](https://github.com/adamstallard/igor/pull/156)
 - **Rationale: A run a mention starts ends with a reply.**
-  A mention whose item was deleted or transferred, whose repository was archived, or whose role's
-  App can no longer post there can never take a reply. Without an end record marking it
+  A mention whose item was deleted, whose repository was archived, or where the mentioned Igor's
+  App can no longer post in its repository can never take a reply. Without an end record marking it
   unanswerable, it would hold the mentions source's watermark for good, and every later read
   would cover everything since; the cycle's report names it so a person learns of it.
   Evidence: an archived repository is read-only, so nothing can reply on it, [GitHub docs](https://docs.github.com/en/repositories/archiving-a-github-repository/archiving-repositories)
@@ -65,6 +65,14 @@
   conversation share frees; and a mention that can no longer be answered is marked unanswerable and
   released, by its run's end record or, where no run is answering it, by the source once the
   mention or its item is gone or every read of its author's write access has failed for 24 hours.
+  The 24 hours are a judgment, one day of failed reads, not a measured figure. A mention whose
+  item was transferred is not gone: GitHub keeps the item in its new repository, so the source
+  follows it and answers there, releasing it only where the App cannot read that repository. The
+  source keeps reading a repository while it holds its watermark below a mention there, because it
+  hands a held mention on again only by listing its repository, so a mention would otherwise be
+  lost when its repository leaves the read set. It keeps the held set on the state branch, so a restart
+  loses none; after a lost state branch, the 30-day listing for a source with no watermark
+  rebuilds what of it that listing can find, losing what it accepts losing.
   Evidence: on 2026-12-05 a review's new `updated_at` showed 10 to 12 seconds late, stamped with the review's earlier time, so a read can pass a mention it never listed, [PR 35 in igor-throwaway-tests](https://github.com/adamstallard/igor-throwaway-tests/pull/35)
   Evidence: a candidate left untriaged on an `updatedAt` tie is dropped that cycle, [work-triage spec](../work-triage/spec.md)
   Evidence: with the hold off, TLC finds a violation of the model of this change, `model/negative/NoHoldUnanswered.cfg` against `model/Mentions.tla`, [directed-interaction model](../../changes/directed-interaction/model/Mentions.tla)
@@ -134,11 +142,15 @@
   holds back every mention the role would answer, so for a role whose only incoming work is
   mentions, nothing but a held mention could ever be the probe; without one, that role's
   condition would never clear. So the earliest held mention is the probe, provided its run could
-  hit the condition's fault. An answer-only run never probes a refused-command condition: it may
-  answer, as for "why does this fail?", without running a command, and would then finish without
-  testing the fault, clearing the condition uncured. A refused-command condition on a role whose held mentions cannot
-  hit it then waits for a discovered item, or for a person to cure the fault, since clearing it
-  uncured would only restart the failures it stopped. #228's take rule lets a scope take its probe item only where its claim on the item holds, and
+  hit the condition's fault. Under a condition about a refused command, no answer-only mention is held at all. A run answering such a mention
+  may answer, as for "why does this fail?", without running a command, so it cannot test the
+  fault: as a probe it would clear the condition uncured, and held it would wait until a discovered item
+  or a mention that gets work probes and clears the condition, since a person curing the command
+  clears nothing and the condition clears only by not recurring; for a role asked mostly
+  questions, that may never come. So it
+  is answered, and its row settles nothing for that condition. A held mention under such a
+  condition is one that gets work, whose run does the role's work with its commands, so it can
+  probe. #228's take rule lets a scope take its probe item only where its claim on the item holds, and
   an answer-only run takes no claim, so this change adds *An answer-only probe item is taken
   without a claim*; its Rationale entry in `stuck-conditions`' decisions.md gives the reasoning.
   Evidence: a condition stops its scope taking new items and says what would cure it, and clears only after a cooldown through one probe item, [stuck-conditions spec](../stuck-conditions/spec.md)

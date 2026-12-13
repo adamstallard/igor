@@ -85,11 +85,11 @@ seat once the watermark was over 150 seconds past it, would be listed by no late
 
 ### Requirement: A waiting mention no run can answer is released
 
-Where a mention that holds the mentions source's watermark down is deleted, or its item is deleted
-or transferred, or its repository archived or no longer readable by the role's App, and no run is
-answering it, the source SHALL mark it unanswerable, so it no longer holds the watermark, and the
-cycle report SHALL name it. The source SHALL do the same for a mention whose author's write access
-every read has failed to read for the 24 hours since the first such failure.
+Where a mention that holds the mentions source's watermark down is deleted, or its item is deleted,
+or its repository archived or no longer readable by the role's App, and no run is answering it, the
+source SHALL mark it unanswerable, so it no longer holds the watermark, and the cycle report SHALL
+name it. The source SHALL do the same for a mention whose author's write access no read has managed
+to read in the 24 hours since the first failed read.
 
 #### Scenario: A held mention whose item is deleted is released
 
@@ -109,6 +109,54 @@ every read has failed to read for the 24 hours since the first such failure.
   watermark below, so reading that repository is refused
 - **THEN** the source marks the mention unanswerable and no longer holds its watermark below it
 - **AND** the cycle's report names it
+
+### Requirement: A mention whose item was transferred is answered where it went
+
+Where the item of a mention that holds the mentions source's watermark down is transferred to
+another repository, the source SHALL follow it there, as a read by id of the item leads, and the
+mention SHALL be answered on the item in its new repository. Only where the role's App cannot read
+that repository SHALL the source mark the mention unanswerable, and the cycle report SHALL name it.
+
+#### Scenario: A held mention whose issue was transferred is answered in its new repository
+
+- **WHEN** a mention is held back for a seat, and its issue is then transferred to another
+  repository the role's App can read
+- **THEN** once a seat is back, the mention is answered on the issue in its new repository
+
+#### Scenario: A mention whose issue went where the App cannot read is released
+
+- **WHEN** the issue of a mention the source holds its watermark below is transferred to a
+  repository the role's App cannot read
+- **THEN** the source marks the mention unanswerable and no longer holds its watermark below it
+- **AND** the cycle's report names it
+
+### Requirement: A repository holding a waiting mention is still read
+
+The mentions source SHALL keep reading a repository while it holds its watermark below a mention
+there, even where the repository has otherwise left the repositories that *An Igor learns it was
+addressed by being mentioned* names, since the source hands a held mention on again only by listing
+its repository.
+
+#### Scenario: A mention on the Igor's last pull request in a repository is still answered
+
+- **WHEN** a mention waits for a seat on the Igor's pull request in a repository its role's
+  `sources` do not name, and that pull request, the Igor's last open item there, then merges
+- **THEN** the source keeps reading that repository until the mention is answered or released, and the
+  mention is answered
+
+### Requirement: The mentions a source holds its watermark below are kept on the state branch
+
+The mentions source SHALL keep, on the state branch, the set of mentions it holds its watermark
+below, so a restart keeps it. Where the state branch is lost, *A mentions source with no watermark
+finds what still waits* SHALL rebuild what of that set it can, losing a mention on an item closed
+meanwhile or older than its 30 days, as that requirement accepts.
+
+#### Scenario: A restart keeps the mentions held below the watermark
+
+- **WHEN** the role's process restarts while the source holds its watermark below a mention whose
+  item is then deleted
+- **THEN** the restarted source still holds its watermark below that mention, reads it by id,
+  and releases it as *A waiting mention no run can answer is released* says
 
 ### Requirement: A mentions source with no watermark finds what still waits
 
@@ -214,8 +262,8 @@ was spent.
 
 #### Scenario: A mention that can no longer take a reply releases the watermark
 
-- **WHEN** a run's reply fails because the mention's item was deleted or transferred, its
-  repository archived, or the role's App can no longer post there
+- **WHEN** a run's reply fails, and a check other than that failure shows the mention's item was
+  deleted, its repository archived, or the role's App can no longer post there
 - **THEN** the run marks the mention unanswerable in the execution log, the mentions source skips the
   mention and no longer holds the source's watermark below it, and the next cycle's report names it
 
@@ -484,9 +532,7 @@ setup detail*.
 
 Once a pausing `stuck-conditions` condition's probe is due, the earliest-posted of the mentions
 held because of that condition whose run could hit its fault, such as reading a seat's token, SHALL
-be the condition's next probe item, ahead of any discovered item or run waiting to resume. For a
-condition about a refused command, only a mention that triage gives work, before the Igor takes it,
-SHALL probe: an answer-only run might run no command and so clear the condition uncured.
+be the condition's next probe item, ahead of any discovered item and of any run waiting to resume.
 
 #### Scenario: A held mention is the condition's probe
 
@@ -508,22 +554,21 @@ SHALL probe: an answer-only run might run no command and so clear the condition 
   whose run could hit the fault and a run waiting to resume
 - **THEN** the held mention is the probe, and the waiting run resumes later
 
-#### Scenario: A mention that triage gives no work does not probe a refused-command condition
+### Requirement: No answer-only mention is held for a refused-command condition
 
-- **WHEN** a condition about a refused command pauses the role, its probe is due, and the
-  earliest held mention is on an open issue in the role's lane, where triage's verdict decides
-  whether it gets work, and triage judges it to ask only a question
-- **THEN** that mention is not the probe
-- **AND** the next-earliest held mention is triaged, and becomes the probe if triage gives it
-  work
+While a condition about a refused command stops the role, a mention whose run would be answer-only,
+because *A mention narrows what an Igor may do* allows it only an answer or because triage gives it
+no work, SHALL NOT be held by the mentions source, an exception to *A mention waiting while its
+role is paused is told so*. It SHALL be answered, and its run's row SHALL settle nothing for that
+condition: it neither counts toward the condition nor clears it.
 
-#### Scenario: A mention does not probe a condition its run cannot hit
+#### Scenario: A question asked while a refused-command condition pauses the role is answered
 
-- **WHEN** a condition about a refused command stops the role, its probe is due, and every
-  held mention is one *A mention narrows what an Igor may do* allows only an answer, so its run
-  may run no command
-- **THEN** no held mention is its probe, and the mentions stay held until a discovered item
-  probes the condition and it clears
+- **WHEN** a condition about a refused command stops the role, and someone with write access
+  mentions the Igor on an issue another party holds, asking why a test fails
+- **THEN** the mention is not held, gets no pause reply, and is answered
+- **AND** the answering run's row neither counts toward the condition nor clears it, even where
+  the run tried the refused command and was refused
 
 ### Requirement: A pause reply quotes no setup detail
 
@@ -535,15 +580,15 @@ stops the role. The execution log, which the role's operators read, keeps the fu
 
 #### Scenario: A public repository's pause reply leaves out the refused command
 
-- **WHEN** a condition on a refused command stops the role, and someone with write access mentions
-  the Igor on an issue in a public repository
+- **WHEN** a condition on a refused command stops the role, and someone with write access asks
+  the Igor for work on an open issue its triage would give work, in a public repository
 - **THEN** the reply names the condition's cure key and the setting to change
 - **AND** it does not quote the refused command
 
 #### Scenario: A private repository's pause reply leaves out the refused command too
 
-- **WHEN** a condition on a refused command stops the role, and someone with write access mentions
-  the Igor in a private repository
+- **WHEN** a condition on a refused command stops the role, and someone with write access asks
+  the Igor for work on an open issue its triage would give work, in a private repository
 - **THEN** the reply names the condition's cure key and the setting to change
 - **AND** it does not quote the refused command, which stays in the execution log
 
@@ -560,7 +605,8 @@ stops the role. The execution log, which the role's operators read, keeps the fu
 An answer-only run that fails on a fault with a cure key SHALL put that key on its run row in the
 execution log, not on its start or end record, as a pickup run's row carries the cause of its
 handoff, so the fault counts toward the condition `stuck-conditions` opens on that key, as a
-handoff's cause does.
+handoff's cause does, save that, while a condition about a refused command stops the role, *No
+answer-only mention is held for a refused-command condition* applies.
 
 #### Scenario: An answer that fails on an unset token counts toward the seat's condition
 

@@ -14,7 +14,11 @@
       mention it handed on or held back that the role would answer, until that mention is answered:
       one held back (1.2g, 5.0), left untriaged (a tie on `updatedAt` included), or being answered
       by a run that may still fail or crash (3.3). Once nothing is answering a mention still
-      waiting for its answer, the next read hands it on again. The source stops holding its
+      waiting for its answer, the next read hands it on again. Keep the set of mentions the
+      watermark is held below on the state branch, so a restart keeps it; after a lost state
+      branch, 1.1a's listing rebuilds what of it that listing can find, losing a mention on an
+      item closed meanwhile or older than 30 days. Keep reading a repository while the watermark is held
+      below a mention there, since a held mention is handed on again only by listing it, even once it has otherwise left the repositories 1.2e reads. The source stops holding its
       watermark for a mention whose end record marks the mention unanswerable (3.3c), and it never
       holds its watermark for a mention it will never answer, such as one from someone without
       write access, or any mention where the role's `allow` lacks `comment`. The 150-second margin
@@ -35,13 +39,17 @@
       hyphen just before the `@` or just after the account name, and not in a quoted line or in
       code. Never GitHub search: it finds no mention of an App's account
 - [ ] 1.1b Each cycle, read by id each mention the source holds its watermark below that no run is
-      answering. Where the mention or its item is gone (deleted, transferred, or its repository
-      archived), or the role's App can no longer read the repository, write to the execution log an end
+      answering. Where the mention or its item is deleted, or its repository is archived, which the
+      repository's `archived` flag shows, or the role's App can no longer read the repository, write to the execution log an end
       record marked unanswerable, in the form 3.3c gives a run's, though no run is behind it, and
       name the mention in the cycle report. Do the same for a mention whose author's write access
       every read has failed to read for 24 hours, counted from the first failed read, whose time
-      the execution log records. Detect that the App can no longer read the repository from the
-      installation's repository list, which no longer names that repository. Do not take an error
+      the execution log records; the 24 hours are a judgment, one day of failed reads, not a
+      measured figure. Where the mention's item was transferred, which GitHub shows by answering a read by id of
+      the item with a redirect to its new location, follow it to its new repository and answer
+      the mention there; only where the role's App cannot read that repository, mark the mention
+      unanswerable and name it in the cycle report. Detect that the App can no longer read the mention's repository, or the one its item moved
+      to, from the installation's repository list, which does not name that repository. Do not take an error
       on the read by id as that signal, since a passing outage errors the same way. A read by id
       that errors for any other reason changes nothing; the next cycle reads again
 - [ ] 1.1a When the mentions source has no watermark, on a role's first start or after the state
@@ -128,14 +136,15 @@
       kind that every reader counting runs, that rebuild included, skips. That way the fault counts
       as recurring and the condition stays. A probe run that fails on its own condition's fault
       posts no reply that it could not answer, and its mention stays held, to be answered once the
-      condition clears. Never let an answer-only run probe a condition about a refused command:
-      triage the earliest held mention whose run could hit the fault before taking it as that
-      probe, and pass over a mention that triage gives no work, since its run would be
-      answer-only. Such a run might answer without running any command, and would then clear the
-      condition uncured. On a
+      condition clears. While a condition about a refused command stops the role, hold no mention
+      whose run would be answer-only, one that 3.1 allows only an answer or that triage gives no
+      work: answer it, with no pause reply, and leave its run row settling nothing for that
+      condition, neither counting toward it nor clearing it, even where the run tried the refused
+      command and was refused. Such a run might answer without running any command, so it cannot
+      test the fault, and as it is not the condition's probe its row is not that test. On a
       fork's pull request (2.0a), a run answering a mention runs none of the role's commands at
       all. Where no held mention could probe the condition, it waits for a discovered item to
-      probe it, or for a person to cure the fault. Count a waiting resume, such as #150's resume of
+      probe it. Count a waiting resume, such as the resume, in #150 (`follow-the-two-gate-workflow`), of
       its own pull request for the consistency read that pull request still owes, as a discovered item: a held mention that could probe goes
       ahead of it
 - [ ] 1.3 Requests are their own source and are considered first
@@ -241,8 +250,10 @@
       ```
       I could not answer this. Once the problem is fixed, mention me again and I will try once more.
       ```
-- [ ] 3.3c When a run's reply fails because the mention's item was deleted or transferred, its
-      repository archived, or the role's App can no longer post there, write the end record marked
+- [ ] 3.3c Where a run's reply finds the mention's item transferred, post it on the item in its
+      new repository, as 1.1b follows it. When a run's reply fails because the mention's item was
+      deleted, its repository archived, or the role's App can no longer post there, each told
+      from a passing failure as 1.1b tells it, write the end record marked
       unanswerable, or, for a run doing work, which has no start or end record, mark it on that
       run's row. 1.2c skips such a mention, 1.1 stops holding the watermark below it, and the
       cycle's report names it
