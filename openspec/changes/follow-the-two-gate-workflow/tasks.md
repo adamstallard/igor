@@ -694,8 +694,8 @@ Code is cited by file and name; line numbers drift.
       without the reply to the mention that #140's code posts at a run's end, where 13.15
       holds its read back, and the cycle that records the read posts the reply; test its
       scenario. For *A read that could not be made is retried, with nothing posted*:
-      13.11's cure key is `instance:<role>@<host>:spec-check`, written to the execution
-      log in the `occurrence` row kind, which #228 adds for an occurrence recorded on a row that is no run row (writing this row waits on #228, since a row that is no run must carry a kind), with a test; the key has the shape of #175's instance keys. For *The
+      13.11's entry goes to the execution log under the cure key
+      `instance:<role>@<host>:spec-check` as a condition row of kind `check` with `met: true` (main's `{kind: 'check', key, role, met, discriminator}`, where `met: true` records the fault as met), which `conditionOf` counts as one occurrence, with a test; the key has the shape of #175's instance keys. For *The
       body names each cited issue the read was not given*:
       `prBody` names each issue the change cites that 13.13 could not save for the read,
       in another repository or after a failed fetch, with a test
@@ -891,9 +891,9 @@ Code is cited by file and name; line numbers drift.
 - [ ] 13.39 *A role that may open only drafts hands off where the host offers none*
       (`two-phase-workflow`), and `stuck-conditions`' *The first refused draft opens the drafts
       condition*, *A draft-only role on a repository without drafts is a condition on the role*,
-      *The drafts condition's report names its repositories and its cures*, *The drafts condition clears when the role's file changes*, *The drafts condition takes no probe, and no run clears it* and *The drafts condition's cure says to restart the Igor*. In `openPullRequest`, the error that task 1.4
-      records for a repository without drafts becomes the handoff, whose execution-log entry, the run's closing entry that records the handoff,
-      in the `occurrence` row kind, which #228 adds for an occurrence recorded on a row that is no run row (writing this row waits on #228, since a row that is no run must carry a kind), holds the
+      *The drafts condition's report names its repositories and its cures*, *The drafts condition clears when the role's file changes*, *The drafts condition takes no probe, and no run clears it* and *The drafts condition's cure says to restart the Igor*. In `openPullRequest`, where the code host returns the error that task 1.4
+      records for a repository without drafts, the loop posts the drafts handoff, recorded in the run's closing
+      entry, and the loop appends under the drafts key a condition row of kind `check` with `met: true` (main's `{kind: 'check', key, role, met, discriminator}`, where `met: true` records the fault as met), which `conditionOf` counts as one occurrence, holding the
       repository's name and, as its discriminator, a hash of the role's file and of the `allow` the role inherits. In
       `src/conditions.ts`: `scopeOf`, `thresholdFor` and `probeAt` for the key;
       `carriesDiscriminator` holds for the drafts key too, `discriminatorOf` reads the hash from the handoff's row, and the `current` callback, which `conditionsFrom` takes and passes on to `conditionOf`, gives the hash of the role in force: what `loadRole` last read, or, once #208 is on `main`, the role of the lore commit last applied, never a role file from a lore commit that #208 fetched and refused for a failing read (on `main`, `serve` calls `loadRole` only at start, so there the condition closes only after a restart). A changed hash closes the condition with no row, as `main`'s rule that a changed discriminator closes a condition does. While the condition is open, `planCycle` holds first runs in every repository, and holds builds only in a
@@ -961,8 +961,8 @@ Code is cited by file and name; line numbers drift.
       instance*, *A write to the held store that lands ends the state-directory key's count*
       and *An open state-directory condition clears on a write at a cycle's start*. In
       `src/held.ts`, each failed write returns its failure to the caller, which records it under
-      `instance:<role>@<host>:state-dir` on the row of the handoff it posts, or else appends an
-      entry of its own in the `occurrence` row kind, which #228 adds for an occurrence recorded on a row that is no run row (writing this row waits on #228, since a row that is no run must carry a kind); where #99 is on `main`, the entry carries the fault's identity (such as
+      `instance:<role>@<host>:state-dir` on the row of the handoff it posts, or else appends a
+      row of its own, separate from any handoff, a condition row of kind `check` with `met: true` (main's `{kind: 'check', key, role, met, discriminator}`, where `met: true` records the fault as met), which `conditionOf` counts as one occurrence; where #99 is on `main`, the entry carries the fault's identity (such as
       `EROFS` or `ENOSPC`) and origin as #99's *A recorded failure carries what a reader who was
       not there can act on* has it; `igor run` appends nothing under the key. In `src/conditions.ts`:
       `scopeOf` makes the key instance-scoped, `thresholdFor` counts it as handoffs are
@@ -1012,8 +1012,14 @@ Code is cited by file and name; line numbers drift.
       close of *A record whose commit was never pushed is closed by the next cycle* looks at
       every open record, not only the newest. A test for each scenario
 - [ ] 13.56 *igor run neither opens nor clears the drafts condition*: under `igor run`, the
-      drafts handoff's closing entry carries no cure key, and the `current` callback of 13.39
-      clears nothing; a test for its scenario
+      loop appends no `check` row with the drafts handoff, and a changed hash read under
+      `igor run` closes no drafts condition; a test for its scenario
+- [ ] 13.57 *Every row of a resume taken as a probe names its probe rows*: where `planCycle`
+      takes a resume as a probe item, it passes to `runItem` the probe rows of the bid the Igor
+      made for that item, every row
+      `runItem` appends for the run names them, and the record of 13.38 keeps them so that a
+      finishing cycle's rows name them too; a test for its scenario. Build this after #228's
+      code is on `main`
 
 ## 14. The texts people read
 

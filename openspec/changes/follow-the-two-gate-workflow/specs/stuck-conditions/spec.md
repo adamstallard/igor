@@ -2,12 +2,12 @@
 
 ### Requirement: A spec-check script that cannot run is an occurrence without a handoff
 
-`two-phase-workflow` names a cure key for a spec-check script that could not run, and has the
-loop write an execution-log entry under it, except under `igor run`, and post no handoff. Each such entry SHALL count as
-one occurrence of that cure key, exactly as one handoff with that cure key counts. The key's
-scope SHALL be the role's instance, as this capability defines one: the condition stops new
-items for the role's processes on the host where the script could not run, and on no other
-host.
+`two-phase-workflow` names a cure key for a spec-check script that could not run. The loop posts
+no handoff for it and, save under `igor run`, appends under it a condition row of kind `check`
+with `met: true`, which records the fault as met. Each such row SHALL count as one occurrence of
+that cure key, as one handoff with it counts. The key's scope SHALL be the role's
+instance: the role's processes on the host where the script could not run take no new item,
+unlike those on other hosts.
 
 #### Scenario: A missing spec-check becomes a condition with no handoff posted
 
@@ -145,6 +145,21 @@ an instance's count. A failed step of the finish SHALL count as any failed step 
 - **WHEN** a condition on the role's seats is open, and a later cycle finishes a waiting run of
   the role, and none of the finish's steps meets the condition
 - **THEN** the condition neither clears nor counts a recurrence for that finish
+
+### Requirement: Every row of a resume taken as a probe names its probe rows
+
+Every row that a resume taken as a condition's probe item writes, and every row a later cycle
+writes in finishing that run, SHALL name each probe row of the bid the Igor made for the item, one
+per condition key the item probes, as #228's *A probe row names its bid, and a void row the probe
+row it ends* has every row of a probe item's run do. Under that rule the first such row ends the
+probe row and decides its probe; the later rows, which a finish writes, start no cooldown.
+
+#### Scenario: A resumed read taken as a probe names its probe row in every row
+
+- **WHEN** a condition on the role's seats stops the role, and a cycle takes a waiting read as
+  the condition's probe item, its bid's probe row naming the item
+- **THEN** the read's row, its fix round's row and the review-request entry each name that
+  probe row, and only the first of them ends it
 
 ### Requirement: A probe row holds back no run its condition lets start
 
@@ -345,10 +360,11 @@ qualifies an occurrence, never its scope*.
 ### Requirement: igor run neither opens nor clears the drafts condition
 
 Under `igor run`, which may read uncommitted edits of the role's file, the loop SHALL record no
-occurrence under the drafts key, whose hash would then name a file no serving process reads, and
+occurrence under the drafts key, since that occurrence's discriminator would then hash a file no
+serving process reads, and
 SHALL clear no drafts condition. These are exceptions to *The drafts condition clears when the
 role's file changes* and to `two-phase-workflow`'s *A role that may open only drafts hands off
-where the host offers none*, the drafts handoff's closing entry then carrying no cure key.
+where the host offers none*.
 
 #### Scenario: An edited role file under igor run leaves the condition open
 
@@ -371,8 +387,8 @@ No run SHALL clear the drafts condition, which takes no probe (*The spec-check, 
 
 Each write to `two-phase-workflow`'s held store that fails SHALL count as one occurrence of the
 cure key `instance:<role>@<host>:state-dir`, recorded on the row of the handoff the failure posts
-where it posts one, else in an execution-log entry of its own, except under `igor run`, which
-writes nothing under the key. The key's scope SHALL be the role's instance, and its report SHALL
+where it posts one, else in a condition row of kind `check` with `met: true`. Under `igor run`
+nothing is recorded under the key, on either row. The key's scope SHALL be the role's instance, and its report SHALL
 name as its cure making the Igor's state directory writable.
 
 #### Scenario: A read-only state directory becomes a condition on its host

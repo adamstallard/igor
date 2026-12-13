@@ -26,14 +26,15 @@
 - **Rationale: A finish neither ends a condition's count nor clears it.**
   A two-phase run on a condition's probe item writes several rows: first a run row naming the
   item's probe row, then rows for its read, its push and its review request. Under #228's rework
-  a probe row ends once, at the first row written by the run that took the probe, and that row
-  decides the probe's outcome, and the later rows are ordinary rows. A finish of a killed run
+  every row of the probe item's run names its probe rows; the first after a probe row ends that
+  probe row and decides the probe's outcome, and the later rows, which would otherwise each
+  start a cooldown as a meeting row can, start none. A finish of a waiting run
   writes only later rows of a run already begun, so it clears no condition and ends no
   condition's count of recurrences, with two exceptions. It ends the spec-check key's count
   when the finish itself calls the script and finds it, and the state-directory key's when its
   writes to the held store land, since each of those is what ends that key's count; a start-over is a new run and writes a first row of its own.
   Rejected: a continuation field on those later rows, which #228's rework makes unneeded.
-  Evidence: [#228's *A run already under way counts in the cooldown it lands in* at commit 79fe944b](https://github.com/adamstallard/igor/blob/79fe944ba55325ea57e6abe775c55c0ab9f35fc8/openspec/changes/probe-claim/specs/stuck-conditions/spec.md); at that commit such later rows still count as runs already under way unless they carry #228's continuation field (*A row that continues a probe item's run is no run already under way*), so this entry rests on #228's rework, which #228's author is asked to confirm.
+  Evidence: [#228's *A probe row names its bid, and a void row the probe row it ends* at commit 72c97c5c, #228's head when this entry was last checked; task 13.47 checked an earlier rule at c40f219c](https://github.com/adamstallard/igor/blob/72c97c5c241d43b9e69446e375408450be412063/openspec/changes/probe-claim/specs/stuck-conditions/spec.md#L42-L48): every row a probe item's run writes names its probe rows, the first after a probe row ends it, and the rest start no cooldown.
 - **Rationale: The drafts condition clears when the role's file changes.**
   The condition a draft-only role's handoff opens, under `role:<role>:drafts`, takes no probe. A role that may open only drafts is refused a draft pull request because of something no worker's
   run can change: the role's `allow`, the repository's visibility, or the plan its owner pays

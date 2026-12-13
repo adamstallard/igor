@@ -2654,7 +2654,7 @@ requested (*Review is requested only from those whose review counts*).
 Where the code host refuses a draft because the repository offers none, and the role's
 `allow` lists `draft-pr` and not `pr`, the loop SHALL open no pull request, and the Igor SHALL
 hand off on the item, saying that the repository offers no draft pull requests and naming the
-pushed branch. Before the handoff the loop SHALL write the entry that closes the run's record, and SHALL record the handoff in that closing entry, under the cure key `role:<role>:drafts` and with the repository's name.
+pushed branch. Before the handoff the loop SHALL write the entry closing the run's record, naming the handoff, and a `check` row with `met: true` under the cure key `role:<role>:drafts` that names the repository.
 
 #### Scenario: A role that may open only drafts hands off where there are none
 
@@ -2662,8 +2662,8 @@ pushed branch. Before the handoff the loop SHALL write the entry that closes the
   because the repository offers none
 - **THEN** no pull request is opened, and the Igor hands off on the item, saying that the
   repository offers no draft pull requests and naming the branch it pushed
-- **AND** the handoff is recorded under the cure key that names the role, together with the
-  repository's name
+- **AND** the closing entry names the handoff, and a `check` row under the cure key that names
+  the role holds the repository's name
 
 ### Requirement: A stop or a lost claim after the worker's push ends the step under way
 
