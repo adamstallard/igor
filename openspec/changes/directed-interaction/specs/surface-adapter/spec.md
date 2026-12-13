@@ -8,6 +8,12 @@ failed. On GitHub a read answering with a redirect, as a transferred issue's old
 SHALL count as failed, and a mention in an item's body, which has no id of its own, SHALL be read
 at its item's address.
 
+#### Scenario: A mention read by its id gives its author, text and item state
+
+- **WHEN** the adapter reads a comment mentioning the Igor by the comment's id
+- **THEN** it returns the comment's author, whether that author is a bot account, the comment's
+  text, and whether its item is open
+
 #### Scenario: A mention in a transferred issue's body fails its read
 
 - **WHEN** the adapter reads a mention in the body of an issue since transferred to another
