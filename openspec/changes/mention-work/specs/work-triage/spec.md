@@ -4,9 +4,9 @@
 
 A mention's candidate that *A mention narrows what an Igor may do* lets get work SHALL be triaged
 as a discovered one, an exception to *A mention's candidate is answered without the lane or model
-stage* and to *Items with work already in flight are skipped*: it keeps the held and closed skips,
-gets past the in-flight skip only on the Igor's own pull request, and the model stage judges if it asks for work. If it asks for none or triage skips the item, it SHALL be answered, recorded as
-a skip.
+stage* and *Items with work already in flight are skipped*: it keeps the held and closed skips and
+the deferral gate, passes the in-flight skip only where the mention is on the Igor's own pull
+request, and the model stage judges whether the mention asks for work.
 
 #### Scenario: A request is screened like anything else
 
@@ -28,6 +28,23 @@ a skip.
   choosing an option it offered
 - **THEN** the issue the pull request is for is not skipped as work in flight, and the Igor acts
   on the option
+
+#### Scenario: A request for work on a handed-back issue waits for an answer to the handoff
+
+- **WHEN** an issue was handed back and nobody has replied on it since, and someone with write
+  access, on the Igor's pull request for that issue, asks the Igor to fix it
+- **THEN** the deferral gate holds the issue, and the mention gets only an answer
+
+### Requirement: A mention's candidate that gets no work is answered
+
+Where the model stage finds that a mention asks for no work, or triage skips the candidate that *A
+requested candidate enters triage as an ordinary candidate* triages, the mention SHALL be answered,
+and triage SHALL record a skip.
+
+#### Scenario: A mention on an item outside the lane is answered
+
+- **WHEN** someone with write access asks the Igor to fix an open issue outside the role's lane
+- **THEN** triage records a skip, and the Igor answers the mention
 
 ### Requirement: A proceed on a mention's candidate names the work it gets
 

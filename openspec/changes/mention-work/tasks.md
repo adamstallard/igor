@@ -15,8 +15,9 @@
       `directed-interaction`'s answer. A role whose `allow` lacks `comment` gets no work from a
       mention, filing included, and posts nothing for it
 - [ ] 1.2 A mention that may get work goes through the lane and the model stage like any
-      candidate, and keeps triage's held and closed skips. It gets past only the in-flight skip,
-      and only on the Igor's own open pull request, so it reaches triage as the item that pull request is for. On a proceed,
+      candidate, and keeps triage's held and closed skips and the deferral gate; only a filing run
+      passes the gate (4.6a). Of triage's skips, a mention that may get work gets past only the
+      in-flight skip, and only where it is on the Igor's own open pull request, so it reaches triage as the item that pull request is for. On a proceed,
       its model stage's verdict also names the work: a pickup of the open issue;
       work on the Igor's own artifact, such as acting on a recorded option; or filing an issue,
       the last with the new issue's title. A skip, including one for a mention that asks for no work, gets an answer only,
@@ -28,7 +29,8 @@
       first; filing an issue takes none (4.2). Where the filed issue, or the item the work is for, lands in another repository than the
       mention's, such as the repository of the issue the Igor's pull request is for, read the
       requester's write access there too, and where they lack it, only answer: do no work there
-      and file no issue. On an artifact the Igor authored, the item is the one the artifact is
+      and file no issue. Where that read fails, keep the mention waiting, as `directed-interaction`'s
+      task 2.4 does for a failed read of the author's write access. On an artifact the Igor authored, the item is the one the artifact is
       for, found through the tracker adapter's link from the artifact; a push to the artifact
       claims it too, and the artifact holds no claim. Where the claim fails, answer only
 - [ ] 1.5 Have `directed-interaction`'s mentions source (its task 1.2c) also skip a mention whose
@@ -48,7 +50,11 @@
       not be taken in the `igor serve` process running it, such as #150's consistency read
       waiting for a seat longer than #150 lets it wait, posts no
       reply at all, neither an answer nor `directed-interaction`'s failure line, as *A run that ends to be started over leaves its mention waiting*
-      says. So 1.2c skips a mention whose run replied, handed
+      says, and a handoff that the cause ending it requires does not link the mention. A run doing
+      work that fails for any other cause but a spent seat replies with `directed-interaction`'s
+      failure line (its task 3.3a), with "do this" in place of "answer this" in "I could not answer
+      this". Each of those ends answers the mention except the two below, so
+      `directed-interaction`'s task 1.2c skips a mention whose run replied, handed
       off answering it, was stopped, failed with its reply, or marked it unanswerable, and hands on
       again one whose run handed off for a spent seat or was left to be started over
 - [ ] 1.6 While a condition about a refused command (one `stuck-conditions` opens when a command a
@@ -64,7 +70,10 @@
       execution log, as 2.2 does, so a cycle that hands it on again makes no second model call,
       and, as 2.2 does, run triage's held, closed and in-flight skips on it again when its run starts
 - [ ] 1.7 A go-ahead from someone with write access that lifts a stop and names a recorded option also chooses it; a stop naming
-      one does not. The choice, unlike the go-ahead, is held back for a seat like any request
+      one does not. The mentions source hands such a go-ahead on to triage as a mention, and the
+      no-watermark listing (`directed-interaction`'s task 1.1a) lists it, though both keep out any
+      other go-ahead that lifts a stop. The choice, unlike the go-ahead, is held back for a seat
+      like any request
 - [ ] 1.8 Tests: a request is screened like any other candidate; an answer that acts claims
       first; a claim that fails leaves only an answer; a mention on a held or closed item that
       asks for work gets an answer only; a writer of one repository files nothing in another; a
@@ -190,7 +199,9 @@
       `createIssue`, re-read the mention's item for a stop said after the item was read by the
       cycle that handed the mention on, as `directed-interaction`'s task 3.3a has an answer-only run do before it
       posts; on a stop, file and post nothing, and write the end record marked stopped. A stop
-      said after `createIssue` comes too late to stop the filing; the run goes on and replies
+      that re-read does not see comes too late to stop the filing; the run goes on and replies with
+      the issue's link, and 4.3's fixed reply is posted despite the stop too, since each reply
+      reports what was done before the stop
 - [x] 4.7 Whether `@`, U+200B and a name makes a mention in a Linear issue's description:
       measured on 2026-12-12; the result moved to
       [#251](https://github.com/adamstallard/igor/issues/251) with the other Linear rules, and

@@ -320,6 +320,7 @@
   comment gets one issue from each Igor: a second accepted duplicate, besides a lost state
   branch's, accepted since the person asked both.
   Evidence: one process serves each role, [role-process spec](../role-process/spec.md)
+  Evidence: a condition's scope takes no new items until it clears, [stuck-conditions spec](../stuck-conditions/spec.md); triage skips an item another party holds, [work-triage spec](../work-triage/spec.md)
 - **Rationale: A requested item records who asked and what they said.**
   A requester's words go to the state branch with no check of this change's own. #220's guard
   re-reads the visibility of a run's own repository before writing that run's records. Under a

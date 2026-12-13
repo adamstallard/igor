@@ -187,7 +187,8 @@ another repository only as a link unless that repository is public* covers answe
 Where a mention's work is claimed, or the issue it asks for is filed, in a repository other than
 the mention's, the Igor SHALL do it only for a requester who also has write access in that
 repository, read the way *Authority to instruct is write access on the artifact* reads write
-access, and otherwise only answer.
+access, and otherwise only answer. Where that read fails, the mention SHALL wait, as for a failed
+read of its author's write access.
 
 #### Scenario: A writer of one repository files nothing in another
 
@@ -200,6 +201,15 @@ access, and otherwise only answer.
 - **WHEN** someone with write access to the repository of the Igor's pull request, but none to the
   repository of the issue it is for, chooses an option the Igor offered on that pull request
 - **THEN** the Igor answers only, and claims and pushes nothing
+
+#### Scenario: A failed read of write access in the other repository leaves the mention waiting
+
+- **WHEN** someone with write access to the repository of the Igor's pull request asks the Igor,
+  on that pull request, for an issue to be filed
+  in the repository of the issue the pull request is for, and the read of their write access there
+  fails
+- **THEN** the Igor files nothing and posts nothing, and the mention waits, so a later cycle reads
+  that access again
 
 ### Requirement: A mention whose work is under way or done counts as answered
 
@@ -255,6 +265,31 @@ nothing, so the mention waits.
   ends without publishing, and leaves its item to be started over
 - **THEN** it posts no reply, its end record says it was left to be started over, the mention
   waits again, and the later run that takes the item answers it
+
+### Requirement: A started-over run's handoff answers nothing
+
+Where a run is left to be started over, and the cause that ended it requires a handoff, that
+handoff SHALL NOT link or answer the mention, an exception to *A mention whose work is under way or done counts as answered*;
+the mention waits for the later run.
+
+#### Scenario: A required handoff from a run left to be started over answers nothing
+
+- **WHEN** a run a mention started is left to be started over, and posts a handoff its cause
+  requires
+- **THEN** the handoff does not link the mention, and the mention waits for the later run
+
+### Requirement: A failed work run says so
+
+A run doing work that a mention started, which fails other than on a spent seat budget or by being
+left to be started over, SHALL post the failure reply of `directed-interaction`'s *A mention being
+answered counts as being acted on*, linking the mention: that it could not do the work and that the
+mention's author may mention the Igor again once the fault is fixed. That reply answers the mention.
+
+#### Scenario: A pickup that fails says so
+
+- **WHEN** a pickup a mention started fails because its seat's token is unset
+- **THEN** it replies, linking the mention, that it could not do the work and that the person may
+  mention the Igor again once the fault is fixed, and no later cycle runs for the mention
 
 ### Requirement: A claim taken for a mention holds back a second answer
 
@@ -315,9 +350,11 @@ only answer.
 ### Requirement: A go-ahead that names an option chooses it
 
 A go-ahead from someone with write access that lifts a stop and names an option the Igor recorded
-SHALL be read as choosing that option, an exception to *A stop is read as a stop, never as a
-request*, which reads no go-ahead lifting a stop as a request. A stop naming an option stays only a
-stop. The choice, unlike the go-ahead, SHALL wait for a seat.
+SHALL choose that option and SHALL reach triage as a mention, an exception to three rules that keep
+a go-ahead lifting a stop out of the mentions source: *A stop is read as a stop, never as a
+request*, *Authority to instruct is write access on the artifact* and *A mentions source with no
+watermark finds what still waits*. A stop naming an option stays only a stop. The choice SHALL wait
+for a seat.
 
 #### Scenario: A go-ahead's option waits for a seat
 
@@ -576,9 +613,9 @@ crashed run filed, rather than a new model call giving the mention other work.
 
 A filing run SHALL start on an item handed back that nobody has replied to since, an exception to
 `work-triage`'s *An item handed back is not re-worked until something answers*, since filing does
-not work the item. Where a stop on the mention's item is said before the run calls `createIssue`,
-the run SHALL file and post nothing, and its end record SHALL say it was stopped. That end record
-SHALL count as the mention's answer, as an answer-only run's does.
+not work the item. Where the run's re-read of the mention's item, just before it calls
+`createIssue`, finds a stop, the run SHALL file and post nothing, and its end record SHALL say it
+was stopped. That end record SHALL count as the mention's answer, as an answer-only run's does.
 
 #### Scenario: A filing request on a handed-back item is filed
 
@@ -592,17 +629,20 @@ SHALL count as the mention's answer, as an answer-only run's does.
   calls `createIssue`
 - **THEN** the run files nothing and posts nothing, and its end record says it was stopped
 
-### Requirement: A filing run waits while its item is held for a flagged run
+### Requirement: A filed issue's link is posted despite a stop
 
-Where the item a mention is on is held until a person releases it, because a run on it handed it
-back flagged as needing a person, a filing run for that mention SHALL NOT start until the release,
-as no answer-only run starts on such an item; the mention waits.
+Once a filing run has opened the issue, its reply with the issue's link SHALL be posted even where
+a stop on the mention's item is said after the run's re-read of the item just before
+`createIssue`. The fixed reply that *A filed issue with no reply gets one* posts SHALL be posted
+despite such a stop too. Both are an exception to `directed-interaction`'s *A stop is read as a stop,
+never as a request*, which holds answers back, because the reply reports an action finished before
+the stop.
 
-#### Scenario: A request to file on a flagged-held item waits for the release
+#### Scenario: A mention whose issue was opened before a stop still gets the link
 
-- **WHEN** an item is held because a run on it handed it back flagged, and someone with write
-  access, on that item, asks the Igor to file an issue
-- **THEN** no filing run starts until a person releases the item, and then the issue is filed
+- **WHEN** a filing run has called `createIssue` and the issue is open, and someone then stops the
+  Igor on the mention's item
+- **THEN** the run still replies with the issue's link, and its end record says it filed the issue
 
 ### Requirement: A filing run records its intent before it files
 
