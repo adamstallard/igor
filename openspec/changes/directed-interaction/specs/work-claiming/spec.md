@@ -2,10 +2,9 @@
 
 ### Requirement: An Igor claims before it starts
 
-Every pickup SHALL take a claim on the tracker before any work begins. An Igor MUST NOT produce
-an artifact for an item it has not claimed, save that a reply to a mention, and an issue filed at
-a mention's request where the role claims on another tracker, need no claim, as
-`directed-interaction` allows, since neither comes from a pickup. This rule MUST NOT be
+Every pickup SHALL take a claim on the tracker before any work begins. An Igor MUST NOT produce an
+artifact for an item it has not claimed, save that a reply to a mention needs no claim, as
+`directed-interaction` allows, since a reply comes from a mention, not a pickup. This rule MUST NOT be
 configurable.
 
 #### Scenario: Claim precedes work
@@ -27,9 +26,3 @@ configurable.
 
 - **WHEN** someone with write access mentions the Igor on an item another party holds
 - **THEN** the Igor posts its answer without claiming the item
-
-#### Scenario: An issue filed on another tracker takes no claim
-
-- **WHEN** the role claims on Linear and someone with write access asks the Igor, on a GitHub
-  issue, to file an issue
-- **THEN** the Igor files it on Linear and claims neither the GitHub issue nor the new one

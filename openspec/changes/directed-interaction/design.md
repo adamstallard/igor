@@ -18,10 +18,11 @@ built.
   edit reached `issues?since=` 4 seconds after the edit, stamped with the edit's own time, well
   inside 150 seconds. Each update kind
   was measured once, accurate to about 1.5 seconds either way.
-- **A copied `@` on Linear.** Linear turned a plain `@` and an account name in an issue's
-  description, written through its API, into a user mention. U+200B after the `@` kept it plain
-  text, so task 8.2's rule of writing U+200B after every `@` in a filed issue holds on Linear too.
-- **Finding a filed issue on Linear.** Linear's `searchIssues`, and a filter on the description containing the link, found an issue by the GitHub comment link in its description, as a filed issue carries the link to its mention. Each found it on the first search, made 11 seconds after the issue was made; a sooner search was not tried. The Igor searches only when a later cycle reads the mention again, long after any filing.
+- **Linear.** Two measurements on Linear were taken on 2026-12-12: whether a copied `@` in a
+  Linear issue's description mentions anyone, and whether Linear's search finds an issue whose
+  description links a request. Their results moved to
+  [#251](https://github.com/adamstallard/igor/issues/251), with the rules for a role that claims
+  on Linear that this change used to hold, for whoever adds a Linear adapter.
 - **An `@` inside code on GitHub.** A comment on PR 51 in igor-throwaway-tests naming an
   account only in an inline code span and in a fenced block left the pull request out of
   `issues?mentioned=` for that account, which lists every item where GitHub found a mention of it.

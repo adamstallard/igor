@@ -1156,9 +1156,7 @@ downstream is the same path, and every guardrail applies but one case. A mention
 where the Igor may do no work, such as one another party holds, can only be answered. It gets
 past triage's skips of held, closed and in-flight items, and it bypasses the lane and the model
 stage. An answer claims nothing and opens no artifact, so it takes nothing from a holder and
-reopens nothing closed (`directed-interaction`). One exception: where the role takes its claims
-on another tracker, such as Linear, an issue asked for on GitHub is filed on that tracker, still
-unclaimed, since no claim can be taken on GitHub there. Refusing direct requests to preserve the "finds its own work"
+reopens nothing closed, as the `directed-interaction` spec sets out. Refusing direct requests to preserve the "finds its own work"
 property would be a design principle eating a real use case — self-directed discovery is the
 novel part, not the only part.
 

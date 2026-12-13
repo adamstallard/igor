@@ -153,16 +153,10 @@
   `igor:<role>` label, which names no person, so the requirement names "holds or is assigned"
   separately.
   Evidence: the in-force requirement, [work-claiming spec](../work-claiming/spec.md)
-- **Rationale: Work a mention gets is claimed on the claiming tracker.**
-  Where the role claims on another tracker than the mentioned item's, the work is claimed there,
-  in an issue opened for it, as `work-claiming` already directs for a request made on any surface
-  that is not the claiming tracker, such as Discord. A role that claims on Linear can then act on
-  a mention on GitHub, as it acts on a request in a Discord channel.
-  Evidence: a request on a surface that is not the claiming tracker is claimed on the claiming tracker, [work-claiming spec](../work-claiming/spec.md)
 - **Rationale: An issue filed outside a repository that is not public copies none of its words.**
-  People in the claiming tracker's workspace, or readers of another repository, may have no access
+  Readers of another repository may have no access
   to a repository that is not public (a private or internal one), so copying the mention's words
-  to the tracker or the other repository would show them to readers that repository keeps out. A link
+  to the other repository would show them to readers the mention's repository keeps out. A link
   shows them only to whoever can open the mention.
   Evidence: a private repository's issues are visible only to people given access to it, [GitHub's repository visibility docs](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility)
 - **Rationale: An answer to a question the Igor asked may be acted on.**
@@ -177,12 +171,7 @@
   Evidence: #156 settles that on GitHub every Igor is a GitHub App, and rules out one Igor's review acting on another Igor's work, [#156](https://github.com/adamstallard/igor/pull/156)
 - **Rationale: A person with write access can have an Igor file an issue.**
   The issue goes in the repository of the item the work is for, where that work is tracked: for a mention on the Igor's pull request, the repository of the issue the pull request is for. Filing grants nothing, since a person with write access to the repository it lands in could
-  open the issue themselves. An issue opened on the claiming tracker only to claim a mention's
-  work needs no `issue` in `allow`, as the chat path's issue needs none: it is how the work is
-  claimed, not a filing someone asked for, and requiring `issue` would leave a role that claims
-  on Linear unable to do any work a mention asks for. Where the role claims on another tracker, the issue goes there
-  instead, the tracker where `work-claiming` files a chat request's issue; from a private
-  repository, when filed anywhere but the mention's own repository, it carries only a link and the
+  open the issue themselves. For a mention on a repository that is not public, an issue filed anywhere but the mention's own repository carries only a link and the
   requester's name, as the rationale entry
   *An issue filed outside a repository that is not public copies none of its words* explains. The Igor makes sure no `@` in the issue notifies anybody, which keeps the people a
   request names from being pinged by an issue they did not ask for. Each `@` is followed by

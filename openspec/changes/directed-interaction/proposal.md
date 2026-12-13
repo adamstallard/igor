@@ -161,11 +161,12 @@ to reply to.
   looks for an issue that already links the request, and neutralizes each `@` it copies so the
   issue notifies nobody. Without this, work suggested on a pull request lives only in a comment
   thread, where nothing can discover it or be scoped to it. Opening an issue is a new role
-  action and must be granted like any other, so a mention still cannot widen a role. Where the
-  role claims on another tracker, such as Linear, a mention on GitHub gets no other work, but may
-  still have the issue filed on that tracker. When the mention is on a private repository, that
-  issue carries a link to the mention and who asked, not the words. On this path the Igor takes no
-  claim anywhere, since `work-claiming` lets no claim be taken on GitHub there. `work-claiming` already has an Igor file an issue on the claiming
+  action and must be granted like any other, so a mention still cannot widen a role. A mention on an Igor's pull request files its issue in the repository of the issue that pull
+  request is for, which may be another repository. When the mention is on a repository that is not
+  public and the issue is filed in another repository, the issue carries a link to the mention and
+  who asked, not the words. Roles that claim on another tracker, such as Linear, are left to #251,
+  which holds their rules for whoever adds a Linear adapter to carry into that change. Filing for a
+  mention is separate from the chat path: `work-claiming` already has an Igor file an issue on the claiming
   tracker for a request made in a chat channel, such as Discord.
 - **An answer to a question the Igor asked may be acted on.** An Igor that posts a decision with
   numbered options — bug-hunter's open decisions on a pull request it published, per

@@ -568,9 +568,9 @@ once the condition clears, as a run that failed on a spent seat is retried.
 
 A mention from someone with write access SHALL get work only on an open artifact the Igor authored
 or an open issue with no work in flight, where triage would work it and nobody else holds or is
-assigned it, claimed as *Work a mention gets is claimed on the claiming tracker* says. Any other
-mention from someone with write access SHALL get only an unclaimed reply, or, where the role claims
-on another tracker than the item's, a requested issue filed there, unclaimed.
+assigned it, claimed as *Work a mention gets is claimed first* says. Every other mention from someone
+with write access, including one on such an item that asks for no work, SHALL get only an
+unclaimed reply.
 
 #### Scenario: A mention triage would not work is answered
 
@@ -595,32 +595,11 @@ on another tracker than the item's, a requested issue filed there, unclaimed.
   change the code
 - **THEN** the Igor answers, and changes nothing on the pull request
 
-### Requirement: Work a mention gets is claimed on the claiming tracker
+### Requirement: Work a mention gets is claimed first
 
-Work a mention gets, acting on an option included, SHALL be claimed first, on the claiming tracker:
-on the item the work is for where that item is on the claiming tracker, or else on an issue opened
-there for it, as `work-claiming` says of a request made on another surface. Filing an issue at a
-mention's request SHALL first claim the mentioned item too, save where the role claims on another
-tracker than the mentioned item's, where the filing takes no claim.
-
-#### Scenario: Asked for work where the role claims elsewhere
-
-- **WHEN** the role claims on Linear and someone with write access asks the Igor for work on an
-  open, unheld GitHub issue that triage would work, without asking it to file an issue
-- **THEN** the Igor opens an issue on Linear for the work, linking the mention, claims it there and
-  works it, and takes no claim on GitHub
-
-#### Scenario: An option chosen where the role claims elsewhere is acted on
-
-- **WHEN** the role claims on Linear and someone with write access chooses an option on the
-  Igor's GitHub pull request, opened for a Linear issue
-- **THEN** the Igor claims that Linear issue and acts on the option, and takes no claim on GitHub
-
-#### Scenario: Asked for an issue where the role claims elsewhere
-
-- **WHEN** the role claims on Linear and someone with write access asks the Igor, on a GitHub
-  issue, to file an issue
-- **THEN** the Igor opens the issue on Linear, linking the mention, and takes no claim on GitHub or on Linear
+Work a mention gets, including acting on an option the Igor offered in its own question, SHALL be
+claimed first, on the item the work is for: for a mention on the Igor's pull request, the issue
+that pull request is for. Filing an issue at a mention's request SHALL first claim that item too.
 
 #### Scenario: An answer that acts takes a claim first
 
@@ -841,13 +820,6 @@ arrives once the share is spent SHALL wait, and SHALL be answered once the share
 - **THEN** that run's spend counts against `conversation_share`, and where the share is spent the
   mention waits for it
 
-#### Scenario: Work on an issue opened on the claiming tracker is not answering
-
-- **WHEN** the role claims on Linear, and a mention on a GitHub issue asks for work, which the
-  Igor does in an issue it opened on Linear for the mention
-- **THEN** the run that works the Linear issue is a pickup, and its spend counts as any pickup's,
-  not against `conversation_share`
-
 #### Scenario: Work on an open issue is not answering
 
 - **WHEN** a mention gets an open issue worked
@@ -1025,11 +997,10 @@ is public; a link to the mention stands in for them.
 ### Requirement: A person with write access can have an Igor file an issue
 
 Asked by someone with write access, where a mention may get work under *A mention narrows what an
-Igor may do*, or where the role claims on another tracker, so only an issue there can carry the
-work, the Igor SHALL open an issue on the claiming tracker with what was asked, linking the mention
-and naming who asked, unless an issue already links it. On GitHub it goes in the repository of the
-issue the work is for. No `@` in the issue SHALL notify anybody. The run that files it SHALL NOT
-work it.
+Igor may do*, the Igor SHALL open an issue in the repository of the issue the mention concerns (for a mention on
+the Igor's pull request, the issue that pull request is for), with
+what was asked, linking the mention and naming who asked, unless an issue already links it. No `@`
+in the issue SHALL notify anybody. The run that files it SHALL NOT work it.
 
 #### Scenario: Asked to file an issue by someone with write access
 
@@ -1068,15 +1039,7 @@ work it.
 
 ### Requirement: Filing an issue for a mention needs the `issue` action
 
-A role without `issue` in `allow` SHALL NOT file an issue for a mention, save one it opens on the
-claiming tracker to claim the mention's work: on a tracker where work is claimed by opening an
-issue, refusing that would leave the role unable to do any work a mention asks for.
-
-#### Scenario: A role without the action still claims a mention's work on Linear
-
-- **WHEN** a role that claims on Linear and lacks `issue` in `allow` is mentioned on an open
-  GitHub issue triage would work, and someone with write access asks it to fix that issue
-- **THEN** the Igor opens a Linear issue to claim the work, and works it
+A role without `issue` in `allow` SHALL NOT file an issue for a mention.
 
 #### Scenario: A role without the action files no issue
 
@@ -1087,22 +1050,10 @@ issue, refusing that would leave the role unable to do any work a mention asks f
 ### Requirement: An issue filed outside a repository that is not public copies none of its words
 
 This requirement overrides what *A person with write access can have an Igor file an issue* says of
-carrying what was asked. Where a mention on a repository that is not public (a private or internal one)
-asks for an issue that the Igor files anywhere but in that repository, on another tracker or in
-another repository, the issue SHALL link the mention and name who asked, and SHALL copy no words
-from the mention or its item, so they stay where only the repository's readers can read them.
-
-#### Scenario: A private repository's request reaches Linear as a link
-
-- **WHEN** the role claims on Linear and someone with write access asks the Igor, on an issue in a
-  private repository, to file an issue
-- **THEN** the Linear issue links the mention and names who asked
-- **AND** it holds none of the words the mention or the item contain
-
-#### Scenario: A public repository's request is copied
-
-- **WHEN** the role claims on Linear and the same request is made on a public repository
-- **THEN** the Linear issue carries what was asked, as an issue filed on GitHub does
+carrying what was asked. Where a mention on a repository that is not public (a private or internal
+one) asks for an issue that the Igor files in another repository, the issue SHALL link the mention and
+name who asked, and SHALL copy no words from the mention or its item, so those words stay where
+only the mention's repository's readers can read them.
 
 #### Scenario: A private pull request's request reaches a public issue as a link
 

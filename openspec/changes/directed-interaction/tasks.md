@@ -206,14 +206,11 @@
 
 - [ ] 3.1 A mention gets work done only where triage would work the item and nobody else holds or
       is assigned it: an open artifact the Igor authored, or an open issue with no work in
-      flight. Claim the work on the claiming tracker, as `work-claiming`'s *An organization's
-      Igors claim on one tracker* says of a request made on another surface, whose claim is
-      taken on the claiming tracker: where the role claims on Linear and the mention is
-      on a GitHub issue, open an issue on Linear for the work, linking the mention, claim that
-      and work it; for an option on the Igor's own pull request, claim the Linear issue the pull
-      request is for. Elsewhere it gets an answer only, or an issue filed (8.2) where the role
-      claims on another tracker. A role without `comment` neither
-      answers nor acts
+      flight. Claim the work first, on the item the work is for. Elsewhere it gets an answer
+      only. A role without `comment` neither answers nor acts, as *A role that may not comment
+      does nothing for a mention* says. A role that claims on another tracker, such as Linear,
+      is left to [#251](https://github.com/adamstallard/igor/issues/251), with the rules and
+      tasks for such a role
 - [ ] 3.2 An answer-only mention from someone with write access gets past triage's held,
       in-flight and closed skips, and bypasses the lane and the model stage. A mention that may
       get work goes through the lane and the model stage like any candidate and gets past only
@@ -338,13 +335,12 @@
 ## 8. Filing an issue, and answering an Igor's own question
 
 - [ ] 8.1 A new role action, `issue`, for opening an issue, added to `ACTIONS` in `src/role.ts`
-      and granted nowhere by default. Do not gate the chat path in `src/chat.ts` on `issue`: the
-      issue it opens for a chat request needs no `issue`, and nor does an issue opened on the
-      claiming tracker to claim a mention's work (3.1)
-- [ ] 8.2 Asked by someone with write access where a mention may get work done, claim the item;
-      where the role claims on another tracker, take no claim, since `work-claiming` lets no claim be taken on GitHub there. Then
-      look for an issue that already links the mention, and file one only if none does: in the
-      claiming tracker (on GitHub, the item's repository), naming what was asked, where, and by
+      and granted nowhere by default. Do not gate the chat path in `src/chat.ts` on `issue`: `issue`
+      governs only filing for a mention, and the chat path files under `work-claiming`'s own rule
+- [ ] 8.2 Asked by someone with write access to file an issue, where a mention may get work
+      done, claim the item the work is for (for the Igor's pull request, the issue it is for).
+      Then look for an issue that already links the mention, and file one only if none does: in
+      the repository of the issue the work is for, naming what was asked, where, and by
       whom. So that the issue notifies nobody, write U+200B (zero-width space)
       right after every `@` in it, copied or not, including any inside code, so that one rule
       covers all of it. In every reply to a mention, do the same outside fenced code blocks and
@@ -358,16 +354,12 @@
       reply's code. Do not wrap the copied words in the issue in a code span instead: a backtick or blank line in it would
       end the span early and leave the rest able to mention. Do not work the issue. Use the adapter's
       `findLinking` and `createIssue`, which the chat path already uses
-- [ ] 8.2b Filing on Linear uses a Linear tracker adapter's issue creation and its search for an
-      issue linking the mention. `main` has no Linear adapter, so build the adapter with those two calls
-- [x] 8.2c Measure whether Linear's API finds an issue by a link in its description. Done on
-      2026-12-12 in a test issue in the frontend team of the Linear workspace the Igors use, a team
-      set aside for tests, since deleted. Its description held a GitHub comment link, as a filed
-      issue carries the link to its mention: `searchIssues` on that link or on the link's comment
-      id, and `issues(filter: {description: {contains: <link>}})`, each found it on the first try,
-      11 seconds after it was made, so 8.2b searches with either
-- [ ] 8.2a Where the mention is on a repository that is not public (a private or internal one) and the issue is filed anywhere but in
-      that repository, on another tracker or in another repository, file the issue with a link to
+- [x] 8.2b Filing an issue, and claiming a mention's work, on a tracker other than GitHub, such
+      as Linear: moved, with its rules, its measurement of Linear's search and its tasks, to
+      [#251](https://github.com/adamstallard/igor/issues/251) for whoever adds a Linear adapter,
+      since `main` has none and no test here could check those rules
+- [ ] 8.2a Where the mention is on a repository that is not public (a private or internal one) and the issue is filed in another
+      repository, file the issue with a link to
       the mention and the requester's name only, copying no words.
       Read the repository's visibility from GitHub when filing, not from a cached value, since an
       owner can change a repository's visibility at any time
@@ -390,13 +382,10 @@
       [issue 28](https://github.com/adamstallard/igor-throwaway-tests/issues/28), nobody was
       notified, whereas the App's control comment with a plain `@`, on issue 27, sent a
       notification. Measured 2026-12-05; written into 8.2
-- [x] 8.7b Measure whether `@`, U+200B and a name makes a mention in a Linear issue's description,
-      as 8.7a did on GitHub. Done on 2026-12-12 in the same test issue, written through
-      `issueCreate`: a plain `@` and the name became a user mention node, with its `notify`
-      attribute unset, which Linear's API documentation describes as a mention that does not
-      notify; `@`, U+200B and the name stayed plain text. So 8.2's U+200B rule applies on Linear
-      unchanged. Whether a plain `@` notifies there was not measured, since U+200B makes no mention
-      at all
+- [x] 8.7b Whether `@`, U+200B and a name makes a mention in a Linear issue's description:
+      measured on 2026-12-12; the result moved to
+      [#251](https://github.com/adamstallard/igor/issues/251) with the other Linear rules, and
+      states it
 - [ ] 8.8 Tests for each, including an edited-in question, a reply from someone without write
       access, a second request for the same issue, a copied `@` (compare code points, since
       U+200B is invisible), a fence line inside a `<details>` block, and a filed issue that a role's query finds
