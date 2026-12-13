@@ -1153,11 +1153,15 @@ a holder and reopens nothing closed, as the `directed-interaction` spec sets out
   wherever it can: when none of the role's seats, the model subscriptions the role pays
   with, has headroom left, the role's process posts a fixed reply with the earliest hour a seat is back, and a
   role that is paused, or has spent its `conversation_share`, the share it may spend answering,
-  posts a fixed reply of its own. Silence is the worst available response, yet two cases stay
-  silent. One is a role that has spent its overall `budget_share`, as opposed to a role whose
-  seats have no headroom: igor's budget code computes no hour for it, and `directed-interaction`
-  posts no reply that cannot name one. The other is a role configured with `conversation_share: 0`,
-  which has turned answering off, unlike a role that has spent a nonzero share. No model writes these replies, so they spend nothing
+  posts a fixed reply saying so, one for each. Silence is the worst available response, yet four cases stay
+  silent, listed next. One is a role that has spent its overall `budget_share`, as opposed to a role whose
+  seats have no headroom: igor's budget code computes no hour for it, and the role's process, under
+  `directed-interaction`, posts no seat reply that cannot name an hour. Another is a role configured with `conversation_share: 0`,
+  which has turned answering off, unlike a role that has spent a nonzero share. A mention whose
+  author's write access could not be read waits with no reply, since only a confirmed writer is
+  told anything, and a mention in a private repository gets none while the lore store is public,
+  since `visibility-guard` keeps an Igor whose store is public from working a private
+  repository, so that its words stay off the public state branch. No model writes the fixed replies, so they spend nothing
   (`directed-interaction`).
 
 **Audit what was accepted.** Every instruction acted on, who gave it, and what changed as a

@@ -108,7 +108,7 @@
       only to a mention whose author a read showed to have write access (one waiting because that
       read failed gets nothing, 2.4), with the earliest hour a seat is back, marked approximate where a `seat-budget` handoff would mark
       it, whether or not a discovery source returned the item that cycle. Post it only if the
-      mention has no such reply yet, the role is not also paused (a mention of a paused role gets
+      mention has no such reply yet, the mention is not also held back for a pause (such a mention gets
       1.2h's pause reply instead), and some seat's return hour can be stated; for a role held by
       its `budget_share`, none can, since the share bounds the role's own spend and `src/budget.ts`
       states no reset hour for a role passed over for it. That reply does not answer the mention. Keep a held mention
@@ -319,7 +319,7 @@
 - [ ] 5.0a Reply once to each mention from someone a read showed to have write access (not one
       whose read failed, 2.4) left
       waiting because the share, or its requester's part of it, is spent, linking it and saying the answer waits until the share
-      allows, only if no such reply links it yet, the role is not paused (1.2h's reply goes
+      has room again, only if no such reply links it yet, the mention is not held back for a pause (1.2h's reply goes
       instead), and the role's `allow` has `comment`; that reply
       does not answer the mention, and posting it is not an answering run
 - [ ] 5.1 A `conversation_share` key in the role file, merged monotonically: a role
