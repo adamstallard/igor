@@ -118,8 +118,8 @@
   the mention again, and preventing that would need a record that survives the loss of the records.
   One duplicate reply, visible on the item, is the accepted cost, and `work-discovery` lists it
   among the losses lost state may cause.
-  It is the only duplicate accepted. A takeover, where a new process serves the role in place of
-  one that no longer does, adds none: under #242, which archives before this change, the
+  It is the only duplicate reply accepted; `mention-work` accepts a second filed issue for the same loss. A takeover, where a new process serves the role in place of
+  one that no longer does, adds no duplicate reply or issue: under #242, which archives before this change, the
   displaced process stops its workers before any of them claims, publishes or posts, and a reply
   a worker posted before then answers the mention, so the mentions source skips it.
   Evidence: every run's transcript and outcome, the execution log's records among them, are written to the state branch, [task-execution spec](../task-execution/spec.md)
@@ -219,11 +219,11 @@
   *An issue filed elsewhere for a mention in a private or internal repository copies none of the mention's words* explains. The Igor makes sure no `@` in the issue notifies anybody, which keeps the people a
   request names from being pinged by an issue they did not ask for. Each `@` is followed by
   U+200B, a zero-width space, rather than the copied words being wrapped in a code span, which a
-  backtick or blank line in them would end early. Writing `@` as `&#64;` does not work either: it
-  still mentions, since GitHub decodes the entity first. The accepted cost is that the hidden character copies with the text,
-  so a literal search for `@name` misses the issue.
+  backtick or blank line in them would end early.
   Evidence: a private repository's issues are visible only to people given access to it, [GitHub's repository visibility docs](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility); write access includes opening issues, [GitHub's repository roles](https://docs.github.com/en/organizations/managing-user-access-to-your-organizations-repositories/managing-repository-roles/repository-roles-for-an-organization)
-  Evidence: on 2026-12-05 in adamstallard/igor-throwaway-tests, `&#64;name` rendered a mention link and recorded a `mentioned` event, [issue 23](https://github.com/adamstallard/igor-throwaway-tests/issues/23); `@`, U+200B and the name rendered as plain text with no `mentioned` event, [issue 27](https://github.com/adamstallard/igor-throwaway-tests/issues/27#issuecomment-7445984830); that form, posted by the igor-generalist App on issue 28, notified nobody, [issue 28](https://github.com/adamstallard/igor-throwaway-tests/issues/28); the App's plain `@` on issue 27 notified within about 20 seconds, [issue 27](https://github.com/adamstallard/igor-throwaway-tests/issues/27) (igor-throwaway-tests is a private repository; its links open only for its collaborators)
+    Evidence: `@` followed by U+200B in a comment the App posted notified nobody, issue 28 in the
+  entry *A requester's words are ingested content*. An issue body renders the same Markdown as a
+  comment, which that entry's other measurements, on comments and a pull request body, show.
 - **Rationale: A run doing work gets the issue it works in full.**
   A run acting on an option chosen on the Igor's pull request does the work of the issue that
   pull request is for, and a mention's pickup does its issue's work, each as any pickup of that
@@ -234,8 +234,10 @@
   covers answer-only runs alone.
   Evidence: GitHub lets a pull request be linked to, and close, an issue in another repository, with nothing tying the two repositories' visibility, [GitHub docs on linking a pull request to an issue](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue)
 - **Rationale: Under a refused-command condition a mention is held only once triage gives it work.**
-  A mention held under a condition about a refused command is one that gets work, whose run does
-  the role's work with its commands, so it can be the condition's probe. Whether a mention gets
+    A mention held under a condition about a refused command is one that triage gives work other
+  than filing an issue. The run doing that work runs the role's commands, so it can be the
+  condition's probe. A filing run runs no command, so it cannot test the fault; a mention asking
+  for one is not held, and its issue is filed and the mention answered. Whether a mention gets
   work is triage's verdict, so triage judges it before anything holds it.
   Evidence: `exercisedNothing` treats a run as testing nothing only where it started no worker or its credential was refused, [src/conditions.ts](../../../src/conditions.ts)
 - **Rationale: A filed issue is found by its record, not by search.**

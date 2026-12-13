@@ -4,10 +4,9 @@
 
 A mention's candidate that *A mention narrows what an Igor may do* lets get work SHALL be triaged
 as a discovered one, an exception to *A mention's candidate is answered without the lane or model
-stage*: it keeps the held and closed skips, passes the in-flight skip only on the Igor's own pull
-request, and goes through the lane and the model stage, which also judges whether the mention asks
-for work. If it asks for none, or triage skips the item, it SHALL get the answer, recorded as a
-skip.
+stage* and to *Items with work already in flight are skipped*: it keeps the held and closed skips,
+gets past the in-flight skip only on the Igor's own pull request, and the model stage judges if it asks for work. If it asks for none or triage skips the item, it SHALL be answered, recorded as
+a skip.
 
 #### Scenario: A request is screened like anything else
 
@@ -47,8 +46,7 @@ and as discovery's.
 
 Where a cycle's cap on model calls leaves a mention's candidate untriaged, and it shares its
 `updatedAt` with a candidate from the mentions source that triage took that cycle, it SHALL NOT be
-dropped, an exception to *A candidate left untriaged is not a candidate triage decided about*, and
-the mentions source SHALL keep its watermark below the mention.
+dropped, an exception to *A candidate left untriaged is not a candidate triage decided about*.
 
 #### Scenario: A mention's tie is not conceded
 

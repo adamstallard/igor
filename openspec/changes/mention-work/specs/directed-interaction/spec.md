@@ -165,9 +165,10 @@ gets only a link to it* covers answer-only runs alone.
 
 ### Requirement: Work in another repository needs write access there
 
-Where the work or issue a mention asks for lands in a repository other than the mention's, the Igor
-SHALL do it only for a requester with write access there too, read as *Authority to instruct is
-write access on the artifact* reads it, and otherwise only answer.
+Where a mention's work is claimed, or the issue it asks for is filed, in a repository other than
+the mention's, the Igor SHALL do it only for a requester who also has write access in that
+repository, read the way *Authority to instruct is write access on the artifact* reads write
+access, and otherwise only answer.
 
 #### Scenario: A writer of one repository files nothing in another
 
@@ -178,9 +179,8 @@ write access on the artifact* reads it, and otherwise only answer.
 ### Requirement: A mention whose work is under way or done counts as answered
 
 A handoff from a run that a mention started and that claimed the item SHALL link the mention and
-answer it, save one for a spent seat, which says only that the budget ran out, so the mention is
-answered later. Once a run has acted on an option a mention chose and replied linking the mention,
-that reply SHALL keep answering the mention after the run releases its claim.
+answer it. The exception is a handoff posted because the run's seat ran out of budget: it does not
+answer the mention, which is answered later. An option a mention chose SHALL be acted on once.
 
 #### Scenario: A handoff answers the mention
 
@@ -202,10 +202,10 @@ that reply SHALL keep answering the mention after the run releases its claim.
 
 ### Requirement: A claim taken for a mention holds back a second answer
 
-While a run a mention started holds a claim it took for that mention, and the process that started
-the run still serves the role, as #242's serving record, which names the process serving each role,
-shows, the mentions source SHALL NOT hand the mention on again. A claim left by a process that no
-longer serves the role SHALL hold nothing back.
+While a run a mention started holds a claim it took for that mention, the mentions source SHALL NOT
+hand the mention on again, provided the process that started the run still serves the role.
+`role-process`'s serving record, which names the process serving each role, shows whether it does.
+A claim left by a process that no longer serves the role SHALL hold nothing back.
 
 #### Scenario: A claim under way holds back a second answer
 
@@ -221,9 +221,9 @@ longer serves the role SHALL hold nothing back.
 
 ### Requirement: A filed issue with no reply gets one
 
-Where the execution log records an issue filed for a mention and no reply answers the mention, the
-process serving the role in the cycle that finds this SHALL post a fixed reply with the issue's
-link, starting no run and spending no share.
+Where the execution log records an issue filed for a mention, no reply answers the mention, and no
+run the mention started is under way, the process serving the role in the cycle that finds this
+SHALL post a fixed reply with the issue's link, starting no run and spending no share.
 
 #### Scenario: Filed, but the reply was never posted
 
@@ -255,6 +255,12 @@ closed, that run SHALL only answer.
 - **THEN** it keeps its earlier triage verdict, recorded in the execution log so that a restart
   keeps it too, and no model call triages it again
 
+#### Scenario: A waiting mention whose issue someone else took gets only an answer
+
+- **WHEN** a mention asking for work on an open issue waits for the share, and another party
+  claims the issue before the share has room again
+- **THEN** once the share has room, the Igor answers the mention and does no work on the issue
+
 ### Requirement: A go-ahead that names an option chooses it
 
 A go-ahead from someone with write access that lifts a stop and names an option the Igor recorded
@@ -285,12 +291,11 @@ stop. The choice, unlike the go-ahead, SHALL wait for a seat.
 
 ### Requirement: Under a refused-command condition a mention is held only once triage gives it work
 
-While a condition about a refused command stops the role, a mention SHALL be handed on to triage,
-which still runs, and SHALL be held back, with the pause reply, only where triage gives it work, an
-exception to *A mention waiting while its role is paused is told so*, which holds a mention before
-triage. A held mention SHALL keep its verdict, as one waiting for the share does. A mention that
-triage gives no work is answered, under *No answer-only mention is held for a refused-command
-condition*.
+While a condition about a refused command stops the role, every mention SHALL go to triage. Only
+one that triage gives work other than filing an issue, which runs no command, SHALL be held back,
+with the pause reply: an exception to *A mention waiting while its role is paused is told so*,
+which holds mentions back before triage. A held mention SHALL keep its verdict, as one waiting for
+the share does. A filing request is filed and answered without being held.
 
 #### Scenario: Under a refused-command condition a mention is held only after triage gives it work
 
@@ -301,20 +306,6 @@ condition*.
   is stopped, judges it before anything holds it
 - **AND** only where triage gives the mention work is it held back, and the pause reply posted;
   otherwise it is answered
-
-#### Scenario: A public repository's pause reply leaves out the refused command
-
-- **WHEN** a condition on a refused command stops the role, and someone with write access asks
-  the Igor for work on an open issue its triage would give work, in a public repository
-- **THEN** the reply names the condition's cure key and the setting to change
-- **AND** it does not quote the refused command
-
-#### Scenario: A private repository's pause reply leaves out the refused command too
-
-- **WHEN** a condition on a refused command stops the role, and someone with write access asks
-  the Igor for work on an open issue its triage would give work, in a private repository
-- **THEN** the reply names the condition's cure key and the setting to change
-- **AND** it does not quote the refused command, which stays in the execution log
 
 ### Requirement: A requested item records who asked and what they said
 
@@ -375,11 +366,6 @@ anybody. The run that files it SHALL NOT work it.
 
 - **WHEN** the request's words hold a blank line before `@alice`
 - **THEN** the filed issue still notifies nobody
-
-#### Scenario: A filed issue is discovered like any other
-
-- **WHEN** a filed issue matches a role's query and lane
-- **THEN** that role's Igor finds and triages it as it would any issue, whichever Igor filed it
 
 ### Requirement: A filed issue is found by its record, not by search
 

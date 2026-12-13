@@ -26,10 +26,11 @@
       still serves the role. A handoff from such a run links the
       mention and answers it, unless posted when the run's seat was spent. A run doing work starts as any pickup does and writes no answer-only start or end
       record (`directed-interaction`'s task 3.3), so where its reply fails, mark the mention
-      unanswerable on the run's own row in the execution log, as `directed-interaction`'s task 3.3c does on an answer-only run's end record
+      unanswerable on the run's own row in the execution log, as `directed-interaction`'s task 3.3c does on an answer-only run's end record, and have the
+      mentions source skip a mention whose run row marks it so
 - [ ] 1.6 While a condition about a refused command stops the role, hand a mention on an item in
       the role's lane to triage before holding it, and hold it, with the pause reply, only where
-      triage gives it work. A mention that task 1.1 allows only an answer needs no triage for this, and is
+      triage gives it work other than filing an issue. A mention that task 1.1 allows only an answer needs no triage to decide whether it is held, and is
       answered, as `directed-interaction`'s task 1.2h says. Keep a held mention's verdict in the
       execution log, as 2.2 does, so a cycle that hands it on again makes no second model call
 - [ ] 1.7 A go-ahead from someone with write access that lifts a stop and names a recorded option also chooses it; a stop naming
@@ -54,8 +55,8 @@
       watermark below it, though no reply says it waits
 - [ ] 2.2 Keep the triage verdict of a mention waiting for the share in the execution log, so that
       the verdict survives a restart, and so that a cycle that hands the mention on again makes no
-      second model call for it. Still run triage's held,
-      closed and in-flight skips on it again
+      second model call for it. Still run triage's held
+      and closed skips on it again
       when its run starts, since the item may have changed while it waited; where one skips it,
       the run only answers
 
@@ -64,8 +65,8 @@
 - [ ] 3.1 The run's entry in the execution log carries the requester and their words for a
       requested item. Write the words only as an item's own content may reach the state branch:
       redacted as #217 redacts every state-branch write, which removes secrets such as
-      tokens; #217 is an open pull request, so write the words only once its code has merged. The
-      requester's name and the link need no such wait. For a mention from a repository that is not public (a private or internal one),
+      tokens. #217 archives and is built before this change in the archive order issue #204 sets,
+      so its redaction exists when this is built. For a mention from a repository that is not public (a private or internal one),
       write a link to the mention instead of the words where the state branch's repository is
       public
 - [ ] 3.2 Test that discovered items are unchanged
@@ -87,10 +88,10 @@
       line in it would end the span early and leave the rest able to mention. Accept the second issue that a lost state branch can cause between filing and replying, as
       *A filed issue is found by its record, not by search* does. Do not work the
       issue. Use the adapter's `createIssue`, which the chat path already uses
-- [ ] 4.3 Where an execution-log record of a filed issue names a mention and no reply that counts as its answer under `directed-interaction`'s task 1.2c links it, have the serving process post a fixed-text reply with the issue's link in
+- [ ] 4.3 Where an execution-log record of a filed issue names a mention, and the mention has no reply counting as its answer under `directed-interaction`'s task 1.2c and no run under way (1.5), have the serving process post a fixed-text reply with the issue's link in
       the cycle that finds this, starting no run and spending no share, and have
-      `directed-interaction`'s mentions source (its task 1.2c) not skip the mention until that
-      reply exists
+            `directed-interaction`'s mentions source (its task 1.2c) keep the mention unanswered, holding
+      its watermark, until that reply exists, unless 1.5 skips it
 - [x] 4.4 Filing an issue, and claiming a mention's work, on a tracker other than GitHub, such
       as Linear: moved, with its rules, its measurement of Linear's search and its tasks, to
       [#251](https://github.com/adamstallard/igor/issues/251) for whoever adds a Linear adapter,
@@ -99,7 +100,9 @@
       repository, file the issue with a link to
       the mention and the requester's name only, copying no words.
       Read the repository's visibility from GitHub when filing, not from a cached value, since an
-      owner can change a repository's visibility at any time
+      owner can change a repository's visibility at any time. Where that read fails, copy no
+      words, as for a repository that is not public
+
 - [ ] 4.6 Decline where the role does not grant the action, and do nothing for a requester
       without write access
 - [x] 4.7 Whether `@`, U+200B and a name makes a mention in a Linear issue's description:
@@ -107,8 +110,7 @@
       [#251](https://github.com/adamstallard/igor/issues/251) with the other Linear rules, and
       states it
 - [ ] 4.8 Tests: a second request for the same issue files nothing; a copied `@` in the issue
-      notifies nobody (compare code points, since U+200B is invisible); a filed issue that a
-      role's query finds is discovered like any other; a run that filed an issue and stopped
+      notifies nobody (compare code points, since U+200B is invisible);  a run that filed an issue and stopped
       before replying gets its reply from the record
 
 ## 5. Answering an Igor's own question
@@ -140,3 +142,7 @@
       `MODIFIED` copy of *A requested item records who asked and what they said* that removes
       the link rule and its scenario *A private repository's words stay off a public state
       branch*
+- [ ] 7.2 `lore-from-corrections`, an open change, adds `propose-lore` to `role-config`'s *A role's
+      `allow` names only actions from a closed vocabulary*, which this change adds `issue` to. It
+      archives after this change in #204's order, and a `MODIFIED` copy replaces the whole
+      requirement, so its copy must carry `issue`. Check before archiving that it does
