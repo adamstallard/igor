@@ -210,19 +210,27 @@
   coming and, where the condition names a cure, what would fix it; a second reply each cycle
   would only add noise. A condition without a discriminator, such as which credential failed,
   clears only through a probe item after its cooldown; one with a discriminator also clears
-  when its value changes, but the argument below is about a condition without one. The source
-  holds back every mention the role would handle, but for the exceptions below, so for a role whose only incoming work is
-  mentions, nothing but a held mention could ever be the probe; without one, that role's
-  condition would never clear. So the earliest held mention is the probe, provided its run could
-  hit the condition's fault. Under a condition about a refused command, no answer-only mention is held at all. A run answering such a mention
-  may answer, as for "why does this fail?", without running a command, so it cannot test the
-  fault: as a probe it would clear the condition uncured, and held it would wait until a discovered item
-  probes and clears the condition, since curing the command does not clear the condition: only a probe whose run does not meet the fault again clears it; for a role asked mostly
-  questions, that may never come. So it
-  is answered, and its row settles nothing for that condition. #228's take rule lets a scope take its probe item only where its claim on the item holds, and
-  an answer-only run takes no claim, so this change adds *An answer-only probe item is taken
-  without a claim*; its Rationale entry in `stuck-conditions`' decisions.md gives the reasoning.
+  when its value changes, but the argument below is about a condition without one. The source holds back every mention the role would handle, but for the exceptions *A mention
+  waiting while its role is paused is told so* names, such as a stop, and the one the next entry
+  gives. A probe item is an item the stopped scope would take, and while the role takes nothing
+  else, a role whose only incoming work is mentions has nothing but a held mention to probe with;
+  without one, its condition would never clear. So the earliest held mention is the probe,
+  provided its run could hit the condition's fault, as a refused command's run, the next entry
+  shows, may not. #228 (`probe-claim`), which archives before this change, has a scope take its
+  probe item only while the scope's claim on the item is in force, and an answer-only run takes no
+  claim, so this change adds *An answer-only probe item is taken without a claim*; its Rationale
+  entry in `stuck-conditions`' decisions.md gives the reasoning.
   Evidence: a condition stops its scope, the role or seat it names, from taking new items and says what would cure it, and clears through a probe item after a cooldown, or, where it carries a discriminator, when the discriminator changes, [stuck-conditions spec](../stuck-conditions/spec.md)
+- **Rationale: No answer-only mention is held for a refused-command condition.**
+  A refused-command condition stops the role, yet *No answer-only mention is held for a refused-command
+  condition* excepts from the hold a mention whose run would only answer it and claim no
+  item, and *A refused-command condition does not stop an answer-only run* lets that run start.
+  Such a run may answer, as for "why does this fail?", without running the command, so it cannot
+  be relied on to test the fault: as a probe it could clear the condition uncured. Held, it would
+  wait until a discovered item probes and clears the condition, since allowing the command does
+  not clear the condition, only a probe whose run does not meet the fault again; for a role asked
+  mostly questions, such an item may never come. So the mention is answered, and its run's row in
+  the execution log settles nothing for that condition.
   Evidence: `exercisedNothing` treats a run as testing nothing only where it started no worker or its credential was refused, so a worker run with no commands counts as a probe's test of a refused-command condition and would clear it, [src/conditions.ts](../../../src/conditions.ts)
 - **Rationale: An answer-only run gets an issue from another repository only as a link unless that repository is public.**
   A run answering a mention on the Igor's pull request draws on the issue the pull request is for,
