@@ -116,10 +116,14 @@
       intent record keeps no title, as where `visibility-guard` wrote it without its content, and
       the filing run's listing finds no issue linking the mention, triage the mention again for a title. Post
       no fixed reply for a filed issue while a condition other than a refused-command one stops
-      the role, and post it once the condition clears. Treat a run that
+      the role, and post it once the condition clears. Treat a run doing work on an item that
       a `stuck-conditions` stop ends, under `stuck-conditions`' *A stop ends the runs under way
-      in its scope, unpublished, and they start over*, which probe-claim (#228) adds, as left to be started over (1.5), and let neither
-      that stop nor a refused-command condition end a filing run
+      in its scope, unpublished, and they start over* (added by probe-claim, #228), as left to be
+      started over (1.5); this does not cover a filing run. A refused-command condition ends no filing
+      run; where another condition's stop ends one, write its end record marked ended by a
+      condition, which answers nothing, so the mention waits. With `conversation_share` at 0,
+      where a kept verdict's run would now only answer, its item being closed, held by another
+      party or with work in flight when the run starts, let the mention stop waiting, unanswered
 
 ## 2. Budget
 

@@ -322,10 +322,10 @@
   an answer.
   Evidence: a candidate whose repository and the store are a mismatch is skipped before triage, [visibility-guard spec](https://github.com/adamstallard/igor/pull/220)
 - **Rationale: A run that ends to be started over leaves its mention waiting.**
-  Only a run that does work for a mention can end this way: the steps an `igor serve` process may
-  be unable to take, such as #150's consistency read waiting for a seat, belong to work runs, and
-  an answer-only run has none of them. Such a run, ending without publishing because such a step
-  could not be taken, leaves its item to a later run, which starts it over and answers the mention. A failure
+  A run doing work for a mention can end without publishing in two ways. Its `igor serve` process
+  may be unable to take a step, such as #150's consistency read when no seat is free there; or a
+  `stuck-conditions` stop may end it. Either way, a later run starts that work over and answers
+  the mention. A failure
   reply would count as the answer and ask the person to mention the Igor again, though nothing is
   broken and the answer is still coming. So the run posts nothing, and its end record does not count as the mention's
   answer.

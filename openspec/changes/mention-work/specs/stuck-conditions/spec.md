@@ -22,10 +22,10 @@ stop just before each write outside the execution log*.
 ### Requirement: A filing run's row carries a cure key only for its own GitHub call
 
 A filing run's row SHALL carry a cure key only where its own GitHub call failed in a way that has a
-cure key, as a refused App credential does, and so never a refused command's key. A row the run
-writes while a condition stops its scope counts as nothing toward that condition, though it may
-open another, as *In a stopped scope, only probe runs settle its condition* says of any row that is
-not a probe's.
+cure key, as a refused App credential does, and so never a refused command's key. Where a condition
+that clears by a probe item stops the run's scope, a row the run writes counts as nothing toward
+that condition, though the row may open another, as *In a stopped scope, only probe runs settle its
+condition* says of any row that is not a probe's.
 
 #### Scenario: A filing run whose App credential is refused opens the Igor-scoped condition
 
