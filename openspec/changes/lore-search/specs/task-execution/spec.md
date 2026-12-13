@@ -400,7 +400,10 @@ only names and fixed words* SHALL bind the ending row and every row written afte
 
 #### Scenario: A refused draft's single row, which records the step and ends the run, keeps the run's denials
 
-- **WHEN** a two-phase run probing `stuck-conditions`' drafts key has its draft refused, so the row
-  written at that step also ends the run, the run is not flagged, and it was given no answer more
-  private than the lore repository, since `lore-firing` gives such a run a flagged run's ledger row
+- **WHEN** a two-phase run is the probe of `stuck-conditions`' drafts condition, the code host
+  refuses its draft, and its role's `allow` lacks `pr`, so it cannot open the pull request ready
+  instead and the run ends at the refusal, writing one row that both records the drafts key's step
+  and ends the run
+- **AND** the run is not flagged, and was given no answer more private than the lore repository,
+  since `lore-firing` gives a run given such an answer a flagged run's ledger row, flagged or not
 - **THEN** that row keeps each command the sandbox denied, whole, as any run's row does
