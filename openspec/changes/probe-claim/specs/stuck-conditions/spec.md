@@ -41,11 +41,11 @@ complete list of them, and SHALL fail whole if one of them, or their list, is un
 
 ### Requirement: A probe row names its bid, and a void row the probe row it ends
 
-A probe row is what an Igor appends to bid for a probe, one per key its item probes. It SHALL name
-that key, the occurrence row of the condition's current cooldown as its bid read it, the item and a
-unique identifier, and SHALL count in that cooldown whatever its storage order. A void row SHALL
-name the identifier of the probe row it ends. A probe item's run row SHALL name, and so end, each
-probe row of its bid, and SHALL count in each one's cooldown while that one's condition is open.
+An Igor bids for a probe with one probe row per key its item probes. The row SHALL name that key,
+the current cooldown's occurrence row as its bid read it, the item and a unique identifier, and
+SHALL count in that cooldown whatever its storage order. A void row SHALL name the identifier of
+the probe row it ends. A probe item's run row SHALL name, and so end, each probe row of its bid,
+and SHALL count in the cooldown of each one not lapsed, ended at a 14-minute gap or by its condition clearing.
 
 #### Scenario: A void row names the probe row it ends
 
@@ -100,8 +100,7 @@ change may end a probe with a row of its own kind.
 ### Requirement: An occurrence row carries an identifier, and a cooldown has one occurrence row
 
 Every run row, `check` row (an observation spending no item) and void row SHALL carry an
-identifier unique in the log; a probe row names its occurrence row by that identifier. Of the run rows
-counting in a cooldown that meet the condition, runs under way included, the first in storage
+identifier unique in the log; a probe row names its occurrence row by that identifier. Of the meeting run rows and `check` rows counting in a cooldown, rows of runs already under way included, the first in storage
 order in a reader's read SHALL be the occurrence row starting the next cooldown; a later
 one SHALL count as no further recurrence, and a row naming one counts in the cooldown the first
 starts.
@@ -800,10 +799,10 @@ so every reader counting runs, such as spend attribution, skips them.
 
 - **WHEN** a condition's cooldown has passed and one Igor's probe row decides, under *Exactly one
   Igor takes a due probe, decided by the log after it writes*
-- **THEN** no other Igor takes a probe item for that condition until that probe row has ended, in
-  one of the ways *What ends a probe row* lists, save where a row filed late at midnight decides
-  too, as *Exactly one Igor takes a due probe, decided by the log after it
-  writes* allows, or a clear another way ended the row and the condition reopened
+- **THEN** no other Igor takes a probe item for that condition, save a second taker *Exactly one
+  Igor takes a due probe, decided by the log after it writes* allows: where a row filed late at
+  midnight lands ahead of that probe row and decides for some readers, or, once that probe row
+  has ended in one of the ways *What ends a probe row* lists, where the probe is due again
 
 #### Scenario: The count survives the process
 
@@ -813,9 +812,9 @@ so every reader counting runs, such as spend attribution, skips them.
 ### Requirement: A condition clears by not recurring, and a probe is what observes that
 
 A condition SHALL clear by not recurring, with no outside sign of the cure. After a cooldown the
-scope SHALL take the next item as its probe, and another only once a probe item settled nothing,
-save the second taker that *Exactly one Igor takes a due probe, decided by the log after it
-writes* allows by design. *Which probe runs settle a condition* says how their runs settle it. A condition with a
+scope SHALL take the next item as its probe, and another only once a probe item settled nothing
+or where *Exactly one Igor takes a due probe, decided by the log after it writes* allows a
+second taker. *Which probe runs settle a condition* says how probe runs settle the condition. A condition with a
 discriminator SHALL also clear the moment its scope yields a new discriminator.
 
 #### Scenario: A cured condition clears itself
@@ -831,10 +830,8 @@ discriminator SHALL also clear the moment its scope yields a new discriminator.
 #### Scenario: One item, not a resumption
 
 - **WHEN** a scope is probing
-- **THEN** it takes one item, or more where *Exactly one Igor takes a due probe, decided by the log
-  after it writes* lets another through or a clear another way ended its row and the condition
-  reopened, and stops again
-  until their outcome is known
+- **THEN** it takes one item, or two where *Exactly one Igor takes a due probe, decided by the log
+  after it writes* allows a second taker, and stops again until their outcome is known
 
 #### Scenario: A changed discriminator clears without a probe
 

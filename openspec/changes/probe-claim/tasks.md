@@ -65,8 +65,7 @@
       rows it names*
 - [ ] 1.4 Expose, beside `conditionOf`, which probe row holds the scope, so the caller can tell
       whether it is its own
-- [ ] 1.4a An unended probe row of an earlier cooldown holds the scope for its key until its run
-      row, void row or lapse ends it, even after a later occurrence lands: task 1.2 finds it as
+- [ ] 1.4a An unended probe row of an earlier cooldown holds the scope for its key until it ends by any of the ends *What ends a probe row* lists, even after a later occurrence lands: task 1.2 finds it as
       the row holding the scope, task 1.4 exposes it, and no probe row of the new cooldown
       decides, so none of its probe items is taken or judged meanwhile. Tests: *A probe row of
       an earlier cooldown holds the scope after a later occurrence*. A probe is due only while
@@ -115,8 +114,8 @@
       Igor whose clock is 3 minutes off bids for no probe*, *An Igor whose clock is 3 minutes
       ahead judges no cooldown*, *An Igor whose clock steps back during a probe run stops its
       keepalives* and *An Igor whose clock is 1 minute off bids as usual*
-- [ ] 2.9 Judge a condition's probe outcome once every probe row taken in the cooldown has ended: it
-      clears where at least one probe run counts as clearing and none meets it, and stops the scope
+- [ ] 2.9 Judge a cooldown's probe outcome, once every probe row of that cooldown in the log has ended
+      and the wait of tasks 2.10 and 2.12 has passed: the condition clears where at least one probe run counts as clearing and none meets it, and stops the scope
       for a cooldown longer than the one before where one meets it. A meeting run's row that lands
       first is a new occurrence, and must not make the other probe items read as runs already under
       way. Today `conditionOf` lets whichever probe item's run row landed last win. Tests: *A
@@ -153,9 +152,7 @@
       writes, and #173's run rows, carry one too; on `main` a `SpendRecord`
       (`src/budget.ts`) carries `at`, `kind`, `seat`, `role`, `costUsd`, `cures`, `denials`,
       `tokenFingerprint`, `workerless`, `item`, `key`, `met`, `discriminator` and `void`, and no
-      identifier. A probe row names its occurrence row by that identifier. Where two of a
-      cooldown's probe items' run rows meet the condition, the first in storage order is the
-      occurrence row, the two count as one recurrence, and a probe row naming either counts in
+      identifier. A probe row names its occurrence row by that identifier. Where two run rows or `check` rows counting in a cooldown meet the condition, the first in storage order is the occurrence row starting the next cooldown, the two count as one recurrence, and a probe row naming either counts in
       the cooldown the occurrence row starts. Tests: *A run row, a check row and a void row
       carry identifiers*, *A probe row names its occurrence row's identifier*, *Two meeting run
       rows at midnight start one cooldown* and *A meeting run row accepted late ahead of the
@@ -169,10 +166,9 @@
       in storage order starts the next cooldown. A clearing one counts as clearing in that
       cooldown's judgement. Neither ends a probe row. Tests: *A clearing run already under way is judged with the probe
       items*, *A clearing run already under way with no probe row clears the condition* and *A
-      meeting run already under way starts a new cooldown*. A row naming, in `followsProbe`, a field
-      of `SpendRecord` (`src/budget.ts`) named as #150 names it, the probe rows of the probe item
-      whose run it continues is no run already under way, ends no probe row, and settles nothing
-      while its condition stops the scope. Tests: *A row continuing a probe run after its run row is no run already under
+      meeting run already under way starts a new cooldown*. Treat a row that names, in `followsProbe`, the probe rows of the probe item whose run it
+      continues as no run already under way; `followsProbe` is a field of `SpendRecord`
+      (`src/budget.ts`), named as #150 names it. Such a row ends no probe row, and settles nothing for each named probe row's condition while that condition stops the scope and has not cleared since that probe row's cooldown began. Tests: *A row continuing a probe run after its run row is no run already under
       way*, *A row continuing a probe run that meets the condition starts no cooldown*, *A row
       continuing a probe run after its condition cleared counts as any run's* and *A row
       continuing a probe run ends no probe row*
@@ -226,22 +222,19 @@
         change's requirement stays general and does not change for #150: a probe run that neither
         meets nor clears the condition, such as a run that observes nothing, settles nothing, and
         the next item may probe at once, as that requirement's scenario *A probe run that observes
-        nothing settles nothing* shows. #150's head, 229249aa, meets this need in its *A taken
+        nothing settles nothing* shows. #150 at 98256eda meets this need in its *A taken
         drafts probe's void row starts a further cooldown*: the further cooldown starts from the
         row ending the drafts probe, from a void row only where it records the item taken, and
         that row is its occurrence row. Where the run row and void row both fail to land and the
-        probe row lapses, #150 starts no cooldown and the probe is due again, which this change
-        allows, since a lapse is no row and records nothing about whether the item was taken. One
-        part is still open: #150's scenario *A void row recording its item never taken starts no
-        further cooldown* cites this change's *Which probe runs settle a condition* for why no
-        cooldown starts from that void row. This change defines no rule that starts a further cooldown,
-        so its requirement cannot say why none starts; #150's own exception must be cited instead
+        probe row lapses, #150 starts no cooldown and the probe is due again, which this change allows: #150 starts a further cooldown only from a void row recording the item taken, and a lapse is no row and records nothing. #150's
+        scenario *A void row recording its item never taken starts no further
+        cooldown* cites #150's own exception for why no cooldown starts from that void row, not
+        this change's *Which probe runs settle a condition*, which defines no further cooldown.
+        Nothing of this need is still open
       - #140 (`directed-interaction`): #140 defers a mention while a condition stops work in the
         scope, and makes the earliest held mention whose run could hit the condition's fault the condition's probe
         item. The Igor taking that mention bids with a probe row and waits for the reread like
-        any other probe item, its run row names that probe row, and #140's text allows for a
-        second probe item, one the midnight exception or a lapsed live row lets through, rather than saying "one
-        probe item". #140 defines answer-only runs and archives after this change, so #140 carries the
+        any other probe item, its run row names that probe row, and #140's text must allow for a second probe item, taken by a second taker this change's *Exactly one Igor takes a due probe, decided by the log after it writes* allows, rather than saying "one probe item". #140 defines answer-only runs and archives after this change, so #140 carries the
         exemption of an answer-only probe item from the claim as an ADDED requirement, the one
         below, with its scenarios and its Rationale entry, and leaves *Exactly one Igor takes a due
         probe, decided by the log after it writes* unmodified. The requirement stands alone: it
@@ -294,7 +287,7 @@
         probe rows as ending them is their run row* rather than state its own run-row rule, and
         its later probe-run rows must follow this change's *A row that continues a probe item's run is
         no run already under way*, naming their probe rows only in a separate field and never as
-        ending them. #150's head, 229249aa, meets this need: its *A two-phase probe run writes its
+        ending them. #150 at 98256eda meets this need: its *A two-phase probe run writes its
         run row at the step that observes its key* cites the first, its *A probe run's later rows
         carry the probe rows they follow* cites the second and names the field `followsProbe`,
         and its *A voided probe run's later rows end none of its probe rows* says no later row
@@ -304,6 +297,11 @@
         claims and bids* instead, which says what a hold stops, and keep only what it adds beyond
         that requirement: that a resume, a run #150 starts again on an item already worked, is no new item the hold
         stops, though it takes a claim
+      - #150 (`follow-the-two-gate-workflow`): where its text says a cooldown takes in meeting rows
+        until a new occurrence row starts the next, it must cite this change's *A run already
+        under way counts in the cooldown it lands in* and *An occurrence row carries an
+        identifier, and a cooldown has one occurrence row*, which say so, not *A row that starts a
+        cooldown is its occurrence row*, which says only which row is the occurrence row
       - #150 (`follow-the-two-gate-workflow`), needs apart from its keys: its two-phase probe run
         writes its run row at the observing step, before the consistency read, fix round, second
         read and archive step that follow its worker's push, and keeps its keepalive going until
