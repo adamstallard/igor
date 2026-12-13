@@ -201,6 +201,51 @@ completed. The provider's own reply is no report.
 - **WHEN** a worker run goes silent or is stopped before the Igor has its completed report
 - **THEN** the run is flagged
 
+### Requirement: A two-phase step cut off from outside flags nothing for its missing report
+
+A model step of #150's two-phase run ended by a seat's limit, a person's stop, the loss of the
+run's claim, a removed seat file or the death of the Igor's process SHALL flag nothing for lacking
+its completed report, whatever *A run is flagged when it met a category or lacks its completed
+report* and #150's *A two-phase run is flagged by any of its model steps* say. The run SHALL keep
+and publish nothing that step wrote or ran: no change, report, session text or action-log entry.
+
+#### Scenario: A read a seat's limit cut off flags nothing
+
+- **WHEN** a seat's limit cuts a first run's consistency read off before its whole report, and
+  #150 runs the read again on another seat, which sends its whole report with no flag
+- **THEN** the run is not flagged, and nothing the cut-off read wrote is kept or published
+
+#### Scenario: A fix round a stop ends flags nothing
+
+- **WHEN** a person's stop is said on the item while a revision's fix round runs, before its
+  whole report, and no other step has flagged the run
+- **THEN** the run is not flagged, and nothing the fix round wrote is kept or published
+
+#### Scenario: A read whose seat file is removed flags nothing
+
+- **WHEN** a revision's consistency read is ended because its seat's file is removed, and #150
+  runs the read again on another seat, which sends its whole report with no flag
+- **THEN** the run is not flagged, and nothing the first read wrote or ran is kept or published
+
+#### Scenario: An archive step a lost claim ends flags nothing
+
+- **WHEN** a phase-two run's claim is found lost while its archive step runs, and no other step
+  has flagged the run
+- **THEN** the run is not flagged, the draft pull request the run offers holds nothing the
+  archive step wrote, and the run's action log holds no entry of that step
+
+#### Scenario: A fix round the Igor's process dies during flags nothing
+
+- **WHEN** the Igor's process dies while a first run's fix round runs
+- **THEN** nothing of the run is published, and no flagged hold is put on the item
+
+#### Scenario: A read that exits on its own without its whole report still flags the run
+
+- **WHEN** a two-phase run's consistency read exits by itself, with no seat's limit, stop, lost
+  claim, removed seat file or death of the Igor's process ending it, before it has written its
+  whole report
+- **THEN** the run is flagged
+
 ### Requirement: Every model step of an execution counts as a worker run
 
 Each model step igor runs in an execution besides its worker runs, such as one that writes a

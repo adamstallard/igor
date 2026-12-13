@@ -37,7 +37,11 @@ on miss checks, and
   named by no entry and opens the `hold mismatch` notice until creation is fixed.
 - **Does a refused run, or any run, reliably end with the worker's completed report?** (tasks
   7.5 and 7.6) Each run that ends without that report counts as flagged: no transcript, no pull
-  request summary, and a flagged-held item wherever the run stopped on a question.
+  request summary, and a flagged-held item wherever the run stopped on a question. A two-phase
+  step that a seat's limit, a person's stop, a lost claim, a removed seat file or the death of
+  the Igor's process ends is the exception: its missing report flags nothing, and the run keeps
+  nothing it wrote (*A two-phase step cut off from outside flags nothing for its missing
+  report*), so task 7.5's measure does not bear on such a step.
 
 ### Waiting on another change
 

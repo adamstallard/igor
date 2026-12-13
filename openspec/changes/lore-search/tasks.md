@@ -252,6 +252,12 @@
       requirement has it. A test for that delta's scenario
 - [ ] 5.10 No cycle starts #150's consistency read on a flagged-held item's pull request until
       the item is released. A test for *A read due on a flagged-held item's pull request waits for the release*
+- [ ] 5.11 A model step of a two-phase run ended by a seat's limit, a person's stop, the loss of
+      the run's claim, a removed seat file or the death of the Igor's process flags nothing for
+      its missing report, and the run keeps and publishes nothing that step wrote or ran, its
+      action-log entries included; a step that ends by itself without its whole report still flags
+      the run. Tests for each scenario of *A two-phase step cut off from outside flags nothing for
+      its missing report*
 
 ## 6. Identity
 
