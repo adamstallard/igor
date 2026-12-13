@@ -158,18 +158,21 @@ run wrote before the push lets a later cycle ask its reviewers (*A request for r
 not be made is made on a later cycle*), where the head is still the commit the entry names. Where a base merge moved the head, no
 late request is made; the head waits, unasked, until a run next works on the artifact, which may
 need a person to start it. No later cycle finishes a run, so the killed run's reply is never
-written. A phase two killed after its push leaves the specification marker on the title and no
-closing linkage to the item in the body. A new phase-two run then takes the item on the pull
-request's head and writes the title, body and linkage as phase two does (*A phase two killed
-after its push is started over on its pull request's head*).
+written. A phase two killed after its push leaves the artifact at phase one, since the pull request's
+body lacks the line phase two writes there with its title, body and linkage. The approval that
+phase two answered stays current through the commits that phase two made. Once the claim is
+free, any process serving the role starts a new phase two on the head, as for any current
+approval, and its worker finds the implementation already there (*An artifact is at phase one until phase two has published on it*).
 
 **Cost is recorded per step.** Each model step's cost is recorded as the step ends, in a row
 with its own seat and time, so a kill loses only the step under way (*A two-phase run records
 each model step's cost as the step ends*).
 
 **A refused step waits in its process for up to an hour** (*A step refused for a seat waits in
-its process up to an hour*). A fix round, the read after it and a step's call are admitted on
-the seat of the call before them where only a reserve or `budget_share` refuses that seat. The
+its process up to an hour*). Where only a reserve or `budget_share` refuses
+the seat, a fix round and the read after it are admitted on the seat of the read before the fix
+round, and the archive step, the read after the archive and a model call of a step that another
+change puts before the push each on the seat of the model run just before it. The
 refusals left for them include a seat that #242 passes over because a worker running now spends
 from it, a seat at 100% of a window, a seat with no usage figures, and a removed seat file; the
 list is not complete, since an open condition on a seat can refuse them too.

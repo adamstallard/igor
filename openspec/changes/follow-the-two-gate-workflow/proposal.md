@@ -81,27 +81,27 @@ measured yet, each with a fallback.
   `seat-budget`, `stuck-conditions` or #171 requires for its cause, and any Igor serving
   the role may take the item for a new run. No later cycle takes up a run's steps. A later cycle may only ask the reviewers a killed run
   did not ask (a late review request), or run a consistency read made due on an open artifact
-  by a change such as a base merge. A phase two killed after its push is not resumed: a new
-  phase-two run takes the item on its pull request's head.
+  by a change such as a base merge. A phase two killed after its push is not resumed: because
+  its approval is still current, an Igor starts a new phase two on the pull request's head.
 - **Until a run ends, it publishes none of the texts a flagged run withholds.** A run is
   flagged where any of its model steps reports any value as met, or ends without its whole
-  report, and a flagged run writes only that its transcript and each other held text were
-  withheld, and publishes no excerpt of its work. A two-phase run keeps those texts in the
+  report. A flagged run publishes nothing but a handoff in fixed words: no push, archive,
+  follow-up issue, title, body or reply. On the state branch it writes only that each held text was
+  withheld, and no Igor works its item again until a person with write access edits the item. A two-phase run keeps its texts in the
   memory of its own process and publishes them only after its last model step, before its
   push.
 - **The in-flight skip gains exceptions for two-phase artifacts.** An Igor's own phase-one artifact carrying a
   current approval or change request is resumed rather than skipped, as an artifact of its own
   that can no longer merge already is. The same holds for its own artifact past phase one that
-  carries a change request, any own two-phase artifact on which a consistency read is due, and one whose phase two was
-  killed after its push, which a new phase-two run takes.
+  carries a change request, and any own two-phase artifact on which a consistency read is due.
 
 This change is stacked on nine open changes, as this proposal's `Builds on:` lines say: #120,
 #175, #228, #82, #100, #242, #140, #257 and #141. It lists each change whose text its deltas
 need in force, such as #120 for its rules on a path a run that lost its claim cannot read and
 #242 for `role-process`'s adoption of a dead process's claims. It also lists each change that a
 listed one rests on: #100 only because #140 rests on it, and #242 also because #257 does. It cites #171,
-#174 and #143 by number only: it describes their behaviour without needing their text in force
-to archive, so they need no `Builds on:` line, and each archives before it in issue #204's
+#174 and #143 without a `Builds on:` line: it needs none of their text in force to archive, and
+each archives before it in issue #204's
 order, so citing them is allowed.
 
 One of #175's rules reaches a file this change adds. Phase two's archive step lists in one file the issues to open for unfinished tasks, and the loop reads that file.
@@ -141,7 +141,9 @@ started them. Two processes of the role take an item's runs; either can be kille
 two steps, the budget gate can refuse a step for longer than the run waits, and a person can review
 meanwhile. TLC checks what the code host and the execution log are left holding: nothing of a run
 that ends without publishing reaches the host (follow-up issues it filed are left out of the model), a start-over never builds on a branch an earlier run
-left without a pull request, and a run killed after its push still gets its reviewers asked.
+left without a pull request, a run killed after its push still gets its reviewers asked, and an approval leads to phase two
+publishing even where a phase two was killed between its push and its rewrite of the title and
+body.
 Each invariant's comment names the requirement it checks. Each lifecycle rule the change adopts is a
 constant of the model, TRUE as specified, and each configuration under `model/negative/`
 sets one FALSE and must fail. CI runs every configuration, those that must pass and those that
@@ -174,8 +176,8 @@ must fail.
   publishing, because its consistency read (spec-check's read of the change against the other
   specs) waited past its hour for budget or could not be made, ends with no handoff, save one
   `seat-budget` or `stuck-conditions` requires, or, for a seat file a person removed, #171.
-- `seat-budget`: a consistency read's fix round and the read after it, and a model call of
-  a publishing step that follows a worker, may spend into a seat's reserve and past a
+- `seat-budget`: a consistency read's fix round, the archive step, the read after either, and a model call of
+  a step that another change puts before the push, may spend into a seat's reserve and past a
   role's `budget_share`, so that work already done is not discarded.
 - `stuck-conditions`: each time spec-check's script cannot run, that counts toward a stuck
   condition as a handoff's cause does, though no handoff is posted, so that the Igor stops
@@ -198,8 +200,9 @@ must fail.
 - A two-phase item costs two worker runs instead of one, plus one for each round of changes,
   and each of those runs adds its consistency read, with its fix round where the read finds
   something, and at phase two the archive step. The budget gate admits each run on
-  its own, except that a fix round, and a step's call before the push, may be admitted on the
-  seat of the run before it.
+  its own, except that a fix round, the archive step, the read after either, and a step's call before the
+  push, may be admitted, where only a reserve or `budget_share` refuses, on the seat of the
+  model run before it.
 - An Igor that serves a two-phase role needs `openspec` and the spec-check skill on the
   machine it runs on. This change's tasks install both in the Igor's Docker image and
   describe both in `docs/deployment.md`.

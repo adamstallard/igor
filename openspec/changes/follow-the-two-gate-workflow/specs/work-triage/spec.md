@@ -14,11 +14,11 @@ a handed-back item from being worked again.
 
 ### Requirement: An actionable review answers a handoff
 
-Where an item is deferred by a handoff on the item and the Igor's own two-phase artifact for it
-is open, a review that `two-phase-workflow` counts as actionable, submitted on that artifact
-after the handoff, SHALL count as an answer to that handoff for as long as it stays actionable,
-so that the deferral no longer holds the item, whatever *An item handed back is not re-worked
-until something answers* lists as answers.
+Where an item is deferred by a handoff on it and the Igor's own two-phase artifact for it is
+open, a review that `two-phase-workflow` counts as actionable, submitted on that artifact after
+the handoff, SHALL answer that handoff while it stays actionable, whatever *An item handed back
+is not re-worked until something answers* lists as answers, save on an item a flag holds
+(`two-phase-workflow`'s *A flagged two-phase run's item is held until a writer edits it*).
 
 #### Scenario: An actionable review answers a handoff
 
@@ -73,8 +73,8 @@ spec merged unapproved* counts.
 
 Whatever *Items with work already in flight are skipped* says, triage SHALL NOT skip an item
 for work in flight where that work is the triaging Igor's own two-phase artifact and
-`two-phase-workflow` has the Igor resume it: for an actionable review, for a consistency
-read that is due, or for a phase two cut off after its push (phase-two commits under a specification title). The item is then a candidate, and SHALL pass the gates `two-phase-workflow` names for
+`two-phase-workflow` has the Igor resume it: for an actionable review, or for a consistency
+read that is due. The item is then a candidate, and SHALL pass the gates `two-phase-workflow` names for
 such a resume before it is claimed.
 
 #### Scenario: An approved specification of one's own is a candidate
@@ -88,12 +88,6 @@ such a resume before it is claimed.
 - **WHEN** an item's in-flight artifact is this Igor's own phase-one artifact and carries an
   actionable change request
 - **THEN** it is not skipped, and is resumed for a revision
-
-#### Scenario: A phase two cut off after its push is a candidate
-
-- **WHEN** an item's in-flight artifact is this Igor's own pull request, one of its own commits
-  records a phase-two worker's answer, and its title still carries the specification marker
-- **THEN** it is not skipped, and is resumed for a new phase-two run on its head
 
 #### Scenario: A specification awaiting review is still skipped
 
@@ -110,8 +104,7 @@ such a resume before it is claimed.
 #### Scenario: An approval after phase two published is still skipped
 
 - **WHEN** an item's in-flight artifact is this Igor's own, phase two has published on it as
-  `two-phase-workflow` defines that, its title no longer carries the specification marker,
-  and a person with authority approves it
+  `two-phase-workflow` defines that, and a person with authority approves it
 - **THEN** it is skipped: no review is actionable for that phase but a change request, because
   nothing is left for the Igor to do after phase two but merge, which a person does
 

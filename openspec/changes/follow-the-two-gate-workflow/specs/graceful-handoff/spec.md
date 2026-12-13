@@ -2,8 +2,8 @@
 
 ### Requirement: A two-phase run with nothing to publish hands off on its pull request
 
-Where a revision or phase two of the two-phase workflow (`two-phase-workflow`) on an open pull
-request leaves nothing to publish, the reply that `two-phase-workflow` has the Igor post on its pull request SHALL be
+Where an unflagged revision or phase two of the two-phase workflow (`two-phase-workflow`) on an
+open pull request leaves nothing to publish, the reply that `two-phase-workflow` has the Igor post on the pull request it worked on SHALL be
 its handoff, posted before it releases the claim, and it SHALL post no handoff on the item,
 whatever *An Igor never goes silent on a claimed item* says of where a handoff goes.
 

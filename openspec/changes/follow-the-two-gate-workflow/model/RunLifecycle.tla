@@ -13,9 +13,15 @@
 (* longer than the run waits is a give-up: the run ends without           *)
 (* publishing and releases its claim. Either process may then start a new *)
 (* run on the item. A run on an open pull request is a revision, started  *)
-(* by a change request; with none open it is a first run. Any process     *)
-(* asks for review late, taking no claim, where the pull request's head   *)
-(* is a commit an entry names and nobody was asked for it.                *)
+(* by a change request, or a phase two, started by an approval while      *)
+(* phase two has not published; with none open it is a first run. Phase   *)
+(* two has published once its last step is done: the review request, made *)
+(* together with its rewrite of the title, the body and the linkage (the  *)
+(* tracker's closing reference to the item). An approval stays current    *)
+(* through a phase two's own push, so after a phase two is killed between *)
+(* its push and that last step, either process starts a new phase two.    *)
+(* Any process asks for review late, taking no claim, where the pull      *)
+(* request's head is a commit an entry names and nobody was asked for it. *)
 (*                                                                         *)
 (* Left out: the texts a run holds and how a flagged run's are decided;   *)
 (* the model keeps only whether a run that publishes still has its held   *)
@@ -26,13 +32,16 @@
 (* review, as a kill or a give-up; the error spec-check's script finds in *)
 (* a change, after which the worker's commit is pushed unread and the     *)
 (* item waits for a person; merges of the base onto the artifact's head;  *)
-(* the start-over of a phase two killed after its push, so in the model   *)
-(* only a late request acts on such a pull request's head, or a revision  *)
-(* where a change request is current; follow-up issues filed before the   *)
-(* push; and mentions. The model also leaves a change request current     *)
-(* after a revision that answered it was killed after its push, though in *)
-(* the spec that push ends the change request, so the model explores more *)
-(* revisions than the spec allows.                                        *)
+(* follow-up issues filed before the push; a phase two's worker finding   *)
+(* its implementation already on the head; the archive step's work on an  *)
+(* archived head; a phase two that implements nothing; the reply to an    *)
+(* approval of a phase-one artifact that changes paths outside its        *)
+(* specification; a flagged run, which ends an approval with nothing      *)
+(* published, and the hold on its item; and mentions. The model also      *)
+(* leaves a change request current after a revision meant to answer it    *)
+(* was killed after its push, though in the spec that push ends the       *)
+(* change request, so the model explores more revisions than the spec     *)
+(* allows.                                                                *)
 (*                                                                         *)
 (* Each lifecycle rule is a constant, TRUE in the change as specified.    *)
 (* Each configuration under negative/lifecycle/ sets one FALSE, and TLC   *)
@@ -47,20 +56,23 @@ CONSTANTS
     MaxKills,        \* kills of a process, over the whole behaviour
     MaxGiveUps,      \* reads refused for longer than the run waits
     MaxReviews,      \* change requests a person submits
+    MaxApprovals,    \* approvals a person submits
     PushAfterRead,   \* the worker's commit is pushed only after its read
     FreshBranch,     \* a first run starts a branch no earlier run pushed
     InProcess,       \* no process takes up a run another process started
     NothingOnGiveUp, \* a run that ends without publishing pushes nothing
     EntryFirst,      \* the review-request entry is written before the push
-    LateRequest      \* a later cycle asks for review from the entry
+    LateRequest,     \* a later cycle asks for review from the entry
+    ApprovalOutlivesOwnPush \* a phase two's push leaves its approval current
 
 ASSUME MaxRuns \in Nat /\ MaxKills \in Nat /\ MaxGiveUps \in Nat
-       /\ MaxReviews \in Nat
+       /\ MaxReviews \in Nat /\ MaxApprovals \in Nat
 
 Runs == 1..MaxRuns
 Branches == 1..MaxRuns
 Steps == {"idle", "work", "read", "entry", "push", "open", "ask"}
-NoRun == [pc |-> "idle", rid |-> 0, br |-> 0, before |-> {}, held |-> FALSE]
+NoRun == [pc |-> "idle", rid |-> 0, br |-> 0, before |-> {}, held |-> FALSE,
+          ph2 |-> FALSE]
 
 VARIABLES
     claim,      \* the process holding the item's claim, or None
@@ -70,6 +82,9 @@ VARIABLES
     orphan,     \* the run a killed process left, NoRun where none
     runs, kills, giveUps, reviews,
     cr,         \* an unanswered change request on the open pull request
+    appr,       \* a current, unanswered approval on the open pull request
+    approvals,
+    published,  \* phase two's last step is done: it has published
     prOpen, prBr, head,
     pushedBr,   \* branches some run pushed
     pushed,     \* commits pushed; a run's commit is its id
@@ -81,15 +96,16 @@ VARIABLES
     foreign,    \* a run was taken up by a process that did not start it
     noHeld      \* a run published without the texts its held store kept
 
-vars == <<claim, dead, run, orphan, runs, kills, giveUps, reviews, cr, prOpen,
-          prBr, head, pushedBr, pushed, readDone, entries, asked, unpub, onOld,
-          foreign, noHeld>>
+vars == <<claim, dead, run, orphan, runs, kills, giveUps, reviews, cr, appr,
+          approvals, published, prOpen, prBr, head, pushedBr, pushed, readDone,
+          entries, asked, unpub, onOld, foreign, noHeld>>
 
 Init ==
     /\ claim = None /\ dead = FALSE
     /\ run = [p \in Procs |-> NoRun] /\ orphan = NoRun
     /\ runs = 0 /\ kills = 0 /\ giveUps = 0 /\ reviews = 0
-    /\ cr = FALSE /\ prOpen = FALSE /\ prBr = 0 /\ head = 0
+    /\ cr = FALSE /\ appr = FALSE /\ approvals = 0 /\ published = FALSE
+    /\ prOpen = FALSE /\ prBr = 0 /\ head = 0
     /\ pushedBr = {} /\ pushed = {} /\ readDone = {} /\ entries = {}
     /\ asked = {} /\ unpub = {} /\ onOld = FALSE /\ foreign = FALSE
     /\ noHeld = FALSE
@@ -97,20 +113,23 @@ Init ==
 Max(S) == CHOOSE x \in S : \A y \in S : y <= x
 
 (* A run starts where nobody holds the claim and there is work: no pull    *)
-(* request open, or an unanswered change request on the open one.         *)
+(* request open, or on the open one an unanswered change request, or a    *)
+(* current approval while phase two has not published. A change request   *)
+(* outweighs an approval.                                                 *)
 Start(p) ==
     /\ claim = None /\ run[p].pc = "idle" /\ runs < MaxRuns
-    /\ ~prOpen \/ cr
+    /\ ~prOpen \/ cr \/ (appr /\ ~published)
     /\ LET n == runs + 1
            b == IF prOpen THEN prBr
                 ELSE IF FreshBranch \/ pushedBr = {} THEN n
                 ELSE Max(pushedBr)
        IN run' = [run EXCEPT ![p] = [pc |-> "work", rid |-> n, br |-> b,
-                                     before |-> pushedBr, held |-> TRUE]]
+                                     before |-> pushedBr, held |-> TRUE,
+                                     ph2 |-> prOpen /\ appr /\ ~cr]]
     /\ claim' = p /\ runs' = runs + 1
-    /\ UNCHANGED <<dead, orphan, kills, giveUps, reviews, cr, prOpen, prBr,
-                   head, pushedBr, pushed, readDone, entries, asked, unpub,
-                   onOld, foreign, noHeld>>
+    /\ UNCHANGED <<dead, orphan, kills, giveUps, reviews, cr, appr, approvals,
+                   published, prOpen, prBr, head, pushedBr, pushed, readDone,
+                   entries, asked, unpub, onOld, foreign, noHeld>>
 
 (* Pushing the run's commit onto its branch, and onto the pull request     *)
 (* where the branch is the open one's.                                     *)
@@ -126,16 +145,16 @@ Work(p) ==
     /\ IF PushAfterRead THEN UNCHANGED <<pushed, pushedBr, head, onOld>>
        ELSE PushVars(run[p])
     /\ UNCHANGED <<claim, dead, orphan, runs, kills, giveUps, reviews, cr,
-                   prOpen, prBr, readDone, entries, asked, unpub, foreign,
-                   noHeld>>
+                   appr, approvals, published, prOpen, prBr, readDone,
+                   entries, asked, unpub, foreign, noHeld>>
 
 Read(p) ==
     /\ run[p].pc = "read"
     /\ readDone' = readDone \cup {run[p].rid}
     /\ run' = [run EXCEPT ![p].pc = "entry"]
     /\ UNCHANGED <<claim, dead, orphan, runs, kills, giveUps, reviews, cr,
-                   prOpen, prBr, head, pushedBr, pushed, entries, asked, unpub,
-                   onOld, foreign, noHeld>>
+                   appr, approvals, published, prOpen, prBr, head, pushedBr,
+                   pushed, entries, asked, unpub, onOld, foreign, noHeld>>
 
 (* The read is refused for longer than the run waits: the run ends without *)
 (* publishing and releases its claim.                                      *)
@@ -146,25 +165,27 @@ GiveUp(p) ==
     /\ IF NothingOnGiveUp THEN UNCHANGED <<pushed, pushedBr, head, onOld>>
        ELSE PushVars(run[p])
     /\ run' = [run EXCEPT ![p] = NoRun] /\ claim' = None
-    /\ UNCHANGED <<dead, orphan, runs, kills, reviews, cr, prOpen, prBr,
-                   readDone, entries, asked, foreign, noHeld>>
+    /\ UNCHANGED <<dead, orphan, runs, kills, reviews, cr, appr, approvals,
+                   published, prOpen, prBr, readDone, entries, asked, foreign,
+                   noHeld>>
 
 Entry(p) ==
     /\ run[p].pc = "entry"
     /\ entries' = IF EntryFirst THEN entries \cup {run[p].rid} ELSE entries
     /\ run' = [run EXCEPT ![p].pc = "push"]
     /\ UNCHANGED <<claim, dead, orphan, runs, kills, giveUps, reviews, cr,
-                   prOpen, prBr, head, pushedBr, pushed, readDone, asked, unpub,
-                   onOld, foreign, noHeld>>
+                   appr, approvals, published, prOpen, prBr, head, pushedBr,
+                   pushed, readDone, asked, unpub, onOld, foreign, noHeld>>
 
 Push(p) ==
     /\ run[p].pc = "push"
     /\ PushVars(run[p])
+    /\ appr' = IF run[p].ph2 /\ ApprovalOutlivesOwnPush THEN appr ELSE FALSE
     /\ run' = [run EXCEPT ![p].pc = IF prOpen /\ prBr = run[p].br
                                     THEN "ask" ELSE "open"]
     /\ UNCHANGED <<claim, dead, orphan, runs, kills, giveUps, reviews, cr,
-                   prOpen, prBr, readDone, entries, asked, unpub, foreign,
-                   noHeld>>
+                   approvals, published, prOpen, prBr, readDone, entries,
+                   asked, unpub, foreign, noHeld>>
 
 (* Opening the pull request publishes the run's body, written from its     *)
 (* held store.                                                             *)
@@ -174,20 +195,24 @@ Open(p) ==
     /\ noHeld' = (noHeld \/ ~run[p].held)
     /\ run' = [run EXCEPT ![p].pc = "ask"]
     /\ UNCHANGED <<claim, dead, orphan, runs, kills, giveUps, reviews, cr,
-                   pushedBr, pushed, readDone, entries, asked, unpub, onOld,
-                   foreign>>
+                   appr, approvals, published, pushedBr, pushed, readDone,
+                   entries, asked, unpub, onOld, foreign>>
 
-(* The review request, with the reply that answers the change request,    *)
-(* written from the held store; the run then releases its claim.          *)
+(* The review request, with the reply that answers the change request     *)
+(* and, for a phase two, phase two's rewrite of the title, body and       *)
+(* linkage, written from the held store; the run then releases its claim. *)
 Ask(p) ==
     /\ run[p].pc = "ask"
     /\ asked' = asked \cup {run[p].rid}
     /\ entries' = entries \cup {run[p].rid}
     /\ noHeld' = (noHeld \/ ~run[p].held)
     /\ cr' = FALSE
+    /\ appr' = IF run[p].ph2 THEN FALSE ELSE appr
+    /\ published' = (published \/ run[p].ph2)
     /\ run' = [run EXCEPT ![p] = NoRun] /\ claim' = None
-    /\ UNCHANGED <<dead, orphan, runs, kills, giveUps, reviews, prOpen, prBr,
-                   head, pushedBr, pushed, readDone, unpub, onOld, foreign>>
+    /\ UNCHANGED <<dead, orphan, runs, kills, giveUps, reviews, approvals,
+                   prOpen, prBr, head, pushedBr, pushed, readDone, unpub,
+                   onOld, foreign>>
 
 (* A kill ends the process's run; its held store, the process's memory,    *)
 (* ends with it. The claim stays held until it is freed.                  *)
@@ -197,17 +222,17 @@ Kill(p) ==
     /\ orphan' = run[p]
     /\ run' = [run EXCEPT ![p] = NoRun]
     /\ dead' = TRUE
-    /\ UNCHANGED <<claim, runs, giveUps, reviews, cr, prOpen, prBr, head,
-                   pushedBr, pushed, readDone, entries, asked, unpub, onOld,
-                   foreign, noHeld>>
+    /\ UNCHANGED <<claim, runs, giveUps, reviews, cr, appr, approvals,
+                   published, prOpen, prBr, head, pushedBr, pushed, readDone,
+                   entries, asked, unpub, onOld, foreign, noHeld>>
 
 (* `role-process`'s adoption frees a dead process's claim.                 *)
 Free ==
     /\ dead /\ claim # None
     /\ claim' = None /\ dead' = FALSE /\ orphan' = NoRun
-    /\ UNCHANGED <<run, runs, kills, giveUps, reviews, cr, prOpen, prBr, head,
-                   pushedBr, pushed, readDone, entries, asked, unpub, onOld,
-                   foreign, noHeld>>
+    /\ UNCHANGED <<run, runs, kills, giveUps, reviews, cr, appr, approvals,
+                   published, prOpen, prBr, head, pushedBr, pushed, readDone,
+                   entries, asked, unpub, onOld, foreign, noHeld>>
 
 (* Where a process may take up a run another process started, it goes on  *)
 (* from the step the run had reached, without the held store that died    *)
@@ -218,32 +243,43 @@ TakeUp(p) ==
     /\ run[p].pc = "idle"
     /\ run' = [run EXCEPT ![p] = [orphan EXCEPT !.held = FALSE]]
     /\ claim' = p /\ dead' = FALSE /\ orphan' = NoRun /\ foreign' = TRUE
-    /\ UNCHANGED <<runs, kills, giveUps, reviews, cr, prOpen, prBr, head,
-                   pushedBr, pushed, readDone, entries, asked, unpub, onOld,
-                   noHeld>>
+    /\ UNCHANGED <<runs, kills, giveUps, reviews, cr, appr, approvals,
+                   published, prOpen, prBr, head, pushedBr, pushed, readDone,
+                   entries, asked, unpub, onOld, noHeld>>
 
 (* The late request: taking no claim, ask for review of the head where an *)
-(* entry names it and nobody was asked for it.                            *)
+(* entry names it, nobody was asked for it, and no change request or      *)
+(* current approval is pending.                                           *)
 Late ==
-    /\ LateRequest /\ prOpen /\ claim = None
+    /\ LateRequest /\ prOpen /\ claim = None /\ ~appr /\ ~cr
     /\ head \in entries /\ head \notin asked
     /\ asked' = asked \cup {head}
-    /\ UNCHANGED <<claim, dead, run, orphan, runs, kills, giveUps, reviews, cr,
-                   prOpen, prBr, head, pushedBr, pushed, readDone, entries,
-                   unpub, onOld, foreign, noHeld>>
+    /\ UNCHANGED <<claim, dead, run, orphan, runs, kills, giveUps, reviews,
+                   cr, appr, approvals, published, prOpen, prBr, head,
+                   pushedBr, pushed, readDone, entries, unpub, onOld, foreign,
+                   noHeld>>
 
 Review ==
     /\ prOpen /\ ~cr /\ reviews < MaxReviews
     /\ cr' = TRUE /\ reviews' = reviews + 1
-    /\ UNCHANGED <<claim, dead, run, orphan, runs, kills, giveUps, prOpen,
-                   prBr, head, pushedBr, pushed, readDone, entries, asked,
-                   unpub, onOld, foreign, noHeld>>
+    /\ UNCHANGED <<claim, dead, run, orphan, runs, kills, giveUps, appr,
+                   approvals, published, prOpen, prBr, head, pushedBr, pushed,
+                   readDone, entries, asked, unpub, onOld, foreign, noHeld>>
+
+(* A person approves the open pull request while phase two has not        *)
+(* published.                                                             *)
+Approve ==
+    /\ prOpen /\ ~appr /\ ~published /\ approvals < MaxApprovals
+    /\ appr' = TRUE /\ approvals' = approvals + 1
+    /\ UNCHANGED <<claim, dead, run, orphan, runs, kills, giveUps, reviews,
+                   cr, published, prOpen, prBr, head, pushedBr, pushed,
+                   readDone, entries, asked, unpub, onOld, foreign, noHeld>>
 
 Step(p) == Work(p) \/ Read(p) \/ Entry(p) \/ Push(p) \/ Open(p) \/ Ask(p)
 
 Next ==
     \/ \E p \in Procs : Start(p) \/ Step(p) \/ GiveUp(p) \/ Kill(p) \/ TakeUp(p)
-    \/ Free \/ Late \/ Review
+    \/ Free \/ Late \/ Review \/ Approve
 
 Fairness ==
     /\ \A p \in Procs : WF_vars(Step(p)) /\ WF_vars(Start(p))
@@ -256,6 +292,7 @@ Symmetry == Permutations(Procs)
 
 TypeOK ==
     /\ claim \in Procs \cup {None} /\ dead \in BOOLEAN
+    /\ appr \in BOOLEAN /\ published \in BOOLEAN
     /\ \A p \in Procs : run[p].pc \in Steps
     /\ orphan.pc \in Steps
     /\ pushed \subseteq Runs /\ pushedBr \subseteq Branches
@@ -282,6 +319,20 @@ PublishedWithHeldTexts == ~noHeld
 
 (* *A request for review that could not be made is made on a later        *)
 (* cycle*: the open pull request's head comes to be a commit review was   *)
-(* requested for, whichever process asks.                                 *)
-HeadIsAsked == <>[](prOpen => head \in asked)
+(* requested for, whichever process asks. Where a change request or an    *)
+(* approval is pending, the run answering it asks for review, and no late *)
+(* request is made. So the property leaves out the states where one is    *)
+(* pending and the model's runs are used up, since no run is left to      *)
+(* answer it.                                                             *)
+HeadIsAsked ==
+    <>[]((prOpen /\ ~((cr \/ appr) /\ runs = MaxRuns)) => head \in asked)
+
+(* *An artifact is at phase one until phase two has published on it* and  *)
+(* *An approval stays current through its own phase two's commits*: an    *)
+(* approval leads to phase two's publishing, unless a                     *)
+(* change request outweighs it or the runs the model allows are used up.  *)
+(* With ApprovalOutlivesOwnPush FALSE, a phase two killed between its     *)
+(* push and its last step leaves the approval spent and nothing           *)
+(* published.                                                             *)
+ApprovalLeadsToPublish == appr ~> (published \/ cr \/ runs = MaxRuns)
 =============================================================================
