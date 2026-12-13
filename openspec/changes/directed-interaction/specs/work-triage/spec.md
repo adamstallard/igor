@@ -238,6 +238,8 @@ its source triaged that cycle SHALL be dropped: the mark passes it until its ite
 #### Scenario: Nothing is posted to an item nobody claimed
 
 - **WHEN** the model stage is skipped for want of a seat
-- **THEN** no comment is posted to any candidate, except the two replies `directed-interaction`
-  posts to a mention it holds back: the hour a seat returns, and that the role is paused
+- **THEN** no comment is posted to any candidate, except fixed replies `directed-interaction` posts: to a mention the mentions source holds back,
+  one giving the hour a seat returns or one saying the role is paused; and to a mention only a
+  filed issue links, one giving that issue's link. The reply that a mention waits for the share
+  comes only after the model stage, so it is not among them
 - **AND** the cycle's own report is where the Igor says what happened

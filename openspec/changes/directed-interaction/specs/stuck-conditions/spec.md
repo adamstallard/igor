@@ -26,11 +26,12 @@ so that its Igor takes the item on that requirement's checks of the log alone.
 
 ### Requirement: An answer-only run under a refused-command condition settles nothing
 
-As an exception to *A condition that recurs stops the affected scope from taking new work*, where
-`directed-interaction`'s *No answer-only mention is held for a refused-command condition* lets an
-answer-only run go on while a condition about a refused command stops the role, that run SHALL NOT
-count as the role taking a new item, and its row SHALL neither count toward that condition nor
-clear it, even where the run tried the refused command and was refused.
+Where `directed-interaction`'s *No answer-only mention is held for a refused-command condition*
+lets an answer-only run start under a refused-command condition, that run SHALL NOT count as the
+role taking a new item, and the run's row SHALL neither count toward the condition nor clear it,
+even where the run tried the refused command, as an exception to *A condition that recurs stops the
+affected scope from taking new work* and *A run already under way counts in the cooldown it lands
+in*.
 
 #### Scenario: An answer given under a refused-command condition leaves it open
 

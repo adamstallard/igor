@@ -102,6 +102,12 @@ between.
 - **THEN** the mentions source marks the mention unanswerable and no longer holds its watermark
   below it, and the cycle's report names it
 
+#### Scenario: A held mention whose repository is archived is released
+
+- **WHEN** a mention is held back for a seat, and its repository is then archived
+- **THEN** the mentions source marks the mention unanswerable and no longer holds the source's
+  watermark below the mention, and the cycle's report names it
+
 #### Scenario: A held mention whose issue was transferred is released
 
 - **WHEN** a mention is held back for a seat, and its issue is then transferred to another
@@ -258,9 +264,9 @@ was spent.
 
 - **WHEN** a run's reply fails, and the run's own reads after that failure show one of these: the mention's repository gone from the
   role's App's installation, by the installation's list; that repository archived, by the
-  `archived` flag; or, while the list still names it, a read of the item's original address that
-  answers 404 (the item deleted) or redirects (the item transferred), or that succeeds after the
-  mention's own id answered 404 (a mention in a comment, deleted alone)
+  `archived` flag; or, while the list still names it, a read of the item at its original address,
+  the repository and number it had when mentioned, that answers 404 or 410 (the item deleted) or
+  redirects (the item transferred)
 - **THEN** the run marks the mention unanswerable in the execution log, the mentions source skips the
   mention and no longer holds the source's watermark below it, and the next cycle's report names it
 
@@ -851,6 +857,14 @@ issue would.
   and the pull request is for an issue in a private repository
 - **THEN** the run answering the mention is given a link to that issue and none of its text or
   comments, so its reply cannot quote them
+
+#### Scenario: A run acting on a chosen option gets the private issue in full
+
+- **WHEN** someone with write access chooses one of the options the Igor offered in a question on
+  its public pull request, whose issue is in a private repository, and the run that choice starts
+  acts on it
+- **THEN** that run gets the issue's text and comments, as a pickup of that issue would
+- **AND** it posts only where a pickup of that issue would
 
 ### Requirement: A requester's words are ingested content
 
