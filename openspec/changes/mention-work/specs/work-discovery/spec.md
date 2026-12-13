@@ -3,12 +3,11 @@
 ### Requirement: State is a cache and correctness never depends on it
 
 The tracker SHALL be the source of truth for what is claimed. Losing discovery state, which
-includes the mentions source's waiting set kept on the state branch, MUST NOT produce a duplicate
-claim, nor a second answer to a mention. It MAY cost redundant API calls and triage. Beyond those
-it MAY cost only two things: the waiting mentions that `directed-interaction`'s *A mentions source
-with no watermark finds what still waits* accepts losing, and the second filed issue that
-`directed-interaction`'s *A filing run records its intent before it files* accepts, which is
-neither a claim nor an answer.
+includes the mentions waiting for an answer, MUST NOT produce a duplicate claim, nor a second
+answer to a mention. Beyond repeated API calls and triage, it MAY cost only two losses that
+`directed-interaction` requirements accept: waiting mentions that *A mentions source with no
+watermark finds what still waits* loses, and the duplicate issue of *A filing run records its
+intent before it files*.
 
 #### Scenario: State lost entirely
 
