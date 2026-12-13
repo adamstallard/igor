@@ -1,0 +1,194 @@
+## ADDED Requirements
+
+### Requirement: A tracker adapter reads a mention by its id
+
+A tracker adapter for a surface with repositories SHALL read one mention by its id, returning its
+author, whether the author is a bot account, its text, and its item's state, or that the read
+failed. On GitHub a read answering with a redirect, as a transferred issue's old address does,
+SHALL count as failed, and a mention in an item's body, which has no id of its own, SHALL be read
+at its item's address.
+
+#### Scenario: A mention read by its id gives its author, text and item state
+
+- **WHEN** the adapter reads a comment mentioning the Igor by the comment's id
+- **THEN** it returns the comment's author, whether that author is a bot account, the comment's
+  text, and whether its item is open
+
+#### Scenario: A mention in a transferred issue's body fails its read
+
+- **WHEN** the adapter reads a mention in the body of an issue since transferred to another
+  repository
+- **THEN** the read of the issue's old address answers with a redirect, and the adapter returns
+  that the read failed
+
+### Requirement: A tracker adapter finds the comments that mention the Igor
+
+A tracker adapter for a surface with repositories SHALL return the items in given repositories on
+which the Igor's account is mentioned, in a comment, a line comment, a review or the item's
+body, with the id,
+link, author, author's numeric id and text of each mention. Each mention SHALL arrive as its own
+candidate, several on one item too, those fields its requester, and its `updatedAt` the time the
+comment or body holding it last changed or, for a review, was submitted, even if edited since.
+
+#### Scenario: A mention arrives with its requester
+
+- **WHEN** a person comments `@acme-backend can you look at this?` on an issue
+- **THEN** the adapter returns the issue, with that comment's id, link, author, author's numeric
+  id and text as its requester
+
+#### Scenario: A mention in a pull request's line comment arrives
+
+- **WHEN** a person mentions the Igor in a comment on a line of a pull request's diff
+- **THEN** the adapter returns the pull request, with that line comment as the mention
+
+#### Scenario: A mention's candidate carries its own time
+
+- **WHEN** a comment mentioning the Igor last changed at 10:00, and its item last changed at 10:05
+- **THEN** the mention's candidate has 10:00 as its `updatedAt`
+
+#### Scenario: A review's mention carries its submission time
+
+- **WHEN** a review mentioning the Igor was submitted at 10:00 and its body edited at 10:20
+- **THEN** the mention's candidate has 10:00 as its `updatedAt`
+
+#### Scenario: Two mentions on one item in one read
+
+- **WHEN** two people mention the Igor on one issue between two reads
+- **THEN** the adapter returns two candidates for the issue, each carrying its own mention as
+  requester
+
+#### Scenario: A mention in a pull request review
+
+- **WHEN** a person submits a review whose body mentions `@acme-backend`
+- **THEN** the adapter returns the pull request, with that review as its requester
+
+#### Scenario: A mention in an issue's body
+
+- **WHEN** a person opens an issue whose body mentions `@acme-backend`
+- **THEN** the adapter returns the issue, with the issue's id and link, its author and the
+  author's numeric id, and its body's text as its requester
+
+### Requirement: A mention is found by reading the repositories, not by search
+
+A tracker adapter for a surface with repositories SHALL find a mention by reading the comments,
+reviews and item bodies changed on the given repositories since a time its caller gives. It SHALL
+match `@` and the Igor's account name, in any case, less any `[bot]` suffix, with no letter, digit
+or `_` just before the `@`, nor a letter, digit or hyphen just after the name, and not in a quoted
+line or in code. It SHALL NOT rely on the surface's search, which found none for an App's bot
+account.
+
+#### Scenario: A mention of an App's account is found
+
+- **WHEN** the Igor's account is `acme-backend[bot]` and a person comments `@acme-backend fix this`
+- **THEN** the adapter returns the item, with that comment as its requester
+
+#### Scenario: A mention in other letter case is found
+
+- **WHEN** the Igor's account is `acme-backend[bot]` and a person comments `@Acme-Backend fix this`
+- **THEN** the adapter returns the item, with that comment as its requester
+
+#### Scenario: An address with the name after an `@` is not a mention
+
+- **WHEN** a comment contains `ops@acme-backend` and the Igor's account is `acme-backend[bot]`
+- **THEN** the adapter does not return the item for that comment, since a letter comes just
+  before the `@`
+
+#### Scenario: A quoted or code mention is not a mention
+
+- **WHEN** a person comments a line opening `> @acme-backend fix this`, or writes
+  `` `@acme-backend` `` while explaining how to ask it
+- **THEN** the adapter does not return the item for that comment
+
+#### Scenario: A longer name is not a mention
+
+- **WHEN** a person comments `@acme-backend-2 fix this` and the Igor's account is
+  `acme-backend[bot]`
+- **THEN** the adapter does not return the item for that comment
+
+### Requirement: A tracker adapter reads whether a party may write to a repository
+
+A tracker adapter for a surface with repositories SHALL report whether a party has write access to
+a repository, from the surface's own permission record: on GitHub, `user.permissions.push` from the
+collaborator permission endpoint, never the `permission` string. A read that fails SHALL report
+that it could not read, a result distinct from no write access, and one that grants no authority; a
+read the surface answers by saying the party's account does not exist SHALL report no write access.
+
+#### Scenario: An admin has write access
+
+- **WHEN** the endpoint reports `permission: admin` and `user.permissions.push: true` for an admin
+- **THEN** the adapter reports write access, though the `permission` string is not `write`
+
+#### Scenario: An account that does not exist has no write access
+
+- **WHEN** the permission endpoint answers that the party's account does not exist, as for a
+  login that names no account, however the
+  surface came to answer so
+- **THEN** the adapter reports no write access, not a failed read
+
+#### Scenario: A failed read is reported as a failed read
+
+- **WHEN** the permission endpoint returns an error
+- **THEN** the adapter reports that it could not read, not that the party lacks write access
+
+### Requirement: A reply or issue a tracker adapter posts notifies nobody
+
+No `@` in a reply to a mention that a tracker adapter posts, or in the title or body of an issue it
+opens, SHALL notify anybody. On GitHub the adapter SHALL first decode outside code each HTML entity
+GitHub reads as `@`, such as `&#64;`, then write U+200B after every `@` outside code, a package
+scope included, except one inside a URL or right after a letter, digit or `_`, as in
+`git@github.com`, leaving `@` in code as written and writing U+200B where unsure whether an `@` is
+in code or a URL.
+
+#### Scenario: A copied mention notifies nobody
+
+- **WHEN** a reply or an issue body the adapter posts quotes `@alice`
+- **THEN** it shows the name, and Alice is not notified
+
+#### Scenario: A team mention notifies nobody
+
+- **WHEN** a reply the adapter posts holds `@acme/everyone`
+- **THEN** it shows the name, and nobody is notified
+
+#### Scenario: An at sign written as an entity notifies nobody
+
+- **WHEN** a reply or an issue body the adapter posts holds `&#64;alice`
+- **THEN** nobody is notified
+
+#### Scenario: A code fence never closed lets no mention through
+
+- **WHEN** a reply the adapter posts opens a code fence, writes `@alice`, and never closes the fence
+- **THEN** nobody is notified, whichever way the fence is read
+
+#### Scenario: A stray backtick does not let a mention notify
+
+- **WHEN** text the adapter posts holds a single backtick, then later `@alice`, and no backtick
+  closes a code span
+- **THEN** nobody is notified, since under GFM a backtick string that no matching string closes
+  is literal backticks and opens no code
+
+#### Scenario: A blank line does not let a mention notify
+
+- **WHEN** text the adapter posts holds a backtick, a blank line, `@alice` and another backtick
+- **THEN** nobody is notified, since a code span does not cross a blank line
+
+#### Scenario: Code keeps its at sign
+
+- **WHEN** text the adapter posts holds `npm install @types/node` in a fenced block
+- **THEN** the `@` is written unchanged, so the command can be copied as it stands
+
+#### Scenario: A package scope in prose gets a zero-width space
+
+- **WHEN** text the adapter posts names `@types/node` outside code
+- **THEN** U+200B follows its `@`, since the adapter cannot tell it from a team mention such as
+  `@acme/web-team`
+
+#### Scenario: An at sign after a hyphen or full stop gets a zero-width space
+
+- **WHEN** text the adapter posts holds `cc.@alice` and `x-@alice`
+- **THEN** U+200B follows each `@`, and Alice is not notified
+
+#### Scenario: An identifier keeps its at sign
+
+- **WHEN** text the adapter posts holds `git@github.com:acme/web.git` and
+  `https://example.com/@alice`
+- **THEN** the `@` in each is written unchanged, so each can be copied as it stands
