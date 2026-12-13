@@ -13,17 +13,6 @@ each of their mentions is held and then released unanswered after 24 hours, name
 report. Either way the fallback is to read the collaborator list instead.
 *Recommended:* measure before task 2.1 is built.
 
-### Whether answering is built before #220's guard
-
-#220 archives after this change in the archive order issue #204 sets, and code is built in that
-order, so this
-change's code can run before #220's *Nothing from a private repository is written to a public
-state branch* does. Until then, an answering run's transcript can carry a private repository's
-mention to a state branch in a public repository (see *Known Limits* below). The options are to build
-answering after #220's code merges, or to accept the limit until then. *Recommended:* build
-answering after #220's code, since a role whose state branch is in a public repository and that
-answers mentions in a private one is the only case exposed, and the cost of waiting is only that answering is built later.
-
 ## What measurement showed
 
 Each entry names the requirements whose GitHub behaviour it measured. A requirement that rests on
@@ -81,14 +70,16 @@ comment, or a comment on a deleted item, by id fails; the rule releases on any f
 repository fails, which GitHub documents and was not measured. Neither rule depends on which
 error comes back.
 
+## Built after #220
+
+An answering run's transcript carries the mention's words to the state branch, as `task-execution`
+records every worker's, so a mention made in a private repository could reach a state branch in a
+public one. #220 archives before this change in the archive order issue #204 sets, which code is
+also built in, so this change is built after #220's code. #220's *Nothing from a private
+repository is written to a public state branch* then withholds a private repository's words from
+a public state branch.
+
 ## Known Limits
-
-### A private repository's words reach the state branch in an answering run's transcript
-
-Where the state branch is in a public repository, an answering run's transcript carries a private repository's words:
-the transcript goes to the state branch, as `task-execution` records every worker's, and it
-carries the mention's words. This closes when #220's implementation merges: its *Nothing from a
-private repository is written to a public state branch* covers it.
 
 ### Lore more private than the item can reach a public reply
 
