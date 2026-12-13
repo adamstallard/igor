@@ -1,5 +1,17 @@
 Builds on: probe-claim (adamstallard/igor#228)
+Builds on: worker-user (adamstallard/igor#175)
+Builds on: pinned-skills (adamstallard/igor#174)
+Builds on: one-process-per-role (adamstallard/igor#242)
+Builds on: read-seat-windows-from-the-stream (adamstallard/igor#143)
+Builds on: check-a-lore-repository (adamstallard/igor#113)
+Builds on: seat-files (adamstallard/igor#171)
+Builds on: stopped-scope-visible (adamstallard/igor#82)
+Builds on: visibility-guard (adamstallard/igor#220)
 Builds on: provenance-names-its-source (adamstallard/igor#100)
+
+Every change listed archives before this one, in the order #204 sets. #175, #174, #242 and #220
+add requirements this change cites; #143, #113, #171 and #82 are listed because #220 builds on
+them.
 
 `probe-claim` (#228) archives before this change. #242 does too, in the archive order issue
 #204 sets: task 3.3 reads #242's serving record, which says which process serves a role, to tell

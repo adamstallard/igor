@@ -21,6 +21,13 @@ answered.
   person, who has not yet answered the handback
 - **THEN** the mention is still answered once a seat returns, and the item is not worked
 
+#### Scenario: A mention after a handback lifts the deferral
+
+- **WHEN** the role hands an item back to a person, and someone with write access then mentions
+  the Igor on that item
+- **THEN** the mention is answered, and, as any reply from someone other than the Igor does, it
+  lifts the deferral, so triage may take the item again
+
 ### Requirement: The mentions source is considered first
 
 The mentions source SHALL be a source of its own, considered before every discovery source. An item

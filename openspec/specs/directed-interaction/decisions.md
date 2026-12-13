@@ -86,8 +86,8 @@
   A pause has no known end, so the hour a seat is back would promise an answer the pause may
   still hold up, and a reply saying the answer waits for the share would name the wrong cause; the pause reply says why the answer waits and gives no time. One
   reply, not both, keeps the mention from getting two fixed replies that disagree.
-  Evidence: a condition clears only when its probe finds the fault cured, at no time known in advance, [stuck-conditions spec](../stuck-conditions/spec.md)
-- **Rationale: A mention being answered counts as being acted on.**
+  Evidence: a condition clears when its probe finds the fault cured or its discriminator changes, at no time known in advance, [stuck-conditions spec](../stuck-conditions/spec.md)
+- **Rationale: A failed answer-only run says so.**
   A failed run's reply counts as the mention's answer, so the mention stops being acted on once
   it is posted. A run that fails for any reason but a spent seat budget, such as an unset seat
   token, posts that reply, inviting the person to mention the Igor again once the fault is fixed;
@@ -126,7 +126,6 @@
   long, each read once a cycle. That cost is accepted because releasing a mention would drop a
   request nobody had answered, while the pause reply has told its author why the answer waits.
   Evidence: with the watermark moved to each cycle's read and held below nothing (the model has no public-store hold), TLC finds every mention by someone with write access answered or released, except one deleted before any read handed it on or one the 30-day listing misses. The model leaves out visibility, so it does not show the two releases with no answer that a public store adds, a private repository's mention and one whose visibility stays unreadable for 24 hours. It checks this through crashes and runs failing on a spent seat in `model/Mentions.cfg`, and through crashes and a state branch lost once in `model/MentionsLost.cfg`, both against `model/Mentions.tla`, [directed-interaction model](../../changes/directed-interaction/model/Mentions.tla)
-  Evidence: a mention's candidate that work-triage drops on a tie on `updatedAt` is handed on again by the read by id the next cycle: TLC finds every mention triaged with the read on, `model/Ties.cfg`, and `EveryMentionTriaged` violated with it off, `model/negative/Ties/NoReadById.cfg`, both against `model/Ties.tla`, [mention-work model](../../changes/mention-work/model/Ties.tla)
   Evidence: on 2026-12-13 a REST read of a transferred issue at its old address answered `301` with its new one, and its comment got a new id and URL, [directed-interaction design](../../changes/directed-interaction/design.md)
 - **Rationale: A waiting mention no run can answer is released.**
   A mention held back, such as for a seat, starts no run until its cause ends. If the mention or
@@ -164,12 +163,13 @@
   started a run, so the cycle, holding a read made before the reply, started a second. A process that replaces a crashed one starts with no run going, since the
   crash ended them all. No other process can start a second run: under #242, which archives before this change, one
   process serves a role, and a displaced process stops its workers before any of them makes a further
-  claim, publication or post, and itself checks its serving record before every claim, publication
-  or post. That check covers a filing run, which has no worker, since opening an issue is a post.
-  A reply a worker posted before then answers the mention, so the mentions source skips it. The TLA+ model, which has one serving process, checks the in-memory check:
+  claim, publication or post, and itself makes none once its last landed write to its serving
+  record is 20 minutes old, a check it makes before every claim, publication or post. That check
+  covers a filing run, which has no worker, since opening an issue is a post.
+  A reply a worker posted before the displaced process stopped it answers the mention, so the mentions source skips it. The TLA+ model, which has one serving process, checks the in-memory check:
   with it off, TLC finds two replies to one mention (`model/negative/NoInMemoryCheck.cfg`).
   Evidence: every run's transcript and outcome, the execution log's records among them, are written to the state branch, [task-execution spec](../task-execution/spec.md)
-  Evidence: #242's *A serving process that cannot rewrite its record stops its workers* has a displaced process stop its workers before any claim, publication or post, and has the process check its serving record before every claim, publication or post, [#242](https://github.com/adamstallard/igor/pull/242)
+  Evidence: #242's *A serving process that cannot rewrite its record stops its workers* has a displaced process stop its workers, and make no claim, publication or post once its last landed write to its serving record is 20 minutes old, [#242](https://github.com/adamstallard/igor/pull/242)
 - **Rationale: A mention of unknown visibility holds a public store's watermark.**
   A visibility read can fail for a moment, as any GitHub read can, and dropping the mention would
   then lose a request from a public repository for good on one bad read. Keeping it in the waiting set would write it to the
@@ -231,13 +231,14 @@
 - **Rationale: No answer-only mention is held for a refused-command condition.**
   A refused-command condition stops the role, yet *No answer-only mention is held for a refused-command
   condition* excepts from the hold a mention whose run would only answer it and claim no
-  item, and *A refused-command condition does not stop an answer-only run* lets that run start.
+  item, and `stuck-conditions`' *No refused-command condition applies to a run that claims nothing*
+  lets that run start.
   Such a run may answer, as for "why does this fail?", without running the command, so it cannot
   be relied on to test the fault: as a probe it could clear the condition uncured. Held, it would
   wait until a discovered item probes and clears the condition, since allowing the command does
   not clear the condition, only a probe whose run does not meet the fault again; for a role asked
   mostly questions, such an item may never come. So the mention is answered, and its run's row in
-  the execution log settles nothing for that condition.
+  the execution log neither counts toward that condition, nor resets its count, nor clears it.
   Evidence: `exercisedNothing` treats a run as testing nothing only where it started no worker or its credential was refused, so a worker run with no commands counts as a probe's test of a refused-command condition and would clear it, [src/conditions.ts](../../../src/conditions.ts)
 - **Rationale: An answer-only run gets an issue from another repository only as a link unless that repository is public.**
   A run answering a mention on the Igor's pull request draws on the issue the pull request is for,
@@ -259,7 +260,21 @@
   names both "holds" and "is assigned". The requirement defines a mention that may get work by
   tests made before triage only, so that which mentions go to triage never depends on what triage
   decides.
+  A role whose `allow` lacks `comment` gets no work from a mention: `directed-interaction` keeps no
+  mention to such a role waiting, and the role posts nothing for one. Work a mention got from such a role could
+  not wait for a seat, since nothing would bring the mention back, and could not be linked to the
+  mention, though every run a mention starts ends by linking it. Discovery still works the item
+  where its query returns it. A role whose claiming tracker is not GitHub gets no work from a
+  mention either. This change has a mention's work claimed first, and a role whose claiming tracker
+  is Linear would claim there, through a Linear adapter `main` does not have, so no test could check
+  the rules for claiming and filing on Linear. Their text waits in #251 for whoever adds that
+  adapter. An answer claims nothing, so it needs no such adapter, and such a role answers a request
+  for work as `directed-interaction` answers one on an item somebody else holds: with an answer and
+  no work.
   Evidence: the in-force requirement, [work-claiming spec](../work-claiming/spec.md)
+  Evidence: `directed-interaction` keeps no mention to such a role waiting, since in its model's negative configuration, where every writer's mention waits, a role without `comment` keeps a mention it never answers waiting for good, `model/negative/NoHoldOnlyAnswerable.cfg` against `model/Mentions.tla`, [directed-interaction model](../../changes/directed-interaction/model/Mentions.tla)
+  Evidence: `src/` on `main` holds `github-adapter.ts` and no Linear adapter, [src](../../../src)
+  Evidence: #251 holds this change's rules for a role that claims on Linear, [#251](https://github.com/adamstallard/igor/issues/251)
 - **Rationale: A waiting filing verdict's title is kept only in memory.**
   Triage's title for a filed issue is drawn from the mention's words, which a waiting verdict's record
   on the state branch never holds, since those words may be private while the branch is public, so
@@ -309,26 +324,27 @@
   for one is not held, and its issue is filed and the mention answered. Whether a mention gets
   work is triage's verdict, so triage judges it before anything holds it.
   Evidence: `exercisedNothing` treats a run as testing nothing only where it started no worker or its credential was refused, [src/conditions.ts](../../../src/conditions.ts)
-- **Rationale: A mention's triage call is bounded by its requester's share.**
+- **Rationale: A mention's triage call is answering spend.**
   A mention that may get work costs a model call before anyone knows whether it asks for work,
-  so one person's mentions could spend triage calls without limit. Where a role sets
-  `requester_share`, the requester's part of `conversation_share` already bounds one person's answering, so it bounds these calls
-  too. Unset, a requester's part is the whole `conversation_share`, so once answering spent the
-  share a gate would stop every request for work before triage, though a pickup does not spend
-  the share. At 0 every part is 0 and a gate would block the pickups that run with answering
-  off. In both cases the call is not gated and counts toward the role's budget, as the triage of
-  any discovered candidate does; one person's mentions are then bounded only by that budget, the
-  same bound every other candidate's triage has.
+  so mentions could spend triage calls without limit. Counting the call as answering spend bounds
+  it by `conversation_share`, and one person's calls by their part of it, the same bounds that
+  hold answers. A pickup's own run spends as any pickup does, so once triaged it may start
+  while the share is spent; only the call that chose it waits for the share. At a share of 0 nothing would
+  ever pay for the call, and pickups run with answering off, so there the call counts only toward
+  the role's budget, as the triage of any discovered candidate does.
   Evidence: a requester's part is a fraction of `conversation_share`, and a mention's pickup runs with `conversation_share` at 0, [directed-interaction spec](../../changes/directed-interaction/specs/directed-interaction/spec.md), [mention-work spec](../../changes/mention-work/specs/directed-interaction/spec.md)
-- **Rationale: Work on an Igor's own artifact claims the item the artifact is for.**
+- **Rationale: A mention on an artifact whose item cannot be worked gets only an answer.**
   Where the role's lore store is public and the item the artifact is for is in a repository that
-  is not, `visibility-guard` skips that item before triage every cycle. The mention, on a public
-  pull request, would then wait for good, since nothing answers or releases it, so it gets only
-  an answer.
+  is not, `visibility-guard` skips that item before triage every cycle. The mention is on a public
+  pull request, since `directed-interaction` hands on no mention from a private repository while
+  the store is public, and it would then wait for good, since nothing answers or releases it, so it gets only
+  an answer. A visibility read that fails is retried each cycle, so that mention waits instead,
+  and is released after 24 hours of failed reads, as any mention whose visibility cannot be read.
   Evidence: a candidate whose repository and the store are a mismatch is skipped before triage, [visibility-guard spec](https://github.com/adamstallard/igor/pull/220)
 - **Rationale: A run that ends to be started over leaves its mention waiting.**
   A run doing work for a mention can end without publishing in two ways. Its `igor serve` process
-  may be unable to take a step, such as #150's consistency read when no seat is free there; or a
+  may be unable to take a step, such as #150's consistency read when no seat frees up there within
+  #150's wait for one; or a
   `stuck-conditions` stop may end it. Either way, a later run starts that work over and answers
   the mention. A failure
   reply would count as the answer and ask the person to mention the Igor again, though nothing is
@@ -341,7 +357,7 @@
   skips the mention while that claim is held, as it does for a claim the process took itself.
   Without the skip, the item would get two pickups; without the adopted run answering, the
   mention would never be answered.
-  Evidence: a process taking over treats each claim the Igor itself set as its predecessor's claim and works it under that claim, [#242](https://github.com/adamstallard/igor/pull/242)
+  Evidence: a process taking over adopts each claim the Igor itself set, catching up and giving back one on an item with the Igor's open pull request and triaging any other again, to work it under a fresh claim message or give it back, [#242](https://github.com/adamstallard/igor/pull/242)
 - **Rationale: A filing run takes no claim and is recorded as it starts and ends.**
   Within one role, the only use a claim on the mention's item would have is to keep a second run
   for the same mention from starting while the first is under way. The start record an answer-only run already
@@ -353,7 +369,7 @@
   second Igor mentioned in the same comment, so that only one of them filed. Without it, such a
   comment gets one issue from each Igor, which is no duplicate, since the person asked each Igor
   for one.
-  Evidence: one process serves each role, [role-process spec](../role-process/spec.md)
+  Evidence: one process serves each role, [#242](https://github.com/adamstallard/igor/pull/242)
   Evidence: a condition's scope takes no new items until it clears, [stuck-conditions spec](../stuck-conditions/spec.md); triage skips an item another party holds, [work-triage spec](../work-triage/spec.md)
 - **Rationale: A requested item records who asked and what they said.**
   A requester's words go to the state branch with no check of this change's own. #220's guard
@@ -366,8 +382,9 @@
   mention, are written alongside that run's other records, so the guard's re-read of the run's
   repository covers them. One case remains, arising only where the store, the
   repository holding the state branch, is made public after the cycle that handed the mention on:
-  a mention on a private pull request for a public issue. Its run works the public issue, so the
-  guard re-reads only the public repository and would write the private words. Closing that needs
+  a mention on a private pull request for a public issue. The mention is on the private pull
+  request, but its run works the public issue, so the guard re-reads only the issue's public
+  repository and would write the private words. Closing that needs
   the guard to re-read the mention's repository too, which is `visibility-guard`'s to add. This change adds no guard of its own: the case needs a
   store made public after a mention was handed on, and a second guard here would duplicate that
   change's. One guard then
@@ -411,17 +428,3 @@
   leak. With no worker the run spends nothing after triage, whose model call a seat pays for, waits for no seat or
   share once triaged, and cannot test a refused command's fault.
   Evidence: triage's model stage reads each candidate that reaches it, [work-triage spec](../work-triage/spec.md)
-- **Rationale: A role that may not comment gets no work from a mention.**
-  `directed-interaction` keeps no mention to such a role waiting, and the role posts nothing for
-  one. Work a mention got there could not wait for a seat, since nothing would bring the
-  mention back, and could not be linked to the mention, though every run a mention starts ends by
-  linking it. Discovery still works the item where its query returns it.
-  Evidence: `directed-interaction` keeps no mention to such a role waiting, since in its model's negative configuration, where every writer's mention waits, a role without `comment` keeps a mention it never answers waiting for good, `model/negative/NoHoldOnlyAnswerable.cfg` against `model/Mentions.tla`, [directed-interaction model](../../changes/directed-interaction/model/Mentions.tla)
-- **Rationale: A role that claims elsewhere than GitHub gets only answers.**
-  This change has a mention's work claimed first, and a role whose claiming tracker is Linear
-  would claim there, through a Linear adapter `main` does not have, so no test could check the
-  rules for claiming and filing on Linear. Their text waits in #251 for whoever adds that adapter.
-  An answer claims nothing, so it needs no such adapter, and such a role answers a request for work
-  as `directed-interaction` answers one on an item somebody else holds: with an answer and no work.
-  Evidence: `src/` on `main` holds `github-adapter.ts` and no Linear adapter, [src](../../../src)
-  Evidence: #251 holds this change's rules for a role that claims on Linear, [#251](https://github.com/adamstallard/igor/issues/251)

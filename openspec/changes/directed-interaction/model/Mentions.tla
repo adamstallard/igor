@@ -273,7 +273,7 @@ End(m) ==
     /\ UNCHANGED <<fresh, now, wm, phase, readAt, queue, taken, handedOn, held, replies,
                    failed, pid, spent, reqSpent, crashes, fails, spends>>
 
-\* *A mention being answered counts as being acted on* says that a run that
+\* *A failed answer-only run says so* says that a run that
 \* failed because its seat's budget ran out leaves the mention to a later
 \* cycle.
 BudgetFail(m) ==

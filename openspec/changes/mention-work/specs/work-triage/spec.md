@@ -49,8 +49,8 @@ and triage SHALL record a skip.
 ### Requirement: A mention's candidate meets the deferral gate after its verdict
 
 Triage SHALL apply the deferral gate to a mention's candidate triaged under *A requested candidate
-enters triage as an ordinary candidate* after the model stage, not before it as *The model stage
-does not run where no seat can pay for it* places the gate, and SHALL let a verdict naming a filing
+enters triage as an ordinary candidate* after the model stage, not among the stages before it, as
+`seat-files`' *Triage's model call is made only where a seat can pay for it* orders them, and SHALL let a verdict naming a filing
 through the gate. A mention whose candidate gets any other verdict, on a handed-back item with no
 reply since the handoff, SHALL get only an answer.
 
@@ -82,13 +82,6 @@ confidence score* requires.
   nobody else holds and that has no work in flight
 - **THEN** triage proceeds, naming a pickup of that issue
 
-#### Scenario: A request to file another issue leaves the item to discovery
-
-- **WHEN** a discovery source and the mentions source return the same open issue in a cycle, and
-  the mention asks the Igor to file another issue
-- **THEN** triage's filing verdict does not decide the open issue, and discovery's copy of it is
-  triaged on its own
-
 ### Requirement: A mention's candidate left untriaged waits by its id
 
 A mention's candidate left untriaged, by the cap on a cycle's model calls or any other cause, SHALL
@@ -111,22 +104,45 @@ waits until it is answered* says, and a later cycle reads it by its id and triag
 
 #### Scenario: A mention left untriaged for its requester's share holds no watermark back
 
-- **WHEN** a mention waits untriaged because its requester's part of `conversation_share` is
-  spent
+- **WHEN** a mention waits untriaged because `conversation_share`, or its requester's part of it,
+  is spent
 - **THEN** the mentions source's watermark moves past it, and the mention waits
 
 ### Requirement: An item a mention asks to have worked is the mention's alone
 
 Where a discovery source and the mentions source return the same item in a cycle, and *A mention
 narrows what an Igor may do* lets the mention get work, triage SHALL consider the item once, as the
-mention's candidate, an exception to *The mentions source is considered first*. Discovery's copy
-SHALL count as decided, letting its watermark pass it, unless the mention's candidate is left
-untriaged or gets a filing verdict or a skip for asking no work; then discovery's copy is triaged
-on its own.
+mention's candidate, an exception to *The mentions source is considered first*.
 
 #### Scenario: An item both sources return is the mention's
 
 - **WHEN** a discovery source and the mentions source both return one issue in a cycle, and the
   mention asks for work
 - **THEN** triage considers it once, as the mention's candidate
-- **AND** discovery's watermark moves past the issue, as past any candidate triage decided
+
+### Requirement: Discovery's copy of a mention's item waits for the mention's claim
+
+Where a mention's candidate gets a verdict naming work that claims its item, discovery's copy of
+that item SHALL count as decided only once a run for the mention claims it, and until then as left
+untriaged, holding its watermark back. Under any other verdict or skip, discovery's copy SHALL be
+triaged on its own.
+
+#### Scenario: A claimed pickup lets discovery's watermark pass the item
+
+- **WHEN** a discovery source and the mentions source both return one issue in a cycle, the
+  mention gets a pickup verdict, and its pickup claims the issue
+- **THEN** discovery's watermark moves past the issue, as past any candidate triage decided
+
+#### Scenario: A request to file another issue leaves the item to discovery
+
+- **WHEN** a discovery source and the mentions source return the same open issue in a cycle, and
+  the mention asks the Igor to file another issue
+- **THEN** triage's filing verdict does not decide the open issue, and discovery's copy of it is
+  triaged on its own
+
+#### Scenario: A pickup verdict whose mention is released leaves the item to discovery
+
+- **WHEN** a mention's candidate gets a pickup verdict, and the mention is marked unanswerable
+  before any run for it claims the issue
+- **THEN** discovery's watermark has not moved past the issue, and a later cycle triages
+  discovery's copy on its own

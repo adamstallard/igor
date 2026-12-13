@@ -13,6 +13,15 @@ each of their mentions is held and then released unanswered after 24 hours, name
 report. Either way the fallback is to read the collaborator list instead.
 *Recommended:* measure before task 2.1 is built.
 
+### Whether editing a review's body lists its pull request in `issues?since=`
+
+The mentions source finds a mention added by an edit through `issues?since=`, which a comment edit
+was measured to reach. REST gives a review only `submitted_at`, so a review edit carries no time of
+its own, and whether it moves its pull request's `updated_at` is unmeasured; task 1.0a measures it.
+If it does not, nothing is built for it: a mention added by editing a review is missed until the
+person mentions the Igor again, and nothing reports the miss, since the source never sees the
+mention.
+
 ## What measurement showed
 
 Each entry names the requirements whose GitHub behaviour it measured. A requirement that rests on
@@ -79,12 +88,7 @@ deleted item by id fails; the rule releases on any failure, and only a deleted c
 measured, since deleting an issue takes an administrator of the repository,
 which the App is not. *A run a mention starts ends with a
 reply* assumes that a reply on an archived repository fails, which GitHub documents and was not
-measured. Neither rule depends on which error comes back. The mentions source's listing assumes
-that editing a review's body moves its pull request's `updated_at` into `issues?since=`, as a
-comment edit was measured to; REST gives a review only `submitted_at`, so a review edit carries
-no time of its own. Unmeasured, the accepted loss is that a mention added by editing a review is
-missed until the person mentions the Igor again. Releasing a held mention edited to drop the Igor
-reads it by id and does not rest on this.
+measured. Each of those two rules acts on any failure, whatever error GitHub returns.
 
 ## Built after #220
 

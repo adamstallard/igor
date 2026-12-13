@@ -1,16 +1,22 @@
 Builds on: probe-claim (adamstallard/igor#228)
-Builds on: provenance-names-its-source (adamstallard/igor#100)
+Builds on: worker-user (adamstallard/igor#175)
+Builds on: pinned-skills (adamstallard/igor#174)
 Builds on: one-process-per-role (adamstallard/igor#242)
+Builds on: read-seat-windows-from-the-stream (adamstallard/igor#143)
+Builds on: check-a-lore-repository (adamstallard/igor#113)
+Builds on: seat-files (adamstallard/igor#171)
+Builds on: stopped-scope-visible (adamstallard/igor#82)
+Builds on: visibility-guard (adamstallard/igor#220)
+Builds on: provenance-names-its-source (adamstallard/igor#100)
 Builds on: directed-interaction (adamstallard/igor#140)
 
-`probe-claim` (#228) and `provenance-names-its-source` (#100) are listed only because
-`directed-interaction` builds on them, and both archive before it; this change takes nothing from
-either directly. `one-process-per-role` (#242) archives before `directed-interaction` and this change; this change cites its
-`role-process` serving record and its rule for adopting or giving back a claim at a takeover.
-`directed-interaction` (#140) archives right before this change, in the archive order issue #204
-sets. It has an Igor answer a mention, and act on nothing the mention asks; this change lets a
-mention get work. Every requirement here names `directed-interaction`'s rules where it adds to
-them.
+Every change listed before `directed-interaction` archives before this one, in the archive order
+issue #204 sets, and is listed because `directed-interaction` builds on it. This change also cites three of them: `one-process-per-role`
+(#242)'s serving record and its rule for adopting or giving back a claim at a takeover,
+`seat-files` (#171)'s rule that triage's model call is made only where a seat can pay for it, and
+`visibility-guard` (#220). `directed-interaction` (#140) archives right before this change.
+`directed-interaction` has an Igor answer a mention, and act on nothing the mention asks; this change lets a mention get work.
+Every requirement here names `directed-interaction`'s rules where it adds to them.
 
 ## Why
 
@@ -25,7 +31,7 @@ pull request lives only in a comment thread, where no discovery query finds it a
   that nobody else holds or is assigned to and that has no work in flight. Anywhere else it gets
   `directed-interaction`'s answer. A mention can get only work the role's `allow` already permits, on an item
   triage would work anyway, so a successful injection through a comment gains the attacker
-  strictly less than the Igor could already do.
+  no more than the Igor could already do.
 
   Work a mention gets, by picking up an issue or acting on an option the person chose, first
   claims the item the work is for, in the way a pickup does: the issue itself, or, on the
@@ -46,16 +52,16 @@ pull request lives only in a comment thread, where no discovery query finds it a
   mention: no answer, as `directed-interaction` says, and no work, since it could not reply.
 - **A mention's pickup is not answering.** A pickup of an open issue that a mention starts
   spends as any pickup does, not from `conversation_share`, and runs even with answering off.
-  Acting on a chosen option is answering: it continues work the Igor already offered on its own
-  pull request, rather than picking up an open issue, the work the role's budget bounds. Filing an issue starts no worker and, after triage, spends nothing.
+  Acting on a chosen option is answering, spent from `conversation_share`: it is a reply to a
+  question the Igor asked on its own pull request, not the pickup of an open issue. Filing an issue starts no worker and, after triage, spends nothing.
 - **A requested item records who asked and what they said.** The decision log already carries
   the item, the stage, the outcome and triage's reason, and the execution record adds the seat,
   the cost, what changed and what was refused. For a discovered item that is complete, because
   the provenance is the query. For a requested one it is not: the person and their words are
   missing, and the record reads only "triage said proceed".
 
-  A field on the record, not a second mechanism. The reason is sharper than audit in the
-  abstract — it is what distinguishes a request from an injection after the fact, and "who told
+  So the record gains a field for the requester and their words, and no second mechanism. That
+  field is what distinguishes a request from an injection after the fact, and "who told
   it to" is the first question anybody asks about an Igor that did something odd.
 - **A person with write access can have an Igor file an issue.** Asked to track something on a pull
   request it authored, or on an issue nobody holds, an Igor opens an issue
@@ -104,6 +110,7 @@ None.
 - `work-claiming`: an issue filed for a mention needs no claim.
 - `role-config`: `allow` gains `issue`.
 - `surface-adapter`: an adapter opens an issue.
+- `stuck-conditions`: a filing run's row carries a cure key only for its own GitHub call.
 
 ## Impact
 
