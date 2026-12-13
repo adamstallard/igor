@@ -6,8 +6,8 @@ While an artifact is at phase one of the two-phase workflow, on its first run an
 revision, it SHALL carry only the changes `two-phase-workflow` has phase one publish. No rule
 on what an artifact carries, nor one refusing a run over a path phase one does not carry, SHALL
 change that. The one exception is the stops of #175 (`worker-user`) that `two-phase-workflow`'s
-*Phase one keeps worker-user's stops on a path it drops* lists: they still stop the run, and
-nothing is published.
+*Phase one keeps worker-user's stops on a path it drops* lists: they still stop the run as they
+stop any run.
 
 #### Scenario: A phase-one revision is confined too
 

@@ -54,18 +54,15 @@ body.
 
 ### Requirement: Phase one keeps worker-user's stops on a path it drops
 
-A changed path that #175 stops a run for SHALL stop a phase-one run as any run, though phase
-one would drop it: a path beneath a link or with more than one hard link (*The Igor reads no
-file on the worker's behalf through a link*), a file the Igor cannot read (the scenario *A file
-the worker made unreadable is not dropped*, under the same requirement), and a nested
-repository with working content (*Nothing the worker writes is executed by the Igor*, or #137's
-refusal where #137 moves it).
+Each path #175 stops a run on SHALL stop a phase-one run, though phase one would drop it: a path beneath a link or with more than one hard link (*The Igor reads no
+file on the worker's behalf through a link*), an unreadable file (its scenario *A file the worker made unreadable is not dropped*), and a nested repository with working content (*Nothing the worker writes is executed by the Igor*). After a lost claim it SHALL stop as any run would, committing nothing outside the specification path.
 
 #### Scenario: A phase-one run that lost its claim takes the lost-claim path
 
 - **WHEN** a phase-one worker leaves a hard-linked file under `src/`, and the run has lost its
   claim
-- **THEN** the rules for a lost claim decide what is published, as they would for any run
+- **THEN** the run stops on the file, as #175 has any run do, and commits nothing outside the
+  specification path
 
 #### Scenario: A hard-linked file outside the specification path stops a phase-one run
 
@@ -188,18 +185,17 @@ cycle that records the read SHALL post the reply, unless a person's stop ended t
 ### Requirement: A mention that a later cycle cannot reply to is marked unanswerable
 
 Where a later cycle has to post the reply a mention's run owes, as the cycle that records its
-read or one that finishes the run, and cannot because the mention can no longer take a reply,
-that cycle SHALL post no handoff in its place, SHALL mark the mention unanswerable as
-`directed-interaction`'s end-of-run record marks one, and SHALL name the mention in the
-summary it logs. The mark SHALL count as the reply posted, so the run goes on to its later
+read or one that finishes the run, and cannot because the mention's item can no longer take a
+reply,
+that cycle SHALL post no handoff in its place and SHALL mark the mention unanswerable in the execution log, for the next cycle's report to name, as `directed-interaction` has a run do. The mark SHALL count as the reply posted, so the run goes on to its later
 steps.
 
-#### Scenario: A reply owed on a locked conversation releases the watermark
+#### Scenario: An owed reply in an archived repository becomes an unanswerable mark
 
-- **WHEN** a later cycle records the read of a mention's run, and the mention's conversation
-  can no longer take a reply
-- **THEN** the cycle marks the mention unanswerable, posts no handoff in its place, and names
-  the mention in the summary it logs for the cycle
+- **WHEN** a later cycle records the read of a mention's run, and the repository is archived
+  after the read's commit is pushed and before the cycle posts the reply
+- **THEN** the cycle marks the mention unanswerable in the execution log and posts no handoff
+  in its place, and the next cycle's report names the mention
 - **AND** the cycle goes on to the run's later steps and the entry that closes the run's
   record, as if the reply had been posted
 - **AND** the mention no longer holds the mentions source's watermark back, as
@@ -2013,8 +2009,8 @@ SHALL hold both as well.
 
 ### Requirement: The steps that follow a mention's run are answering too
 
-Every model call the loop makes for a mention's run that `directed-interaction` counts as
-answering, from its consistency read until the entry that closes its record, SHALL count as
+Every model call the loop makes for a mention's run, where `directed-interaction` counts that
+run as answering, from its consistency read until the entry that closes its record, SHALL count as
 answering that mention for
 `directed-interaction`'s two bounds on what answering mentions may spend,
 `conversation_share` and `requester_share`.
@@ -2024,6 +2020,13 @@ answering that mention for
 - **WHEN** a mention's run pushed its edit, and answering for that requester has spent what
   `requester_share` allows before the read's run starts
 - **THEN** the read's run is not started in that cycle
+
+#### Scenario: A pickup's read is not bounded by the shares
+
+- **WHEN** a mention asks the Igor to work an open issue, a pickup, which `directed-interaction`
+  does not count as answering, and answering for that requester has spent what `requester_share` allows
+- **THEN** the read after that run's push is put to the budget gate as any run's read, and
+  neither share refuses it
 
 ### Requirement: A mention whose read waits for a share is told that it waits
 
@@ -2996,11 +2999,9 @@ call* gives the other.
 
 ### Requirement: A two-phase probe run with no row at its step names its probe rows as it ends
 
-Where a two-phase probe run's row at the step of *A two-phase probe run writes its run row at
-the step that observes its key* failed after its last try, or was refused outright, the run
-SHALL go on. If a consistency read follows, the run SHALL first append the void row
-`stuck-conditions` gives, naming its probe rows, so they settle nothing. If none follows, or
-the run ends before that step, the row recording its end SHALL name its probe rows instead.
+Where a two-phase probe run ends before the step of *A two-phase probe run writes its run row at
+the step that observes its key*, the row recording its end SHALL name its probe rows and so end
+them. Where it writes no run row, as when it fails before its worker or its end row fails after its last try, it SHALL void them as `stuck-conditions`' *An Igor that took a probe item and ends with no run row voids its row* has it.
 
 #### Scenario: A drafts probe with nothing to publish ends its probe row at its end
 
@@ -3009,14 +3010,11 @@ the run ends before that step, the row recording its end SHALL name its probe ro
 - **THEN** the row that records the run's end names the probe row, and the further cooldown of
   *A drafts probe that settles nothing is followed by a cooldown* starts at that row
 
-### Requirement: An end row in place of a probe's step row carries only what the step saw
+### Requirement: An end row in place of a probe's step row counts an unreached key as unobserved
 
-Where the row recording a two-phase probe run's end names its probe rows in place of its step's
-row, it SHALL carry what the step saw: `role:<role>:drafts` and the repository where the draft
-was refused, and the spec-check cure key where the script could not run. For a key whose step
-the run never reached, the row SHALL count as not observing it: the spec-check probe settles
-nothing, and for the drafts key *A drafts probe that settles nothing is followed by a cooldown*
-applies.
+Where the row recording a two-phase probe run's end names its probe rows in place of its step row, it SHALL carry the spec-check cure key where the script could not run at that key's step, reached only by a run that also probes the drafts key. For a key whose step the run never reached,
+the row SHALL count as not observing it: the spec-check probe settles nothing, and for the
+drafts key *A drafts probe that settles nothing is followed by a cooldown* applies.
 
 #### Scenario: A spec-check probe that ends before calling the script settles nothing for it
 
@@ -3025,25 +3023,37 @@ applies.
 - **THEN** the row that records the run's end names the probe row and observes no spec-check
   key, and the next item may probe that key
 
-#### Scenario: A refused draft whose probe row failed is recorded on the end row
+### Requirement: A two-phase probe run whose step row fails voids its probe rows
+
+Where a two-phase probe run's step row failed after its last try or was refused outright, and a fresh read shows it did not land, the run SHALL void each of its probe rows at once and go on. Voided probe rows settle nothing, and no later row of the run SHALL name them, as an exception to `stuck-conditions`' rule that a probe item's run row names each probe row.
+Where a void row fails too, its probe row ends by its lapse, and a drafts probe's further cooldown starts when it lapses.
+
+#### Scenario: A drafts probe whose pull request opened but whose row failed is voided
+
+- **WHEN** the drafts condition is open, a first run on an issue is its probe, its pull request
+  opens as a draft, and the row at that step could not be written after its last try
+- **THEN** the run appends a void row naming the probe row before its consistency read, and the
+  condition stays open
+- **AND** the row that later records the run's end names no probe row
+
+#### Scenario: A refused draft whose probe row failed is voided
 
 - **WHEN** a drafts probe's draft is refused, and the row at that step could not be written
   after its last try
-- **THEN** the row that records the run's end names the probe row and carries
-  `role:<role>:drafts` and the repository
+- **THEN** the run appends a void row naming the probe row, and the condition stays open
 
 ### Requirement: A probe's step row counts as the probe item's run row
 
-The row a two-phase probe run writes at its step SHALL count as the probe item's run row for
-every `stuck-conditions` rule on run rows, whatever kind it carries. Those rules have a probe
-item's run row name the probe rows; the row that later records the run's end is the exception,
-and SHALL NOT name the probe rows the step row ended.
+The row a two-phase probe run writes at its step SHALL name its probe rows as the rows it
+ends, so that `stuck-conditions`' *A row that names probe rows as ending them is their run row*
+makes it the probe item's run row, whatever kind it carries.
 
-#### Scenario: A probe run's end row names no probe row its step row ended
+#### Scenario: A step row of a row kind that run counting skips ends the probe row
 
-- **WHEN** a drafts probe's step row landed when its pull request opened, and the run later
-  ends after its read
-- **THEN** the step row ended the probe row, and the row recording the run's end names none
+- **WHEN** a spec-check probe's run writes its step row at the script's call after the worker's
+  commit, in a row kind that the code counting runs skips
+- **THEN** that row ends the probe row, and the probe row's cooldown judges it as the probe
+  item's run row
 
 ### Requirement: A refused draft's probe row carries the drafts key
 

@@ -99,9 +99,8 @@ Inheritance SHALL apply three merge semantics, selected per field:
 
 #### Scenario: Opening an issue is granted like any action
 
-- **WHEN** the org base's `allow` is `[comment, issue]` and a role's is `[comment]`
-- **THEN** the role may not open an issue; nothing treats `issue` differently from an action
-  such as `draft-pr`, which a role that lists its own `allow` holds only by listing it
+- **WHEN** the org base allows `[comment, issue]` and a role allows `[comment]`
+- **THEN** the role may not open an issue for a mention, which is what `issue` grants
 
 #### Scenario: Role attempting to widen a permission is rejected
 

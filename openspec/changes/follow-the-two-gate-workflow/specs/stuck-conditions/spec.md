@@ -40,11 +40,7 @@ condition* reads the run as having met the fault again.
 
 ### Requirement: A cycle on which the script runs ends the spec-check key's count
 
-While no condition is open under the spec-check cure key, a cycle on which an instance calls
-spec-check's script and it runs SHALL end that instance's count under the key. No other
-event SHALL end that count: *A failed worker spawn is a condition on its instance* has a
-clean run end an instance's count, and that does not reach this key. Likewise the script's running SHALL end no other key's count. An open condition under the key
-SHALL clear only through its probe.
+While no condition is open under the spec-check cure key, a cycle on which an instance calls spec-check's script and the script runs SHALL end that instance's count under the key. No other event SHALL end it, not even the clean run that ends an instance's count under *A failed worker spawn is a condition on its instance*. Likewise the script's running SHALL end no other key's count.
 
 #### Scenario: A cycle on which the script runs ends the count
 
@@ -53,6 +49,16 @@ SHALL clear only through its probe.
 - **THEN** the count under the spec-check key starts again at one with that last failure, so
   the two failures open no condition
 - **AND** a cycle on which the instance does not call the script leaves the count as it was
+
+### Requirement: An open spec-check condition clears only through its probe
+
+An open condition under the spec-check cure key SHALL clear only through its probe: a run already under way SHALL NOT count as clearing it, though *A run already under way counts in the cooldown it lands in* would count it so.
+
+#### Scenario: A run already under way does not clear the spec-check key
+
+- **WHEN** a condition is open under the spec-check cure key, and a run begun before it opened
+  calls the script and it runs
+- **THEN** the condition stays open until its probe settles it
 
 ### Requirement: While a condition stops the role, a resume is tried only as its probe
 
@@ -169,10 +175,7 @@ no second condition and clears nothing.
 
 Of mentions, the condition under `role:<role>:drafts` SHALL hold back only one on an item
 whose next run would be its first run, as `two-phase-workflow`'s *An item's first run is one
-with no artifact of the Igor's open or merged* decides, until the condition clears. It SHALL
-take no mention as its probe, though `directed-interaction`'s *A mention waiting while its role
-is paused is told so* would, and each mention it holds SHALL get that requirement's paused
-reply.
+with no artifact of the Igor's open or merged* decides. It SHALL take no mention as its probe, though `directed-interaction`'s *A held mention probes the condition that paused its role* would, and each mention it holds SHALL get the paused reply of *A mention waiting while its role is paused is told so*.
 
 #### Scenario: A mention is answered while the drafts condition is open
 
@@ -189,11 +192,7 @@ reply.
 
 ### Requirement: The drafts condition's probe is a new issue, from a refusing repository first
 
-The probe of the condition under `role:<role>:drafts` SHALL be a run of the kind
-"first run" on an issue, which may be the issue that met the refusal: the next it would take from a
-repository recorded under the key or, with no candidate there, the next it would take from
-any repository. The condition SHALL clear only where the probe's pull request opens. These
-are exceptions to *A condition clears by not recurring, and a probe is what observes that*.
+The probe under `role:<role>:drafts` SHALL be a first run on an issue, perhaps the one that met the refusal: the next candidate from a repository recorded under the key or, with none there, from any. It SHALL clear only where the probe's pull request opens and its step row lands. These are exceptions to *A condition clears by not recurring, and a probe is what observes that*; no run under way SHALL clear it, though *A run already under way counts in the cooldown it lands in* would.
 
 #### Scenario: The probe is a first run whose pull request opens
 
@@ -211,13 +210,19 @@ are exceptions to *A condition clears by not recurring, and a probe is what obse
   pull request opens
 - **AND** a later refusal in the first repository opens the condition again at once
 
+#### Scenario: A pull request opened by a run already under way does not clear the condition
+
+- **WHEN** the drafts condition is open, and a run begun before it opened opens its pull
+  request
+- **THEN** the condition stays open until its probe's pull request opens and the probe's step
+  row lands
+
 ### Requirement: A drafts probe that settles nothing is followed by a cooldown
 
 Where the probe's run for `role:<role>:drafts` opens no pull request and has no draft
-refused, the condition SHALL stay open, and the next probe SHALL wait a new cooldown, as an
+refused, or a void row ended its probe row, the condition SHALL stay open and the next probe wait a new cooldown, as an
 exception to *A condition clears by not recurring, and a probe is what observes that* and to
-*Which probe runs settle a condition*. That cooldown SHALL be as long as the one before this
-probe and SHALL start at the row that ends this probe, its occurrence row under *A row that starts a
+*Which probe runs settle a condition*. That cooldown SHALL equal the last and start at the row ending this probe, which is its occurrence row under *A row that starts a
 cooldown is its occurrence row*.
 
 #### Scenario: A probe that opens no pull request settles nothing

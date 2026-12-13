@@ -308,27 +308,18 @@
   branch refuses.
   Evidence: [adamstallard/igor#140](https://github.com/adamstallard/igor/pull/140) at commit e6db693f has, in *A mention waiting while its role is paused is told so*, "Where a rule in force other than a spent seat or `budget_share` stops the role's new runs" and "It SHALL reply once, linking the mention, that the role is paused, with the cause where the rule gives one".
 - **Rationale: A two-phase probe run writes its run row at the step that observes its key.**
-  #228 treats a probe row as lapsed once it is older than `PROBE_LAPSE_MS`, the run ceiling
-  plus 90 minutes, and requires that a live probe row, from its append to the run row that
-  ends it, end at least 5 minutes before that. A two-phase run goes on past its worker's push
-  to the consistency read, a fix round, a second read and, in phase two, the archive step, each
-  with its own time limit. A run row written at the run's end would let the probe row lapse
-  while the run goes on, and a second Igor could then take a probe. So the row is written at
-  the step that sees the key's fault, which for the drafts key is the pull request's opening or
-  the refusal of its draft, and the reads and fix rounds stay out of the probe row's life.
-  #228 sizes `PROBE_LAPSE_MS` for seven keys, this change's two among them, with 6 minutes for
-  this change's retried writes and 1 minute for spec-check's call, and leaves 14 minutes 30
-  seconds spare. This change makes three writes before the probe-ending row: the transcript
-  with its stored texts, the execution-log record, and the probe-ending row itself. Each may be
-  tried four times, so each may wait out three rate limits, and a wait of over a minute ends
-  its tries, so the three can take up to 9 minutes, 3 more than #228 allows, which its spare
-  covers. #228 owes a keepalive that will replace this sum: a probe row will lapse 20
-  minutes after its newest keepalive row, and this change's probe runs will keep the keepalive
-  going through every step (task 13.43). This sum is dropped when that lands.
+  Under #228 a probe row holds the scope until its run row lands, and while it does, the
+  condition stays open and no other item can probe it. A two-phase run goes on past its
+  worker's push to the consistency read, a fix round, a second read and, in phase two, the
+  archive step, which can take hours. A run row written at the run's end would hold the scope
+  through all of them, though the key's fault was already observed, or not, at one step. So the
+  row is written at the step that would see the key's fault, which for the drafts key is the pull
+  request's opening or the refusal of its draft. #228's keepalive keeps the probe row alive
+  until that step's row, or a void row, lands, so while its keepalives land, the run's steps
+  before then do not make the row lapse, however long they take.
   Rejected: writing the row at the worker's push, which comes before the loop learns whether
   a draft is refused.
-  Evidence: [#228's Rationale for *A role whose claim settle interval would break the lapse margin is refused*](https://github.com/adamstallard/igor/blob/51455bd5795971827b97c583bc89b086fb6d6733/openspec/specs/stuck-conditions/decisions.md#L171-L200) at commit 51455bd5 sums a live probe row's life against `PROBE_LAPSE_MS`: seven keys at 6 minutes 30 seconds, 8 minutes of allowances, 6 minutes of #150's retried writes, 1 minute for its spec-check call and the 10-minute cap, 70 minutes 30 seconds of 85
-  Evidence: on 2026-12-05, `spec_check.py check` took 11 seconds of wall-clock time on igor's tree at commit ce1fa89c, which held seven open changes
+  Evidence: [#228's *An Igor keeps its probe row alive until the row ends*](https://github.com/adamstallard/igor/blob/10a9e22ecdc75e5149dea94d55f0a75d798b0f44/openspec/changes/probe-claim/specs/stuck-conditions/spec.md#L324-L348) at commit 10a9e22e says, in its scenario *A probe run longer than the lapse bound keeps its row*, that the "probe row holds the scope until its run row lands"
 - **Rationale: The spec-check key's step is the script's call, or a read's first model call.**
   In a resume for a read, `planCycle` asks spec-check's script whether a read is due before
   the claim, and the script's next call, the read commit's signing, comes after the reads. The
@@ -336,13 +327,7 @@
   the run and before the read. A probe-ending row written at that call, before the read's model
   call, would judge a seat's `token` and `credential` keys in the same bid as clean without
   having used them, so where a read follows, the row waits for the return of the read's first
-  model call. That keeps the row before the fix round and second read. #228's lapse bound is
-  `PROBE_LAPSE_MS`, the run ceiling plus 90 minutes, and the read's run is a worker's run whose
-  ceiling starts at its spawn, so the wait from the spawn to that first call's return falls inside the ceiling.
-  Before the spawn, the script's call, 13.13's fetches of the other open pull requests and
-  issues and, where #174 is in force, its kill of the worker user's processes and reset of the
-  worker's home directory fall inside the probe row's life. #228's sum does not list them, and
-  task 13.43 counts them when it checks the sum.
+  model call. That keeps the row, and so the condition's probe, from waiting through the fix round and second read.
   Rejected: bidding for the spec-check key alone, so that the early row judges nothing it has
   not observed. The spec-check condition stops every item on its host, and a seat's condition
   stops every item drawing on that seat, so with both open on a host with one seat every item
@@ -356,7 +341,8 @@
   security stops, which keep the Igor from reading through, or running, what the worker
   controls. The fourth, the unreadable file, is kept with them so that a phase-one run stops
   wherever any other run stops on a path the worker left: #175 applies all four to every
-  changed path, and no kind of run publishes past them.
+  changed path, and a phase-one run is stopped by them wherever any run is, a run that lost
+  its claim included, and never commits a path phase one drops.
   Rejected: dropping the path and publishing, which reads nothing from it but would make a
   phase-one run the one kind of run that publishes past those stops.
   Evidence: [#175's *The Igor reads no file on the worker's behalf through a link*](https://github.com/adamstallard/igor/blob/99ba4cf662f95efe49755544337acc25cbbb2e94/openspec/changes/worker-user/specs/task-execution/spec.md#L209-L271) at commit 99ba4cf6 says "A changed path beneath a link, or with more than one hard link, SHALL stop the run", and its scenario *A file the worker made unreadable is not dropped* stops the run on a file the Igor cannot read
