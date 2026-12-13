@@ -23,6 +23,14 @@ built.
   description links a request. Their results moved to
   [#251](https://github.com/adamstallard/igor/issues/251), with the rules for a role that claims
   on Linear that this change used to hold, for whoever adds a Linear adapter.
+- **A transferred issue.** On 2026-12-13, issue 52 of igor-throwaway-tests, with one comment,
+  was transferred to a second private throwaway repository, where it became issue 1. A REST read
+  of the issue at its old address answered `301` with its new address. The issue's id and node id
+  changed, and so did the comment's: its id went from 7665082775 to 7665084159 and its URL to the
+  new repository, and the old comment id answered `404` in REST and resolved to nothing in
+  GraphQL. The comment kept its author, body and `created_at`. Because the transfer kept those two fields, the source finds a transferred mention again by
+  author and `created_at`, as *A mention whose item was transferred is answered where it went*
+  requires.
 - **An `@` inside code on GitHub.** A comment on PR 51 in igor-throwaway-tests naming an
   account only in an inline code span and in a fenced block left the pull request out of
   `issues?mentioned=` for that account, which lists every item where GitHub found a mention of it.
@@ -42,6 +50,16 @@ again needs no second model call. The link rule of *A requested item records who
 they said* covers none of the three: it puts a link in place of the words only in the requested
 item's own record in the execution log. This closes when #220's implementation merges: its *Nothing from a private
 repository is written to a public state branch* covers all three.
+
+### A public reply's line check against a private issue comes with #216
+
+*A reply built from a more private issue quotes none of its lines* uses the line check that #216
+(`lore-search`) adds, which this change does not build. Until #216's implementation merges, a reply
+built from an issue more private than the mention's repository, such as a public reply built from a
+private issue, is not checked, and can quote it. #216's check compares a reply only with the
+answers its `file-answer` step hands a run from a more private repository's lore. #216 itself must
+widen the check to take such an issue's text and comments as a source too, which issue #204 lists
+among what #216 owes; this change then passes the issue to that check.
 
 ### Lore more private than the item can reach a public reply
 

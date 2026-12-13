@@ -13,7 +13,7 @@
       and the review bodies of each pull request that `issues` returns), and skips by id each
       comment, review or body it already handed on whose mention is answered (1.2c), even if it was
       edited since: an edit is not a new request. The source holds its watermark below every
-      mention it handed on or held back that the role would answer, until that mention is answered:
+      mention it handed on or held back that the role would handle (answer, or pick up), until that mention is answered:
       one held back (1.2g, 5.0), left untriaged (a tie on `updatedAt` included), or being answered
       by a run that may still fail or crash (3.3). Once nothing is answering a mention still
       waiting for its answer, the next read hands it on again. Keep the set of mentions the
@@ -47,9 +47,15 @@
       name the mention in the cycle report. Do the same for a mention whose author's write access
       every read has failed to read for 24 hours, counted from the first failed read, whose time
       the execution log records; the 24 hours are a judgment, one day of failed reads, not a
-      measured figure. Where the mention's item was transferred, which GitHub shows by answering a read by id of
-      the item with a redirect to its new location, follow it to its new repository and answer
-      the mention there; only where the role's App cannot read that repository, mark the mention
+      measured figure. A transfer gives the item and each of its comments a new id and URL, so the read of a
+      mention's old id answers 404: before taking a 404 on a mention as its deletion, read its item at
+      its old address (repository and number), and where that answers with a redirect (a 301 to
+      the item's new address), the item was transferred. Follow the redirect and find the mention
+      again in the moved item, its body or a comment, by its author and `created_at`, which the
+      transfer keeps; where nothing matches, treat the mention as deleted. Otherwise, from then on, treat the matching body or comment as
+      the same mention: move its entry in the set of mentions the watermark is held below,
+      and any start record, to its new id (a mention in the item's body takes the item's new id), and answer it
+      there. Where the role's App cannot read that repository, mark the mention
       unanswerable and name it in the cycle report. Detect that the App can no longer read the mention's repository, or the one its item moved
       to, from the installation's repository list, which does not name that repository. Do not take an error
       on the read by id as that signal, since a passing outage errors the same way. A read by id
@@ -80,7 +86,9 @@
       only that the role is paused (1.2h), one saying only that the answer waits for the share
       (5.0a), and a handoff posted because a seat's
       budget ran out. Skip a mention that has a reply that counts, a held claim for its answer, a run answering it, or a run a
-      stop ended; where
+      stop ended. For a mention whose item was transferred, a reply counts where it
+      links the mention at its old URL, as one posted before the transfer does, or at the new
+      URL of the comment 1.1b found again. Where
       only an issue links it, post the reply with the issue's link
 - [ ] 1.2d Read a comment that is a stop under `work-claiming` as a stop, never as a request, and
       a go-ahead that lifts a stop in force as a go-ahead, never as a request. A go-ahead naming a
@@ -100,7 +108,7 @@
 - [ ] 1.2f Hold back answers on a stopped item until it is eligible again, without losing the
       mention
 - [ ] 1.2g In the mentions source, when no seat of the role has headroom or the role has spent its
-      `budget_share`, hold back each mention the role would answer, except a stop and a
+      `budget_share`, hold back each mention the role would handle, except a stop and a
       go-ahead's lifting of a stop (1.2d); a go-ahead's chosen option is held like any request.
       Never hold one the role will not answer, such as any where its `allow` lacks `comment`. Reply once with the
       earliest hour a seat is back, marked approximate where a `seat-budget` handoff would mark
@@ -111,7 +119,7 @@
       below a held mention, as task 5.0 does for a mention waiting for the conversation share
 - [ ] 1.2h In the mentions source, while a rule in force other than a spent seat or `budget_share`
       (1.2g) stops the role's new runs, such as a `stuck-conditions` condition on the role or on
-      every seat it could answer on, hold back each mention the role would answer, with 1.2g's
+      every seat it could answer on, hold back each mention the role would handle, with 1.2g's
       exceptions for a stop and for a go-ahead lifting a stop, and keep the watermark below it
       (1.1). Reply once, linking the mention, that the role is paused, with the cause where the
       rule gives one, such as the cure a condition records under its cure key. In any
@@ -137,8 +145,8 @@
       condition reads its cure key from run rows, and not on its start or end record, which carry a
       kind that every reader counting runs, that rebuild included, skips. That way the fault counts
       as recurring and the condition stays. A probe run that fails on its own condition's fault
-      posts no reply that it could not answer, and its mention stays held, to be answered once the
-      condition clears. As an exception to holding back each mention the role would answer: while a
+      posts no reply saying that it could not answer, and its mention stays held, to be answered once the
+      condition clears. As an exception to holding back each mention the role would handle: while a
       condition about a refused command stops the role, hand a mention on an item in the role's
       lane to triage before holding it, and hold it, with the pause reply, only where triage gives
       it work; a mention that 3.1 allows only an answer needs no triage for this. Hold no mention whose run
@@ -244,10 +252,20 @@
       mention whose run on a phase-one pull request waits for its consistency read. Have 1.2c
       skip a mention whose start record has no end record, unless the serving record of the
       process that wrote the start record, as #242's `role-process` defines it, shows that process
-      no longer serves the role, so that a run that crashed blocks nothing. A lost start record costs at most one duplicate reply, since 1.2c's
+      no longer serves the role, so that a run that crashed blocks nothing. A process the serving record shows no longer serves
+      the role may still be running, as a paused `igor serve` on another host can under #242, so a
+      process that took over the role from it re-reads the item for a reply from the
+      role's App linking the mention before it starts a run for such a mention and again before it
+      posts, starting no run or posting nothing where it finds one; a second reply left despite
+      both re-reads is accepted, as for a lost start record. A lost start record costs at most one duplicate reply, since 1.2c's
       skip of a mention with a reply that counts stops a third reply. Give both records a kind, so that
       readers counting runs, such as spend attribution, skip them. As 1.1 says, the source's
       watermark stays below the mention until it is answered
+- [ ] 3.3e Where a run answering a mention is built from an issue in a repository more private
+      than the mention's, run #216's line check on its reply with that issue's text and comments
+      as the more private source, and on a match post only that the answer held text from a more
+      private repository. Build this on #216's line check once #216's implementation has merged;
+      until then, the missing check is the known limit design.md states
 - [ ] 3.3a Before an answer-only run posts its reply, read the item for a stop since the run
       started, as a claim's re-read does; on a stop, post nothing and write the end record marked
       stopped. A run that failed because its seat's budget ran out posts no failure reply; one that
@@ -258,8 +276,9 @@
       ```
       I could not answer this. Once the problem is fixed, mention me again and I will try once more.
       ```
-- [ ] 3.3c Where a run's reply finds the mention's item transferred, post it on the item in its
-      new repository, as 1.1b follows it. When a run's reply fails because the mention's item was
+- [ ] 3.3c Where a run's re-read of the item before it posts (3.3a) gets a redirect from the
+      item's old address, the item was transferred: find the mention again as 1.1b does and post the reply on the item in its new repository, linking the comment's new
+      URL. When a run's reply fails because the mention's item was
       deleted, its repository archived, or the role's App can no longer post there, each told
       from a passing failure as 1.1b tells it, write the end record marked
       unanswerable, or, for a run doing work, which has no start or end record, mark it on that

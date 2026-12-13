@@ -67,7 +67,9 @@
   mention or its item is gone or every read of its author's write access has failed for 24 hours.
   The 24 hours are a judgment, one day of failed reads, not a measured figure. A mention whose
   item was transferred is not gone: GitHub keeps the item in its new repository, so the source
-  follows it and answers there, releasing it only where the App cannot read that repository. The
+  follows it and answers there, finding the mention again by author and creation time, since a
+  transfer keeps those but gives the comment a new id and URL. The source releases it only where
+  the App cannot read that repository or nothing there matches. The
   source keeps reading a repository while it holds its watermark below a mention there, because it
   hands a held mention on again only by listing its repository, so a mention would otherwise be
   lost when its repository leaves the read set. It keeps the held set on the state branch, so a restart
@@ -75,6 +77,7 @@
   rebuilds what of it that listing can find, losing what it accepts losing.
   Evidence: on 2026-12-05 a review's new `updated_at` showed 10 to 12 seconds late, stamped with the review's earlier time, so a read can pass a mention it never listed, [PR 35 in igor-throwaway-tests](https://github.com/adamstallard/igor-throwaway-tests/pull/35)
   Evidence: a candidate left untriaged on an `updatedAt` tie is dropped that cycle, [work-triage spec](../work-triage/spec.md)
+  Evidence: on 2026-12-13 a REST read of a transferred issue at its old address answered `301` with its new one, and its comment got a new id and URL but kept its author and `created_at`, [directed-interaction design](../../changes/directed-interaction/design.md)
   Evidence: with the hold off, TLC finds a violation of the model of this change, `model/negative/NoHoldUnanswered.cfg` against `model/Mentions.tla`, [directed-interaction model](../../changes/directed-interaction/model/Mentions.tla)
 - **Rationale: A waiting mention no run can answer is released.**
   A mention held back, such as for a seat, starts no run until its cause ends. If the mention or
@@ -139,7 +142,7 @@
   would only add noise, since nobody in the thread can make the condition clear sooner. A condition without a discriminator, such as which credential failed,
   clears only through a probe item after its cooldown; one with a discriminator also clears
   when its value changes, but the argument below is about a condition without one. The source
-  holds back every mention the role would answer, so for a role whose only incoming work is
+  holds back every mention the role would handle, but for the exceptions below, so for a role whose only incoming work is
   mentions, nothing but a held mention could ever be the probe; without one, that role's
   condition would never clear. So the earliest held mention is the probe, provided its run could
   hit the condition's fault. Under a condition about a refused command, no answer-only mention is held at all. A run answering such a mention
@@ -185,6 +188,20 @@
   that could answer but never act would reply to requests for work it cannot take.
   Evidence: `src/` on `main` holds `github-adapter.ts` and no Linear adapter, [src](../../../src)
   Evidence: #251 holds this change's rules for a role that claims on Linear, [#251](https://github.com/adamstallard/igor/issues/251)
+- **Rationale: A process that took over a role re-reads before it answers.**
+  Under #242, a role moves to another host when a new process takes it over, and the old process,
+  if only paused, can keep running a worker, and the new process reads that worker's start record as belonging to a process that
+  no longer serves the role, so it would answer the mention again. Re-reading for a reply linking
+  the mention before the run and again before posting leaves only a reply posted between the
+  second re-read and the post, an accepted cost, as a lost start record's is.
+  Evidence: #242's design says a paused `igor serve`'s workers can run beside a process on another host that took over, [#242](https://github.com/adamstallard/igor/pull/242)
+- **Rationale: A reply built from a more private issue quotes none of its lines.**
+  A mention on the Igor's pull request is worked from the issue the pull request is for, which can
+  be in a more private repository, so a public reply could repeat that issue's words. #216's line
+  check, specified in #216 and built with its implementation, refuses the lines of a lore answer
+  from a more private repository in published output, so this change reuses it, with #216
+  widened to take the issue as a source, rather than adding a second check.
+  Evidence: #216 adds the line check, [#216](https://github.com/adamstallard/igor/pull/216)
 - **Rationale: A person with write access can have an Igor file an issue.**
   The issue goes in the repository of the item the work is for, where that work is tracked: for a mention on the Igor's pull request, the repository of the issue the pull request is for. Filing grants nothing, since a person with write access to the repository it lands in could
   open the issue themselves. For a mention on a repository that is not public, an issue filed anywhere but the mention's own repository carries only a link and the

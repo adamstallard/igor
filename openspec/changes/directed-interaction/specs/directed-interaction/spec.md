@@ -40,23 +40,25 @@ for its answer holds the mentions source's watermark* keeps below each waiting m
 
 ### Requirement: Only a role that claims on GitHub handles mentions
 
-A role whose claiming tracker is not GitHub, such as Linear, SHALL handle no mention: it SHALL
-read no mentions source, answer nothing and act on nothing. Igor SHALL log once, at load, that the
-role handles no mentions.
+A role handles a mention by answering it, as *Conversation is bounded by budget, not by a count of
+exchanges* defines answering, or by a pickup, a run that claims and works the mention's open issue.
+A role whose claiming tracker is not GitHub, such as Linear, SHALL handle no mention: it SHALL read
+no mentions source and answer or act on no mention. The role's process SHALL log once, at load,
+that the role handles no mentions.
 
 #### Scenario: A role that claims on Linear handles no mention
 
 - **WHEN** a role whose claiming tracker is Linear is mentioned on GitHub
 - **THEN** its Igor posts nothing and acts on nothing
-- **AND** Igor logged once, at load, that the role handles no mentions
+- **AND** the role's process logged once, at load, that the role handles no mentions
 
 ### Requirement: A mention waiting for its answer holds the mentions source's watermark
 
-Where the role would answer a mention, the mentions source SHALL keep its watermark below it if the
-source handed it on, held it back, or could not read its author's write access, until it is
-answered or marked unanswerable, an exception `work-discovery` states to moving past skipped items.
-Otherwise an answer-only mention that triage skipped, or whose run crashed or failed on a spent
-seat once the watermark was over 150 seconds past it, would be listed by no later read.
+The mentions source SHALL keep its watermark below a mention it handed on or held back that the
+role would handle, or one whose author's write access it could not read, until it is answered or
+marked unanswerable, an exception, stated in this change's copy of `work-discovery`, to moving the
+watermark past skipped items. Otherwise a mention that triage skipped, or whose run crashed or
+failed on a spent seat, would be listed by no later read once the watermark was 150 seconds past.
 
 #### Scenario: A mention held back keeps the watermark below it
 
@@ -112,16 +114,21 @@ to read in the 24 hours since the first failed read.
 
 ### Requirement: A mention whose item was transferred is answered where it went
 
-Where the item of a mention that holds the mentions source's watermark down is transferred to
-another repository, the source SHALL follow it there, as a read by id of the item leads, and the
-mention SHALL be answered on the item in its new repository. Only where the role's App cannot read
-that repository SHALL the source mark the mention unanswerable, and the cycle report SHALL name it.
+Where the item of a mention holding the mentions source's watermark down is transferred, the source
+SHALL follow the item's redirect, find the mention again in the moved item by its author and
+creation time, and treat it, under its new id, as the same mention: a reply linking it at its old
+or new URL answers it, and with none it SHALL be answered there. Where the App cannot read the new
+repository, or nothing matches, the source SHALL mark it unanswerable, and the cycle report SHALL
+name it.
 
 #### Scenario: A held mention whose issue was transferred is answered in its new repository
 
 - **WHEN** a mention is held back for a seat, and its issue is then transferred to another
   repository the role's App can read
-- **THEN** once a seat is back, the mention is answered on the issue in its new repository
+- **THEN** the source finds the mention again in the moved issue, by its author and creation time,
+  under the new id of the comment that holds it
+- **AND** once a seat is back, the mention is answered there, with a reply linking the comment's
+  new URL
 
 #### Scenario: A mention whose issue went where the App cannot read is released
 
@@ -220,6 +227,26 @@ may get two, an accepted cost.
   written, and a cycle in another process, which did not start the run, reads the mention
   before the run's reply is posted
 - **THEN** that cycle starts a second run for the mention, so the item can show two replies
+
+### Requirement: A process that took over a role re-reads before it answers
+
+Where a process that took over a role from a process on another host, which may still be running,
+starts a run for a mention the other process had started a run for, it SHALL re-read the mention's
+item for a reply from the role's App linking the mention before starting the run, starting none if
+it finds one, and again before posting, posting nothing if it finds one. A second reply left
+despite both re-reads SHALL be accepted, as in *A run whose records were lost may reply twice*.
+
+#### Scenario: A reply posted before the new process starts is not repeated
+
+- **WHEN** a process takes over a role from one on another host, whose run for a mention posts its
+  reply before the new process starts a run for that mention
+- **THEN** the new process's re-read finds the reply, and it starts no run for the mention
+
+#### Scenario: A reply posted during the new process's run stops its own
+
+- **WHEN** a process takes over a role from one on another host, starts a run for a mention, and
+  the other process's run posts its reply while the new process's run is going
+- **THEN** the new process's re-read before posting finds that reply, and it posts nothing
 
 ### Requirement: `igor run` answers no mention
 
@@ -448,10 +475,11 @@ it.
 ### Requirement: A mention waiting for a seat is told when one returns
 
 Where no seat of the role has headroom, or the role has spent its `budget_share`, the mentions
-source SHALL hold back each mention it would answer, save a stop and a go-ahead lifting a stop,
-until neither holds, and SHALL reply, linking it, with the earliest hour a seat is back, marked
-approximate as `seat-budget` would. It SHALL NOT post that reply where one already links the
-mention, or where no hour can be stated, as for a spent `budget_share`.
+source SHALL hold back each mention the role would handle, save a stop and a go-ahead lifting a
+stop, until a seat has headroom and the share is unspent, and SHALL reply, linking it, with the
+earliest hour a seat is back, marked approximate where `seat-budget` would. It SHALL NOT post that
+reply where an earlier such reply links the mention, or where `seat-budget` states no hour, as for
+a spent share.
 
 #### Scenario: The hour a seat is back is given
 
@@ -497,8 +525,8 @@ mention, or where no hour can be stated, as for a spent `budget_share`.
 ### Requirement: A mention waiting while its role is paused is told so
 
 Where a rule in force other than a spent seat or `budget_share` stops the role's new runs, the
-mentions source SHALL hold back each mention the role would answer until the rule lifts except a
-stop, a go-ahead lifting a stop, and a probe the Igor takes under *A held mention probes the
+mentions source SHALL hold back, until the rule lifts, each mention the role would handle except a
+stop, a go-ahead lifting a stop, and a mention taken as a probe under *A held mention probes the
 condition that paused its role*. The source SHALL reply once to each held mention, linking it,
 saying the role is paused and, where the rule gives a cause, why, within *A pause reply quotes no
 setup detail*.
@@ -837,6 +865,22 @@ and otherwise only answer. The Igor SHALL ignore any other mention, and any from
 - **WHEN** a member of the repository's organization without write access to the repository
   mentions the Igor
 - **THEN** the mention is treated as a stranger's
+
+### Requirement: A reply built from a more private issue quotes none of its lines
+
+Where a run answering a mention works from the text of an issue in a repository more private than
+the mention's, as for a mention on the Igor's pull request for a private issue, its reply SHALL
+pass the line check of `lore-search`'s "The loop publishes no line of an answer more private than
+the item's repository", with that issue's text and comments as the private source. On a match, the
+Igor SHALL post only that its reply held text from a more private repository.
+
+#### Scenario: A public reply does not quote its private issue
+
+- **WHEN** someone with write access mentions the Igor on its pull request in a public repository,
+  the pull request is for an issue in a private repository, and the run's reply holds a line of
+  that issue's text
+- **THEN** the reply is not posted, and the Igor posts only that the answer held text from a more
+  private repository
 
 ### Requirement: A requester's words are ingested content
 
