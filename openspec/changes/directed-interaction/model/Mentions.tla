@@ -14,13 +14,20 @@
 (* margin, skips some (task 1.2c), and hands the rest on, each mention a   *)
 (* candidate of its own rather than merged into its item's (*A tracker     *)
 (* adapter finds the comments that mention the Igor*). Triage takes at     *)
-(* most Cap candidates a cycle. A taken mention is dropped where the role  *)
-(* may not comment, held back where a budget bound is spent, and otherwise *)
-(* starts an answering run. One flag stands for every bound that holds     *)
-(* every mention back: no seat with headroom, a spent `budget_share`, a    *)
-(* spent `conversation_share`. A second flag, per author, stands for a     *)
-(* spent `requester_share`. The reply such a bound posts, which answers    *)
-(* nothing, is not modelled. The cycle ends by setting its watermark.      *)
+(* most Cap candidates a cycle. Cap, and the tie rule that HoldSet's       *)
+(* `left` models further down, apply only to a candidate that reaches the  *)
+(* model stage. An answer-only candidate never does; the `mention-work`    *)
+(* change, which builds on this one and lets a mention get work, adds      *)
+(* candidates that do. For an answer-only candidate they never fire, so    *)
+(* they add states and change no result. A taken mention is dropped, with  *)
+(* no run and no hold, where the role may not comment; it is held back     *)
+(* where a budget bound is spent, and otherwise starts an answering run.   *)
+(* One flag, `spent`, stands for every bound that holds every mention      *)
+(* back: no seat with headroom, a spent `budget_share`, a spent            *)
+(* `conversation_share`. A set of authors, `reqSpent`, stands for those    *)
+(* whose `requester_share` is spent. The reply such a bound posts, which   *)
+(* answers nothing, is not modelled. The cycle ends by setting its         *)
+(* watermark.                                                              *)
 (*                                                                         *)
 (* Triage writes a run's start record as it starts the run; the run then   *)
 (* posts its reply and writes its end record, each a separate step, so a   *)
@@ -363,20 +370,23 @@ WatermarkHoldsHeld ==
 \* place: *A run a mention starts ends with a reply*, including its rule on a
 \* mention that can no longer take a reply; *A waiting mention no run can
 \* answer is released*; the watermark
-\* rule of *A mention waiting for its answer holds the mentions source's watermark*; "until
-\* neither holds" in *A mention waiting for a seat is told when one
-\* returns*; and "SHALL be answered later" in *Conversation is bounded by
-\* budget, not by a count of exchanges* and *One requester's answers are
-\* bounded by spend*. A run that fails on anything but a spent seat budget
-\* replies that it could not answer, and a decline is a reply too; the model
-\* represents both as an ordinary Reply, so "answered" covers them.
+\* rule of *A mention waiting for its answer holds the mentions source's watermark*;
+\* "until a seat has headroom and the share is unspent", the share being
+\* `budget_share`, in *A mention waiting for a seat is told when one returns*; "wait for room" in *Conversation is
+\* bounded by budget, not by a count of exchanges*; and "SHALL be answered
+\* later" in *One requester's answers are bounded by spend*. A run that fails
+\* on anything but a spent seat budget replies that it could not answer; the
+\* model represents that as an ordinary Reply, so "answered" covers it. A
+\* probe run that meets its own condition's fault posts no reply and leaves
+\* its mention held; the model has no conditions, so that mention is answered
+\* later as one held for a spent seat is.
 EveryWriterAnswered ==
     \A m \in {k \in Mentions : Writer[k] /\ CanComment} : 
         <>(Answered(m) \/ m \in unans \/ m \in (deleted \ handedOn))
 
 \* *A mention waiting for its answer holds the mentions source's watermark*: the watermark is
-\* held only for a mention "that the role would answer", so a mention the
-\* role never answers never pins it, and each mention it would answer is
+\* held only for a mention "that the role would handle", a writer's mention
+\* where the role may comment, so a mention the role never handles never pins it, and each mention it would answer is
 \* answered or marked unanswerable (EveryWriterAnswered) and then holds it
 \* no longer. So every
 \* mention's posted time is eventually behind the watermark.

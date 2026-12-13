@@ -26,10 +26,10 @@
   150 seconds is ten times that, rounded up. The factor of ten is not fitted to data, since each
   lag was measured once; it is a starting value that leaves room for delays longer than the few
   seen. The wide margin costs only re-reading two and a half minutes of changes, and among them
-  the source drops by id each mention it already handed on that is answered.
-  Evidence: on 2026-12-05 a comment-only review moved its pull request's `updated_at` in REST, GraphQL and search, but the new value showed 10 to 12 seconds after the review, stamped with the review's `submitted_at`, and `issues?since=` still left the pull request out 4 seconds after, [PR 35 in igor-throwaway-tests](https://github.com/adamstallard/igor-throwaway-tests/pull/35)
-  Evidence: on 2026-12-12, on a draft pull request opened by one GitHub App, another App's approval showed in the pull request's `updated_at` 12 seconds late and in `issues?since=` 14 seconds late, and its line comment showed in `updated_at` 11 seconds late and in `issues?since=` 13 seconds late, though `pulls/comments?since=` listed that comment after 3 seconds, [PR 51 in igor-throwaway-tests](https://github.com/adamstallard/igor-throwaway-tests/pull/51)
-  Evidence: on 2026-12-12 an edit to a comment on that pull request moved the pull request's `updated_at` to the edit's own time, and `issues?since=` listed the pull request 4 seconds after the edit, [PR 51 in igor-throwaway-tests](https://github.com/adamstallard/igor-throwaway-tests/pull/51)
+  the source drops by id each mention it already handed on that is answered. The margin covers the slowest listing the source reads, `issues?since=`, though `pulls/comments?since=` listed a line comment sooner. A comment edit is stamped with its own time and listed within seconds, so an edit needs no more margin.
+  Evidence: on 2026-12-05 a comment-only review moved its pull request's `updated_at` in REST, GraphQL and search, but the new value showed 10 to 12 seconds after the review, stamped with the review's `submitted_at`, and `issues?since=` still left the pull request out 4 seconds after, [PR 35 in igor-throwaway-tests](https://github.com/adamstallard/igor-throwaway-tests/pull/35) (igor-throwaway-tests is a private repository; its links open only for its collaborators)
+  Evidence: on 2026-12-12, on a draft pull request opened by one GitHub App, another App's approval showed in the pull request's `updated_at` 12 seconds late and in `issues?since=` 14 seconds late, and its line comment showed in `updated_at` 11 seconds late and in `issues?since=` 13 seconds late, though `pulls/comments?since=` listed that comment after 3 seconds, [PR 51 in igor-throwaway-tests](https://github.com/adamstallard/igor-throwaway-tests/pull/51) (igor-throwaway-tests is a private repository; its links open only for its collaborators)
+  Evidence: on 2026-12-12 an edit to a comment on that pull request moved the pull request's `updated_at` to the edit's own time, and `issues?since=` listed the pull request 4 seconds after the edit, [PR 51 in igor-throwaway-tests](https://github.com/adamstallard/igor-throwaway-tests/pull/51) (igor-throwaway-tests is a private repository; its links open only for its collaborators)
 - **Rationale: A mention waiting for a seat is told when one returns.**
   The reply giving the hour a seat is back is posted even on an item a discovery query returns,
   as an exception to `work-triage`'s ban on commenting on a candidate while no seat has headroom.
@@ -82,7 +82,7 @@
   covering the changes since the oldest held mention. That cost is accepted because releasing the
   mention would drop a request nobody had answered, while the pause reply has told its author why
   the answer waits, and curing the pause ends the hold.
-  Evidence: on 2026-12-05 a review's new `updated_at` showed 10 to 12 seconds late, stamped with the review's earlier time, so a read can pass a mention it never listed, [PR 35 in igor-throwaway-tests](https://github.com/adamstallard/igor-throwaway-tests/pull/35)
+  Evidence: on 2026-12-05 a review's new `updated_at` showed 10 to 12 seconds late, stamped with the review's earlier time, so a mention can reach a read only after the watermark has passed its time, and only the margin below the watermark lists it; once a crashed run's mention is more than the margin behind, no read lists it again, [PR 35 in igor-throwaway-tests](https://github.com/adamstallard/igor-throwaway-tests/pull/35) (igor-throwaway-tests is a private repository; its links open only for its collaborators)
   Evidence: a candidate left untriaged on an `updatedAt` tie is dropped that cycle, [work-triage spec](../work-triage/spec.md)
   Evidence: on 2026-12-13 a REST read of a transferred issue at its old address answered `301` with its new one, and its comment got a new id and URL, [directed-interaction design](../../changes/directed-interaction/design.md)
   Evidence: with the hold off, TLC finds a violation of the model of this change, `model/negative/NoHoldUnanswered.cfg` against `model/Mentions.tla`, [directed-interaction model](../../changes/directed-interaction/model/Mentions.tla)
@@ -173,15 +173,6 @@
   without a claim*; its Rationale entry in `stuck-conditions`' decisions.md gives the reasoning.
   Evidence: a condition stops its scope taking new items and says what would cure it, and clears only after a cooldown through one probe item, [stuck-conditions spec](../stuck-conditions/spec.md)
   Evidence: `exercisedNothing` treats a run as testing nothing only where it started no worker or its credential was refused, so a worker run with no commands counts as a probe's test of a refused-command condition and would clear it, [src/conditions.ts](../../../src/conditions.ts)
-- **Rationale: Only a role that claims on GitHub handles mentions.**
-  The `mention-work` change, which builds on this one, has a mention's work claimed first, and a
-  role whose claiming tracker is Linear would claim there, through a Linear adapter `main` does
-  not have, so no test could check the rules for claiming and filing on Linear. Their text waits
-  in #251 for whoever adds that adapter. Until then such a role handles no mention at all,
-  answers included, and its load log says so: a role that could answer but never act would reply
-  to requests for work it cannot take.
-  Evidence: `src/` on `main` holds `github-adapter.ts` and no Linear adapter, [src](../../../src)
-  Evidence: #251 holds this change's rules for a role that claims on Linear, [#251](https://github.com/adamstallard/igor/issues/251)
 - **Rationale: A run whose reply is more public than an issue it draws on gets only a link to it.**
   A run answering a mention on the Igor's pull request draws on the issue the pull request is for,
   which can be in a more private repository, so a public reply could repeat that issue's words. What an answer-only run
@@ -195,7 +186,7 @@
   it still mentions, since GitHub decodes the entity first. An `@` inside code is left as written,
   since GitHub does not read it as a mention there, so code the reply carries still works when
   copied.
-  Evidence: on 2026-12-05 in adamstallard/igor-throwaway-tests, `&#64;name` rendered a mention link and recorded a `mentioned` event, [issue 23](https://github.com/adamstallard/igor-throwaway-tests/issues/23); `@`, U+200B and the name rendered as plain text with no `mentioned` event, [issue 27](https://github.com/adamstallard/igor-throwaway-tests/issues/27#issuecomment-7445984830); that form, posted by the igor-generalist App, notified nobody, whereas the App's plain `@` on issue 27 notified within about 20 seconds, [issue 28](https://github.com/adamstallard/igor-throwaway-tests/issues/28)
+  Evidence: on 2026-12-05 in adamstallard/igor-throwaway-tests, `&#64;name` rendered a mention link and recorded a `mentioned` event, [issue 23](https://github.com/adamstallard/igor-throwaway-tests/issues/23); `@`, U+200B and the name rendered as plain text with no `mentioned` event, [issue 27](https://github.com/adamstallard/igor-throwaway-tests/issues/27#issuecomment-7445984830); that form, posted by the igor-generalist App on issue 28, notified nobody, [issue 28](https://github.com/adamstallard/igor-throwaway-tests/issues/28); the App's plain `@` on issue 27 notified within about 20 seconds, [issue 27](https://github.com/adamstallard/igor-throwaway-tests/issues/27) (igor-throwaway-tests is a private repository; its links open only for its collaborators)
   Evidence: an `@` only inside an inline code span and a fenced block on PR 51 left the pull request out of `issues?mentioned=`, [directed-interaction design](../../changes/directed-interaction/design.md)
 - **Rationale: A mention narrows what an Igor may do.**
   A mention gets work only where the Igor would take the work unasked, so a request changes which
