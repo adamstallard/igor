@@ -106,9 +106,9 @@
   mention whose run is still going; if that run crashes or fails on a spent seat, the mention still waits, and the
   next cycle reads it by id and hands it on again. A mention held back waits until its cause ends,
   as a seat resets, a pause lifts or the conversation share frees. One that can no longer be
-  answered is released, by its run's end record or, where no run is answering it, by the source
-  once either every read of the mention or every read of its author's write access has failed for
-  24 hours. The 24 hours are a judgment, one day of failed reads, not a measured figure. A
+  answered is released: by its run's end record; or, where no run is answering it, by the source,
+  once any one kind of read, of the mention, of its author's write access or of its repository's
+  visibility, has failed for 24 hours, or once a read shows its author without write access. The 24 hours are a judgment, one day of failed reads, not a measured figure. A
   mention whose item was transferred fails every read, since the transfer gives the comment
   holding it a new id, and is released the same way; the author is not told, and design.md's
   transfer entry gives what that costs. Reading by id, not from a listing of the repository, keeps
@@ -157,7 +157,9 @@
   It is the only duplicate accepted. A takeover, where a new process serves the role in place of
   one that no longer does, adds none: under #242, which archives before this change, the
   displaced process stops its workers before any of them claims, publishes or posts, and a reply
-  a worker posted before then answers the mention, so the mentions source skips it.
+  a worker posted before then answers the mention, so the mentions source skips it. Within one
+  process a lost state branch causes no duplicate reply: the process checks its own live runs in memory before starting
+  one, so only a cycle in another process, which cannot see them, may start a second run.
   Evidence: every run's transcript and outcome, the execution log's records among them, are written to the state branch, [task-execution spec](../task-execution/spec.md)
   Evidence: #242's *A serving process that cannot rewrite its record stops its workers* has a displaced process stop its workers before any claim, publication or post, [#242](https://github.com/adamstallard/igor/pull/242)
 - **Rationale: `igor run` answers no mention.**
