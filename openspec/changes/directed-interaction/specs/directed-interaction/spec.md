@@ -41,10 +41,11 @@ for its answer holds the mentions source's watermark* keeps below each waiting m
 ### Requirement: Only a role that claims on GitHub handles mentions
 
 A role handles a mention by answering it, as *Conversation is bounded by budget, not by a count of
-exchanges* defines answering, or by a pickup, a run that claims and works the mention's open issue.
-A role whose claiming tracker is not GitHub, such as Linear, SHALL handle no mention: it SHALL read
-no mentions source and answer or act on no mention. The role's process SHALL log once, at load,
-that the role handles no mentions.
+exchanges* defines answering, or by a pickup, also defined there. A role whose claiming tracker is
+not GitHub, such as Linear, SHALL handle no mention, since work a mention gets is claimed on
+GitHub: it SHALL read no mentions source and answer or act on no mention, save a stop, read as
+`work-claiming` says. The role's process SHALL log once, at load, that the role handles no
+mentions.
 
 #### Scenario: A role that claims on Linear handles no mention
 
@@ -171,7 +172,8 @@ A mentions source with no watermark, as on a first start or after a lost state b
 list the open items updated in the last 30 days in the repositories it reads, and hand on each
 mention of the Igor posted on them in that time by someone with write access, except a stop or
 go-ahead, a mention that a stop on its item follows, and a mention that a reply answering it links.
-The 30 days are its own look-back window, apart from discovery's, as `work-discovery` requires.
+The 30 days are its own look-back window, apart from discovery's; `work-discovery` requires that it
+be bounded.
 
 #### Scenario: A mention that waited is found after the state branch is lost
 
@@ -586,9 +588,9 @@ be the condition's next probe item, ahead of any discovered item and of any run 
 
 While a condition about a refused command stops the role, a mention whose run would be answer-only,
 because *A mention narrows what an Igor may do* allows it only an answer or because triage gives it
-no work, SHALL NOT be held by the mentions source, an exception to *A mention waiting while its
-role is paused is told so*. It SHALL be answered, and its run's row SHALL settle nothing for that
-condition: it neither counts toward the condition nor clears it.
+no work, SHALL NOT be held back, an exception to *A mention waiting while its role is paused is
+told so*. It SHALL be answered, and its run's execution-log row settles nothing for that condition,
+as `stuck-conditions`' *An answer-only run under a refused-command condition settles nothing* says.
 
 #### Scenario: A question asked while a refused-command condition pauses the role is answered
 
@@ -868,11 +870,12 @@ and otherwise only answer. The Igor SHALL ignore any other mention, and any from
 
 ### Requirement: A reply built from a more private issue quotes none of its lines
 
-Where a run answering a mention works from the text of an issue in a repository more private than
-the mention's, as for a mention on the Igor's pull request for a private issue, its reply SHALL
-pass the line check of `lore-search`'s "The loop publishes no line of an answer more private than
-the item's repository", with that issue's text and comments as the private source. On a match, the
-Igor SHALL post only that its reply held text from a more private repository.
+Where a run answering a mention works from an issue in a repository more private than the
+mention's, as for a mention on the Igor's pull request for a private issue, its reply SHALL pass
+the line check of `lore-firing`'s "The loop publishes no line of an answer more private than the
+item's repository", which #216 adds later, with that issue's text and comments as the private
+source. On a match, the Igor SHALL post only a notice, in place of the reply, that it held more
+private text.
 
 #### Scenario: A public reply does not quote its private issue
 

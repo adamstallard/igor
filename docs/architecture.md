@@ -1172,9 +1172,11 @@ novel part, not the only part.
   wherever it can: when none of the role's seats, the model subscriptions the role pays
   with, has headroom left, the role's process posts a fixed reply with the earliest hour a seat is back, and a
   role that is paused, or has spent its `conversation_share`, the share it may spend answering,
-  posts a fixed reply of its own. Silence is the worst available response, so the one case left
-  silent is a role held by its overall `budget_share`, for which igor's budget code computes no
-  hour a seat is back to name. No model writes these replies, so they spend nothing
+  posts a fixed reply of its own. Silence is the worst available response, yet two cases stay
+  silent. One is a role that has spent its overall `budget_share`, as opposed to a role whose
+  seats have no headroom: igor's budget code computes no hour for it, and `directed-interaction`
+  posts no reply that cannot name one. The other is a role configured with `conversation_share: 0`,
+  which has turned answering off, unlike a role that has spent a nonzero share. No model writes these replies, so they spend nothing
   (`directed-interaction`).
 
 **Audit what was accepted.** Every instruction acted on, who gave it, and what changed as a

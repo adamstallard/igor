@@ -513,5 +513,8 @@
       `openspec/specs/directed-interaction/model/`, where spec-check keeps a capability's models,
       as #228 does for its own. Point `.github/workflows/tla-directed-interaction.yml` there,
       both its path filters and its working directory, so the workflow does not fail on the push
-      that moves the change, and repoint the model link in
-      `openspec/specs/directed-interaction/decisions.md`
+      that moves the change, and repoint the three links in
+      `openspec/specs/directed-interaction/decisions.md` that name this change's directory: the two
+      model links, to the moved `model/`, and the design.md link, to the directory `openspec archive` creates for this change
+      under `openspec/changes/archive/`, whose name starts with the archive date. Its order
+      against 9.1, 9.3 and 9.4 does not matter
