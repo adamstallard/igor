@@ -912,11 +912,11 @@ back no step of the run*).
 ### Requirement: A handoff that closes a record is posted only after its closing entry
 
 Where a handoff closes a run's record, as the drafts handoff and a follow-up file's with no
-pull request open do, the loop SHALL write the closing entry before the Igor posts the
-handoff, the run's held entry naming the handoff until then. Where that write fails after its
-last try, the Igor SHALL post nothing; the record's holder SHALL close it and post the
-handoff at its next cycle, finishing no other step, where *A state-branch write that lost a race
-is made again* would finish the run.
+pull request open do, the closing entry SHALL be written before the handoff is posted, the held entry naming the
+handoff until then. Where it fails after its last try, nothing SHALL be posted;
+the record's holder SHALL close it and post the handoff at its first cycle whose item passes
+the resume's gates, taking no other step, unlike a finish under
+*A state-branch write that lost a race is made again*.
 
 #### Scenario: A drafts handoff whose closing entry fails opens no pull request later
 
@@ -1983,8 +1983,8 @@ stopped in that process, why, and what lifts it.
 ### Requirement: The stop's test write is a write the process owes
 
 The test write of *A refused state-branch write stops the role's new runs* SHALL be the
-entry that closes the record of a run that owes nothing else, the oldest where there are
-several, else the write to the state
+entry that closes the record of a run that owes nothing else and whose holder is the process,
+the oldest where there are several, else the write to the state
 branch of a deferral the process holds in memory, else a log row of its own that records the stop. A finishing resume
 that owes nothing but that closing entry SHALL NOT start while the stop stands, since the
 test write makes the entry.
@@ -2149,9 +2149,9 @@ after its last try.
 
 Before a consistency read's commit, the loop SHALL put the read's report in the held store: the
 findings, each cited issue the read was not given, and how many pull requests were left out and
-why. A rule in force that redacts a transcript, or keeps one off the state branch, SHALL apply
-to the report too when the run writes it as it ends (*A two-phase run holds what a flagged run
-would withhold until it ends*). A failed write SHALL NOT stop the read's commit.
+why. Each rule in force that redacts a transcript, or keeps one off the state branch, SHALL apply
+to the report too when the run writes it as it ends. A failed write to the held store SHALL NOT stop the read's commit or keep the report out of the body the run's
+own process writes.
 
 #### Scenario: A report is redacted as a transcript is
 
@@ -2686,7 +2686,7 @@ Each model step SHALL count as a worker for #171's *A removed seat file always t
 Where that rule ends one after the push, the loop SHALL discard its changes as a stop does, and the
 Igor SHALL post #171's handoff, with the sentence that the item will be tried again, and, whatever `work-triage`
 says of an item handed back, defer nothing. The run SHALL keep its record and held entry, and a
-later cycle SHALL resume it on a seat the role draws on. No process of the run is killed.
+later cycle SHALL resume it on a seat the role draws on. The Igor's process is not killed.
 
 #### Scenario: A read whose seat file is removed resumes on another seat
 

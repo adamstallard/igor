@@ -399,8 +399,8 @@
   Evidence: [#216's design at commit 833203e8](https://github.com/adamstallard/igor/blob/833203e8c3672266becb68b59b0f484495bed4a6/openspec/changes/lore-search/design.md) shows the need: when a run's writes went straight to the state branch, a run flagged in its fix round had already published them.
 - **Rationale: An unflagged run that loses its claim offers its work as a draft.**
   After a lost claim the run ends, and `main`'s rule for a lost claim offers the work as a draft
-  so it is not lost. A flagged run's work may not be offered that way: #216 holds a flagged run's
-  item until a person releases it, and a draft would publish the work first, so only an unflagged
+  so it is not lost. A flagged run's work may not be offered that way: #216's flagged rules
+  keep a flagged run's work unpublished, and a draft would publish it, so only an unflagged
   run opens one.
   Rejected: opening a flagged run's draft with no quotation from the worker's output in its body,
   which still opens a pull request for the item before that release.

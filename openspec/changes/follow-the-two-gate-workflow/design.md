@@ -113,8 +113,8 @@ read's prompt asks for the report.
 ## A run's lifecycle
 
 A two-phase run's record (*A run records what it still owes when it pushes its work*) is
-written by more than one process: the run's own, any later cycle of the role that resumes or
-finishes it, and the run that starts it over. This table is where the requirements on that
+written by more than one process: the run's own, a later cycle of the record's holder (the
+host and process kind whose held store keeps the run's entry) that resumes or finishes it, and the run that starts it over. This table is where the requirements on that
 record come from. A requirement states one cell, or the rule a column shares; none restates
 another cell. The TLA+ model `model/RunLifecycle.tla` checks the table.
 
@@ -137,7 +137,7 @@ change in force adds before a push (#153's prose pass is one).
 | Event | Next state | Held store and its writes | Posted |
 |---|---|---|---|
 | last step done | closed, by the review-request entry | writes made, then the entry deleted | the review request, or a mention's reply |
-| a row the run adds to its written record after the push fails after its last try, other than the closing entry, such as the row listing a reviewer the code host refused to ask | waiting: the run ends and releases its claim, and a later cycle finishes it (the last sentence of *A state-branch write that lost a race is made again*) | kept | nothing beyond what was already posted |
+| after the push, the write of a row the run adds to its record on the state branch, other than the closing entry, fails after its last try | waiting: the run ends and releases its claim, and a later cycle finishes it (the last sentence of *A state-branch write that lost a race is made again*) | kept | nothing beyond what was already posted |
 | the closing entry's write fails | waiting | writes already made, never made again | nothing more |
 | a write into the held store fails, such as a read's report | unchanged; the run goes on, and a read whose report was not stored still makes its commit | that text is missing from the store; the run's own process keeps it in memory and uses it in the body it writes, and a later cycle that writes the body puts a line in its place | an occurrence under `instance:<role>@<host>:state-dir` |
 | kill | waiting | kept | nothing |
@@ -159,8 +159,8 @@ state the run moves to:
 |---|---|
 | the held store keeps the run's entry | finishing, where the item passes the resume's gates (*A resume for a read and a late request for review pass the item's gates*), a deferral that a follow-up file's handoff wrote not counting against the deferral gate (*A follow-up file's deferral holds back no step of the run*); else still waiting |
 | the run owes only a handoff whose closing entry failed, as the held entry names | closed: the first cycle of the record's holder that finds it, where the item passes the resume's gates, writes the closing entry and posts the handoff, finishing no other step |
-| the run owes only its closing entry, and the later cycle's own process is stopped for refused state-branch writes | closed, by that process's test write (*The stop's test write is a write the process owes*) |
-| the held store keeps nothing, or cannot be read | still waiting while a start-over runs: a new run of the record's kind, which passes every gate a new run passes, triage included; the entry that closes the start-over's record, however written, closes the old record and each record the old run was itself started over for |
+| the run owes only its closing entry, and the process of the record's holder is stopped for refused state-branch writes | closed, not by a later cycle that finds it but by that stopped process's test write (*The stop's test write is a write the process owes*) |
+| the held store keeps nothing, or cannot be read | still waiting while a start-over runs: a new run of the record's kind, which passes every gate a new run passes, triage included; the entry that closes the start-over's record, whether its review-request entry, a handoff's or a lost claim's, closes the old record and each earlier record in its chain of start-overs |
 
 **Before the push.**
 
@@ -173,7 +173,7 @@ state the run moves to:
 | the record's write is refused outright, with no retry | nothing is pushed; the handoff for a run that failed before it published | deferred where its handoff was posted, and the process's new runs stop until a test write lands |
 | the record's write fails after its last try | nothing is pushed; a handoff saying the item will be tried again | not deferred |
 | a kill after the record and before the push | nothing is pushed or posted; the first cycle of the record's holder that finds it open and naming a commit not on the branch closes it, and makes the run's held writes as a failed run's and deletes its entry (*A record whose commit was never pushed is closed by the next cycle*) | taken again as a candidate |
-| the claim is found lost | no record is written and the run's own push is not made; the worker's change is committed and pushed onto an open artifact's branch for a revision or phase two (`task-execution`'s *A claim lost during a revision or phase two commits onto the open artifact*), and is otherwise offered as a draft, as *Work finished before a claim is lost is offered, not discarded* has it | held by whoever took the claim, as after any lost claim |
+| the claim is found lost | no record is written and the run's ordinary push is not made; for a revision or phase two, the lost-claim rule commits and pushes the worker's change onto the open artifact's branch (`task-execution`'s *A claim lost during a revision or phase two commits onto the open artifact*), and otherwise an unflagged run's change is offered as a draft, as *Work finished before a claim is lost is offered, not discarded* has it, while a flagged run opens nothing | held by whoever took the claim, and deferred by the lost claim's message (`task-execution`'s rule for a two-phase lost claim) |
 | seat file removed | nothing is pushed; #171's handoff | as #171 has it, which this change does not settle |
 
 Where nothing is pushed and the run ends in its own process, that process writes what the held

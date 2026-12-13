@@ -65,6 +65,20 @@ spec-check's script and an `openspec` new enough for it, and takes no probe (*Th
   calls the script and it runs
 - **THEN** the condition stays open until a cycle's start finds the script and `openspec`
 
+### Requirement: A check row of the three conditions counts and starts no cooldown
+
+Each `check` row with `met: true` recorded under the spec-check, drafts or state-directory key
+SHALL count as one occurrence of that key and SHALL start no cooldown, though *A row that starts
+a cooldown is its occurrence row* has a `check` row opening a condition start one, and though
+*A condition that recurs stops the affected scope from taking new work* counts only handoffs and
+failed answers.
+
+#### Scenario: The row that opens the spec-check condition starts no cooldown
+
+- **WHEN** a `check` row under `instance:dev@host-a:spec-check` opens the condition
+- **THEN** the condition is open with no cooldown and no probe due, and the row counts as one
+  occurrence
+
 ### Requirement: The spec-check, drafts and state-directory conditions take no probe, held mention or cooldown
 
 The spec-check, drafts and state-directory conditions SHALL each take no probe, no held mention
@@ -152,7 +166,8 @@ Every row that a resume taken as a condition's probe item writes, and every row 
 writes in finishing that run, SHALL name each probe row of the bid the Igor made for the item, one
 per condition key the item probes, as #228's *A probe row names its bid, and a void row the probe
 row it ends* has every row of a probe item's run do. Under that rule the first such row ends the
-probe row and decides its probe; the later rows, which a finish writes, start no cooldown.
+probe row and settles its probe; the later rows, a finish's
+included, start no cooldown.
 
 #### Scenario: A resumed read taken as a probe names its probe row in every row
 
@@ -177,11 +192,10 @@ hold would otherwise stop, but the condition itself lets a finish start.
 
 ### Requirement: The first refused draft opens the drafts condition
 
-A handoff recorded under the cure key `role:<role>:drafts` while that key has no open
-condition SHALL open one, whatever the count or the configured threshold: an exception to *A
+A `check` row with `met: true` under the cure key `role:<role>:drafts`, appended, as a row of its own, before the drafts
+handoff while that key has no open condition, SHALL open one, whatever the count or the configured threshold: an exception to *A
 condition that recurs stops the affected scope from taking new work* and *No recurrence count
-or cooldown is fixed here*. The code host refuses every draft in the refusing repository until a person acts,
-and each refusal costs a worker's whole run. The key names the role, so the role then starts no
+or cooldown is fixed here*. The key names the role, so the role then starts no
 first run anywhere.
 
 #### Scenario: The role stops at the first refusal
@@ -265,14 +279,14 @@ now reads a role's file only at its start.
 - **THEN** its report names the cures and says to update the Igor's copy of the roles and
   restart the Igor; the condition clears when the restarted Igor reads the changed file
 
-### Requirement: No answer-only mention is held for the spec-check or state-directory condition
+### Requirement: No answer-only or filing mention is held for the spec-check or state-directory condition
 
-While the spec-check or the state-directory condition stops an instance, each mention on an item
-where a mention may get work SHALL go to triage, as under `directed-interaction`'s *Under a
-refused-command condition a mention is held only once triage gives it work*. Only one triage
-gives work other than filing an issue SHALL be held, with the pause reply; one given only an
-answer or a filing SHALL NOT be, an exception to *A mention waiting while its role is paused is
-told so*.
+While the spec-check or state-directory condition stops an instance, each mention on an item
+where work may start SHALL go to triage, as under `directed-interaction`'s *Under a
+refused-command condition a mention is held only once triage gives it work*, and only a mention
+triage gives work other than filing an issue SHALL be held, with the pause reply. Holding no
+other, on such an item or elsewhere, is an exception to *A mention waiting while its role is
+paused is told so*.
 
 #### Scenario: A question asked on a host without spec-check is answered
 
@@ -360,9 +374,8 @@ qualifies an occurrence, never its scope*.
 ### Requirement: igor run neither opens nor clears the drafts condition
 
 Under `igor run`, which may read uncommitted edits of the role's file, the loop SHALL record no
-occurrence under the drafts key, since that occurrence's discriminator would then hash a file no
-serving process reads, and
-SHALL clear no drafts condition. These are exceptions to *The drafts condition clears when the
+occurrence under the drafts key, whose discriminator would then hash a file `igor serve` may not
+hold in force and so clear or reopen the condition there, and SHALL clear no drafts condition. These are exceptions to *The drafts condition clears when the
 role's file changes* and to `two-phase-workflow`'s *A role that may open only drafts hands off
 where the host offers none*.
 
@@ -443,10 +456,10 @@ test file to the held store and deleting it, and takes no probe (*The spec-check
 
 `igor serve` SHALL NOT exit because a condition is open. It SHALL go on polling, and state in each
 cycle's report (its logged summary) which scopes are stopped, on which cure keys, and what
-would cure each. Each condition SHALL clear as its kind's requirement says. A fix to something the
+would cure each. Each condition SHALL clear as the requirement for its kind says. A fix the
 process does not reread SHALL take effect at the first start whose environment holds it, and one
 to a lore file read only at start SHALL take effect at the first start after a person updates
-the lore checkout.
+the server's lore checkout.
 
 #### Scenario: A condition on the Igor's own credential leaves the service running
 
@@ -576,8 +589,8 @@ from an execution log it cannot read. Reading the listing SHALL change nothing.
 #### Scenario: A drafts condition says a changed role file clears it
 
 - **WHEN** a role's drafts condition is open
-- **THEN** the listing shows no probe time, and says that the Igor's reading a changed file for
-  the role clears it, which until #208 is in force means after a restart
+- **THEN** the listing shows no probe time, and says that the Igor's next read of a changed file
+  for the role clears it
 
 #### Scenario: A state-directory condition says a writable state directory clears it
 

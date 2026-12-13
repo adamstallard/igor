@@ -108,6 +108,9 @@ such a resume before it is claimed.
 - **THEN** the item is a candidate, only for the steps that run left undone: at phase two, the
   archive step and the new title; the body, a reply the run owed, opening the pull request where
   the run has not yet opened it, the review request, and the entry that closes the record
+- **AND** where the run owes only a handoff whose closing entry failed, the item is a candidate
+  for that closing entry and handoff alone, as `two-phase-workflow`'s *A handoff that closes a
+  record is posted only after its closing entry* has it
 - **AND** where the held store keeps nothing for that run, the item is a candidate for its
   start-over instead
 

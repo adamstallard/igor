@@ -27,8 +27,8 @@
   A two-phase run on a condition's probe item writes several rows: first a run row naming the
   item's probe row, then rows for its read, its push and its review request. Under #228's rework
   every row of the probe item's run names its probe rows; the first after a probe row ends that
-  probe row and decides the probe's outcome, and the later rows, which would otherwise each
-  start a cooldown as a meeting row can, start none. A finish of a waiting run
+  probe row and settles the probe, and the later rows, which without that rule would each
+  start a cooldown, as a row that meets the condition can, start none. A finish of a waiting run
   writes only later rows of a run already begun, so it clears no condition and ends no
   condition's count of recurrences, with two exceptions. It ends the spec-check key's count
   when the finish itself calls the script and finds it, and the state-directory key's when its

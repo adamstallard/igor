@@ -562,10 +562,12 @@ Code is cited by file and name; line numbers drift.
       the loop resets the tree to the pushed head, commits no archive, files no issue, and
       posts a handoff on the item naming the file and the pushed branch. *A follow-up file's
       handoff ends the run as its pull request allows*: with no pull request open, the run
-      requests no review and appends the entry that closes its record; with one open, it goes
+      requests no review and appends the entry that closes its record before it posts the
+      handoff, as 13.53 has it; with one open, it goes
       on as after a refused archive step, and the deferral the handoff writes holds back none
-      of its steps. Build this after #175's code is on `main`. Tests for every scenario of both
-      requirements
+      of its steps. *A follow-up file's deferral holds back no step of the run*: that
+      deferral holds back no step of the run, nor a finish of them. Build this after #175's code
+      is on `main`. Tests for every scenario of those three requirements
 - [ ] 13.23 Tests for each scenario of the requirements that 13.17, 13.18 and 13.20 to 13.22
       name, and of *Review is requested only from those whose review counts*. Tasks 13.12 and
       13.5 test the requirements that 13.16 and 13.19 name
@@ -695,7 +697,7 @@ Code is cited by file and name; line numbers drift.
       holds its read back, and the cycle that records the read posts the reply; test its
       scenario. For *A read that could not be made is retried, with nothing posted*:
       13.11's entry goes to the execution log under the cure key
-      `instance:<role>@<host>:spec-check` as a condition row of kind `check` with `met: true` (main's `{kind: 'check', key, role, met, discriminator}`, where `met: true` records the fault as met), which `conditionOf` counts as one occurrence, with a test; the key has the shape of #175's instance keys. For *The
+      `instance:<role>@<host>:spec-check` as a condition row of kind `check` with `met: true` (main's `{kind: 'check', key, role, met, discriminator}`; `met: true` says the cure key's fault was observed), which `conditionOf` counts as one occurrence, with a test; where #99 is on `main`, the row carries the fault's identity and origin as #99's *A recorded failure carries what a reader who was not there can act on* has it, the script's exit status or the missing `openspec`; `observes` (main's test of whether a row speaks to a condition) lets no answer-only or filing row observe the key, and a finish's row only where the finish's call to the script ran, as *A finish neither ends a condition's count nor clears it* has it; the key has the shape of #175's instance keys. For *The
       body names each cited issue the read was not given*:
       `prBody` names each issue the change cites that 13.13 could not save for the read,
       in another repository or after a failed fetch, with a test
@@ -757,15 +759,15 @@ Code is cited by file and name; line numbers drift.
       it covers*, *A two-phase run holds what a flagged run would withhold until it ends*, *A resumed run takes the worker's text from the held store*,
       *A run cut short starts over*, *A review that a run's own commit ended is requested again* and *A run that ended between its read and its review request is finished later*.
       **The held store and the record.** Add `src/held.ts`, the held store: `held/` in the Igor's
-      state directory (#216's `$STATE_DIRECTORY`), which #175 keeps the worker from reading under `igor serve` (*The held store sits in the state directory*, with a test for its scenario), keyed by
+      state directory (#175's `$STATE_DIRECTORY`), which #175 keeps the worker from reading under `igor serve` (*The held store sits in the state directory*, with a test for its scenario), keyed by
       the record's commit, on a named volume that `deploy/docker-compose.yml` mounts there so that
       recreating the container keeps it. *The held store keeps texts redacted, with the run's flag*: `src/held.ts` takes each text through the code that redacts a transcript (#217) before it writes it, and keeps the run's flag and both privacy marks that #216's *#150's held store keeps both of a run's privacy marks* names (an answer more private than the item's repository, and one more private than the lore repository), and a finishing resume follows #216's rules for each; a finishing resume treats as flagged a run killed while a model step ran, before that step's completed report. Tests for its scenario.
       *Under igor run a flagged run's entry may be deleted from the held store*: `src/held.ts` exports the deletion #216's rule makes, and a run whose entry is gone is cut short; a test for its scenario.
-      Where #188's action log is on `main` when this is built, `runItem` puts the whole log in the held store with the transcript, and writes it as the run ends.
+      Where #188's action log is on `main` when this is built, `runItem` puts the whole log in the held store in the same write as the transcript, and writes it to the state branch as the run ends.
       
       
-      *Each cycle's configuration governs that cycle's steps*: a resuming or finishing cycle uses the role and lore its process holds then; a test for its scenario. *A run cut short starts over*: a held store that cannot be read counts as keeping nothing, and a start-over goes through `planCycle`'s triage and gates as a new run does, and, though it claims its item as any run does, is kept out of the watermark bookkeeping: `toClaim`'s list of chosen items, the `untaken` ids `settle` receives, the verdicts `passesMark` reads and, where #75 is on `main`, the untriaged candidates #75's refusal records, so it moves no watermark and holds none; tests for its scenarios. A failed write to the held store is 13.48's occurrence, and is not passed to #173's breaker.
-      The handoff of *A role that may open only drafts hands off where the host offers none* names the pushed branch, and the loop appends with it the entry that closes the run's record; 13.22 builds the follow-up file's handoff and its closing entry.
+      *Each cycle's configuration governs that cycle's steps*: a resuming or finishing cycle uses the role and lore its process holds then; a test for its scenario. *A run cut short starts over*: a held store that cannot be read counts as keeping nothing, and a start-over goes through `planCycle`'s triage and gates as a new run does, and, though it claims its item as any run does, is kept out of each piece of the watermark bookkeeping that follows: `toClaim`'s list of chosen items, the `untaken` ids `settle` receives, the verdicts `passesMark` reads and, where #75 is on `main`, the untriaged candidates #75's refusal records and, where #99 is on `main`, the candidates #99 carries after a failed triage call, so it moves no watermark and holds none; tests for its scenarios. A failed write to the held store is 13.48's occurrence, and is not passed to #173's breaker.
+      The handoff of *A role that may open only drafts hands off where the host offers none* names the pushed branch, and the loop appends before it the entry that closes the run's record, as 13.53 has it; 13.22 builds the follow-up file's handoff and its closing entry.
       *A first run starts a fresh branch where an unopened branch cannot be finished*: the new branch is named by 13.32's numbering (*A branch name already taken gets a number*), and this task's start-over of a first run or build whose pull request is not yet open uses that numbering too, and the report of the cycle that starts the fresh branch names the old branch; the loop deletes no branch; a test for its scenario. `runItem` puts the
       worker's transcript and the paths it left out in the held store, then makes its last
       check of the claim (13.2), then appends an execution-log row, then pushes. As the run ends, `runItem` writes what the held store
@@ -783,9 +785,9 @@ Code is cited by file and name; line numbers drift.
       with the value it holds in memory, after redacting that value, as #217's *A value read back is compared in its
       redacted form* has it. Where the claim is lost before the row is written, 13.2's commit
       is made with no row, and the catch-up's merge of the base (`catchUpItem`) writes none either. 13.25's
-      review-request entry closes every earlier record on the same artifact, and the entry that
-      closes a start-over's record, whichever entry it is, closes every record the start-over
-      answers for, whether on the start-over's branch or on an
+      review-request entry closes the run's record, and the entry that closes a start-over's
+      record, whether its review-request entry, a handoff's or a lost claim's, closes every
+      record the start-over answers for, whether on the start-over's branch or on an
       older one (*A start-over's closing entry closes every record it
       answers for*, with a test for its scenario); and every run
       writes that entry once its last step is done (its review request, or a mention's
@@ -892,11 +894,13 @@ Code is cited by file and name; line numbers drift.
       (`two-phase-workflow`), and `stuck-conditions`' *The first refused draft opens the drafts
       condition*, *A draft-only role on a repository without drafts is a condition on the role*,
       *The drafts condition's report names its repositories and its cures*, *The drafts condition clears when the role's file changes*, *The drafts condition takes no probe, and no run clears it* and *The drafts condition's cure says to restart the Igor*. In `openPullRequest`, where the code host returns the error that task 1.4
-      records for a repository without drafts, the loop posts the drafts handoff, recorded in the run's closing
-      entry, and the loop appends under the drafts key a condition row of kind `check` with `met: true` (main's `{kind: 'check', key, role, met, discriminator}`, where `met: true` records the fault as met), which `conditionOf` counts as one occurrence, holding the
-      repository's name and, as its discriminator, a hash of the role's file and of the `allow` the role inherits. In
-      `src/conditions.ts`: `scopeOf`, `thresholdFor` and `probeAt` for the key;
-      `carriesDiscriminator` holds for the drafts key too, `discriminatorOf` reads the hash from the handoff's row, and the `current` callback, which `conditionsFrom` takes and passes on to `conditionOf`, gives the hash of the role in force: what `loadRole` last read, or, once #208 is on `main`, the role of the lore commit last applied, never a role file from a lore commit that #208 fetched and refused for a failing read (on `main`, `serve` calls `loadRole` only at start, so there the condition closes only after a restart). A changed hash closes the condition with no row, as `main`'s rule that a changed discriminator closes a condition does. While the condition is open, `planCycle` holds first runs in every repository, and holds builds only in a
+      records for a repository without drafts, the loop writes the run's closing entry, naming the drafts handoff, and appends under the drafts key a condition row of kind `check` with `met: true` (main's `{kind: 'check', key, role, met, discriminator}`; `met: true` says the cure key's fault was observed), which `conditionOf` counts as one occurrence, holding the
+      repository's name, the host's response status where #99 is on `main`, and, as its discriminator, a hash of the role's file and of the `allow` the role inherits, and only then posts that handoff. In
+      `src/conditions.ts`: `scopeOf`, `thresholdFor` and `probeAt` for the key; `observes` lets no
+      run row observe the drafts key, so that no run clears it (main's `observes` counts any run row of
+      a role toward that role's conditions), with a test for the run in the scenario *No run
+      clears the condition, and no item probes it*;
+      `carriesDiscriminator` holds for the drafts key too, `discriminatorOf` reads the hash from the drafts `check` row, and the `current` callback, which `conditionsFrom` takes and passes on to `conditionOf`, gives the hash of the role in force: what `loadRole` last read, or, once #208 is on `main`, the role of the lore commit last applied, never a role file from a lore commit that #208 fetched and refused for a failing read (on `main`, `serve` calls `loadRole` only at start, so there the condition closes only after a restart). A changed hash closes the condition with no row, as `main`'s rule that a changed discriminator closes a condition does. While the condition is open, `planCycle` holds first runs in every repository, and holds builds only in a
       recorded repository; `describeCondition` prints 14.16's cure lines. Where #217 redacts
       the repository's name, the match against a candidate's repository uses the redacted form.
       Correct each comment and text these requirements make false, in the version on `main`
@@ -904,8 +908,9 @@ Code is cited by file and name; line numbers drift.
       those seven requirements. Where 1.4 finds that error cannot be told from other refusals,
       build none of this task, and before the change is archived remove from it those seven
       requirements, *The drafts condition holds back only a mention whose run would open a pull
-      request*, *The drafts condition's paused reply names no repository*, 12.6, 14.16 and every
-      passage naming them, and take the drafts condition out of *The spec-check, drafts and
+      request*, *The drafts condition's paused reply names no repository*, *igor run neither opens nor
+      clears the drafts condition*, 12.6, 14.16, every drafts scenario of another requirement
+      and every passage naming them, and take the drafts condition out of *The spec-check, drafts and
       state-directory conditions take no probe, held mention or cooldown*
 - [ ] 13.40 *A script that lacks the `openspec` it needs counts as a script that cannot run*
       and *An open spec-check condition clears on a passing check at a cycle's start*
@@ -962,11 +967,11 @@ Code is cited by file and name; line numbers drift.
       and *An open state-directory condition clears on a write at a cycle's start*. In
       `src/held.ts`, each failed write returns its failure to the caller, which records it under
       `instance:<role>@<host>:state-dir` on the row of the handoff it posts, or else appends a
-      row of its own, separate from any handoff, a condition row of kind `check` with `met: true` (main's `{kind: 'check', key, role, met, discriminator}`, where `met: true` records the fault as met), which `conditionOf` counts as one occurrence; where #99 is on `main`, the entry carries the fault's identity (such as
+      row of its own, separate from any handoff, a condition row of kind `check` with `met: true` (main's `{kind: 'check', key, role, met, discriminator}`; `met: true` says the cure key's fault was observed), which `conditionOf` counts as one occurrence; where #99 is on `main`, the entry carries the fault's identity (such as
       `EROFS` or `ENOSPC`) and origin as #99's *A recorded failure carries what a reader who was
       not there can act on* has it; `igor run` appends nothing under the key. In `src/conditions.ts`:
-      `scopeOf` makes the key instance-scoped, `thresholdFor` counts it as handoffs are
-      counted, each run's ordinary run row records whether the run's held-store writes landed, and a row that says they did ends the count while no condition is open, and `probeAt`
+      `scopeOf` makes the key instance-scoped, `observes` lets only a run row recording that the run's held-store writes landed end its count, never another row of a finish or an answer-only or filing row, `thresholdFor` counts it as handoffs are
+      counted, and a row that says the writes landed ends the count while no condition is open. In the code that writes run rows, each run's ordinary run row records whether the run's held-store writes landed. In `src/conditions.ts` again, and `probeAt`
       gives it no probe. At a cycle's start, while the condition is open on the instance, the
       loop writes a test file to the held store and deletes it, and appends the clear where
       both land; `describeCondition` prints 14.17's cure line. Tests for every scenario of the
@@ -988,9 +993,9 @@ Code is cited by file and name; line numbers drift.
       condition with no probe stops takes work again once that condition clears. Build this
       after #82's code is on `main`. Tests for the four scenarios this change adds or changes: *A stopped role leaves the
       service running* and the spec-check, drafts and state-directory listing scenarios
-- [ ] 13.52 *No answer-only mention is held for the spec-check or state-directory
-      condition* and *An answer-only or filing run under the spec-check or state-directory
-      condition settles nothing*: under either condition, each mention on an item where a mention may get work goes to triage,
+- [ ] 13.52 *No answer-only or filing mention is held for the spec-check or
+      state-directory condition* and *An answer-only or filing run under the spec-check or state-directory
+      condition settles nothing*: under either condition, each mention on an item where work may start, as #257 defines such an item, goes to triage,
       as #257's code sends it under `directed-interaction`'s *Under a refused-command condition a
       mention is held only once triage gives it work*; only a mention to which triage gives
       work other than a filing is held, and the run of a mention to which triage gives only an
@@ -1020,6 +1025,11 @@ Code is cited by file and name; line numbers drift.
       `runItem` appends for the run names them, and the record of 13.38 keeps them so that a
       finishing cycle's rows name them too; a test for its scenario. Build this after #228's
       code is on `main`
+- [ ] 13.58 *A check row of the three conditions counts and starts no cooldown*: in
+      `src/conditions.ts`, `conditionOf` counts a `check` row with `met: true` under the
+      spec-check, drafts or state-directory key as one occurrence and starts no cooldown from
+      it, though #228's code makes the row that opens a condition start a cooldown; a test for its
+      scenario. Build this after #228's code is on `main`
 
 ## 14. The texts people read
 
