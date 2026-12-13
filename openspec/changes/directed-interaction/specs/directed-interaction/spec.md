@@ -117,16 +117,17 @@ unanswerable, posting nothing, and the cycle report SHALL name it.
 
 ### Requirement: A mention whose visibility read fails waits instead of holding the watermark
 
-Where a mention's repository's visibility read fails at a cycle, by an error or no answer, the
-mentions source SHALL keep the mention waiting and move its watermark past it, an exception to
-`visibility-guard`'s *An unanswered visibility read at a cycle leaves its repository unworked*,
-whose rule holds a candidate's source watermark back. The mention and its repository's visibility
-are read again each cycle, so moving the watermark loses nothing; 24 hours of failed reads release
-it.
+Where the role's lore store is private and a mention's repository's visibility read fails at a
+cycle, the mentions source SHALL keep the mention waiting, a new one included, and move the
+source's watermark past it, an exception to `visibility-guard`'s *An unanswered visibility read at
+a cycle leaves its repository unworked*. It rereads the mention and its visibility each cycle; 24
+hours of failed visibility reads mark it unanswerable. With a public store, its repository counts
+as private.
 
 #### Scenario: A failed visibility read leaves the mention waiting
 
-- **WHEN** the read of a mention's repository's visibility fails at a cycle
+- **WHEN** the role's lore store is private, and the read of a mention's repository's visibility
+  fails at a cycle
 - **THEN** the source hands nothing on for that mention and posts nothing, its watermark moves
   past it, and the mention waits, so the next cycle checks it again
 
@@ -208,33 +209,48 @@ it. Its 30-day look-back is apart from discovery's and bounded, as `work-discove
   answering it links
 - **THEN** the mentions source does not hand that mention on
 
-### Requirement: A run whose records were lost may reply twice
-
-Where the state branch, with a run's start record, is lost before that run writes its end record, a
-cycle in another process, which has no record that the run is going, SHALL treat the mention as
-unanswered unless a reply answering it links it, an exception to *A mention being answered counts
-as being acted on* and *An answered mention is not answered again*. The original run may still post
-its reply, so the mention may get two, an accepted cost.
-
-#### Scenario: A run whose records were lost may reply twice
-
-- **WHEN** a run is answering a mention, the state branch is lost before the run's end record is
-  written, and a cycle in another process, which did not start the run, reads the mention
-  before the run's reply is posted
-- **THEN** that cycle starts a second run for the mention, so the item can show two replies
-
 ### Requirement: A process checks its own live runs before starting one for a mention
 
 Before starting a run for a mention, the process serving the role SHALL check, in its own memory,
-the runs it has going, and SHALL start none for a mention one of them is answering, whatever the
-execution log holds, so that a lost state branch cannot start a second run beside a live one in
-the same process.
+its runs going or ended since the current cycle read the mention, and SHALL start none for a
+mention one of them answered or is answering, whatever the execution log holds. A lost state branch
+removes a running answer's start record, and this check keeps a later cycle from starting a second
+run beside it.
 
 #### Scenario: A lost state branch does not start a second run in the same process
 
 - **WHEN** a run is answering a mention, and the state branch, with its start record, is lost, and
-  a later cycle of the same process reads the mention
+  a later cycle reads the mention
 - **THEN** that cycle starts no second run for the mention
+
+#### Scenario: A run that replies after the cycle's read starts no second run
+
+- **WHEN** the state branch, with a running answer's start record, is lost, a cycle then reads the
+  mention, and the run replies and ends before that cycle starts a run for it
+- **THEN** the cycle starts no second run for the mention
+
+### Requirement: An answer-only run takes a worker slot and a seat
+
+An answer-only run SHALL take a free worker slot and a seat as any worker run does under
+`role-process`'s *A role's workers run at once, each in a slot of its own* and *Running workers do
+not share a seat*, its mention waiting while either is lacking. A mention's candidate SHALL NOT be
+passed over because a worker of the process is working its item, an exception to *An item a worker
+holds is passed over, and a stop on it reaches that worker* and to the slot rule's "each on a
+different item".
+
+#### Scenario: A mention on an item a worker is working is answered
+
+- **WHEN** a role has two worker slots, one working an issue, and someone with write access
+  mentions the Igor on that issue
+- **THEN** the mention is not passed over, and an answer-only run in the free slot, on a seat the
+  first worker does not spend from, answers it
+
+#### Scenario: A mention that finds no free slot waits
+
+- **WHEN** every worker slot of the role's process is running, and someone with write access
+  mentions the Igor
+- **THEN** no run starts for the mention, nothing is posted, and the mention waits for a later
+  cycle
 
 ### Requirement: `igor run` answers no mention
 
@@ -675,9 +691,9 @@ since either could act on every Igor on the item.
 
 A run that answers a mention on a pull request from a fork, or holding a commit that a bot account
 other than the Igor's own wrote or committed, such as Dependabot, SHALL NOT run the role's
-`commands` on the pull request's head, nor load Claude Code settings, instructions, skills, agents
-or MCP servers from the tree at that head, because that code may come from someone without write
-access, and the run holds the seat's token.
+`commands` on the pull request's head, because that code may come from someone without write access
+and the run holds the seat's token. `pinned-skills`' *No call loads the worked repository's
+settings* already keeps its settings out.
 
 #### Scenario: A fork's pull request is answered without running its code
 
@@ -944,10 +960,10 @@ budget, because a count bounds only a proxy for that spend.
 ### Requirement: A mention whose repository is kept from a public store is not held
 
 Where the role's lore store, whose repository holds the state branch, is public and a mention's
-repository is private or internal, the source SHALL neither hand on, hold back nor keep waiting
-that mention, SHALL post nothing about it, and SHALL write no execution-log record of it. One
-already waiting SHALL be released with no such record, and the cycle report, which goes to the
-host's output and not the state branch, SHALL name it.
+repository is private or internal, or its visibility cannot be read, the source SHALL neither hand
+on, hold back nor keep waiting that mention, SHALL post nothing about it, and SHALL write no
+execution-log record of it, dropping one already waiting from the waiting set. The cycle report,
+which goes to the host's output and not the state branch, SHALL name each such mention.
 
 #### Scenario: A private repository's mention with a public store holds nothing
 
@@ -962,6 +978,13 @@ host's output and not the state branch, SHALL name it.
   made public
 - **THEN** the mentions source stops keeping the mention waiting, posts nothing, writes no
   execution-log record of it, and names it in the cycle's report
+
+#### Scenario: A mention whose visibility cannot be read leaves no record on a public store
+
+- **WHEN** the role's lore store is public, someone with write access mentions the Igor, and the
+  read of the mention's repository's visibility fails
+- **THEN** the mention is not handed on or kept waiting, nothing is posted on it, no
+  execution-log record names it, and the cycle report names it
 
 ### Requirement: An answer-only run gets lore only from its item's repository or a public one
 

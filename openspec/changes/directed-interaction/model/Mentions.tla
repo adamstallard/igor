@@ -63,12 +63,16 @@
 (* Window ticks, handing on each writer's one that no reply answers (*A    *)
 (* mentions source with no watermark finds what still waits*). A mention   *)
 (* that rebuild misses, on an item closed meanwhile or older than Window,  *)
-(* is a loss that requirement accepts, and so is a second reply to a       *)
-(* mention whose records were lost (*A run whose records were lost may     *)
-(* reply twice*). EveryWriterAnswered and NoDoubleAnswer allow those, and  *)
-(* a mention deleted before any read handed it on, and TLC finds no other  *)
-(* mention lost. The model starts with a watermark of 0, so the listing    *)
-(* with no watermark runs only after a loss.                               *)
+(* is a loss that requirement accepts. EveryWriterAnswered allows that    *)
+(* loss and a mention deleted before any read handed it on; TLC finds no   *)
+(* other mention lost. A lost state branch takes the start records too, so a later *)
+(* cycle could start a second run for a mention whose first run is still   *)
+(* going; the process's check of its own live runs (*A process checks its  *)
+(* own live runs before starting one for a mention*) prevents that, and    *)
+(* without it TLC finds NoDoubleAnswer violated                            *)
+(* (negative/NoInMemoryCheck.cfg). The model starts with a watermark of 0, *)
+(* so the listing with no watermark runs only after a loss, and a role's   *)
+(* first start, which also has no watermark, is not modelled.              *)
 (*                                                                         *)
 (* Each rule the model showed that the change needs is a TRUE/FALSE        *)
 (* constant, TRUE in the change as specified, and Margin is a number. Each *)
@@ -97,6 +101,7 @@ CONSTANTS
     MaxLosses,      \* the most times the state branch is lost
     MaxCloses,      \* the most items closed
     Window,         \* a source with no watermark lists mentions this many ticks old or newer
+    InMemoryCheck,  \* the process starts no run for a mention one of its runs, going or ended since the read, answered or answers
     OneWrite        \* the source writes its watermark and its waiting set in one commit at a
                     \* cycle's end; in the model, a loss then falls only between cycles
 
@@ -134,6 +139,7 @@ VARIABLES
     replies,    \* replies[m]: replies that answer m
     failed,     \* mentions whose run ended without a reply
     pid,        \* the serving process's id
+    doneSince,  \* mentions whose run in this process ended since the cycle's read
     spent,      \* a bound that holds every mention back is spent
     reqSpent,   \* authors whose `requester_share` is spent
     crashes, fails, spends,
@@ -142,15 +148,14 @@ VARIABLES
     unans,      \* mentions an end record marks unanswerable
     closed,     \* closed items
     losses, closes,
-    excused,    \* mentions a rebuild did not list, a loss the spec accepts
-    lostRecs    \* mentions whose start or end record a lost state branch took
+    excused     \* mentions a rebuild did not list, a loss the spec accepts
 
 \* The variables only Read, LoseState, Vanish, GiveUp and Close may change;
 \* every other action leaves them unchanged.
-gvars == <<gone, deleted, unans, closed, losses, closes, excused, lostRecs>>
+gvars == <<gone, deleted, unans, closed, losses, closes, excused>>
 vars == <<now, wm, fresh, phase, readAt, queue, taken, handedOn, held, run, rec,
-          endReplied, replies, failed, pid, spent, reqSpent, crashes, fails, spends,
-          gone, deleted, unans, closed, losses, closes, excused, lostRecs>>
+          endReplied, replies, failed, pid, doneSince, spent, reqSpent, crashes, fails, spends,
+          gone, deleted, unans, closed, losses, closes, excused>>
 
 Init ==
     /\ now = 0 /\ wm = 0 /\ fresh = FALSE /\ phase = "idle" /\ readAt = 0
@@ -160,10 +165,10 @@ Init ==
     /\ endReplied = [m \in Mentions |-> FALSE]
     /\ replies = [m \in Mentions |-> 0]
     /\ failed = {}
-    /\ pid = 0 /\ spent = FALSE /\ reqSpent = {}
+    /\ pid = 0 /\ doneSince = {} /\ spent = FALSE /\ reqSpent = {}
     /\ crashes = 0 /\ fails = 0 /\ spends = 0
     /\ gone = {} /\ deleted = {} /\ unans = {}
-    /\ closed = {} /\ losses = 0 /\ closes = 0 /\ excused = {} /\ lostRecs = {}
+    /\ closed = {} /\ losses = 0 /\ closes = 0 /\ excused = {}
 
 \* Triage takes a cycle's candidates one at a time in a fixed order. Each is
 \* handled on its own, so the order changes no result, and pinning it to one
@@ -192,7 +197,7 @@ Skip(m) == IF SkipOnlyAnswered
 Tick ==
     /\ now < MaxTime
     /\ now' = now + 1
-    /\ UNCHANGED <<fresh, wm, phase, readAt, queue, taken, handedOn, held, run, rec,
+    /\ UNCHANGED <<doneSince, fresh, wm, phase, readAt, queue, taken, handedOn, held, run, rec,
                    endReplied, replies, failed, pid, spent, reqSpent, crashes, fails, spends>>
 
 (* ------------------------------ a cycle -------------------------------- *)
@@ -219,22 +224,26 @@ Read ==
           /\ handedOn' = handedOn \cup new
           /\ unans' = IF ReleaseDeleted THEN unans \cup lost ELSE unans
           /\ excused' = IF fresh THEN excused \cup missed ELSE excused
-    /\ readAt' = now /\ phase' = "triage" /\ taken' = {}
+    /\ readAt' = now /\ phase' = "triage" /\ taken' = {} /\ doneSince' = {}
     /\ UNCHANGED <<now, wm, fresh, held, run, rec, endReplied, replies, failed, pid,
                    spent, reqSpent, crashes, fails, spends, gone, deleted, closed,
-                   losses, closes, lostRecs>>
+                   losses, closes>>
 
+\* Task 3.3's in-memory check (InMemoryCheck): triage starts no run for a
+\* mention one of the process's runs is answering, or answered since the
+\* cycle's read. The read's skip cannot catch the second case, since the read
+\* listed the mention before the reply was posted.
 Take(m) ==
     /\ phase = "triage" /\ m \in queue /\ m = First(queue)
     /\ queue' = queue \ {m} /\ taken' = taken \cup {m}
-    /\ IF ~CanComment
+    /\ IF ~CanComment \/ (InMemoryCheck /\ (run[m] # "none" \/ m \in doneSince))
          THEN UNCHANGED <<held, run, rec>>
        ELSE IF spent \/ Author[m] \in reqSpent
          THEN /\ held' = held \cup {m} /\ UNCHANGED <<run, rec>>
        ELSE /\ run' = [run EXCEPT ![m] = "started"]
             /\ rec' = [rec EXCEPT ![m] = <<"open", pid>>]
             /\ held' = held \ {m}
-    /\ UNCHANGED <<now, wm, fresh, phase, readAt, handedOn, endReplied, replies, failed,
+    /\ UNCHANGED <<doneSince, now, wm, fresh, phase, readAt, handedOn, endReplied, replies, failed,
                    pid, spent, reqSpent, crashes, fails, spends>>
 
 EndCycle ==
@@ -242,7 +251,7 @@ EndCycle ==
     /\ queue = {}
     /\ wm' = readAt /\ fresh' = FALSE
     /\ phase' = "idle" /\ queue' = {} /\ taken' = {}
-    /\ UNCHANGED <<now, readAt, handedOn, held, run, rec, endReplied, replies,
+    /\ UNCHANGED <<doneSince, now, readAt, handedOn, held, run, rec, endReplied, replies,
                    failed, pid, spent, reqSpent, crashes, fails, spends>>
 
 (* ------------------------------ a run ---------------------------------- *)
@@ -252,10 +261,11 @@ Reply(m) ==
     /\ run' = [run EXCEPT ![m] = "replied"]
     /\ replies' = [replies EXCEPT ![m] = @ + 1]
     /\ failed' = failed \ {m}
-    /\ UNCHANGED <<fresh, now, wm, phase, readAt, queue, taken, handedOn, held, rec,
+    /\ UNCHANGED <<doneSince, fresh, now, wm, phase, readAt, queue, taken, handedOn, held, rec,
                    endReplied, pid, spent, reqSpent, crashes, fails, spends>>
 
 End(m) ==
+    /\ doneSince' = doneSince \cup {m}
     /\ run[m] = "replied"
     /\ run' = [run EXCEPT ![m] = "none"]
     /\ rec' = [rec EXCEPT ![m] = <<"closed", pid>>]
@@ -267,6 +277,7 @@ End(m) ==
 \* failed because its seat's budget ran out leaves the mention to a later
 \* cycle.
 BudgetFail(m) ==
+    /\ doneSince' = doneSince \cup {m}
     /\ run[m] = "started" /\ fails < MaxFails
     /\ run' = [run EXCEPT ![m] = "none"]
     /\ rec' = [rec EXCEPT ![m] = <<"closed", pid>>]
@@ -276,6 +287,7 @@ BudgetFail(m) ==
                    replies, pid, spent, reqSpent, crashes, spends>>
 
 Crash ==
+    /\ doneSince' = {}
     /\ crashes < MaxCrashes
     /\ crashes' = crashes + 1
     /\ pid' = pid + 1
@@ -290,7 +302,7 @@ Vanish(m) ==
     /\ Cardinality(gone) < MaxGone /\ ~Answered(m)
     /\ gone' = gone \cup {m}
     /\ deleted' \in {deleted, deleted \cup {m}}
-    /\ UNCHANGED <<fresh, closed, losses, closes, excused, lostRecs, now, wm, phase, readAt, queue, taken, handedOn, held, run, rec,
+    /\ UNCHANGED <<doneSince, fresh, closed, losses, closes, excused, now, wm, phase, readAt, queue, taken, handedOn, held, run, rec,
                    endReplied, replies, failed, pid, spent, reqSpent, crashes, fails, spends, unans>>
 
 \* The run's reply fails for good. With ReleaseUnanswerable its end record
@@ -298,13 +310,14 @@ Vanish(m) ==
 \* does, adding the mention to failed, though no MaxFails caps it,
 \* and the source hands the mention on again.
 GiveUp(m) ==
+    /\ doneSince' = doneSince \cup {m}
     /\ run[m] = "started" /\ m \in gone
     /\ run' = [run EXCEPT ![m] = "none"]
     /\ rec' = [rec EXCEPT ![m] = <<"closed", pid>>]
     /\ IF ReleaseUnanswerable
          THEN /\ unans' = unans \cup {m} /\ UNCHANGED failed
          ELSE /\ failed' = failed \cup {m} /\ UNCHANGED unans
-    /\ UNCHANGED <<fresh, closed, losses, closes, excused, lostRecs, now, wm, phase, readAt, queue, taken, handedOn, held, endReplied,
+    /\ UNCHANGED <<fresh, closed, losses, closes, excused, now, wm, phase, readAt, queue, taken, handedOn, held, endReplied,
                    replies, pid, spent, reqSpent, crashes, fails, spends, gone, deleted>>
 
 (* ------------------------ the state branch ----------------------------- *)
@@ -327,35 +340,34 @@ LoseState ==
     /\ rec' = [m \in Mentions |-> <<"none", 0>>]
     /\ endReplied' = [m \in Mentions |-> FALSE]
     /\ failed' = {} /\ unans' = {}
-    /\ lostRecs' = lostRecs \cup {m \in Mentions : rec[m][1] # "none"}
-    /\ UNCHANGED <<now, phase, readAt, queue, taken, held, run, replies, pid, spent,
+    /\ UNCHANGED <<doneSince, now, phase, readAt, queue, taken, held, run, replies, pid, spent,
                    reqSpent, crashes, fails, spends, gone, deleted, closed, closes, excused>>
 
 Close(i) ==
     /\ closes < MaxCloses /\ i \notin closed
     /\ closed' = closed \cup {i} /\ closes' = closes + 1
-    /\ UNCHANGED <<now, wm, fresh, phase, readAt, queue, taken, handedOn, held, run, rec,
+    /\ UNCHANGED <<doneSince, now, wm, fresh, phase, readAt, queue, taken, handedOn, held, run, rec,
                    endReplied, replies, failed, pid, spent, reqSpent, crashes, fails, spends,
-                   gone, deleted, unans, losses, excused, lostRecs>>
+                   gone, deleted, unans, losses, excused>>
 
 (* --------------------------- the budget -------------------------------- *)
 
 Spend ==
     /\ spends < MaxSpends /\ ~spent
     /\ spent' = TRUE /\ spends' = spends + 1
-    /\ UNCHANGED <<fresh, now, wm, phase, readAt, queue, taken, handedOn, held, run, rec,
+    /\ UNCHANGED <<doneSince, fresh, now, wm, phase, readAt, queue, taken, handedOn, held, run, rec,
                    endReplied, replies, failed, pid, reqSpent, crashes, fails>>
 
 SpendRequester(a) ==
     /\ spends < MaxSpends /\ a \notin reqSpent
     /\ reqSpent' = reqSpent \cup {a} /\ spends' = spends + 1
-    /\ UNCHANGED <<fresh, now, wm, phase, readAt, queue, taken, handedOn, held, run, rec,
+    /\ UNCHANGED <<doneSince, fresh, now, wm, phase, readAt, queue, taken, handedOn, held, run, rec,
                    endReplied, replies, failed, pid, spent, crashes, fails>>
 
 Restore ==
     /\ spent \/ reqSpent # {}
     /\ spent' = FALSE /\ reqSpent' = {}
-    /\ UNCHANGED <<fresh, now, wm, phase, readAt, queue, taken, handedOn, held, run, rec,
+    /\ UNCHANGED <<doneSince, fresh, now, wm, phase, readAt, queue, taken, handedOn, held, run, rec,
                    endReplied, replies, failed, pid, crashes, fails, spends>>
 
 Serving ==
@@ -391,12 +403,11 @@ TypeOK ==
     /\ queue \subseteq Mentions /\ taken \subseteq Mentions /\ held \subseteq Mentions
     /\ \A m \in Mentions : run[m] \in {"none", "started", "replied"}
 
-\* *An answered mention is not answered again*, with task 3.3's start and end
-\* records and 1.2c's skip: no mention gets two replies that answer it, even
-\* across a crash between a reply and its end record. Only a mention whose
-\* records a lost state branch took may get two (*A run whose records were
-\* lost may reply twice*).
-NoDoubleAnswer == \A m \in Mentions : replies[m] <= 1 \/ m \in lostRecs
+\* *An answered mention is not answered again*, which TLC checks given task
+\* 3.3's start and end records and in-memory check, and 1.2c's skip: no mention gets two replies that answer it, even
+\* across a crash between a reply and its end record, or a lost state branch
+\* while a run is going.
+NoDoubleAnswer == \A m \in Mentions : replies[m] <= 1
 
 \* Every mention from someone with write access is eventually answered,
 \* where the role may comment, or marked unanswerable once its item stops

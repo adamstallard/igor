@@ -151,7 +151,8 @@ in code or a URL.
 
 - **WHEN** text the adapter posts holds a single backtick, then later `@alice`, and no backtick
   closes a code span
-- **THEN** nobody is notified, since a lone backtick opens no code
+- **THEN** nobody is notified, since under GFM a backtick string that no matching string closes
+  is literal backticks and opens no code
 
 #### Scenario: A blank line does not let a mention notify
 

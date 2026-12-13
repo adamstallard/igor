@@ -37,6 +37,7 @@
   such as Dependabot's dependency updates, bring in code no person wrote, and the bot's own
   permission read shows no write access. The Igor's own App's commits are excluded: they come from
   the role's own runs, whose commands the role already runs.
+  Evidence: #174's *No call loads the worked repository's settings* has every `claude -p` call pass `--setting-sources user` and `--strict-mcp-config`, keeping the worked tree's settings, skills, MCP servers and `CLAUDE.md` out, [#174](https://github.com/adamstallard/igor/pull/174)
   Evidence: GitHub runs a workflow that Dependabot triggers as if its pull request came from a fork, with a read-only token and no Actions secrets, [GitHub docs](https://docs.github.com/en/code-security/dependabot/troubleshooting-dependabot/troubleshooting-dependabot-on-github-actions)
 - **Rationale: Authority to instruct is write access on the artifact.**
   A bot account's mention is ignored by the account's type, not by its permission read. The
@@ -148,18 +149,18 @@
   that work would act against a person's explicit stop, while dropping the mention costs only a
   second mention, so the drop is the cheaper mistake.
   Evidence: a source with no watermark must not triage a repository's entire open history, [work-discovery spec](../work-discovery/spec.md)
-- **Rationale: A run whose records were lost may reply twice.**
-  `work-discovery` lets losing discovery state cost little beyond redundant API calls and triage. A run in
-  flight when the state branch is lost can still post its reply after a later cycle has answered
-  the mention again, and preventing that would need a record that survives the loss of the records.
-  One duplicate reply, visible on the item, is the accepted cost, and `work-discovery` lists it
-  among the losses lost state may cause.
-  It is the only duplicate accepted. A takeover, where a new process serves the role in place of
-  one that no longer does, adds none: under #242, which archives before this change, the
-  displaced process stops its workers before any of them claims, publishes or posts, and a reply
-  a worker posted before then answers the mention, so the mentions source skips it. Within one
-  process a lost state branch causes no duplicate reply: the process checks its own live runs in memory before starting
-  one, so only a cycle in another process, which cannot see them, may start a second run.
+- **Rationale: A process checks its own live runs before starting one for a mention.**
+  A lost state branch takes a running answer's start record, so the execution log alone would let
+  a later cycle start a second run beside the first, and both would reply. The process's memory
+  survives that loss, so checking its own runs there, those going and those ended since the
+  current cycle read the mention, leaves no case where a mention gets two answers. Checking only the runs going
+  is not enough: TLC found a run that replied and ended after the cycle's read, before the cycle
+  started a run, so the cycle, holding a read made before the reply, started a second. A process that replaces a crashed one starts with no run going, since the
+  crash ended them all. No other process can start a second run: under #242, which archives before this change, one
+  process serves a role, and a displaced process stops its workers before any of them makes a further
+  claim, publication or post, and a reply a worker posted before then answers the mention, so the mentions
+  source skips it. The TLA+ model, which has one serving process, checks the in-memory check:
+  with it off, TLC finds two replies to one mention (`model/negative/NoInMemoryCheck.cfg`).
   Evidence: every run's transcript and outcome, the execution log's records among them, are written to the state branch, [task-execution spec](../task-execution/spec.md)
   Evidence: #242's *A serving process that cannot rewrite its record stops its workers* has a displaced process stop its workers before any claim, publication or post, [#242](https://github.com/adamstallard/igor/pull/242)
 - **Rationale: `igor run` answers no mention.**
