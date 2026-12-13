@@ -625,10 +625,11 @@ unanswerable, with no retry.
 ### Requirement: A filing run that fails says so
 
 Where `createIssue` fails and the listing finds no issue linking the mention, the filing run SHALL
-reply, linking the mention, that it could not file the issue and that the person who mentioned it
-may mention the Igor again once the fault is fixed, naming the fault as `directed-interaction`'s *A
-fixed-text reply names no cure key* says, and that reply answers the mention. Where the reply
-fails, the run SHALL mark the mention unanswerable.
+reply, linking the mention, that it could not file the issue and that whoever wrote the mention may
+mention the Igor again once what blocked filing is fixed, naming the blocker by its kind, such as
+issues turned off, with no cure key, as *A fixed-text reply names no cure key* requires. The reply
+answers the mention, so nothing files later. If it fails, the run SHALL mark the mention
+unanswerable.
 
 #### Scenario: A filing run that cannot open the issue says so
 
