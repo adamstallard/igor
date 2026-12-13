@@ -101,11 +101,12 @@ what observes that*, *No recurrence count or cooldown is fixed here* and `direct
 
 ### Requirement: While a condition stops the role, a resume is tried only as its probe
 
-While an open condition stops a role or its instance from taking items, a resume of one of the
-role's artifacts for a read, a revision or phase two SHALL count as taking an item, which a
-stopped role does only as its probe; a held mention waiting SHALL get the probe first. The condition
-of *A draft-only role on a repository without drafts is a condition on the role* holds back no
-resume, nor any build but one in a repository its rows name.
+While an open condition stops a role or its instance from taking items, resuming a role's
+artifact for a read, revision or phase two SHALL count as taking an item, which a stopped role
+does only as its probe, after any held mention *A held mention probes the condition that paused
+its role* makes the probe. The exception is the drafts condition (*A draft-only role on a
+repository without drafts is a condition on the role*): it holds back no resume, and a build only
+in a repository its rows name.
 
 #### Scenario: Waiting reads are not all tried while the condition is open
 
@@ -212,11 +213,11 @@ now reads a role's file only at its start.
 
 ### Requirement: No answer-only or filing mention is held for the spec-check condition
 
-While the spec-check condition stops an instance, each mention on an item where work may start
-SHALL go to triage, as under `directed-interaction`'s *Under a refused-command condition a
-mention is held only once triage gives it work*. Only a mention that triage gives work beyond an answer or the
-filing of an issue (a filing mention) SHALL be held, with the pause reply. Holding no other
-mention, on any item, is an exception to *A mention waiting while its role is paused is told so*.
+While the spec-check condition stops an instance, each mention that may get work
+(`directed-interaction`'s *A mention narrows what an Igor may do*) SHALL go to triage, as under
+*Under a refused-command condition a mention is held only once triage gives it work*. Only a
+mention that triage gives work beyond an answer or the filing of an issue SHALL be held, with the
+pause reply, an exception to *A mention waiting while its role is paused is told so*.
 
 #### Scenario: A question asked on a host without spec-check is answered
 

@@ -39,12 +39,12 @@ the item instead.
 
 ### Requirement: A claim lost during a revision or phase two commits onto the open artifact
 
-Where a revision or phase two loses its claim after its worker finished, and its artifact is
-open, execution SHALL commit the worker's work onto that artifact's branch; for a phase-one
-revision, only what phase one may publish. It SHALL leave
-the title, body and draft state as they are, whatever *Work finished before a claim is lost is
-offered, not discarded* says of a draft, and SHALL request no reviewers. It SHALL leave a
-message on the item naming what was committed.
+Where a revision or phase two loses its claim after its worker finished, with its artifact open,
+execution SHALL commit and push the worker's work onto that artifact's branch, even before its
+consistency read; for a phase-one revision, only what phase one may publish. It SHALL leave
+the title, body and draft state as they are, an exception to *Work finished before a claim is
+lost is offered, not discarded*, and SHALL request no reviewers. Its message on the item
+SHALL name what was committed.
 
 #### Scenario: A loss on a resumed two-phase artifact does not make it a draft
 
@@ -75,13 +75,12 @@ message on the item naming what was committed.
   `openspec/changes/` and one under `src/`
 - **THEN** the commit onto the branch carries the first file and not the second
 
-#### Scenario: With no artifact open, the general rule for a loss applies, flagged runs aside
+#### Scenario: With no artifact open, the general rule for a loss applies
 
 - **WHEN** phase two runs on a fresh `-build` branch after a merged specification, no pull
   request is open for it, and the run loses its claim after its worker finished
 - **THEN** what exists is published as a draft with no reviewers, as *Work finished before a
-  claim is lost is offered, not discarded* has it, unless the run is flagged, in which case nothing is published
-  (`two-phase-workflow`'s *A flagged run publishes nothing after a lost claim either*, tested there)
+  claim is lost is offered, not discarded* has it
 
 ### Requirement: The message a lost claim leaves on a two-phase item defers it
 

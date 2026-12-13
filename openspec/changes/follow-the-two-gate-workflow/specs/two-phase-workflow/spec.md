@@ -174,22 +174,22 @@ due is recorded, and the loop SHALL request no review from the role's reviewers 
 While a run that a mention started has not replied, a handoff on the mention's item SHALL link
 the mention's comment only where `work-triage` defers the item until a person answers, an
 exception to `directed-interaction`'s *A mention whose work is under way or done counts as
-answered*, under which any linking handoff would answer it. Such a handoff is the reply to the
-mention, and the run posts no other.
+answered*, under which any handoff linking the mention answers it. Such a handoff is the reply,
+and the run posts no other. A run that ends without publishing follows *A started-over run's
+handoff answers nothing* instead.
 
 #### Scenario: A handoff from such a run does not answer the mention
 
-- **WHEN** a mention's run has committed its edit, and the budget gate refused the read because
-  every seat serving the role is passed over for an open stuck condition, for which a rule in
-  force has the Igor post a handoff on the item
+- **WHEN** a mention's run on a draft-only role pushed its branch, the code host refused the
+  draft because the repository offers none, the Igor handed off on the item, and `work-triage`
+  does not defer the item for that handoff
 - **THEN** that handoff links no mention, and the mention is still unanswered for the next run
   to answer
 
 #### Scenario: A handoff that defers the item tells the one who mentioned
 
 - **WHEN** a mention's run has committed its edit, spec-check's script reports an error in the
-  change, and the loop posts the handoff for it, for which `work-triage` defers the item,
-  unlike the handoff for seats under a condition in the scenario above
+  change, and the loop posts the handoff for that error, for which `work-triage` defers the item
 - **THEN** that handoff links the mention and is the reply to it
 
 ### Requirement: A phase one with nothing to publish hands off
@@ -384,8 +384,10 @@ the moment of the merge.
 #### Scenario: A merge of the base does not supersede an approval
 
 - **WHEN** an approval was given, and afterwards only a merge of the base that resolved no
-  conflict landed on the branch
+  conflict landed on the branch, bringing no edit that makes a read due
 - **THEN** the approval is still current, and phase two starts
+- **AND** had the merge made a read due, the read's commit would end the approval, as *A review
+  is not acted on while a read is due* has it
 
 #### Scenario: A review on a merged artifact is judged as it stood at the merge
 
@@ -688,18 +690,6 @@ explain why in the body, and request review with the change open.
 - **THEN** the loop commits nothing from the step, and review is requested with the change open
 - **AND** the pull request's body names that file's path
 
-### Requirement: The archive step is admitted with the run before it
-
-The loop SHALL put the archive step, and the read after the archive, to the budget gate as calls
-of the model run before them, as `seat-budget`'s *A call admitted with the run before it may
-spend into the reserve* has it.
-
-#### Scenario: A fix round that spent into the reserve does not stop the archive
-
-- **WHEN** phase two's fix round was admitted into a seat's reserve, and the gate then chooses
-  no seat for the archive step, that seat being refused only for its reserve
-- **THEN** the gate admits the archive step on that seat
-
 ### Requirement: Work a change leaves undone becomes an issue before the archive
 
 Where the worker archives the change, it SHALL first write, for each unticked task it wants
@@ -934,8 +924,8 @@ such a person.
 ### Requirement: A request for review that could not be made is made on a later cycle
 
 A run's run record names the commit it pushes and whom to ask. Each cycle, taking no claim, the loop SHALL check each own open
-two-phase artifact with no read due or actionable review, whose item is not deferred, claimed or
-held after a flag, and whose head is a run record's commit or its link commit. It SHALL ask each person with authority
+two-phase artifact with no read due or actionable review, whose item is neither deferred nor claimed, and whose head is a run record's commit or the link
+commit on it that links the record's follow-up issues. It SHALL ask each person with authority
 named there who, since that commit's push, was not asked, did not review and is not listed as
 refused.
 
@@ -1027,7 +1017,8 @@ write before its answer.
 ### Requirement: A later cycle finishes the writes a run left after its push
 
 Each cycle, taking no claim, for each own two-phase artifact whose branch holds a commit a run
-record names, and whose item is unclaimed, not held and passes the stop and deferral gates, the
+record names, and whose item is unclaimed and passes a resumed item's stop and deferral
+gates, the
 loop SHALL make each write the newest such record lists that has no row yet, from its texts,
 such as a phase two's follow-up issues, link commit, linkage and published entry. This late
 finish SHALL precede any run there, and reaches a merged or closed artifact only as the next
@@ -1120,6 +1111,12 @@ waits until a person's review or mention starts the next run, whose request cove
 Where the code host answers a request for a person's review with a refusal, the loop SHALL
 list that person as refused in a row of the run record, naming the record's commit; the run
 adds the row at its own request, and a later cycle at a late request. No answer, a 5xx, a 408, a 429 or a rate-limit 403 is not a refusal.
+
+#### Scenario: A server error leaves the reviewer to be asked again
+
+- **WHEN** a run's review request for a person with authority gets a 502 from the code host
+- **THEN** no row lists that person as refused, so a later request for that commit may still
+  ask them
 
 #### Scenario: A reviewer the code host refused is not asked again
 
@@ -1257,8 +1254,9 @@ its source's watermark back, whatever `work-discovery` says of an item chosen an
 
 - **WHEN** an approved phase-one artifact also cannot merge
 - **THEN** it is brought up to date first
-- **AND** where that merge resolved no conflict, the approval is still current, and phase two
-  starts on a later cycle
+- **AND** where that merge resolved no conflict and brought no edit that makes a read due, the
+  approval is still current, and phase two starts on a later cycle; a read due would end it, as
+  *A review is not acted on while a read is due* has it
 - **AND** where a conflict was resolved, phase two waits for a new approval
 
 ### Requirement: A closed spec pull request is never resumed
@@ -1430,8 +1428,9 @@ nothing.
 Where the Igor has asked on an item whether to build its merged specification, the item's next
 run SHALL be phase two, on a fresh branch named as *A spec pull request merged with its
 approval is built unasked* names it, once a person with write access replies, that is, comments
-on the item after the question. After a reply from anyone else, a `Bot` account with write
-access included, the item SHALL NOT be worked, and the Igor SHALL ask nothing more.
+on the item after the question, as `work-triage`'s *Only a writer answers a deferral* has it.
+After anyone else's reply, a `Bot` account's included, the item SHALL NOT be
+worked, and the Igor SHALL ask nothing more.
 
 #### Scenario: A reply from a person with write access restarts it
 
@@ -1756,6 +1755,12 @@ failed.
 - **WHEN** the change cites an issue of another repository
 - **THEN** the read's run is given no file for it, and the pull request's body names the issue
 
+#### Scenario: A cited issue whose fetch failed is named
+
+- **WHEN** the change cites an issue of its own repository, and the loop's fetch of that issue
+  fails
+- **THEN** the read's run is given no file for it, and the pull request's body names the issue
+
 ### Requirement: A review that a run's own commit ended is requested again
 
 A commit other than a clean merge of the base leaves each earlier review no longer current.
@@ -1784,143 +1789,46 @@ review. A mention's run SHALL make this request after its reply.
 - **WHEN** a person whose review counts submits a review while a mention's run is under way
 - **THEN** the run requests review from that person and from nobody else
 
-### Requirement: A two-phase run holds back, until its last model step, what a flagged run would withhold
+### Requirement: A two-phase run holds back its texts until its last model step
 
-A two-phase run SHALL hold back each model step's transcript and citations, its reads' reports,
-the paths it left out, the questions its steps recorded, any step output excerpt and its command
-log. It SHALL discard what a step cut off from outside wrote, and write the rest only after its
-last model step and before its push, or at a lost claim, a handoff ending it, a stop or an end
-without publishing (a flagged run, as *A flagged run writes that its texts were withheld*
-allows).
+A two-phase run SHALL keep in memory each model step's transcript and citations, its reads'
+reports, the paths it left out, the questions its steps recorded, any step output excerpt and its
+command log. It SHALL discard what a step cut off from outside wrote, and write the rest to the
+state branch only after its last model step and before its push, or at a lost claim, a handoff
+ending it, a stop or an end without publishing, as far as a change in force that withholds texts
+allows.
 
-#### Scenario: A flag in the fix round keeps the first worker's transcript unwritten
+#### Scenario: The fix round runs before the first worker's transcript is written
 
-- **WHEN** a first run's worker ends unflagged, its read finds an error, and its fix round
-  meets a sensitive question, which flags the run
+- **WHEN** a first run's worker ends, its read finds an error, and its fix round starts
 - **THEN** no transcript of the first worker, no path the run left out, and no report of the
-  read was ever written to the state branch
-- **AND** nothing is pushed and no pull request opens, and the Igor posts only its handoff in
-  fixed words
+  read has been written to the state branch
 
-#### Scenario: An unflagged run makes its held writes before its push
+#### Scenario: A run makes its held writes before its push
 
-- **WHEN** a revision's last model step ends with no step flagged
+- **WHEN** a revision's last model step ends
 - **THEN** the run writes its worker's transcript and its read's report to the state branch
   before its push, and names in its reply each path it left out
 
-### Requirement: A two-phase run is flagged by any of its model steps
+### Requirement: A step cut off from outside leaves nothing it wrote
 
-A two-phase run SHALL count as *flagged* where the report of any of its model steps marks any
-value as met, a category Igor does not know included, or where a step asked for a report
-ends on its own before the Igor has its whole report, written to its outbox and marked whole by the step.
-A step that runs a prompt fixed in Igor's code and is given no text of the item, its
-repository or an earlier run is asked for no report.
+Where a step is cut off from outside, by a seat's limit, a person's stop, a lost claim, a removed
+seat file or the Igor's process dying, the run SHALL keep and publish nothing that step wrote,
+its command-log entries included, and SHALL go on as the rule for that cause has it: the wait,
+stop, lost-claim or removed-seat-file rule, or, for a dying process, *A two-phase run ends in the
+process that started it*. A step ended by the Igor's own silence or length limit is not cut off.
 
-#### Scenario: A read that ends before its whole report flags the run
-
-- **WHEN** a first run's read, asked for a completed report, ends on its own before it has
-  written its whole report
-- **THEN** the run counts as flagged, though the worker's own report was whole
-
-### Requirement: A step cut off from outside flags nothing
-
-A step cut off from outside, by a seat's limit, a person's stop, the loss of the claim, a removed
-seat file or the death of the Igor's process, SHALL NOT flag the run for its missing report, and
-SHALL leave its item unheld; the Igor's own silence and length limits are not such cut-offs. The run SHALL keep and publish nothing that step wrote, its entries in the run's log
-of commands included, and SHALL go on as the wait, stop, lost-claim or removed-seat-file rule for
-that cause has it.
-
-#### Scenario: A read a seat's limit cuts off flags nothing
+#### Scenario: A read a seat's limit cuts off leaves nothing
 
 - **WHEN** a seat's limit cuts a first run's read off before the read has written its whole
   report
-- **THEN** the run is not flagged, nothing the read wrote is kept, and the run waits for
+- **THEN** nothing the read wrote is kept, and the run waits for
   a seat for the read as *A step refused for a seat waits in its process up to an hour* has it
-
-### Requirement: A flagged run writes that its texts were withheld
-
-Where a two-phase run is flagged, it SHALL write, in place of each text its held store keeps,
-only a line saying that text was withheld, an exception to `task-execution`'s *Transcripts and
-outcomes are captured to the state branch*. It SHALL still write its outcome and its steps'
-cost rows.
-
-#### Scenario: A flagged run writes a withheld line for its transcript
-
-- **WHEN** a first run's fix round flags the run, and the run then ends
-- **THEN** the state branch holds the run's outcome and a line saying its transcript was
-  withheld, and none of the transcript's words
-
-### Requirement: A flagged two-phase run publishes only a handoff in fixed words
-
-A flagged two-phase run SHALL start no further model step, push nothing, archive nothing, file
-no follow-up issue and write no title, body or reply. The Igor SHALL post on the item only a handoff whose words are fixed in
-Igor's code and quote no text of the run, and the item SHALL then be held as *A flagged
-two-phase run's item is held until a writer edits it* has it. This holds whatever another
-requirement has the run publish, #120's naming of a path it could not read included.
-
-#### Scenario: A flag in the read after the archive publishes nothing
-
-- **WHEN** phase two's archive step leaves one follow-up entry, and the read after the archive
-  flags the run
-- **THEN** no commit is pushed, no issue is filed, and the title and body are unchanged
-- **AND** the Igor posts on the item a handoff in fixed words
-
-#### Scenario: A flagged first run that loses its claim opens nothing
-
-- **WHEN** a first run's fix round flags the run, and its claim is then found lost
-- **THEN** the run pushes nothing and opens no pull request, and writes no transcript, path or
-  report it held
-
-### Requirement: A flagged run publishes nothing after a lost claim either
-
-*A flagged two-phase run publishes only a handoff in fixed words* SHALL hold where the run lost
-its claim, an exception to *An unflagged run that loses its claim offers its work as a draft*,
-to `task-execution`'s *Work finished before a claim is lost is offered, not discarded* and *A
-claim lost during a revision or phase two commits onto the open artifact*, and to #120's rules
-that name a path the run could not read.
-
-#### Scenario: A flagged revision that loses its claim commits nothing onto its pull request
-
-- **WHEN** a revision's fix round flags the run, and its claim is then found lost
-- **THEN** nothing is committed onto the pull request, and the Igor posts only its handoff in
-  fixed words
-
-### Requirement: A flagged two-phase run's item is held until a writer edits it
-
-After a flagged two-phase run, no run of any Igor, an answer-only or mention's run included,
-SHALL claim or work its item, nor resume its artifact for a read, a late request or a late
-finish, until a person with write access to its repository makes an attributable edit to the
-item after the hold's record, a relabel or a change of assignee or of the holder field included. A
-bot's edit SHALL release nothing, nor SHALL a reply or review, an actionable review included.
-
-#### Scenario: An approval does not restart a flagged run's item
-
-- **WHEN** a flagged phase two handed its item off, and a person with authority then approves
-  the pull request again
-- **THEN** no run starts on the item
-
-#### Scenario: A writer's edit releases the item
-
-- **WHEN** a person with write access relabels the item after a flagged run's handoff
-- **THEN** the item may be taken again on a later cycle
-
-### Requirement: A flagged run records its hold before its handoff
-
-A flagged two-phase run SHALL record the hold on its item in a run record naming no commit,
-written to the execution log before the handoff is posted. Where that write fails, the Igor SHALL post nothing,
-whatever *An Igor never goes silent on a claimed item* says, and the run SHALL count as failed in the cycle's report. A process killed before the write ends
-the run without publishing, and the run is started over with no hold.
-
-#### Scenario: A hold that cannot be recorded posts nothing
-
-- **WHEN** a flagged run's write of its run record fails
-- **THEN** no handoff is posted, this change puts no hold on the item, though another change's
-  hold may still apply, and the run counts as failed
 
 ### Requirement: A cycle that cannot read the run records acts on no two-phase item
 
 Each cycle SHALL read the execution log's run records before it acts on a two-phase item, since
-they hold each hold on an item and, with what each branch holds, each artifact's phase. Where
+the records, read with what each branch holds, give each artifact's phase. Where
 that read fails, the cycle SHALL start no run, read, late request or late finish on any
 two-phase item, and post nothing on one.
 
@@ -2000,8 +1908,8 @@ run's spend from its run row alone.
 
 A run's held store SHALL be the memory of the process running it, and the store SHALL write
 nothing to a file, so that under `igor serve`, where each worker runs as a user of its own, no worker can
-read it. Under `igor run` a worker runs as the Igor's own user
-and may read that memory, a known limit of `igor run`. The store SHALL end with the run, and
+read it. Under `igor run` a worker runs as the Igor's own user and, where #175 does not make
+the process non-dumpable, may read that memory, a known limit of `igor run`. The store SHALL end with the run, and
 with the process where the process dies first.
 
 #### Scenario: A worker cannot read another run's held transcript
@@ -2074,6 +1982,18 @@ end without publishing.
 - **THEN** the refusal is one that clears without a person, and the run asks the gate again
   within the same hour
 
+### Requirement: A waiting run ends when its process is asked to stop
+
+Where a process is asked to stop while a two-phase run of it waits for a seat, the run SHALL end
+without publishing at once, an exception to #242's *The cycle repeats without supervision*,
+under which a stopping process completes or hands off each item it holds.
+
+#### Scenario: A shutdown does not wait out the hour
+
+- **WHEN** a run waits for a seat for its read, and its process is asked to stop
+- **THEN** the run ends without publishing, posting only the handoff the cause of its wait
+  requires, and the process exits without waiting for a seat
+
 ### Requirement: A waiting run takes a seat ahead of new claims
 
 While a two-phase run waits for a seat for a read, a fix round or another step, its role's
@@ -2104,7 +2024,7 @@ archive step, and each model step another change in force adds before a push.
 
 A two-phase run that ends without publishing SHALL push nothing, defer nothing, post only a
 handoff `seat-budget`, `stuck-conditions` or #171 requires for its cause, and release its claim.
-Any Igor serving the role MAY then take the item, unless a flagged run's hold is on it, for a new
+Any Igor serving the role MAY then take the item for a new
 run, on a fresh branch where no pull request is open. A process that dies holding the claim
 leaves it to #242's *A process that takes over adopts or gives back every claim of its role*.
 
@@ -2239,29 +2159,6 @@ against both shares.
   admitted the read of a mention's run, and the read's spend used up what the bound allows
 - **THEN** the step's call runs all the same, and the run pushes the read's commit
 
-### Requirement: A read that a seat admits is admitted with its fix round
-
-Where the budget gate admits a consistency read on a seat, it SHALL choose a seat for that
-read's fix round, and for the read after it, as for any call. Where it chooses none, and
-the read's seat is refused only for a reserve or for the role's `budget_share`, it SHALL
-admit them on the read's seat, as `seat-budget`'s *A call admitted with the run before it
-may spend into the reserve* has it. A seat another rule passes over or stops, such as one
-at 100% of a window, SHALL still refuse them.
-
-#### Scenario: A fix round follows its read though the seat's headroom is then spent
-
-- **WHEN** the gate admits a read on a seat, the read reports findings, and the gate then
-  chooses no seat, the read's seat being refused only for a reserve
-- **THEN** the fix round and the read after it run on that seat all the same
-- **AND** the read is not discarded
-
-#### Scenario: A seat at its limit still refuses the fix round
-
-- **WHEN** the gate admits a read on a seat, and the seat's usage, as observed before the
-  fix round, is at 100% of a window
-- **THEN** the gate refuses the fix round on that seat, the attempt is discarded, and the run
-  waits, as *A read the budget does not admit waits, with nothing posted* has it
-
 ### Requirement: Text that must pass a step is passed before the push and stored
 
 Where a change in force gives a role's publishing a step that can refuse text before it is
@@ -2283,8 +2180,8 @@ transcript, and publish them, not the transcript's words.
 ### Requirement: A run whose text its step refuses has failed before it published
 
 Where such a step refuses a run's description or its reply and allows no further try, or cannot
-be run, the run SHALL push nothing and write, at that end, its outcome and its transcript (for a
-flagged run, only the lines withholding it) as any failed run does. Where its handoff was posted,
+be run, the run SHALL push nothing and write, at that end, its outcome and its transcript as any failed run does. Where that run's handoff was posted on
+the item,
 the Igor SHALL defer the item until the handoff is answered by what `work-triage` counts as an
 answer, whatever `work-triage` says of a failure caused by the Igor's own setup.
 
@@ -2321,27 +2218,6 @@ its step refuses has failed before it published* says.
 
 - **WHEN** the step refuses the first work's description with no further try allowed
 - **THEN** the worker is not started again, and the run has failed before it published
-
-### Requirement: A step's calls are admitted with the worker's run
-
-Where the budget gate admitted a worker's run, and a step that a change in force puts
-between that worker's end and the push of its commit then makes a model call, the gate SHALL
-admit the call as *A read that a seat admits is admitted with its fix round* has a fix round
-admitted, with the seat the worker's latest start ran on in place of the read's seat. The
-read's run, a fix round and an archive step count as workers here.
-
-#### Scenario: A step runs though the worker used up the seat's headroom
-
-- **WHEN** a worker's run has ended, the role's only seat is then refused only for a
-  reserve, and the role's step makes a model call for the run's description
-- **THEN** the gate admits the call on that seat, and the run goes on to its push
-
-#### Scenario: A step after the read that follows a fix round runs on that read's seat
-
-- **WHEN** a change in force puts a step before the push of a read's commit, the read made
-  after a fix round has ended on a seat, and the gate then chooses no seat, that seat being
-  refused only for a reserve
-- **THEN** the gate admits the step's call on that seat, and the read's commit is pushed
 
 ### Requirement: A step the gate still refuses costs the run and not the item
 
@@ -2444,19 +2320,18 @@ it, with the commits made before that step.
 
 ### Requirement: A step ended by a removed seat file waits for a seat
 
-Each model step SHALL count as a worker for #171's *A removed seat
-file always takes effect*. Where it ends a step after the worker, the loop SHALL discard its
-changes and the run SHALL wait as a refused step does. Where no other seat is
-left, any step but the archive step SHALL end the run at once. Where the run ends without
-publishing, the Igor SHALL post #171's handoff, adding that the item will be tried again, and
-release the claim, deferring nothing whatever `work-triage` or #171 says.
+Each model step SHALL count as a worker for #171's *A removed seat file always takes effect*.
+Where that ends a later step, the run SHALL discard the step's changes and wait as a
+refused step does; with no other seat left, it SHALL end at once, save at the archive step,
+which waits out its hour as a refused archive step does. Only where the run then ends without publishing
+SHALL the Igor post #171's handoff, saying the item will be tried again, and release the claim,
+deferring nothing.
 
 #### Scenario: A read whose seat file is removed runs on another seat
 
 - **WHEN** a revision's read runs on a seat, and that seat's file is removed
 - **THEN** the read is ended with its changes discarded, and no handoff is posted while the run
   waits
-- **AND** the run is not flagged, since a removed seat file cut the read off from outside
 - **AND** within the hour's wait the run reads again on another seat the role draws on, or else
   ends without publishing, posts #171's handoff, releases its claim and defers nothing
 
@@ -2472,9 +2347,9 @@ release the claim, deferring nothing whatever `work-triage` or #171 says.
 - **THEN** the run keeps waiting within the same hour, as for any refused archive step, and past
   the hour ends without publishing
 
-### Requirement: An unflagged run that loses its claim offers its work as a draft
+### Requirement: A run that loses its claim before its pull request opens offers its work as a draft
 
-After a lost claim, an unflagged run whose pull request is not yet open SHALL open it as a draft
+After a lost claim, a run whose pull request is not yet open SHALL open it as a draft
 with no reviewers, as `task-execution`'s *Work finished before a claim is lost is offered, not
 discarded* publishes a lost claim's work, even where a read is due or `allow` lists `pr`, an
 exception to the opening rule of *The worker's work is pushed after its read*.
@@ -2489,13 +2364,13 @@ exception to the opening rule of *The worker's work is pushed after its read*.
 
 ### Requirement: A lost claim's draft carries only text that passed its steps
 
-The body of the draft *An unflagged run that loses its claim offers its work as a draft* opens
-SHALL be one the loop's code writes from what the held store keeps. Of the worker's words it SHALL hold only the texts that passed every step they must pass under *Text that must pass a step
+The draft that *A run that loses its claim before its pull request opens offers its work as a
+draft* opens SHALL have a body the loop's code writes from what the held store keeps. Of the worker's words it SHALL hold only the texts that passed every step they must pass under *Text that must pass a step
 is passed before the push and stored*, or, for a role with no such step, the worker's words from the transcript.
 
 #### Scenario: A lost claim's draft carries the passed description, not the transcript
 
-- **WHEN** an unflagged first run loses its claim after its read ended, and the held store keeps its
+- **WHEN** a first run loses its claim after its read ended, and the held store keeps its
   worker's transcript and the description that passed its step
 - **THEN** the draft's body holds that description and none of the transcript's words
 
@@ -2775,6 +2650,18 @@ under `openspec/` on that branch, and not only that pull request's diff.
   person with write access
 - **THEN** the read's files hold every file under `openspec/` on that base branch
 
+### Requirement: Each later step starts with an empty outbox
+
+Before a read, a fix round or an archive step starts in a run's tree, the loop SHALL read what the
+outbox holds, the one directory every step of the run writes its files to, and empty it, so that
+each step starts with an empty outbox, as `task-execution` (#175) has a worker start.
+
+#### Scenario: The fix round does not see the worker's files
+
+- **WHEN** a first run's worker left a revert declaration in its outbox, and the read then
+  reports findings in the outbox
+- **THEN** the fix round starts with an empty outbox, and the loop has read both files
+
 ### Requirement: Findings get one fix round, and what remains is reported
 
 Where the read reports findings, the loop SHALL start one new worker run, the fix round, and
@@ -2820,7 +2707,8 @@ refused read waits in silence only where the wait ends by itself* has one posted
 - **WHEN** an item's worker run has ended, the one seat serving the role has since used up the
   headroom the gate allows it, and its usage window has not reset
 - **THEN** the gate refuses the read as it would refuse any new run, since the read is not the
-  worker's run still going
+  worker's run still going, whatever #143 says of an item already running when its seat reaches
+  #143's reserve line
 
 #### Scenario: A fix round cut off leaves no half-made edit
 
@@ -2975,11 +2863,12 @@ is retried, with nothing posted* has it. It SHALL do so whether or not the chang
 
 ### Requirement: Work whose read found an error in the change waits for a person, unreviewed
 
-Where the read has run and spec-check's script, asked for the value that records it, reports
-an error in the change and prints no value, the loop SHALL discard what the fix round edited,
-push the worker's commit alone, open no pull request and request no review. Its handoff on the
-item SHALL say that the read could not be recorded, name the branch where no pull request is
-open, and name each error by its check, file and line, quoting nothing from a file.
+Where, after the read, spec-check's script reports an error in the change and prints no value
+to record the read, the loop SHALL discard what the fix round edited,
+push the worker's commit alone and unread (an exception to *The worker's work is pushed after
+its read*), open no pull request and request no review. Its handoff on the item SHALL say the
+read could not be recorded, name the pushed branch, which has no pull request, and name each
+error by its check, file and line, quoting no file.
 
 #### Scenario: An error the script finds leaves the work unreviewed
 

@@ -89,20 +89,12 @@ measured yet, each with a fallback.
   that loses its claim logs its record before its commit too. Only an approval at phase one
   starts a phase two, so no second phase two starts on a head carrying the first one's commits. A run waiting
   for a seat gets a freed seat before any other item's run of its role.
-- **Until a run ends, it publishes none of the texts a flagged run withholds.** A run is
-  flagged where any of its model steps reports as met one of the categories #216 defines that a
-  person must look at first, such as a sensitive question, or ends on its own without
-  its whole report; a step cut off from outside (a seat's limit, a person's stop, a lost claim, a removed
-  seat file or the process's death) flags nothing, since its missing report says nothing about what it met, and the run keeps
-  nothing that step wrote. A flagged run publishes nothing but a handoff in fixed words: no push, archive,
-  follow-up issue, title, body or reply. On the state branch it writes only that each held text was
-  withheld, and no Igor works its item again until a person with write access makes an attributable edit to
-  it, such as a relabel, as #216's *A flagged hold is released only by the operator or a
-  writer's edit* reads such an edit. The operator's release on the host, which that rule
-  also allows, is #216's to extend to this hold. Before the handoff is posted, the hold is recorded in the same kind of run record a publishing
-  run logs. A two-phase run keeps its texts in the
-  memory of its own process and publishes them only after its last model step, before its
-  push.
+- **Until a run ends, it publishes none of its texts.** A two-phase run keeps its transcripts,
+  reports and other texts in the memory of its own process, and writes them to the state branch
+  only after its last model step, before its push. So #216, which flags a run and withholds its
+  texts, can still withhold them when a later step flags the run. Of a step cut off from outside
+  (by a seat's limit, a person's stop, a lost claim, a removed seat file or the process's
+  death), the run keeps and publishes nothing.
 - **The in-flight skip gains exceptions for two-phase artifacts.** An Igor's own phase-one artifact carrying a
   current approval or change request is resumed rather than skipped, as an artifact of its own
   that can no longer merge already is. The same holds for its own artifact past phase one that

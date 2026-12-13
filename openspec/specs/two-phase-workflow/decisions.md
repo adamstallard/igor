@@ -20,7 +20,7 @@
   and branch* keeps the issue counted as in flight under either.
   Evidence: on 2026-09-28, issue #139 carried a `CROSS_REFERENCED_EVENT` from open pull request #140, which mentions it and holds no closing keyword for it, [adamstallard/igor#139](https://github.com/adamstallard/igor/issues/139)
   Evidence: GitHub's documentation says that merging a linked pull request into the default branch closes its linked issue, [Linking a pull request to an issue](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue)
-  Evidence: on 2026-12-05, issue #24 stayed open after pull request #25, whose body holds the line `Answers #24`, merged; the issue has no `ClosedEvent`, the pull request's `closingIssuesReferences` was empty before the merge, and the reference made a `CrossReferencedEvent` with `willCloseTarget: false`, [adamstallard/igor-throwaway-tests#25](https://github.com/adamstallard/igor-throwaway-tests/pull/25)
+  Evidence: on 2026-12-05, merging pull request #25, whose body holds the line `Answers #24`, did not close issue #24: its closed event, 77 seconds later, names no closer, so a person closed it by hand; the pull request's `closingIssuesReferences` was empty before the merge, and the reference made a `CrossReferencedEvent` with `willCloseTarget: false`, [adamstallard/igor-throwaway-tests#25](https://github.com/adamstallard/igor-throwaway-tests/pull/25)
 - **Rationale: The archive is a second step, after the consistency read.**
   The archive comes after the read because spec-check reads an open change: once the change
   is archived, a read finds no change to cover, and a fix round has no deltas to correct.
@@ -71,21 +71,18 @@
   archive, on a branch that edits a decision record, would fail that check without a second
   read.
   Evidence: the same run on 2026-12-05 as in the entry above: after a recorded read and then `openspec archive`, the script's value named `openspec/specs/two-phase-workflow/decisions.md` as still to be read, [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150)
-- **Rationale: A two-phase run holds back, until its last model step, what a flagged run would withhold.**
+- **Rationale: A two-phase run holds back its texts until its last model step.**
   A two-phase run goes on past its first worker to a read, a fix round and, at phase two, an
-  archive step, and any of them can flag the run (*A two-phase run is flagged by any of its
-  model steps*), and a flagged run writes only that its transcript was withheld and publishes nothing but a
-  handoff in fixed words (*A flagged two-phase run publishes only a handoff in fixed words*). Those rules cover
-  the whole run, so a flag in the fix round must still leave the first worker's transcript,
-  the paths left out of the commit and the read's report unwritten, and nothing published. A run that had already written them could not meet that. So the run
-  keeps them in a store no reader of the code host or the state branch sees, writes them only
-  as it ends unflagged, and opens its pull request only then. The store is its process's memory,
-  so a run whose process dies before its push has published nothing, and is started over.
-  #188's action log is held with them, in the same process memory: an unflagged run writes it with
-  its other held writes, and a flagged or killed run's log is discarded with the store, as are the entries of
-  a step cut off from outside. #188 writes a log
+  archive step. Under #216, any of them can flag the run, and a flagged run's texts are then
+  withheld. So a flag in the fix round must still find the first worker's transcript, the paths
+  left out of the commit and the read's report unwritten, and nothing published. A run that had
+  already written them could not meet that. So the run keeps them in a store no reader of the
+  code host or the state branch sees, and writes them only as it ends. The store is its process's
+  memory, so a run whose process dies before its push has published nothing, and is started over.
+  #188's action log is held with them, in the same process memory, and a killed run's log is
+  discarded with the store, as are the entries of a step cut off from outside. #188 writes a log
   for every run that started the worker, and a log written before the run ends would therefore
-  publish the first worker's commands and output before a fix round could flag the run.
+  publish the first worker's commands and output before a later step could flag the run.
   ([#188's rule at commit f521f166](https://github.com/adamstallard/igor/blob/f521f166311d3f9f2264343e4a33330816f90814/openspec/changes/keep-action-log/specs/task-execution/spec.md#L3-L8)).
   Rejected: judging the flag per phase, which lets a later phase's flag leave the earlier
   phase's transcript published; and recording the gap as a known limit, which leaves a flagged
@@ -116,11 +113,11 @@
 - **Rationale: The worker's work is pushed after its read.**
   A run ends in the process that started it, so nothing needs its work on the code host before
   the run is done. It pushes once, after its last read, with the read's and the archive's commits,
-  and opens its pull request as that push lands, since the opening is one of the writes a flagged
-  run withholds (*A two-phase run holds back, until its last model step, what a flagged run would withhold*). A run
+  and opens its pull request as that push lands. A run
   that ends without publishing then leaves nothing on the code host.
-  Rejected: pushing before the read, which leaves a branch that a run ending without publishing
-  abandons and that its start-over must step around.
+  Rejected: pushing before the read on every run, which leaves a branch that a run ending without
+  publishing abandons and that its start-over must step around. Only two ends that hand the work
+  to a person push it unread: an error the read found in the change, and a lost claim.
   Evidence: at commit 377d5ed8 the change's entry for *The worker's work is pushed before its read* gave as its only reason "so that a later cycle can run a read that waited for budget", [openspec/specs/two-phase-workflow/decisions.md at 377d5ed8](https://github.com/adamstallard/igor/blob/377d5ed8/openspec/specs/two-phase-workflow/decisions.md)
 - **Rationale: A specification that holds other paths is still a specification.**
   The phase is read from the run records and what the branch holds (*An artifact is at
@@ -162,33 +159,6 @@
   second work then leaves the first to be pushed with an account of it.
   Rejected: pushing nothing of either, which throws away work that could be published.
   Evidence: [adamstallard/igor#189](https://github.com/adamstallard/igor/pull/189) at commit 288c579a says that a run whose second start of the worker (its "second run") cannot finish is to "publish the first run's changes as read before the second run".
-- **Rationale: A read that a seat admits is admitted with its fix round.**
-  A refused fix round discards its read, and the run, or its start-over, makes the read
-  again. A seat
-  that admits a read and then refuses the fix round therefore spends a read on every try
-  and never finishes one. The gate admits the read, its fix round and the read after it
-  together, as a mention's two shares do once they admit a read. Another seat with
-  headroom takes the fix round and the second read where there is one; otherwise the
-  read's seat does, and those two calls can spend into the reserve `seat-budget` keeps
-  on it and past the role's `budget_share`. A seat at 100% of a window still refuses, since the
-  gate treats such a seat as spent until its window resets.
-  Rejected: leaving the repeated reads.
-  Evidence: at commit [bd6239e6](https://github.com/adamstallard/igor/pull/150/commits/bd6239e6) of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150), the change's requirement *A read the budget does not admit waits, with nothing posted* has the loop "discard the attempt, with any edit the fix round made" where the gate refuses a fix round.
-- **Rationale: A step's calls are admitted with the worker's run.**
-  A step that runs after the worker and before the push makes model calls of its own. A
-  gate that admitted the worker and then refuses the step leaves finished work that
-  cannot be published, and a later cycle has to run the whole worker again to get back
-  to the same step. The gate therefore admits the step's calls with the worker's run, on
-  another seat with headroom where there is one and on the worker's seat otherwise,
-  on which those calls can spend into the reserve and past the role's `budget_share`. The rule covers every model call between the worker's end and the push,
-  the signing of a commit included. A seat at 100% of a window still refuses,
-  since the gate treats such a seat as spent until its window resets. That refusal ends when the window resets,
-  so *A step the gate still refuses costs the run and not the item* has it cost the
-  run and defer nothing.
-  Rejected: letting the gate refuse the step as it refuses any call, for the repeated
-  worker runs described. Also rejected, for a seat that still refuses: handing the item back and
-  deferring it until a person answers, though no person is needed.
-  Evidence: at commit [9594a11b](https://github.com/adamstallard/igor/pull/150/commits/9594a11b) of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150), the change's requirement *A run whose text its step refuses has failed before it published* has a run whose step "cannot be run" push nothing and its item deferred, and a step the gate refuses was such a step.
 - **Rationale: Phase one keeps worker-user's stops on a path it drops.**
   Phase one sets aside the rules that would refuse a run over a path it does not carry, since
   it publishes only the specification. #175's stops on a changed path are kept: a path beneath
@@ -235,15 +205,14 @@
   posting nothing meanwhile. Only where the run then ends without publishing does the Igor post
   #171's handoff, before it releases the claim, and that handoff defers nothing. Posted at once,
   the handoff would say the item will be tried again while the same run might still find a seat
-  and publish, leaving a handoff beside published work. The run is not flagged, since a removed seat file cut the step off
-  from outside (*A step cut off from outside flags nothing*).
+  and publish, leaving a handoff beside published work.
   Where no other seat is left, nothing ends the wait but a person, so the run ends at once, save
   at an archive step, which waits out its hour as any refused archive step does.
   Rejected: counting a step a removed seat file ended as a kill, which posts nothing, and leaves
   #171's handoff unposted; and letting the run go on with the change unarchived after a removed
   seat file ended its archive step, since the seat's loss says
   nothing about the change and another seat usually runs the step within the hour.
-  Evidence: [#171's seat-budget spec at commit 5b83ea47](https://github.com/adamstallard/igor/blob/5b83ea47/openspec/changes/seat-files/specs/seat-budget/spec.md) ends every worker using a removed seat and hands off its item; #216 at commit ef97cc9a flags any run one of whose steps ended before the step sent its completed report, in `task-execution`'s *A run is flagged when it met a category or lacks its completed report*.
+  Evidence: [#171's seat-budget spec at commit 5b83ea47](https://github.com/adamstallard/igor/blob/5b83ea47/openspec/changes/seat-files/specs/seat-budget/spec.md) ends every worker using a removed seat and hands off its item.
 - **Rationale: A two-phase run ends in the process that started it.**
   A start-over costs one worker run; cross-cycle finishing required a lifecycle across processes
   that kept generating contradictions. A run that a later cycle could finish needed a record
@@ -286,13 +255,9 @@
   Rejected: raising the sweep's threshold, which leaves a dead process's tree on disk longer for
   every role.
   Evidence: [src/sweep.ts](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/sweep.ts#L25) sets the threshold to the ceiling plus an hour, and [line 96](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/sweep.ts#L96) takes the newest of the three times.
-- **Rationale: An unflagged run that loses its claim offers its work as a draft.**
+- **Rationale: A run that loses its claim before its pull request opens offers its work as a draft.**
   After a lost claim the run ends, and `main`'s rule for a lost claim offers the work as a draft
-  so it is not lost. A flagged run's work may not be offered that way: #216's flagged rules
-  keep a flagged run's work unpublished, and a draft would publish it, so only an unflagged
-  run opens one.
-  Rejected: opening a flagged run's draft with no quotation from the worker's output in its body,
-  which still opens a pull request for the item before that release.
+  so it is not lost.
   Evidence: `main`'s `task-execution` requirement *Work finished before a claim is lost is offered, not discarded*, [openspec/specs/task-execution/spec.md](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/openspec/specs/task-execution/spec.md)
 - **Rationale: A late request asks only for the head its record names.**
   A review request asks for a review of the head as it stands. A run record names the commit the
@@ -397,33 +362,16 @@
   seat's occurrences from rows that name that seat.
   Rejected: one write of the run's cost as it ends, which charges every step to one seat and
   time, leaves the gate blind to the run's spend while it goes on, and loses a killed run's
-  spend; and naming in the outcome row the seat of the run's last step, which moves with every
+  spend.
+  Evidence: the consistency read, split among several readers, of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at 9500b15b found that `main`'s `recordExecution` writes one row with one seat, stamped as it is written.
+- **Rationale: A run's outcome row names its first step's seat, and a condition row its own step's.**
+  The outcome row names the seat the gate admitted the run on, while a condition row about a
+  seat names the seat its step ran on, since `stuck-conditions` counts a seat's occurrences from
+  rows that name that seat.
+  Rejected: naming in the outcome row the seat of the run's last step, which moves with every
   wait; and naming the first worker's seat in a condition row, which would record a read's
   credential failure on a seat other than the failing one, so that seat's condition never opens.
-  Evidence: the consistency read, split among several readers, of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at 9500b15b found that `main`'s `recordExecution` writes one row with one seat, stamped as it is written; the read at 7ad5939c found no rule for which seat the outcome row names once steps run on several seats; and the read at 971a78a7 found that `main`'s `observes` (`src/conditions.ts`) counts a row toward a seat's condition only where the row names that seat.
-- **Rationale: A two-phase run is flagged by any of its model steps.**
-  The read, the fix round and the archive step see the worker's tree and the worker's output, so
-  what any of them meets, or a report any of them fails to finish, decides what the run may
-  publish. This change states the rule in its own words, since #216, which holds the general
-  rule for a flagged run, archives after it. No model step is asked for a report until
-  #216 archives and adds the instruction to send one (#216's task 8.1), and the exemption for a
-  step with a fixed prompt then decides which steps are asked; until then the rule flags no run
-  in production; the scenarios that flag a run
-  through a step's report are tested by driving that report with fixtures. That is accepted, and #216's instruction to send a completed report makes the rule whole.
-  A step cut off from outside, by a seat's limit, a person's stop, the loss of the claim, a
-  removed seat file or the death of the Igor's process, flags nothing: its missing report says
-  nothing about what the step met, and holding the item would wait on a person for a cause
-  outside the step. Some such steps are tried again in the same run, and a partial output could
-  otherwise mix into what the retry publishes, so what keeps the run safe is that it keeps and
-  publishes nothing the cut-off step wrote, its log entries included. The limits the Igor sets on
-  a step's silence and length end a step because of how the step behaved, so a step they end still
-  flags the run.
-  #216's *A two-phase step cut off from outside flags nothing for its missing report* (at a9a4644c) states, for #216's
-  rule, the same half of that line: a step cut off from outside flags nothing.
-  Rejected: having the read's brief ask for a report before #216 archives, which would write
-  #216's report format into this change ahead of the change that defines it.
-  Evidence: #216's `task-execution` requirement *A run is flagged when it met a category or lacks
-  its completed report*, [at ef97cc9a](https://github.com/adamstallard/igor/blob/ef97cc9a8798ae6a0856d03b1720b9c760360647/openspec/changes/lore-search/specs/task-execution/spec.md#L185-L191).
+  Evidence: the consistency read, split among several readers, of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at 7ad5939c found no rule for which seat the outcome row names once steps run on several seats, and the read at 971a78a7 found that `main`'s `observes` (`src/conditions.ts`) counts a row toward a seat's condition only where the row names that seat.
 - **Rationale: The archive step is budgeted and confined to `openspec/`.**
   An archive step the gate refuses, for any cause, waits as any refused step does, and the run
   ends without publishing past the wait. One rule for every refusal of the archive step
@@ -438,22 +386,10 @@
   build whose specification is still open, and leaves the archive undone on a pull request a
   person may merge.
   Evidence: the consistency read, split among several readers, of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at 7ad5939c found the three outcomes, and the read at 971a78a7 found a reserve refusing the archive step after the fix round had spent into it.
-- **Rationale: A flagged two-phase run publishes only a handoff in fixed words.**
-  Every text a two-phase run publishes after its worker, the body, the reply, the follow-up
-  issues and the archived tasks, carries the words of a model step, and the flag can come from
-  any step up to the last. A flagged run therefore pushes nothing and posts only a handoff in
-  words fixed in Igor's code, and its item is held until a person with write access makes an
-  attributable edit to it (*A flagged two-phase run's item is held until a writer edits it*). That
-  is the hold #216 puts on the item of a flagged run that stopped on a question, stated in this
-  change's words so that the item has one hold, with one release, whichever change archives
-  first; issue #204 records what #216 must carry for that one hold. An approval does not release it, since a reviewer
-  approving the pull request has not seen what flagged the run. Before the handoff is
-  posted, the hold is recorded in a run record that names no commit (*A flagged run records its hold before its
-  handoff*), so no handoff announces a hold the log lacks; a failed write posts nothing, and a
-  kill before the write leaves the run to start over. The run records give each hold and, with
-  what each branch holds, each artifact's phase, so a cycle that cannot read them acts on no
-  two-phase item rather than miss a hold.
-  Rejected: publishing a flagged run's work with each of its texts withheld, which needed a rule
-  for every body line, reply and issue, and left an archive commit with a read's commit on top of
-  it when the read after the archive flagged the run.
-  Evidence: the consistency read, split among several readers, of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at 7ad5939c found a flagged run's follow-up rule, lost-claim message and body rules each needing their own exception; #216 at ef97cc9a holds a flagged run's item in `work-triage`'s *A flagged run that stops on a question puts a flagged hold on its item*, released by a writer's edit or by the operator's `igor release`, which #216 adds.
+- **Rationale: A step the gate still refuses costs the run and not the item.**
+  Where a seat still refuses a step's call after the run's wait for a cause that needs no
+  person, such as a window spent until it resets, the run ends without publishing and a later
+  cycle takes the item once that cause clears.
+  Rejected: handing the item back and deferring it until a person answers, though no person is
+  needed.
+  Evidence: at commit [9594a11b](https://github.com/adamstallard/igor/pull/150/commits/9594a11b) of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150), the change's requirement *A run whose text its step refuses has failed before it published* has a run whose step "cannot be run" push nothing and its item deferred, and at that commit a step the gate refused counted as one that cannot be run.

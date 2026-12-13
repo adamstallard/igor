@@ -73,11 +73,11 @@ say.
 
 ### Requirement: A hand-over from before an implementation merged does not start the item again
 
-Where an Igor's phase-two artifact (`two-phase-workflow`) for an item has merged, a hand-over of
-that item made before the merge SHALL NOT direct the Igor to work it again, whatever *A
-hand-over that waited for work in flight takes effect once it closes* says. A hand-over made
-after the merge, on GitHub by adding the Igor's label, SHALL direct the Igor as *A person can
-direct an Igor through the holder field* has it, with no write access asked.
+Once an Igor's phase-two artifact for an item has merged, a hand-over of
+that item made before the merge SHALL NOT restart it, an exception to *A
+hand-over that waited for work in flight takes effect once it closes*. One made after the
+merge, by adding the Igor's label on GitHub, SHALL direct the Igor as *A person can
+direct an Igor through the holder field* has it, requiring its maker's write access only where *A hand-over from before a close does not restart a closed pull request's item* does.
 
 #### Scenario: A label that outlived the implementation starts nothing
 
@@ -103,4 +103,22 @@ whether to build a specification merged unapproved.
 
 - **WHEN** a cycle requests review from a role reviewer whose permission could not be read
   before
+- **THEN** it posts no claim on the item
+
+#### Scenario: The reply to an approval of a specification that holds other paths takes no claim
+
+- **WHEN** a cycle answers an approval of a phase-one artifact whose changes hold paths outside
+  the specification path, which `two-phase-workflow`'s *An approval of a specification that holds
+  other paths is answered, not built* has it answer
+- **THEN** it posts no claim on the item
+
+#### Scenario: A late finish takes no claim
+
+- **WHEN** a cycle makes the writes a run record lists for a run killed after its push
+- **THEN** it posts no claim on the item
+
+#### Scenario: The question about a specification merged unapproved takes no claim
+
+- **WHEN** a cycle asks on an item whether to build its specification, merged without an
+  approval
 - **THEN** it posts no claim on the item
