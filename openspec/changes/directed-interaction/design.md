@@ -13,6 +13,15 @@ each of their mentions is held and then released unanswered after 24 hours, name
 report. Either way the fallback is to read the collaborator list instead.
 *Recommended:* measure before task 2.1 is built.
 
+### Whether an answer-only run gets lore more private than its item before #216's filter
+
+*Lore more private than the item can reach a public reply*, under *Known Limits*, lasts until
+#216's code is built. Code is built in archive order, and #216 archives well after this change,
+so the window is long. The options are to accept that
+window, or to give an answer-only run no lore whose source repository is more private than the
+item it answers until #216's filter exists. *Recommended:* give it no such lore, since a reply on
+a public repository is public at once and cannot be taken back.
+
 ## What measurement showed
 
 Each entry names the requirements whose GitHub behaviour it measured. A requirement that rests on
@@ -59,11 +68,6 @@ GitHub behaviour no entry measured is listed under *Waiting* below.
   the pull request out of `issues?mentioned=` for that account, which lists every item where
   GitHub found a mention of it. So GitHub did not read either as a mention, and task 8.1's rule
   leaving an `@` in a reply's code as written holds.
-- **Linear.** Two measurements on Linear were taken on 2026-12-12: whether a copied `@` in a
-  Linear issue's description mentions anyone, and whether Linear's search finds an issue whose
-  description links a request. Their results moved to
-  [#251](https://github.com/adamstallard/igor/issues/251), with the rules for a role that claims
-  on Linear, for whoever adds a Linear adapter.
 
 *Waiting.* *A waiting mention no run can answer is released* assumes that reading a deleted
 comment, or a comment on a deleted item, by id fails; the rule releases on any failure, and the assumption was not measured. *A run a mention starts ends with a reply* assumes that a reply on an archived

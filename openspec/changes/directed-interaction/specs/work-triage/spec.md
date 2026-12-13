@@ -6,7 +6,7 @@ A candidate from `directed-interaction`'s mentions source SHALL bypass the lane 
 and get past the held, closed and in-flight skips, as *An item held by another party is never a
 candidate*, *Items with work already in flight are skipped* and *A closed item is never a
 candidate* say. Triage SHALL record it as a skip, meaning it gets no work, with why, and the
-mention SHALL be answered.
+mention SHALL be answered, within the limits `directed-interaction` sets.
 
 #### Scenario: A question outside the lane is answered
 
@@ -22,7 +22,7 @@ discovery's. Triage SHALL record which candidates came from a mention.
 
 #### Scenario: Requests are considered first
 
-- **WHEN** a cycle has both requested and discovered candidates
+- **WHEN** a cycle has both requested candidates, from the mentions source, and discovered ones
 - **THEN** the requested ones are considered first
 
 #### Scenario: A question does not hide an issue discovery would work

@@ -59,8 +59,8 @@ without governing it*.
 
 #### Scenario: A mention triage records as a skip still holds the watermark
 
-- **WHEN** triage records an answer-only mention as a skip, a skip `work-discovery` would move a
-  source's watermark past, and the mention is not yet answered
+- **WHEN** triage records a mention as a skip, which `work-discovery` would let move the source's
+  watermark past the mention, and the mention is not yet answered
 - **THEN** the mentions source's watermark stays below the mention until it is answered
 
 ### Requirement: A waiting mention no run can answer is released
@@ -70,13 +70,6 @@ SHALL mark it unanswerable, so it no longer holds the watermark, and the cycle r
 it, once either holds: every read of the mention, or every read of its author's write access, has
 failed for 24 hours since that kind of read first failed, none succeeding between; or a read of its
 author's write access shows none. A read answering with a redirect SHALL count as failed.
-
-#### Scenario: A held mention whose item is deleted is released
-
-- **WHEN** a mention is held back for a seat, and its item is deleted before any run starts for it,
-  so every read of the mention fails for 24 hours
-- **THEN** the mentions source marks the mention unanswerable and no longer holds its watermark
-  below it, and the cycle's report names it
 
 #### Scenario: A held mention whose issue was transferred is released
 
@@ -90,13 +83,6 @@ author's write access shows none. A read answering with a redirect SHALL count a
 - **WHEN** every read of a mention's author's write access has failed for 24 hours
 - **THEN** the mentions source marks the mention unanswerable, posts nothing, and no longer holds
   its watermark below it, and the cycle's report names it
-
-#### Scenario: A mention the App can no longer read is released
-
-- **WHEN** the role's App is removed from the repository of a mention the source holds its
-  watermark below, so every read of the mention fails for 24 hours
-- **THEN** the source marks the mention unanswerable and no longer holds its watermark below it
-- **AND** the cycle's report names it
 
 #### Scenario: A held mention whose author lost write access is released
 
@@ -488,10 +474,10 @@ reading a seat's token, SHALL be the condition's next probe item, ahead of any d
 ### Requirement: No answer-only mention is held for a refused-command condition
 
 While a condition about a refused command stops the role, a mention whose run would only answer it
-SHALL NOT be held back, an exception to *A mention waiting while its role is paused is told so*,
-because such a run may answer without running the command, so it cannot test the fault. It SHALL be
-answered, and its run's execution-log row settles nothing for that condition, as
-`stuck-conditions`' *An answer-only run under a refused-command condition settles nothing* says.
+SHALL be neither held back for that condition nor sent its pause reply, an exception to *A mention
+waiting while its role is paused is told so*, which holds such a mention back with that reply. Such
+a run may answer without running the command, so it cannot test the fault. The mention SHALL be
+answered, and `stuck-conditions` says its run's row settles nothing for that condition.
 
 #### Scenario: A question asked while a refused-command condition pauses the role is answered
 
@@ -500,6 +486,13 @@ answered, and its run's execution-log row settles nothing for that condition, as
 - **THEN** the mention is not held, gets no pause reply, and is answered
 - **AND** the answering run's row neither counts toward the condition nor clears it, even where
   the run tried the refused command and was refused
+
+#### Scenario: A second condition still holds an answer-only mention back
+
+- **WHEN** a condition about a refused command and a condition about an unset seat token both
+  stop the role, and someone with write access mentions the Igor asking a question
+- **THEN** the mention is held back for the unset seat token, with the pause reply
+
 
 ### Requirement: A pause reply quotes no setup detail
 
@@ -746,7 +739,9 @@ every requester's mentions waiting for good while the share it divides still all
 ### Requirement: A mention waiting for the conversation share is told so
 
 Where answering has spent `conversation_share`, the Igor SHALL reply once to each waiting mention,
-linking it and saying it waits; that reply spends no share.
+linking it and saying it waits; that reply spends no share. While a mention is also held back for a
+seat, it gets the seat reply that *A mention waiting for a seat is told when one returns* gives
+instead; once a seat returns, it gets the share's reply if the share is still spent.
 
 #### Scenario: The wait for the share is told
 
@@ -821,3 +816,17 @@ an interpretation, and the number of such questions SHALL NOT be capped. The ite
 - **WHEN** a person's answer still leaves the item unclear
 - **THEN** the Igor asks again, and nothing stops it at a count
 
+### Requirement: A mention whose repository is kept from a public store is not held
+
+Where the role's lore store is public and a mention's repository is not, the mentions source
+SHALL neither hand on nor hold back that mention, SHALL not keep its watermark below it, and
+SHALL write no execution-log record of it. The `visibility-guard` change, built first, skips such a repository
+before triage and posts nothing on it, so the mention would be neither answered nor released: no run answers it, and its reads keep
+succeeding.
+
+#### Scenario: A private repository's mention with a public store holds nothing
+
+- **WHEN** the role's lore store is public, and someone with write access mentions the Igor in a
+  private repository
+- **THEN** the mention is not handed on or held back, and the source's watermark moves past it
+- **AND** nothing is posted on it and no execution-log record names it
