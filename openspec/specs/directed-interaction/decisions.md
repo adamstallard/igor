@@ -267,12 +267,16 @@
   bounded only by that budget, the same bound every other candidate's triage has.
   Evidence: a requester's part is a fraction of `conversation_share`, and a mention's pickup runs with `conversation_share` at 0, [directed-interaction spec](../../changes/directed-interaction/specs/directed-interaction/spec.md), [mention-work spec](../../changes/mention-work/specs/directed-interaction/spec.md)
 - **Rationale: A filing run takes no claim and is recorded as it starts and ends.**
-  The only use a claim on the mention's item would have is to keep a second run for the same
-  mention from starting while the first is under way. The start record an answer-only run already
+  Within one role, the only use a claim on the mention's item would have is to keep a second run
+  for the same mention from starting while the first is under way. The start record an answer-only run already
   writes does that: one process serves a role, so no second process starts a run before reading
   that record. A claim would also
   be blocked in a scope a refused-command condition stops, though filing is not held there, and
-  would need a claim comment and a handoff for an item nobody works.
+  would need a claim comment on the mention's item, and a release of that claim when the run
+  ends, though nobody works that item. Across Igors, a claim would also make the item held for a
+  second Igor mentioned in the same comment, so that only one of them filed. Without it, such a
+  comment gets one issue from each Igor: a second accepted duplicate, besides a lost state
+  branch's, accepted since the person asked both.
   Evidence: one process serves each role, [role-process spec](../role-process/spec.md)
 - **Rationale: A requested item records who asked and what they said.**
   A requester's words go to the state branch with no check of this change's own. #220's guard

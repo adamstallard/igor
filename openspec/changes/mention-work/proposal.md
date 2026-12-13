@@ -1,8 +1,10 @@
 Builds on: probe-claim (adamstallard/igor#228)
+Builds on: provenance-names-its-source (adamstallard/igor#100)
 Builds on: directed-interaction (adamstallard/igor#140)
 
-`probe-claim` (#228) is listed only because `directed-interaction` builds on it; this change takes
-nothing from it directly. `directed-interaction` (#140) archives right before this change, in the archive order issue #204
+`probe-claim` (#228) and `provenance-names-its-source` (#100) are listed only because
+`directed-interaction` builds on them, and both archive before it; this change takes nothing from
+either directly. `directed-interaction` (#140) archives right before this change, in the archive order issue #204
 sets. It has an Igor answer a mention, and act on nothing the mention asks; this change lets a
 mention get work. Every requirement here names `directed-interaction`'s rules where it adds to
 them.
