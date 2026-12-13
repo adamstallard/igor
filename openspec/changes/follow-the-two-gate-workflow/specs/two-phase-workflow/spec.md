@@ -805,8 +805,9 @@ a run record lists is filed exactly once*).
 
 Before filing an issue a run record lists, the loop SHALL log a row naming the record and the
 entry's title, and a row with the URL after. Where no URL row follows such a row, it SHALL file
-the issue only where #257's *A filing run records its intent before it files* finds no such
-issue. The link commit SHALL follow the last filing.
+the issue only where no issue the Igor's App opened since that row carries the entry's title and
+the item's reference that ends each such issue's body. The commit replacing the tasks'
+pointers with the issues' links SHALL follow the last filing.
 
 #### Scenario: A run killed between two filings has only the rest filed
 
@@ -958,11 +959,11 @@ refused.
 ### Requirement: A run logs its record before its push, and a failed write publishes nothing
 
 Before its push, a run that still holds its claim SHALL log a run record naming the commit it
-will push, whether the run is a phase two, each review it answers, whom to ask, the follow-up
-issues it will file, and the title, body and reply it will publish. By then the run's flag is
-final and those texts have passed every step, so the record may hold them. Where the write
-fails, the run SHALL push nothing and end without publishing, and the cycle's report SHALL count
-the run as failed.
+will push, whether the run is a phase two, each review it answers, whom to ask, and each write
+its end will make: follow-up issues, and the title, body, reply or handoff it will publish. It
+SHALL write the record after its last model step and pre-publish check. Where the write fails,
+the run SHALL push nothing and end without publishing, and the cycle's report SHALL count the
+run as failed.
 
 #### Scenario: A run whose record could not be written pushes nothing
 
@@ -1002,9 +1003,11 @@ log's entry that phase two has published. This late finish SHALL precede any run
 
 ### Requirement: A run record is marked done once its writes are made
 
-A run, or the late finish making its writes, SHALL add to its record a row saying the record is
-done once every write it lists is made. No late finish SHALL act on a done record, so a person's
-later edit of the title or body stands.
+A run, or the late finish making its writes, SHALL add to its record a row for each write the
+record lists just after that write is made, and a row marking the record done once all are made.
+A late finish SHALL make only a write with no row that the code host does not already show, and
+SHALL NOT act on a done record, so a person's edit of the title or body after the run wrote it
+stands.
 
 #### Scenario: A person's edit after the run is not overwritten
 
@@ -1014,11 +1017,11 @@ later edit of the title or body stands.
 
 ### Requirement: A late request asks only for the head its record names
 
-The loop SHALL make a late request for review only where the artifact's head is the commit its
-run record names, or the loop's commit linking that record's follow-up issues. Where the head
-has moved past both, a base merge included, no late request SHALL be made; the head stays
-unasked until the next run on the artifact, whatever starts it, requests review for the head
-that run pushes.
+The loop SHALL make a late request for review only where every follow-up issue the run record
+lists is filed and linked, and the artifact's head is the commit the record names or a link
+commit whose parent is that commit and which a row of the record logged before its push. Where
+the head has moved past both, a base merge included, no late request SHALL be made; the head
+waits until a person's review or mention starts the next run, whose request covers its head.
 
 #### Scenario: A head a base merge moved is asked for by the next run
 
@@ -1218,7 +1221,7 @@ updated to describe what the artifact now carries.
 ### Requirement: A change request after the archive is answered where the requirements now sit
 
 Where phase two archived the change, a revision made under *A change request at phase two is
-answered on the same branch*, or a phase two answering a change request on the head holding the archive, SHALL carry a requested edit to one of the change's requirements at
+answered on the same branch* SHALL carry a requested edit to one of the change's requirements at
 the place that requirement now sits on the artifact's branch, under `openspec/specs/`.
 
 #### Scenario: A change request after the archive edits the requirement where it now sits
@@ -1662,11 +1665,10 @@ failed.
 ### Requirement: A review that a run's own commit ended is requested again
 
 A commit other than a clean merge of the base leaves each earlier review no longer current.
-Where a person whose
-review counts reviewed during a run, after the review the run answers, and the run's push ended
-that review, the run's review request SHALL also go to them, and the body SHALL
-say the run's commits landed after their review. A mention's run SHALL make this request
-after its reply.
+Where a person whose review counts reviewed during a run, after the review the run answers, and
+the run's push or a late finish's link commit ended that review, the run's review request, or
+the late request, SHALL also go to them, and the body SHALL say commits landed after their
+review. A mention's run SHALL make this request after its reply.
 
 #### Scenario: A change request overtaken by the archive is not lost
 
@@ -1691,11 +1693,11 @@ after its reply.
 ### Requirement: A two-phase run holds back, until its last model step, what a flagged run would withhold
 
 A two-phase run SHALL hold back each model step's transcript and citations, its reads' reports,
-the paths it left out, the records of questions its steps asked and any excerpt of a step's
-output. It SHALL discard what a step cut off from outside wrote, and write or publish the rest
-only after its last model step and before its push, or at a lost
-claim, a handoff ending it, a stop or an unpublished end (a flagged run, only as *A flagged run
-writes that its texts were withheld* allows).
+the paths it left out, the questions its steps recorded, any step output excerpt and its command
+log. It SHALL discard what a step cut off from outside wrote, and write the rest only after its
+last model step and before its push, or at a lost claim, a handoff ending it, a stop or an end
+without publishing (a flagged run, as *A flagged run writes that its texts were withheld*
+allows).
 
 #### Scenario: A flag in the fix round keeps the first worker's transcript unwritten
 
@@ -1876,9 +1878,9 @@ row SHALL name its own seat.
 
 ### Requirement: An answering run's step rows count as its spend
 
-Where #140 counts a run as answering a mention, each of its step rows SHALL carry the answering
-mark and the requester, and spend counted for that run SHALL include them as well as its run row,
-where #140's *An answer-only run is recorded where it starts and ends* counts an answer-only
+Where #257 counts a run as answering a mention, each of its step rows SHALL carry the answering
+mark and the requester, and spend counted for that run SHALL include them as well as its outcome row,
+whereas #140's *An answer-only run is recorded where it starts and ends* counts an answer-only
 run's spend from its run row alone.
 
 #### Scenario: A mention's run counts its read toward the requester's bound
@@ -1935,9 +1937,9 @@ late finish take up no run's state.
 Where the gate refuses, or a seat's limit cuts off, a read, a fix round or a step's call for a
 cause clearing without a person (such as a window, a reserve, or a role's or a mention's share),
 or the archive step for any cause, the run SHALL keep its claim and tree, and retry the gate
-for up to 60 minutes from the run's first refusal, ending as a stop or lost claim requires
-on meeting one. After that, or where each seat the role draws on names a later reset, the
-run SHALL end without publishing.
+for up to an hour from its first refusal, ending as a stop or lost claim requires on meeting
+one. After that, or where every seat the role draws on resets only after the hour, the run SHALL
+end without publishing.
 
 #### Scenario: A seat that resets within the hour runs the read
 
@@ -1955,7 +1957,7 @@ run SHALL end without publishing.
 #### Scenario: A waiting run reserves no seat
 
 - **WHEN** a run waits after the gate refused its read
-- **THEN** no seat is held for it, and each time it asks the gate again the gate chooses a seat
+- **THEN** no particular seat is held for it, and each time it asks the gate again the gate chooses a seat
   under the same admission rules as for that call's first ask
 
 #### Scenario: A run whose seat another worker took waits like any refused run
@@ -1969,8 +1971,9 @@ run SHALL end without publishing.
 
 While a two-phase run waits for a seat for a read, a fix round or another step, its role's
 process SHALL start no other item's run, new, resumed or adopted, on a seat that would admit the
-waiting step. An item held back so SHALL stay unclaimed, and #242's `work-discovery` SHALL count
-it as one not taken for want of a free seat, keeping the watermark below it.
+waiting step. A new or resumed item held back so SHALL stay unclaimed; an adopted one stays claimed, as
+#242 has it. #242's `work-discovery` SHALL count a held-back new item as not taken for want of a
+free seat, keeping the watermark below it.
 
 #### Scenario: A freed seat goes to the waiting read
 

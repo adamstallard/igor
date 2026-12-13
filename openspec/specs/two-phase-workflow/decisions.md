@@ -80,8 +80,7 @@
   the paths left out of the commit and the read's report unwritten, and nothing published. A run that had already written them could not meet that. So the run
   keeps them in a store no reader of the code host or the state branch sees, writes them only
   as it ends unflagged, and opens its pull request only then. The store is its process's memory,
-  so a run whose process dies before its push has published nothing but any follow-up issue it
-  filed, and is started over.
+  so a run whose process dies before its push has published nothing, and is started over.
   #188's action log is held with them, in the same process memory: an unflagged run writes it with
   its other held writes, and a flagged or killed run's log is discarded with the store, as are the entries of
   a step cut off from outside. #188 writes a log
@@ -119,17 +118,15 @@
   the run is done. It pushes once, after its last read, with the read's and the archive's commits,
   and opens its pull request as that push lands, since the opening is one of the writes a flagged
   run withholds (*A two-phase run holds back, until its last model step, what a flagged run would withhold*). A run
-  that ends without publishing then leaves nothing on the code host but any follow-up issue it
-  filed.
+  that ends without publishing then leaves nothing on the code host.
   Rejected: pushing before the read, which leaves a branch that a run ending without publishing
   abandons and that its start-over must step around.
   Evidence: at commit 377d5ed8 the change's entry for *The worker's work is pushed before its read* gave as its only reason "so that a later cycle can run a read that waited for budget", [openspec/specs/two-phase-workflow/decisions.md at 377d5ed8](https://github.com/adamstallard/igor/blob/377d5ed8/openspec/specs/two-phase-workflow/decisions.md)
 - **Rationale: A specification that holds other paths is still a specification.**
-  The phase is read from the line the loop writes in the pull request's body when phase two
-  publishes. A
-  specification onto which a person pushed other files carries no such line, so it is
-  still at phase one, and an approval of it is noticed and answered with a reply that
-  names the files. No event on it goes unanswered.
+  The phase is read from the run records and what the branch holds (*An artifact is at
+  phase one until phase two has published on it*). A person who pushes files writes no run record,
+  so a specification onto which a person pushed other files is still at phase one. An approval of
+  it is answered with a reply that names the files, and phase two does not start. No event on it goes unanswered.
   Rejected: the changed files deciding the phase, under which an approval of such a pull
   request started nothing and nobody was told; and refusing all work on it until the files
   are removed.
@@ -302,8 +299,9 @@
   run pushed, and a later row of it names the link commit pushed after its follow-up issues. Where a base merge
   moved the head, the commit the record names is no longer what a reviewer would see, so no late request is made, and the next run on the artifact asks for the
   head it pushes.
-  Rejected: accepting a head whose commits since the entry's are all merges of the base, which
-  asks for review of commits no read covered.
+  Rejected: accepting a head whose commits since the record's are all merges of the base. A clean
+  merge keeps a review already given current, but nobody was asked for one here, and the request
+  would cover base commits that no read of this change covered.
   Evidence: the consistency read, split among several readers, of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at d67454be found that a base merge after a kill left the head unasked. The head now waits for the next
   run on the artifact, which may need a person to start it; that cost was accepted over asking
   for commits no read covered.
@@ -314,7 +312,7 @@
   branch holds a commit a phase two's record names, or once the loop's entry saying so is in the
   log. A phase two killed after its push is therefore past phase one at once, and a later cycle
   makes the writes it left from its record (*A later cycle finishes the writes a run left after
-  its push*), so no phase two ever runs again on its own commits. The body carries a line on the
+  its push*), so no new phase two starts on the commits of a phase two killed after its push. The body carries a line on the
   phase for people, but a person can edit the body, and a person can tidy the title, so neither
   gives the phase; nor do the workers' met or not-met answers recorded on its commits.
   Rejected: reading the phase only from the entry written after phase two's last write. That left
@@ -373,8 +371,8 @@
   publishes nothing the cut-off step wrote, its log entries included. The limits the Igor sets on
   a step's silence and length end a step because of how the step behaved, so a step they end still
   flags the run.
-  #216's *A two-phase step cut off from outside flags nothing* (at a9a4644c) draws the same line
-  for #216's rule.
+  #216's *A two-phase step cut off from outside flags nothing for its missing report* (at a9a4644c) states, for #216's
+  rule, the same half of that line: a step cut off from outside flags nothing.
   Rejected: having the read's brief ask for a report before #216 archives, which would write
   #216's report format into this change ahead of the change that defines it.
   Evidence: #216's `task-execution` requirement *A run is flagged when it met a category or lacks

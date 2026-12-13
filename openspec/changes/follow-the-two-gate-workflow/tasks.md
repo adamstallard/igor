@@ -292,8 +292,8 @@ Code is cited by file and name; line numbers drift.
       anybody (`surface-adapter`'s *A tracker adapter opens an issue*), and ends
       each issue's body with the non-closing reference to the item (6.4). Before filing, the loop logs a row of 13.25's
       record kind naming the record and the heading's title, and, after filing, a row with the
-      issue's URL. Where no URL row follows such a row, it files the issue only where #257's filing run would
-      find none (`directed-interaction`'s *A filing run records its intent before it files*).
+      issue's URL. Where no URL row follows such a row, it files the issue only where no issue the Igor's App opened
+      since that row carries the heading's title and the item's reference.
       The link commit follows the last filing. Where `createIssue` fails, the run makes its other
       writes but requests no review, and a later cycle's late finish (13.25) files the issue,
       pushes the link commit, and leaves the review request to 13.25's late request
@@ -313,8 +313,8 @@ Code is cited by file and name; line numbers drift.
       <!-- igor: phase two has published -->
       ```
       Then append to `executions.ndjson` a row of a kind of its own naming the artifact, which
-      records that phase two has published and is what every check of an artifact's phase in
-      this change reads.
+      records that phase two has published. Every check of an artifact's phase in this change
+      uses 13.25's phase test.
        Note a change to the item's title, body or labels after the approval
       (3.3). Request review from the role's `reviewers`, and release
 - [ ] 9.6 The budget gate is consulted exactly as `runItem` does. No seat means no claim, and
@@ -391,7 +391,7 @@ Code is cited by file and name; line numbers drift.
       opened one" (`README.md`) on the two phases, and `workflow` in the Roles list
       (`README.md`)
 - [ ] 12.2 `docs/architecture.md` §5.0.4: the exceptions to the in-flight skip, and why the
-      phase is read from the artifact. In §5.4, rewrite the existing passage that defines "authorized" (it names the
+      phase is read from the run records and what the branch holds (13.25's phase test). In §5.4, rewrite the existing passage that defines "authorized" (it names the
       store-level `reviewers`) to say: authority is write access alone, the store-level
       `reviewers` confer none, role-level `reviewers` say whom to ask, and a `Bot` account's review, another
       Igor's included, has no authority
@@ -421,6 +421,8 @@ Code is cited by file and name; line numbers drift.
       state-of-work. In §5.0.2, which says correctness never depends on state, add that a
       two-phase run takes every step up to its push in the process that started it and keeps
       what it withholds in that process's memory. Add, as the one exception to §5.0.2, that the
+      run records on the state branch give each hold and, with what the branch holds, each
+      artifact's phase, and that the
       run logs 13.25's record, holding the texts it will publish, before its push, so that a
       later cycle can make from that record each write a run killed after its push left (a late
       finish); a failed write of the record stops the push, so no push goes without one. A late
@@ -618,44 +620,53 @@ Code is cited by file and name; line numbers drift.
       `openspec/`*
 - [ ] 13.25 *A run logs its record before its push, and a failed write publishes nothing*, *A
       later cycle finishes the writes a run left after its push*, *A run record is marked done
-      once its writes are made*, *A cycle that cannot read the
-      run records acts on no two-phase item* and *A request for review that could not be made is
-      made on a later cycle*: before its push, after its last check of the claim, a run writes a
-      run record to the execution log, with a row kind of its own so that code counting runs in
-      the log skips it, naming the commit it is about to push, whether the run is a phase two,
-      the review ids it answers, the people it is to ask (the role's `reviewers` after a first
-      run or phase two, the answered reviews' authors after a revision, and after a mention's run
-      nobody but a reviewer whose review the run's own commit ended, 13.38), the follow-up issues 9.10 lists, and the title,
-      body and reply it will publish, taken from the held store (13.63). Where that write fails
-      after the tries *A state-branch write that lost a race is made again* allows, the run pushes
-      nothing, ends without publishing (13.59) and counts as failed in the cycle's report. A lost
-      claim's commit (13.2) writes no record. The run adds to its record, in rows of the record's
-      kind, each login 7.3 lists as refused, each follow-up issue's URL (9.10), and the link
-      commit before pushing it. A flagged run's hold is a record of the same kind naming no
-      commit (13.69). Each cycle reads the records once, before `planCycle` acts; where that read
-      fails, the cycle starts no two-phase run, read, late request or late finish and posts
-      nothing on a two-phase item. A run adds to its record a row marking it done once every write the record lists is made
-      (*A run record is marked done once its writes are made*). Each cycle, before `planCycle`
-      starts any run, for each own open two-phase artifact whose item is not claimed, not held
-      after a flag (13.69) and passes the stop and deferral gates, and whose branch holds the
-      commit of such a record (the code host's comparison of that commit with the head), take
-      the newest such record and, unless it is marked done, make each write its run left, each
-      only where it is missing: the title, body and reply, where they differ from the record's
-      or, for the reply, where none of the Igor's replies names the record's reviews (3.5); and,
-      for a phase two, each follow-up issue with no logged URL, filed as 9.10 files it, then the
-      link commit where the branch lacks one, the linkage where the body lacks it, and 9.5's
-      entry where the log lacks it. Then mark the record done. Each cycle, for each own open two-phase artifact on which no read is due by
-      13.3 and `actionableReview` finds no actionable review, whose item is neither deferred,
-      claimed nor held after a flag (13.69), and whose head commit is a record's commit or its
-      logged link commit, read the permission (4.1) of each person the record names for whom
-      the pull request's timeline shows, after that commit, neither a review request nor a
-      review, and whom the record does not list as refused (7.3), and request review from each
-      whom tasks 4.0 to 4.3 accept, one login to a call, listing each login the code host
-      refuses in a row of the record's kind, which run-counting code skips, that names the
-      record's commit and, where #99 is on `main`, carries the refusal's status and the place
-      it came from, as #99 has a failure record carry them; this task reads that row with the
-      record. Take no claim and start no run for either act. Tests for each scenario, *A run
-      killed after its push gets its review requested later* among them
+      once its writes are made*, *A cycle that cannot read the run records acts on no two-phase
+      item*, *An artifact is at phase one until phase two has published on it* and *A request
+      for review that could not be made is made on a later cycle*. **The record.** Before its
+      push, after its last check of the claim, a run writes a run record to the execution log,
+      with a row kind of its own so that code counting runs in the log skips it, naming the
+      commit it is about to push, whether the run is a phase two, the review ids it answers, the
+      people it is to ask, and each write its end will make: the follow-up issues 9.10 lists, and
+      the title, body, reply or handoff it will publish, taken from the held store (13.63). The
+      people to ask are the role's `reviewers` after a first run or phase two and the answered
+      reviews' authors after a revision, and, after every run, each person whose review the
+      run's push ends (13.38); after a mention's run, only the people whose review its push ended. Where that write fails after
+      the tries *A state-branch write that lost a race is made again* allows, the run pushes
+      nothing, ends without publishing (13.59) and counts as failed in the cycle's report; where
+      #173's code is on `main` and the last try got no answer, the run also counts toward #173's
+      *Two runs in a row that the surface failed stop a cycle*. A lost claim's commit (13.2)
+      writes no record. The run, or a late finish, adds rows of the record's kind: each login
+      7.3 lists as refused, each follow-up issue's URL (9.10), the link commit before pushing
+      it, a row for each listed write as it is made, and a row marking the record done once all
+      are. A flagged run's hold is a record of the same kind naming no commit (13.69).
+      **The phase test.** An own artifact is past phase one where its branch holds the commit a
+      phase two's record names (the code host's comparison of that commit with the head), or
+      where the log holds 9.5's entry for it; otherwise it is at phase one. Each cycle reads the
+      records once, before `planCycle` acts, and its late finishes and late requests use that
+      read together with the rows the cycle itself adds; where that read fails, the cycle starts no
+      two-phase run, read, late request or late finish and posts nothing on a two-phase item.
+      **The late finish.** Each cycle, before `planCycle` starts any run, for each own open
+      two-phase artifact whose item is not claimed, not held after a flag (13.69) and passes
+      the stop and deferral gates, and whose branch holds the commit of any run record, take the
+      newest such record and, unless it is marked done, make each listed write that has no row:
+      the title, body and reply or handoff; and, for a phase two, each follow-up issue, filed as
+      9.10 files it, then the link commit, logged before it is pushed, the linkage, and 9.5's
+      entry. Then mark the record done. **The late request.** Each cycle, for each own open
+      two-phase artifact on which no read is due by 13.3 and `actionableReview` finds no
+      actionable review, whose item is neither deferred, claimed nor held after a flag (13.69),
+      whose record's follow-up issues all have URL rows and, where it lists any, a logged link
+      commit, and whose head is the record's commit or that link commit with the record's commit
+      as its parent, take as the people to ask: each person the record names whom the record
+      does not list as refused (7.3) and for whom the pull request's timeline shows, after that
+      commit, neither a review request nor a review; and each person whose review a late
+      finish's link commit ended (13.38). Read each one's permission (4.1), and request review
+      from each whom tasks 4.0 to 4.3 accept, one login to a call. For each login the code host
+      refuses, log a row of the record's kind, which run-counting code skips. The row names the
+      record's commit and, where #99 is on `main`, carries the refusal's status and the place it
+      came from, as #99 has a failure record carry them; this task reads that row with the
+      record. Take no claim and
+      start no run for either act. Tests for each scenario, *A run killed after its push gets
+      its review requested later* among them
 - [ ] 13.26 `stuck-conditions`' *A spec-check script that cannot run is an occurrence without a
       handoff*, *A cycle on which the script runs ends the spec-check key's count*, *An open
       spec-check condition clears on a passing check at a cycle's start* and *While a condition
@@ -706,7 +717,7 @@ Code is cited by file and name; line numbers drift.
       nothing*
 - [ ] 13.29 *A mention on a phase-one artifact gets work that changes only the
       specification*: where #257's code starts a run from a mention on the Igor's own
-      two-phase pull request at phase one (no 9.5 entry names it), `runItem` publishes the run's work through the phase-one path filter of
+      two-phase pull request at phase one (by 13.25's phase test), `runItem` publishes the run's work through the phase-one path filter of
       6.2, runs the read of 13.10, then posts the reply to the mention, which names each
       dropped path. It requests no review and never starts phase two. The mention's run takes every step in its process; where it ends without
       publishing (13.59), it posts no reply, and #140's mentions source offers the mention again
@@ -730,7 +741,7 @@ Code is cited by file and name; line numbers drift.
       Tests for each scenario of the worker's-answer, branch-name and missing-`openspec`
       requirements; 13.27 tests the `Spec-check:` trailer requirement
 - [ ] 13.33 *An approval of a specification that holds other paths is answered, not built*
-      and *After that reply, the next approval starts phase two*: where no 9.5 entry names an own open
+      and *After that reply, the next approval starts phase two*: where 13.25's phase test finds at phase one an own open
       artifact, 3.5 finds a path outside the specification path, and `actionableReview` finds an approval, the loop looks
       among its own replies on the artifact for the fixed line of task 14.6. Where there is
       none, the loop posts the reply of 14.6 itself, with no claim, no claim message and no
@@ -763,7 +774,7 @@ Code is cited by file and name; line numbers drift.
       sentence saying what made the read due and, where such a review ended, that the read's
       commit ended it. Tests for each scenario of the two requirements
 - [ ] 13.36 *A mention on an artifact past phase one is handled as a revision of it*:
-      where #257's code starts a run from a mention on an own artifact that a 9.5 entry names, `runItem` runs it as the revision 11.2 performs, with the reply going to the
+      where #257's code starts a run from a mention on an own artifact past phase one by 13.25's phase test, `runItem` runs it as the revision 11.2 performs, with the reply going to the
       mention and no review requested. *The read's run is a worker's run whose prompt is the
       read's brief alone*: 13.31 builds the prompt; the run goes through `budgetGate` and a
       seat as a worker's does. *A resumed run claims the item and publishes on the same pull
@@ -808,8 +819,8 @@ Code is cited by file and name; line numbers drift.
       held writes (13.16) and its last check of the claim (13.2), writes 13.25's record
       naming the head it is about to push and the follow-up issues to file, pushes the run's work
       once, files the follow-up issues and pushes their link commit (9.10), opens the pull request or
-      rewrites the title and body, posts the reply, requests review, and marks the record
-      done (13.25).
+      rewrites the title and body and, for a phase two, appends 9.5's entry, posts the reply,
+      requests review, and marks the record done (13.25).
       Where #188's action log is on `main` when this is built, `runItem` keeps the whole log
       with the transcript in the held store (13.63), the process's memory, and writes both with its
       other held writes (13.16) where the run is unflagged, an end without publishing included; a flagged run and a killed run
@@ -1077,9 +1088,9 @@ Code is cited by file and name; line numbers drift.
       scenario
 - [ ] 13.64 *A two-phase run records each model step's cost as the step ends*: as each model
       step ends, `runItem` appends to `executions.ndjson` a row of a kind of its own, which the
-      code that counts runs and conditions (`observes`, `conditionOf`, #173's count, the cycle
+      code that counts runs and conditions (`observes`, `conditionOf`, #173's count where #173's code is on `main`, the cycle
       report's run counts) skips, carrying the role, the step's seat, its end time as `at`, and
-      its cost, and, for a run answering a mention, #140's answering mark and the requester.
+      its cost, and, for a run answering a mention, #257's answering mark and the requester.
       `runsOf` (`src/budget.ts`), which despite its name selects the rows spend is counted
       from, lets these rows through, so that the spend its callers in `src/wiring.ts` and
       `src/cli.ts` compute counts them; `spendInInstance` (`src/capacity.ts`) and
@@ -1103,7 +1114,7 @@ Code is cited by file and name; line numbers drift.
       handoff in fixed words*: a flagged run pushes nothing, starts no archive step after the flag, files no
       issue and writes no title, body or reply; the Igor posts 14.17's handoff. *A flagged
       two-phase run's item is held until a writer edits it*: the loop records the hold in the
-      execution log and claims, resumes and late-requests nothing on the item until an
+      execution log and claims, resumes, late-requests and late-finishes nothing on the item until an
       edit that #141's code for *Only a writer answers a deferral* counts as an answer, such as a
       relabel or a change of assignee, and never a bot's edit; 5.7's answer by an actionable review does
       not release it. The tests drive each step's report with fixtures, so the flag scenarios
@@ -1305,8 +1316,8 @@ when phase two starts.
       configurations, and the workflow `.github/workflows/tla-two-phase-lifecycle.yml` ship with
       this change; this task writes none of them. The model has one item, several processes of
       the role, a run whose process can be killed between any two of its steps, the budget gate
-      refusing a read, and the code host's branches, pull request, review requests and
-      execution-log entries, the approval and change request on the pull request, and whether phase
+      refusing a read, a failed write of a run record, the code host's branches, pull request and review
+      requests, the execution-log entries on the state branch, the approval and change request on the pull request, and whether phase
       two has published, as the state the processes share. Each rule of this change that the
       model checks is one of its constants, and under that constant's negative configuration TLC
       must find an invariant or property violated, and each invariant's comment names the requirement it checks. The

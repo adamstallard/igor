@@ -90,14 +90,17 @@ A run's *completed report*, under #216's *A run is flagged when it met a categor
 completed report*, is the whole report a worker writes to its outbox, marked as whole, holding
 its flag. A run whose model step ends on its own before the Igor has its step's report is
 flagged under #216. A step cut off from outside, by a seat's limit, a person's stop, the loss of
-the claim, a removed seat file or the death of the Igor's process, flags nothing, under #216's *A
-two-phase step cut off from outside flags nothing* (at a9a4644c) and this change's *A step cut off from
-outside flags nothing*; the run keeps nothing that step wrote, its log entries included. #188's
+the claim, a removed seat file or the death of the Igor's process, sends no completed report, and is the
+one exception to the rule above: the run is not flagged for the missing report, under #216's *A
+two-phase step cut off from outside flags nothing for its missing report* (at a9a4644c) and this
+change's *A step cut off from outside flags nothing*. The run keeps nothing that step wrote,
+including that step's entries in the run's log. #188's
 rule that every run writes its action log, and #216's rule that a flagged run's log keeps the
 commands' names without their output, must each allow a flagged two-phase run to discard its own
 log with its held store (the texts the run keeps in its process's memory until it may write
-them); issue #204 records that #188 and #216 must each change their rule before they archive. #216's *Every model step of an execution counts as a worker run* (at ef97cc9a) has each
-model step send such a report, save a step that runs a prompt fixed in Igor's code and is given
+them); issue #204, which orders the open changes for archiving, records that #188 and #216 must each
+change their rule before either of them archives. #216's *Every model step of an execution counts as a worker run* (at a9a4644c) has each
+model step send a completed report, save a step that runs a prompt fixed in Igor's code and is given
 no text of the item. This change's read, fix round and archive step are each given the change, which
 is text of the item, so once #216 archives each sends one, as does a step another change adds before a push, such
 as #153's prose pass. #216's rule thus answers #153's question of which change specifies the
@@ -183,13 +186,14 @@ code, and a change request on such a head gets the revision a phase-two artifact
 change request at phase two is answered on the same branch*).
 
 Because the record is written before the push, a run killed after its push is finished from its
-record and never run again. A re-run of phase two on its own commits would need four rules this
+record and never run again. A phase two that lost its claim writes no record for its commit,
+so this guarantee does not cover it. A re-run of phase two on its own commits would need four rules this
 change does without: a line marking phase two's commits with the review they answer, so that
 the next rule could find them; an approval kept current through those commits, so that phase
 two could start again at all; a phase two answering a change request on them, since a phase-one
 revision would describe only the specification; and an empty commit recording the answer of a
-phase two that added nothing, so that the archive step read the current answer. For the same
-reason the record's write must land: where it fails, the run pushes nothing.
+phase two that added nothing, so that the archive step read the current answer. So that no
+push goes without a record, the record's write must land: where it fails, the run pushes nothing.
 
 Each follow-up issue a record lists is filed exactly once, after the push, so a run that ends
 without publishing files none, and no later run looks for an earlier run's issues to reuse. A
