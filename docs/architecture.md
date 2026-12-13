@@ -1149,10 +1149,19 @@ The mention's candidate gets past triage's skips of held, closed and in-flight i
 lane and its model call. An answer claims nothing and opens no artifact, so it takes nothing from
 a holder and reopens nothing closed, as the `directed-interaction` spec sets out.
 
+**A mention that may get work is triaged like a discovered candidate**, unlike one that only gets
+an answer: it goes through triage's lane and model call, and gets work where triage gives it work; which mentions may get work is
+`directed-interaction`'s *A mention narrows what an Igor may do*. Refusing direct requests, so that an
+Igor only ever works what it finds itself, would be a design principle eating a real use case:
+self-directed discovery is the novel part, not the only part.
+
 - **Requested work outranks discovered work**, and this cuts across the fleet-level priority
   ordering (§2.1): a request to a low-priority role is served ahead of a discovered item in a
   high one, because the ordering exists to allocate *spare* capacity rather than to ignore
   people.
+- **Ambiguity gets a question rather than a guess**, and nothing counts the questions: a
+  question costs a comment, and a bad guess costs a wrong artifact and somebody's time. The
+  item then waits, held back from triage by a record of the question, until someone answers.
 - **An Igor is never "busy", only out of budget.** It fans out subagents, so serial attention
   is not its constraint the way it is a human's. When it cannot take a request yet, it says so
   wherever it can: when none of the role's seats, the model subscriptions the role pays
@@ -1184,9 +1193,10 @@ No task in `directed-interaction` builds these. Building them is #162, which rem
 - **Beyond the reset-time reply, a request that waits for budget goes back to its requester**
   through the handoff machinery (§6.4).
 - **Requested work, which is served ahead of discovered work, is bounded per requester**, so one
-  person's requests cannot crowd out the role's discovered work. This bound covers work a
-  mention gets; answering, which does no work, is already bounded per requester by
-  `requester_share`.
+  person's requests cannot crowd out the role's discovered work. This bound covers a mention's
+  pickup, the run that works an open issue a mention asks to have worked. Other runs a mention
+  starts are bounded already: acting on an option the Igor offered spends from
+  `conversation_share`, and a filing run spends nothing after triage.
 - **Lore is queryable by humans, not only injected into agents.** "What's our convention for
   X?" is a legitimate question to put to an Igor. A question lore cannot answer is a
   repeated-retrieval miss, which is already a consolidation salience signal (§3.5), so questions

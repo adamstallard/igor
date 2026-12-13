@@ -164,11 +164,13 @@
   started a run, so the cycle, holding a read made before the reply, started a second. A process that replaces a crashed one starts with no run going, since the
   crash ended them all. No other process can start a second run: under #242, which archives before this change, one
   process serves a role, and a displaced process stops its workers before any of them makes a further
-  claim, publication or post, and a reply a worker posted before then answers the mention, so the mentions
-  source skips it. The TLA+ model, which has one serving process, checks the in-memory check:
+  claim, publication or post, and itself makes none once its last landed write to its serving
+  record is 20 minutes old, a check it makes before every claim, publication or post. That check
+  covers a filing run, which has no worker, since opening an issue is a post.
+  A reply a worker posted before the displaced process stopped it answers the mention, so the mentions source skips it. The TLA+ model, which has one serving process, checks the in-memory check:
   with it off, TLC finds two replies to one mention (`model/negative/NoInMemoryCheck.cfg`).
   Evidence: every run's transcript and outcome, the execution log's records among them, are written to the state branch, [task-execution spec](../task-execution/spec.md)
-  Evidence: #242's *A serving process that cannot rewrite its record stops its workers* has a displaced process stop its workers before any claim, publication or post, [#242](https://github.com/adamstallard/igor/pull/242)
+  Evidence: #242's *A serving process that cannot rewrite its record stops its workers* has a displaced process stop its workers, and make no claim, publication or post once its last landed write to its serving record is 20 minutes old, [#242](https://github.com/adamstallard/igor/pull/242)
 - **Rationale: A mention of unknown visibility holds a public store's watermark.**
   A visibility read can fail for a moment, as any GitHub read can, and dropping the mention would
   then lose a request from a public repository for good on one bad read. Keeping it in the waiting set would write it to the
@@ -251,3 +253,182 @@
   filtering what it writes, keeps the issue's words out of the reply. So this rule does not depend on #216's line check, an output filter that stops a reply repeating a private issue's lines; #216's
   change archives after this one, so its filter is not there for this rule to rely on.
   Evidence: GitHub lets a pull request be linked to, and close, an issue in another repository, with nothing tying the two repositories' visibility, so the issue's repository can be more private than the pull request's, [GitHub docs on linking a pull request to an issue](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue)
+- **Rationale: A mention narrows what an Igor may do.**
+  A mention gets work only where the Igor would take the work unasked, so a request changes which
+  item is taken first, never what the role may do, and an injected request cannot widen the role.
+  An assignee counts as a holder because `work-claiming`'s *An item someone else holds is not
+  claimed* forbids claiming an item assigned to a person. On GitHub an Igor's claim is its
+  `igor:<role>` label, which names no person, while an assignment names one, so the requirement
+  names both "holds" and "is assigned". The requirement defines a mention that may get work by
+  tests made before triage only, so that which mentions go to triage never depends on what triage
+  decides.
+  A role whose `allow` lacks `comment` gets no work from a mention: `directed-interaction` keeps no
+  mention to such a role waiting, and the role posts nothing for one. Work a mention got from such a role could
+  not wait for a seat, since nothing would bring the mention back, and could not be linked to the
+  mention, though every run a mention starts ends by linking it. Discovery still works the item
+  where its query returns it. A role whose claiming tracker is not GitHub gets no work from a
+  mention either. This change has a mention's work claimed first, and a role whose claiming tracker
+  is Linear would claim there, through a Linear adapter `main` does not have, so no test could check
+  the rules for claiming and filing on Linear. Their text waits in #251 for whoever adds that
+  adapter. An answer claims nothing, so it needs no such adapter, and such a role answers a request
+  for work as `directed-interaction` answers one on an item somebody else holds: with an answer and
+  no work.
+  Evidence: the in-force requirement, [work-claiming spec](../work-claiming/spec.md)
+  Evidence: `directed-interaction` keeps no mention to such a role waiting, since in its model's negative configuration, where every writer's mention waits, a role without `comment` keeps a mention it never answers waiting for good, `model/negative/NoHoldOnlyAnswerable.cfg` against `model/Mentions.tla`, [directed-interaction model](../../changes/directed-interaction/model/Mentions.tla)
+  Evidence: `src/` on `main` holds `github-adapter.ts` and no Linear adapter, [src](../../../src)
+  Evidence: #251 holds this change's rules for a role that claims on Linear, [#251](https://github.com/adamstallard/igor/issues/251)
+- **Rationale: A waiting filing verdict's title is kept only in memory.**
+  Triage's title for a filed issue is drawn from the mention's words, which a waiting verdict's record
+  on the state branch never holds, since those words may be private while the branch is public, so
+  a filing verdict that waits keeps its title in memory. Keeping only the verdict's kind
+  would leave the filing run with no title, and asking triage again on every cycle would spend a
+  model call each time; triaging again only after a restart spends one call, and only then.
+  Evidence: `visibility-guard` keeps a private repository's text off a public state branch, writing a run's records without their content where it cannot rule that out, [#220](https://github.com/adamstallard/igor/pull/220)
+- **Rationale: An issue filed for a mention from a more private repository says only that a mention asked for it.**
+  A repository more private than the one the issue lands in keeps out readers that one lets in.
+  Copying the mention's words would show them to those readers, and a link or the repository's
+  name would still tell them that the private repository exists and that someone there asked for
+  this, so the issue says only that a mention asked for it. The reply on the mention links the
+  issue, so the person who asked can find it. The issue carries the filing intent's random
+  identifier, which names nothing, so a filing run that lost track of its call can still find the
+  issue it opened.
+  Evidence: a private repository's issues are visible only to people given access to it, and an internal one's to the enterprise's members, [GitHub's repository visibility docs](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility)
+- **Rationale: An answer to a question the Igor asked may be acted on.**
+  A reply chooses an option in a comment that mentions the Igor, not by ticking a checkbox in the
+  description. Who ticked a box shows only in GraphQL's edit history, while the mentions source
+  lists comments over REST, where each one names the author whose write access the Igor checks.
+  A reply that chooses an option but mentions a different Igor gets only that Igor's answer,
+  since it did not author the artifact; a person who wants that Igor's role to do the work opens
+  an issue for that role, or asks for one to be filed. So no Igor acts on another Igor's artifact
+  because a person chose one of its options.
+  Evidence: GitHub reports who edited a description only through GraphQL's `userContentEdits`, [GitHub's GraphQL reference](https://docs.github.com/en/graphql/reference/interfaces#comment)
+  Evidence: #156 settles that on GitHub every Igor is a GitHub App, and rules out one Igor's review acting on another Igor's work, [#156](https://github.com/adamstallard/igor/pull/156)
+- **Rationale: A person with write access can have an Igor file an issue.**
+  The issue goes in the repository of the item the work is for, where that work is tracked: for a mention on the Igor's pull request, the repository of the issue the pull request is for. Filing grants nothing, since a person with write access to the repository it lands in could
+  open the issue themselves. Where the mention's repository is more private than the one the issue lands in, the issue says
+  only that a mention asked for it, as the rationale entry *An issue filed for a mention from a
+  more private repository says only that a mention asked for it* explains. No `@` in the issue notifies anybody, which keeps the people a request names from being
+  pinged by an issue they did not ask for; the `surface-adapter` entry *A reply or issue a tracker adapter
+  posts notifies nobody* says how.
+  Evidence: a private repository's issues are visible only to people given access to it, [GitHub's repository visibility docs](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility); write access includes opening issues, [GitHub's repository roles](https://docs.github.com/en/organizations/managing-user-access-to-your-organizations-repositories/managing-repository-roles/repository-roles-for-an-organization)
+  Evidence: `@` followed by U+200B in an issue body the App opened notified nobody, while a bare `@` did, [surface-adapter decisions](../surface-adapter/decisions.md)
+- **Rationale: A run doing work gets the issue it works in full.**
+  A run acting on an option chosen on the Igor's pull request does the work of the issue that
+  pull request is for, and a mention's pickup does its issue's work, each as any pickup of that
+  issue does, publishing where any such run publishes. A pickup of an issue in a private
+  repository, whose pull request is in a public one, also works on that pull request and posts
+  there, so a run doing work exposes nothing a pickup does not. No rule guards what such a run
+  posts; that exposure is the one every pickup already has, and `directed-interaction`'s link rule
+  covers answer-only runs alone.
+  Evidence: GitHub lets a pull request be linked to, and close, an issue in another repository, with nothing tying the two repositories' visibility, [GitHub docs on linking a pull request to an issue](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue)
+- **Rationale: Under a refused-command condition a mention is held only once triage gives it work.**
+  A mention held under a condition about a refused command is one that triage gives work other
+  than filing an issue. The run doing that work runs the role's commands, so it can be the
+  condition's probe. A filing run starts no worker and so runs no command, so it cannot test the
+  fault; a mention asking
+  for one is not held, and its issue is filed and the mention answered. Whether a mention gets
+  work is triage's verdict, so triage judges it before anything holds it.
+  Evidence: `exercisedNothing` treats a run as testing nothing only where it started no worker or its credential was refused, [src/conditions.ts](../../../src/conditions.ts)
+- **Rationale: A mention's triage call is answering spend.**
+  A mention that may get work costs a model call before anyone knows whether it asks for work,
+  so mentions could spend triage calls without limit. Counting the call as answering spend bounds
+  it by `conversation_share`, and one person's calls by their part of it, the same bounds that
+  hold answers. A pickup's own run spends as any pickup does, so once triaged it may start
+  while the share is spent; only the call that chose it waits for the share. At a share of 0 nothing would
+  ever pay for the call, and pickups run with answering off, so there the call counts only toward
+  the role's budget, as the triage of any discovered candidate does.
+  Evidence: a requester's part is a fraction of `conversation_share`, and a mention's pickup runs with `conversation_share` at 0, [directed-interaction spec](../../changes/directed-interaction/specs/directed-interaction/spec.md), [mention-work spec](../../changes/mention-work/specs/directed-interaction/spec.md)
+- **Rationale: A mention on an artifact whose item cannot be worked gets only an answer.**
+  Where the role's lore store is public and the item the artifact is for is in a repository that
+  is not, `visibility-guard` skips that item before triage every cycle. The mention is on a public
+  pull request, since `directed-interaction` hands on no mention from a private repository while
+  the store is public, and the mention would then wait for good, since nothing answers or releases it, so it gets only
+  an answer. A visibility read that fails is retried each cycle, so that mention waits instead,
+  and is released after 24 hours of failed reads, as any mention whose visibility cannot be read.
+  Evidence: a candidate whose repository and the store are a mismatch is skipped before triage, [visibility-guard spec](https://github.com/adamstallard/igor/pull/220)
+- **Rationale: A run that ends to be started over leaves its mention waiting.**
+  A run doing work for a mention can end without publishing in two ways. Its `igor serve` process
+  may be unable to take a step, such as #150's consistency read when no seat frees up there within
+  #150's wait for one; or a
+  `stuck-conditions` stop may end it. Either way, a later run starts that work over and answers
+  the mention. A failure
+  reply would count as the answer and ask the person to mention the Igor again, though nothing is
+  broken and the answer is still coming. So the run posts nothing, and its end record does not count as the mention's
+  answer.
+  Evidence: a two-phase run that cannot finish in its process ends without publishing, posts only a handoff its cause requires, releases its claim, and is started over by any Igor of the role, [#150](https://github.com/adamstallard/igor/pull/150)
+- **Rationale: A claim taken for a mention holds back a second answer.**
+  After a takeover the same item comes back twice: as a claim the new process adopts, and as the
+  mention handed on again. The adopted claim's run answers the mention, and the mentions source
+  skips the mention while that claim is held, as it does for a claim the process took itself.
+  Without the skip, the item would get two pickups; without the adopted run answering, the
+  mention would never be answered.
+  Evidence: a process taking over adopts each claim the Igor itself set, catching up and giving back one on an item with the Igor's open pull request and triaging any other again, to work it under a fresh claim message or give it back, [#242](https://github.com/adamstallard/igor/pull/242)
+- **Rationale: A requested item records who asked and what they said.**
+  A requester's words go to the state branch with no check of this change's own. #220's guard
+  re-reads the visibility of a run's own repository before writing that run's records. Under a
+  public store, `directed-interaction` hands on no mention from a repository that is not public,
+  so words from such a repository reach a run only where the store is made public after the cycle that handed
+  the mention on. Of the records this change adds, the kept triage verdict holds only the kind of
+  work it names and any chosen option. The question record, written by a run that asks the
+  person a question, and a filing run's intent record, which keeps triage's title drawn from the
+  mention, are written alongside that run's other records, so the guard's re-read of the run's
+  repository covers them. One case remains, arising only where the store, the
+  repository holding the state branch, is made public after the cycle that handed the mention on:
+  a mention on a private pull request for a public issue. The mention is on the private pull
+  request, but its run works the public issue, so the guard re-reads only the issue's public
+  repository and would write the private words. Closing that needs
+  the guard to re-read the mention's repository too, which is `visibility-guard`'s to add. This change adds no guard of its own: the case needs a
+  store made public after a mention was handed on, and a second guard here would duplicate that
+  change's. One guard then
+  keeps private words off a public state branch, rather than this change also writing a link in
+  place of the words.
+  Evidence: #220's guard keys on the run's repository, [visibility-guard spec](https://github.com/adamstallard/igor/pull/220)
+  Evidence: `directed-interaction` hands on no mention from a repository that is not public while the store is public, [directed-interaction spec](../../changes/directed-interaction/specs/directed-interaction/spec.md)
+- **Rationale: A filing run records its intent before it files.**
+  The run records that it is about to file before it calls `createIssue`, and the issue's URL
+  before it replies. A run that stops after filing and before the URL record leaves an intent with
+  no URL; the next filing run lists the issues the App opened in that repository since the intent
+  and finds the one carrying the intent's identifier, so the stop costs no second issue. Search is not used,
+  since nobody measured how soon it indexes a new issue, while the listing showed the App's new
+  issue within 12 seconds. The run lists at least 60 seconds, five times that lag, after the
+  intent plus `createIssue`'s timeout, so a slow call cannot open the issue after the wait began.
+  It takes the intent's time from GitHub's clock, so the host's clock plays no part, and lists
+  from 150 seconds before it, a margin judged, not measured, against GitHub's servers' clocks
+  differing, that costs only a few more issues listed. So neither the lag nor any clock, the host's or GitHub's, makes the run miss an issue an earlier
+  call opened. Each Igor answers only the mention of itself in a comment, so no Igor files for another's
+  mention. For one
+  Igor, with the intent and the listing, only one case can cost a second issue: the state branch, holding the
+  intent, is lost, and the filing run's process stops before the run replies. While the run lives,
+  its process starts no second run for the mention (`directed-interaction`'s *A process checks its
+  own live runs before starting one for a mention*). That second issue, visible on the tracker and
+  closable by hand, is accepted rather than keeping a record that survives the state branch's
+  loss. The chat path still finds an earlier issue
+  by search; issue [#258](https://github.com/adamstallard/igor/issues/258) is to move it to a
+  record of the same kind.
+  Evidence: on 2026-12-13 `issues?creator=igor-generalist[bot]&since=…`, read with the App's token, listed issues 53 and 54 of igor-throwaway-tests, opened by the App a minute before (igor-throwaway-tests is a private repository; its links open only for its collaborators), [issue 53](https://github.com/adamstallard/igor-throwaway-tests/issues/53)
+  Evidence: on 2026-12-13 the same listing left out issue 57 of igor-throwaway-tests 5 seconds after the App opened it, and showed it 12 seconds after, [issue 57](https://github.com/adamstallard/igor-throwaway-tests/issues/57)
+  Evidence: with the listing off, TLC finds `NoSecondIssue` violated, `model/negative/Filing/NoLookUpIntent.cfg` against `model/Filing.tla`, [mention-work model](../../changes/mention-work/model/Filing.tla)
+- **Rationale: A filed issue with no reply gets one.**
+  The serving process posts the fixed reply only where no run the mention started is under way,
+  so the filing run's own reply and the fixed reply never both answer the mention.
+  Evidence: without that check, TLC finds `NoSecondReply` violated, `model/negative/Filing/NoSkipLiveRun.cfg` against `model/Filing.tla`, [mention-work model](../../changes/mention-work/model/Filing.tla)
+- **Rationale: A filing run is a run that claims nothing.**
+  Triage's model call already reads the mention to decide that it asks for an issue, so it also
+  gives the title. A worker would add nothing the issue needs, since the issue carries the
+  requester's own words, or, from a more private repository, only that a mention asked for it, and it would spend a seat and the share,
+  run commands, and read the item's context, including a private issue the filed issue could
+  leak. With no worker the run spends nothing after triage, whose model call a seat pays for, waits for no seat, worker
+  slot or share once triaged, and cannot test a refused command's fault.
+  Within one role, the only use a claim on the mention's item would have is to keep a second run
+  for the same mention from starting while the first is under way. The start record an answer-only run already
+  writes does that: one process serves a role, so no second process starts a run before reading
+  that record. A claim would also
+  be blocked in a scope a refused-command condition stops, though filing is not held there, and
+  would need a claim comment on the mention's item, and a release of that claim when the run
+  ends, though nobody works that item. Across Igors, a claim would also make the item held for a
+  second Igor mentioned in the same comment, so that only one of them filed. Without it, such a
+  comment gets one issue from each Igor, which is no duplicate, since the person asked each Igor
+  for one.
+  Evidence: triage's model stage reads each candidate that reaches it, [work-triage spec](../work-triage/spec.md)
+  Evidence: one process serves each role, [#242](https://github.com/adamstallard/igor/pull/242)
+  Evidence: a condition's scope takes no new items until it clears, [stuck-conditions spec](../stuck-conditions/spec.md); triage skips an item another party holds, [work-triage spec](../work-triage/spec.md)
