@@ -190,7 +190,7 @@
       reads as it always does, is no signal: no reply, no checkout, no worker run,
       and the item unaffected either way. A stranger's comment, mention or not, still lifts a
       hand-back (an item deferred until someone answers) under `work-triage`, until #141's *Only a
-      writer answers a deferral* archives, right after this change in #204's order; this change
+      writer answers a deferral* archives, after this change and #257 in the archive order issue #204 sets; this change
       leaves that gap as it is. Until #141 archives, one Igor's reply lifts a hand-back another Igor set, since `work-triage`
       lets anyone other than the Igor that set it lift one. #141's rule limits lifting to writers, and
       a permission read shows an App's bot account without write access, so that rule closes the
@@ -249,11 +249,12 @@
       started, as a claim's re-read does; on a stop, post nothing and write the end record marked
       stopped. A run that failed because its seat's budget ran out posts no failure reply; one that
       failed for any other reason, such as an unset seat token, replies with the line below, which
-      answers the mention. The line may be reworded, but must keep the invitation to mention
-      the Igor again:
+      answers the mention. The line may be reworded, but must keep two things: the cure key, which names what is stuck without quoting a refused
+      command, and the invitation to mention the Igor again. Where the failure has no cure key,
+      leave out the parenthesis:
 
       ```
-      I could not answer this. Once the problem is fixed, mention me again and I will try once more.
+      I could not answer this (cause: <cure key>). Once the problem is fixed, mention me again for a new answer.
       ```
 - [ ] 3.3c When a run's reply fails, for any reason, write the end record marked
       unanswerable. 1.2c skips such a mention, 1.1 stops holding the watermark below it, and the
