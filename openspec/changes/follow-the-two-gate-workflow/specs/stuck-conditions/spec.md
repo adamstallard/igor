@@ -127,12 +127,11 @@ step of it counts as any does.
 
 ### Requirement: A probe row holds back no run its condition lets start
 
-Though #228's *A held scope stops only claims and bids* has a probe row stop an Igor taking a new
-item in the probe row's scope, a probe row SHALL hold back no resume that finishes a run cut short
-(the App credential's condition aside, under which no finish is tried) and, while the drafts
-condition is open, no resume of an artifact already open and no build after a merged
-specification, though each takes its item: `stuck-conditions`' own rules let these start while
-the condition stops the scope.
+Though #228's *A held scope stops only claims and bids* has a probe row stop new items in its
+scope, a probe row SHALL hold back no resume that finishes a run cut short (save the App
+credential's, under which no finish is tried). The drafts condition's probe row SHALL hold back no
+resume of an artifact already open, a revision included, and no build after a merged
+specification. Each of these takes its item, but the condition itself lets it start.
 
 #### Scenario: A finish runs while a probe row holds the role
 
@@ -336,11 +335,11 @@ under which a voided probe item settles nothing; a taken item used up the probe 
 
 ### Requirement: One row starts the cooldown after a drafts probe's run
 
-Of a drafts probe's end or void row that would start a further cooldown and the other rows
-meeting the condition in the cooldown the probe followed, that cooldown's occurrence row aside,
-the first in storage order SHALL start the next cooldown and the rest none: an exception to the
-two further-cooldown requirements above and to #228's *An occurrence row carries an identifier,
-and a cooldown has one occurrence row*, which lets only a meeting row win.
+Of a drafts probe's end or void row that would start a further cooldown, and the rows meeting
+the condition in the cooldown the probe followed (that cooldown's occurrence row aside), only the
+first stored SHALL start the next cooldown, longer where a meeting row is among them (#228's *A
+condition's probe items are judged together*). This is an exception to the further-cooldown rules
+above and #228's *An occurrence row carries an identifier, and a cooldown has one occurrence row*.
 
 #### Scenario: A build's refused draft while the probe runs leaves the probe's end row starting nothing
 
@@ -354,8 +353,12 @@ and a cooldown has one occurrence row*, which lets only a meeting row win.
 
 #### Scenario: A probe's end row stored ahead of a later refused draft starts the next cooldown
 
-- **WHEN** two Igors each took a drafts probe item after the same cooldown, as #228's take rule
-  allows at midnight, the first's run opens no pull request and its end row is stored, and the
-  second's draft is then refused
+- **WHEN** two Igors each took a drafts probe item after the same cooldown, as the midnight
+  exception in #228's *Exactly one Igor takes a due probe, decided by the log after it writes*
+  allows, the first's run opens no pull request and its end row is stored, and the second's
+  draft is then refused
 - **THEN** the first's end row starts the next cooldown, and the second's refused-draft row,
   though it meets the condition in the cooldown both probes followed, starts none
+- **AND** that cooldown is longer than the one both probes followed: the second's row is a probe
+  item of that earlier cooldown, judged with the first once both probe rows have ended, and it met
+  the condition
