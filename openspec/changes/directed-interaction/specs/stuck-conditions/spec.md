@@ -26,18 +26,26 @@ so that its Igor takes the item on that requirement's checks of the log alone.
 
 ### Requirement: A refused-command condition does not stop an answer-only run
 
-A refused-command condition SHALL NOT stop or end an answer-only run if *No answer-only mention is
-held for a refused-command condition* leaves its mention unheld, so it posts its answer, setting
-aside *A condition that stops a scope stops its runs that claim nothing*, *A stop ends the runs
-under way in its scope, unpublished, and they start over*, *A run under way rereads the log once
-per keepalive interval* and *A run rechecks the stop just before each write outside the execution
-log*.
+A refused-command condition SHALL NOT stop or end an answer-only run through any of these four
+requirements, though any other condition does: (1) *A condition that stops a scope stops its runs
+that claim nothing*; (2) *A stop ends the runs under way in its scope, unpublished, and they start
+over*; (3) *A run under way rereads the log once per keepalive interval*; (4) *A run rechecks the
+stop just before each write outside the execution log*. No run knows in advance if it needs the
+command.
 
 #### Scenario: An answer under way when a refused-command condition opens is posted
 
 - **WHEN** an answer-only run is under way, and a condition about a refused command then stops its
   role
 - **THEN** the run goes on and posts its answer, and its mention is answered
+
+#### Scenario: A second condition opening mid-run still ends an answer under way
+
+- **WHEN** an answer-only run is under way while a refused-command condition stops its role,
+  whether that condition opened before or during the run, and a condition about an unset seat
+  token then stops the seat it runs on
+- **THEN** the run's reread of the execution log or its check before posting shows the seat's stop, and it ends without
+  posting, and its mention waits
 
 ### Requirement: An answer-only run under a refused-command condition settles nothing
 

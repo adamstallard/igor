@@ -106,9 +106,9 @@
       cycle already holds may not include the mentioning comment; reuse them only where they do
 - [ ] 1.2b Check the mention's author's write access in the mentions source, before it hands
       the item on, so a stranger's mention never brings an item to triage
-- [ ] 1.2c Every answer ends with a reply from the role's bot account linking the mention. Three
-      replies do not count as that reply: one giving only the hour a seat returns, from 1.2g; one saying only that the role is
-      paused (1.2h); and one saying only that the answer waits for `conversation_share` (5.0a). The mentions source skips a mention that has any of the following: an end record marking it unanswerable, a reply that counts, a run answering it, or a run that a stop ended (a stop from anyone, write access or not, as `work-claiming` reads one, ended the run)
+- [ ] 1.2c The reply that answers a mention is one from the role's bot account linking it. Three
+      replies the mentions source posts while a mention waits do not count as that reply: one giving only the hour a seat returns, from 1.2g; one saying only that the role is
+      paused (1.2h); and one saying only that the answer waits for `conversation_share` (5.0a). At each cycle the mentions source hands on no mention that has any of the following: an end record marking it unanswerable, a reply that answers it as defined above, a run answering it (a start record with no end record, while the process that wrote it serves the role), or a run that a stop ended (an end record marked stopped). An unanswerable end record, an answering reply and a run a stop ended each end the mention's wait; a run answering it only keeps it from being handed on. A stop is any comment `work-claiming` reads as one, whoever posted it, write access or not: a stop only withholds work, so it needs no authority, and a stop that ended the mention's own run tells the Igor to leave that work, so the mention gets nothing more. So someone without write access can end the wait of a mention by someone with write access. The source does not skip a mention whose end record says a condition ended its run: once the condition clears, a new run can answer it
 - [ ] 1.2d Read a comment that is a stop under `work-claiming` as a stop, never as a request, and
       a go-ahead that lifts a stop in force as a go-ahead, never as a request. A go-ahead where no
       stop is in force is an ordinary mention
@@ -306,6 +306,15 @@
       ```
       I could not answer this (cause: <what is stuck>, fixed in <the role's or the organization's> configuration). Once that is fixed, mention me again for an answer.
       ```
+- [ ] 3.3f While an answer-only run is under way, read the execution log at least once per
+      `stuck-conditions` keepalive interval and again just before posting its reply, as `stuck-conditions`' *A run
+      under way rereads the log once per keepalive interval* and *A run rechecks the stop just
+      before each write outside the execution log* say. Where a read shows a condition stopping
+      any scope the run is in (its seat, its role, the instance serving it, or the whole Igor), end the run without
+      posting and write its end record marked ended by a condition. Do not end the run for a
+      refused-command condition, which never ends an answer-only run, nor for the condition the run
+      is the probe of. 1.2c does not skip a mention whose run a condition ended; the mention keeps waiting
+      for a new run
 - [ ] 3.3c When a run's reply fails, for any reason, write the end record marked
       unanswerable. 1.2c skips such a mention, it stops waiting (1.1), and the
       cycle's report names it
