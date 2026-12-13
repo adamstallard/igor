@@ -2861,20 +2861,6 @@ SHALL start no second fix round.
 - **WHEN** the first read reports no finding
 - **THEN** the loop starts no fix round and no second read
 
-### Requirement: A fix round or archive step for a mention gets a more private issue only as a link
-
-Where a fix round or archive step follows a mention's run, it SHALL get any issue it draws on whose
-repository is more private than the pull request only as a link, never its text or comments, as #140's *A
-run whose reply is more public than an issue it draws on gets only a link to it* has the
-mention's run.
-
-#### Scenario: A fix round after a mention on a public pull request sees its private issue as a link
-
-- **WHEN** someone mentions the Igor on its pull request in a public repository, the pull
-  request is for an issue in a private repository, and the read after the mention's run
-  reports a finding
-- **THEN** the fix round gets that issue only as a link, and none of its text or comments
-
 ### Requirement: A read the budget does not admit waits, with nothing posted
 
 Where the budget gate refuses a read or the fix round, or a seat's limit cuts either off, the
@@ -3090,7 +3076,7 @@ under which the probe item's run row would name them.
 - **WHEN** a probe run's step row failed, the run voided its probe rows, and the run then ends
 - **THEN** the row that records its end names none of those probe rows as rows it ends
 
-### Requirement: A step row that lands beside its void rows counts as no run
+### Requirement: A late step row, or end row in its place, settles nothing
 
 Where a probe run's step row, or end row in its place, it gave up on lands beside void rows of
 the same run naming its probe rows, the row SHALL settle nothing and, unless it is that end row,
