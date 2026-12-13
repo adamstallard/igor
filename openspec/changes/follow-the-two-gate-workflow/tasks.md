@@ -49,10 +49,9 @@ Code is cited by file and name; line numbers drift.
       *Open Questions*
 - [ ] 3.5 A code-host read, only for an own open artifact on a two-phase role with a decisive
       review, of three things: the paths the pull request changes, which tell whether a
-      specification holds other paths (the phase itself is read from 9.5's execution-log entry); the
+      specification holds other paths (the phase itself is read from the execution log, 13.25); the
       commits since each review, which tell whether each review is still current (only a
-      two-parent merge of the base with no resolved conflict leaves it current, save 13.65's
-      marked commits for the approval they name); and the Igor's own replies on the artifact, each
+      two-parent merge of the base with no resolved conflict leaves it current); and the Igor's own replies on the artifact, each
       naming the review ids it answers in a fixed, machine-readable line that the loop writes,
       which gives "answered". No other post counts, and the loop strips any such line from the
       worker's text. Tell a merge with no resolved conflict by merging the commit's parents again
@@ -301,8 +300,8 @@ Code is cited by file and name; line numbers drift.
       entry gets a new issue. Where `createIssue` fails, the run ends without publishing (13.59)
 - [ ] 9.11 Tests for each scenario of the requirements that 9.3 and 9.10 name
 - [ ] 9.4 Where nothing outside `openspec/changes/` differs between the worker's tree and the
-      parent of phase two's first commit off the base (13.65), or the head the run started on where
-      no commit is marked, the run makes no commit, leaves the title and
+      newest commit on the branch that a phase-one run's 13.25 entry names, or the head the run
+      started on where no entry names one, the run makes no commit, leaves the title and
       body unchanged, replies on the pull request naming the review it answers, and releases
       without deferring the item (`graceful-handoff`'s *A two-phase run with nothing to publish hands off on
       its pull request*)
@@ -327,7 +326,7 @@ Code is cited by file and name; line numbers drift.
       and body* and *A phase two that implements nothing hands off*
 - [ ] 9.8 *A change request after the archive is answered where the requirements now sit*: where
       the change's directory is under `openspec/changes/archive/` on the artifact's branch, the
-      Igor's prompt for a revision, or for a phase two answering a change request (11.3), tells the worker that the change's requirements now sit in
+      Igor's prompt for a revision tells the worker that the change's requirements now sit in
       `openspec/specs/`
 - [ ] 9.9 Tests for each scenario of the requirement that 9.8 names
 
@@ -385,14 +384,7 @@ Code is cited by file and name; line numbers drift.
 - [ ] 11.1 `actionableReview` applies past phase one too, returning `revise-implementation` for
       a change request only, and `universalSkip` admits it
 - [ ] 11.2 Revise without the filter, then update the title and body
-- [ ] 11.3 *A change request on a head holding phase two's commits is answered by phase two*:
-      where an own phase-one artifact's branch holds a commit carrying 13.65's line and
-      `actionableReview` finds a change request, `planCycle` resumes it as phase two (9.2 to 9.5), with
-      the change request's body and inline comments given to the worker as 8.2 gives them, and
-      13.65's line naming the change request, so these commits do not keep the approval current,
-      which the change request outweighs; the run also posts 8.2's reply naming the change
-      request and asks its author to review again
-- [ ] 11.4 Tests, with one for 11.3's scenario
+- [ ] 11.3 Tests
 
 ## 12. Documentation
 
@@ -429,9 +421,10 @@ Code is cited by file and name; line numbers drift.
       release with no handoff as the exception to §6.4's rule that exhaustion produces a posted
       state-of-work. In §5.0.2, which says correctness never depends on state, add that a
       two-phase run takes every step in the process that started it, keeps what it withholds in
-      that process's memory, and leaves nothing for a later cycle to finish; a late request and a read-due resume
-      are acts of their own that take up no run, and a phase two killed after its push leaves
-      its approval current, so phase two starts again on the pull request's head
+      that process's memory, and logs 13.25's entry, holding the texts it will publish, before its push, so that a later
+      cycle can make from that entry each write a run killed after its push left (a late
+      finish); a late request, a late finish and a read-due resume are acts of their own that
+      take up no run
 - [ ] 12.6 *The first refused draft opens the drafts condition* (`stuck-conditions`): in
       `igor.config.example.yaml`'s comment on the condition settings and the comment on
       `thresholdFor` in `src/conditions.ts`, whichever text is on `main` (#224's rewrite where #224 is on `main`), name `role:<role>:drafts` (13.39) beside the App credential's key, as the other key that opens on its first occurrence whatever `threshold` says
@@ -468,9 +461,8 @@ Code is cited by file and name; line numbers drift.
       (`surface-adapter`, 6.4),
       with a test for the scenario *A non-closing reference closes nothing*
 - [ ] 13.5 Tests for every scenario of *An artifact is at phase one until phase two has published on
-      it* and *A specification that holds other paths is still a specification* (9.5's execution-log
-      entry gives the phase, and 3.5's changed paths up to the first commit carrying 13.65's
-      line tell whether other paths are held), *An item's
+      it* and *A specification that holds other paths is still a specification* (the execution log gives
+      the phase, 13.25, and 3.5's changed paths tell whether other paths are held), *An item's
       first run is one with no artifact of the Igor's open or merged*, *A resumed
       run commits onto the artifact's head* and *Each review request follows a consistency read*,
       and of the requirements this change adds to `work-claiming`, `task-execution` and
@@ -624,14 +616,25 @@ Code is cited by file and name; line numbers drift.
       tree*: 13.10 builds its guard on spec-check's script and on git, and 9.3 its guard on
       `openspec validate`. Task 9.11 tests *The archive step is budgeted and confined to
       `openspec/`*
-- [ ] 13.25 *A request for review that could not be made is made on a later cycle*: before
-      its push, after its last check of the claim, a run writes an execution-log entry, with a
-      row kind of its own so that code counting runs in the log skips it, naming the commit it
-      is about to push and the people it is to ask (the role's `reviewers` after a first run or
-      phase two, the answered reviews' authors after a revision, and after a mention's run
-      nobody but a reviewer 13.38 asks again). A failed write of the entry stops nothing: the
-      run goes on to its push. The run adds to the entry, in rows of the entry's kind, each
-      login 7.3 lists as refused. Each
+- [ ] 13.25 *A run logs its review-request entry before its push, and a failed write publishes
+      nothing*, *A later cycle finishes the writes a run left after its push* and *A request for
+      review that could not be made is made on a later cycle*: before its push, after its last
+      check of the claim, a run writes an execution-log entry, with a row kind of its own so that
+      code counting runs in the log skips it, naming the commit it is about to push, whether the
+      run is a phase two, the review ids it answers, the people it is to ask (the role's
+      `reviewers` after a first run or phase two, the answered reviews' authors after a revision,
+      and after a mention's run nobody but a reviewer 13.38 asks again), and the title, body and
+      reply it will publish, taken from the held store (13.63). Where that write fails after the
+      tries *A state-branch write that lost a race is made again* allows, the run pushes nothing,
+      ends without publishing (13.59) and counts as failed in the cycle's report. A lost claim's
+      commit (13.2) writes no entry. The run adds to the entry, in rows of the entry's kind, each
+      login 7.3 lists as refused. Each cycle, before `planCycle` starts any run, for each own open
+      two-phase artifact whose item passes the stop and deferral gates and is not claimed, and
+      whose branch holds the commit of such an entry (the code host's comparison of that commit
+      with the head), take the newest such entry and make each write its run left, each only where it is
+      missing: the reply, where none of the Igor's replies names the entry's reviews (3.5); and,
+      for a phase two, the title and body, where they differ from the entry's; the linkage,
+      where the body lacks it; and 9.5's entry, where the log lacks it. Each
       cycle, for each own open two-phase artifact on which no read is due by 13.3 and
       `actionableReview` finds no actionable review, whose item is neither deferred, claimed nor held after a flag (13.69), and whose head commit has such an entry, read the permission
       (4.1) of each person the entry names for whom the pull request's timeline shows,
@@ -641,8 +644,8 @@ Code is cited by file and name; line numbers drift.
       in a row of the entry's kind, which run-counting code skips, that names the entry's head commit
       and, where #99 is on `main`, carries the refusal's status and the place it came from, as #99
       has a failure record carry them; this task reads that row with the
-      entry. Take no claim and start no run for it. Tests for
-      each scenario, *A run killed after its push gets its review requested later* among them
+      entry. Take no claim and start no run for either act. Tests for each scenario, *A run killed
+      after its push gets its review requested later* among them
 - [ ] 13.26 `stuck-conditions`' *A spec-check script that cannot run is an occurrence without a
       handoff*, *A cycle on which the script runs ends the spec-check key's count*, *An open
       spec-check condition clears on a passing check at a cycle's start* and *While a condition
@@ -704,11 +707,7 @@ Code is cited by file and name; line numbers drift.
       it as the trailer `Requirements-met: yes` or `Requirements-met: no` on the worker's
       commit; the fix round's prompt (13.14) at phase two asks
       for the same line, and its answer goes as the same trailer on the read's commit. 9.3
-      reads the newest such trailer among the commits of the run's branch that are not on its
-      base. *A phase two that adds nothing records its answer in an empty commit*: where a
-      phase two's worker leaves the tree as the head has it, on a head with a commit carrying
-      13.65's line, the loop makes an empty commit (`--allow-empty`) carrying the trailer and
-      13.65's line, with a test for its scenario.
+      decides on the newest answer the run's own worker or fix round gave.
       *A branch name already taken gets a number*: where `branchFor`'s name, or the `-build`
       name of 10.2, is already a ref in the repository, the loop tries the name with `-2`,
       `-3` and so on added. 3.7's pattern compares nothing after the hyphen that follows the item's number, so
@@ -722,8 +721,7 @@ Code is cited by file and name; line numbers drift.
       requirements; 13.27 tests the `Spec-check:` trailer requirement
 - [ ] 13.33 *An approval of a specification that holds other paths is answered, not built*
       and *After that reply, the next approval starts phase two*: where no 9.5 entry names an own open
-      artifact, 3.5 finds, among the changes before the branch's first commit carrying
-      13.65's line, a path outside the specification path, and `actionableReview` finds an approval, the loop looks
+      artifact, 3.5 finds a path outside the specification path, and `actionableReview` finds an approval, the loop looks
       among its own replies on the artifact for the fixed line of task 14.6. Where there is
       none, the loop posts the reply of 14.6 itself, with no claim, no claim message and no
       worker run; the reply carries 3.5's line naming the approval it answers, and the
@@ -732,9 +730,7 @@ Code is cited by file and name; line numbers drift.
       artifact whose other paths were removed is at phase one, and the loop treats it as any
       phase-one artifact. Where a worker's final message ends with neither line of 14.5, 13.32 writes
       `Requirements-met: no`, and 13.2's commit after a claim lost at phase two carries
-      `no` too. So each commit of a phase-two worker's work carries the trailer; 13.65's
-      line tells where phase two's commits begin, and 9.5's execution-log entry whether phase two has
-      published. The loop strips 14.6's fixed line from every
+      `no` too. So each commit of a phase-two worker's work carries the trailer. The loop strips 14.6's fixed line from every
       text a worker wrote before posting it, as 3.5 and 10.3 strip theirs. *A reply that answers a review is posted whatever the role allows*:
       the three replies it names skip the `allow` check for `comment`. *A two-phase reply
       or review request the loop makes itself needs no claim* (`work-claiming`): this
@@ -1032,10 +1028,10 @@ Code is cited by file and name; line numbers drift.
       free seat. Tests for each scenario of
       the four requirements
 - [ ] 13.60 *A two-phase run ends in the process that started it*: no path of `planCycle`
-      resumes or finishes a run that an earlier cycle or another process started. No act
+      resumes a run, or takes up its steps, that an earlier cycle or another process started. No act
       between runs takes up an earlier run's steps: 13.15's read-due resume is a run of its own,
       with a fix round but no worker, started only where nobody holds the item's claim; 13.25's
-      late request, 13.33's claimless reply to an approval of a specification holding other paths, and the claimless acts `work-claiming`
+      late request and late finish, 13.33's claimless reply to an approval of a specification holding other paths, and the claimless acts `work-claiming`
       lists take up no run either. Tests for each of its scenarios
 - [ ] 13.61 *An item whose first run ended without publishing holds its watermark back*: where
       a first run or a build ends without publishing, its `ItemRun` carries a field of its own,
@@ -1063,18 +1059,11 @@ Code is cited by file and name; line numbers drift.
       through the code that writes one and the rest beside it, and, where it is flagged, only
       a line for each saying it was withheld, and still writes the run's outcome; 13.64's step
       rows are written as each step ends (13.69). Tests for both scenarios
-- [ ] 13.65 *An approval stays current through its own phase two's commits*:
-      the loop writes the line `Igor-Phase-Two: <review id>`, naming the review it answers,
-      in the message of every commit a phase two makes (the worker's, a read's, the archive's
-      and the link commit), and `actionableReview` (5.1) counts an approval as current through
-      commits after it whose line names it, while no 9.5 entry names the artifact. 9.4 measures what
-      phase two implemented from the parent of the branch's earliest commit off its base carrying
-      such a line, or from the head the run started on where none does. *A phase two on
-      a head that holds its archive archives nothing*: where the head already holds the change
-      under `openspec/changes/archive/`, the loop starts no archive step, 9.2's prompt names the
-      change by that path, and 9.5's body says the change is archived, with the worker's reason
-      where it named a requirement as unmet.
-      Tests for both requirements' scenarios
+- [ ] 13.65 *A phase two on a head that holds its archive archives nothing*: where the head
+      already holds the change under `openspec/changes/archive/`, the loop starts no archive
+      step, 9.2's prompt names the change by that path, and 9.5's body says the change is
+      archived, with the worker's reason where it named a requirement as unmet. Tests for its
+      scenario
 - [ ] 13.64 *A two-phase run records each model step's cost as the step ends*: as each model
       step ends, `runItem` appends to `executions.ndjson` a row of a kind of its own, which the
       code that counts runs and conditions (`observes`, `conditionOf`, #173's count, the cycle
@@ -1309,16 +1298,14 @@ when phase two starts.
       two has published, as the state the processes share. Each rule of this change that the
       model checks is one of its constants, and under that constant's negative configuration TLC
       must find an invariant or property violated, and each invariant's comment names the requirement it checks. The
-      task is to build 11.3, 13.16, 13.25, 13.32, 13.59, 13.60, 13.63 and 13.65 so that each constant's rule holds
+      task is to build 13.16, 13.25, 13.59, 13.60 and 13.63 so that each constant's rule holds
       in the code: `PushAfterRead`, no push before the run's last read is recorded;
-      `EntryFirst`, 13.25's entry before the push; `LateRequest`, a late request after a kill
-      between the push and the review request; `FreshBranch`, a fresh branch where a pushed
+      `EntryFirst`, 13.25's entry before the push; `EntryMustLand`, no push after a failed write
+      of that entry; `LateRequest`, a late finish and late request after a kill between the push
+      and the review request; `FreshBranch`, a fresh branch where a pushed
       branch has no pull request open; `NothingOnGiveUp`, a run that ends without publishing
       pushes nothing; and `InProcess`, no process taking up a run another started: the held
-      store lives only in the starting process, so only that process can publish what it holds;
-      and `ApprovalOutlivesOwnPush`, an approval current through its own phase two's push, so
-      a phase two that was killed after its push and before its last step is run again; and `ChangeRequestGetsPhaseTwo`, a phase two
-      answering a change request on a head that holds a phase two's pushed commit. Where the build has to depart from a rule,
+      store lives only in the starting process, so only that process can publish what it holds. Where the build has to depart from a rule,
       change the model and its configurations first and run TLC. The workflow runs every
       configuration; when a configuration that must pass is added under `model/`, it is
       added to the workflow's list, while each one under `model/negative/lifecycle/` runs by glob. The

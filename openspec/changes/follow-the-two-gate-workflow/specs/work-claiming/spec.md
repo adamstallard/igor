@@ -94,10 +94,10 @@ direct an Igor through the holder field* has it, with no write access asked.
 ### Requirement: A two-phase reply or review request the loop makes itself needs no claim
 
 Whatever *An Igor claims before it starts* says of producing an artifact for an unclaimed
-item, the loop SHALL take no claim for three things `two-phase-workflow` has it do between
+item, the loop SHALL take no claim for four things `two-phase-workflow` has it do between
 runs: answering an approval of a specification that holds other paths, asking a reviewer it
-could not ask when the run ended, and asking whether to build a specification merged
-unapproved.
+could not ask when the run ended, making the writes a run left after its push, and asking
+whether to build a specification merged unapproved.
 
 #### Scenario: The late request for review takes no claim
 

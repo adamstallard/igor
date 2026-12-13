@@ -79,12 +79,12 @@ measured yet, each with a fallback.
   the hour, the run ends
   without publishing: it pushes nothing, releases its claim in silence save for a handoff
   `seat-budget`, `stuck-conditions` or #171 requires for its cause, and any Igor serving
-  the role may take the item for a new run. No later cycle takes up a run's steps. A later cycle may only ask the reviewers a killed run
-  did not ask (a late review request), or run a consistency read made due on an open artifact
-  by a change such as a base merge. A phase two killed after its push is not resumed: because
-  its approval is still current, an Igor starts a new phase two on the pull request's head,
-  and a change request on that head is answered by a phase two as well, since a phase-one
-  revision would describe only the specification on a branch that carries code. A run waiting
+  the role may take the item for a new run. No later cycle takes up a run's steps. Before its push a run logs an entry in the execution
+  log, holding the texts it will publish, and pushes nothing where that write fails. A later
+  cycle may only ask the reviewers a killed run did not ask (a late review request), make from
+  that entry the writes a run killed after its push left (a late finish), so no phase two runs
+  twice, or run a consistency read made due on an open artifact by a change such as a base
+  merge. A run waiting
   for a seat gets a freed seat before any other item's run of its role.
 - **Until a run ends, it publishes none of the texts a flagged run withholds.** A run is
   flagged where any of its model steps reports as met one of the categories #216 defines that a
@@ -148,10 +148,11 @@ Explicitly out of scope:
 started them. Two processes of the role take an item's runs; either can be killed between any
 two steps, the budget gate can refuse a step for longer than the run waits, and a person can review
 meanwhile. TLC checks what the code host and the execution log are left holding: nothing of a run
-that ends without publishing reaches the host (follow-up issues it filed are left out of the model), a start-over never builds on a branch an earlier run
-left without a pull request, a run killed after its push still gets its reviewers asked, and an approval leads to phase two
-publishing even where a phase two was killed between its push and its rewrite of the title and
-body, and no phase-one revision runs on a head that holds a phase two's pushed commit.
+that ends without publishing reaches the host (follow-up issues it filed are left out of the
+model); a start-over never builds on a branch an earlier run left without a pull request; a run
+killed after its push still gets its reviewers asked; an approval leads to phase two publishing
+even where a phase two was killed between its push and its rewrite of the title and body; and
+no phase-one run starts on a commit a phase two pushed.
 Each invariant's comment names the requirement it checks. Each lifecycle rule the change adopts is a
 constant of the model, TRUE as specified, and each configuration under `model/negative/`
 sets one FALSE and must fail. CI runs every configuration, those that must pass and those that

@@ -87,8 +87,7 @@ such a resume before it is claimed.
 
 - **WHEN** an item's in-flight artifact is this Igor's own phase-one artifact and carries an
   actionable change request
-- **THEN** it is not skipped, and is resumed for a revision, or for phase two where its branch
-  holds a commit that a phase two marked with the review it answered
+- **THEN** it is not skipped, and is resumed for a revision
 
 #### Scenario: A specification awaiting review is still skipped
 

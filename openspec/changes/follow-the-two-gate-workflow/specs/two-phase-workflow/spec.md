@@ -394,20 +394,6 @@ the moment of the merge.
 - **THEN** the approval was not current at the merge, and the merged artifact carried no
   actionable approval
 
-### Requirement: An approval stays current through its own phase two's commits
-
-An approval SHALL stay current through the commits of a phase two answering it until phase two
-has published, whatever *A review stays current through merges of the base and is answered only by name* says. The loop
-SHALL mark each commit a phase two makes with a line naming the review it answers. Phase two's
-first commit is the earliest such commit off the base; its work, and whether it holds other
-paths, are measured from its parent.
-
-#### Scenario: A phase two's own push leaves its approval current
-
-- **WHEN** phase two pushed its commits for an approval, and its process was killed before it
-  rewrote the title and body
-- **THEN** the approval is still current, and an Igor starts phase two again on it
-
 ### Requirement: An approval counts on a draft and with the item untouched
 
 The loop SHALL find an approval given on the artifact although the item itself has had no
@@ -463,22 +449,6 @@ again, and release the claim.
 - **WHEN** a revision has been committed
 - **THEN** the change request it answered is no longer current
 - **AND** nothing further happens until another decisive review is submitted
-
-### Requirement: A change request on a head holding phase two's commits is answered by phase two
-
-Where an actionable change request is on the Igor's own phase-one artifact, and the artifact's
-branch holds a commit a phase two marked, the Igor SHALL answer it with a phase two on the
-head, since that branch carries code, not a phase-one revision, whatever *A change request is
-answered on the same branch* says. That phase two SHALL give its worker the review as a revision's
-worker gets it, publish as any phase two does, and reply naming the change request and ask its
-author again.
-
-#### Scenario: A change request after a killed phase two starts phase two
-
-- **WHEN** a phase two pushed its commits and was killed before the loop logged that it had
-  published, and a person with authority then requests changes
-- **THEN** a phase two answers the change request on the pull request's head, and no phase-one
-  revision runs
 
 ### Requirement: A phase-one revision rewrites the artifact's body
 
@@ -602,8 +572,7 @@ commit on the existing branch. It is a worker run, and goes through the budget g
 The loop SHALL ask phase two's worker, and each later worker past phase one while the change is
 open, not to archive the change but to end by saying whether each of its requirements is met;
 ticked tasks are not the test, and the loop SHALL NOT judge. Where the worker names a
-requirement as unmet, or says neither, the loop SHALL NOT have the change archived, and, on a
-head holding no archive a killed phase two made, the body SHALL say that the change is open,
+requirement as unmet, or says neither, the loop SHALL NOT have the change archived, and the body SHALL say that the change is open,
 with the worker's reason.
 
 #### Scenario: A change the worker leaves open is published open
@@ -626,8 +595,7 @@ The loop SHALL record the answer of phase two's worker, and of each later worker
 while the change is open, in a line it writes in that worker's commit message: met, or not met,
 which an answer saying neither counts as. Where a fix round follows such a run, the loop SHALL ask
 its worker the same question and write that answer on the read's commit. To decide whether to
-start the archive step, the loop SHALL read the newest answer among the branch's commits not on
-its base.
+start the archive step, the loop SHALL use the newest answer the run's own workers gave.
 
 #### Scenario: A fix round that breaks a requirement stops the archive
 
@@ -635,19 +603,6 @@ its base.
   the fix round's worker says a requirement is no longer met
 - **THEN** the loop starts no archive step, and the body says that the change is open
 
-
-### Requirement: A phase two that adds nothing records its answer in an empty commit
-
-Where a phase two's worker leaves its tree as the branch's head has it, on a head that already
-holds phase two's commits not on its base, the loop SHALL record the worker's answer in an empty commit, marked
-as that phase two's, so that the archive step is decided on the current answer.
-
-#### Scenario: A phase two run again on its own work records a new answer
-
-- **WHEN** a phase two was killed after its push, and the next phase two's worker finds the
-  implementation present, changes nothing, and says every requirement is met
-- **THEN** the loop makes an empty commit recording that answer, and the archive step is decided
-  on it
 
 ### Requirement: The archive is a second step, after the consistency read
 
@@ -983,8 +938,7 @@ such a person.
 
 ### Requirement: A request for review that could not be made is made on a later cycle
 
-Before its push, a run SHALL log an entry naming the commit it will push and whom to ask; a
-failed write stops nothing. Each cycle, taking no claim, the loop SHALL check each own open
+A run's review-request entry names the commit it pushes and whom to ask. Each cycle, taking no claim, the loop SHALL check each own open
 two-phase artifact with no read due or actionable review, whose item is not deferred, claimed or
 held after a flag, and whose head commit an entry names. It SHALL ask each person with authority
 named there who, since that commit's push, was not asked, did not review and is not listed as
@@ -1015,6 +969,52 @@ refused.
 - **WHEN** a role reviewer with authority was asked for review after the artifact's newest
   commit, and has since removed that request
 - **THEN** a later cycle makes no further request of that reviewer
+
+### Requirement: A run logs its review-request entry before its push, and a failed write publishes nothing
+
+Before its push, a run that holds its claim SHALL log an entry naming the commit it will push,
+whether the run is a phase two, each review it answers, whom to ask, and the title, body and
+reply it will publish. Those texts have passed every step and are about to be published, so the
+entry may hold them, though the held store writes nothing to a file. Where the write fails, the
+run SHALL push nothing and end without publishing, and the cycle's report SHALL count the run as
+failed.
+
+#### Scenario: A run whose entry could not be written pushes nothing
+
+- **WHEN** the write of a phase two's review-request entry fails on its last try
+- **THEN** the run pushes nothing and ends without publishing, and the cycle's report counts it
+  as failed
+- **AND** once the claim is free, the approval starts a new phase two
+
+### Requirement: A later cycle finishes the writes a run left after its push
+
+Each cycle, taking no claim, for each own open two-phase artifact whose item passes the stop
+and deferral gates and is not claimed, and whose branch holds a commit a review-request
+entry names, the loop SHALL make from the newest such entry each write its run left unmade: the
+reply, and for a phase two the title, body, linkage and the entry recording that phase two has
+published. A write the artifact or the log already shows counts as made. This late finish
+SHALL precede any run on the artifact.
+
+#### Scenario: A phase two killed after its push is finished from its entry
+
+- **WHEN** phase two's run pushed, and its process was killed before it rewrote the title and
+  body
+- **THEN** a later cycle writes the title, body and linkage the run's entry holds, and logs that
+  phase two has published
+- **AND** no phase two starts again on the approval
+
+#### Scenario: A revision killed after its push gets its reply
+
+- **WHEN** a revision's run pushed, and its process was killed before it replied
+- **THEN** a later cycle posts the reply the run's entry holds, naming the change requests the
+  revision answered, and no revision starts again for them
+
+#### Scenario: A person's commit on top does not stop the finish
+
+- **WHEN** phase two's run pushed and was killed, and a person then pushed a commit onto the
+  branch
+- **THEN** a later cycle writes the title, body and linkage from the run's entry, and makes no
+  late request for review
 
 ### Requirement: A late request asks only for the head its entry names
 
@@ -1071,12 +1071,19 @@ the item.
 
 ### Requirement: A phase two that implements nothing hands off
 
-Where nothing outside `openspec/changes/` differs between the parent of phase two's first commit
-(or the head the run started on, where no commit carries phase two's line) and the worker's tree,
+Where nothing outside `openspec/changes/` differs between the worker's tree and the newest commit
+a phase-one run's review-request entry names on the branch (or, with none, the run's first head),
 the Igor SHALL make no commit and leave the title and body as they are. It SHALL reply on the
 artifact naming the review it answers, saying that nothing was implemented and naming each path
 the worker edited, none published, and SHALL release its claim. The same review SHALL NOT be
 acted on again.
+
+#### Scenario: Work a phase two left after a lost claim counts as implemented
+
+- **WHEN** a phase two lost its claim after its worker finished, its work went onto the branch,
+  and a later approval starts a phase two whose worker changes nothing
+- **THEN** that phase two does not hand off as implementing nothing, since the branch differs
+  from the commit the last phase-one run's entry names
 
 #### Scenario: An implementation confined to the spec path is not published
 
@@ -1088,14 +1095,14 @@ acted on again.
 ### Requirement: A phase two on a head that holds its archive archives nothing
 
 Where phase two runs on a head that already holds its change under
-`openspec/changes/archive/`, as after a phase two killed after its push, the loop SHALL start
+`openspec/changes/archive/`, as after a phase two that lost its claim after its archive commit, the loop SHALL start
 no archive step, and the body SHALL say that the change is archived, giving the worker's reason
 where it named a requirement as unmet, so that a reviewer sees it before approving the build.
 
 #### Scenario: A phase two run again on an archived head archives nothing
 
-- **WHEN** a phase two pushed its archive commit and was killed before it rewrote the title and
-  body, and phase two runs again on the head
+- **WHEN** a phase two lost its claim after its archive commit, which went onto the branch, and
+  a later approval starts phase two on the head
 - **THEN** the loop starts no archive step and makes no archive commit
 - **AND** the body says that the change is archived
 
@@ -1380,11 +1387,12 @@ it is the hand-over that *A hand-over is the go for a spec merged unapproved* co
 
 ### Requirement: An artifact is at phase one until phase two has published on it
 
-Phase two has published on an artifact once the execution log holds the entry the loop writes
-after phase two's title, body and linkage are written. An Igor's own two-phase artifact SHALL be
-at phase one until then, whatever paths it changes and whatever answers its commits record, and
-past phase one (a phase-two artifact) from then. The phase SHALL NOT be read from the title, the
-body (whose line on it is for people), the changed paths or the commits' recorded answers.
+Phase two has published on an artifact once its branch holds a commit that a phase two's
+review-request entry names, or once the log holds the separate entry the loop writes after phase
+two's title, body and linkage are written. An Igor's own two-phase artifact SHALL be at phase one
+until then, and past phase one (a phase-two artifact) from then. The phase SHALL NOT be read
+from the title, the body (whose line on it is for people), the changed paths or the workers'
+answers on its commits.
 
 #### Scenario: A tidied title does not change the phase
 
@@ -1402,13 +1410,11 @@ body (whose line on it is for people), the changed paths or the commits' recorde
 - **WHEN** a person pushes a change under `src/` onto a phase-one artifact's branch
 - **THEN** the artifact is still at phase one, and holds another path
 
-#### Scenario: A phase two killed after its push leaves the artifact at phase one
+#### Scenario: A phase two killed after its push leaves a phase-two artifact
 
-- **WHEN** phase two pushed its commits, and its process was killed before the loop logged
-  that phase two has published
-- **THEN** the artifact is still at phase one, its approval is still current, and a later cycle
-  starts a new phase two on the pull request's head, and that phase two rewrites the title and
-  body and requests review
+- **WHEN** phase two pushed its commits, and its process was killed before it rewrote the title
+  and body
+- **THEN** the artifact is past phase one, and no phase two starts on it again
 
 ### Requirement: A specification that holds other paths is still a specification
 
@@ -1653,8 +1659,8 @@ failed.
 
 ### Requirement: A review that a run's own commit ended is requested again
 
-A commit other than a clean merge of the base leaves each earlier review no longer current,
-except that an approval stays current through its own phase two's commits. Where a person whose
+A commit other than a clean merge of the base leaves each earlier review no longer current.
+Where a person whose
 review counts reviewed during a run, after the review the run answers, and the run's push ended
 that review, the run's review request SHALL also go to them, and the body SHALL
 say the run's commits landed after their review. A mention's run SHALL make this request
@@ -1784,7 +1790,7 @@ that name a path the run could not read.
 ### Requirement: A flagged two-phase run's item is held until a writer edits it
 
 After a flagged two-phase run, no run of any Igor SHALL claim or work its item, nor resume its
-artifact for a read or a late request, until a person edits the item in a way that #141's
+artifact for a read, a late request or a late finish, until a person edits the item in a way that #141's
 *Only a writer answers a deferral* counts as an answer, such as a relabel or a change of assignee. No reply or review
 SHALL release the item, an actionable review included, whatever *An actionable review answers a
 handoff* says.
@@ -1889,11 +1895,11 @@ with the process where the process dies first.
 ### Requirement: A two-phase run ends in the process that started it
 
 Every step of a two-phase run, from its worker to its review request or reply, SHALL run in the
-process that claimed the item, and no later cycle SHALL resume or finish it. Where a
+process that claimed the item, and no later cycle SHALL resume it or take up its steps. Where a
 step before the push cannot be taken in that process, the run SHALL end without publishing (*A
-run that ends without publishing is started over*); one after the push ends the run, leaving
-the artifact as pushed. A resume for a read and a late request for review are separate acts that take up no
-run's state.
+run that ends without publishing is started over*); one after the push ends the run there,
+leaving its other writes to a late finish. A resume for a read, a late request and a
+late finish take up no run's state.
 
 #### Scenario: A killed process leaves no run for a later cycle
 
@@ -1901,12 +1907,12 @@ run's state.
 - **THEN** no later cycle takes up that read, and the change request starts a new revision
   once the claim is free
 
-#### Scenario: A phase two killed after its push is run again on its approval
+#### Scenario: A phase two killed after its push is not run again
 
 - **WHEN** phase two's run pushed, and its process was killed before it rewrote the title and
   body
-- **THEN** no later cycle takes up that run, and, since its approval is still current, an Igor
-  starts phase two on the pull request's head once the claim is free
+- **THEN** no later cycle takes up that run's steps or starts phase two again, and a late finish
+  makes, from the run's entry, the writes the run left
 
 ### Requirement: A step refused for a seat waits in its process up to an hour
 
@@ -2057,7 +2063,7 @@ after its last try.
 
 - **WHEN** the write of a run's review-request entry meets a rate limit that names a wait of
   ten minutes
-- **THEN** no further try is made, and the run goes on to its push without the entry
+- **THEN** no further try is made, the write has failed, and the run pushes nothing
 
 ### Requirement: The steps that follow a mention's run are answering too
 
@@ -2528,8 +2534,7 @@ what made the read due and, where the commit ended such a review, that it did.
 
 Where the loop's handoff about an error in the change (*Work whose read found an error in the
 change waits for a person, unreviewed*) is the latest handoff on the item, an actionable change
-request submitted after it SHALL start the run that answers it (a revision, or a phase two under
-*A change request on a head holding phase two's commits is answered by phase two*), though
+request submitted after it SHALL start the revision that answers it, though
 *A review is not acted on while a read is due* would hold it, and that run SHALL make the due
 read before its push.
 

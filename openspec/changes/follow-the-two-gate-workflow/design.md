@@ -160,20 +160,27 @@ leaves nothing on the host but the follow-up issues it filed. Four other ends pu
 reach a review request, and are not ends without publishing: an unflagged lost claim pushes the
 work and leaves a message on the item, and an error the read found in the change, a draft the code
 host refused and, where no pull request is open, a follow-up file the loop refused each push and
-hand off. A process killed between its push and its review request leaves the push; the entry the
-run wrote before the push lets a later cycle ask its reviewers (*A request for review that could
-not be made is made on a later cycle*), where the head is still the commit the entry names. Where a base merge moved the head, no
-late request is made; the head waits, unasked, until a run next works on the artifact, which may
-need a person to start it. No later cycle finishes a run, so the killed run's reply is never
-written. A phase two killed after its push leaves the artifact at phase one, since the execution log
-lacks the entry the loop writes once phase two's title, body and linkage (the tracker's closing
-reference to the item) are written. The approval that
-phase two answered stays current through the commits that phase two made. Once the claim is
-free, any process serving the role starts a new phase two on the head, as for any current
-approval, and its worker finds the implementation already there (*An artifact is at phase one until phase two has published on it*). A change request on that head is answered by a phase two too,
-since a phase-one revision would describe only the specification on a branch that carries code.
-A phase two whose worker adds nothing records, in an empty commit, whether every requirement is
-met, so that the archive decision reads the current answer.
+hand off. Before its push a run logs an entry naming the commit, whether the run is a phase two,
+the reviews it answers, whom to ask and the texts it will publish, and a run whose entry cannot
+be written pushes nothing (*A run logs its review-request entry before its push, and a failed
+write publishes nothing*). A process killed after its push, before the writes that follow it,
+leaves the push and the entry. A later cycle, taking no claim, makes from that entry each write
+the run left: the reply, and for a phase two the title, body, linkage (the tracker's closing
+reference to the item) and the entry recording that phase two has published (*A later cycle
+finishes the writes a run left after its push*). It asks the entry's reviewers only where the
+head is still the commit the entry names (*A late request asks only for the head its entry
+names*); where a base merge moved the head, the head waits, unasked, until a run next works on
+the artifact. With no review pending, only a person's review or mention starts that run. Phase
+two has published once the branch holds a commit a phase two's entry names, so no phase two
+starts again on a head that carries its code, and a change request there gets a revision past
+phase one (*A change request at phase two is answered on the same branch*).
+
+Because the entry is written first, a run killed after its push is finished from its entry and
+never run again. So this change needs none of the rules a re-run of phase two on its own commits
+would need: a line marking phase two's commits with the review they answer, an approval kept
+current through those commits, a phase two answering a change request on them, or an empty
+commit recording the answer of a phase two that added nothing. For the same reason the entry's
+write must land: where it fails, the run pushes nothing.
 
 **Cost is recorded per step.** Each model step's cost is recorded as the step ends, in a row
 with its own seat and time, so a kill loses only the step under way (*A two-phase run records

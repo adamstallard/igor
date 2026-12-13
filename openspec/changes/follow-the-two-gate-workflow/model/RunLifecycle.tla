@@ -14,22 +14,26 @@
 (* stays held until it is freed, which stands for `role-process`'s        *)
 (* adoption of a dead process's claims. A read the budget refuses for     *)
 (* longer than the run waits is a give-up: the run ends without           *)
-(* publishing and releases its claim. Either process may then start a new *)
-(* run on the item. A run on an open pull request is a revision, started  *)
-(* by a change request, or a phase two, started by an approval while      *)
-(* phase two has not published; with none open it is a first run. Phase   *)
-(* two has published once its last step is done: the review request, made *)
-(* together with its rewrite of the title, the body and the linkage (the  *)
-(* tracker's closing reference to the item) and the execution-log entry   *)
-(* recording that phase two has published; the spec reads the phase from  *)
-(* that entry. An approval stays current through a phase two's own push,  *)
-(* so after a phase two is killed between its push and that last step,    *)
-(* either process starts a new phase two, and a change request on that    *)
-(* head starts a phase two too, since that head already carries phase     *)
-(* two's code. Any process asks for review late, taking no claim, where   *)
-(* the pull request's head is a commit a review-request entry (the        *)
-(* execution-log entry naming the commit and whom to ask) names and       *)
-(* nobody was asked for it.                                               *)
+(* publishing and releases its claim. The write of the review-request     *)
+(* entry can fail too, and the run then ends without publishing. Either   *)
+(* process may then start a new run on the item. A run on an open pull    *)
+(* request is a revision, started by a change request, or a phase two,    *)
+(* started by an approval while phase two has not published; with none    *)
+(* open it is a first run. The review-request entry, written before the   *)
+(* push, names the run's commit and whether the run is a phase two. Phase *)
+(* two has published once the pull request's head is a commit a phase     *)
+(* two's entry names, or once the phase two's last step is done. In the   *)
+(* model the head is always a run's commit, so the head being that commit *)
+(* stands for the spec's branch holding it. Phase two's last step is the  *)
+(* review request, made together with its rewrite of the title, the body  *)
+(* and the linkage (the tracker's closing reference to the item) and the  *)
+(* execution-log entry recording that phase two has published. So after a *)
+(* phase two is killed between its push and that last step, no phase two  *)
+(* starts again. Any process, taking no claim, finishes late where the    *)
+(* pull request's head is a commit an entry names: it asks for review     *)
+(* where nobody was asked for that commit, and for a phase two it makes   *)
+(* the rewrite and logs that phase two has published, from the texts the  *)
+(* entry holds.                                                           *)
 (*                                                                         *)
 (* Left out: the texts a run holds and how a flagged run's are decided;   *)
 (* the model keeps only whether a run that publishes still has its held   *)
@@ -39,28 +43,25 @@
 (* ends of their own, which the model folds into the ends that request no *)
 (* review, as a kill or a give-up; the error spec-check's script finds in *)
 (* a change, after which the worker's commit is pushed unread and the     *)
-(* item waits for a person; merges of the base onto the artifact's head;  *)
-(* follow-up issues filed before the push; a phase two's worker finding   *)
-(* its implementation already on the head; the archive step's work on an  *)
-(* archived head; a phase two that implements nothing; the reply to an    *)
-(* approval of a phase-one artifact that changes paths outside its        *)
-(* specification; a flagged run, which ends an approval with nothing      *)
-(* published, and the hold on its item; and mentions. The model also      *)
-(* leaves a change request current after a revision meant to answer it    *)
-(* was killed after its push, though in the spec that push ends the       *)
-(* change request, so the model explores more revisions than the spec     *)
-(* allows. The model also does not track which review a run answers. In   *)
-(* the spec, a phase two answering a change request marks its commits     *)
-(* with that change request rather than the approval, so under *A review  *)
-(* stays current through merges of the base and is answered only by name* *)
-(* its push ends the approval; the model keeps the approval current       *)
-(* through any phase two's push. The model keeps a change request current *)
-(* after a phase two meant to answer it was killed after its push, as it  *)
-(* does after such a revision. The run's review request in the model also *)
-(* clears a change request submitted after the run's push, which in the   *)
-(* spec starts another run. So the model explores more phase twos than    *)
-(* the spec allows, and none of the runs such a change request would      *)
-(* start.                                                                 *)
+(* item waits for a person; commits a person pushes, and merges of the    *)
+(* base, onto the artifact's head; follow-up issues filed before the      *)
+(* push; a phase two's worker finding its implementation already on the   *)
+(* head; the archive step's work on an archived head; a phase two that    *)
+(* implements nothing; the reply to an approval of a phase-one artifact   *)
+(* that changes paths outside its specification; a flagged run, which     *)
+(* ends an approval with nothing published, and the hold on its item; and *)
+(* mentions.                                                              *)
+(*                                                                         *)
+(* The model keeps a change request current after a run meant to answer   *)
+(* it was killed after its push, though in the spec that push ends the    *)
+(* change request and the late finish posts the reply; so the model       *)
+(* explores more runs than the spec allows. The model does not track      *)
+(* which review a run answers. The late finish waits while a change       *)
+(* request is current, though in the spec the late finish comes before    *)
+(* any run starts. The run's review request in the model also clears a    *)
+(* change request submitted after the run's push, which in the spec       *)
+(* starts another run. The model still reaches each such run, through a   *)
+(* change request submitted after the review request.                     *)
 (*                                                                         *)
 (* Each lifecycle rule is a constant, TRUE in the change as specified.    *)
 (* Each configuration under negative/lifecycle/ sets one FALSE, and TLC   *)
@@ -74,6 +75,7 @@ CONSTANTS
     MaxRuns,         \* runs that may start on the item, start-overs included
     MaxKills,        \* kills of a process, over the whole behaviour
     MaxGiveUps,      \* reads refused for longer than the run waits
+    MaxEntryFails,   \* writes of a review-request entry that fail
     MaxReviews,      \* change requests a person submits
     MaxApprovals,    \* approvals a person submits
     PushAfterRead,   \* the worker's commit is pushed only after its read
@@ -81,12 +83,11 @@ CONSTANTS
     InProcess,       \* no process takes up a run another process started
     NothingOnGiveUp, \* a run that ends without publishing pushes nothing
     EntryFirst,      \* the review-request entry is written before the push
-    LateRequest,     \* a later cycle asks for review from the entry
-    ApprovalOutlivesOwnPush, \* a phase two's push leaves its approval current
-    ChangeRequestGetsPhaseTwo \* on a phase-two head, answered by a phase two
+    EntryMustLand,   \* a run whose entry write fails pushes nothing
+    LateRequest      \* a later cycle finishes from the entry, asks for review
 
 ASSUME MaxRuns \in Nat /\ MaxKills \in Nat /\ MaxGiveUps \in Nat
-       /\ MaxReviews \in Nat /\ MaxApprovals \in Nat
+       /\ MaxEntryFails \in Nat /\ MaxReviews \in Nat /\ MaxApprovals \in Nat
 
 Runs == 1..MaxRuns
 Branches == 1..MaxRuns
@@ -100,66 +101,74 @@ VARIABLES
     run,        \* per process: its run's step, id, branch, the branches
                 \* pushed when it started, and whether it has its held store
     orphan,     \* the run a killed process left, NoRun where none
-    runs, kills, giveUps, reviews,
+    runs, kills, giveUps, entryFails,
+    reviews,    \* change requests submitted; approvals are counted apart
     cr,         \* an unanswered change request on the open pull request
     appr,       \* a current, unanswered approval on the open pull request
     approvals,
     published,  \* the log records that phase two has published
-    ph2Head,    \* the open pull request holds a phase two's pushed commit
-    revOnPh2,   \* a phase-one revision started where ph2Head held
+    ph2Runs,    \* runs started as a phase two
+    wrongPhase, \* a run started as phase one on a head a phase two pushed,
+                \* told from ph2Runs, so a head no entry names counts too
     prOpen, prBr, head,
     pushedBr,   \* branches some run pushed
     pushed,     \* commits pushed; a run's commit is its id
     readDone,   \* commits whose read is recorded
     entries,    \* commits a review-request entry names
+    ph2Entries, \* commits a phase two's review-request entry names
     asked,      \* commits review was requested for
     unpub,      \* runs that ended without publishing
     onOld,      \* a first run pushed onto a branch pushed before it started
     foreign,    \* a run was taken up by a process that did not start it
     noHeld      \* a run published without the texts its held store kept
 
-vars == <<claim, dead, run, orphan, runs, kills, giveUps, reviews, cr, appr,
-          approvals, published, ph2Head, revOnPh2, prOpen, prBr, head,
-          pushedBr, pushed, readDone, entries, asked, unpub, onOld, foreign,
-          noHeld>>
+vars == <<claim, dead, run, orphan, runs, kills, giveUps, entryFails, reviews,
+          cr, appr, approvals, published, ph2Runs, wrongPhase, prOpen, prBr,
+          head, pushedBr, pushed, readDone, entries, ph2Entries, asked, unpub,
+          onOld, foreign, noHeld>>
 
 Init ==
     /\ claim = None /\ dead = FALSE
     /\ run = [p \in Procs |-> NoRun] /\ orphan = NoRun
-    /\ runs = 0 /\ kills = 0 /\ giveUps = 0 /\ reviews = 0
+    /\ runs = 0 /\ kills = 0 /\ giveUps = 0 /\ entryFails = 0 /\ reviews = 0
     /\ cr = FALSE /\ appr = FALSE /\ approvals = 0 /\ published = FALSE
-    /\ ph2Head = FALSE /\ revOnPh2 = FALSE
+    /\ ph2Runs = {} /\ wrongPhase = FALSE
     /\ prOpen = FALSE /\ prBr = 0 /\ head = 0
     /\ pushedBr = {} /\ pushed = {} /\ readDone = {} /\ entries = {}
+    /\ ph2Entries = {}
     /\ asked = {} /\ unpub = {} /\ onOld = FALSE /\ foreign = FALSE
     /\ noHeld = FALSE
 
 Max(S) == CHOOSE x \in S : \A y \in S : y <= x
 
+(* Phase two has published: the head is a commit a phase two's entry      *)
+(* names, or the log says so.                                             *)
+Ph2 == published \/ (prOpen /\ head \in ph2Entries)
+
 (* A run starts where nobody holds the claim and there is work: no pull    *)
 (* request open, or on the open one an unanswered change request, or a    *)
 (* current approval while phase two has not published. A change request   *)
-(* outweighs an approval. Before phase two has published, a change       *)
-(* request on a head holding a phase two's commit starts a phase two.     *)
+(* outweighs an approval. A run on a head a phase two pushed is past      *)
+(* phase one: it answers a change request as a revision at phase two,     *)
+(* and the model counts it among the phase twos.                          *)
 Start(p) ==
     /\ claim = None /\ run[p].pc = "idle" /\ runs < MaxRuns
-    /\ ~prOpen \/ cr \/ (appr /\ ~published)
+    /\ ~prOpen \/ cr \/ (appr /\ ~Ph2)
     /\ LET n == runs + 1
-           two == prOpen /\ ~published
-                  /\ \/ appr /\ ~cr
-                     \/ cr /\ ph2Head /\ ChangeRequestGetsPhaseTwo
+           two == prOpen /\ (Ph2 \/ (appr /\ ~cr))
            b == IF prOpen THEN prBr
                 ELSE IF FreshBranch \/ pushedBr = {} THEN n
                 ELSE Max(pushedBr)
-       IN run' = [run EXCEPT ![p] = [pc |-> "work", rid |-> n, br |-> b,
-                                     before |-> pushedBr, held |-> TRUE,
-                                     ph2 |-> two]]
-          /\ revOnPh2' = (revOnPh2 \/ (prOpen /\ cr /\ ph2Head /\ ~published
-                                       /\ ~two))
+       IN /\ run' = [run EXCEPT ![p] = [pc |-> "work", rid |-> n, br |-> b,
+                                        before |-> pushedBr, held |-> TRUE,
+                                        ph2 |-> two]]
+          /\ ph2Runs' = IF two THEN ph2Runs \cup {n} ELSE ph2Runs
+          /\ wrongPhase' = (wrongPhase \/ (prOpen /\ head \in ph2Runs /\ ~two))
     /\ claim' = p /\ runs' = runs + 1
-    /\ UNCHANGED <<dead, orphan, kills, giveUps, reviews, cr, appr, approvals,
-                   published, prOpen, prBr, head, pushedBr, pushed, readDone,
-                   entries, asked, unpub, onOld, foreign, noHeld, ph2Head>>
+    /\ UNCHANGED <<dead, orphan, kills, giveUps, entryFails, reviews, cr, appr,
+                   approvals, published, prOpen, prBr, head, pushedBr, pushed,
+                   readDone, entries, ph2Entries, asked, unpub, onOld, foreign,
+                   noHeld>>
 
 (* Pushing the run's commit onto its branch, and onto the pull request     *)
 (* where the branch is the open one's.                                     *)
@@ -174,18 +183,19 @@ Work(p) ==
     /\ run' = [run EXCEPT ![p].pc = "read"]
     /\ IF PushAfterRead THEN UNCHANGED <<pushed, pushedBr, head, onOld>>
        ELSE PushVars(run[p])
-    /\ UNCHANGED <<claim, dead, orphan, runs, kills, giveUps, reviews, cr,
-                   appr, approvals, published, prOpen, prBr, readDone,
-                   entries, asked, unpub, foreign, noHeld, ph2Head, revOnPh2>>
+    /\ UNCHANGED <<claim, dead, orphan, runs, kills, giveUps, entryFails,
+                   reviews, cr, appr, approvals, published, ph2Runs,
+                   wrongPhase, prOpen, prBr, readDone, entries, ph2Entries,
+                   asked, unpub, foreign, noHeld>>
 
 Read(p) ==
     /\ run[p].pc = "read"
     /\ readDone' = readDone \cup {run[p].rid}
     /\ run' = [run EXCEPT ![p].pc = "entry"]
-    /\ UNCHANGED <<claim, dead, orphan, runs, kills, giveUps, reviews, cr,
-                   appr, approvals, published, prOpen, prBr, head, pushedBr,
-                   pushed, entries, asked, unpub, onOld, foreign, noHeld,
-                   ph2Head, revOnPh2>>
+    /\ UNCHANGED <<claim, dead, orphan, runs, kills, giveUps, entryFails,
+                   reviews, cr, appr, approvals, published, ph2Runs,
+                   wrongPhase, prOpen, prBr, head, pushedBr, pushed, entries,
+                   ph2Entries, asked, unpub, onOld, foreign, noHeld>>
 
 (* The read is refused for longer than the run waits: the run ends without *)
 (* publishing and releases its claim.                                      *)
@@ -196,29 +206,51 @@ GiveUp(p) ==
     /\ IF NothingOnGiveUp THEN UNCHANGED <<pushed, pushedBr, head, onOld>>
        ELSE PushVars(run[p])
     /\ run' = [run EXCEPT ![p] = NoRun] /\ claim' = None
-    /\ UNCHANGED <<dead, orphan, runs, kills, reviews, cr, appr, approvals,
-                   published, prOpen, prBr, readDone, entries, asked, foreign,
-                   noHeld, ph2Head, revOnPh2>>
+    /\ UNCHANGED <<dead, orphan, runs, kills, entryFails, reviews, cr, appr,
+                   approvals, published, ph2Runs, wrongPhase, prOpen, prBr,
+                   readDone, entries, ph2Entries, asked, foreign, noHeld>>
 
+(* The review-request entry names the run's commit, and whether the run   *)
+(* is a phase two.                                                        *)
 Entry(p) ==
     /\ run[p].pc = "entry"
     /\ entries' = IF EntryFirst THEN entries \cup {run[p].rid} ELSE entries
+    /\ ph2Entries' = IF EntryFirst /\ run[p].ph2
+                     THEN ph2Entries \cup {run[p].rid} ELSE ph2Entries
     /\ run' = [run EXCEPT ![p].pc = "push"]
-    /\ UNCHANGED <<claim, dead, orphan, runs, kills, giveUps, reviews, cr,
-                   appr, approvals, published, prOpen, prBr, head, pushedBr,
-                   pushed, readDone, asked, unpub, onOld, foreign, noHeld,
-                   ph2Head, revOnPh2>>
+    /\ UNCHANGED <<claim, dead, orphan, runs, kills, giveUps, entryFails,
+                   reviews, cr, appr, approvals, published, ph2Runs,
+                   wrongPhase, prOpen, prBr, head, pushedBr, pushed, readDone,
+                   asked, unpub, onOld, foreign, noHeld>>
 
+(* The entry's write fails: the run ends without publishing and releases  *)
+(* its claim, or, with EntryMustLand FALSE, pushes without its entry.     *)
+EntryFail(p) ==
+    /\ run[p].pc = "entry" /\ EntryFirst /\ entryFails < MaxEntryFails
+    /\ entryFails' = entryFails + 1
+    /\ IF EntryMustLand
+       THEN /\ unpub' = unpub \cup {run[p].rid}
+            /\ run' = [run EXCEPT ![p] = NoRun] /\ claim' = None
+       ELSE /\ run' = [run EXCEPT ![p].pc = "push"]
+            /\ UNCHANGED <<unpub, claim>>
+    /\ UNCHANGED <<dead, orphan, runs, kills, giveUps, reviews, cr, appr,
+                   approvals, published, ph2Runs, wrongPhase, prOpen, prBr,
+                   head, pushedBr, pushed, readDone, entries, ph2Entries,
+                   asked, onOld, foreign, noHeld>>
+
+(* The push ends any current approval, since a commit leaves no earlier  *)
+(* review current. The model keeps a change request current until the     *)
+(* review request, as the opening comment says.                           *)
 Push(p) ==
     /\ run[p].pc = "push"
     /\ PushVars(run[p])
-    /\ appr' = IF run[p].ph2 /\ ApprovalOutlivesOwnPush THEN appr ELSE FALSE
-    /\ ph2Head' = (ph2Head \/ (run[p].ph2 /\ prOpen /\ prBr = run[p].br))
+    /\ appr' = FALSE
     /\ run' = [run EXCEPT ![p].pc = IF prOpen /\ prBr = run[p].br
                                     THEN "ask" ELSE "open"]
-    /\ UNCHANGED <<claim, dead, orphan, runs, kills, giveUps, reviews, cr,
-                   approvals, published, prOpen, prBr, readDone, entries,
-                   asked, unpub, foreign, noHeld, revOnPh2>>
+    /\ UNCHANGED <<claim, dead, orphan, runs, kills, giveUps, entryFails,
+                   reviews, cr, approvals, published, ph2Runs, wrongPhase,
+                   prOpen, prBr, readDone, entries, ph2Entries, asked, unpub,
+                   foreign, noHeld>>
 
 (* Opening the pull request publishes the run's body, written from its     *)
 (* held store.                                                             *)
@@ -227,25 +259,30 @@ Open(p) ==
     /\ prOpen' = TRUE /\ prBr' = run[p].br /\ head' = run[p].rid
     /\ noHeld' = (noHeld \/ ~run[p].held)
     /\ run' = [run EXCEPT ![p].pc = "ask"]
-    /\ UNCHANGED <<claim, dead, orphan, runs, kills, giveUps, reviews, cr,
-                   appr, approvals, published, pushedBr, pushed, readDone,
-                   entries, asked, unpub, onOld, foreign, ph2Head, revOnPh2>>
+    /\ UNCHANGED <<claim, dead, orphan, runs, kills, giveUps, entryFails,
+                   reviews, cr, appr, approvals, published, ph2Runs,
+                   wrongPhase, pushedBr, pushed, readDone, entries, ph2Entries,
+                   asked, unpub, onOld, foreign>>
 
 (* The review request, with the reply that answers the change request     *)
 (* and, for a phase two, phase two's rewrite of the title, body and       *)
 (* linkage, written from the held store; the run then releases its claim. *)
+(* The review request logs the entry too, which is the only entry where    *)
+(* EntryFirst is FALSE.                                                    *)
 Ask(p) ==
     /\ run[p].pc = "ask"
     /\ asked' = asked \cup {run[p].rid}
     /\ entries' = entries \cup {run[p].rid}
+    /\ ph2Entries' = IF run[p].ph2 THEN ph2Entries \cup {run[p].rid}
+                     ELSE ph2Entries
     /\ noHeld' = (noHeld \/ ~run[p].held)
     /\ cr' = FALSE
     /\ appr' = IF run[p].ph2 THEN FALSE ELSE appr
     /\ published' = (published \/ run[p].ph2)
     /\ run' = [run EXCEPT ![p] = NoRun] /\ claim' = None
-    /\ UNCHANGED <<dead, orphan, runs, kills, giveUps, reviews, approvals,
-                   prOpen, prBr, head, pushedBr, pushed, readDone, unpub,
-                   onOld, foreign, ph2Head, revOnPh2>>
+    /\ UNCHANGED <<dead, orphan, runs, kills, giveUps, entryFails, reviews,
+                   approvals, ph2Runs, wrongPhase, prOpen, prBr, head,
+                   pushedBr, pushed, readDone, unpub, onOld, foreign>>
 
 (* A kill ends the process's run; its held store, the process's memory,    *)
 (* ends with it. The claim stays held until it is freed.                  *)
@@ -255,19 +292,19 @@ Kill(p) ==
     /\ orphan' = run[p]
     /\ run' = [run EXCEPT ![p] = NoRun]
     /\ dead' = TRUE
-    /\ UNCHANGED <<claim, runs, giveUps, reviews, cr, appr, approvals,
-                   published, prOpen, prBr, head, pushedBr, pushed, readDone,
-                   entries, asked, unpub, onOld, foreign, noHeld, ph2Head,
-                   revOnPh2>>
+    /\ UNCHANGED <<claim, runs, giveUps, entryFails, reviews, cr, appr,
+                   approvals, published, ph2Runs, wrongPhase, prOpen, prBr,
+                   head, pushedBr, pushed, readDone, entries, ph2Entries,
+                   asked, unpub, onOld, foreign, noHeld>>
 
 (* `role-process`'s adoption frees a dead process's claim.                 *)
 Free ==
     /\ dead /\ claim # None
     /\ claim' = None /\ dead' = FALSE /\ orphan' = NoRun
-    /\ UNCHANGED <<run, runs, kills, giveUps, reviews, cr, appr, approvals,
-                   published, prOpen, prBr, head, pushedBr, pushed, readDone,
-                   entries, asked, unpub, onOld, foreign, noHeld, ph2Head,
-                   revOnPh2>>
+    /\ UNCHANGED <<run, runs, kills, giveUps, entryFails, reviews, cr, appr,
+                   approvals, published, ph2Runs, wrongPhase, prOpen, prBr,
+                   head, pushedBr, pushed, readDone, entries, ph2Entries,
+                   asked, unpub, onOld, foreign, noHeld>>
 
 (* Where a process may take up a run another process started, it goes on  *)
 (* from the step the run had reached, without the held store that died    *)
@@ -278,44 +315,49 @@ TakeUp(p) ==
     /\ run[p].pc = "idle"
     /\ run' = [run EXCEPT ![p] = [orphan EXCEPT !.held = FALSE]]
     /\ claim' = p /\ dead' = FALSE /\ orphan' = NoRun /\ foreign' = TRUE
-    /\ UNCHANGED <<runs, kills, giveUps, reviews, cr, appr, approvals,
-                   published, prOpen, prBr, head, pushedBr, pushed, readDone,
-                   entries, asked, unpub, onOld, noHeld, ph2Head, revOnPh2>>
+    /\ UNCHANGED <<runs, kills, giveUps, entryFails, reviews, cr, appr,
+                   approvals, published, ph2Runs, wrongPhase, prOpen, prBr,
+                   head, pushedBr, pushed, readDone, entries, ph2Entries,
+                   asked, unpub, onOld, noHeld>>
 
-(* The late request: taking no claim, ask for review of the head where an *)
-(* entry names it, nobody was asked for it, and no change request or      *)
-(* current approval is pending.                                           *)
+(* The late finish, taking no claim, where an entry names the head and no *)
+(* change request or current approval is pending: ask for review where    *)
+(* nobody was asked for the head, and, where a phase two's entry names    *)
+(* it, make the rewrite from the entry and log that phase two published.  *)
 Late ==
     /\ LateRequest /\ prOpen /\ claim = None /\ ~appr /\ ~cr
-    /\ head \in entries /\ head \notin asked
+    /\ head \in entries
+    /\ head \notin asked \/ (head \in ph2Entries /\ ~published)
     /\ asked' = asked \cup {head}
-    /\ UNCHANGED <<claim, dead, run, orphan, runs, kills, giveUps, reviews,
-                   cr, appr, approvals, published, prOpen, prBr, head,
-                   pushedBr, pushed, readDone, entries, unpub, onOld, foreign,
-                   noHeld, ph2Head, revOnPh2>>
+    /\ published' = (published \/ head \in ph2Entries)
+    /\ UNCHANGED <<claim, dead, run, orphan, runs, kills, giveUps, entryFails,
+                   reviews, cr, appr, approvals, ph2Runs, wrongPhase, prOpen,
+                   prBr, head, pushedBr, pushed, readDone, entries, ph2Entries,
+                   unpub, onOld, foreign, noHeld>>
 
 Review ==
     /\ prOpen /\ ~cr /\ reviews < MaxReviews
     /\ cr' = TRUE /\ reviews' = reviews + 1
-    /\ UNCHANGED <<claim, dead, run, orphan, runs, kills, giveUps, appr,
-                   approvals, published, prOpen, prBr, head, pushedBr, pushed,
-                   readDone, entries, asked, unpub, onOld, foreign, noHeld,
-                   ph2Head, revOnPh2>>
+    /\ UNCHANGED <<claim, dead, run, orphan, runs, kills, giveUps, entryFails,
+                   appr, approvals, published, ph2Runs, wrongPhase, prOpen,
+                   prBr, head, pushedBr, pushed, readDone, entries, ph2Entries,
+                   asked, unpub, onOld, foreign, noHeld>>
 
 (* A person approves the open pull request while phase two has not        *)
 (* published.                                                             *)
 Approve ==
-    /\ prOpen /\ ~appr /\ ~published /\ approvals < MaxApprovals
+    /\ prOpen /\ ~appr /\ ~Ph2 /\ approvals < MaxApprovals
     /\ appr' = TRUE /\ approvals' = approvals + 1
-    /\ UNCHANGED <<claim, dead, run, orphan, runs, kills, giveUps, reviews,
-                   cr, published, prOpen, prBr, head, pushedBr, pushed,
-                   readDone, entries, asked, unpub, onOld, foreign, noHeld,
-                   ph2Head, revOnPh2>>
+    /\ UNCHANGED <<claim, dead, run, orphan, runs, kills, giveUps, entryFails,
+                   reviews, cr, published, ph2Runs, wrongPhase, prOpen, prBr,
+                   head, pushedBr, pushed, readDone, entries, ph2Entries,
+                   asked, unpub, onOld, foreign, noHeld>>
 
 Step(p) == Work(p) \/ Read(p) \/ Entry(p) \/ Push(p) \/ Open(p) \/ Ask(p)
 
 Next ==
-    \/ \E p \in Procs : Start(p) \/ Step(p) \/ GiveUp(p) \/ Kill(p) \/ TakeUp(p)
+    \/ \E p \in Procs : Start(p) \/ Step(p) \/ GiveUp(p) \/ EntryFail(p)
+                        \/ Kill(p) \/ TakeUp(p)
     \/ Free \/ Late \/ Review \/ Approve
 
 Fairness ==
@@ -365,18 +407,17 @@ HeadIsAsked ==
     <>[]((prOpen /\ ~((cr \/ appr) /\ runs = MaxRuns)) => head \in asked)
 
 (* *An artifact is at phase one until phase two has published on it* and  *)
-(* *An approval stays current through its own phase two's commits*: an    *)
-(* approval leads to phase two's publishing, unless a                     *)
-(* change request outweighs it or the runs the model allows are used up.  *)
-(* With ApprovalOutlivesOwnPush FALSE, a phase two killed between its     *)
-(* push and its last step leaves the approval spent and nothing           *)
-(* published.                                                             *)
+(* *A later cycle finishes the writes a run left after its push*: an      *)
+(* approval leads to phase two's publishing, unless a change request      *)
+(* outweighs it or the runs the model allows are used up. With EntryFirst *)
+(* or EntryMustLand FALSE, a phase two killed between its push and its    *)
+(* last step leaves no entry to finish from, and nothing published.       *)
 ApprovalLeadsToPublish == appr ~> (published \/ cr \/ runs = MaxRuns)
 
-(* *A change request on a head holding phase two's commits is answered by *)
-(* phase two*: while phase two has not published, no phase-one revision   *)
-(* starts on an open pull request that holds a phase two's pushed commit. *)
-(* With ChangeRequestGetsPhaseTwo FALSE, a change request after a phase   *)
-(* two killed after its push starts such a revision.                      *)
-NoPhaseOneRevisionOverPhaseTwoCommit == ~revOnPh2
+(* *A run logs its review-request entry before its push, and a failed     *)
+(* write publishes nothing*: no run starts as phase one on a head a phase *)
+(* two pushed. With EntryFirst or EntryMustLand FALSE, a change request   *)
+(* after a phase two killed after its push starts a phase-one revision on *)
+(* that head.                                                             *)
+NoPhaseOneRunOnPhaseTwoCommit == ~wrongPhase
 =============================================================================
