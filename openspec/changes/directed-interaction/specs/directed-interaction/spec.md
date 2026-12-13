@@ -55,11 +55,12 @@ mentions.
 
 ### Requirement: A mention waiting for its answer holds the mentions source's watermark
 
-The mentions source SHALL keep its watermark below a mention it handed on or held back that the
-role would handle, or one whose author's write access it could not read, until it is answered or
-marked unanswerable, an exception, stated in this change's copy of `work-discovery`, to moving the
-watermark past skipped items. Otherwise a mention that triage skipped, or whose run crashed or
-failed on a spent seat, would be listed by no later read once the watermark was 150 seconds past.
+The mentions source SHALL keep its watermark below each mention it handed on or held back that the
+role would handle, and each whose author's write access it could not read, until it is answered or
+marked unanswerable, an exception to `work-discovery`'s *Watermarks reduce reconsideration without
+governing it*. Otherwise an answer-only mention recorded as a skip, or one whose run crashed or
+failed on a spent seat, would be listed by no later read once the watermark was 150 seconds past
+it.
 
 #### Scenario: A mention held back keeps the watermark below it
 
@@ -218,10 +219,11 @@ be bounded.
 ### Requirement: A run whose records were lost may reply twice
 
 Where the state branch, with a run's start record, is lost before that run writes its end record, a
-cycle in another process, which has no record that the run is going, SHALL treat the mention as
-unanswered unless a reply answering the mention links to it, an exception to *A mention being
-answered counts as being acted on*. The original run may still post its own reply, so the mention
-may get two, an accepted cost.
+cycle in another process, which has no record that the run is going, SHALL treat the mention that
+run was answering as unanswered unless a reply answering the mention links to it, an exception to
+*A mention being answered counts as being acted on* and *An answered mention is not answered
+again*. The original run may still post its own reply, so the mention may get two, an accepted
+cost.
 
 #### Scenario: A run whose records were lost may reply twice
 

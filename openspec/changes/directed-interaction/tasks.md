@@ -102,8 +102,9 @@
       which 1.1 rules out, a search by an App's author works: on 2026-12-05,
       `repo:adamstallard/igor-throwaway-tests author:app/igor-generalist` returned the App's three
       issues and its pull request. When a repository joins the set, read its changes back to when
-      the oldest open item the Igor has there was created, since search may index that item after
-      the source's last read. The requester of a mention in an item's body is the item's author,
+      the oldest open pull request or issue the Igor's App opened there was created, but no further
+      back than 30 days, the bound 1.1a's listing has: search may index such an item only after
+      the source's last read, so mentions on it can predate the repository's joining. The requester of a mention in an item's body is the item's author,
       in a repository `sources` names and in any other alike
 - [ ] 1.2f Hold back answers on a stopped item until it is eligible again, without losing the
       mention

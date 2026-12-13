@@ -232,8 +232,8 @@ its source triaged that cycle SHALL be dropped: the mark passes it until its ite
 - **WHEN** a mention's candidate is left untriaged and shares its `updatedAt` with one the
   mentions source triaged in that cycle
 - **THEN** the candidate is not dropped, and the mentions source keeps its watermark below the
-  mention, as `directed-interaction` requires for every mention handed on that the role would
-  answer, until it is answered
+  mention, as `directed-interaction` requires for every mention it handed on or held back that
+  the role would handle, until that mention is answered or marked unanswerable
 
 #### Scenario: Nothing is posted to an item nobody claimed
 

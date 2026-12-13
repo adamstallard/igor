@@ -761,8 +761,9 @@ the same standing condition at a constant price rather than at the price of the 
 
 **The mentions source holds a floor behind unfinished work, and is the one exception to that
 rejection.** Its watermark stays below each mention it handed on or held back that the role would
-answer, until that mention is answered or marked unanswerable; a role that may not comment answers
-no mention, so it holds its watermark for none. Without the hold, a cycle moves the watermark past
+handle, by answering it or picking up its item, until that mention is answered or marked unanswerable; a role that may not comment does
+nothing for a mention, neither answering it nor picking up its item, so the source holds its
+watermark below none of that role's mentions. Without the hold, a cycle moves the watermark past
 a mention whose run is still going, and the mention can be lost two ways. When that run crashes or
 fails on a spent seat, the next read starts only a margin below the watermark, so it no longer
 lists the mention. And separately, `work-triage` drops an untriaged candidate whose `updatedAt`

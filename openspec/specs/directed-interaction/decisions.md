@@ -199,7 +199,7 @@
   may see is bounded by where its output is published: limiting what the run is given, rather than
   filtering what it writes, keeps the issue's words out of the reply. So nothing waits on the line
   check #216 adds, an output filter whose change archives after this one.
-  Evidence: this change's *Work on an Igor's own artifact claims the item the artifact is for* has triage judge the issue a pull request is for, not the pull request, [#140](https://github.com/adamstallard/igor/pull/140)
+  Evidence: GitHub lets a pull request be linked to, and close, an issue in another repository, with nothing tying the two repositories' visibility, so the issue's repository can be more private than the pull request's, [GitHub docs on linking a pull request to an issue](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue)
 - **Rationale: A person with write access can have an Igor file an issue.**
   The issue goes in the repository of the item the work is for, where that work is tracked: for a mention on the Igor's pull request, the repository of the issue the pull request is for. Filing grants nothing, since a person with write access to the repository it lands in could
   open the issue themselves. For a mention on a repository that is not public, an issue filed anywhere but the mention's own repository carries only a link and the
