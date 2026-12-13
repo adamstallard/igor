@@ -55,9 +55,18 @@
       waiting for a seat longer than #150 lets it wait, posts no
       reply at all, neither an answer nor `directed-interaction`'s failure line, as *A run that ends to be started over leaves its mention waiting*
       says, and a handoff that the cause ending it requires does not link the mention. A run doing
-      work that fails for any other cause but a spent seat replies with `directed-interaction`'s
-      failure line (its task 3.3a), with "do this" in place of "answer this" in "I could not answer
-      this", carried in the handoff where the run posts one, so the mention gets one answer. Each of those ends answers the mention except the probe's, which leaves it held, and the two below, so
+      work that fails for any cause but those three (a spent seat, a probe meeting its fault
+      again, being left to be started over) replies with this form of
+      `directed-interaction`'s failure line (its task 3.3a), which may be reworded under that task's
+      rules:
+
+      ```
+      I could not do this (cause: <what is stuck>, fixed in <the role's or the organization's> configuration). Once that is fixed, mention me again.
+      ```
+
+      The failure line is carried in the handoff where the run posts a handoff, so the mention gets
+      one answer. Each end-record outcome listed above answers the mention except three: the
+      probe's, which leaves it held, and the two named at the end of this sentence, so
       `directed-interaction`'s task 1.2c skips a mention whose run replied, handed
       off answering it, was stopped, failed with its reply, or marked it unanswerable, and hands on
       again one whose run handed off for a spent seat or was left to be started over
@@ -89,6 +98,12 @@
       included: its mentions get only `directed-interaction`'s answer. The rules and tasks for such
       a role's work wait in
       [#251](https://github.com/adamstallard/igor/issues/251) for whoever adds a Linear adapter
+- [ ] 1.10 Give only an answer to a mention whose work would be on an item one of the process's
+      workers is working, so no second worker or claim goes to that item; the answer-only run
+      still takes a free slot, as `directed-interaction`'s task 3.3 says, and the mention waits while
+      none is free, so the answer is not lost
+- [ ] 1.11 Add to `work-discovery`'s *State is a cache and correctness never depends on it* the
+      second issue a lost state branch may cost despite 4.2's intent record, as the spec delta says
 
 ## 2. Budget
 
@@ -162,8 +177,15 @@
       Write the end record after replying, after finding the issue already filed, or after
       failing. Where `createIssue` fails, first list as above, since a call that timed out may still have
       opened the issue, and where one links the mention, record its URL and reply as for a filed
-      issue; otherwise reply with `directed-interaction`'s failure line (its
-      task 3.3a), with the words "file the issue" in place of "answer"; where a reply fails, mark the mention
+      issue; otherwise reply with this form of `directed-interaction`'s failure line (its
+      task 3.3a), which may be reworded under that task's rules:
+
+      ```
+      I could not file the issue (cause: <what is stuck>, fixed in <the role's or the organization's> configuration). Once that is fixed, mention me again.
+      ```
+
+      Leave out the "fixed in" clause where the failure has no cure key, such as a timeout, as
+      task 3.3a says. Where that failure reply fails, mark the mention
       unanswerable. Give the filing run's run row no seat and no cost, and a cure key only where
       its own GitHub call failed on one, such as a refused App credential. In the GitHub adapter's
       `createIssue`, so that every issue it opens notifies nobody, the chat path's included, escape

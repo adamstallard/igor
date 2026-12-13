@@ -218,12 +218,32 @@ author's write access cannot be read.
 - **THEN** the Igor files nothing and posts nothing, and the mention waits, so a later cycle reads
   that access again
 
+#### Scenario: A write-access read in the other repository that keeps failing is released
+
+- **WHEN** the read of a requester's write access in the other repository has failed for 24 hours
+- **THEN** the mention is marked unanswerable and stops waiting
+
+### Requirement: A mention on an item a worker is working gets only an answer
+
+Where one of the workers of the process serving the role is working the item that a mention's work
+would be on, the mention SHALL get only `directed-interaction`'s answer, so that no second worker
+or claim goes to that item. The answer still comes: under `directed-interaction`'s *An answer-only
+run takes a worker slot and a seat*, the answer-only run runs beside that worker in a free slot,
+and the mention waits while no slot is free.
+
+#### Scenario: A request on the Igor's pull request while a worker works its issue
+
+- **WHEN** a worker of the role's process is working an issue, and someone with write access, on
+  the Igor's open pull request for that issue, asks the Igor to change the pull request
+- **THEN** the Igor answers the mention, and no second worker or claim goes to the issue
+
 ### Requirement: A mention whose work is under way or done counts as answered
 
 A handoff from a run that a mention started and that claimed the item SHALL link the mention and
-answer it. The exception is a handoff posted because the run's seat ran out of budget: it does not
-link the mention, so it does not answer it, and a later cycle hands the mention on again, to be
-triaged afresh. An option a mention chose SHALL be acted on at most once.
+answer it, with two exceptions that SHALL NOT link it, so do not answer it. After a handoff posted
+because the run's seat ran out of budget, a later cycle hands the mention on again and triage
+judges it again. After a stuck condition's probe meets that condition's fault again, the mention
+stays held for the condition. An option a mention chose SHALL be acted on at most once.
 
 #### Scenario: A handoff answers the mention
 

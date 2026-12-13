@@ -49,9 +49,10 @@ and triage SHALL record a skip.
 ### Requirement: A mention's candidate meets the deferral gate after its verdict
 
 Triage SHALL apply the deferral gate to a mention's candidate triaged under *A requested candidate
-enters triage as an ordinary candidate* after the model stage, not before it as *Triage runs in
-three stages, cheapest first* places the gate, and SHALL let a verdict naming a filing through the
-gate. Any other verdict on a handed-back item that nothing has answered SHALL get only an answer.
+enters triage as an ordinary candidate* after the model stage, not before it as *The model stage
+does not run where no seat can pay for it* places the gate, and SHALL let a verdict naming a filing
+through the gate. A mention whose candidate gets any other verdict, on a handed-back item with no
+reply since the handoff, SHALL get only an answer.
 
 #### Scenario: A filing verdict on a handed-back item passes the gate
 
@@ -91,10 +92,9 @@ confidence score* requires.
 ### Requirement: A mention's candidate left untriaged waits by its id
 
 A mention's candidate left untriaged, by the cap on a cycle's model calls or any other cause, SHALL
-NOT hold the mentions source's watermark back, and SHALL NOT be treated as decided where it ties on
-`updatedAt` with a candidate triaged that cycle; both are exceptions to *A candidate left untriaged
-is not a candidate triage decided about*. The mention stays waiting, as `directed-interaction`'s *A
-mention waits until it is answered* says, and a later cycle reads it by its id and triages it.
+NOT hold the mentions source's watermark back, an exception to *A candidate left untriaged is not a
+candidate triage decided about*. The mention stays waiting, as `directed-interaction`'s *A mention
+waits until it is answered* says, and a later cycle reads it by its id and triages it.
 
 #### Scenario: A mention left untriaged by the cap is triaged later
 
@@ -106,7 +106,8 @@ mention waits until it is answered* says, and a later cycle reads it by its id a
 
 - **WHEN** the cap on model calls leaves a mention's candidate untriaged, and it shares its
   `updatedAt` with another of the mentions source's candidates that triage judged that cycle
-- **THEN** the mention is not treated as decided: a later cycle reads it by its id and triages it
+- **THEN** the shared `updatedAt` does not keep it from coming back: a later cycle reads the
+  mention by its id and triages it
 
 #### Scenario: A mention left untriaged for its requester's share holds no watermark back
 
@@ -119,8 +120,9 @@ mention waits until it is answered* says, and a later cycle reads it by its id a
 Where a discovery source and the mentions source return the same item in a cycle, and *A mention
 narrows what an Igor may do* lets the mention get work, triage SHALL consider the item once, as the
 mention's candidate, an exception to *The mentions source is considered first*. Discovery's copy
-SHALL count as decided, so its watermark may pass it, except after a filing verdict or a skip for
-asking no work, neither of which judges the item; then discovery's copy is triaged on its own.
+SHALL count as decided, letting its watermark pass it, unless the mention's candidate is left
+untriaged or gets a filing verdict or a skip for asking no work; then discovery's copy is triaged
+on its own.
 
 #### Scenario: An item both sources return is the mention's
 

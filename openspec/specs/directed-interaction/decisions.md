@@ -299,9 +299,8 @@
   an answer-only run has none of them. Such a run, ending without publishing because such a step
   could not be taken, leaves its item to a later run, which starts it over and answers the mention. A failure
   reply would count as the answer and ask the person to mention the Igor again, though nothing is
-  broken and the answer is still coming. So the run posts nothing and its end record answers
-  nothing. The rule is in this change's own words because #150, which ends runs this way, archives
-  after this change, so its requirement cannot be cited here yet.
+  broken and the answer is still coming. So the run posts nothing, and its end record does not count as the mention's
+  answer.
   Evidence: a two-phase run that cannot finish in its process ends without publishing, posts only a handoff its cause requires, releases its claim, and is started over by any Igor of the role, [#150](https://github.com/adamstallard/igor/pull/150)
 - **Rationale: A claim taken for a mention holds back a second answer.**
   After a takeover the same item comes back twice: as a claim the new process adopts, and as the
@@ -319,8 +318,8 @@
   would need a claim comment on the mention's item, and a release of that claim when the run
   ends, though nobody works that item. Across Igors, a claim would also make the item held for a
   second Igor mentioned in the same comment, so that only one of them filed. Without it, such a
-  comment gets one issue from each Igor: a second accepted duplicate, besides a lost state
-  branch's, accepted since the person asked both.
+  comment gets one issue from each Igor, which is no duplicate, since the person asked each Igor
+  for one.
   Evidence: one process serves each role, [role-process spec](../role-process/spec.md)
   Evidence: a condition's scope takes no new items until it clears, [stuck-conditions spec](../stuck-conditions/spec.md); triage skips an item another party holds, [work-triage spec](../work-triage/spec.md)
 - **Rationale: A requested item records who asked and what they said.**
@@ -352,8 +351,9 @@
   It takes the intent's time from GitHub's clock, so the host's clock plays no part, and lists
   from 150 seconds before it, a margin judged, not measured, against GitHub's servers' clocks
   differing, that costs only a few more issues listed. So neither the lag nor any clock, the host's or GitHub's, makes the run miss an issue an earlier
-  call opened. Only the Igor a mention names answers it, so no other Igor files for it. With the
-  intent and the listing, only one case can cost a second issue: the state branch, holding the
+  call opened. Each Igor answers only the mention of itself in a comment, so no Igor files for another's
+  mention. For one
+  Igor, with the intent and the listing, only one case can cost a second issue: the state branch, holding the
   intent, is lost, and the filing run's process stops before the run replies. While the run lives,
   its process starts no second run for the mention (`directed-interaction`'s *A process checks its
   own live runs before starting one for a mention*). That second issue, visible on the tracker and
