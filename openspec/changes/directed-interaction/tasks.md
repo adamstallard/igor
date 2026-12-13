@@ -61,9 +61,10 @@
       an edit removed it from a comment, a review or an item's body. Where the role's lore store
       is public and a waiting mention's repository is private or internal, as when the store was
       made public while the mention waited, drop the mention from the waiting set with no
-      execution-log record, since `visibility-guard` lets no record of such a repository reach a
-      public state branch, and name it in the cycle report, which is written to the host's
-      output, not the state branch
+      execution-log record: the execution log lives on the state branch, now public, and
+      `visibility-guard` writes nothing there about such a repository except the `stuck-conditions`
+      condition on its visibility. Name the mention in the cycle report instead, which is written
+      to the host's output, not the state branch
 - [ ] 1.1a When the mentions source has no watermark, on a role's first start or after the state
       branch is lost, alongside `work-discovery`'s look-back read, list the open issues and pull
       requests updated in the last 30 days in each repository it reads (1.2e), read each one's
@@ -273,14 +274,16 @@
       said since the item was read by the cycle that chose it; on a stop, post nothing and write the end record marked
       stopped. A run that failed because its seat's budget ran out posts no failure reply; one that
       failed for any other reason, such as an unset seat token, replies with the line below, which
-      answers the mention. The line may be reworded, but must keep two things: where the failure has a cure key, what is
-      stuck, named only by its kind, such as `a seat's token is unset`, never by its cure key or a seat's id
-      (*A fixed-text reply names no cure key*), and the invitation to mention the Igor again. Name the
-      cure key in the cycle report instead. Where the failure has no cure key, leave out the
-      parenthesis:
+      answers the mention. The line may be reworded, but must keep three things. First, what is
+      stuck: where the failure has a cure key, named only by its kind, such as `a seat's token is
+      unset`, never by its cure key or a seat's id, and otherwise said in plain words. Second,
+      where there is a cure key, whose configuration holds the cure, the role's or the
+      organization's (*A fixed-text reply names no cure key*); with no cure key, leave out the
+      "fixed in" clause. Third, the invitation to mention the Igor again. Name the cure key in the
+      cycle report:
 
       ```
-      I could not answer this (cause: <what is stuck, by its kind>). Once the problem is fixed, mention me again for a new answer.
+      I could not answer this (cause: <what is stuck>, fixed in <the role's or the organization's> configuration). Once that is fixed, mention me again for an answer.
       ```
 - [ ] 3.3c When a run's reply fails, for any reason, write the end record marked
       unanswerable. 1.2c skips such a mention, it stops waiting (1.1), and the
