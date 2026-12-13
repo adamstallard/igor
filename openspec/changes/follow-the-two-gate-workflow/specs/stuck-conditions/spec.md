@@ -253,8 +253,8 @@ Of mentions, pickups included, the drafts condition SHALL hold back only those w
   issue on which the Igor has opened no two-phase artifact that is open or merged
 - **THEN** the mention is held back as a first run is, gets the paused reply, and is not the condition's probe
 - **AND** where it asks the Igor to work that issue, a pickup, it is held and replied to all the
-  same, since `directed-interaction`'s pause rule holds pickups as it holds answering mentions;
-  of either kind, the drafts condition holds only those that would start a first run
+  same: the drafts condition holds a mention that would start a first run, whether it asks for
+  an answer or is `mention-work`'s pickup
 
 ### Requirement: The drafts condition's paused reply names no repository
 

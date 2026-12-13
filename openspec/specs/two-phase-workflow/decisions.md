@@ -81,6 +81,11 @@
   as it ends unflagged, and opens its pull request only then. A later cycle resumes a run only
   from that store, and a run whose writes it lost is started over (*A run cut short starts
   over*), since nothing published can stand in for them.
+  #188's action log is held with them wherever it holds more than tool names. #188 writes a log
+  for every run that started the worker, and a log written at the push would therefore publish
+  the first worker's commands and output before a fix round could flag the run. A log of tool
+  names only, which #188 and #216 write in some cases, carries no text of the run
+  ([#188's rule at commit f521f166](https://github.com/adamstallard/igor/blob/f521f166311d3f9f2264343e4a33330816f90814/openspec/changes/keep-action-log/specs/task-execution/spec.md#L3-L8)).
   Rejected: judging the flag per phase, which lets a later phase's flag leave the earlier
   phase's transcript published; and recording the gap as a known limit, which leaves a flagged
   run's first transcript on the state branch.
@@ -324,6 +329,23 @@
   Evidence: [#175's *The Igor reads no file on the worker's behalf through a link*](https://github.com/adamstallard/igor/blob/99ba4cf662f95efe49755544337acc25cbbb2e94/openspec/changes/worker-user/specs/task-execution/spec.md#L209-L271) at commit 99ba4cf6 says "A changed path beneath a link, or with more than one hard link, SHALL stop the run", and its scenario *A file the worker made unreadable is not dropped* stops the run on a file the Igor cannot read
   Evidence: [#175's *Nothing the worker writes is executed by the Igor*](https://github.com/adamstallard/igor/blob/99ba4cf662f95efe49755544337acc25cbbb2e94/openspec/changes/worker-user/specs/task-execution/spec.md#L160-L208) at commit 99ba4cf6 says "A changed nested repository with working content SHALL stop the run, naming it"
   Evidence: [#120's *A path execution cannot read is never silently omitted*](https://github.com/adamstallard/igor/blob/e76bfbeb6c85472f228f954bdc7f8f35bb273cd3/openspec/changes/rename-arrives-whole/specs/task-execution/spec.md#L3-L9) at commit e76bfbeb says a run with an unreadable path "SHALL publish nothing for that run ... and SHALL hand the item off naming the path. Where the claim was lost, the loss rules SHALL govern, their message naming the path"
+- **Rationale: A first run after a flagged run's unopened branch starts a fresh branch.**
+  A flagged run that lost its claim, which closes its record, opens no pull request, but its
+  commit is already on the pushed branch. A person's release of the item #216 holds lets work on
+  the item go on; it publishes nothing the flagged run made. A first run built on that branch
+  would publish the flagged commit in its pull request, so the next first run starts from the
+  base. The old branch is named in the cycle report and kept, since it holds work a person may
+  still want once the item is released.
+  Rejected: building on the old branch, which publishes the flagged commit; and deleting it,
+  which destroys that work with nobody having seen it.
+  Evidence: the split read of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at commit 5cc97b43 found that such a branch counted as an open artifact for good, so the item never got a first run again. Ending that count while the record is closed lets a first run take the item, which left open which branch it works on.
+- **Rationale: A run that spans cycles works under the configuration of the cycle that started it.**
+  A two-phase run whose read waits, or that a later cycle finishes, spans cycles, and each
+  cycle can read a newer lore commit. The worker's work was made under the starting cycle's
+  configuration, so the fix round's `commands`, the opening's `allow` and the review request's
+  `reviewers` follow that cycle too, as #208 has a worker publish under its cycle's commit.
+  Rejected: the resuming cycle's own configuration, which can mix two configurations in one run.
+  Evidence: [#208's decision 22 at commit 843b995b](https://github.com/adamstallard/igor/blob/843b995b6aa31c075297cd30816edd62205a2c4a/openspec/changes/lore-pull/proposal.md#L210-L212): "A worker publishes under its cycle's commit, so an item's whole run uses one configuration and one set of lore entries"
 - **Rationale: A run cut short starts over.**
   A run is cut short where the held store, the Igor's own store outside the state branch and the
   code host, keeps nothing for it. A run's transcript, left-out paths and reports are written out only as the run ends, from the held store, so a

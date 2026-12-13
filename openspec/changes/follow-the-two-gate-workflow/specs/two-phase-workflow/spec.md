@@ -135,7 +135,7 @@ other paths, and whether phase two implemented anything. No other path under
 ### Requirement: A mention on a phase-one artifact gets work that changes only the specification
 
 Where a mention by a person with write access starts a worker run on the Igor's own two-phase
-artifact at phase one, as `directed-interaction` allows, the loop SHALL publish from that run
+artifact at phase one, which `mention-work` lets a mention do, the loop SHALL publish from that run
 only what phase one may publish, and SHALL NOT start phase two. A consistency read SHALL follow
 the run as one follows a revision. Once any read that is due is recorded, the Igor SHALL reply
 to the mention. The loop SHALL request no review from the role's reviewers for that run.
@@ -189,9 +189,8 @@ cycle that records the read SHALL post the reply, unless a person's stop ended t
 
 ### Requirement: A mention that a later cycle cannot reply to is marked unanswerable
 
-Where a later cycle has to post the reply a mention's run owes, as the cycle that records its
-read or one that finishes the run, and cannot because the mention's item can no longer take a
-reply,
+Where a later cycle has to post the reply a mention's run owes, being the cycle that records the
+run's read or one that finishes the run, and posting the reply fails,
 that cycle SHALL post no handoff in its place and SHALL mark the mention unanswerable in the execution log, for the next cycle's report to name, as `directed-interaction` has a run do. The mark SHALL count as the reply posted, so the run goes on to its later
 steps.
 
@@ -212,7 +211,7 @@ While the read of a run that a mention started is still due, a handoff on the me
 SHALL link the mention only where `work-triage` defers the item for it until a person
 answers. Such a handoff is the reply to the mention, and no reply follows the read, whatever *A
 mention's run whose read waits ends before its reply* says. No other handoff
-SHALL link it, although `directed-interaction` has a run's handoff link its mention.
+SHALL link it while the read is due, an exception to `mention-work`'s *A mention whose work is under way or done counts as answered*.
 
 #### Scenario: A handoff from such a run does not answer the mention
 
@@ -548,7 +547,7 @@ it is.
 ### Requirement: A rewritten body keeps the questions the Igor has open
 
 Wherever a revision or phase two replaces an artifact's body, the new body SHALL keep each
-numbered question that `directed-interaction` has the Igor post there, unless a person with
+numbered question the Igor asked in that body, as `mention-work`'s *An answer to a question the Igor asked may be acted on* lets it ask, unless a person with
 write access has replied to that question by its number.
 
 #### Scenario: A question in the description survives a revision
@@ -1414,6 +1413,22 @@ before a hand-over that followed the merge of the item's phase-two artifact.
   merging
 - **THEN** a run on that item is still a first run
 
+### Requirement: A first run after a flagged run's unopened branch starts a fresh branch
+
+Where a flagged run pushed an item's branch, opened no pull request on it and closed its record,
+as a lost claim closes it, the item's next first run SHALL start a fresh branch from the base,
+named as the loop names an item's branch, plus a suffix no existing branch carries. The cycle report SHALL name the old
+branch, and the Igor SHALL NOT delete it.
+
+#### Scenario: A first run does not build on a flagged run's commit
+
+- **WHEN** a first run met a sensitive question, which flagged it, lost its claim after pushing
+  its branch, which closed its record, and opened no pull request, and once a person released
+  the item a later cycle takes it
+- **THEN** the new first run works on a fresh branch from the base, the old branch is left as it
+  is, and that cycle's report names it
+
+
 ### Requirement: An item whose implementation merged starts again only on a new hand-over
 
 Once an Igor's phase-two artifact for an item has merged, the Igor SHALL start no further
@@ -1646,11 +1661,8 @@ its reply.
 
 ### Requirement: A two-phase run holds what a flagged run would withhold until it ends
 
-A two-phase run SHALL keep in the Igor's held store, which neither the code host nor any reader
-of the state branch can read, every write a flagged run would withhold: its first worker's
-transcript, the paths it left out of its commit, each read's report, and the opening of its pull
-request. It SHALL make those writes only as the whole run ends, and only where it ends unflagged;
-where any step of it was flagged, #216's rules for a flagged run SHALL decide each of them.
+A two-phase run SHALL keep in the Igor's held store, which neither the code host nor a state-branch reader can read, every write a flagged run would withhold: its first worker's transcript, its action log (#188) unless it holds tool names only, the paths left out of its commit and each read's report, and SHALL put off opening its pull request. It SHALL make those writes only as the run ends, and only where it ends unflagged;
+where any step was flagged, #216's rules SHALL decide each of them.
 
 #### Scenario: A flag in the fix round keeps the first worker's transcript unwritten
 
@@ -1721,7 +1733,20 @@ what the held store keeps for that run, and write them as an unbroken run does.
   written them; the worker's words and the paths come from the held store, and the findings from
   the read the cycle made
 
+### Requirement: A run that spans cycles works under the configuration of the cycle that started it
+
+A cycle that resumes or finishes a two-phase run SHALL apply the role's
+configuration and lore as the cycle that started the run read them, not as it reads them itself,
+as #208 has a worker publish under the lore commit its cycle read.
+
+#### Scenario: A role's reviewers changed while a read waited
+
+- **WHEN** a run's read waited for budget, and the role's `reviewers` changed before a later
+  cycle resumed the run
+- **THEN** the resumed run requests review from the reviewers the starting cycle read
+
 ### Requirement: A run cut short starts over
+
 
 A run is cut short where the held store keeps nothing for it when a later cycle would resume
 or finish it. That cycle SHALL NOT resume or finish it, and SHALL start it over instead: run its
@@ -2055,8 +2080,8 @@ answering that mention for
 
 #### Scenario: A pickup's read is not bounded by the shares
 
-- **WHEN** a mention asks the Igor to work an open issue that has no work in flight (a pickup, which `directed-interaction` does not count as
-  answering; here the run is a first run), and answering for that requester has spent what `requester_share` allows
+- **WHEN** a mention asks the Igor to work an open issue that has no work in flight (a pickup, which `mention-work` does not count as
+  answering), and answering for that requester has spent what `requester_share` allows
 - **THEN** the read after that run's push is put to the budget gate as any run's read, and
   neither share refuses it
 
