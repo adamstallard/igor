@@ -99,8 +99,9 @@
       every seat it could answer on, hold back each mention the role would answer, with 1.2g's
       exceptions for a stop and for a go-ahead lifting a stop, and keep the watermark below it
       (1.1). Reply once, linking the mention, that the role is paused, with the cause where the
-      rule gives one, such as what a condition's cure key says would cure it; never post a second
-      such reply to that mention. Where the rule is a stuck condition, once its probe is due,
+      rule gives one, such as what a condition's cure key says would cure it. In a public
+      repository, name the cure key and the setting to change, never a refused command's text.
+      Never post a second such reply to that mention. Where the rule is a stuck condition, once its probe is due,
       answer the held mention posted earliest whose run could hit the condition's fault, such as an
       unset seat token, as the condition's probe item: bid for it with a probe row naming the
       mentioned item, take it under `stuck-conditions`' *Exactly one Igor takes a due probe,
@@ -268,18 +269,21 @@
       waiting because the share, or its requester's part of it, is spent, linking it and saying the answer waits until the share
       allows, only if no such reply links it yet and the role's `allow` has `comment`; that reply
       does not answer the mention, and posting it is not an answering run
-- [ ] 5.1 A `conversation_share` key in the role file, merged monotonically, refused at load
-      where it is 0, since every mention would then wait and hold the watermark (the refusal
-      says to leave `comment` out of `allow` instead). Count answering runs' spend as
-      `seat-budget` counts spend. The key is the fraction of
+- [ ] 5.1 A `conversation_share` key in the role file, merged monotonically, the smaller value
+      winning. Where it is 0, answering is off: the role starts no answering run,
+      posts no reply that a mention waits, whether for the share, a seat or a pause, and never
+      holds its watermark below a mention to answer it; a mention may still start a pickup of an
+      open issue. Igor logs once at load that answering is off. A role that comments as part of
+      its work needs this switch, since leaving `comment` out of `allow` would stop that work
+      too. Measure answering runs' spend with `seat-budget`'s own count, not a separate one. The key is the fraction of
       the role's budget that answering mentions may spend, where the budget is what its
       `budget_share` lets it spend from each seat in each of the seat's windows, the session and
       the week, as `src/budget.ts` applies `budget_share`, or, with
       `budget_share` unset, what the role's seats allow
 - [ ] 5.1a A `requester_share` key in the role file, merged monotonically: the fraction of
       `conversation_share` that answering one person's mentions may spend in the same window.
-      Refuse it at load where it is 0, as 5.1 refuses a `conversation_share` of 0, since every
-      mention would then wait and hold the watermark
+      Refuse it at load where it is 0, since every requester's mentions that would be
+      answered would then wait for good and hold the watermark; a role that should answer no one sets `conversation_share: 0` (5.1)
 - [ ] 5.2 Conversation stops before work does when the fraction is spent
 - [ ] 5.2a Answering one person stops when their `requester_share` is spent, while others are
       still answered; their waiting mention gets 5.0a's reply, holds the watermark as 5.0

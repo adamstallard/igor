@@ -117,7 +117,9 @@ to reply to.
 - **Conversation is bounded by budget, not by a count of exchanges.** A role file declares
   `conversation_share`, the fraction of the role's budget that answering may spend, so talking
   cannot starve work, and `requester_share`, the part of `conversation_share` that answering one
-  person's mentions may spend, so one enthusiastic person cannot use it all.
+  person's mentions may spend, so one enthusiastic person cannot use it all. A
+  `conversation_share` of 0 turns answering off. A role that comments as part of its work needs
+  that switch, since leaving `comment` out of `allow` would stop its work's comments too.
 
   There is deliberately no "three replies and stop". Once strangers get no reply and
   Igor-to-Igor exchange is structured, the only conversation partner left is a colleague with

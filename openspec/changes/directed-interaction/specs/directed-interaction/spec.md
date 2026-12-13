@@ -473,6 +473,20 @@ rule's cause if any.
   clears
 - **THEN** the mention is answered
 
+### Requirement: A pause reply in a public repository quotes no refused command
+
+In a public repository, the reply that a role is paused SHALL NOT quote a refused command's text,
+since anyone can read the reply and the command can show a private setup. Where the cause has a
+cure key, that reply SHALL name the key and the setting in the role's configuration that the key's
+cure changes. In any other repository the reply gives the cause in full.
+
+#### Scenario: A public repository's pause reply leaves out the refused command
+
+- **WHEN** a condition on a refused command stops the role, and someone with write access mentions
+  the Igor on an issue in a public repository
+- **THEN** the reply names the condition's cure key and the setting to change
+- **AND** it does not quote the refused command
+
 ### Requirement: An answer-only run's fault counts toward its condition
 
 An answer-only run that fails on a fault with a cure key SHALL put that key on its run row in the
@@ -754,21 +768,9 @@ a reply to a mention SHALL notify anybody, so injected words cannot make the Igo
 
 Answering runs SHALL spend at most `conversation_share`, a role-file fraction of the role's budget:
 what `budget_share` lets the role spend from each seat in each window, or, with `budget_share`
-unset, what its seats allow. A `conversation_share` or `requester_share` of 0 SHALL be refused at
-load. Answering is every run a mention starts except a pickup of an open issue. The execution log
-SHALL mark each answering run. A mention waiting for the share SHALL be answered later.
-
-#### Scenario: A requester share of 0 is refused
-
-- **WHEN** a role file, or a base it extends, sets `requester_share`, the part of
-  `conversation_share` that one requester's mentions may spend, to 0
-- **THEN** Igor refuses the role at load
-
-#### Scenario: A conversation share of 0 is refused
-
-- **WHEN** a role file, or a base it extends, sets `conversation_share: 0`
-- **THEN** Igor refuses the role at load, saying that a role that should not converse leaves
-  `comment` out of `allow`
+unset, what its seats allow. Answering is every run a mention starts except one that works an open
+issue it picked up. The execution log SHALL mark each answering run. A mention past the share SHALL
+wait, and SHALL be answered once the share allows.
 
 #### Scenario: Talking cannot starve work
 
@@ -809,6 +811,35 @@ SHALL mark each answering run. A mention waiting for the share SHALL be answered
 
 - **WHEN** a run answers a mention
 - **THEN** its entry in the execution log marks it as answering one
+
+### Requirement: A conversation share of 0 turns answering off, and a requester share of 0 is refused
+
+A `conversation_share` of 0 SHALL turn answering off: the role SHALL start no answering run and
+post no reply that a mention waits, whether for the share, a seat or a pause, and the mentions
+source SHALL NOT hold its watermark below a mention in order to answer it. A mention MAY still
+start a pickup of an open issue. Igor SHALL log once, when it loads the role, that answering is
+off. A `requester_share` of 0 SHALL be refused at load, since every requester's mentions would then
+wait for good.
+
+#### Scenario: A conversation share of 0 turns answering off
+
+- **WHEN** a role file, or a base it extends, sets `conversation_share: 0`, and someone with write
+  access asks the Igor a question on an item
+- **THEN** Igor loads the role and logs once, at load, that answering is off
+- **AND** the question gets no answering run and no reply that it waits
+- **AND** the mentions source does not hold its watermark below the question
+
+#### Scenario: A pickup still runs with answering off
+
+- **WHEN** a role sets `conversation_share: 0`, and someone with write access asks its Igor to fix
+  an open issue in the role's lane that nobody holds
+- **THEN** the Igor picks up the issue as it would with answering on
+
+#### Scenario: A requester share of 0 is refused
+
+- **WHEN** a role file, or a base it extends, sets `requester_share`, the part of
+  `conversation_share` that one requester's mentions may spend, to 0
+- **THEN** Igor refuses the role at load
 
 ### Requirement: A mention waiting for the conversation share is told so
 

@@ -101,6 +101,19 @@
   records before every run starts. Those cost rules, and state in the TLA+ model, for no user,
   since the mentions of a role `igor serve` runs are already answered by that process.
   Evidence: #242's decision 3, which archives before this change, makes `igor run` a dev tool, has the docs say not to point it at a served role, and adds no other coordination between `igor run` and a serving process, [#242](https://github.com/adamstallard/igor/pull/242)
+- **Rationale: A pause reply in a public repository quotes no refused command.**
+  In a public repository anyone can read the thread, so the reply names the cure key and the
+  setting to change but not a refused command's text, which can carry paths and arguments of a
+  private setup. The key and setting are enough for a person who can change the role's configuration to find the fix.
+  Evidence: a public repository is visible to everyone on the internet, [GitHub docs](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility)
+- **Rationale: A conversation share of 0 turns answering off, and a requester share of 0 is refused.**
+  A `conversation_share` of 0 turns answering off because a role that
+  comments as part of its work needs an off switch: leaving `comment` out of `allow` would stop
+  its work's own comments too. With answering off, no mention waits for an answer, so none holds
+  the mentions source's watermark for one. That answering is off is logged once at load, so a person who
+  sees mentions go unanswered can find why. A `requester_share` of 0 is refused instead, since
+  every requester's mentions would then wait for good.
+  Evidence: a role's default actions are draft pull requests and comments, [task-execution spec](../task-execution/spec.md)
 - **Rationale: A mention waiting while its role is paused is told so.**
   An answering run is a new run, so a rule that stops the role's new runs stops it too, and the
   mention waits. A condition, for one, stops a role because its fault would repeat on every
