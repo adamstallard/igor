@@ -95,7 +95,7 @@
 (* the lengths of the append deadline and the probe settle interval,     *)
 (* only the wait that interval stands for. Nothing runs when the model   *)
 (* starts, so it leaves out a run already under way when the scope       *)
-(* stopped, whose row with out = "clear" would also end the condition.   *)
+(* stopped, whose meeting row would be a recurrence.                     *)
 (* It has no clear by another way, as by a new discriminator;            *)
 (* ProbeClaimMember.tla checks a probe row that such a clear ends, and   *)
 (* ProbeClaimKeys.tla the part for an item that probes several           *)

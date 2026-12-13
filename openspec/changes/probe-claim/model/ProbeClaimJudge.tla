@@ -37,13 +37,18 @@
 (* met the condition (it recurred in the run), counted as clearing, or    *)
 (* observed nothing. Rows land in any interleaving.                       *)
 (*                                                                        *)
-(* A taken item's row may end for good before the item ends (Lapse, at    *)
-(* most MaxLapses times). The spec ends a row for good at a gap between   *)
-(* its stamps, a gap every reader finds in the log alike. The row then    *)
-(* counts as ended, and the item's run row can land before or after the   *)
-(* judgement. With LapsedApart TRUE, as specified, that run settles       *)
-(* nothing, neither clearing nor meeting the condition, in any cooldown.  *)
-(* With LapsedApart FALSE the run is weighed like any other.              *)
+(* A probe row has one end, the first row in storage order that ends it:  *)
+(* its run row, a void row naming it, or a gap of 14 minutes or more      *)
+(* between the stamps of the probe row, its keepalives and its run or     *)
+(* void row, which every reader finds in the log alike. Lapse appends a   *)
+(* "gap" row at most MaxLapses times while a taken item still runs,       *)
+(* standing for that gap where readers find it, ahead of the stamp after  *)
+(* it. VoidRun and RunAfterVoid, at most MaxVoidRuns times, let a taken   *)
+(* item void its row and then land a run row anyway, later in storage     *)
+(* order. With FirstEndOnly TRUE, as specified ("A run row settles only   *)
+(* as its probe row's end"), a run row is weighed only where it is its    *)
+(* probe row's end, so the run after a gap or a void settles nothing;     *)
+(* with FirstEndOnly FALSE every run row naming a probe row is weighed.   *)
 (*                                                                        *)
 (* The model has no step of its own for a run or void row its Igor marks  *)
 (* as written while its clock was more than 2.5 minutes off: such a row   *)
@@ -59,11 +64,14 @@
 (* further off is marked. So Lapse and End between them cover every row a *)
 (* reader reads as lapsed.                                                *)
 (*                                                                        *)
-(* A taken item may also void its row and then land a run row anyway      *)
-(* (VoidRun and RunAfterVoid, at most MaxVoidRuns times), the run row     *)
-(* later in storage order than the void row. With VoidApart TRUE, as      *)
-(* specified, that run settles nothing; with VoidApart FALSE it is        *)
-(* weighed like any other.                                                *)
+(* UnderWay, at most MaxUnderWay times, lands a row of a run that names   *)
+(* no probe row ("Only a probe run clears, and a meeting row naming no    *)
+(* probe row is a recurrence"). A clearing one may land at any time and   *)
+(* settles nothing. A meeting one is a recurrence, and lands only before  *)
+(* any judging attempt starts. The spec counts a meeting row landing      *)
+(* later in the cooldown whose occurrence row is the latest before it,    *)
+(* which may be a cooldown already judged; how that squares with the      *)
+(* judgement is open, so the model leaves the case out.                   *)
 (*                                                                        *)
 (* The model has no clock. The variable waited says that a probe settle   *)
 (* interval has passed since the first run row that met the condition or  *)
@@ -107,10 +115,10 @@ CONSTANTS
                      \* counted as clearing takes no item
     JudgeRow,        \* a judgement is a row appended to the log
     FreshRead,       \* the judging read shows every row landed before it
-    LapsedApart,     \* a lapsed row's run settles nothing in this cooldown
+    FirstEndOnly,    \* a run row settles only where it is its probe row's end
     MaxLapses,       \* the most rows that lapse while their item still runs
-    VoidApart,       \* a run row after its own void row settles nothing
-    MaxVoidRuns      \* the most items that void their row and then run
+    MaxVoidRuns,     \* the most items that void their row and then run
+    MaxUnderWay      \* the most rows of runs that name no probe row
 
 Outs == {"met", "clear", "nothing", "void"}
 
@@ -125,9 +133,10 @@ VARIABLES
     jpc,      \* each attempt: "idle", "appending", "landed" or "lost"
     jrow,     \* each attempt's judgement row, once it has read the log
     lapsed,   \* bids whose row lapsed while their item still ran
-    voidran   \* bids that voided their row and then ran on
+    voidran,  \* bids that voided their row and then ran on
+    underway  \* how many rows of runs naming no probe row have landed
 
-vars == <<log, pc, waited, jpc, jrow, lapsed, voidran>>
+vars == <<log, pc, waited, jpc, jrow, lapsed, voidran, underway>>
 
 Row(t, id, out, ids) == [t |-> t, id |-> id, out |-> out, ids |-> ids]
 NoRow == Row("none", "none", "none", {})
@@ -139,25 +148,28 @@ Insert(lg, k, r) == SubSeq(lg, 1, k-1) \o <<r>> \o SubSeq(lg, k, Len(lg))
 
 Idx(lg, t) == {k \in 1..Len(lg) : lg[k].t = t}
 Ids(lg) == {lg[k].id : k \in Idx(lg, "probe")}
-Ended(lg, p) == p \in lapsed \/ \E k \in 1..Len(lg) : lg[k].t \in {"run", "void"} /\ lg[k].id = p
+\* The rows that can end a probe row: its run row, a void row naming it, and
+\* a "gap" row, which stands for a gap of 14 minutes or more between the
+\* stamps of the probe row, its keepalives and its run or void row, placed
+\* where every reader finds it, before the stamp after the gap.
+Ends(lg, p) == {k \in 1..Len(lg) : lg[k].t \in {"run", "void", "gap"} /\ lg[k].id = p}
+Ended(lg, p) == Ends(lg, p) # {}
 Open(lg) == {p \in Ids(lg) : ~Ended(lg, p)}
-\* Whether the run row at k is later in storage order than a void row for the
-\* same probe row. Only the Igor that wrote a probe row voids it, and only that
-\* Igor writes its run row, so the two rows share an Igor.
-AfterVoid(lg, k) == \E n \in 1..(k-1) : lg[n].t = "void" /\ lg[n].id = lg[k].id
-\* The run rows weighed in this cooldown: every run row but a lapsed row's
-\* when LapsedApart is TRUE, and one after its own void row when VoidApart is
-\* TRUE. Of these,
-\* only those that met the condition or counted as clearing settle it.
-Weighed(lg) == {k \in Idx(lg, "run") : /\ LapsedApart => lg[k].id \notin lapsed
-                                       /\ VoidApart => ~AfterVoid(lg, k)}
-Settling(lg) == {k \in Weighed(lg) : lg[k].out \in {"met", "clear"}}
-Met(lg) == \E k \in Weighed(lg) : lg[k].out = "met"
-Clear(lg) == \E k \in Weighed(lg) : lg[k].out = "clear"
-Verdict(lg) == IF Met(lg) THEN "stop" ELSE IF Clear(lg) THEN "clear" ELSE "none"
 Min(S) == CHOOSE m \in S : \A n \in S : m <= n
 Max(S) == CHOOSE m \in S : \A n \in S : n <= m
-
+\* A probe row's end: the first row in storage order that ends it.
+FirstEnd(lg, p) == Min(Ends(lg, p))
+\* The probe run rows weighed in this cooldown. With FirstEndOnly TRUE, as
+\* specified, a run row is weighed only where it is its probe row's end; with
+\* FirstEndOnly FALSE every run row naming a probe row is weighed.
+Weighed(lg) == {k \in Idx(lg, "run") : FirstEndOnly => k = FirstEnd(lg, lg[k].id)}
+\* Rows of runs that name no probe row: any meeting one is a recurrence, and a
+\* clearing one settles nothing, since only a probe run clears.
+UnderMet(lg) == {k \in Idx(lg, "under") : lg[k].out = "met"}
+Settling(lg) == {k \in Weighed(lg) : lg[k].out \in {"met", "clear"}} \cup UnderMet(lg)
+Met(lg) == (\E k \in Weighed(lg) : lg[k].out = "met") \/ UnderMet(lg) # {}
+Clear(lg) == \E k \in Weighed(lg) : lg[k].out = "clear"
+Verdict(lg) == IF Met(lg) THEN "stop" ELSE IF Clear(lg) THEN "clear" ELSE "none"
 \* Whether a read of the log shows the cooldown ready to judge.
 Ready(lg) == Open(lg) = {} /\ Settling(lg) # {}
 
@@ -192,6 +204,7 @@ Init ==
     /\ jrow = [j \in Judges |-> NoRow]
     /\ lapsed = {}
     /\ voidran = {}
+    /\ underway = 0
 
 \* The bid's probe row lands within the append deadline, at the end or late,
 \* ahead of rows already landed, and its Igor takes a probe item.
@@ -200,27 +213,27 @@ Take(p) ==
     /\ TakeRule => Settling(log) = {}
     /\ \E k \in 1..Len(log)+1 : log' = Insert(log, k, Row("probe", p, "none", {}))
     /\ pc' = [pc EXCEPT ![p] = "taken"]
-    /\ UNCHANGED <<waited, jpc, jrow, lapsed, voidran>>
+    /\ UNCHANGED <<waited, jpc, jrow, lapsed, voidran, underway>>
 
 \* The append passes its deadline: the Igor gives it up and takes no item.
 GiveUp(p) ==
     /\ pc[p] = "bidding"
     /\ pc' = [pc EXCEPT ![p] = "gaveup"]
-    /\ UNCHANGED <<log, waited, jpc, jrow, lapsed, voidran>>
+    /\ UNCHANGED <<log, waited, jpc, jrow, lapsed, voidran, underway>>
 
 \* A given-up row lands late, anywhere in storage order, at any time.
 LandLate(p) ==
     /\ pc[p] = "gaveup"
     /\ \E k \in 1..Len(log)+1 : log' = Insert(log, k, Row("probe", p, "none", {}))
     /\ pc' = [pc EXCEPT ![p] = "stray"]
-    /\ UNCHANGED <<waited, jpc, jrow, lapsed, voidran>>
+    /\ UNCHANGED <<waited, jpc, jrow, lapsed, voidran, underway>>
 
 \* The Igor of a given-up row voids it once it has landed.
 VoidStray(p) ==
     /\ pc[p] = "stray"
     /\ log' = Append(log, Row("void", p, "none", {}))
     /\ pc' = [pc EXCEPT ![p] = "voided"]
-    /\ UNCHANGED <<waited, jpc, jrow, lapsed, voidran>>
+    /\ UNCHANGED <<waited, jpc, jrow, lapsed, voidran, underway>>
 
 \* A probe item ends with its run row, or a void row where it ended with no
 \* run row.
@@ -230,7 +243,7 @@ End(p) ==
          log' = Append(log, IF out = "void" THEN Row("void", p, "none", {})
                                             ELSE Row("run", p, out, {}))
     /\ pc' = [pc EXCEPT ![p] = "ended"]
-    /\ UNCHANGED <<waited, jpc, jrow, lapsed, voidran>>
+    /\ UNCHANGED <<waited, jpc, jrow, lapsed, voidran, underway>>
 
 \* A taken item's keepalives fail for the lapse bound: its row lapses and the
 \* item goes on.
@@ -238,7 +251,8 @@ Lapse(p) ==
     /\ pc[p] = "taken" /\ p \notin lapsed
     /\ Cardinality(lapsed) < MaxLapses
     /\ lapsed' = lapsed \cup {p}
-    /\ UNCHANGED <<log, pc, waited, jpc, jrow, voidran>>
+    /\ log' = Append(log, Row("gap", p, "none", {}))
+    /\ UNCHANGED <<pc, waited, jpc, jrow, voidran, underway>>
 
 \* A taken item's Igor voids its row, as when a stop arrives before its worker
 \* runs, and the worker runs anyway.
@@ -248,14 +262,26 @@ VoidRun(p) ==
     /\ log' = Append(log, Row("void", p, "none", {}))
     /\ pc' = [pc EXCEPT ![p] = "voidrunning"]
     /\ voidran' = voidran \cup {p}
-    /\ UNCHANGED <<waited, jpc, jrow, lapsed>>
+    /\ UNCHANGED <<waited, jpc, jrow, lapsed, underway>>
 
 \* That run's row lands, later in storage order than its void row.
 RunAfterVoid(p) ==
     /\ pc[p] = "voidrunning"
     /\ \E out \in Outs \ {"void"} : log' = Append(log, Row("run", p, out, {}))
     /\ pc' = [pc EXCEPT ![p] = "ended"]
-    /\ UNCHANGED <<waited, jpc, jrow, lapsed, voidran>>
+    /\ UNCHANGED <<waited, jpc, jrow, lapsed, voidran, underway>>
+
+\* A run that names no probe row, begun before the stop or since, lands a row
+\* at the end of the log. A clearing one may land at any time, even after the
+\* judgement. A meeting one lands before any judging attempt starts; the model
+\* leaves out one landing later.
+UnderWay ==
+    /\ underway < MaxUnderWay
+    /\ \E out \in {"met", "clear"} :
+         /\ out = "met" => \A j \in Judges : jpc[j] = "idle"
+         /\ log' = Append(log, Row("under", "none", out, {}))
+    /\ underway' = underway + 1
+    /\ UNCHANGED <<pc, waited, jpc, jrow, lapsed, voidran>>
 
 \* A probe settle interval passes after the first settling run row landed.
 Elapse ==
@@ -263,7 +289,7 @@ Elapse ==
     /\ Settling(log) # {}
     /\ Wait => \A p \in Probes : pc[p] # "bidding"
     /\ waited' = TRUE
-    /\ UNCHANGED <<log, pc, jpc, jrow, lapsed, voidran>>
+    /\ UNCHANGED <<log, pc, jpc, jrow, lapsed, voidran, underway>>
 
 \* An Igor, or a later cycle, reads the log, finds no judgement row, and
 \* begins appending one. It reads only once a probe settle interval has
@@ -281,20 +307,20 @@ StartJudge(j) ==
          /\ Idx(view, "judge") = {}
          /\ jpc' = [jpc EXCEPT ![j] = "appending"]
          /\ jrow' = [jrow EXCEPT ![j] = Row("judge", "none", Verdict(view), Ids(view))]
-    /\ UNCHANGED <<log, pc, waited, lapsed, voidran>>
+    /\ UNCHANGED <<log, pc, waited, lapsed, voidran, underway>>
 
 \* The judgement row lands, at once or late, anywhere in storage order.
 LandJudge(j) ==
     /\ jpc[j] = "appending"
     /\ \E k \in 1..Len(log)+1 : log' = Insert(log, k, jrow[j])
     /\ jpc' = [jpc EXCEPT ![j] = "landed"]
-    /\ UNCHANGED <<pc, waited, jrow, lapsed, voidran>>
+    /\ UNCHANGED <<pc, waited, jrow, lapsed, voidran, underway>>
 
 \* The append fails and the row never lands.
 LoseJudge(j) ==
     /\ jpc[j] = "appending"
     /\ jpc' = [jpc EXCEPT ![j] = "lost"]
-    /\ UNCHANGED <<log, pc, waited, jrow, lapsed, voidran>>
+    /\ UNCHANGED <<log, pc, waited, jrow, lapsed, voidran, underway>>
 
 Done ==
     /\ \A p \in Probes : pc[p] \in {"ended", "gaveup", "voided"}
@@ -304,6 +330,7 @@ Done ==
 Next ==
     \/ Elapse
     \/ Done
+    \/ UnderWay
     \/ \E p \in Probes : Take(p) \/ GiveUp(p) \/ LandLate(p) \/ VoidStray(p) \/ End(p) \/ Lapse(p)
           \/ VoidRun(p) \/ RunAfterVoid(p)
     \/ \E j \in Judges : StartJudge(j) \/ LandJudge(j) \/ LoseJudge(j)
@@ -332,13 +359,11 @@ TypeOK ==
 \* and is fresh", with its scenario "A judging read shows a probe row landed
 \* before it": once judged, no run row in the log names a probe row the
 \* judgement does not count, so no probe item taken after the judging read has
-\* a run, and the log still gives the judgement's verdict. Requirement "A lapsed
-\* probe row stays ended" is why a lapsed row's late run cannot change the
-\* verdict the log gives; NoLapsedApartJudge.cfg shows that weighing that run
-\* does change it. Requirement "A run row after its own void row settles
-\* nothing" is why a run row landing after its own void row cannot change the
-\* verdict the log gives either; NoVoidApartJudge.cfg shows that weighing such a
-\* run row does change it.
+\* a run, and the log still gives the judgement's verdict. Requirement "A run
+\* row settles only as its probe row's end" is why a run row after a gap row or
+\* a void row, either naming its probe row, cannot change the verdict the log
+\* gives;
+\* NoFirstEndJudge.cfg shows that weighing such a run row does change it.
 JudgedTogether ==
     /\ Cleared(log) => ({p \in Counted(log) : ~Ended(log, p)} = {} /\ ~Met(log))
     /\ Judged(log) =>

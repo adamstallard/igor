@@ -5,7 +5,7 @@
 # cooldown are judged once no bid is still in flight, and how that judgement is
 # recorded in a row of the log.
 #
-# Two probe items of one cooldown may run at once in three ways. At midnight, a
+# The models allow two probe items of one cooldown to run at once in three ways. At midnight, a
 # probe row that lands late may go into the earlier day's file, ahead of the probe
 # row another Igor already read as the one deciding which Igor takes the item; whether such a landing ever lets a
 # second item be taken is unproven, as
@@ -14,15 +14,17 @@
 # And an Igor may void its probe row and then run its item anyway.
 #
 # ProbeClaimMember and ProbeClaimJudge allow for a late midnight row in every
-# configuration. They allow a lapse only in their configurations named *Lapse*:
-# ProbeClaimJudgeLapse.cfg and ProbeClaimMemberLapse.cfg. ProbeClaim allows a
+# configuration. Of the configurations that must pass, they allow a lapse only
+# in ProbeClaimJudgeLapse.cfg, ProbeClaimJudgeUnderWay.cfg and
+# ProbeClaimMemberLapse.cfg; negative configurations may allow one too. ProbeClaim allows a
 # lapse in ProbeClaimLiveLapse.cfg and ProbeClaimLivenessLiveLapse.cfg. Among the
-# configurations that must pass, only ProbeClaimJudgeLapse.cfg lets an item
-# void its row and then run.
+# configurations that must pass, only ProbeClaimJudgeLapse.cfg and
+# ProbeClaimJudgeUnderWay.cfg let an item void its row and then run, and only in
+# ProbeClaimJudgeUnderWay.cfg can runs that name no probe row land rows.
 #
 # Items of two cooldowns can also run at once
-# after the condition clears another way than by a probe's run, as when what
-# it observed changes (a new discriminator), and reopens; the configurations of
+# after the condition clears another way than by a probe's run, as when what the
+# condition's runs observe changes (a new discriminator), and reopens; the configurations of
 # ProbeClaimMember named *Clear* check that case, and ProbeClaimKeysClear.cfg
 # checks that such a clear of one condition leaves an item's probe row for
 # another condition holding.
@@ -102,6 +104,7 @@ jobs:
           - ProbeClaimLiveLapse.cfg
           - ProbeClaimLivenessLiveLapse.cfg
           - ProbeClaimJudgeLapse.cfg
+          - ProbeClaimJudgeUnderWay.cfg
           - ProbeClaimMemberLapse.cfg
           - ProbeClaimMemberClear.cfg
           - ProbeClaimMemberLivenessClear.cfg
