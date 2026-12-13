@@ -26,19 +26,11 @@ so that its Igor takes the item on that requirement's checks of the log alone.
 
 ### Requirement: An answer-only run under a refused-command condition settles nothing
 
-Excepting *A condition that recurs stops the affected scope from taking new work* and *A run
-already under way counts in the cooldown it lands in*: a refused-command condition SHALL NOT stop
-an answer-only run that `directed-interaction`'s *No answer-only mention is held for a
-refused-command condition* lets start. An answer-only run's row, whether it began under the
-condition or before, SHALL NOT count as a recurrence even if refused, nor clear the condition as a
-run that never met it.
-
-#### Scenario: An answer given under a refused-command condition leaves it open
-
-- **WHEN** a condition about a refused command stops a role, and an answer-only run answers a
-  mention on that role and ends without meeting the refused command
-- **THEN** the condition stays open, and the run's row is not read as a run that did not meet the
-  condition
+As an exception to *A condition that recurs stops the affected scope from taking new work* and
+*Only a probe run clears, and a meeting row naming no probe row is a recurrence*, a refused-command
+condition SHALL NOT stop an answer-only run whose mention `directed-interaction` does not hold back
+for it, and such a run's row SHALL NOT count as a recurrence, whether the run began before or after
+the condition opened, even if refused the command. Being no probe's, it clears nothing either.
 
 #### Scenario: An answer refused the command under its condition does not count toward it
 
