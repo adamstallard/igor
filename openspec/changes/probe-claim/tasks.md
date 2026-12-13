@@ -8,10 +8,11 @@
       void row after a lost claim records it never taken*
 - [ ] 1.2 Make `probeRunning`, which answers for one condition key, return the probe row that
       holds the condition's scope, which stops work in that scope while the probe runs. That row
-      is the oldest unended probe row of an earlier cooldown where there is one (task 1.4a);
-      otherwise it is found among the probe rows whose named occurrence row (task 2.13) is the
-      condition's last occurrence row: the oldest of them, in storage order, that has not ended
-      or lapsed. Read storage order as each partition's line order, earlier days first, and
+      is the first unended probe row, in storage order, of an earlier cooldown, where such an
+      unended row exists (task 1.4a); otherwise it is found among the probe rows of the current
+      cooldown, those whose named occurrence row (task 2.13) is the current cooldown's
+      occurrence row or the other meeting run row counted as the same recurrence (task 2.14): the
+      first of them, in storage order, that has not ended, a lapse being one way to end. Read storage order as each partition's line order, earlier days first, and
       accept that it can differ from the order the store accepted the rows at midnight, where a
       row stamped before midnight can be accepted after a row already in the next day's file.
       This replaces the walk that answers from the newest probe row. Test: *Storage order, not
@@ -31,8 +32,8 @@
       interval, and go on with the bid or the run whatever those appends do. A keepalive row
       spends nothing and settles nothing, so spend attribution and `conditionOf` skip it except to
       read its stamp. Tests: *A probe run longer than the lapse bound keeps its row*, *A failed
-      keepalive is tried again before the next is due* and *A row whose keepalives all fail
-      lapses while its run goes on*
+      keepalive is tried again before the next is due*, *A keepalive row settles and spends
+      nothing* and *A row whose keepalives all fail lapses while its run goes on*
 - [ ] 1.2d A lapsed probe row stays ended: in `probeRunning`, end a row for good at the first gap
       of 14 minutes or more between consecutive stamps of the row, its keepalives and its run or
       void row, in stamp order, as well as lapsing it when the newest is `PROBE_LAPSE_MS` old; in
@@ -69,7 +70,10 @@
 ## 2. Taking the probe
 
 - [ ] 2.1 After appending its probe row, the caller waits the probe settle interval, reads the log
-      again, and goes on only where the row holding the scope is its own. An item that would probe
+      again, and goes on only where its own row decides: the row holding the scope, of the current
+      cooldown, with no earlier cooldown's probe row unended. Where its row belongs to an earlier
+      cooldown, because a later occurrence row landed before its reread, it voids it and takes no
+      item. An item that would probe
       several keys bids for them one at a time, in key order, appending the next key's row only
       once the previous one decides, and is taken only where its row decides for every key; change
       `probe` in `src/wiring.ts`, which appends every key's row at once
@@ -283,8 +287,9 @@
       - #150 (`follow-the-two-gate-workflow`): already done in #150 at 8fcc558d, which no longer
         states its own run-row rule, and whose *A two-phase probe run writes its run row at the step
         that observes its key* cites this change's *A row that names probe rows as ending them is
-        their run row*. Still needed: #150's *A probe run's later rows name the probe rows
-        they follow* states for its own rows what this change's *A row that continues a probe
+        their run row*. Still needed: #150's *A probe run's later rows carry the probe rows
+        they follow*, titled *A probe run's later rows name the probe rows they follow* at
+        8fcc558d, states for its own rows what this change's *A row that continues a probe
         item's run is no run already under way* states for every probe run. #150's text must cite
         this change's requirement instead, keeping its `followsProbe` field as the separate field
         that requirement asks for and leaves unnamed. #150's clauses *no later row of the run SHALL

@@ -196,17 +196,17 @@ Until it ends it SHALL hold its key's scope, for each Igor until that Igor reads
 
 ### Requirement: The first unended probe row in storage order decides who takes its item
 
-In a reader's read, a probe row SHALL decide that its own Igor takes its item while it is its
-key's first unended probe row in storage order, its cooldown is current and no earlier cooldown's
-probe row is unended. Two Igors each take a probe item for the key only at midnight or once a
-working Igor's row lapses, as *Exactly one Igor takes a due probe, decided by the log after it
-writes* allows.
+In a reader's read, a probe row SHALL decide for its key while it is first in storage order among
+the unended probe rows of its own cooldown, that cooldown is current and no earlier cooldown's probe
+row is unended. Deciding names the one Igor that may take the item; whether it does is for
+*Exactly one Igor takes a due probe, decided by the log
+after it writes*.
 
 #### Scenario: Storage order, not stamps, picks the deciding row
 
 - **WHEN** Igor A's and Igor B's probe rows for one key and cooldown are unended, A's filed first in
   storage order though B's carries the earlier stamp
-- **THEN** every Igor that reads both reads A's row as deciding, and only A takes the item
+- **THEN** every Igor that reads both reads A's row as deciding, and B takes no item
 
 ### Requirement: A probe's append deadline and probe settle interval are fixed in code
 
@@ -274,7 +274,7 @@ An Igor that finds a probe due SHALL append a probe row and reread the log a pro
 after it lands. It SHALL take the item if that read shows its row deciding for each key, and no
 meeting or clearing run row of the cooldown, and its claim holds; and SHALL NOT if any of that
 fails, or its append failed or timed out. No other Igor SHALL take an item for that probe, save at
-midnight or once a running item's row lapses, as *A condition clears by not recurring* allows.
+midnight, when a late-filed row decides too, or once the taking Igor's row lapses or ends for good.
 
 #### Scenario: Two Igors find the probe due together
 
@@ -285,8 +285,8 @@ midnight or once a running item's row lapses, as *A condition clears by not recu
 
 #### Scenario: A row that lands later does not change who decides
 
-- **WHEN** an Igor's probe row is the oldest that has not ended, and another Igor's row lands after
-  it in storage order
+- **WHEN** an Igor's probe row is the first unended one in storage order, and another Igor's row
+  is filed after it in storage order
 - **THEN** the first Igor's row still decides, for every Igor that reads both
 
 ### Requirement: An Igor that bid for a probe and takes no item voids its row
@@ -344,6 +344,11 @@ or void row, an Igor SHALL append a keepalive row naming the probe row every 5 m
 keepalive interval, fixed in code, each within the append deadline, even once the row has lapsed, and none while its clock is
 more than 2.5 minutes off GitHub's. Where one fails, it SHALL try again within the interval; its bid or run goes on
 regardless. A keepalive row SHALL settle and spend nothing.
+
+#### Scenario: A keepalive row settles and spends nothing
+
+- **WHEN** a keepalive row lands for a probe row whose condition is open
+- **THEN** it neither meets nor clears the condition, and spend attribution counts no spend for it
 
 #### Scenario: A failed keepalive is tried again before the next is due
 
@@ -559,8 +564,8 @@ SHALL end no probe row.
 
 ### Requirement: A row that continues a probe item's run is no run already under way
 
-A row of a probe item's run, written after the row ending its probe rows, that names those probe
-rows in a field of its own, apart from the field naming rows a row ends, SHALL end no probe row.
+A row a probe item's run writes once its probe rows have ended that names them in a field kept
+for that alone, apart from the field naming rows a row ends, SHALL end no probe row.
 Though it names no probe row as ending it, it SHALL NOT count as a run already under way. While
 its condition stops the scope and has not cleared it SHALL settle nothing; otherwise it SHALL count
 as any run's row would.
@@ -755,8 +760,8 @@ so every reader counting runs, such as spend attribution, skips them.
 
 A condition SHALL clear by not recurring, with no outside sign of the cure. After a cooldown the
 scope SHALL take the next item as its probe, and another only once a probe item settled nothing,
-save that a second taker is not ruled out at midnight or once a live probe row's keepalives all
-fail. *Which probe runs settle a condition* says how their runs settle it. A condition with a
+save the second taker that *Exactly one Igor takes a due probe, decided by the log after it
+writes* allows by design. *Which probe runs settle a condition* says how their runs settle it. A condition with a
 discriminator SHALL also clear the moment its scope yields a new discriminator.
 
 #### Scenario: A cured condition clears itself

@@ -70,10 +70,11 @@
   order, and the judgement row lists the probe rows of its own cooldown only.
   Evidence: in `ProbeClaimMember.tla`, a meeting run row of occurrence 0's probe items starts occurrence 1, and rows land anywhere in storage order. `JudgedWithOwnCooldown` says a reader that finds a cooldown ready to judge judges it from the probe rows naming its occurrence. Where membership comes from the occurrence a row names, in `ProbeClaimMember.cfg`, the property holds by definition, so its passing is no evidence for the rule. The evidence is that TLC finds a violation where membership comes from storage order, in `negative/NoOccurrenceMember.cfg`: a meeting run row lands ahead of another probe item's row of the same occurrence, and the reader judges that occurrence's cooldown without it. [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs both, and requires the second to fail
 - **Rationale: A probe row ends with its run, its own void row or its lapse.**
-  A stopped scope lets one probe item at a time through per cooldown, save at midnight or once a
-  live row's keepalives all fail, and never items of two cooldowns at once save in that second
-  case, where the lapsed row's item still runs and holds nothing, so the cooldown a later meeting
-  run starts may take an item beside it. A probe row that has not ended may still have its probe item running:
+  A stopped scope lets one probe item at a time through per cooldown, save at midnight or once the
+  taking Igor's row lapses or ends for good. Items of two cooldowns never run at once save in that
+  last case: the ended row holds nothing while its item still runs, so the meeting run row of a
+  probe item taken after it can start the next cooldown, whose probe item may then run beside it.
+  That overlap is the cost of not holding a scope without end for a row nobody keeps alive. A probe row that has not ended may still have its probe item running:
   where two probe items of one cooldown run at midnight, one's meeting run row can start the next
   cooldown while the other is still running. If that occurrence released the scope, a probe item
   of the new cooldown could be taken while the earlier one runs, and two would run in the stopped
@@ -91,7 +92,7 @@
   recurring in it. The condition's scope would then resume work while the condition is still
   present.
   Evidence: TLC finds a violation of `JudgedTogether` in the change's model of the probe items of one cooldown, `ProbeClaimJudge.tla`, with the newest row deciding, in `NoJudgeTogetherJudge.cfg`, which [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs and requires to fail. `JudgedTogether` has two clauses; its first says the condition is never cleared while a probe row the judgement counts is open or once a run met it, and its second is described under *A cooldown's probe items are judged once no probe row can still land*. With the probe items judged together, a judgement is made only once every probe row it counts has ended, so the first clause's part on open rows holds by definition, and `ProbeClaimJudge.cfg` passing is no evidence for that part; its part on a run that met the condition can fail, if a meeting run row lands after a clearing judgement, and passing shows it does not
-  Evidence: `conditionOf` on main walks back from the newest row and stops at the first that observes the scope, so the newest observing row decides, [`conditionOf` in src/conditions.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/conditions.ts#L199-L202)
+  Evidence: `conditionOf` on main walks back from the newest row, skipping rows that do not observe the scope, counting each observing row that meets the condition and stopping at the first that does not, so the newest observing rows decide, [`conditionOf` in src/conditions.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/conditions.ts#L199-L202)
 - **Rationale: A run already under way counts in the cooldown it lands in.**
   A run begun before its condition stopped the scope can land its row during the cooldown. On main
   any row observing the scope settles the condition. Counting such a row in the cooldown it lands
@@ -225,8 +226,10 @@
   seconds under the bound. The cost is one append per 5 minutes per probe row while its Igor
   works it. The keepalive stops once the row's run row or void row lands, or its Igor gives that
   append up as failed, so a row whose end was lost lapses rather than being kept alive by a process that has
-  finished with it. A row whose keepalives all fail for the bound lapses while its run goes on,
-  and another probe item may then be taken in its cooldown, as at midnight. Keepalives start at the probe row's append, not
+  finished with it. A row whose keepalives fail, or are withheld while its Igor's clock is off,
+  lapses or ends for good while its run goes on, and another probe item may then be taken in its
+  cooldown, as a row filed late at midnight can let one be: a second run costs one worker run,
+  while holding the scope for a row past its keepalives could stop it without end. Keepalives start at the probe row's append, not
   once the run starts, so an item that bids on several keys keeps its first key's row while it
   bids on the later ones.
   Evidence: the slowest measured append took 3.33 seconds with a retry, as [the measurement in this record's entry on the append deadline](decisions.md) records, so a keepalive and its retries fit many times in a 5-minute interval
