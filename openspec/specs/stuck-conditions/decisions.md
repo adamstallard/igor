@@ -76,17 +76,23 @@
   of. Naming the occurrence its bid read ties the row to its own cooldown whatever its storage
   order, and the judgement row lists the probe rows of its own cooldown only.
   A probe run can write several rows, one at each step. Every row of the run names its probe
-  rows, so a reader can tell the run's later rows from rows of other runs, and each later row is a
-  run row that is not its probe rows' end, so it settles nothing under *A run row settles only as
-  its probe row's end*.
+  rows, and each later row is a run row that is not its probe rows' end, so it settles nothing
+  under *A run row settles only as its probe row's end*. While the condition stops the scope, a
+  later row naming no probe row would count as nothing anyway. The naming matters for a later row
+  filed after a clearing judgement row: the condition is then closed, and a meeting row naming no
+  probe row would count toward it by the rules `conditionOf` on main applies, so the run that the
+  judgement already weighed would count again, through a row of a step it took after its run row. A row naming its probe rows counts as nothing, before or after
+  the clear. A resume that `follow-the-two-gate-workflow` (#150) makes a probe
+  item runs over several steps and relies on its later rows counting as nothing to count as at
+  most one recurrence.
   Evidence: in `ProbeClaimMember.tla`, a meeting run row of occurrence 0's probe items starts occurrence 1, and rows land anywhere in storage order. `JudgedWithOwnCooldown` says a reader that finds a cooldown ready to judge judges it from the probe rows naming its occurrence. Where membership comes from the occurrence a row names, in `ProbeClaimMember.cfg`, the property holds by definition, so its passing is no evidence for the rule. The evidence is that TLC finds a violation where membership comes from storage order, in `negative/NoOccurrenceMember.cfg`: a meeting run row lands ahead of another probe item's row of the same occurrence, and the reader judges that occurrence's cooldown without it. [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs both, and requires the second to fail
 - **Rationale: What ends a probe row.**
   A stopped scope lets one probe item at a time through per cooldown, save at midnight or once the
-  taking Igor's row lapses or ends for good. Items of two cooldowns run at once in only two cases.
+  taking Igor's row lapses or ends for good. Items of two cooldowns run at once in only three cases.
   The first is that lapse or ending for good: the ended row holds nothing while its item still runs, so the meeting run row of a
   probe item taken after it can start the next cooldown, whose probe item may then run beside it.
   That overlap is the cost of not holding a scope without end for a row nobody keeps alive.
-  The second, a clear other than by a probe run, is at the end of this entry. Those are the overlaps of ended rows; the next part of this entry says why every unended row holds the scope, and its end returns to the clear another way. A probe row that has not ended may still have its probe item running:
+  The second, a clear other than by a probe run, is given at the end of this entry. The third is a probe row whose occurrence row comes to count in no cooldown, under *A probe row whose occurrence row counts in no cooldown ends*: the row ends while its item runs, the condition may by then be open at another row whose cooldown has passed, and a new probe item may run beside the old one until the old one's Igor rereads the log, within a keepalive interval, and finds its run under way in a stopped scope, which the stop ends; no model checks that bound. Those are the overlaps of ended rows. The next part of this entry says why every unended row holds the scope, and the part after it returns to the clear another way. A probe row that has not ended may still have its probe item running:
   where two probe items of one cooldown run at midnight, one's meeting run row can start the next
   cooldown while the other is still running. If that occurrence released the scope, a probe item
   of the new cooldown could be taken while the earlier one runs, and two would run in the stopped
@@ -103,7 +109,7 @@
   probes it; that run is then a run under way in the stopped scope, which its Igor ends
   unpublished within a keepalive interval, under *A stop ends the runs under way in its scope,
   unpublished, and they start over*, so it may run beside the new cooldown's probe item for that
-  long, the second of the two overlaps named above. A probe row that lands after the clear is ended too, though it never held,
+  long, the second of the three overlaps named above. A probe row that lands after the clear is ended too, though it never held,
   because a reader cannot tell it from a row that landed before the clear, which stays ended:
   landing time is not in the log, and a write accepted late at midnight can be filed ahead of
   rows already there. The evidence for this paragraph's rule about a clear another way, the
@@ -143,7 +149,13 @@
   left a case open: counting one in the cooldown it lands in let it start the next cooldown while
   that cooldown's probe was still judged clearing, and splitting the log at the condition's clear
   row let a row filed late at midnight undo a cooldown or stop a closed condition again. Ending the
-  run at the stop leaves only rows it wrote before reading the stop, which count as nothing. The cost is a wasted worker run,
+  run at the stop leaves only rows it wrote before reading the stop, which count as nothing. Rows
+  filed late between the row that stops the scope and the row that clears it count as nothing too, so they can neither undo a cooldown
+  started there nor stop a closed condition again. What late filing still reaches is a row filed
+  ahead of the row that opened the condition, whose cost the Rationale of *A probe row whose
+  occurrence row counts in no cooldown ends* gives, and a late row carrying a new discriminator,
+  which clears the condition where it is filed, as on main. Apart from that late-filing cost, the
+  cost of ending runs is a wasted worker run,
   accepted: the item is taken again as a new run once the scope takes items. Ending it takes a
   reread of the log once per keepalive interval while a run is under way, and a reread just before
   each write outside the log, so a stop that lands after the last periodic reread and before a write still stops that write. A write made
@@ -155,6 +167,31 @@
   ended at the stop, `ProbeClaimJudge.tla` passes every configuration that must pass, counting a
   row written before the run read the stop as nothing, and fails where such a row counts.
   Evidence: a model that places such rows by the condition's clear row, counting rows filed before it in their cooldown and rows after it by the base rules, has TLC find in three steps a clear row filed late at midnight undoing a cooldown already started, and a condition read as closed stopped again by a meeting row filed late ahead of its clear row, [`ProbeClaimClear.tla` at 41d6d044](https://github.com/adamstallard/igor/blob/41d6d044096c6311e066e7e4af3a639530d08db4/openspec/changes/probe-claim/model/ProbeClaimClear.tla)
+- **Rationale: A probe row whose occurrence row counts in no cooldown ends.**
+  A row filed late at midnight can be filed ahead of rows already read. Where it lands ahead of the
+  row that opened a condition, observing the scope without the condition, the condition no longer
+  opens at that row, and a probe row naming that row as its occurrence belongs to no cooldown. Left
+  unended, it would hold the scope with nothing to judge it until its run or void row landed or it
+  lapsed. Ending it, settling
+  nothing, frees the scope at once, as a clear another way ends the probe rows from before it. A
+  probe row keeps its cooldown where another meeting row of that cooldown, filed late ahead of
+  the row it names, becomes the occurrence row: it counts in the cooldown that row starts.
+  The late filing itself is an accepted cost: such a row can undo a stop, or move which row opened
+  the condition. It needs a write accepted late into the earlier day's file, which happens only at
+  midnight, and `conditionOf` on main has the same exposure, since it rereads its count from the
+  log as it stands. Three fixes were weighed and rejected, as *An Igor's reread after its probe
+  row lands is fresh, in storage order* records: taking storage order from commit order needs a read of the state
+  branch's history on every read; having a writer append only to the newest day file fails where
+  it lists the directory just before another writer starts the next day's file; and an append
+  conditional on the branch's head is the conditional append this file's Rejected entry gives up.
+  Evidence: the rule rests on the reasoning above, not on a model of the path the scenario takes, a row filed ahead of the opening row, which no model checks. A model of the rejected design that split the log at a condition's clear row reaches the same state another way, a probe row naming a row that counts in no cooldown: a probe row names a row that started the next cooldown, and a clear row filed late ahead of that row puts it in no cooldown. Without the rule, in `negative/NoOrphanEndClear.cfg`, TLC finds that probe row still unended; with it, in `ProbeClaimClear.cfg`, the property holds, but it restates the rule, so that pass is no evidence. Both configurations reran on 2026-12-13, [`ProbeClaimClear.tla` at 41d6d044](https://github.com/adamstallard/igor/blob/41d6d044096c6311e066e7e4af3a639530d08db4/openspec/changes/probe-claim/model/ProbeClaimClear.tla)
+- **Rationale: The App-credential condition does not clear by a probe item.**
+  The Igor-scoped condition on a refused GitHub App credential clears when the Igor's own check
+  finds the App accepted again, and writes a `check` row saying so; no probe item could observe
+  that cure, since an Igor whose App is refused can do nothing on GitHub. Were it a condition that
+  clears by a probe item, that `check` row would be no probe and count as nothing, so the condition
+  could never clear.
+  Evidence: the App credential check appends a `check` row with `met: false` when GitHub accepts the App again, [`appCredential` in src/wiring.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/wiring.ts#L185-L207)
 - **Rationale: A cooldown's probe items are judged once no probe row can still land.**
   A probe row can land late, at midnight, ahead of rows already read, and a late row that takes a
   probe item adds a run to the cooldown. Judging as soon as the probe items' rows in the log have

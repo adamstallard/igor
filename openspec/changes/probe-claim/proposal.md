@@ -30,7 +30,7 @@ is claimed and a worker spent against a fault that is probably still there.
 
 ### Modified Capabilities
 
-- `stuck-conditions`: adds thirty-one requirements on who takes a due probe, how its probe items are
+- `stuck-conditions`: adds thirty-three requirements on who takes a due probe, how its probe items are
   judged, how the log's rows name the occurrence they belong to and what a stop does to the runs
   under way in its scope, and modifies *A condition is
   rebuilt from the execution log alone* and *A condition clears by not recurring, and a probe is

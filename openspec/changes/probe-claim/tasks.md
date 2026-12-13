@@ -52,8 +52,9 @@
       Every row the run writes, at any of its steps, carries those identifiers. `conditionOf`
       reads the first of the run's rows in storage order after a probe row as that probe row's
       run row, and the run's other rows, any filed ahead of the probe row included, as run rows
-      that are not its end and start no cooldown.
-      Test: *A probe run's later meeting row starts no cooldown*
+      that are not its end and count toward the condition as nothing, before or after a clear.
+      Tests: *A probe run's later meeting row starts no cooldown* and *A probe run's later row
+      filed after a clearing judgement counts as nothing*
 - [ ] 1.3a In `conditionOf`, take a probe row's one end as the first in storage order of a run row filed after the
       probe row and a void row naming it, unless a 14-minute gap in its stamps, counted as just
       before the first stamp after the gap, or another end that *What ends a probe row* lists,
@@ -193,6 +194,17 @@
       shares: pushes, pull requests, comments, review requests and labels on `main`, and #216's
       citation pushes to a lore repository, which #216's text must route through the same gate.
       A write already made is not undone. Test: *A stop that lands before the push stops the push*
+- [ ] 2.19 In `probeRunning` and `conditionOf`, end a probe row, settling nothing, once the row
+      it names as its occurrence row neither starts a cooldown nor counts in one, and then count
+      its item's run rows as any run's: as nothing while the condition stops the scope, and by
+      the rules `conditionOf` on `main` applies otherwise. A probe row whose occurrence row
+      another meeting row of that cooldown, filed late ahead of it, replaces is not ended: it
+      counts in the replacement's cooldown. Test: *A probe row ends when a
+      row filed late undoes its occurrence row*
+- [ ] 2.20 Leave the Igor-scoped App-credential condition out of every rule for conditions
+      that clear by a probe item, so the `check` row that `appCredential` in `src/wiring.ts`
+      writes still clears it. Test: *An accepted App credential
+      clears its condition*
 
 ## 3. Tests
 
@@ -228,7 +240,9 @@
         scenarios into its own copy of the requirement, as the #242 bullet below already says
         for *A claim is verified after a settle interval*
       - #175 and #171: their copies of *A condition clears by not recurring, and a probe is what
-        observes that* must restate this change's MODIFIED text. Their copies of *A condition's
+        observes that* must restate this change's MODIFIED text, its exception for the
+        Igor-scoped App-credential condition included; #175's copy keeps its own exception for
+        its sudoers condition beside it, and #171's carries no sudoers exception. Their copies of *A condition's
         scope is its cure's scope* carry a copy of the scenario *A probe is taken once*, which this
         change rewords where it stands, under *A condition is rebuilt from the execution log
         alone*; they must drop their copy, or once either of them and this change have both archived, the old scenario

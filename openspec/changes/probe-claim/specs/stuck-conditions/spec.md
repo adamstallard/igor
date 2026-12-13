@@ -41,11 +41,12 @@ complete list of them, and SHALL fail whole if one of them, or their list, is un
 
 ### Requirement: A probe row names its bid, and a void row the probe row it ends
 
-An Igor bids with one probe row per key its item probes. The row SHALL name that key, the current
-cooldown's occurrence row as its bid read it, the item and a unique identifier, and SHALL count in
-that cooldown whatever its storage order. A void row SHALL name the probe row it ends. Every row a
-probe item's run writes SHALL name each probe row of its bid. The first of them after a probe row in
-storage order is its run row and ends it; the rest, even one filed ahead of it, start no cooldown.
+An Igor bids with a probe row per key its item probes. The row SHALL name that key, the occurrence
+row its bid read as current, the item and a unique identifier, and SHALL count in that row's
+cooldown wherever it is filed. A void row SHALL name the probe row it ends. Every row a probe item's
+run writes SHALL name each probe row of its bid. For each probe row, the first of them after it in
+storage order is its run row and ends it; the rest, even if filed ahead of it, SHALL count as
+nothing.
 
 #### Scenario: A void row names the probe row it ends
 
@@ -64,8 +65,15 @@ storage order is its run row and ends it; the rest, even one filed ahead of it, 
 
 - **WHEN** a probe item's run row meets the condition and starts the next cooldown, and a later
   step of the same run writes a row that meets the condition again
-- **THEN** that later row names the probe row, is not its end, and starts no cooldown, so the run
+- **THEN** that later row names the probe row, is not its end, and counts as nothing, so the run
   counts as one recurrence
+
+#### Scenario: A probe run's later row filed after a clearing judgement counts as nothing
+
+- **WHEN** a probe item's run row counts as clearing, the cooldown is judged clearing, and a
+  later step of the same run writes a row meeting the condition, filed after the judgement row
+- **THEN** that later row names the probe row and counts toward the condition as nothing, so the
+  closed condition's count does not grow from it
 
 #### Scenario: A probe row filed after a new occurrence stays in its own cooldown
 
@@ -127,9 +135,9 @@ that opens the condition, or is the next cooldown's occurrence row, starts a coo
 
 A probe row SHALL end with any of: a run row naming it filed after it; any void row naming it; its
 lapse; a 14-minute gap between consecutive stamps of it, its keepalives and its run or void row; its
-cooldown's judgement row omitting it, since that judgement was made without it; and its condition
-clearing other than by a probe run. Until an Igor reads its end, a probe row SHALL hold its key's
-scope for that Igor.
+cooldown's judgement row omitting it; its condition clearing other than by a probe run; and its
+occurrence row neither starting a cooldown nor counting in one. A probe row SHALL hold its key's
+scope, as each Igor sees the log, until that Igor's read shows its end.
 
 #### Scenario: A probe row of an earlier cooldown holds the scope after a later occurrence
 
@@ -570,11 +578,11 @@ items are judged together* says how the probe runs that meet it or count as clea
 
 ### Requirement: A condition's probe items are judged together
 
-For a condition cleared by a probe, a cooldown's probe items SHALL be judged together once every
-probe row of the cooldown in the log has ended. The condition SHALL clear where a probe run counting
-in the cooldown counts as clearing and no probe run counting in it meets the condition. Where one
-meets it, the scope SHALL stop for a cooldown longer than the judged one; where none clears or meets
-it, a later probe settles it.
+For a condition that clears by a probe item, a cooldown's probe items SHALL be judged together once
+every probe row of the cooldown in the log has ended. The condition SHALL clear where a probe run
+counting in the cooldown counts as clearing and no probe run counting in it meets the condition.
+Where one meets it, the scope SHALL stop for a cooldown longer than the judged one; where none
+clears or meets it, the scope SHALL take another probe item in that cooldown.
 
 #### Scenario: A meeting probe run outweighs a clearing one
 
@@ -684,6 +692,36 @@ make the write and SHALL end the run as that requirement says. A write made SHAL
 - **WHEN** a run's worker has finished, and a condition that clears by a probe item stops its role
   before the run pushes
 - **THEN** the read just before the push shows the stop, and the run pushes nothing and ends
+
+### Requirement: A probe row whose occurrence row counts in no cooldown ends
+
+A probe row SHALL end, settling nothing, once a read shows its occurrence row neither starting a
+cooldown nor counting in one, as where a row filed late at midnight ahead of the opening row means
+the condition no longer opens there. Its item's run rows SHALL then count as any run's: as nothing
+while the condition stops the scope, and by the base rules otherwise. One whose occurrence row
+another meeting row of that cooldown, filed late ahead of it, replaces counts in the replacement's
+cooldown.
+
+#### Scenario: A probe row ends when a row filed late undoes its occurrence row
+
+- **WHEN** a row opens a condition, an Igor's probe row names it as its occurrence row, and a row
+  of the same scope observing it without the condition, accepted late at midnight, is then filed
+  ahead of the opening row, so the condition no longer opens there
+- **THEN** on the next read the probe row has ended and holds nothing, and its item's run row,
+  wherever it lands, settles nothing
+
+### Requirement: The App-credential condition does not clear by a probe item
+
+The Igor-scoped condition on a refused GitHub App credential, which takes no probe item and has no
+cooldown, SHALL NOT be a condition that clears by a probe item, so no rule of this capability for
+those conditions SHALL reach it, and the `check` row its credential check writes on finding the App
+accepted again SHALL clear it.
+
+#### Scenario: An accepted App credential clears its condition
+
+- **WHEN** the Igor-scoped condition on a refused App credential is open, and the Igor's check
+  finds the App accepted again and records a `check` row that does not meet the condition
+- **THEN** that row clears the condition, though it is no probe
 
 ### Requirement: A cooldown's probe items are judged once no probe row can still land
 
@@ -845,10 +883,10 @@ so every reader counting runs, such as spend attribution, skips them.
 
 ### Requirement: A condition clears by not recurring, and a probe is what observes that
 
-A condition SHALL clear by not recurring, with no outside sign of the cure. After a cooldown the
-scope SHALL take the next item as its probe, and another only once a probe item settled nothing
-or where *Exactly one Igor takes a due probe, decided by the log after it writes* allows a
-second taker. *Which probe runs settle a condition* says how probe runs settle the condition. A condition with a
+A condition, save the Igor-scoped App-credential condition, SHALL clear by not recurring, with no
+outside sign of the cure. After a cooldown the scope SHALL take the next item as its probe, and
+another in that cooldown only once a probe item settled nothing or where *Exactly one Igor takes a
+due probe, decided by the log after it writes* allows a second taker. A condition with a
 discriminator SHALL also clear the moment its scope yields a new discriminator.
 
 #### Scenario: A cured condition clears itself
