@@ -280,7 +280,8 @@ Code is cited by file and name; line numbers drift.
       task. A heading no task carries is left unfiled and named in the body. This serves *A follow-up issue is filed for a task,
       after the archive is checked* and *A follow-up issue is filed only for a task the approved
       specification held*. For *A follow-up issue notifies nobody and is filed
-      once*, the loop writes each `@` in a title or body so that it notifies nobody, and ends
+      once*, the loop opens each issue through #257's `createIssue`, under which no `@` notifies
+      anybody (`surface-adapter`'s *A tracker adapter opens an issue*), and ends
       each issue's body with the non-closing reference to the item (6.4). Where an open issue
       that the Igor's own App authored already exists whose title is the heading's and whose body ends with
       that reference, the loop uses that issue's link for the heading's task and files no
@@ -556,9 +557,13 @@ Code is cited by file and name; line numbers drift.
       `follow-up-issues.md` through the check that #175's code makes on every file read from
       the worker, before it tests the three conditions
       under which 9.3 keeps an archive. Where the check stops the run,
-      the loop resets the tree to the pushed head, commits no archive, requests no review,
-      and posts a handoff on the item naming the file. Build this after #175's code is on
-      `main`. Tests for both scenarios
+      the loop resets the tree to the pushed head, commits no archive, files no issue, and
+      posts a handoff on the item naming the file and the pushed branch. *A follow-up file's
+      handoff ends the run as its pull request allows*: with no pull request open, the run
+      requests no review and appends the entry that closes its record; with one open, it goes
+      on as after a refused archive step, and the deferral the handoff writes holds back none
+      of its steps. Build this after #175's code is on `main`. Tests for every scenario of both
+      requirements
 - [ ] 13.23 Tests for each scenario of the requirements that 13.17, 13.18 and 13.20 to 13.22
       name, and of *Review is requested only from those whose review counts*. Tasks 13.12 and
       13.5 test the requirements that 13.16 and 13.19 name
@@ -588,8 +593,9 @@ Code is cited by file and name; line numbers drift.
       stops the role, a resume is tried only as its probe*, *A finish leaves out what an open
       condition says is broken*, *A finish neither ends a condition's count nor clears it* and *A probe row holds back no run its condition lets start*.
       In `src/conditions.ts`: `keysOf` and `conditionOf` count 13.11's entries under the
-      spec-check key; `probeAt` and the code for #228's *A run already under way counts in the
-      cooldown it lands in* give that key no probe and no cooldown; `conditionOf` reads the row
+      spec-check key; `probeAt` gives that key no probe and no cooldown, and the code for #228's *Only a
+      probe run clears, and a meeting row naming no probe row is a recurrence*, which binds
+      only a condition that probes clear, leaves the key alone; `conditionOf` reads the row
       13.40's check appends as its clear. In `planCycle` (`src/loop.ts`): the offering and
       holding back of resumes and finishing resumes (13.38), and the archive step a finish
       skips (9.3). Correct each comment in `src/conditions.ts` and `src/budget.ts` that these
@@ -756,8 +762,8 @@ Code is cited by file and name; line numbers drift.
       Where #188's action log is on `main` when this is built, `runItem` puts the log in the held store with the transcript wherever the log holds more than tool names, and writes it as the run ends.
       
       
-      *Each cycle's configuration governs that cycle's steps*: a resuming or finishing cycle uses the role and lore its process holds then; a test for its scenario. *A run cut short starts over*: a held store that cannot be read counts as keeping nothing, and a start-over goes through `planCycle`'s triage and gates as a new run does, and is kept out of `toClaim`, the `untaken` ids `settle` receives and the verdicts `passesMark` reads, so it moves no watermark and holds none; tests for its scenarios. A failed write to the held store is recorded as a failed run, and passed to #173's breaker where #173 is on `main`.
-      The handoffs of *A role that may open only drafts hands off where the host offers none* and *The follow-up file is a file read from the worker* name the pushed branch, and the loop appends with each the entry that closes the run's record.
+      *Each cycle's configuration governs that cycle's steps*: a resuming or finishing cycle uses the role and lore its process holds then; a test for its scenario. *A run cut short starts over*: a held store that cannot be read counts as keeping nothing, and a start-over goes through `planCycle`'s triage and gates as a new run does, and is kept out of `toClaim`, the `untaken` ids `settle` receives and the verdicts `passesMark` reads, so it moves no watermark and holds none; tests for its scenarios. A failed write to the held store is 13.48's occurrence, and is not passed to #173's breaker.
+      The handoff of *A role that may open only drafts hands off where the host offers none* names the pushed branch, and the loop appends with it the entry that closes the run's record; 13.22 builds the follow-up file's handoff and its closing entry.
       *A first run starts a fresh branch where an unopened branch cannot be finished*: the new branch is named by 13.32's numbering (*A branch name already taken gets a number*), and this task's start-over of a first run whose pull request is not yet open uses it too, and the cycle report names the old branch; the loop deletes no branch; a test for its scenario. `runItem` puts the
       worker's transcript and the paths it left out in the held store, then appends an
       execution-log row, then makes its last check of the claim (13.2), then pushes. As the run ends, `runItem` writes what the held store
@@ -830,8 +836,8 @@ Code is cited by file and name; line numbers drift.
       execution-log row of a kind of its own, which is not a run and which no reader counts toward spend, a recurrence or a condition. That row is itself the test write whose landing lifts the stop, and says that the role was stopped and from when. A failed write of an entry that closes a row or adds to it (13.25's refusal rows and review-request entry), made after the push, ends the cycle's work on that item, releases the claim and defers nothing; where it was refused outright it sets the stop, as a refused row does. A refused write of `deferred.json` also sets it, and so does a refused write of any entry 13.11, 13.25, 13.26, 13.29, 13.35 or 13.39 writes under `two-phase-workflow`. After a failed closing entry, the finishing resume makes that
       record entry again. Where `deferred.json` cannot be written either, the process keeps the
       deferral in memory and writes it in the first later cycle in which a state-branch
-      write lands. Where the handoff's post failed, nothing is deferred. A failed write of the transcript or of the row comes after the worker ran. Pull request #173's breaker
-      counts failures that happen before the worker starts; where #173 is on `main`, a failed write to the held store is passed to it as a failed run as well. After the read's run (13.10) ends,
+      write lands. Where the handoff's post failed, nothing is deferred. A failed write of the transcript or of the row comes after the worker ran, so #173's breaker,
+      which counts failures before the worker starts, is not given it. After the read's run (13.10) ends,
       the loop puts the read's report in the run's entry in the held store before it makes the read's
       commit: the findings, the name of each cited issue the read was not given, and both of 13.13's counts, of the pull requests left out of the read and of those left out for an unread permission. A resume of either kind builds what the body says of each read commit since the
       row's commit, other than a read it made itself, from that read's report, or puts 14.11's
@@ -886,7 +892,8 @@ Code is cited by file and name; line numbers drift.
       build none of this task, and before the change is archived remove from it those seven
       requirements, *The drafts condition holds back only a mention whose run would open a pull
       request*, *The drafts condition's paused reply names no repository*, 12.6, 14.16 and every
-      passage naming them
+      passage naming them, and take the drafts condition out of *The spec-check, drafts and
+      state-directory conditions take no probe, held mention or cooldown*
 - [ ] 13.40 *A script that lacks the `openspec` it needs counts as a script that cannot run*
       and *An open spec-check condition clears on a passing check at a cycle's start*
       (`stuck-conditions`): before each call of spec-check's script, and at the start of each
@@ -928,16 +935,44 @@ Code is cited by file and name; line numbers drift.
       mention that a later cycle cannot reply to is marked unanswerable*, in the code that posts
       an owed reply, that code writing #140's unanswerable mark wherever the reply fails, as #140's *A run a mention starts ends with a reply* has a run do; `stuck-conditions`' *The drafts condition holds back only a mention whose run would open a pull request* and *The drafts condition's paused reply names
       no repository*, in the code that holds #140's paused mentions, judged by *An item's first
-      run is one with no artifact of the Igor's open or merged* (13.5); and *The spec-check
-      condition takes no held mention as its probe* in `planCycle`. Tests for each scenario of
+      run is one with no artifact of the Igor's open or merged* (13.5); and *The spec-check, drafts and state-directory conditions take no probe, held mention or cooldown* in `planCycle`. Tests for each scenario of
       every requirement this task names
 - [ ] 13.46 A held mention probes a condition ahead of a run waiting to resume (scenario *A held
       mention probes ahead of a waiting resume*), an ordering #140 does not state, so this change's *While a condition stops the role, a resume is tried only as its probe* states it. Build `planCycle` to offer a held
       mention as the probe before any waiting resume, for a condition that takes a held mention
-      as its probe (neither the spec-check nor the drafts condition takes one), with a test for the scenario
+      as its probe (neither the spec-check, the drafts nor the state-directory condition takes one), with a test for the scenario
 - [x] 13.47 Cite #228's *A held scope stops only claims and bids* in *A probe row holds back no
       run its condition lets start*, which stays an exception for a finish, since it takes its
       item. Done against #228's branch at c40f219c: the requirement cites it
+- [ ] 13.48 `stuck-conditions`' *A failed write to the held store is an occurrence on its
+      instance*, *A write to the held store that lands ends the state-directory key's count*
+      and *An open state-directory condition clears on a write at a cycle's start*. In
+      `src/held.ts`, each failed write returns its failure to the caller, which records it under
+      `instance:<role>@<host>:state-dir` on the row of the handoff it posts, or else appends an
+      entry of its own; `igor run` appends nothing under the key. In `src/conditions.ts`:
+      `scopeOf` makes the key instance-scoped, `thresholdFor` counts it as handoffs are
+      counted, a write that lands ends the count while no condition is open, and `probeAt`
+      gives it no probe. At a cycle's start, while the condition is open on the instance, the
+      loop writes a test file to the held store and deletes it, and appends the clear where
+      both land; `describeCondition` prints 14.17's cure line. Tests for every scenario of the
+      three requirements
+- [ ] 13.49 *A step a withdrawn seat ends waits for a seat*: where #171's code ends a model
+      step after the push because its seat was withdrawn from the role, `runItem` ends the step as a stop does, keeps the record open and the held entry,
+      and leaves the handoff to #171's code; 13.15's resume then takes the run up on a seat
+      the role draws on. `budgetGate` refuses the calls of *A call admitted with the run before
+      it may spend into the reserve* on a withdrawn seat. Build this after #171's code is on
+      `main`. Tests for its scenario and for the withdrawn seat refusing a fix round
+- [ ] 13.50 *A model step is any model run the loop makes for a run*: the code that counts a
+      run killed mid-step as flagged treats the worker, the read, the fix round, the archive
+      step and each step a change in force adds before a push alike; a test for its scenario
+- [ ] 13.51 The `MODIFIED` copies of #82's *An open condition never ends a running service*
+      and *Every open condition is readable without naming a role*: `igor conditions` prints,
+      for the spec-check, drafts and state-directory conditions, no probe time and what clears
+      each, from 14.16's and 14.17's cure lines and 13.40's check; a service whose role a
+      condition with no probe stops takes work again once that condition clears. Build this
+      after #82's code is on `main`. Tests for the four scenarios this change adds or changes: *A stopped role leaves the
+      service running* and the spec-check, drafts and state-directory listing scenarios
+
 
 ## 14. The texts people read
 
@@ -1073,7 +1108,15 @@ when phase two starts.
       ```text
       role <role> starts no first run on any issue, and no build in <repositories>, which offer no draft pull requests. To cure it, add `pr` to the role's `allow` (and to the `allow` it inherits, where that lacks it), or make each repository public or move its owner to a plan that offers drafts, and then edit the role's file, update the Igor's copy of the roles and restart the Igor.
       ```
+- [ ] 14.17 The cure line of the state-directory condition's report (*A failed write to the
+      held store is an occurrence on its instance*). `<role>`, `<host>` and `<path>` are filled in by
+      the loop. The wording is a first version for the repository's owner to review, and may be
+      reworded:
+      ```text
+      role <role> on <host> takes no new item: Igor could not write to its state directory, <path>. To cure it, make that directory writable by the user Igor runs as; the next cycle on <host> that can write there clears this.
+      ```
 ## 15. What the loop's own checks run
+
 
 - [ ] 15.1 *The loop's own checks run nothing from the worker's tree*: the loop finds
       spec-check's script at `<skills_dir>/skills/spec-check/scripts/spec_check.py`. Where
@@ -1157,3 +1200,16 @@ when phase two starts.
       spec-check keeps a capability's models, and change the workflow to match: its two
       `paths` lists, the `cd` line of both jobs and its opening comment name that directory
       and no other
+- [ ] 16.3 The model `model/RunLifecycle.tla`, `model/RunLifecycle.cfg` and
+      `model/negative/lifecycle/` ship with this change, and the workflow runs them; this task
+      writes none of them. The model checks the lifecycle table in `design.md`, with one
+      constant for each rule, under whose negative configuration TLC must find an invariant
+      violated: a failed held-store
+      write counted under the state-directory key and not by #173's breaker, a follow-up
+      file's handoff that leaves an open pull request's record open, a fresh branch after a
+      record closed on an unopened one, held writes made once, and an unopened branch with an
+      open record counted as work in flight. The task is to build 13.22, 13.37, 13.38 and 13.48
+      so that each holds in the code, with the entry that closes a start-over's record closing
+      every record it was started over for. Where the build has to depart from the table,
+      change the table, the model and its configurations first and run TLC
+

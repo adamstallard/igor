@@ -1,0 +1,342 @@
+---------------------------- MODULE RunLifecycle ----------------------------
+(***************************************************************************)
+(* A model of the lifecycle table in this change's design.md: the record  *)
+(* of a two-phase run on one item, written by the run's own process, by a *)
+(* later cycle of any process of the role that finishes it, and by a run  *)
+(* that starts it over. A run is in "pre" until its push, then "pushed"   *)
+(* while its own process works it, "waiting" while nobody holds the claim *)
+(* and steps are owed, "finishing" while a later cycle works it, and      *)
+(* "closed" once the entry that closes its record is written. A run that  *)
+(* ends before its push is "ended".                                       *)
+(*                                                                         *)
+(* The events are the table's: the last step, a failed write of the       *)
+(* closing entry, a failed write to the held store before the push, a     *)
+(* kill, a follow-up file's handoff, a lost claim, and the loss of the    *)
+(* held store's entry while the run waits. Left out: a record's write     *)
+(* refused before the push, which TwoPhaseFinish.tla checks; a failed     *)
+(* write into the held store after the push, which changes no state; and  *)
+(* a handoff while a read is due, which moves a run to "waiting" as a     *)
+(* kill does. A person's stop and a seat     *)
+(* withdrawn move a run to "waiting" as a kill does, with a post the      *)
+(* model does not track, so the kill stands for all three.                *)
+(*                                                                         *)
+(* A run's pull request is open when it starts (pr) or not: a first run  *)
+(* or a build on a fresh branch has none until it ends. #173's breaker is    *)
+(* modelled with a threshold of one: a failure it counts sets the item    *)
+(* down at once. The flag of #216, the reads, and the texts are left      *)
+(* out; TwoPhaseFinish.tla checks the steps between the push and the      *)
+(* closing entry.                                                         *)
+(*                                                                         *)
+(* Each rule is a constant, TRUE in the change as specified. Each         *)
+(* configuration under negative/lifecycle/ sets one FALSE, and TLC must   *)
+(* then find a violation, which shows that the rule is needed.            *)
+(***************************************************************************)
+EXTENDS Naturals, FiniteSets, TLC
+
+CONSTANTS
+    Procs,                \* processes of the role, as model values
+    None,                 \* no process, as a model value
+    MaxRuns,              \* runs that may start on the item, start-overs included
+    MaxKills,             \* kills, stops, withdrawn seats and lost claims together
+    MaxFaults,            \* failed writes and lost held entries together
+    OccurrenceNotBreaker, \* a failed held-store write is an occurrence of the
+                          \* state-directory condition, not a failed run for
+                          \* #173's breaker
+    KeepOpenWithPR,       \* a follow-up file's handoff with a pull request open
+                          \* leaves the record open, and the run goes on
+    FreshBranch,          \* a first run, or a start-over with no pull request
+                          \* open, starts a fresh branch
+    WriteOnce,            \* a finish makes no held write the run already made
+    UnopenedInFlight      \* an unopened branch with an open record is work in
+                          \* flight, so no new run starts on its item
+
+Runs == 1..MaxRuns
+States == {"none", "pre", "pushed", "waiting", "finishing", "closed", "ended"}
+Active == {"pre", "pushed", "finishing"}
+Open == {"pushed", "waiting", "finishing"}
+
+VARIABLES
+    claim,    \* the process holding the item's claim, or None
+    runs,     \* runs started so far
+    st,       \* each run's state
+    pr,       \* TRUE where the run's pull request was open when it started
+    br,       \* each run's branch, by number
+    branches, \* branches made so far
+    prOpen,   \* the item's pull request is open
+    prBr,     \* that pull request's branch
+    lastBr,   \* the branch of the latest run with no pull request open
+    oldOf,    \* for a start-over, the run it starts over, else 0
+    held,     \* TRUE where the held store keeps the run's entry
+    writes,   \* times the run's held writes were made
+    reviewed, \* TRUE where the run's review request was made
+    lost,     \* TRUE where the run lost its claim
+    handed,   \* TRUE where the run posted a follow-up file's handoff
+    dead,     \* branches whose run's record closed with no pull request open
+    onDead,   \* TRUE once a run pushed onto such a branch
+    retry,    \* TRUE where a handoff said the item will be tried again
+    deferred, \* the item is set down or deferred
+    count,    \* occurrences under the state-directory cure key; no invariant
+              \* reads it, it shows where a failure goes
+    kills, faults
+
+vars == <<claim, runs, st, pr, br, branches, prOpen, prBr, lastBr, oldOf, held,
+          writes, reviewed, lost, handed, dead, onDead, retry, deferred, count,
+          kills, faults>>
+
+Init ==
+    /\ claim = None
+    /\ runs = 0
+    /\ st = [n \in Runs |-> "none"]
+    /\ pr = [n \in Runs |-> FALSE]
+    /\ br = [n \in Runs |-> 0]
+    /\ branches = 0
+    /\ prOpen = FALSE
+    /\ prBr = 0
+    /\ lastBr = 0
+    /\ oldOf = [n \in Runs |-> 0]
+    /\ held = [n \in Runs |-> FALSE]
+    /\ writes = [n \in Runs |-> 0]
+    /\ reviewed = [n \in Runs |-> FALSE]
+    /\ lost = [n \in Runs |-> FALSE]
+    /\ handed = [n \in Runs |-> FALSE]
+    /\ dead = {}
+    /\ onDead = FALSE
+    /\ retry = FALSE
+    /\ deferred = FALSE
+    /\ count = 0
+    /\ kills = 0
+    /\ faults = 0
+
+(* A run is superseded while a start-over of it is under way. The entry   *)
+(* that closes the start-over's record closes the old record too, and     *)
+(* every record the old one was started over for.                         *)
+Superseded(n) ==
+    \E m \in Runs : oldOf[m] = n /\ st[m] \in {"pre", "pushed", "waiting", "finishing"}
+
+(* The held writes, made once where WriteOnce holds.                      *)
+Wrote(n) == IF WriteOnce /\ writes[n] > 0 THEN writes
+            ELSE [writes EXCEPT ![n] = @ + 1]
+
+(* A new run's branch: the pull request's where one is open; else a fresh *)
+(* branch, or, without FreshBranch, the last one a run without a pull     *)
+(* request used.                                                          *)
+NewRun(n, p, isPr, old) ==
+    /\ runs' = n
+    /\ st' = [st EXCEPT ![n] = "pre"]
+    /\ pr' = [pr EXCEPT ![n] = isPr]
+    /\ IF isPr
+         THEN /\ br' = [br EXCEPT ![n] = prBr]
+              /\ UNCHANGED <<branches, lastBr>>
+         ELSE IF FreshBranch \/ lastBr = 0
+           THEN /\ branches' = branches + 1
+                /\ br' = [br EXCEPT ![n] = branches + 1]
+                /\ lastBr' = branches + 1
+           ELSE /\ br' = [br EXCEPT ![n] = lastBr]
+                /\ UNCHANGED <<branches, lastBr>>
+    /\ oldOf' = [oldOf EXCEPT ![n] = old]
+    /\ claim' = p
+
+(* Triage takes the item for a new run. A run in flight blocks it: an     *)
+(* open pull request always, an unopened branch only where                *)
+(* UnopenedInFlight holds.                                                *)
+Start(p) ==
+    /\ runs < MaxRuns
+    /\ claim = None
+    /\ ~deferred
+    /\ \A n \in Runs : st[n] \notin Active
+    /\ \A n \in Runs : st[n] \in Open => (~pr[n] /\ ~UnopenedInFlight)
+    /\ NewRun(runs + 1, p, prOpen, 0)
+    /\ UNCHANGED <<prOpen, prBr, held, writes, reviewed, lost, handed, dead,
+                   onDead, retry, deferred, count, kills, faults>>
+
+(* The transcript's write to the held store fails before the push: the    *)
+(* run pushes nothing, posts a handoff saying the item will be tried      *)
+(* again, and keeps no entry. The writes it makes of what it held are not *)
+(* tracked.                                                               *)
+FailBeforePush(n) ==
+    /\ st[n] = "pre"
+    /\ faults < MaxFaults
+    /\ faults' = faults + 1
+    /\ st' = [st EXCEPT ![n] = "ended"]
+    /\ claim' = None
+    /\ retry' = TRUE
+    /\ IF OccurrenceNotBreaker
+         THEN /\ count' = count + 1
+              /\ UNCHANGED deferred
+         ELSE /\ deferred' = TRUE
+              /\ UNCHANGED count
+    /\ UNCHANGED <<runs, pr, br, branches, prOpen, prBr, lastBr, oldOf, held,
+                   writes, reviewed, lost, handed, dead, onDead, kills>>
+
+Push(n) ==
+    /\ st[n] = "pre"
+    /\ st' = [st EXCEPT ![n] = "pushed"]
+    /\ held' = [held EXCEPT ![n] = TRUE]
+    /\ onDead' = (onDead \/ br[n] \in dead)
+    /\ UNCHANGED <<claim, runs, pr, br, branches, prOpen, prBr, lastBr, oldOf,
+                   writes, reviewed, lost, handed, dead, retry, deferred, count,
+                   kills, faults>>
+
+(* A pull request is open on the run's branch now: from its start, or     *)
+(* opened since.                                                          *)
+PrNow(n) == pr[n] \/ (prOpen /\ prBr = br[n])
+
+(* Closing a run's record, and every record it was started over for: each *)
+(* entry leaves the held store, and a branch left with no pull request    *)
+(* open is dead. `opened` is TRUE where the closing step opened one on    *)
+(* the run's branch.                                                      *)
+RECURSIVE Chain(_)
+Chain(n) == IF oldOf[n] = 0 THEN {n} ELSE {n} \cup Chain(oldOf[n])
+Closing(n) == Chain(n)
+Left(n, opened) ==
+    {br[m] : m \in {k \in Closing(n) : ~PrNow(k) /\ ~(opened /\ br[k] = br[n])}}
+CloseRun(n, opened) ==
+    /\ st' = [m \in Runs |-> IF m \in Closing(n) THEN "closed" ELSE st[m]]
+    /\ held' = [m \in Runs |-> IF m \in Closing(n) THEN FALSE ELSE held[m]]
+    /\ dead' = dead \cup Left(n, opened)
+
+(* The last step: the review request, whose entry closes the record and   *)
+(* the record of the run this one starts over.                            *)
+LastStep(n) ==
+    /\ st[n] \in {"pushed", "finishing"}
+    /\ writes' = Wrote(n)
+    /\ reviewed' = [m \in Runs |-> IF m \in Chain(n) THEN TRUE ELSE reviewed[m]]
+    /\ CloseRun(n, TRUE)
+    /\ prOpen' = TRUE
+    /\ prBr' = br[n]
+    /\ claim' = None
+    /\ UNCHANGED <<runs, pr, br, branches, lastBr, oldOf, lost, handed, onDead,
+                   retry, deferred, count, kills, faults>>
+
+(* The closing entry's write fails after the run's writes and review      *)
+(* request: the run waits for a later cycle to write the entry.           *)
+CloseFails(n) ==
+    /\ st[n] \in {"pushed", "finishing"}
+    /\ faults < MaxFaults
+    /\ faults' = faults + 1
+    /\ writes' = Wrote(n)
+    /\ reviewed' = [m \in Runs |-> IF m \in Chain(n) THEN TRUE ELSE reviewed[m]]
+    /\ st' = [st EXCEPT ![n] = "waiting"]
+    /\ prOpen' = TRUE
+    /\ prBr' = br[n]
+    /\ claim' = None
+    /\ UNCHANGED <<runs, pr, br, branches, lastBr, oldOf, held,
+                   lost, handed, dead, onDead, retry, deferred, count, kills>>
+
+(* A kill, a person's stop, or a seat withdrawn from the role.            *)
+Interrupt(n) ==
+    /\ st[n] \in {"pushed", "finishing"}
+    /\ kills < MaxKills
+    /\ kills' = kills + 1
+    /\ st' = [st EXCEPT ![n] = "waiting"]
+    /\ claim' = None
+    /\ UNCHANGED <<runs, pr, br, branches, prOpen, prBr, lastBr, oldOf, held,
+                   writes, reviewed, lost, handed, dead, onDead, retry,
+                   deferred, count, faults>>
+
+(* A follow-up file's handoff, made before the review request. With no    *)
+(* pull request open it closes the record. With one open the run goes on where KeepOpenWithPR holds, and  *)
+(* otherwise the record closes with no review request.                    *)
+FollowUpHandoff(n) ==
+    /\ st[n] \in {"pushed", "finishing"}
+    /\ ~handed[n]
+    /\ ~reviewed[n]
+    /\ handed' = [handed EXCEPT ![n] = TRUE]
+    /\ IF PrNow(n) /\ KeepOpenWithPR
+         THEN UNCHANGED <<st, held, dead, writes, claim>>
+         ELSE /\ writes' = Wrote(n)
+              /\ CloseRun(n, FALSE)
+              /\ claim' = None
+    /\ UNCHANGED <<runs, pr, br, branches, prOpen, prBr, lastBr, oldOf,
+                   reviewed, lost, onDead, retry, deferred, count, kills,
+                   faults>>
+
+(* A lost claim closes the record. An unflagged run with no pull request  *)
+(* open offers its work as a draft, which opens one.                      *)
+LoseClaim(n) ==
+    /\ st[n] \in {"pushed", "finishing"}
+    /\ kills < MaxKills
+    /\ kills' = kills + 1
+    /\ lost' = [m \in Runs |-> IF m \in Chain(n) THEN TRUE ELSE lost[m]]
+    /\ writes' = Wrote(n)
+    /\ CloseRun(n, TRUE)
+    /\ prOpen' = TRUE
+    /\ prBr' = br[n]
+    /\ claim' = None
+    /\ UNCHANGED <<runs, pr, br, branches, lastBr, oldOf, reviewed, handed,
+                   onDead, retry, deferred, count, faults>>
+
+(* The held store loses a waiting run's entry: #216's deletion under      *)
+(* `igor run`, or a store that cannot be read.                            *)
+LoseHeld(n) ==
+    /\ st[n] = "waiting"
+    /\ held[n]
+    /\ faults < MaxFaults
+    /\ faults' = faults + 1
+    /\ held' = [held EXCEPT ![n] = FALSE]
+    /\ UNCHANGED <<claim, runs, st, pr, br, branches, prOpen, prBr, lastBr,
+                   oldOf, writes, reviewed, lost, handed, dead, onDead, retry,
+                   deferred, count, kills>>
+
+(* A later cycle takes up a waiting run: it finishes it from the held     *)
+(* store, or, where the store keeps nothing, starts it over.              *)
+Resume(p, n) ==
+    /\ st[n] = "waiting"
+    /\ claim = None
+    /\ ~Superseded(n)
+    /\ ~deferred
+    /\ \A m \in Runs : st[m] \notin Active
+    /\ IF held[n]
+         THEN /\ st' = [st EXCEPT ![n] = "finishing"]
+              /\ claim' = p
+              /\ UNCHANGED <<runs, pr, br, branches, lastBr, oldOf>>
+         ELSE /\ runs < MaxRuns
+              /\ NewRun(runs + 1, p, prOpen, n)
+    /\ UNCHANGED <<prOpen, prBr, held, writes, reviewed, lost, handed, dead,
+                   onDead, retry, deferred, count, kills, faults>>
+
+Next ==
+    \/ \E p \in Procs : Start(p)
+    \/ \E n \in Runs :
+         \/ FailBeforePush(n) \/ Push(n) \/ LastStep(n) \/ CloseFails(n)
+         \/ Interrupt(n) \/ FollowUpHandoff(n) \/ LoseClaim(n) \/ LoseHeld(n)
+    \/ \E p \in Procs, n \in Runs : Resume(p, n)
+
+Spec == Init /\ [][Next]_vars
+
+Symmetry == Permutations(Procs)
+
+-----------------------------------------------------------------------------
+
+TypeOK ==
+    /\ claim \in Procs \cup {None}
+    /\ st \in [Runs -> States]
+    /\ writes \in [Runs -> 0..MaxFaults + 2]   \* once per closing attempt at most
+
+(* *The held store keeps a run's entry until its record is closed*: a     *)
+(* finish makes no held write a second time.                              *)
+WritesOnce == \A n \in Runs : writes[n] <= 1
+
+(* *A failed write to the held store is an occurrence on its instance*,   *)
+(* and *A transcript the held store refuses, or a record write that       *)
+(* failed after its last try, defers nothing*: a handoff that says the    *)
+(* item will be tried again never comes with its deferral.                *)
+NoRetryAndDefer == retry => ~deferred
+
+(* *A follow-up file's handoff ends the run as its pull request allows*:  *)
+(* a run whose pull request was open, and which did not lose its claim,   *)
+(* closes only once it has requested review.                              *)
+OpenPullRequestIsReviewed ==
+    \A n \in Runs : (st[n] = "closed" /\ pr[n] /\ ~lost[n]) => reviewed[n]
+
+(* *A first run starts a fresh branch where an unopened branch cannot be  *)
+(* finished*: no run pushes onto a branch whose record closed with no     *)
+(* pull request open.                                                     *)
+NoWorkOnDeadBranch == ~onDead
+
+(* *An unopened branch with an open record is work in flight*: an item    *)
+(* has at most one open record that no start-over supersedes.             *)
+OneOpenRecord ==
+    Cardinality({n \in Runs : st[n] \in Open /\ ~Superseded(n)}) <= 1
+
+=============================================================================

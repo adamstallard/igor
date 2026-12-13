@@ -106,9 +106,8 @@
   the held store first, and a later cycle needs both it and the record to finish the run, so a
   run whose transcript cannot be stored pushes nothing either. In either case the run has
   failed before it published, so the Igor posts the handoff of such a run. A held-store write is
-  made once and defers nothing, but counts as a failed run for #173's breaker, though it comes after the worker: a full or
-  read-only state directory fails every item that way, and without the count no condition would
-  open for it;
+  made once and defers nothing; its failure is an occurrence of the state-directory condition
+  (`stuck-conditions`' *A failed write to the held store is an occurrence on its instance*);
   a state-branch write that lost a race or met no answer is made again before it counts as failed.
   After such a run the Igor posts its handoff. Where the state branch refused the write
   outright, *An item whose run could not write its record is deferred* keeps the worker
@@ -349,6 +348,22 @@
   Rejected: leaving the record open for a finish to open the pull request after the cure, which
   retries the draft, and posts a handoff, on every cycle until then.
   Evidence: the split read of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at commit d153540c found that nothing closed such a run's record.
+- **Rationale: A follow-up file's handoff ends the run as its pull request allows.**
+  With no pull request open, the handoff closes the record, as the drafts handoff does, since an
+  unopened branch with an open record would block the item. With one open, the run's pushed
+  work is already under review there, so the run goes on as after a refused archive step: the
+  title, the body and the review request still follow, and the record closes as any run's does.
+  Rejected: closing the record with a pull request open, which leaves its title and body
+  unwritten and asks no reviewer to look at the pushed work.
+  Evidence: the consistency review of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at commit a33d761e, split among five readers, found that the handoff closed the record on an open pull request and no finish then ran.
+- **Rationale: A step a withdrawn seat ends waits for a seat.**
+  A seat withdrawn from the role ends the step running on it, as #171's *A removed seat file
+  always takes effect* requires, while the Igor itself keeps running. The run's pushed work and
+  held entry are intact, so the run waits as a stopped step does and resumes on a seat the role
+  still draws on. It is no kill: its process lives and posts #171's handoff. #216 flags it,
+  since its step ended before its completed report.
+  Rejected: counting it as a kill, which posts nothing, and leaves #171's handoff unposted.
+  Evidence: [#171's seat-budget spec at commit 5b83ea47](https://github.com/adamstallard/igor/blob/5b83ea47/openspec/changes/seat-files/specs/seat-budget/spec.md) ends every worker using a removed seat and hands off its item.
 - **Rationale: Each cycle's configuration governs that cycle's steps.**
   A two-phase run whose read waits, or that a later cycle finishes, spans cycles, and each cycle
   takes the steps it runs under the configuration it read, as on `main`. A cure a person makes,

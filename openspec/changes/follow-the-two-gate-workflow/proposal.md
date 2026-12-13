@@ -1,5 +1,6 @@
 Builds on: worker-user (adamstallard/igor#175)
 Builds on: probe-claim (adamstallard/igor#228)
+Builds on: stopped-scope-visible (adamstallard/igor#82)
 Builds on: directed-interaction (adamstallard/igor#140)
 Builds on: mention-work (adamstallard/igor#257)
 Builds on: defer-a-closed-pull-request (adamstallard/igor#141)

@@ -93,6 +93,69 @@ evidence section it adds to a body. It removes either from an unsigned summary, 
 signed description that holds either back to be written again; both have to happen inside
 the function.
 
+## A run's lifecycle
+
+A two-phase run's record (*A run records what it still owes when it pushes its work*) is
+written by more than one process: the run's own, any later cycle of the role that resumes or
+finishes it, and the run that starts it over. This table is where the requirements on that
+record come from. A requirement states one cell, or the rule a column shares; none restates
+another cell. The TLA+ model `model/RunLifecycle.tla` checks the table.
+
+A *model step* is any model run the loop makes for a run: the worker, the consistency read,
+the fix round, the archive step, and each step that another OpenSpec change in force adds before a push
+(#153's prose step is one).
+
+**States.** Before its push a run is in none of these four states, and a failure then pushes
+nothing (*Before the push*, below).
+
+- **pushed:** the run's own process holds the claim, the worker's work is on the branch, and
+  the record is open.
+- **waiting:** the record is open and nobody holds the claim. A read is due, or steps are owed.
+- **finishing:** a later cycle holds the claim and takes the owed steps from the held store.
+- **closed:** the entry that closes the record is written. The run's entry has left the held
+  store, and nothing more is done for the run.
+
+**Events in pushed or finishing.**
+
+| Event | Next state | Held store and its writes | Posted |
+|---|---|---|---|
+| last step done | closed, by the review-request entry | writes made, then the entry deleted | the review request, or a mention's reply |
+| the closing entry's write fails | waiting | writes already made, never made again | nothing more |
+| a write into the held store fails, such as a read's report | unchanged; the read's commit is still made | that text is missing, and whichever cycle writes the body puts a line in its place | an occurrence under `instance:<role>@<host>:state-dir` |
+| kill | waiting | kept | nothing |
+| a person's stop | waiting, until the stop gate lets the item through | kept | nothing |
+| seat withdrawn | waiting, until the item passes its gates and a seat the role draws on admits the step | kept | the handoff #171 posts |
+| the drafts or follow-up file's handoff, no pull request open | closed, by the handoff's entry | writes made, then the entry deleted | the handoff, naming the pushed branch |
+| the follow-up file's handoff, a pull request open | unchanged; the run goes on unarchived | kept until closed | the handoff |
+| any other handoff while a read is due | waiting | kept | the handoff |
+| lost claim | closed | unflagged: writes made and a draft opened where no pull request is; flagged: no write | the lost claim's message |
+
+#216's rules decide every write and post of a flagged run, in every row. A run whose model step
+ends before its completed report is flagged under #216, whatever ended it.
+
+**Events in waiting.** A later cycle that would resume or finish the run, where the item passes
+its gates (*A resume for a read and a late request for review pass the item's gates*):
+
+| Held store | Next state |
+|---|---|
+| keeps the run's entry | finishing |
+| keeps nothing, or cannot be read | a start-over: a new run of the record's kind; the entry that closes its record, however written, closes the old record and each record the old run was itself started over for |
+
+**Before the push.**
+
+| Event | Posted | Item |
+|---|---|---|
+| the transcript's write to the held store fails | a handoff saying the item will be tried again, and an occurrence under the state-directory key | not deferred |
+| the record's write is refused outright, with no retry | the handoff for a run that failed before it published | deferred, and the process's new runs stop until a test write lands |
+| the record's write fails after its last try | a handoff saying the item will be tried again | not deferred |
+| seat withdrawn | the handoff #171 posts | as #171 has it |
+
+In each, the run writes out what the held store keeps of it, as a failed run does, and deletes
+its entry where it has one.
+
+**After closed.** Where the record closed with the item's branch pushed and no pull request
+open, the item's next first run starts a fresh branch from the base.
+
 ## Measured
 
 - **A review's `commit { oid }` names the commit it was submitted against** (task 1.2). Measured

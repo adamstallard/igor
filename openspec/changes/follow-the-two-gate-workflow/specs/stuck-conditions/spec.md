@@ -39,10 +39,8 @@ While no condition is open under the spec-check cure key, a cycle on which an in
 
 ### Requirement: An open spec-check condition clears on a passing check at a cycle's start
 
-The spec-check condition SHALL take no probe or cooldown, and SHALL clear only where a cycle of
-its instance starts by finding spec-check's script and an `openspec` new enough for it. Both are exceptions to *A condition clears by not recurring, and a probe is what observes that*, *No
-recurrence count or cooldown is fixed here* and #228's *A run already under way counts in the
-cooldown it lands in*.
+The spec-check condition SHALL clear only where a cycle of its instance starts by finding
+spec-check's script and an `openspec` new enough for it, and takes no probe (*The spec-check, drafts and state-directory conditions take no probe, held mention or cooldown*).
 
 #### Scenario: Installing spec-check clears the condition at the next cycle
 
@@ -67,9 +65,12 @@ cooldown it lands in*.
   calls the script and it runs
 - **THEN** the condition stays open until a cycle's start finds the script and `openspec`
 
-### Requirement: The spec-check condition takes no held mention as its probe
+### Requirement: The spec-check, drafts and state-directory conditions take no probe, held mention or cooldown
 
-The condition under the spec-check cure key SHALL take no held mention as its probe, as an exception to `directed-interaction`'s *A held mention probes the condition that paused its role*: it takes no probe at all.
+The spec-check, drafts and state-directory conditions SHALL each take no probe, no held mention
+as its probe and no cooldown, and SHALL clear only as its own requirement says. These are exceptions to *A condition clears by not recurring, and a probe is
+what observes that*, *No recurrence count or cooldown is fixed here* and `directed-interaction`'s
+*A held mention probes the condition that paused its role*.
 
 #### Scenario: A held mention is not the spec-check condition's probe
 
@@ -136,8 +137,7 @@ is open.
 A finish SHALL write no execution-log entry that ends a condition's count or clears an open
 condition, save that a finish whose call to spec-check's script runs ends the spec-check key's
 count (*A cycle on which the script runs ends the spec-check key's count*). This is an exception
-to #228's *A run already under way counts in the cooldown it lands in* and #175's *A failed
-worker spawn is a condition on its instance*. A failed step of the finish SHALL count as any failed step does.
+to #175's *A failed worker spawn is a condition on its instance*. A failed step of the finish SHALL count as any failed step does.
 
 #### Scenario: A finish under an open condition leaves the condition as it was
 
@@ -307,11 +307,7 @@ qualifies an occurrence, never its scope*.
 
 ### Requirement: The drafts condition takes no probe, and no run clears it
 
-The drafts condition SHALL take no probe, no held mention as its probe, and no cooldown, and no
-run SHALL clear it. These are exceptions to *A condition clears by not recurring, and a probe is
-what observes that*, *No recurrence count or cooldown is fixed here*, `directed-interaction`'s
-*A held mention probes the condition that paused its role* and #228's *A run already under way
-counts in the cooldown it lands in*.
+No run SHALL clear the drafts condition, which takes no probe (*The spec-check, drafts and state-directory conditions take no probe, held mention or cooldown*).
 
 #### Scenario: No run clears the condition, and no item probes it
 
@@ -319,3 +315,204 @@ counts in the cooldown it lands in*.
   condition lets start, opens its pull request in a repository that offers drafts
 - **THEN** the condition stays open
 - **AND** however long it stays open, the role takes no item as its probe
+
+### Requirement: A failed write to the held store is an occurrence on its instance
+
+Each write to `two-phase-workflow`'s held store that fails SHALL count as one occurrence of the
+cure key `instance:<role>@<host>:state-dir`, recorded on the row of the handoff the failure posts
+where it posts one, else in an execution-log entry of its own, except under `igor run`, which
+writes nothing under the key. The key's scope SHALL be the role's instance, and its report SHALL
+name as its cure making the Igor's state directory writable.
+
+#### Scenario: A read-only state directory becomes a condition on its host
+
+- **WHEN** the held store's writes fail on as many cycles as it takes handoffs with one cure key
+  to open a condition, because the state directory on `host-a` is read-only
+- **THEN** the condition under `instance:<role>@host-a:state-dir` opens, and the role's processes
+  on `host-a` take no new item
+- **AND** the stop names as its cure making the state directory writable
+
+#### Scenario: A transcript write that fails is counted once
+
+- **WHEN** a run's transcript cannot be put in the held store, and the Igor posts the handoff
+  saying the item will be tried again
+- **THEN** that handoff's row is the one occurrence under the key, and no other entry is written
+  for it
+
+### Requirement: A write to the held store that lands ends the state-directory key's count
+
+While no condition is open under the state-directory cure key, a write to the held store that
+lands SHALL end its instance's count under the key. No other event SHALL end it.
+
+#### Scenario: A write that lands starts the count again
+
+- **WHEN** a held-store write failed on one cycle, a write on a later cycle lands, and one on a
+  cycle after that fails
+- **THEN** the count under the key starts again at one, so the two failures are not counted
+  together
+
+### Requirement: An open state-directory condition clears on a write at a cycle's start
+
+The state-directory condition SHALL clear only where a cycle of its instance starts by writing a
+test file to the held store and deleting it, and takes no probe (*The spec-check, drafts and state-directory conditions take no probe, held mention or cooldown*).
+
+#### Scenario: A writable state directory clears the condition at the next cycle
+
+- **WHEN** the state-directory condition is open on an instance, and a person makes its state
+  directory writable
+- **THEN** the instance's next cycle writes and deletes its test file at its start, and the
+  condition clears, which the cycle records in the execution log
+- **AND** no item or mention is taken as the condition's probe
+
+#### Scenario: A failed test write keeps the condition open and counts nothing
+
+- **WHEN** the state-directory condition is open, and a cycle's test write fails
+- **THEN** the condition stays open, and the failed test write is no occurrence under the key
+
+## MODIFIED Requirements
+
+### Requirement: An open condition never ends a running service
+
+`igor serve` SHALL NOT exit because a condition is open. It SHALL go on polling, and SHALL state in
+each cycle's report (its logged summary) which scopes are stopped, on which keys, and what would
+cure each. Each condition SHALL clear as its kind's requirement says. A fix the
+process does not reread SHALL take effect at the first start whose environment holds it, and a fix to a lore
+file the process reads only at start at the first start after a person has updated the server's
+lore checkout.
+
+#### Scenario: A condition on the Igor's own credential leaves the service running
+
+- **WHEN** a condition naming the Igor's own credential is open
+- **THEN** the service goes on polling
+- **AND** each cycle's report names the cure key and what would cure it
+
+#### Scenario: A stopped role leaves the service running
+
+- **WHEN** a condition stops the role this process serves
+- **THEN** the service goes on polling, and probes once the condition's cooldown has passed,
+  or, for a condition that takes no probe, takes work again once what clears it is found
+- **AND** each cycle's report names the cure key and what would cure it
+
+#### Scenario: Every seat stopped leaves the service running
+
+- **WHEN** a condition has stopped each seat the role this process serves could spend from
+- **THEN** the service goes on polling, and each cycle's report names those cure keys and what
+  would cure each
+
+#### Scenario: A cure made while the service runs is picked up without a restart
+
+- **WHEN** a condition stops a role because a tool its `commands` need is missing on the server,
+  and a person installs the tool while the service runs
+- **THEN** the service takes work again once its probe finds the fix
+
+#### Scenario: A fix in the lore repository while the service runs
+
+- **WHEN** a person merges a fix to the lore repository, in a file the process reads only at
+  start, while the service runs, before #208 (`lore-pull`) is built
+- **THEN** the running process keeps the configuration it read at start
+- **AND** the fix takes effect when the process next starts after a person has updated the
+  server's lore checkout
+
+#### Scenario: A fix in the environment file waits for a restart
+
+- **WHEN** the operator fixes the App's key path in the unit's environment file while the
+  service runs
+- **THEN** the running process keeps the value it read at start
+- **AND** the fix takes effect when the operator restarts the unit
+
+#### Scenario: A fix in compose's environment waits for the container to be recreated
+
+- **WHEN** the operator fixes the App's key path in the service's `.env` while the service runs,
+  and compose then restarts the container after a crash
+- **THEN** the restarted process still has the value the container was created with
+- **AND** the fix takes effect when the operator runs `docker compose up -d`, which recreates the
+  container
+
+#### Scenario: A process that cannot rewrite its serving record still stops
+
+- **WHEN** a condition on the Igor's own credential is open, and the process's last landed write
+  of its serving record is 20 minutes old
+- **THEN** the process stops its workers and exits as `role-process`'s *A serving process that
+  cannot rewrite its record stops its workers* requires, which is not an exit because of the
+  condition
+
+### Requirement: Every open condition is readable without naming a role
+
+`igor conditions`, run with no argument, SHALL list every open condition once, however many Igors
+met it, with its cure key, the scope it stops or that it stops nothing, what would cure it, its recurrence count where its
+kind keeps one, and when its probe is due or, for a kind that clears without a probe, what clears
+it, each as the requirement defining that kind says. It SHALL say when none is open, distinctly
+from an execution log it cannot read. Reading the listing SHALL change nothing.
+
+#### Scenario: A role-scoped stop is visible to somebody who did not know which role
+
+- **WHEN** a condition stops one role of several
+- **THEN** it is listed by a command that was given no role
+- **AND** the listing names the cure key, the role it stops, and what would cure it
+
+#### Scenario: A condition that stops nothing says so
+
+- **WHEN** a seat's `seat:<id>:decrypt` is open, and it is #171's read-cleared kind, which stops
+  nothing by itself
+- **THEN** the listing names the seat, says the condition stops nothing, and says a passing read
+  of the seat's token clears it
+
+#### Scenario: One cure met by several Igors reads as one condition
+
+- **WHEN** five Igors have met the same cure key
+- **THEN** the listing shows one condition, with one count
+
+#### Scenario: The listing says when the probe is due
+
+- **WHEN** an open condition that clears by a probe is listed
+- **THEN** the instant its next probe is due is shown
+
+#### Scenario: A condition with no probe says what clears it
+
+- **WHEN** a read-cleared condition is listed
+- **THEN** the listing shows no probe time, and says a passing read clears it
+
+#### Scenario: A refused App credential says a minted token clears it
+
+- **WHEN** a condition on the Igor's refused GitHub App credential is open
+- **THEN** the listing shows no probe time, and says a token minted again clears it
+
+#### Scenario: A sudoers condition says a passing check clears it
+
+- **WHEN** #175's condition `instance:dev@host-a:sudoers` is open
+- **THEN** the listing shows its count and no probe time, and says a passing check at the start
+  of a cycle on `host-a` clears it
+
+#### Scenario: A seat's refused credential shows what budget reporting shows
+
+- **WHEN** a seat's refused-credential condition is open
+- **THEN** the listing shows the same count and probe time that budget reporting prints for it
+
+#### Scenario: Reading changes nothing
+
+- **WHEN** an operator reads the listing
+- **THEN** every condition is in the state it was in, with the same count and the same cooldown
+
+#### Scenario: Nothing open reads as nothing open
+
+- **WHEN** no condition is open
+- **THEN** the listing says so
+- **AND** that is distinct from a listing that could not be read
+
+#### Scenario: A spec-check condition says a passing check at a cycle's start clears it
+
+- **WHEN** `instance:dev@host-a:spec-check` is open
+- **THEN** the listing shows its count and no probe time, and says that a cycle on `host-a`
+  that starts by finding spec-check's script and an `openspec` new enough clears it
+
+#### Scenario: A drafts condition says a changed role file clears it
+
+- **WHEN** a role's drafts condition is open
+- **THEN** the listing shows no probe time, and says that the Igor's reading a changed file for
+  the role clears it, which until #208 is in force means after a restart
+
+#### Scenario: A state-directory condition says a writable state directory clears it
+
+- **WHEN** `instance:dev@host-a:state-dir` is open
+- **THEN** the listing shows its count and no probe time, and says that a cycle on `host-a`
+  that starts by writing to its held store clears it

@@ -1,18 +1,22 @@
-# Runs TLC on the TLA+ model of the OpenSpec change follow-the-two-gate-workflow:
+# Runs TLC on the TLA+ models of the OpenSpec change follow-the-two-gate-workflow:
 # TwoPhaseFinish.tla, one two-phase pull request whose run can be killed between
-# any two of its steps and is then resumed or finished by a later cycle.
+# any two of its steps and is then resumed or finished by a later cycle; and
+# RunLifecycle.tla, the lifecycle table of a run's record in the change's
+# design.md. RunLifecycle.cfg and the negative files under negative/lifecycle/
+# run RunLifecycle.tla; all other configurations run TwoPhaseFinish.tla.
 #
 # - "TLC <config>": the change as specified. Each configuration the matrix
 #   below lists must pass, so a failure is a regression in the spec or the
 #   model. A configuration added to model/ runs only once it is listed.
 # - "TLC negative configurations": each rule the change adopts is a TLA+
 #   CONSTANT that switches it on or off, and each file in model/negative/
+#   and model/negative/lifecycle/, all of which the job runs by glob,
 #   switches one of those rules off. TLC must find a violation there; a file
 #   that passes means the model does not show that rule is needed, and fails
-#   the job. NoStopRole.cfg and NoHoldWatermark.cfg must fail too, but their
-#   invariants only negate a flag that the switched-off rule itself sets, so
-#   their violations show that the rule takes effect in the model, not that
-#   it is needed.
+#   the job. NoStopRole.cfg and NoHoldWatermark.cfg must fail too, but each
+#   checks an invariant that fails only because the switched-off rule's own
+#   flag is set, so their violations show that the rule takes effect in the
+#   model, not that it is needed.
 #
 # The model is in openspec/changes/follow-the-two-gate-workflow/model/ while the
 # change is open. `openspec archive` moves that directory to
@@ -61,6 +65,7 @@ jobs:
           - TwoPhaseFinishKills.cfg
           - TwoPhaseFinishLiveness.cfg
           - TwoPhaseFinishLivenessPhase2.cfg
+          - RunLifecycle.cfg
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
@@ -77,7 +82,8 @@ jobs:
           cd "$(ls -d openspec/changes/follow-the-two-gate-workflow/model openspec/changes/archive/*-follow-the-two-gate-workflow/model 2>/dev/null | head -n 1)"
           java -XX:+UseParallelGC -cp "$RUNNER_TEMP/tla2tools.jar" tlc2.TLC \
             -workers auto -cleanup -metadir "$RUNNER_TEMP/states" \
-            -config "${{ matrix.config }}" TwoPhaseFinish.tla
+            -config "${{ matrix.config }}" \
+            "$(case "${{ matrix.config }}" in RunLifecycle*) echo RunLifecycle.tla ;; *) echo TwoPhaseFinish.tla ;; esac)"
 
   negative:
     name: TLC negative configurations
@@ -102,12 +108,13 @@ jobs:
           # finds its violation within a few thousand states, so one worker
           # is enough.
           failed=""
-          for cfg in negative/No*.cfg; do
+          for cfg in negative/No*.cfg negative/lifecycle/No*.cfg; do
+            case "$cfg" in negative/lifecycle/*) module=RunLifecycle.tla ;; *) module=TwoPhaseFinish.tla ;; esac
             echo "::group::TLC $cfg"
             set +e
             java -XX:+UseParallelGC -cp "$RUNNER_TEMP/tla2tools.jar" tlc2.TLC \
               -workers 1 -cleanup -metadir "$RUNNER_TEMP/states-$(basename "$cfg")" \
-              -config "$cfg" TwoPhaseFinish.tla
+              -config "$cfg" "$module"
             code=$?
             set -e
             echo "::endgroup::"

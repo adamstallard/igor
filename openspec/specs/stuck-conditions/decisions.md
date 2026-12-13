@@ -50,3 +50,13 @@
   each reopening costs a first run's whole worker run before its draft is refused.
   Evidence: `main`'s `stuck-conditions` says, in *A condition clears by not recurring, and a probe is what observes that*, "A condition carrying a discriminator SHALL also clear the moment its scope yields a different discriminator", [openspec/specs/stuck-conditions/spec.md](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/openspec/specs/stuck-conditions/spec.md#L130-L131)
   Evidence: GitHub's documentation of [draft pull requests](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/about-pull-requests#draft-pull-requests) says that draft pull requests are available in public repositories with GitHub Free, and in public and private repositories with GitHub's paid plans.
+- **Rationale: A failed write to the held store is an occurrence on its instance.**
+  A full or read-only state directory fails every two-phase run on its host, and a person
+  cures it on that host, so the cure key names the instance and the condition stops that
+  instance's new items. It follows the spec-check condition: an occurrence needs no handoff,
+  a write that lands ends the count, and a check at a cycle's start (a test write to the held
+  store) clears it, with no probe, since an item's run would only meet the same write.
+  Rejected: counting each failure as a failed run in #173's breaker, which sets down every item
+  the fault meets and leaves the whole backlog deferred after the fault is fixed, and opens no
+  condition.
+  Evidence: [#173's design.md at commit 71e2c959, lines 259-262](https://github.com/adamstallard/igor/blob/71e2c959/openspec/changes/pre-worker-breaker/design.md#L259-L262) rejects counting a fault every item meets per item for that reason.
