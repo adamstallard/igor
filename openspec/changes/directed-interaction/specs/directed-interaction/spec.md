@@ -91,19 +91,27 @@ author's write access shows none. A read answering with a redirect SHALL count a
 - **THEN** the mentions source marks the mention unanswerable, posts nothing, and no longer holds
   its watermark below it, and the cycle's report names it
 
-### Requirement: A repository holding a waiting mention is still read
+### Requirement: A mention held below the watermark is handed on by its id
 
-The mentions source SHALL keep reading a repository while it holds its watermark below a mention
-there, even where the repository has otherwise left the repositories that *An Igor learns it was
-addressed by being mentioned* names, since the source hands a held mention on again only by listing
-its repository.
+Each cycle, the mentions source SHALL read by id each mention it holds its watermark below that no
+run is answering, and hand it on from that read, even where its repository is no longer one of the
+repositories that *An Igor learns it was addressed by being mentioned* names. Where that read shows
+that the mention's text no longer mentions the Igor, the source SHALL mark the mention
+unanswerable, posting nothing, and the cycle report SHALL name it.
 
 #### Scenario: A mention on the Igor's last pull request in a repository is still answered
 
 - **WHEN** a mention waits for a seat on the Igor's pull request in a repository its role's
   `sources` do not name, and that pull request, the Igor's last open item there, then merges
-- **THEN** the source keeps reading that repository until the mention is answered or released, and the
+- **THEN** the source still reads the mention by its id each cycle and hands it on, and the
   mention is answered
+
+#### Scenario: A held mention edited to drop the Igor is released
+
+- **WHEN** a mention waits for a seat, and its author edits the comment so that it no longer
+  mentions the Igor
+- **THEN** the mentions source marks the mention unanswerable, posts nothing, and no longer holds
+  its watermark below it, and the cycle's report names it
 
 ### Requirement: The mentions a source holds its watermark below are kept on the state branch
 
@@ -419,11 +427,11 @@ a spent share.
 ### Requirement: A mention waiting while its role is paused is told so
 
 Where a rule in force other than a spent seat or `budget_share` stops the role's new runs, the
-mentions source SHALL hold back, until the rule lifts, each mention the role would handle except a
+mentions source SHALL hold back, until the rule lifts, each mention the role would handle but a
 stop, a go-ahead lifting a stop, and a mention taken as a probe under *A held mention probes the
 condition that paused its role*. The source SHALL reply once to each held mention, linking it,
-saying the role is paused and, where the rule gives a cause, why, within *A pause reply quotes no
-setup detail*.
+saying the role is paused and, where the rule gives a cause, why, as *A fixed-text reply names no
+cure key* allows.
 
 #### Scenario: A paused role says what would cure it
 
@@ -494,21 +502,30 @@ answered, and `stuck-conditions` says its run's row settles nothing for that con
 - **THEN** the mention is held back for the unset seat token, with the pause reply
 
 
-### Requirement: A pause reply quotes no setup detail
+### Requirement: A fixed-text reply names no cure key
 
-In any repository, the reply that a role is paused SHALL give its cause without quoting a refused
-command, a file path on the Igor's host, or the command a seat runs to get its token. Where the
-cause has a cure key, the reply SHALL name that key and the setting the cure changes, in the role's
-or the organization's configuration; where it has none, the reply SHALL say in its own words what
-stops the role. The execution log, which the role's operators read, keeps the full cause.
+In any repository, the fixed-text replies that a role is paused and that a run could not answer
+SHALL name what is stuck only by its kind, such as "a seat's token", and whose configuration, the
+role's or the organization's, the cure changes, never a cure key (the key a `stuck-conditions`
+condition names its fault by), a seat's id, a refused command, a host's file path or a seat's token
+command. The cycle report and the execution log SHALL name the cure key.
 
 #### Scenario: A seat's token path stays out of an internal repository's pause reply
 
 - **WHEN** a condition on an unset seat token stops the role, and someone with write access
   mentions the Igor in an internal repository
-- **THEN** the reply names the cure key and the organization setting that declares the seat's
-  token
-- **AND** it does not quote the token's file path or the command that produces it
+- **THEN** the reply says that a seat's token is unset and that the organization's configuration,
+  which declares the seats, holds the cure
+- **AND** it does not quote the condition's cure key, the seat's id, the token's file path or the
+  command that produces it
+- **AND** the cycle report names the cure key
+
+#### Scenario: A failure reply names no seat
+
+- **WHEN** an answer-only run fails because its seat's token is unset, and is not a probe run
+  meeting its own condition's fault
+- **THEN** its reply that it could not answer says that a seat's token is unset, and names no
+  cure key and no seat's id
 
 ### Requirement: An answer-only run's fault counts toward its condition
 
@@ -589,15 +606,14 @@ the fork's author, who may have no write access, and the run holds the seat's to
 - **AND** a `.claude/settings.json` in the fork's code adds no permission or hook to the run, and
   a `CLAUDE.md` there gives it no instruction
 
-### Requirement: A role that may not comment does nothing for a mention
+### Requirement: A role that may not comment answers no mention
 
 An Igor whose role's `allow` lacks `comment` SHALL NOT answer a mention.
 
 #### Scenario: A role that may not comment answers nothing
 
-- **WHEN** an Igor whose role's `allow` lacks `comment` is mentioned, even with a request that
-  would act
-- **THEN** it posts nothing and acts on nothing
+- **WHEN** an Igor whose role's `allow` lacks `comment` is mentioned with a question
+- **THEN** it posts nothing in answer to the mention
 
 ### Requirement: Authority to instruct is write access on the artifact
 
@@ -655,6 +671,13 @@ is such an issue, since the Igor cannot tell that both have the same readers.
   and the pull request is for an issue in a private repository
 - **THEN** the run answering the mention is given a link to that issue and none of its text or
   comments, so its reply cannot quote them
+
+#### Scenario: A run on a private pull request sees another private repository's issue only as a link
+
+- **WHEN** someone with write access mentions the Igor on its pull request in private repository
+  A, and the pull request is for an issue in private repository B
+- **THEN** the run answering the mention is given a link to that issue and none of its text or
+  comments, since the Igor cannot tell that A and B have the same readers
 
 ### Requirement: A requester's words are ingested content
 
@@ -818,11 +841,11 @@ an interpretation, and the number of such questions SHALL NOT be capped. The ite
 
 ### Requirement: A mention whose repository is kept from a public store is not held
 
-Where the role's lore store is public and a mention's repository is not, the mentions source
-SHALL neither hand on nor hold back that mention, SHALL not keep its watermark below it, and
-SHALL write no execution-log record of it. The `visibility-guard` change, built first, skips such a repository
-before triage and posts nothing on it, so the mention would be neither answered nor released: no run answers it, and its reads keep
-succeeding.
+Where the role's lore store is public and a mention's repository is not public, as a private or
+internal one is not, the mentions source SHALL neither hand on nor hold back that mention, SHALL
+not keep its watermark below it, and SHALL write no execution-log record of it.
+`visibility-guard`'s *A candidate from a private repository is skipped while the store is public*
+skips its candidate before triage, so if held it would never be answered or released.
 
 #### Scenario: A private repository's mention with a public store holds nothing
 
@@ -857,3 +880,16 @@ fits*.
 
 - **WHEN** the visibility of a lore entry's provenance repository cannot be read
 - **THEN** the answering run is not given that entry
+
+#### Scenario: Lore with an unlinked provenance item counts as from the store's repository
+
+- **WHEN** the role's lore store is in a private repository, someone with write access mentions the
+  Igor on an issue in a public repository, and an in-scope lore entry has a provenance item with no
+  link
+- **THEN** the answering run is not given that entry, since the item counts as from the private
+  repository holding the store
+
+#### Scenario: No lore is given where the item's repository's visibility cannot be read
+
+- **WHEN** the read of the visibility of the repository holding the mention's item fails
+- **THEN** the answering run is given no lore entry

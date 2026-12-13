@@ -83,9 +83,10 @@
   transferred fails every read, since the transfer gives the comment holding it a new id, and is
   released the same way; the author is not told, and design.md's transfer entry gives what that
   costs. The
-  source keeps reading a repository while it holds its watermark below a mention there, because it
-  hands a held mention on again only by listing its repository, so a mention would otherwise be
-  lost when its repository leaves the read set. It keeps the held set on the state branch, so a restart
+  source hands a held mention on from a read of it by id each cycle, not from a listing of its
+  repository, so the mention is not lost when its repository leaves the read set. The same read
+  releases a held mention edited so that it no longer mentions the Igor; no listing would find
+  it as a mention again, so it would otherwise hold the watermark for good. The source keeps the held set on the state branch, so a restart
   loses none; after a lost state branch, the 30-day listing for a source with no watermark
   rebuilds what of it that listing can find, losing any held mention older than the listing's 30 days or on an item closed since the mention was posted. A pause from a
   condition nobody cures can last a long time, and the hold lasts as long, with every read
@@ -93,7 +94,6 @@
   mention would drop a request nobody had answered, while the pause reply has told its author why
   the answer waits, and curing the pause ends the hold.
   Evidence: on 2026-12-05 a review's new `updated_at` showed 10 to 12 seconds late, stamped with the review's earlier time, so a mention can reach a read only after the watermark has passed its time, and only the margin below the watermark lists it; once a crashed run's mention is more than the margin behind, no read lists it again, [PR 35 in igor-throwaway-tests](https://github.com/adamstallard/igor-throwaway-tests/pull/35) (igor-throwaway-tests is a private repository; its links open only for its collaborators)
-  Evidence: a candidate left untriaged on an `updatedAt` tie is dropped that cycle, [work-triage spec](../work-triage/spec.md)
   Evidence: on 2026-12-13 a REST read of a transferred issue at its old address answered `301` with its new one, and its comment got a new id and URL, [directed-interaction design](../../changes/directed-interaction/design.md)
   Evidence: with the hold off, TLC finds a violation of the model of this change, `model/negative/NoHoldUnanswered.cfg` against `model/Mentions.tla`, [directed-interaction model](../../changes/directed-interaction/model/Mentions.tla)
 - **Rationale: A waiting mention no run can answer is released.**
@@ -104,8 +104,9 @@
   read, so that it can check again, yet hands that mention to no run, so no run could mark it
   unanswerable either. The source releases on 24 hours of failed reads, whatever the failure,
   rather than tell deletion, transfer and a lost installation apart: none is shown to be common, each is named
-  in the cycle report, and telling them apart would rest on GitHub answers nobody measured.
-  Evidence: on 2026-12-13 a transferred issue's comment answered `404` at its old id, [directed-interaction design](../../changes/directed-interaction/design.md)
+  in the cycle report, and the read cannot tell the first two apart, since a deleted comment and a
+  transferred issue's comment answer alike at their old id.
+  Evidence: on 2026-12-13 a transferred issue's comment answered `404` at its old id in REST and resolved to nothing in GraphQL, and so did a comment the App deleted, [directed-interaction design](../../changes/directed-interaction/design.md)
   Evidence: with that release off, TLC finds `WatermarkAdvances` violated, `model/negative/NoReleaseDeleted.cfg` against `model/Mentions.tla`, [directed-interaction model](../../changes/directed-interaction/model/Mentions.tla)
 - **Rationale: A mentions source with no watermark finds what still waits.**
   A mentions source with no watermark reads back only `work-discovery`'s look-back window, so a
@@ -141,18 +142,20 @@
   records before every run starts. Those cost rules, and state in the TLA+ model, for no user,
   since the mentions of a role `igor serve` runs are already answered by that process.
   Evidence: #242's decision 3, which archives before this change, makes `igor run` a dev tool, has the docs say not to point it at a served role, and adds no other coordination between `igor run` and a serving process, [#242](https://github.com/adamstallard/igor/pull/242)
-- **Rationale: A pause reply quotes no setup detail.**
-  A refused command, a file path or a seat's token command can show a private setup, and the
-  people who read a pause reply are mostly not the role's operators: anyone in a public
-  repository, every member of the organization in an internal one, and outside collaborators in
-  a private one. So in every repository the reply names the cure key and the setting to change,
-  in the role's or the organization's configuration, and quotes no refused command, file path or
-  token command. The key
-  and setting tell a person who can change that configuration where the fix goes, and the
-  details, such as the refused command itself, are in the execution log on the state branch,
-  which the role's operators read.
+- **Rationale: A fixed-text reply names no cure key.**
+  A refused command, a file path or a seat's token command can show a private setup, and a cure
+  key can name a person: a seat's id is whatever name the organization's configuration gives the
+  seat, which can be its owner's, as in `seat:adam:credential`.
+  The people who read a pause reply or a failure reply are mostly not the role's operators: anyone
+  in a public repository, every member of the organization in an internal one, and outside
+  collaborators in a private one. So in every repository the reply names what is stuck only by its
+  kind, such as a seat's token, and whose configuration the cure changes. That tells the person
+  who asked why the answer waits or failed, and who can fix it. The cure key and the details, such
+  as the refused command itself, are in the cycle report and the execution log on the state
+  branch, which the role's operators read.
   Evidence: a public repository is visible to everyone on the internet, [GitHub docs](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility)
   Evidence: an outside collaborator added to a private repository can read it without being a member of the organization, [GitHub docs](https://docs.github.com/en/organizations/managing-user-access-to-your-organizations-repositories/managing-outside-collaborators/adding-outside-collaborators-to-repositories-in-your-organization)
+  Evidence: the organization's configuration declares seat identifiers, and a seat's credential key is `seat:<id>:credential`, [seat-budget spec](../seat-budget/spec.md), [stuck-conditions spec](../stuck-conditions/spec.md)
 - **Rationale: A conversation share of 0 turns answering off.**
   A `conversation_share` of 0 turns answering off because a role that
   comments as part of its work needs an off switch: leaving `comment` out of `allow` would stop

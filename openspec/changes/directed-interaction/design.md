@@ -47,6 +47,13 @@ GitHub behaviour no entry measured is listed under *Waiting* below.
   not told, since a reply would need the same path; where the role reads the new repository, the
   author can mention the Igor again there, though nothing prompts them to, and where it does not,
   the request is lost. The untold author and the lost request are accepted rather than build the path.
+- **A deleted comment**, for *A waiting mention no run can answer is released*. On 2026-12-13 the
+  igor-generalist App posted comment 7668357965 on issue 31 of igor-throwaway-tests and deleted
+  it. Read by id with the App's installation token, REST
+  `GET /repos/adamstallard/igor-throwaway-tests/issues/comments/7668357965` answered `404 Not Found`,
+  and GraphQL `node(id: "IC_kwDOUZis-c8AAAAByRHbTQ")` returned `null` with a `NOT_FOUND` error. These
+  are the answers the transferred issue's comment gave at its old id, so a deleted mention fails
+  every read and is released after 24 hours, and the read cannot tell a deletion from a transfer.
 - **An `@` that a reply repeats and that notifies nobody**, for *A requester's words are ingested content*. On
   2026-12-05, `&#64;name` still mentioned
   ([issue 23](https://github.com/adamstallard/igor-throwaway-tests/issues/23)); `@`, U+200B, then
@@ -60,10 +67,12 @@ GitHub behaviour no entry measured is listed under *Waiting* below.
   GitHub found a mention of it. So GitHub did not read either as a mention, and task 8.1's rule
   leaving an `@` in a reply's code as written holds.
 
-*Waiting.* *A waiting mention no run can answer is released* assumes that reading a deleted
-comment, or a comment on a deleted item, by id fails; the rule releases on any failure, and the assumption was not measured. *A run a mention starts ends with a reply* assumes that a reply on an archived
-repository fails, which GitHub documents and was not measured. Neither rule depends on which
-error comes back.
+*Waiting.* *A waiting mention no run can answer is released* assumes that reading a comment on a
+deleted item by id fails; the rule releases on any failure, and only a deleted comment was
+measured, since deleting an issue takes an administrator of the repository,
+which the App is not. *A run a mention starts ends with a
+reply* assumes that a reply on an archived repository fails, which GitHub documents and was not
+measured. Neither rule depends on which error comes back.
 
 ## Built after #220
 
