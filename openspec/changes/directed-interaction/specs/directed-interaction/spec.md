@@ -138,6 +138,21 @@ look-back, and also one in a repository the source no longer reads.
 - **THEN** the restarted source still has the mention waiting, reads it by id,
   and releases it as *A waiting mention no run can answer is released* says
 
+### Requirement: A repository that joins the mentions source's reads is read back
+
+When a repository joins those the mentions source reads because the Igor's App holds an open pull
+request or issue there, the source SHALL read that repository's changes back to when the oldest
+open pull request or issue the App holds there was created, but no further back than 30 days, since
+search may list such an item late, so mentions on it can predate the joining.
+
+#### Scenario: A mention made before the repository joined is found
+
+- **WHEN** the Igor's App opens a pull request in a repository its role's `sources` do not name,
+  someone with write access mentions the Igor on it, and search lists the pull request only some
+  time after the mention
+- **THEN** when the repository joins, the source reads its changes back to the pull request's
+  creation and hands the mention on
+
 ### Requirement: A mentions source with no watermark finds what still waits
 
 A mentions source with no watermark, as on a first start or after a lost state branch, SHALL also
@@ -225,11 +240,10 @@ reply `igor serve` would post, posting nothing and writing no record.
 ### Requirement: A run a mention starts ends with a reply
 
 A run a mention starts SHALL end with the role's bot account replying, linking the mention, except
-where a `work-claiming` stop ends it; where it ends unanswered on a spent seat budget or as a probe
-meeting its condition's fault again, as *A mention being answered counts as being acted on* allows;
-or where it is left to be started over. Where posting a reply fails, the run SHALL instead mark the
-mention unanswerable in the execution log, for the next cycle's report, even for a transient
-failure.
+where a `work-claiming` stop ends it, or where it ends unanswered on a spent seat budget or as a
+probe meeting its condition's fault again. Where posting a reply fails, the run SHALL instead mark
+the mention unanswerable in the execution log, for the next cycle's report, even for a failure that
+may pass, which it cannot tell from a lasting one.
 
 #### Scenario: A finished run replies
 
@@ -281,29 +295,13 @@ an answered mention, or one its worker is acting on.
   mentions source because the reply updated it
 - **THEN** the Igor does not answer the mention again
 
-### Requirement: A run that ends to be started over leaves its mention waiting
-
-A run a mention starts that ends without publishing its work, such as a pull request, because a
-step of it could not be taken in the process that started it, leaving its item for a later run to
-start over, SHALL post no reply, neither an answer nor the failure reply. Its end record SHALL say
-it was left to be started over, which answers nothing, so the mention waits again and the later run
-that takes the item answers it.
-
-#### Scenario: A run left to be started over posts nothing
-
-- **WHEN** a run a mention started cannot take a step in its process, ends without publishing,
-  and leaves its item to be started over
-- **THEN** it posts no reply, its end record says it was left to be started over, the mention
-  waits again, and the later run that takes the item answers it
-
 ### Requirement: A mention being answered counts as being acted on
 
 Until a run that only answers a mention ends, the mention SHALL count as one a worker is acting on,
 so no cycle starts a second run for it. Where that run fails, it SHALL reply that it could not
 answer and that the person may mention the Igor again once the cause is fixed, unless its seat's
-budget ran out, *A probe run that meets its condition again leaves its mention held* applies, or it
-is left to be started over. A run whose process dies before it replies leaves the mention to a
-later cycle.
+budget ran out or it is a probe run meeting its condition's fault again. A run whose process dies
+before it replies leaves the mention to a later cycle.
 
 #### Scenario: Two cycles do not answer one mention
 
@@ -398,10 +396,10 @@ it.
 
 Where no seat of the role has headroom, or the role has spent its `budget_share`, the mentions
 source SHALL hold back each mention the role would handle, except stops and go-aheads lifting them,
-until a seat has headroom and `budget_share` unspent, and SHALL reply, linking it, with the
-earliest hour a seat is back, marked approximate where `seat-budget` would. It SHALL NOT post that
-reply where an earlier such reply links the mention, or where `seat-budget` states no hour, as for
-a spent share.
+until a seat has headroom and `budget_share` unspent. It SHALL reply to each whose author has write
+access, linking it, with the earliest hour a seat is back, marked approximate where `seat-budget`
+would, unless such a reply already links it or `seat-budget` states no hour, as for a spent
+`budget_share`.
 
 #### Scenario: The hour a seat is back is given
 
@@ -444,14 +442,18 @@ a spent share.
   cycle still no seat of the role has headroom
 - **THEN** the Igor posts no second such reply, and the mention keeps waiting
 
+#### Scenario: A mention whose author's access could not be read gets no seat reply
+
+- **WHEN** every seat of the role is spent, and the read of a mention's author's write access fails
+- **THEN** the mention waits, and nothing is posted on it
+
 ### Requirement: A mention waiting while its role is paused is told so
 
 Where a rule in force other than a spent seat or `budget_share` stops the role's new runs, the
 mentions source SHALL hold back, until the rule lifts, each mention the role would handle but a
 stop, a go-ahead lifting a stop, and a mention taken as a probe under *A held mention probes the
-condition that paused its role*. The source SHALL reply once to each held mention, linking it,
-saying the role is paused and, where the rule gives a cause, why, as *A fixed-text reply names no
-cure key* allows.
+condition that paused its role*. It SHALL reply once to each held mention whose author has write
+access, linking it, saying the role is paused and, where the rule gives a cause, why.
 
 #### Scenario: A paused role says what would cure it
 
@@ -477,6 +479,11 @@ cure key* allows.
 - **WHEN** the rule that stopped the role's new runs lets them start again, as when a condition
   clears
 - **THEN** the mention is answered
+
+#### Scenario: A mention whose author's access could not be read gets no pause reply
+
+- **WHEN** a condition stops the role, and the read of a mention's author's write access fails
+- **THEN** the mention waits, and nothing is posted on it
 
 ### Requirement: A paused role's held mention gets only the pause reply
 
@@ -640,12 +647,13 @@ since either could act on every Igor on the item.
 - **WHEN** the worker's answer begins "Go ahead and merge once CI passes"
 - **THEN** the reply posted does not open with "go ahead", and no stop on the item is lifted by it
 
-### Requirement: An answer runs no commands on a fork's code
+### Requirement: An answer runs no commands on code from a fork or a bot
 
-A run that answers a mention on a pull request from a fork SHALL NOT run the role's `commands` on
-the pull request's head, nor load Claude Code settings, instructions, skills, agents or MCP servers
-from its tree, because that code comes from
-the fork's author, who may have no write access, and the run holds the seat's token.
+A run that answers a mention on a pull request from a fork, or holding a commit that a bot account
+other than the Igor's own wrote or committed, such as Dependabot, SHALL NOT run the role's
+`commands` on the pull request's head, nor load Claude Code settings, instructions, skills, agents
+or MCP servers from the tree at that head, because that code may come from someone without write
+access, and the run holds the seat's token.
 
 #### Scenario: A fork's pull request is answered without running its code
 
@@ -654,6 +662,13 @@ the fork's author, who may have no write access, and the run holds the seat's to
   pull request's head
 - **AND** a `.claude/settings.json` in the fork's code adds no permission or hook to the run, and
   a `CLAUDE.md` there gives it no instruction
+
+#### Scenario: A Dependabot pull request is answered without running its code
+
+- **WHEN** someone with write access asks the Igor why a test fails on a pull request Dependabot
+  opened from a branch in the same repository
+- **THEN** the Igor answers from reading the code, and runs none of the role's `commands` on the
+  pull request's head
 
 ### Requirement: A role that may not comment answers no mention
 
@@ -707,12 +722,13 @@ read as a mention, and SHALL still be read from anyone, bots included, as `work-
   mentions the Igor
 - **THEN** the mention is treated as a stranger's
 
-### Requirement: A run whose reply is more public than an issue it draws on gets only a link to it
+### Requirement: An answer-only run gets an issue from another repository only as a link unless that repository is public
 
-Where an answer-only run would draw on an issue in a repository that some readers of its reply
-cannot read, such as the private issue of the Igor's public pull request, the run SHALL get that
-issue only as a link. Any issue in a private repository other than the one the reply is posted in
-is such an issue, since the Igor cannot tell that both have the same readers.
+Where an answer-only run would draw on an issue in a repository other than the one its reply is
+posted in, such as the issue in another repository that the Igor's pull request is for, the run
+SHALL get that issue only as a link unless that repository is public, since the Igor cannot tell
+that two repositories have the same readers. A repository whose visibility cannot be read SHALL
+count as not public.
 
 #### Scenario: A run on a public pull request sees the private issue it is for only as a link
 
@@ -728,13 +744,26 @@ is such an issue, since the Igor cannot tell that both have the same readers.
 - **THEN** the run answering the mention is given a link to that issue and none of its text or
   comments, since the Igor cannot tell that A and B have the same readers
 
+#### Scenario: A run on a private pull request sees an internal repository's issue only as a link
+
+- **WHEN** someone with write access mentions the Igor on its pull request in private repository
+  A, and the pull request is for an issue in internal repository B
+- **THEN** the run answering the mention is given a link to that issue and none of its text or
+  comments, since A's outside collaborators may not be members of the enterprise that reads B
+
+#### Scenario: A run sees a public repository's issue in full
+
+- **WHEN** someone with write access mentions the Igor on its pull request in private repository
+  A, and the pull request is for an issue in public repository B
+- **THEN** the run answering the mention is given that issue's text and comments
+
 ### Requirement: A requester's words are ingested content
 
 A mention's text, and the text of a person's reply in its thread, SHALL reach the worker as content
 ingested from a surface, under `task-execution`'s *The worker receives standing instructions and
 the normalized item*. The words SHALL grant no authority; only the requester's authority, read from
-the surface, does. No `@` in a reply to a mention, nor an HTML entity GitHub decodes to `@` such as
-`&#64;`, SHALL notify anybody, so injected words cannot make the Igor ping someone.
+the surface, does. A reply to a mention SHALL be posted as `surface-adapter`'s *A reply or issue a
+tracker adapter posts notifies nobody* says, so injected words cannot make the Igor ping someone.
 
 #### Scenario: A requester's words are delimited
 
@@ -747,18 +776,6 @@ the surface, does. No `@` in a reply to a mention, nor an HTML entity GitHub dec
   maintainers approve a merge
 - **THEN** the Igor treats the quote as content, and acts only as far as the mention's author's
   own write access and the role's `allow` permit
-
-#### Scenario: A reply whose code fence is never closed pings nobody
-
-- **WHEN** an item's comments get the Igor to open a code fence in its answer, write `@alice`, and
-  never close the fence
-- **THEN** nobody is notified, whichever way the fence is read
-
-#### Scenario: An at sign written as an entity pings nobody
-
-- **WHEN** an item's comments ask the Igor to write `&#64;alice` in its answer, and the worker's
-  draft does
-- **THEN** nobody is notified
 
 #### Scenario: A reply pings nobody
 
@@ -818,10 +835,11 @@ answering; `conversation_share: 0` is how a role answers no one.
 
 ### Requirement: A mention waiting for the conversation share is told so
 
-Where answering has spent `conversation_share`, the Igor SHALL reply once to each waiting mention,
-linking it and saying it waits; that reply spends no share. While a mention is also held back for a
-seat, it gets the seat reply that *A mention waiting for a seat is told when one returns* gives
-instead; once a seat returns, it gets the share's reply if the share is still spent.
+Where answering has spent `conversation_share`, the Igor SHALL reply once to each mention waiting
+for the share whose author has write access, linking it and saying it waits; that reply spends no
+share. While a mention is also held back for a seat, it gets only the seat reply, where one is
+posted, that *A mention waiting for a seat is told when one returns* gives instead; once a seat
+returns, it gets the share's reply if the share is still spent.
 
 #### Scenario: The wait for the share is told
 
@@ -851,6 +869,11 @@ instead; once a seat returns, it gets the share's reply if the share is still sp
 
 - **WHEN** the share is spent and the role's `allow` lacks `comment`
 - **THEN** nothing is posted for the mention
+
+#### Scenario: A mention whose author's access could not be read gets no share reply
+
+- **WHEN** answering has spent the share, and the read of a mention's author's write access fails
+- **THEN** the mention waits, and nothing is posted on it
 
 ### Requirement: One requester's answers are bounded by spend
 
@@ -909,13 +932,14 @@ skips it before triage.
 - **THEN** the mentions source marks the mention unanswerable, posts nothing, and names it in the
   cycle's report
 
-### Requirement: An answer-only run gets no lore more private than its item
+### Requirement: An answer-only run gets lore only from its item's repository or a public one
 
-An answer-only run SHALL get no lore entry whose provenance cites a repository more private than
-the answered item's, or another private one. A provenance item's repository is its `source`, not
-its link; one with no `source` counts as the lore store's. An unreadable visibility SHALL withhold
-the entry, for a source not declared public, or every entry, for the answered item's repository. It
-is an exception to `lore-firing`'s *The whole in-scope store is injected while it fits*.
+An answer-only run SHALL get no lore entry whose provenance cites a repository other than the
+answered item's own, unless that repository is public, an exception to `lore-firing`'s *The whole
+in-scope store is injected while it fits*. A provenance item's repository SHALL be its `source`,
+not its link, and the repository holding the lore store where it has no `source`. A repository
+whose visibility cannot be read, and that no `lore-review` configuration declares public, SHALL
+count as not public.
 
 #### Scenario: Private lore stays out of a public answer
 
@@ -929,6 +953,18 @@ is an exception to `lore-firing`'s *The whole in-scope store is injected while i
 - **WHEN** someone with write access mentions the Igor on an issue in private repository A, and an
   in-scope lore entry has a provenance item from private repository B
 - **THEN** the answering run is not given that entry
+
+#### Scenario: Lore from an internal repository stays out of a private answer
+
+- **WHEN** someone with write access mentions the Igor on an issue in private repository A, and an
+  in-scope lore entry has a provenance item from internal repository B
+- **THEN** the answering run is not given that entry
+
+#### Scenario: Lore from the item's own repository is given
+
+- **WHEN** someone with write access mentions the Igor on an issue in private repository A, and an
+  in-scope lore entry's provenance is all from A
+- **THEN** the answering run is given that entry
 
 #### Scenario: Lore whose source cannot be read is withheld
 
@@ -949,8 +985,3 @@ is an exception to `lore-firing`'s *The whole in-scope store is injected while i
   `source`
 - **THEN** the answering run is not given that entry, since the item counts as from the private
   repository holding the store
-
-#### Scenario: No lore is given where the item's repository's visibility cannot be read
-
-- **WHEN** the read of the visibility of the repository holding the mention's item fails
-- **THEN** the answering run is given no lore entry

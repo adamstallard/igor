@@ -1,23 +1,43 @@
 # directed-interaction: constraints, rejected alternatives and rationale
 
 ## Rationale
-- **Rationale: An answer-only run gets no lore more private than its item.**
+- **Rationale: An answer-only run gets lore only from its item's repository or a public one.**
   A reply can repeat any lore its run was given, and it reaches every reader of the answered
-  item at once and cannot be taken back. A reply on a public repository reaches everyone; one on
-  an internal repository reaches the whole organization; one in a private repository reaches
-  people who may not read a second private repository. `lore-firing` in force filters lore by
-  the roles an entry applies to, not by where its sources came from. #216's *No entry reaches a
-  run more visible than its sources* withholds lore from any run whose output is seen more widely
-  than the lore's sources, but #216 archives well after this change, so until it is built,
-  answering could repeat such lore but for this rule. The cost is that an answer-only run lacks that lore even where it would
+  item at once and cannot be taken back. An entry from the item's own repository reaches only that
+  repository's readers. Unless another repository is public, an entry from it can reach readers
+  who cannot read it: a public reply reaches everyone, and a private repository's
+  outside collaborators may read neither a second private repository nor an internal one, which
+  only the enterprise's members read. The Igor cannot tell whether two repositories have the same
+  readers, so it gives lore from another repository only where that repository is public.
+  `lore-firing` in force filters lore by
+  the roles an entry applies to, not by where its sources came from. #216's *No entry reaches a run
+  more visible than its sources* withholds lore from any run whose output is seen more widely
+  than the lore's sources, but #216 archives well after this change, so until #216's rule is
+  built, this rule alone keeps answering from repeating such lore. The cost is that an answer-only run lacks that lore even where it would
   only have used it, not repeated it; an answer can still say less than it could. Task 3.3e draws
   the same line for issues. Each provenance item's repository is read from its `source`, which the
   miner recorded, as #216 reads it; a link can be missing or point elsewhere, so reading it would
   let a private source through. #100 rejects an item with a `url` and no `source`, so an item
   with no `source` is an authorship item, written by hand in the repository holding the role's
   lore store, and as private as that repository.
+  Evidence: an outside collaborator added to a private repository can read it without being a member of the organization, [GitHub docs](https://docs.github.com/en/organizations/managing-user-access-to-your-organizations-repositories/managing-outside-collaborators/adding-outside-collaborators-to-repositories-in-your-organization); an internal repository is readable by the enterprise's members, [GitHub docs](https://docs.github.com/en/repositories/creating-and-managing-repositories/about-repositories#about-internal-repositories)
   Evidence: #216 archives after this change, #140, in the archive order, [#204](https://github.com/adamstallard/igor/issues/204)
   Evidence: a directly authored entry records provenance with no `url` and no `source`, and `source` names where a mined item came from and is never rebuilt from its `url`, [#100](https://github.com/adamstallard/igor/pull/100)
+- **Rationale: A stop is read as a stop, never as a request.**
+  An answer-only run checks for a stop only once, just before it posts its reply (task 3.3a), so
+  a stop said while it runs does not halt it at once; the run goes on to its end, posts nothing,
+  and counts as answered. That is accepted because such a run only reads and writes one reply, so
+  it runs on for little time after a stop, and the reply the stop was said against is still never
+  posted. How long such runs last was not measured; this is a judgment.
+  Evidence: #242's *An item a worker holds is passed over, and a stop on it reaches that worker* has a running worker answer a stop at its next check for one, not at once, [#242](https://github.com/adamstallard/igor/pull/242)
+- **Rationale: An answer runs no commands on code from a fork or a bot.**
+  A run that answers holds the seat's token, so running the role's commands, or loading settings
+  and instructions from the tree, on code nobody with write access wrote would run that code with
+  the token. A fork's code comes from its author, who may have no write access. A bot's commits,
+  such as Dependabot's dependency updates, bring in code no person wrote, and the bot's own
+  permission read shows no write access. The Igor's own App's commits are excluded: they come from
+  the role's own runs, whose commands the role already runs.
+  Evidence: GitHub runs a workflow that Dependabot triggers as if its pull request came from a fork, with a read-only token and no Actions secrets, [GitHub docs](https://docs.github.com/en/code-security/dependabot/troubleshooting-dependabot/troubleshooting-dependabot-on-github-actions)
 - **Rationale: Authority to instruct is write access on the artifact.**
   A bot account's mention is ignored by the account's type, not by its permission read. The
   collaborator record reports an installed App's bot account as having no write access, yet the
@@ -66,15 +86,6 @@
   still hold up, and a reply saying the answer waits for the share would name the wrong cause; the pause reply says why the answer waits and gives no time. One
   reply, not both, keeps the mention from getting two fixed replies that disagree.
   Evidence: a condition clears only when its probe finds the fault cured, at no time known in advance, [stuck-conditions spec](../stuck-conditions/spec.md)
-- **Rationale: A run that ends to be started over leaves its mention waiting.**
-  Only a run that does work for a mention, which `mention-work` adds, can end this way; an
-  answer-only run publishes nothing but its reply. Such a run, ending without publishing because a
-  step could not be taken in its process, leaves its item to a later run, which starts it over and
-  answers the mention. A failure reply would count as the answer and ask the person to mention the
-  Igor again, though nothing is broken and the answer is still coming. So the run posts nothing
-  and its end record answers nothing. The rule is in this change's own words because #150, which
-  ends runs this way, archives after this change, so its requirement cannot be cited here yet.
-  Evidence: a two-phase run that cannot finish in its process ends without publishing, posts only a handoff its cause requires, releases its claim, and is started over by any Igor of the role, [#150](https://github.com/adamstallard/igor/pull/150)
 - **Rationale: A mention being answered counts as being acted on.**
   A failed run's reply counts as the mention's answer, so the mention stops being acted on once
   it is posted. A run that fails for any reason but a spent seat budget, such as an unset seat
@@ -199,20 +210,14 @@
   without a claim*; its Rationale entry in `stuck-conditions`' decisions.md gives the reasoning.
   Evidence: a condition stops its scope taking new items and says what would cure it, and clears only after a cooldown through one probe item, [stuck-conditions spec](../stuck-conditions/spec.md)
   Evidence: `exercisedNothing` treats a run as testing nothing only where it started no worker or its credential was refused, so a worker run with no commands counts as a probe's test of a refused-command condition and would clear it, [src/conditions.ts](../../../src/conditions.ts)
-- **Rationale: A run whose reply is more public than an issue it draws on gets only a link to it.**
+- **Rationale: An answer-only run gets an issue from another repository only as a link unless that repository is public.**
   A run answering a mention on the Igor's pull request draws on the issue the pull request is for,
-  which can be in a more private repository, so a public reply could repeat that issue's words. What an answer-only run
+  which can be in another repository with other readers, so the reply could repeat that issue's
+  words to people who cannot read it. The Igor cannot tell that two repositories have the same
+  readers, and an internal repository's readers, the enterprise's members, need not include a
+  private repository's outside collaborators, so only a public repository's issue is given in
+  full. What an answer-only run
   may see is bounded by where its output is published: limiting what the run is given, rather than
   filtering what it writes, keeps the issue's words out of the reply. So this rule does not depend on #216's line check, an output filter that stops a reply repeating a private issue's lines; #216's
   change archives after this one, so its filter is not there for this rule to rely on.
   Evidence: GitHub lets a pull request be linked to, and close, an issue in another repository, with nothing tying the two repositories' visibility, so the issue's repository can be more private than the pull request's, [GitHub docs on linking a pull request to an issue](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue)
-- **Rationale: A requester's words are ingested content.**
-  Each `@` in a reply outside code is followed by U+200B, a zero-width space, so a mention's words
-  that the reply repeats cannot make the Igor ping anybody. An `@` inside a URL or right after a
-  letter, digit or `_` is left without U+200B: GitHub reads no mention there, and a U+200B would
-  break a URL or address a reader copies. Writing `@` as `&#64;` does not work:
-  it still mentions, since GitHub decodes the entity first. An `@` inside code is left as written,
-  since GitHub does not read it as a mention there, so code the reply carries still works when
-  copied.
-  Evidence: on 2026-12-05 in adamstallard/igor-throwaway-tests, `&#64;name` rendered a mention link and recorded a `mentioned` event, [issue 23](https://github.com/adamstallard/igor-throwaway-tests/issues/23); `@`, U+200B and the name rendered as plain text with no `mentioned` event, [issue 27](https://github.com/adamstallard/igor-throwaway-tests/issues/27#issuecomment-7445984830); that form, posted by the igor-generalist App on issue 28, notified nobody, [issue 28](https://github.com/adamstallard/igor-throwaway-tests/issues/28); the App's plain `@` on issue 27 notified within about 20 seconds, [issue 27](https://github.com/adamstallard/igor-throwaway-tests/issues/27) (igor-throwaway-tests is a private repository; its links open only for its collaborators)
-  Evidence: an `@` only inside an inline code span and a fenced block on PR 51 left the pull request out of `issues?mentioned=`, [directed-interaction design](../../changes/directed-interaction/design.md)

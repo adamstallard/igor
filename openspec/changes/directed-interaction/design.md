@@ -54,21 +54,21 @@ GitHub behaviour no entry measured is listed under *Waiting* below.
   and GraphQL `node(id: "IC_kwDOUZis-c8AAAAByRHbTQ")` returned `null` with a `NOT_FOUND` error. These
   are the answers the transferred issue's comment gave at its old id, so a deleted mention fails
   every read and is released after 24 hours, and the read cannot tell a deletion from a transfer.
-- **An `@` that a reply repeats and that notifies nobody**, for *A requester's words are ingested content*. On
+- **How to write an `@` so that it notifies nobody**, for *A reply or issue a tracker adapter posts notifies nobody*. On
   2026-12-05, `&#64;name` still mentioned
   ([issue 23](https://github.com/adamstallard/igor-throwaway-tests/issues/23)); `@`, U+200B, then
   the name rendered as plain text with no `mentioned` event
   ([issue 27](https://github.com/adamstallard/igor-throwaway-tests/issues/27#issuecomment-7445984830)),
   and posted by the igor-generalist App it notified nobody
   ([issue 28](https://github.com/adamstallard/igor-throwaway-tests/issues/28)).
-- **Where an `@` mentions someone**, for *A requester's words are ingested content* and *A
+- **Where an `@` mentions someone**, for *A reply or issue a tracker adapter posts notifies nobody* and *A
   mention is found by reading the repositories, not by search*. On 2026-12-13, in issues the
   igor-generalist App opened in igor-throwaway-tests, GitHub read no mention in an `@` inside a
   URL or written right after a letter (both on issue 55), or right after a digit or `_` (issue
   57), and did mention an account written after `.` or `-` (issue 57). Each case was measured
   once. So the reply escaper leaves those three cases as written, and the source's matcher counts
   an `@` after `.` or `-` as a mention and one after a letter, digit or `_` as none.
-- **An `@` inside code**, for *A requester's words are ingested content*. A comment on PR 51 in
+- **An `@` inside code**, for *A reply or issue a tracker adapter posts notifies nobody*. A comment on PR 51 in
   igor-throwaway-tests naming an account only in an inline code span and in a fenced block left
   the pull request out of `issues?mentioned=` for that account, which lists every item where
   GitHub found a mention of it. So GitHub did not read either as a mention, and task 8.1's rule

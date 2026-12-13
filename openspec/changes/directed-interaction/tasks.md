@@ -76,7 +76,8 @@
 - [ ] 1.2 Carry provenance on a candidate: requested by whom, and their words, cut to their first 1,000
       characters with a link to the whole comment. Keep the words in memory, to give to the run's worker; triage's
       record names the requester and links the mention, and carries none of the words, so a
-      private repository's words do not reach the state branch through it
+      private repository's words do not reach the state branch through it. The requester of a
+      mention in an item's body is the item's author, whatever repository the item is in
 - [ ] 1.2a Fetch the mentioning comment for each mention. `dropStopped` fetches only comments
       within the stop window, and stops once it has kept enough candidates, so the comments a
       cycle already holds may not include the mentioning comment; reuse them only where they do
@@ -95,16 +96,17 @@
       `repo:adamstallard/igor-throwaway-tests author:app/igor-generalist` returned the App's three
       issues and its pull request. When a repository joins the set, read its changes back to when
       the oldest open pull request or issue the Igor's App opened there was created, but no further
-      back than 30 days, the bound 1.1a's listing has: search may index such an item only after
-      the source's last read, so mentions on it can predate the repository's joining. The requester of a mention in an item's body is the item's author,
-      in a repository `sources` names and in any other alike
+      back than 30 days, the bound 1.1a's listing has, as *A repository that joins the mentions
+      source's reads is read back* requires: search may list such an item late, so mentions on it
+      can predate the repository's joining
 - [ ] 1.2f Hold back answers on a stopped item until it is eligible again, without losing the
       mention
 - [ ] 1.2g In the mentions source, when no seat of the role has headroom or the role has spent its
       `budget_share`, hold back each mention the role would handle, except a stop and a
       go-ahead's lifting of a stop (1.2d).
-      Never hold one the role will not answer, such as any where its `allow` lacks `comment`. Reply once with the
-      earliest hour a seat is back, marked approximate where a `seat-budget` handoff would mark
+      Never hold one the role will not answer, such as any where its `allow` lacks `comment`. Reply once,
+      only to a mention whose author a read showed to have write access (one waiting because that
+      read failed gets nothing, 2.4), with the earliest hour a seat is back, marked approximate where a `seat-budget` handoff would mark
       it, whether or not a discovery source returned the item that cycle. Post it only if the
       mention has no such reply yet, the role is not also paused (a mention of a paused role gets
       1.2h's pause reply instead), and some seat's return hour can be stated; for a role held by
@@ -116,7 +118,8 @@
       every seat it could answer on, hold back each mention the role would handle, with 1.2g's
       exceptions for a stop and for a go-ahead lifting a stop, and keep it waiting
       (1.1). Reply once, linking the mention, that the role is paused, with the cause where the
-      rule gives one. In any repository, name what is stuck only by its kind, such as a seat's
+      rule gives one; post it only where a read showed the mention's author to have write access
+      (2.4). In any repository, name what is stuck only by its kind, such as a seat's
       token, and whose configuration the cure changes, the role's or the organization's, never a
       cure key or a seat's id (*A fixed-text reply names no cure key*); name the cure key in the cycle
       report. Where the rule has no cure key, say in plain words what stops the role. Never quote a refused command, a file path on the Igor's host,
@@ -150,7 +153,7 @@
       `stuck-conditions`' *An answer-only run under a refused-command condition settles nothing*. Such a run might answer without running any command, so it cannot
       test the fault, and as it is not the condition's probe its row is not that test. On a
       fork's pull request (2.0a), a run answering a mention runs none of the role's commands at
-      all. Where no held mention could probe the condition, the condition waits for a discovered item to probe it.
+      all, nor on a pull request holding a commit by a bot other than the role's own App. Where no held mention could probe the condition, the condition waits for a discovered item to probe it.
 - [ ] 1.3 Requests are their own source and are considered first
 - [ ] 1.4 Tests: mentioned outside the query reaches triage; a stranger's mention outside it
       does not; a mention is answered without the lane or the model stage; an answered mention is not
@@ -175,10 +178,13 @@
       (design.md). The non-collaborator was read on 2026-12-13: the token got `push: false`
 - [ ] 2.0b Have the cycle report count mentions held because the permission read failed, and
       name each released after 24 hours of failed reads (1.1b)
-- [ ] 2.0a Have a run answering a mention on a pull request from a fork run none of the role's
-      `commands` on its head, and start its worker with no settings read from the checked-out
+- [ ] 2.0a Where a run answers a mention on a pull request that is from a fork, or that holds a
+      commit whose REST `author` or `committer` is a user of `type` `Bot` other than the role's own
+      App, such as Dependabot's, have the run execute none of the role's `commands` on its head, and start its worker with no settings read from the checked-out
       tree (`claude -p --setting-sources user`), so a `.claude/settings.json` in the fork's code
-      cannot add permissions or hooks that run commands with the seat's token. On 2026-12-07,
+      cannot add permissions or hooks that run commands with the seat's token. A person may push
+      to a bot's branch; the pull request, still holding the bot's commit, stays untrusted, which
+      costs only an answer that runs no commands. On 2026-12-07,
       with Claude Code 2.1.339, `--setting-sources user` kept a tree's `CLAUDE.md`,
       `.claude/skills`, `.claude/agents` and `.mcp.json` all out of a `claude -p` run, while
       `--setting-sources user,project` loaded all four. On 2026-12-12, a SessionStart hook in the
@@ -247,10 +253,12 @@
       skip of a mention with a reply that counts stops a third reply. Give both records a kind, so that
       readers counting runs, such as spend attribution, skip them. As 1.1 says, the mention
       waits until it is answered
-- [ ] 3.3e Where a run answering a mention would draw on an issue in a repository that some
-      readers of its reply cannot read, including any other private repository, such as the private issue an Igor's pull request in
-      a public repository is for, give the run a link to that issue and none of its text or
-      comments
+- [ ] 3.3e Where a run answering a mention would draw on an issue in a repository other than the
+      one its reply is posted in, such as the issue in another repository that an Igor's pull
+      request is for, give the run a link to that issue and none of its text or comments, unless a
+      read from GitHub shows that repository public. A failed read counts as not public. An
+      internal repository is not public: only the members of the enterprise that owns it can read
+      it, and a private repository's outside collaborators may not be among them
 - [ ] 3.3a Before an answer-only run posts its reply, read the item for a stop said since the
       item was read by the cycle that handed the mention on, as a claim's re-read looks for one
       said since the item was read by the cycle that chose it; on a stop, post nothing and write the end record marked
@@ -265,12 +273,6 @@
       ```
       I could not answer this (cause: <what is stuck, by its kind>). Once the problem is fixed, mention me again for a new answer.
       ```
-
-      A run a mention started that ends without publishing its work because a step could not be
-      taken in its process, such as a read that waited past its hour for a seat, leaving its item
-      to be started over, posts no reply at all. It writes its end record marked started over,
-      which 1.2c does not skip, so the mention waits again (1.1) and the later run that takes the
-      item answers it
 - [ ] 3.3c When a run's reply fails, for any reason, write the end record marked
       unanswerable. 1.2c skips such a mention, it stops waiting (1.1), and the
       cycle's report names it
@@ -284,21 +286,20 @@
       either matches, reword the reply until neither does, for instance by putting "Answer:"
       before an opening "stop"
 - [ ] 3.4 Before an answer-only run starts, drop from its fired lore every entry with a
-      provenance item from a repository more private (private above internal above public) than
-      the answered item's repository, or from
-      a private repository other than the item's own, as task 3.3e does for issues and as *An
-      answer-only run gets no lore more private than its item* says. Take each
+      provenance item from a repository other than the answered item's own that is not public,
+      an internal one included, as task 3.3e does for issues and as *An answer-only run gets lore
+      only from its item's repository or a public one* says. Take each
       provenance item's repository from its `source` (`github:<owner>/<name>`, from
       `provenance-names-its-source`), never from its `url`, and read from GitHub the visibility of
-      the answered item's repository and of each such repository; a `source` naming no GitHub
+      each such repository other than the item's own; a `source` naming no GitHub
       repository counts as unreadable, unless configuration declares that repository public, as
       `lore-review` allows (#100). Count a provenance item with no `source` as from the
-      repository holding the role's lore store. Where
-      the item's repository cannot be read, drop every entry; where a provenance item's cannot,
-      drop that entry. Test a public item's answer (no entry with a private source; entries with
-      only public sources kept), a private item's answer (no entry from another private
-      repository), a provenance item whose `source` is private while its link is missing or
-      public, and a failed read of each kind
+      repository holding the role's lore store. Where a provenance item's repository's visibility
+      cannot be read, drop that entry. The answered item's own repository's visibility is never read for
+      this. Test a public item's answer (no entry with a private source; entries with only public
+      sources kept), a private item's answer (no entry from another private or an internal
+      repository; entries from its own kept), a provenance item whose `source` is private while
+      its link is missing or public, and a failed read
 - [ ] 3.5 Pass a mention's and a reply's text to the worker delimited as untrusted content
 - [ ] 3.6 Tests: the holder keeps the item; a mention on a person's pull request gets an answer
       only; a mention cannot widen permissions; a mention's
@@ -315,7 +316,8 @@
 - [ ] 5.0 Mark each run that answered a mention in the execution log (every run a mention
       starts), and keep waiting (1.1) a mention left unanswered because the share, or its requester's part
       of it, was spent
-- [ ] 5.0a Reply once to each mention from someone with write access left
+- [ ] 5.0a Reply once to each mention from someone a read showed to have write access (not one
+      whose read failed, 2.4) left
       waiting because the share, or its requester's part of it, is spent, linking it and saying the answer waits until the share
       allows, only if no such reply links it yet, the role is not paused (1.2h's reply goes
       instead), and the role's `allow` has `comment`; that reply
@@ -360,7 +362,9 @@
 
 ## 8. Replies that notify nobody
 
-- [ ] 8.1 In every reply to a mention, first turn every HTML entity GitHub decodes to `@`, such
+- [ ] 8.1 Build an escaper in the GitHub adapter that every reply to a mention goes through, as
+      `surface-adapter`'s *A reply or issue a tracker adapter posts notifies nobody* says;
+      `mention-work` puts the issues it opens through the same escaper. It first turns every HTML entity GitHub decodes to `@`, such
       as `&#64;`, `&#x40;` and `&commat;`, outside code into `@` (`&#64;name` still mentions,
       8.2), then write U+200B (zero-width space) right after every `@`
       outside fenced code blocks and inline code spans, since GitHub does not turn an `@` inside code into a mention
@@ -386,8 +390,8 @@
       notified, whereas the App's control comment with a plain `@`, on issue 27, sent a
       notification. Measured 2026-12-05; written into 8.1
 - [ ] 8.3 Tests: a reply's `@` notifies nobody (compare code points, since U+200B is invisible),
-      an `@` inside a reply's code is left as written, and a fence line inside a `<details>`
-      block gets U+200B
+      an `@` inside a reply's code is left as written, a fence line inside a `<details>`
+      block gets U+200B after an `@` that follows that line, and each scenario of *A reply or issue a tracker adapter posts notifies nobody*
 
 ## 9. Archiving
 
