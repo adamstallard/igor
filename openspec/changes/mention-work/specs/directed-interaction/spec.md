@@ -438,6 +438,12 @@ so*, which holds every mention back with that reply.
 - **AND** only where triage gives the mention work is it held back, and the pause reply posted;
   otherwise it is answered
 
+#### Scenario: A role with no conversation share sends no pause reply under a refused-command condition
+
+- **WHEN** a role's `conversation_share` is 0, a condition about a refused command stops it, and
+  someone with write access asks the Igor for work, which triage gives the mention
+- **THEN** the mention is held with its verdict and gets no pause reply
+
 #### Scenario: A mention held under a refused-command condition keeps its verdict
 
 - **WHEN** triage gives a mention a pickup while a condition about a refused command stops the
@@ -454,11 +460,11 @@ so*, which holds every mention back with that reply.
 ### Requirement: A filing request is filed under a refused-command condition
 
 While only conditions about a refused command stop the role, a mention that triage gives a filing
-SHALL be filed and answered: such a condition stops the role taking new items, and a filing run
-claims none and runs no command. Only a condition on the Igor's own App credential, or
-`work-claiming`'s *Two runs in a row that the surface failed stop a cycle*, stops a filing run.
-Having tested no command, its execution-log row SHALL neither count toward a refused-command
-condition nor clear it.
+SHALL be filed and answered, an exception to `stuck-conditions`' *A condition that recurs stops the
+affected scope from taking new work*, which stops every new run in its scope, a filing run, which
+claims nothing, included. A filing run runs none of the role's `commands`, so cannot meet or test
+the refusal; its execution-log row SHALL neither count toward a refused-command condition nor clear
+it.
 
 #### Scenario: A filing request under a refused-command condition is filed
 
@@ -723,6 +729,11 @@ where one links the mention, record its URL and reply with it. It SHALL never se
 - **THEN** the run, listing a minute after the call's timeout, finds the issue among those the App
   opened since 150 seconds before the intent, records its URL,
   and replies with its link, not that it could not file
+
+#### Scenario: A filing run finds an earlier issue by listing, never by search
+
+- **WHEN** a filing run finds an intent with no URL record
+- **THEN** it lists the issues the App opened in the intent's repository and makes no search call
 
 #### Scenario: A lost state branch may cost a second issue
 
