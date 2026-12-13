@@ -1,11 +1,9 @@
-# Runs TLC on the five TLA+ models of the OpenSpec change probe-claim:
+# Runs TLC on the four TLA+ models of the OpenSpec change probe-claim:
 # ProbeClaim.tla, the race for one condition's probe; ProbeClaimKeys.tla, an
 # item bidding for several conditions' keys; ProbeClaimMember.tla, which
-# cooldown a probe row belongs to; ProbeClaimJudge.tla, how the probe items
+# cooldown a probe row belongs to; and ProbeClaimJudge.tla, how the probe items
 # taken in one cooldown are judged once no bid is still in flight, and how that
-# judgement is recorded in a row of the log; and ProbeClaimClear.tla, what a row
-# naming no probe row does around a condition's clear row, the row from which a
-# cleared condition counts its rows by the base rules.
+# judgement is recorded in a row of the log.
 #
 # The models allow for two probe items of one cooldown running at once in three ways.
 # First, at midnight a probe row may land late in the earlier day's file, ahead
@@ -17,14 +15,14 @@
 # And an Igor may void its probe row and then run its item anyway.
 #
 # ProbeClaimMember and ProbeClaimJudge allow for a late midnight row in every
-# configuration. Of their configurations that must pass, only two allow a lapse,
-# ProbeClaimJudgeLapse.cfg and ProbeClaimMemberLapse.cfg; negative
-# configurations may allow one too. ProbeClaim allows a
-# lapse in ProbeClaimLiveLapse.cfg and ProbeClaimLivenessLiveLapse.cfg. Among the
+# configuration. Of their configurations that must pass, only two let a row lapse
+# while its item still runs, ProbeClaimJudgeLapse.cfg and ProbeClaimMemberLapse.cfg;
+# negative configurations may too. ProbeClaim lets a row lapse while its item
+# still runs in ProbeClaimLiveLapse.cfg and ProbeClaimLivenessLiveLapse.cfg. Among the
 # configurations that must pass, only ProbeClaimJudgeLapse.cfg lets
-# an item void its row and then run, and only in ProbeClaimJudgeUnderWay.cfg
-# can runs that name no probe row land rows and a probe run write a row after
-# its run row.
+# an item void its row and then run, and only in ProbeClaimJudgeResidue.cfg
+# can a residue row land, the row a run wrote before its Igor read that the
+# condition had stopped its scope, and a probe run write a row after its run row.
 #
 # Items of two cooldowns can also run at once
 # after the condition clears another way than by a probe's run and then
@@ -32,16 +30,16 @@
 # new discriminator. The configurations of
 # ProbeClaimMember named *Clear* check that case, and ProbeClaimKeysClear.cfg
 # checks that such a clear of one condition leaves an item's probe row for
-# another condition holding. They can also run at once where a clear row,
-# filed late ahead of the occurrence row a probe row names, puts that occurrence
-# row after the clear and so ends the probe row while its item runs, and the
-# condition then reopens; the change accepts that, and no model checks it.
+# another condition holding. Once the condition reopens, the earlier item's
+# run is a run under way in a stopped scope, so its Igor ends it at its next
+# reread of the log, within a keepalive interval; no model checks that bound.
 #
 # - "TLC <config>": each configuration the matrix below lists must pass, so a
 #   failure is a regression in the spec or the model. Most have every rule on;
 #   ProbeClaimJudgeNoWait.cfg and ProbeClaimJudgeNoTake.cfg each turn off one
 #   rule, the wait before judging or the take rule, to show that JudgedTogether
-#   holds without it. The change keeps both rules as a guard against a fault in
+#   holds without it, and ProbeClaimCommitOrder.cfg turns off the probe settle
+#   interval in a store that files no row late, a store the change does not use. The change keeps both rules as a guard against a fault in
 #   either, as openspec/specs/stuck-conditions/decisions.md says. A configuration added to model/ runs only once it is listed.
 # - "TLC negative configurations": each rule the change adopts is switched on by
 #   a constant in a model, and the job runs every file in model/negative/ whose
@@ -97,6 +95,7 @@ jobs:
           - ProbeClaimNothing.cfg
           - ProbeClaimLateStale.cfg
           - ProbeClaimCrash.cfg
+          - ProbeClaimCommitOrder.cfg
           - ProbeClaimRounds.cfg
           - ProbeClaimRoundsLate.cfg
           - ProbeClaimLiveness.cfg
@@ -113,11 +112,10 @@ jobs:
           - ProbeClaimLiveLapse.cfg
           - ProbeClaimLivenessLiveLapse.cfg
           - ProbeClaimJudgeLapse.cfg
-          - ProbeClaimJudgeUnderWay.cfg
+          - ProbeClaimJudgeResidue.cfg
           - ProbeClaimMemberLapse.cfg
           - ProbeClaimMemberClear.cfg
           - ProbeClaimMemberLivenessClear.cfg
-          - ProbeClaimClear.cfg
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
@@ -134,11 +132,9 @@ jobs:
           cd "$(ls -d openspec/changes/probe-claim/model openspec/changes/archive/*-probe-claim/model 2>/dev/null | head -n 1)"
           # A configuration named ProbeClaimKeys* checks ProbeClaimKeys.tla, the
           # model of bidding for several keys, one named ProbeClaimJudge* checks
-          # ProbeClaimJudge.tla, one named ProbeClaimMember* checks
-          # ProbeClaimMember.tla, and one named ProbeClaimClear* checks
-          # ProbeClaimClear.tla; every other one checks ProbeClaim.tla.
+          # ProbeClaimJudge.tla, and one named ProbeClaimMember* checks
+          # ProbeClaimMember.tla; every other one checks ProbeClaim.tla.
           case "${{ matrix.config }}" in
-            ProbeClaimClear*) module=ProbeClaimClear.tla ;;
             ProbeClaimKeys*) module=ProbeClaimKeys.tla ;;
             ProbeClaimJudge*) module=ProbeClaimJudge.tla ;;
             ProbeClaimMember*) module=ProbeClaimMember.tla ;;
@@ -173,12 +169,10 @@ jobs:
           failed=""
           # A negative configuration whose name ends in Keys.cfg checks
           # ProbeClaimKeys.tla, one ending in Judge.cfg checks ProbeClaimJudge.tla,
-          # one ending in Member.cfg checks ProbeClaimMember.tla, one ending in
-          # Clear.cfg checks ProbeClaimClear.tla, and every other one checks
-          # ProbeClaim.tla.
+          # one ending in Member.cfg checks ProbeClaimMember.tla, and every other
+          # one checks ProbeClaim.tla.
           for cfg in negative/No*.cfg; do
             case "$cfg" in
-              *Clear.cfg) module=ProbeClaimClear.tla ;;
               *Keys.cfg) module=ProbeClaimKeys.tla ;;
               *Judge.cfg) module=ProbeClaimJudge.tla ;;
               *Member.cfg) module=ProbeClaimMember.tla ;;

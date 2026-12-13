@@ -54,25 +54,28 @@
 (* every rival probe row issued before then has landed before the        *)
 (* winner's run row is even issued, and none of an earlier cooldown      *)
 (* lands after a later occurrence in storage order; ProbeClaimMember.tla *)
-(* checks membership where such a probe row does land. The second        *)
-(* guarantee rests on the model's Land, which files a row only after the *)
-(* rows that were present when it was issued; MaxLate lets it land ahead *)
-(* only of rows that landed while it was in flight. In the real store a  *)
-(* run row stamped just before midnight can be filed ahead of a rival    *)
-(* probe row that was already in the next day's partition when the run   *)
-(* row was issued. That needs only one taker, so the absence of two      *)
+(* checks membership where such a probe row does land. The second of     *)
+(* those two things rests on the model's Land and LateFile, which file a *)
+(* row only after the rows present when it was issued; LateFile lands it *)
+(* ahead only of rows that landed while it was in flight. In the real    *)
+(* store a run row stamped just before midnight can be filed ahead of a  *)
+(* rival probe row that was already in the next day's partition when the *)
+(* run row was issued. That needs only one taker, so the absence of two  *)
 (* meeting run rows here does not rule it out, and ProbeClaimMember.tla, *)
 (* as said above, is where it is checked.                                *)
 (*                                                                         *)
 (* An append is in flight between being issued and landing, and anything *)
 (* may happen meanwhile. It can be lost (MaxLosses), or land while its   *)
 (* Igor is told it failed, which the model counts as a loss too. A late  *)
-(* append (MaxLate) lands ahead of rows that landed while it was in      *)
-(* flight, as a row stamped before midnight lands in the earlier day's   *)
-(* partition after a row in the later day's. A re-read may be stale      *)
-(* (MaxStale), returning only a prefix of the log. An Igor that took the *)
-(* probe item, the item its probe row names, may stop work on that item  *)
-(* with no run row (MaxAbandons), as when its worker cannot start.       *)
+(* append (LateFile, at most MaxLate times) lands ahead of rows that     *)
+(* landed while it was in flight, as a row stamped before midnight lands *)
+(* in the earlier day's partition, ahead in storage order of a row that  *)
+(* landed earlier in the later day's. With CommitOrder, storage order is *)
+(* the order of the state branch's commits, so no append lands late. A   *)
+(* re-read may be stale (MaxStale), returning only a prefix of the log.  *)
+(* An Igor that took the probe item, the item its probe row names, may   *)
+(* stop work on that item with no run row (MaxAbandons), as when its     *)
+(* worker cannot start.                                                  *)
 (*                                                                         *)
 (* Time is abstracted. The cooldown is a step (Tick) that marks the last *)
 (* occurrence as cooled. The probe settle interval is modelled as the    *)
@@ -95,7 +98,7 @@
 (* the lengths of the append deadline and the probe settle interval,     *)
 (* only the wait that interval stands for. Nothing runs when the model   *)
 (* starts, so it leaves out a run already under way when the scope       *)
-(* stopped, whose meeting row would be a recurrence.                     *)
+(* stopped, which the stop ends and whose rows count as nothing.         *)
 (* It has no clear by another way, as by a new discriminator;            *)
 (* ProbeClaimMember.tla checks a probe row that such a clear ends, and   *)
 (* ProbeClaimKeys.tla the part for an item that probes several           *)
@@ -136,7 +139,10 @@ CONSTANTS
     VoidAbandoned,    \* an Igor that took the item and ends with no run row voids its row
     MaxLiveLapses,    \* rows that lapse while their Igor still works them
     StaysEnded,       \* a keepalive landing after a row lapsed does not revive it
-    KeyWide           \* an unended probe row of an earlier cooldown holds the scope
+    KeyWide,          \* an unended probe row of an earlier cooldown holds the scope
+    CommitOrder       \* no rule but a store assumption, FALSE for the store the
+                      \* change uses: storage order is commit order, so no row
+                      \* is filed late
 
 Igors == First \cup Second
 RoleOf == [i \in Igors |-> IF i \in First THEN 1 ELSE 2]
@@ -305,9 +311,11 @@ Start(i) ==
 \*     reports is still a run of the model;
 \*   - with nothing in flight and every probe row ended (`quiet`), the log is
 \*     cut to the last occurrence and any run that cleared it.
-Land(f) ==
+\* An append lands at position p of the log: at the end, Len(log)+1, or, for
+\* LateFile, ahead of rows that landed while it was in flight.
+LandAt(f, p) ==
     /\ f \in inflight
-    /\ \E p \in (IF lates < MaxLate THEN f.issue+1..Len(log)+1 ELSE {Len(log)+1}) :
+    /\          \* p = 1 only for an append issued before a cut, which the model drops.
          LET grown == IF p = 1 THEN log
                       ELSE SubSeq(log, 1, p-1) \o <<f.row>> \o SubSeq(log, p, Len(log))
              shifted == {IF g.issue >= p THEN [g EXCEPT !.issue = @ + 1] ELSE g
@@ -466,6 +474,18 @@ Revive(i) ==
                    losses, lates, stales, crashes, claimLosses, rounds, nothings, abandons,
                    liveLapses, excused>>
 
+Land(f) == LandAt(f, Len(log) + 1)
+
+\* A row filed late, ahead of rows that landed while its append was in flight,
+\* as a row stamped before midnight is filed into the earlier day's partition.
+\* With CommitOrder TRUE, storage order is the order of the state branch's
+\* commits, each append being one commit, so a row's place is fixed when its
+\* commit lands and LateFile never happens.
+LateFile(f) ==
+    /\ ~CommitOrder
+    /\ lates < MaxLate
+    /\ \E p \in f.issue+1..Len(log) : LandAt(f, p)
+
 \* The condition is closed and nothing is left to do. Any other state with no
 \* step is a deadlock, which TLC reports.
 Done ==
@@ -476,7 +496,7 @@ Step(i) == Start(i) \/ Settled(i) \/ Failed(i) \/ Claim(i) \/ Finish(i)
 
 Next ==
     \/ Tick \/ Lapse \/ Done
-    \/ \E f \in inflight : Land(f) \/ Lose(f)
+    \/ \E f \in inflight : Land(f) \/ LateFile(f) \/ Lose(f)
     \/ \E i \in Igors : Step(i) \/ ClaimLost(i) \/ Abandon(i) \/ Crash(i)
                            \/ LiveLapse(i) \/ Revive(i)
 

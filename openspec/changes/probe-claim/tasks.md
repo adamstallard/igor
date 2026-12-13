@@ -116,7 +116,7 @@
       ahead judges no cooldown*, *An Igor whose clock steps back during a probe run stops its
       keepalives* and *An Igor whose clock is 1 minute off bids as usual*
 - [ ] 2.9 Judge a cooldown's probe outcome, once every probe row of that cooldown in the log has ended
-      and the wait of tasks 2.10 and 2.12 has passed: the condition clears where at least one probe run counts as clearing and none meets it, save as task 2.17 says, and stops the scope
+      and the wait of tasks 2.10 and 2.12 has passed: the condition clears where at least one probe run counts as clearing and none meets it, and stops the scope
       for a cooldown longer than the one before where one meets it. A meeting run's row that lands
       first is a new occurrence, and must not make the other probe items read as runs already under
       way. Today `conditionOf` lets whichever probe item's run row landed last win. Tests: *A
@@ -161,36 +161,38 @@
       whatever row started the cooldown, including a `check` row or the run row that opened the
       condition, not only a later meeting run row. Test: *The row that opens a condition is its
       first cooldown's occurrence row*
-- [ ] 2.15 For a condition that probes clear, count as clearing only a probe item's run row that
-      is its probe row's end. Two kinds of row enter no judgement's verdict, whenever they land: a
-      run row that names no probe row, whether its run began before its condition stopped the
-      scope or since, such as a catch-up run, and a `check` row that is no probe. One that meets
-      the condition and is filed before the condition's clear row (task 2.16) counts only as a
-      recurrence, in the cooldown whose occurrence row is the latest before it in storage order,
-      and the cooldown's first meeting row of any kind starts the next cooldown. One that does
-      not meet the condition settles nothing. A seat probe's `check` row, which #143's
-      requirement makes a probe of the seat's credential condition, clears that condition as
-      #143 says. Tests: *A clearing run already under way settles nothing*, *A meeting run
-      already under way starts a new cooldown*, *A meeting check row is a recurrence* and *A
-      check row that is no probe and finds no recurrence settles nothing*
-- [ ] 2.16 In `conditionOf`, take a condition's clear row as the first in storage order of a
-      judgement row that clears it (task 2.17) and a row whose new discriminator clears it
-      another way. From the clear row on, count the condition's rows as `conditionOf` on `main`
-      does: the recurrence count starts at the clear row, a first occurrence opens nothing unless the
-      base rules open on one, as for a refused App credential, and a row whose discriminator is not
-      the one the scope now yields starts a new count. Take all of this from the log on
-      every read, so a row filed late at midnight moves the clear row or a cooldown as the log now
-      shows. Tests: *A meeting row filed after a clearing judgement row is a first occurrence*, *A
-      row of the old discriminator after a clear another way starts a new count* and *A meeting
-      row filed late ahead of a clear row is read where it is filed*
-- [ ] 2.17 Read a clearing judgement row as no clear where a row filed before it in storage order
-      already started the cooldown after the one it judges; the condition then stays stopped for
-      that cooldown, and the judgement still settles the judged cooldown's probe items. Test: *A
-      meeting row filed ahead of a clearing judgement row keeps the scope stopped*
-- [ ] 2.18 In `probeRunning` and `conditionOf`, end a probe row, settling nothing, once the row
-      it names as its occurrence row neither starts a cooldown nor counts in one; a row replaced as occurrence row by
-      one filed late ahead of it still counts. Test: *A probe row ends when a clear row filed late
-      lands ahead of its occurrence row*
+- [ ] 2.15 For a condition that clears by a probe item, count toward it, while it stops its scope,
+      only a probe item's run row that is its probe row's end, save a `check` row another change
+      makes a probe and a row carrying a new discriminator, which clears it. The row that clears the condition is a
+      judgement row that clears it or a row whose new discriminator clears it. Every other row
+      filed in storage order after the row that stopped the scope and before that clearing row
+      counts as nothing: no verdict, no settling, no cooldown. Such rows
+      are a run's row whose append raced the stop and a `check` row that is no probe. `conditionOf`'s
+      walk back from the newest row stops at that clearing row, so rows after it count by the
+      rules `conditionOf` on `main` applies. A seat probe's `check` row, which #143's requirement
+      makes a probe of the seat's credential condition, clears that condition as #143 says.
+      Tests: *A run's row whose append raced the stop counts as nothing* and *A check row that is
+      no probe counts as nothing*
+- [ ] 2.16 In the run path in `src/loop.ts` and `src/execute.ts`, end a run under way, other than
+      the probe item of the condition stopping its scope with its probe row unended, once a read
+      of the log shows a condition that clears by a probe item stopping that scope: stop its
+      worker, make no further write outside the execution log for it but the claim's release,
+      release the claim, void each of its probe rows with no run row, and leave the item to be taken again as a new run once the scope takes items. A condition
+      that takes no probe ends no run. Tests: *A run under way when its role stops ends
+      unpublished*, *The item of an ended run is taken again from the start*, *A probe item's run
+      goes on through the stop*, *Another condition's probe item ended by a stop settles
+      nothing*, *A condition that takes no probe ends no run* and *A probe row
+      ended by a clear stays ended when its condition reopens*
+- [ ] 2.17 While a run is under way, read the log afresh at least once per keepalive interval,
+      the constant of task 1.2c, and end the run as task 2.16 says when the read shows the stop. A
+      probe item's run may make this read alongside each keepalive append. Test: *A stop is read within a
+      keepalive interval*
+- [ ] 2.18 Just before each write a run makes outside the execution log, read the log afresh and,
+      where it shows a condition that clears by a probe item stopping the run's scope, or the read
+      fails, make no write and end the run as task 2.16 says. The claim's release is not gated. Gate every such write in one place every writer
+      shares: pushes, pull requests, comments, review requests and labels on `main`, and #216's
+      citation pushes to a lore repository, which #216's text must route through the same gate.
+      A write already made is not undone. Test: *A stop that lands before the push stops the push*
 
 ## 3. Tests
 
@@ -278,10 +280,17 @@
         the step Claim lets a claim hold, beside ClaimLost, where it is lost, so taking an item
         with no claim behaves as a claim that always holds, which the model already checks.
         ```
-      - #140 (`directed-interaction`): its *An answer-only run under a refused-command condition settles nothing* keeps an
-        answer-only run's meeting row from counting as a recurrence, so it is an exception to this
-        change's *Only a probe run clears, and a meeting row naming no probe row is a recurrence*, and must name that requirement in place of *A run already under way counts
-        in the cooldown it lands in*, which this change no longer has. #140 at d26e2466 still names
+      - #140 (`directed-interaction`): its *An answer-only run under a refused-command condition
+        settles nothing* lets an answer-only run go on and post its answer while a refused-command
+        condition stops the role, and keeps its row from counting as a recurrence. That is an
+        exception to this change's *A stop ends the runs under way in its scope, unpublished, and
+        they start over*, *A run under way rereads the log once per keepalive interval* and *A run
+        rechecks the stop just before each write outside the execution log*, and #140 must name
+        those three as what it sets aside. For a row filed while the condition stops the scope, *In a
+        stopped scope, only probe runs settle its condition* already keeps it from counting, so
+        #140 must name that requirement in place of *Only a probe run clears, and a
+        meeting row naming no probe row is a recurrence*, which this change no longer has, and keep
+        its own rule only for a row filed before the condition opened. #140 at 3266e4e7 still names
         the old requirement
       - #189 (`loop-verifies-commands`): a second worker run and up to two rounds of checks fall
         inside a probe item's life between its probe row and its run row. #189's text must keep
@@ -307,15 +316,24 @@
         artifacts, to read it, revise it or start its phase two, that condition's probe item, so such a resume bids and ends its probe rows as any probe item
         does, and every row its run writes, at each of its steps, names those probe rows, as *A
         probe row names its bid, and a void row the probe row it ends* requires, so its later
-        rows settle nothing and one resume counts as at most one recurrence. #150 at 27352ffa cites
-        this change's *A held scope stops only claims and bids* for a finish, its resume that
-        completes a killed run; that citation stays. It still names *A run already under way
-        counts in the cooldown it lands in*, which this change no longer has, in *An open
-        spec-check condition clears on a passing check*, *A finish neither ends a condition's count
-        nor clears it*, *The drafts condition takes no probe* and its task 13 code note. Each must
-        name *Only a probe run clears, and a meeting row naming no probe row is a recurrence* instead, or drop the exception
-        where the condition takes no probe, since that rule reaches only conditions that probes
-        clear
+        rows settle nothing and one resume counts as at most one recurrence. A run under way in a scope
+        that a condition clearing by a probe item, such as a seat's, stops ends unpublished, as *A stop ends the runs under way in its
+        scope, unpublished, and they start over* has it; #150's *A two-phase run ends in the process
+        that started it* and *A run that ends without publishing is started over* already fit that,
+        so #150 needs no change for it. #150 at 9500b15b names *Only a probe run clears, and a
+        meeting row naming no probe row is a recurrence*, which this change no longer has, in its
+        task 13.26; it must name *In a stopped scope, only probe runs settle its condition*
+        instead
+      - #257 (`mention-work`): its *Under a refused-command condition a mention is held only once
+        triage gives it work* has a filing request filed and answered while a refused-command
+        condition stops the role. That is an exception to this change's *A stop ends the runs under
+        way in its scope, unpublished, and they start over*, *A run under way rereads the log once
+        per keepalive interval* and *A run rechecks the stop just before each write outside the
+        execution log*, and #257 must name those three as what it sets aside for a filing run
+      - #216 (`lore-search`): its citation push to a lore repository is a write outside the
+        execution log, so it must go through the gate of *A run rechecks the stop just before each
+        write outside the execution log*, which task 2.18 builds, and push nothing where that read
+        shows the run's scope stopped
       - #173 (`pre-worker-breaker`): it adds a condition a probe item can probe, its role key for a
         missing App permission. It need not add its steps to a lapse bound: a probe row lapses 20
         minutes after its newest stamp, however many keys an item bids on. It must still keep its

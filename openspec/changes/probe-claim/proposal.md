@@ -20,13 +20,19 @@ is claimed and a worker spent against a fault that is probably still there.
   5 minutes, and a probe row lapses 20 minutes after the newest stamp in it or its keepalives, so a dead Igor's row stops
   holding the scope within 20 minutes however long a live probe item runs.
 - The reread lists the log's day partitions in full, however many there are.
+- A stop by a condition that clears by a probe item ends every run under way in its scope but
+  that condition's probe item, unpublished: the run rereads the log once per keepalive interval
+  and just before each write outside the log, and its item is taken again later as a new run.
+  While the condition stops the scope, only probe items' run rows count toward it, save the
+  exceptions the spec lists.
 
 ## Capabilities
 
 ### Modified Capabilities
 
-- `stuck-conditions`: adds twenty-four requirements on who takes a due probe, how its probe items are
-  judged and how the log's rows name the occurrence they belong to, and modifies *A condition is
+- `stuck-conditions`: adds thirty-one requirements on who takes a due probe, how its probe items are
+  judged, how the log's rows name the occurrence they belong to and what a stop does to the runs
+  under way in its scope, and modifies *A condition is
   rebuilt from the execution log alone* and *A condition clears by not recurring, and a probe is
   what observes that*; each promised exactly one probe item. These two now allow two exceptions,
   each letting a second probe item be taken in one cooldown. The log is one file per UTC day, and a
@@ -47,7 +53,9 @@ is claimed and a worker spent against a fault that is probably still there.
 
 - **Code:** `probeRunning` and `conditionOf` in `src/conditions.ts`, with the probe lapse bound
   and keepalive interval as new constants in that file beside the tree sweep's `SWEEP_AFTER_MS`, which keeps its value;
-  the run path in `src/loop.ts` and `src/execute.ts`, which keeps the keepalive going; `probe` in `src/wiring.ts`
+  the run path in `src/loop.ts` and `src/execute.ts`, which keeps the keepalive going and ends a
+  run its scope's stop reaches, and the code path of every write a run makes outside the
+  execution log, which rechecks the stop first; `probe` in `src/wiring.ts`
   and its callers in `src/serve.ts` and `src/cli.ts`; in `src/state.ts`,
   `appendRecord` for the probe row's append deadline, `readLog` for an uncached read of every
   partition from the reader's yesterday on, and `listPartitions` for a list of partitions taken
