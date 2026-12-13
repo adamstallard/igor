@@ -155,12 +155,11 @@ search may list such an item late, so mentions on it can predate the joining.
 
 ### Requirement: A mentions source with no watermark finds what still waits
 
-A mentions source with no watermark, as on a first start or after a lost state branch, SHALL also
-list the open items updated in the last 30 days in the repositories it reads, and hand on each
-mention of the Igor posted on them in that time by someone with write access, except a stop or
-go-ahead, a mention that a stop on its item follows, and a mention that a reply answering it links.
-The 30 days are its own look-back window, apart from discovery's; `work-discovery` requires that it
-be bounded.
+A mentions source with no watermark, as at first start or after a lost state branch, SHALL list the
+open items updated in the last 30 days in the repositories it reads, and hand on each mention of
+the Igor posted there in that time by someone with write access, except a stop or a go-ahead
+lifting one, a mention followed by a stop on its item, and a mention linked by a reply answering
+it. Its 30-day look-back is apart from discovery's and bounded, as `work-discovery` requires.
 
 #### Scenario: A mention that waited is found after the state branch is lost
 
@@ -487,12 +486,11 @@ access, linking it, saying the role is paused and, where the rule gives a cause,
 
 ### Requirement: A paused role's held mention gets only the pause reply
 
-While a rule other than a spent seat or `budget_share` pauses the role, a mention also held for a
-seat or waiting for `conversation_share` SHALL get only the reply *A mention waiting while its role
-is paused is told so* gives, an exception to *A mention waiting for a seat is told when one
-returns* and *A mention waiting for the conversation share is told so*, since a pause can outlast
-either; they apply again once it lifts. One that got either reply before it SHALL get the pause
-reply too.
+A mention held back for a pause, and so sent the reply *A mention waiting while its role is paused
+is told so* gives, and also held for a seat or waiting for `conversation_share`, SHALL get only
+that reply, an exception to *A mention waiting for a seat is told when one returns* and *A mention
+waiting for the conversation share is told so*. Those two apply again once the pause lifts. A
+mention that got the seat or share reply before the pause began SHALL get the pause reply as well.
 
 #### Scenario: A mention held for both a seat and a pause gets only the pause reply
 
@@ -511,6 +509,13 @@ reply too.
 - **WHEN** a mention held for a seat got the reply giving the hour a seat is back, and a stuck
   condition then pauses the role
 - **THEN** the mention also gets the pause reply
+
+#### Scenario: A question under a refused-command condition still gets the seat reply
+
+- **WHEN** a condition about a refused command stops the role, no seat of the role has headroom,
+  and someone with write access mentions the Igor with a question, which its run would only answer
+- **THEN** the mention, which *No answer-only mention is held for a refused-command condition*
+  keeps from being held for that condition, gets the reply giving the hour a seat is back
 
 ### Requirement: A held mention probes the condition that paused its role
 
@@ -683,8 +688,9 @@ An Igor whose role's `allow` lacks `comment` SHALL NOT answer a mention.
 
 An Igor SHALL answer a mention only from a party with write access to the repository the mention
 was made in; organization membership does not count. The Igor SHALL ignore any other mention, and
-any from a bot account. A `work-claiming` stop or go-ahead, though it may name the Igor, is not
-read as a mention, and SHALL still be read from anyone, bots included, as `work-claiming` reads it.
+any from a bot account. A `work-claiming` stop, or a go-ahead lifting one, though it may name the
+Igor, is not read as a mention, and SHALL still be read from anyone, bots included, as
+`work-claiming` reads it.
 
 #### Scenario: A stranger's mention gets no answer and no work
 
