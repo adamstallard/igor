@@ -40,10 +40,12 @@ the condition opened, even if refused the command. Being no probe's, it clears n
 
 ### Requirement: A condition that stops a scope stops its runs that claim nothing
 
-A condition that stops a scope taking new items under *A condition that recurs stops the affected
-scope from taking new work* SHALL also stop it starting a run that claims no item, such as an
-answer-only run, except the probe run that tests the condition and a run a requirement names as
-an exception, as *An answer-only run under a refused-command condition settles nothing* does.
+Where *A condition that recurs stops the affected scope from taking new work* stops a scope, a
+seat, a role or the whole Igor, from taking new items, the condition SHALL also stop that scope
+starting a run that claims no item, such as an answer-only run. While the condition is open, only a
+run that tests it as its probe, claiming an item or not, and a run another requirement exempts, as
+*An answer-only run under a refused-command condition settles nothing* exempts some answer-only
+runs, start.
 
 #### Scenario: A condition on a role stops an answer-only run
 
