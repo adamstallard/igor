@@ -44,8 +44,8 @@ nothing on GitHub.
 
 #### Scenario: A first occurrence is not a condition
 
-- **WHEN** a cure key is recorded for the first time
-- **THEN** work continues, because a person needs one occurrence to see the fault and its cure
+- **WHEN** a cure key other than a refused App credential is recorded for the first time
+- **THEN** work continues, because one occurrence's cure key is what tells a person the cure
 
 #### Scenario: A refused App credential stops at once
 

@@ -32,9 +32,9 @@ answered.
 ### Requirement: The mentions source is considered first
 
 The mentions source SHALL be a source of its own, considered before every discovery source. An item
-it and discovery both return in one cycle SHALL be taken as the mention's candidate. Triage SHALL
-record which candidates came from a mention. A mention triage records as a skip is still answered
-where the role may comment.
+it and discovery both return in one cycle SHALL be triaged as the mention's candidate and, where
+the mention asks for no work, also as discovery's. Triage SHALL record which candidates came from a
+mention.
 
 #### Scenario: Requests are considered first
 
@@ -43,8 +43,17 @@ where the role may comment.
 
 #### Scenario: An item both sources return is the mention's
 
-- **WHEN** a discovery source and the mentions source both return one issue in a cycle
+- **WHEN** a discovery source and the mentions source both return one issue in a cycle, and the
+  mention asks for work
 - **THEN** triage considers it once, as the mention's candidate
+
+#### Scenario: A question does not hide an issue discovery would work
+
+- **WHEN** discovery returns an open issue in the role's lane, and in the same cycle someone with
+  write access mentions the Igor on it only to ask a question
+- **THEN** the mention is recorded as a skip, with the reason that it asks for no work
+- **AND** the issue is also triaged as discovery's candidate, so discovery's watermark does not
+  pass it untriaged
 
 #### Scenario: Provenance distinguishes them
 

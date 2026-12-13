@@ -36,11 +36,14 @@
       code. Never GitHub search: it finds no mention of an App's account
 - [ ] 1.1b Each cycle, read by id each mention the source holds its watermark below that no run is
       answering. Where the mention or its item is gone (deleted, transferred, or its repository
-      archived), write to the execution log an end record marked unanswerable, as 3.3c does, and
+      archived), or the role's App can no longer read the repository, write to the execution log an end
+      record marked unanswerable, in the form 3.3c gives a run's, though no run is behind it, and
       name the mention in the cycle report. Do the same for a mention whose author's write access
       every read has failed to read for 24 hours, counted from the first failed read, whose time
-      the execution log records. A read by id that errors changes nothing; the next cycle reads
-      again
+      the execution log records. Detect that the App can no longer read the repository from the
+      installation's repository list, which no longer names that repository. Do not take an error
+      on the read by id as that signal, since a passing outage errors the same way. A read by id
+      that errors for any other reason changes nothing; the next cycle reads again
 - [ ] 1.1a When the mentions source has no watermark, on a role's first start or after the state
       branch is lost, alongside `work-discovery`'s look-back read, list the open issues and pull
       requests updated in the last 30 days in each repository it reads (1.2e), read each one's
@@ -115,8 +118,11 @@
       answer-only probe item is taken without a claim*), and have its run row name each of its
       probe rows. Allow a second probe item where *Exactly one Igor takes a due probe…* lets one
       through: at midnight, a probe row whose append its own Igor gave up on as timed out can still
-      land, ahead of a row another Igor already read as deciding. Do not assume one probe item, so
-      a role whose only incoming work is mentions can clear its condition. An answer-only run that
+      land, ahead of a row another Igor already read as deciding; and where every keepalive of a
+      live probe row fails, the row lapses and another Igor may probe. Keep the probe row alive
+      through the answer-only run, its re-read for a stop (3.3a) and its reply, until its run row
+      lands and so ends it, as `stuck-conditions`' *An Igor keeps its probe row alive until the row
+      ends* says. Do not write the code as if a condition had only one probe item. An answer-only run that
       fails on a fault with a cure key puts that key on its run row, since the rebuild of a
       condition reads its cure key from run rows, and not on its start or end record, which carry a
       kind that every reader counting runs, that rebuild included, skips. That way the fault counts
@@ -304,9 +310,10 @@
 
 - [ ] 6.1 The run's entry in the execution log carries the requester and their words for a
       requested item. Write the words only as an item's own content may reach the state branch:
-      redacted as #217 redacts every state-branch write. For a mention from a private
-      repository, write a link to the mention instead of the words wherever the state branch is
-      in a public repository
+      redacted as #217 redacts every state-branch write, which removes secrets such as
+      tokens. For a mention from a repository that is not public (a private or internal one),
+      write a link to the mention instead of the words where the state branch's repository is
+      public
 - [ ] 6.2 Test that discovered items are unchanged
 
 ## 7. Documentation
@@ -354,11 +361,11 @@
       issue carries the link to its mention: `searchIssues` on that link or on the link's comment
       id, and `issues(filter: {description: {contains: <link>}})`, each found it on the first try,
       11 seconds after it was made, so 8.2b searches with either
-- [ ] 8.2a Where the mention is on a private repository and the issue is filed anywhere but in
+- [ ] 8.2a Where the mention is on a repository that is not public (a private or internal one) and the issue is filed anywhere but in
       that repository, on another tracker or in another repository, file the issue with a link to
       the mention and the requester's name only, copying no words.
       Read the repository's visibility from GitHub when filing, not from a cached value, since an
-      owner can make a repository private at any time
+      owner can change a repository's visibility at any time
 - [ ] 8.3 Decline where the role does not grant the action, and do nothing for a requester
       without write access
 - [ ] 8.4 Where an Igor posts numbered questions with lettered options, write the questions and
@@ -462,7 +469,8 @@
       in `stuck-conditions`, *An answer-only probe item is taken without a claim*, with its two
       scenarios, from #228's task 4.4: #228 supplies the words because the requirement sets aside
       a clause of #228's rule, whose wording #228 owns. The requirement and its scenarios are
-      copied verbatim from #228's task 4.4 at 51455bd5. Add its Rationale entry in
+      copied verbatim from #228's task 4.4 at commit 37b5fcf7 of #228's branch. Add the
+      requirement's Rationale entry, also from #228's task 4.4, to
       `openspec/specs/stuck-conditions/decisions.md`. Just before archiving, check that the added
       requirement's wording still matches #228's text at that time, including its name for the
       take rule and for the claim clause it sets aside

@@ -100,11 +100,11 @@ every read has failed to read for the 24 hours since the first such failure.
 
 ### Requirement: A mentions source with no watermark finds what still waits
 
-A mentions source with no watermark, on a first start or after a lost state branch, SHALL also list
-the open items updated in the last 30 days in the repositories it reads, and hand on each mention
-of the Igor posted on them in that time by someone with write access, save a stop or go-ahead, a
-mention followed by a stop on its item, and one an answering reply links. The 30 days keep it from
-reading a repository's entire open history, as `work-discovery` forbids.
+A mentions source with no watermark, as on a first start or after a lost state branch, SHALL also
+list the open items updated in the last 30 days in the repositories it reads, and hand on each
+mention of the Igor posted on them in that time by someone with write access, except a stop or
+go-ahead, a mention that a stop on its item follows, and a mention that a reply answering it links.
+The 30 days are its own look-back window, apart from discovery's, as `work-discovery` requires.
 
 #### Scenario: A mention that waited is found after the state branch is lost
 
@@ -124,7 +124,8 @@ reading a repository's entire open history, as `work-discovery` forbids.
 - **WHEN** a mention by someone with write access waits for a seat, its item is then closed, and
   the state branch is then lost
 - **THEN** the mentions source, starting with no watermark, does not hand that mention on, since
-  it lists open items only: a loss this change accepts rather than also reading closed items,
+  it lists open items only
+- **AND** that mention goes unanswered, a loss accepted rather than also reading closed items,
   and the person can mention the Igor again
 
 #### Scenario: A mention older than 30 days is not listed
@@ -151,7 +152,7 @@ Where the state branch, with a run's start record, is lost before that run write
 cycle in another process, which has no record that the run is going, SHALL treat the mention as
 unanswered unless a reply answering the mention links to it, an exception to *A mention being
 answered counts as being acted on*. The original run may still post its own reply, so the mention
-may get two, a cost this change accepts.
+may get two, an accepted cost.
 
 #### Scenario: A run whose records were lost may reply twice
 
@@ -468,11 +469,12 @@ reply quotes no setup detail*.
 
 ### Requirement: A held mention probes the condition that paused its role
 
-Once a pausing `stuck-conditions` condition's probe is due, the earliest-posted mention held for it
-whose run would do what the condition's fault is about, such as reading a seat's token, SHALL be a
-probe item of the condition, beside any other `stuck-conditions` allows. An answer-only run, one
-that only answers a mention, SHALL NOT probe a condition about a refused command, since it may
-answer without running a command and would then clear the condition uncured.
+Once a pausing `stuck-conditions` condition's probe is due, the earliest-posted mention held
+because of that condition, whose run could hit the condition's fault, such as by reading a seat's
+token, SHALL be its next probe item, ahead of any discovered item. An answer-only run, one that
+only answers a mention, SHALL NOT probe a condition about a refused command: if it ran no command,
+`stuck-conditions` would count it as observing the scope without the fault, and the condition would
+clear uncured.
 
 #### Scenario: A held mention is the condition's probe
 
@@ -806,10 +808,10 @@ a reply to a mention SHALL notify anybody, so injected words cannot make the Igo
 ### Requirement: Conversation is bounded by budget, not by a count of exchanges
 
 Answering runs SHALL spend at most `conversation_share`, a role-file fraction of the role's budget:
-what `budget_share` lets the role spend from each seat in each window, or, with `budget_share`
-unset, what its seats allow. Answering is every run a mention starts except one that works an open
-issue it picked up. The execution log SHALL mark each answering run. A mention past the share SHALL
-wait, and SHALL be answered once the share allows.
+what `budget_share` lets it spend from each seat in each window, or, unset, what its seats allow.
+Answering is every run a mention starts except a pickup, one that claims an open issue with no work
+in flight and works that issue. The execution log SHALL mark each answering run. A mention that
+arrives once the share is spent SHALL wait, and SHALL be answered once the share allows.
 
 #### Scenario: Talking cannot starve work
 
@@ -1057,8 +1059,14 @@ work it.
 ### Requirement: Filing an issue for a mention needs the `issue` action
 
 A role without `issue` in `allow` SHALL NOT file an issue for a mention, save one it opens on the
-claiming tracker to claim the mention's work, which is how that work is claimed. A filed issue
-enters discovery like any other.
+claiming tracker to claim the mention's work: on a tracker where work is claimed by opening an
+issue, refusing that would leave the role unable to do any work a mention asks for.
+
+#### Scenario: A role without the action still claims a mention's work on Linear
+
+- **WHEN** a role that claims on Linear and lacks `issue` in `allow` is mentioned on an open
+  GitHub issue triage would work, and someone with write access asks it to fix that issue
+- **THEN** the Igor opens a Linear issue to claim the work, and works it
 
 #### Scenario: A role without the action files no issue
 
@@ -1069,7 +1077,7 @@ enters discovery like any other.
 ### Requirement: An issue filed outside a repository that is not public copies none of its words
 
 This requirement overrides what *A person with write access can have an Igor file an issue* says of
-carrying what was asked. Where a mention on a repository that is not public, private or internal,
+carrying what was asked. Where a mention on a repository that is not public (a private or internal one)
 asks for an issue that the Igor files anywhere but in that repository, on another tracker or in
 another repository, the issue SHALL link the mention and name who asked, and SHALL copy no words
 from the mention or its item, so they stay where only the repository's readers can read them.

@@ -117,10 +117,9 @@
 - **Rationale: A conversation share of 0 turns answering off.**
   A `conversation_share` of 0 turns answering off because a role that
   comments as part of its work needs an off switch: leaving `comment` out of `allow` would stop
-  its work's own comments too. With answering off, no mention waits for an answer, so none holds
-  the mentions source's watermark for one. That answering is off is logged once at load, so a person who
-  sees mentions go unanswered can find why. A `requester_share` of 0 is refused instead, since
-  every requester's mentions would then wait for good.
+  its work's own comments too. With answering off, no mention waits for an answer, so no mention
+  holds the mentions source's watermark to be answered. Igor logs once at load that answering is
+  off, so a person who sees mentions go unanswered can find why.
   Evidence: a role's default actions are draft pull requests and comments, [task-execution spec](../task-execution/spec.md)
 - **Rationale: A mention waiting while its role is paused is told so.**
   An answering run is a new run, so a rule that stops the role's new runs stops it too, and the
@@ -162,8 +161,8 @@
   Evidence: a request on a surface that is not the claiming tracker is claimed on the claiming tracker, [work-claiming spec](../work-claiming/spec.md)
 - **Rationale: An issue filed outside a repository that is not public copies none of its words.**
   People in the claiming tracker's workspace, or readers of another repository, may have no access
-  to a repository that is not public, private or internal, so copying its words there would show
-  them to readers it keeps out. A link
+  to a repository that is not public (a private or internal one), so copying the mention's words
+  to the tracker or the other repository would show them to readers that repository keeps out. A link
   shows them only to whoever can open the mention.
   Evidence: a private repository's issues are visible only to people given access to it, [GitHub's repository visibility docs](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility)
 - **Rationale: An answer to a question the Igor asked may be acted on.**

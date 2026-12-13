@@ -1,6 +1,8 @@
 Builds on: probe-claim (adamstallard/igor#228)
 
-`probe-claim` (#228) archives first. This change adds to `stuck-conditions` *An answer-only probe
+`probe-claim` (#228) archives before this change. #242 does too, in the archive order issue
+#204 sets: task 3.3 reads #242's serving record, which says which process serves a role, to tell
+whether the process that started an answering run still runs. This change adds to `stuck-conditions` *An answer-only probe
 item is taken without a claim*, an exception to #228's *Exactly one Igor takes a due probe, decided
 by the log after it writes*, so that a mention held back while a condition pauses the role, and
 answered without a claim, can still be a condition's probe. Unlike `core-igor-loop` below, which is
