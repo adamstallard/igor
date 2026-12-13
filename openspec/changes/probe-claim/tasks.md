@@ -54,10 +54,13 @@
       whole*
 - [ ] 1.3 A void row ends only the probe row whose identifier it carries, wherever it lands; a
       probe's run row carries the identifier of each probe row of its bid, and ends only those
-- [ ] 1.3a Treat a row that names probe rows as the rows it ends, of any kind but a void,
-      judgement, keepalive or probe row, as their run row, ending them and counting in each one's
-      cooldown while that one's condition is open. Once a condition has cleared other than by a
-      probe run, count that row, and every other row of its run, as any run's. Test: *A row of another kind ends the probe
+- [ ] 1.3a Treat a row, other than a void or judgement row, whose field for the rows it ends
+      names probe rows as their run row, ending them and counting in each one's cooldown while
+      that one's condition is open, as it is up to that row, so a clearing run row counts. Once
+      the condition of a probe row it names has cleared other than by a probe run, treat that row,
+      and every other row of its run, as any run's row for that condition; for the probe rows it names whose conditions are still open, it still ends them
+      and counts in their cooldowns.
+      Test: *A row of another kind ends the probe
       rows it names*
 - [ ] 1.4 Expose, beside `conditionOf`, which probe row holds the scope, so the caller can tell
       whether it is its own
@@ -222,24 +225,16 @@
         change's requirement stays general and does not change for #150: a probe run that neither
         meets nor clears the condition, such as a run that observes nothing, settles nothing, and
         the next item may probe at once, as that requirement's scenario *A probe run that observes
-        nothing settles nothing* shows. Still needed in #150's text: within that named exception, #150 must
-        state which row starts its further cooldown, since this change's *A row that starts a
-        cooldown is its occurrence row* says only that such a row is the cooldown's occurrence
-        row. #150 must state that the row is the one ending the drafts probe: the probe's run row,
-        or, where the probe has no run row, the void row ending its probe row, which carries an
-        identifier as every void row does. Where that row is a void row, the further cooldown
-        starts only from one recording the item taken, never from one recording it never taken,
-        as after a lost claim or a probe row that did not decide. *A void row records whether its
-        item was taken* makes the void row carry that mark but says nothing of further cooldowns,
-        so #150's scenario on a never-taken void row must cite #150's own exception for why no
-        cooldown starts from that void row. #150's clause
-        that, where the probe has no run row, counts the further cooldown from the log row
-        appended when the item was taken as the probe, its probe row under this change, must count
-        it from that void row instead, and the next probe row names that void
-        row's identifier. Needing nothing more, since #150 at 8fcc558d already does it: where both the run row and the void
-        row fail to land and the probe row lapses, #150 starts no cooldown and the probe is due
-        again, which this change allows, since a lapse is no row and records nothing about
-        whether the item was taken
+        nothing settles nothing* shows. #150's head, 229249aa, meets this need in its *A taken
+        drafts probe's void row starts a further cooldown*: the further cooldown starts from the
+        row ending the drafts probe, from a void row only where it records the item taken, and
+        that row is its occurrence row. Where the run row and void row both fail to land and the
+        probe row lapses, #150 starts no cooldown and the probe is due again, which this change
+        allows, since a lapse is no row and records nothing about whether the item was taken. One
+        part is still open: #150's scenario *A void row recording its item never taken starts no
+        further cooldown* cites this change's *Which probe runs settle a condition* for why no
+        cooldown starts from that void row. This change defines no rule that starts a further cooldown,
+        so its requirement cannot say why none starts; #150's own exception must be cited instead
       - #140 (`directed-interaction`): #140 defers a mention while a condition stops work in the
         scope, and makes the earliest held mention whose run could hit the condition's fault the condition's probe
         item. The Igor taking that mention bids with a probe row and waits for the reread like
@@ -294,17 +289,15 @@
         the scope*, a probe is due only once no probe row holds the scope as well. #82's text must
         say that the instant its listing shows is when the cooldown passes, the earliest the probe
         can be due, and that a probe row still holding the scope can delay it
-      - #150 (`follow-the-two-gate-workflow`): already done in #150 at 8fcc558d, which no longer
-        states its own run-row rule, and whose *A two-phase probe run writes its run row at the step
-        that observes its key* cites this change's *A row that names probe rows as ending them is
-        their run row*. Still needed: #150's *A probe run's later rows carry the probe rows
-        they follow*, titled *A probe run's later rows name the probe rows they follow* at
-        8fcc558d, states for its own rows what this change's *A row that continues a probe
-        item's run is no run already under way* states for every probe run. #150's text must cite
-        this change's requirement instead, keeping its `followsProbe` field as the separate field
-        that requirement asks for and leaves unnamed. #150's clauses *no later row of the run SHALL
-        name a probe row* and *no later row of the run SHALL name the voided rows* must say "name as
-        ending", since under that requirement a later row names those rows in `followsProbe`
+      - #150 (`follow-the-two-gate-workflow`): its text must cite this change's *A row that names
+        probe rows as ending them is their run row* rather than state its own run-row rule, and
+        its later probe-run rows must follow this change's *A row that continues a probe item's run is
+        no run already under way*, naming their probe rows only in a separate field and never as
+        ending them. #150's head, 229249aa, meets this need: its *A two-phase probe run writes its
+        run row at the step that observes its key* cites the first, its *A probe run's later rows
+        carry the probe rows they follow* cites the second and names the field `followsProbe`,
+        and its *A voided probe run's later rows end none of its probe rows* says no later row
+        SHALL name them as ending them
       - #150 (`follow-the-two-gate-workflow`), needs apart from its keys: its two-phase probe run
         writes its run row at the observing step, before the consistency read, fix round, second
         read and archive step that follow its worker's push, and keeps its keepalive going until
