@@ -3,11 +3,11 @@
 ### Requirement: A requested candidate enters triage as an ordinary candidate
 
 A candidate from `directed-interaction`'s mentions source SHALL be triaged as a discovered one,
-except that the held, closed and in-flight skips below exempt it. It SHALL bypass the lane and
-model stage unless its item is the Igor's own open pull request or an open issue with no work in
-flight and no other holder or assignee. There the model stage SHALL also judge if the mention asks
-for work; if not, or if triage skips the item, the mention SHALL be recorded as a skip, with why,
-and answered.
+except that the held, closed and in-flight skips below exempt it. It SHALL skip the lane and model
+stage unless it is on the Igor's own open pull request or an open issue with no work in flight and
+no other holder or assignee. There the model stage SHALL also judge if the mention asks for work;
+if not, or if triage skips the item, the mention SHALL be recorded as a skip, with why, and
+answered.
 
 #### Scenario: A request is screened like anything else
 

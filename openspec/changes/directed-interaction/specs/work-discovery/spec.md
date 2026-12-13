@@ -48,9 +48,8 @@ would fail alike.
 
 The tracker SHALL be the source of truth for what is claimed. Losing discovery state MUST NOT
 produce a duplicate claim. It MAY cost redundant API calls and triage, and beyond those only the
-losses `directed-interaction` accepts when the state branch is lost: a mention answered twice; a
-mention followed by a stop, or older than 30 days, not handed on again; and an option chosen in
-reply to a question whose record was lost, which nothing acts on.
+losses that `directed-interaction`'s requirements accept when discovery state, kept on the state
+branch, is lost, such as a mention answered twice.
 
 #### Scenario: State lost entirely
 

@@ -173,10 +173,10 @@ reply `igor serve` would post, posting nothing and writing no record.
 
 A run a mention starts SHALL end with the role's bot account replying, linking the mention, except
 where a stop ends it or *A mention being answered counts as being acted on* leaves the mention to a
-later cycle. Where the mention's item can no longer take a reply, the run SHALL mark the mention
-unanswerable in the execution log instead, and the next cycle's report SHALL name it. A handoff a
-run holding a claim posts counts as that reply, unless posted because the run's seat budget ran
-out.
+later cycle. Where the item can no longer take a reply, the run SHALL instead mark the mention
+unanswerable in the execution log, for the next cycle's report to name. A handoff from a run that
+claimed the item SHALL link the mention, and is the run's reply unless posted when the run's seat
+was spent.
 
 #### Scenario: A finished run replies
 
@@ -475,10 +475,11 @@ rule's cause if any.
 
 ### Requirement: A pause reply in a public repository quotes no refused command
 
-In a public repository, the reply that a role is paused SHALL NOT quote a refused command's text,
-since anyone can read the reply and the command can show a private setup. Where the cause has a
-cure key, that reply SHALL name the key and the setting in the role's configuration that the key's
-cure changes. In any other repository the reply gives the cause in full.
+In a public or internal repository, the reply that a role is paused SHALL NOT quote from the cause
+a refused command, a file path, or the command a seat runs to get its token, since people outside
+the role's operators can read it. Where the cause has a cure key, that reply SHALL name the key and
+the setting the key's cure changes, in the role's or the organization's configuration. In a private
+repository the reply gives the cause in full.
 
 #### Scenario: A public repository's pause reply leaves out the refused command
 
@@ -486,6 +487,14 @@ cure changes. In any other repository the reply gives the cause in full.
   the Igor on an issue in a public repository
 - **THEN** the reply names the condition's cure key and the setting to change
 - **AND** it does not quote the refused command
+
+#### Scenario: A seat's token path stays out of an internal repository's pause reply
+
+- **WHEN** a condition on an unset seat token stops the role, and someone with write access
+  mentions the Igor in an internal repository
+- **THEN** the reply names the cure key and the organization setting that declares the seat's
+  token
+- **AND** it does not quote the token's file path or the command that produces it
 
 ### Requirement: An answer-only run's fault counts toward its condition
 
@@ -843,12 +852,20 @@ wait for good.
 
 ### Requirement: A mention waiting for the conversation share is told so
 
-The share SHALL be checked after triage judges a mention, so a mention sent to work never waits for
-it. Where answering has spent the role's `conversation_share`, the Igor SHALL reply once, where the
-role may comment, to each mention left waiting, linking it and saying it waits for the share,
+The share SHALL be checked after triage judges a mention, so a pickup of an open issue never waits
+for it. Where answering has spent the role's `conversation_share`, the Igor SHALL reply once, where
+the role may comment, to each mention left waiting, linking it and saying it waits for the share,
 unless an earlier such reply links it. That reply is not an answering run. A waiting mention SHALL
 keep its triage verdict but face `work-triage`'s held, closed and in-flight skips again before its
 run.
+
+#### Scenario: A waiting mention whose item changed gets only an answer
+
+- **WHEN** someone with write access answers a question the Igor asked on a pull request it
+  authored by choosing one of its options, a mention that is answering and not a pickup, while
+  answering has spent the conversation share, and the pull request is closed before the share has
+  room again
+- **THEN** once the share has room, the Igor answers the mention and pushes nothing
 
 #### Scenario: The wait for the share is told
 

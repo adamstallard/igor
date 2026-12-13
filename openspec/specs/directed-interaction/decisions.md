@@ -14,7 +14,7 @@
   App can no longer post there can never take a reply. Without an end record marking it
   unanswerable, it would hold the mentions source's watermark for good, and every later read
   would cover everything since; the cycle's report names it so a person learns of it.
-  Evidence: a cycle moves its source's watermark past skipped items, save that the mentions source holds its own below a mention, [work-discovery spec](../work-discovery/spec.md)
+  Evidence: an archived repository is read-only, so nothing can reply on it, [GitHub docs](https://docs.github.com/en/repositories/archiving-a-github-repository/archiving-repositories)
 - **Rationale: An Igor learns it was addressed by being mentioned.**
   The mentions source reads from 150 seconds before its watermark, because GitHub lists a pull
   request's new update time some seconds after a review or line comment, stamped with that
@@ -93,7 +93,7 @@
   the mention again, and preventing that would need a record that survives the loss of the records.
   One duplicate reply, visible on the item, is the accepted cost, and `work-discovery` lists it
   among the losses lost state may cause.
-  Evidence: a run's start record is on the state branch and is lost with it, [directed-interaction spec](spec.md)
+  Evidence: every run's transcript and outcome, the execution log's records among them, are written to the state branch, [task-execution spec](../task-execution/spec.md)
 - **Rationale: `igor run` answers no mention.**
   `igor run` is a dev tool. Letting it answer mentions would mean coordinating it with a served
   role: a start record naming the host `igor run` runs on, an `igor serve` process on another host
@@ -102,9 +102,12 @@
   since the mentions of a role `igor serve` runs are already answered by that process.
   Evidence: #242's decision 3, which archives before this change, makes `igor run` a dev tool, has the docs say not to point it at a served role, and adds no other coordination between `igor run` and a serving process, [#242](https://github.com/adamstallard/igor/pull/242)
 - **Rationale: A pause reply in a public repository quotes no refused command.**
-  In a public repository anyone can read the thread, so the reply names the cure key and the
-  setting to change but not a refused command's text, which can carry paths and arguments of a
-  private setup. The key and setting are enough for a person who can change the role's configuration to find the fix.
+  In a public repository anyone can read the thread, and in an internal one every member of the
+  organization can, most of whom do not run the role. So there the reply names the cure key and
+  the setting to change, in the role's or the organization's configuration, but quotes from the cause no
+  refused command, file path, or command a seat runs to get its token, any of which can show a
+  private setup. The key and setting are
+  enough for a person who can change that configuration to find the fix.
   Evidence: a public repository is visible to everyone on the internet, [GitHub docs](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility)
 - **Rationale: A conversation share of 0 turns answering off, and a requester share of 0 is refused.**
   A `conversation_share` of 0 turns answering off because a role that
@@ -138,6 +141,7 @@
   bid for the probe, is the Igor's own, and that no run settled the condition during the
   cooldown, still keep a second Igor from probing.
   Evidence: a condition stops its scope taking new items and says what would cure it, and clears only after a cooldown through one probe item, [stuck-conditions spec](../stuck-conditions/spec.md)
+  Evidence: `exercisedNothing` treats a run as testing nothing only where it started no worker or its credential was refused, so a worker run with no commands counts as a probe's test of a refused-command condition and would clear it, [src/conditions.ts](../../../src/conditions.ts)
 - **Rationale: A mention narrows what an Igor may do.**
   An assignee counts as a holder because `work-claiming`'s *An item someone else holds is not
   claimed* forbids claiming an item assigned to a person, while on GitHub an Igor's claim is its

@@ -99,8 +99,10 @@
       every seat it could answer on, hold back each mention the role would answer, with 1.2g's
       exceptions for a stop and for a go-ahead lifting a stop, and keep the watermark below it
       (1.1). Reply once, linking the mention, that the role is paused, with the cause where the
-      rule gives one, such as what a condition's cure key says would cure it. In a public
-      repository, name the cure key and the setting to change, never a refused command's text.
+      rule gives one, such as what a condition's cure key says would cure it. In a public or
+      internal repository, name the cure key and the setting to change, in the role's or the
+      organization's configuration, and never quote from the cause a refused command, a file path,
+      or the command a seat runs to get its token.
       Never post a second such reply to that mention. Where the rule is a stuck condition, once its probe is due,
       answer the held mention posted earliest whose run could hit the condition's fault, such as an
       unset seat token, as the condition's probe item: bid for it with a probe row naming the
@@ -422,6 +424,11 @@
       when this change archives, and nothing of it merges here. If #204's order ever puts #216
       first, add a reference to that requirement inside *A mention narrows what an Igor may do*,
       beside its rule that a mention on a held item gets only a reply.
+
+      When merging #143's term, rewrite the entry *A mention waiting for a seat is told when
+      one returns* in openspec/specs/directed-interaction/decisions.md to state #143's rule, that
+      a seat at or past its line cannot be spent, as part of that requirement, and drop the
+      entry's sentence saying the requirement gains the rule through this task.
 
       `openspec archive` refuses a copy only for a dropped scenario, so check every sentence and
       key by eye. Keep each requirement's text under OpenSpec's limit of 500 characters, rewording
