@@ -15,8 +15,8 @@
   watermark for good, and every later read would cover everything since; the cycle's report names
   it so a person learns of it. The run does not tell a lasting failure from a passing one: telling
   them apart takes reads of the item, the repository and the App's installation whose answers
-  were not measured, for a case that is rare, and a reply lost to a passing failure is named in
-  the cycle report like any other.
+  were not measured, and no measurement shows these cases to be common. A mention whose reply was
+  lost to a passing failure is named in the cycle report like any other released mention.
   Evidence: an archived repository is read-only, so nothing can reply on it, [GitHub docs](https://docs.github.com/en/repositories/archiving-a-github-repository/archiving-repositories)
 - **Rationale: An Igor learns it was addressed by being mentioned.**
   The mentions source reads from 150 seconds before its watermark, because GitHub lists a pull
@@ -60,7 +60,7 @@
   `docs/architecture.md` rejects a floor held behind unfinished work, because a floor held behind
   something that never clears re-reads everything newer every run. The mentions source holds one
   anyway. Without the hold, a cycle moves the watermark past a mention whose run is still going.
-  When that run crashes or fails on a spent seat once the watermark is over 150 seconds past the mention, the next read, which starts only 150 seconds below the watermark, no longer lists it. Separately, `work-triage` drops a candidate left
+  When that run crashes or fails on a spent seat once the watermark is over 150 seconds past the mention, the next read, which starts only 150 seconds below the watermark, no longer lists it. Separately, for a mention's candidate that reaches the model stage, which happens only under `mention-work`, a change building on this one that lets a mention get work, `work-triage` drops a candidate left
   untriaged that shares its `updatedAt` with one triaged that cycle, and the watermark then passes
   it. Each hold ends when its cause does. A mention whose run is going holds the watermark until the run answers it or marks it unanswerable,
   and is handed on again if the run crashed or failed on a spent seat; a mention left untriaged on a tie keeps the watermark below it until a later cycle triages it, and
@@ -93,7 +93,7 @@
   good. The source holds its watermark below a mention whose author's write access it cannot
   read, so that it can check again, yet hands that mention to no run, so no run could mark it
   unanswerable either. The source releases on 24 hours of failed reads, whatever the failure,
-  rather than tell deletion, transfer and a lost installation apart: each is rare, each is named
+  rather than tell deletion, transfer and a lost installation apart: none is shown to be common, each is named
   in the cycle report, and telling them apart would rest on GitHub answers nobody measured.
   Evidence: on 2026-12-13 a transferred issue's comment answered `404` at its old id, [directed-interaction design](../../changes/directed-interaction/design.md)
   Evidence: with that release off, TLC finds `WatermarkAdvances` violated, `model/negative/NoReleaseDeleted.cfg` against `model/Mentions.tla`, [directed-interaction model](../../changes/directed-interaction/model/Mentions.tla)
@@ -157,7 +157,7 @@
   conditions alone, so another change's rule that stops new runs can rely on it rather than add
   its own hold. The one reply tells the person why nothing is
   coming and, where the condition names a cure, what would fix it; a second reply each cycle
-  would only add noise, since nobody in the thread can make the condition clear sooner. A condition without a discriminator, such as which credential failed,
+  would only add noise. A condition without a discriminator, such as which credential failed,
   clears only through a probe item after its cooldown; one with a discriminator also clears
   when its value changes, but the argument below is about a condition without one. The source
   holds back every mention the role would handle, but for the exceptions below, so for a role whose only incoming work is

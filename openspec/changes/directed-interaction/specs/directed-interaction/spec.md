@@ -40,11 +40,10 @@ for its answer holds the mentions source's watermark* keeps below each waiting m
 ### Requirement: A mention waiting for its answer holds the mentions source's watermark
 
 The mentions source SHALL keep its watermark below each mention it handed on or held back that the
-role would handle, and each whose author's write access it could not read, until it is answered or
-marked unanswerable, an exception to `work-discovery`'s *Watermarks reduce reconsideration without
-governing it*. Otherwise an answer-only mention recorded as a skip, or one whose run crashed or
-failed on a spent seat, would be listed by no later read once the watermark was 150 seconds past
-it.
+role would handle, meaning a mention on a role whose `allow` has `comment`, from a person with
+write access or from an author whose write access it could not read, until the mention is answered
+or marked unanswerable, an exception to `work-discovery`'s *Watermarks reduce reconsideration
+without governing it*.
 
 #### Scenario: A mention held back keeps the watermark below it
 
@@ -215,7 +214,8 @@ reply `igor serve` would post, posting nothing and writing no record.
 #### Scenario: A plan lists the mentions
 
 - **WHEN** `igor run --plan` runs for a role that has been mentioned
-- **THEN** it lists the mentions the source would hand on, and posts nothing
+- **THEN** it lists the mentions the source would hand on or hold back, with any reply `igor
+  serve` would post, and posts nothing and writes no record
 
 #### Scenario: A dry run posts no wait reply
 
@@ -302,8 +302,8 @@ cycle.
 - **WHEN** a run answering a mention fails for any reason but a spent seat budget, and is not a
   probe run meeting its own condition's fault
 - **THEN** it replies, linking the mention, that it could not answer and that the person may
-  mention the Igor again once the fault is fixed
-- **AND** no later cycle runs for the mention again
+    mention the Igor again once the fault is fixed
+- **AND** its end record is marked failed, and no later cycle runs for the mention again
 
 #### Scenario: A run that failed on the Igor's own limit tries again
 
@@ -348,6 +348,7 @@ it.
 - **WHEN** someone stops the Igor on an item while a run answering a mention there has not yet
   posted its reply
 - **THEN** the run posts nothing, and the mention counts as answered
+- **AND** the run's end record is marked stopped
 
 #### Scenario: A stop command followed by a request is only a stop
 
@@ -355,8 +356,7 @@ it.
   backend Igor holds, meant as a request to stop the retries
 - **THEN** `work-claiming` reads the comment as a stop, since it opens with the Igor's name and
   "stop", and the Igor stops
-- **AND** it composes no answer to the rest, so that a stop is never mistaken for anything else;
-  the stop receipt shows the person what happened, and they can ask again
+- **AND** it composes no answer to the rest
 
 #### Scenario: A stop when no seat is free
 
@@ -483,6 +483,7 @@ reading a seat's token, SHALL be the condition's next probe item, ahead of any d
   claim*
 - **AND** where that run fails on the condition's fault, its cure key goes on its run row, as
   *An answer-only run's fault counts toward its condition* says, so the condition stays
+- **AND** the held mention is taken ahead of a discovered item the role would take that cycle
 
 ### Requirement: No answer-only mention is held for a refused-command condition
 
