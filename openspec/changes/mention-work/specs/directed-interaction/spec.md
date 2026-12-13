@@ -181,8 +181,8 @@ gives it only an answer and the share is 0, it SHALL stop waiting, unanswered, w
 
 A pickup, or a run acting on a chosen option or doing other work on the Igor's own artifact, that a
 mention starts SHALL get the issue it works in full, as a pickup of that issue would, and SHALL
-post only where an ordinary pickup of that issue would. *A run whose reply is more public than an
-issue it draws on gets only a link to it* covers answer-only runs alone.
+post only where an ordinary pickup of that issue would. *An answer-only run gets an issue from
+another repository only as a link unless that repository is public* covers answer-only runs alone.
 
 #### Scenario: A run acting on a chosen option gets the private issue in full
 
@@ -241,14 +241,30 @@ triaged afresh. An option a mention chose SHALL be acted on at most once.
 A run doing work that a mention started SHALL write the start and end records that
 `directed-interaction`'s *An answer-only run is recorded where it starts and ends* specifies. Its
 end record SHALL say whether it replied, handed off answering the mention, handed off for a spent
-seat, was stopped, failed, found the mention unanswerable, or was left to be started over as
-`directed-interaction`'s *A run that ends to be started over leaves its mention waiting* says.
+seat, was stopped, failed, found the mention unanswerable, or was left to be started over as *A run
+that ends to be started over leaves its mention waiting* says.
 
 #### Scenario: A stopped pickup is not run again for its mention
 
 - **WHEN** a stop ends a pickup a mention started, and the stop's cooldown later ends
 - **THEN** the run's end record says it was stopped, and, since a stop counts as the mention's
   answer under `directed-interaction`, no run starts for that mention again
+
+### Requirement: A run that ends to be started over leaves its mention waiting
+
+A run doing work that a mention started SHALL post no reply, neither an answer nor the failure
+reply, where it ends without publishing because a step could not be taken in the `igor serve`
+process running it, leaving its item for a later run to start over, an exception to
+`directed-interaction`'s *A run a mention starts ends with a reply* and *A mention being answered
+counts as being acted on*. Its end record SHALL say it was left to be started over, and answers
+nothing, so the mention waits.
+
+#### Scenario: A run left to be started over posts nothing
+
+- **WHEN** a run a mention started cannot take a step in the `igor serve` process running it,
+  ends without publishing, and leaves its item to be started over
+- **THEN** it posts no reply, its end record says it was left to be started over, the mention
+  waits again, and the later run that takes the item answers it
 
 ### Requirement: A claim taken for a mention holds back a second answer
 
@@ -412,13 +428,15 @@ it.
 
 ### Requirement: Filing an issue for a mention needs the `issue` action
 
-A role without `issue` in `allow` SHALL NOT file an issue for a mention.
+A role without `issue` in `allow` SHALL NOT file an issue for a mention. A mention asking it for
+one SHALL get only an answer-only run's answer, its worker told that the role may not file issues,
+so that the answer says so.
 
 #### Scenario: A role without the action files no issue
 
 - **WHEN** a role whose `allow` lacks `issue` is asked by someone with write access to file an
   issue
-- **THEN** the Igor files nothing
+- **THEN** the Igor files nothing, and answers that its role may not file issues
 
 ### Requirement: An issue filed elsewhere for a mention in a private or internal repository copies none of the mention's words
 
@@ -525,9 +543,9 @@ concerns, only links. After triage, the run SHALL spend no seat or share, so wai
 ### Requirement: A filing run takes no claim and is recorded as it starts and ends
 
 A filing run SHALL take no claim. It SHALL write the start and end records that
-`directed-interaction`'s *An answer-only run is recorded where it starts and ends* specifies for
-an answer-only run, the end record saying whether the run filed the issue, found it already
-filed, failed, or found the mention unanswerable.
+`directed-interaction`'s *An answer-only run is recorded where it starts and ends* specifies for an
+answer-only run, the end record saying whether the run filed the issue, found it already filed, was
+stopped, failed, or found the mention unanswerable.
 
 #### Scenario: A filing run claims nothing
 
@@ -537,9 +555,9 @@ filed, failed, or found the mention unanswerable.
 
 #### Scenario: A filing run's end record says how it ended
 
-- **WHEN** a filing run ends having filed the issue, having found it already filed, having
-  failed, or having found the mention unanswerable, deleted or edited to drop the Igor
-- **THEN** its end record says which of the four it was
+- **WHEN** a filing run ends having filed the issue, having found it already filed, stopped,
+  having failed, or having found the mention unanswerable (deleted, or edited to drop the Igor)
+- **THEN** its end record says which of the five it was
 
 ### Requirement: A mention with an unfinished filing goes back to its filing run
 
@@ -553,6 +571,26 @@ crashed run filed, rather than a new model call giving the mention other work.
 - **WHEN** a filing run crashes after `createIssue` opened the issue and before the URL record
 - **THEN** the next cycle starts a filing run for the mention without triage, and that run finds
   the issue and replies with its link
+
+### Requirement: A filing run passes the deferral gate, and a stop stops it
+
+A filing run SHALL start on an item handed back that nobody has replied to since, an exception to
+`work-triage`'s *An item handed back is not re-worked until something answers*, since filing does
+not work the item. Where a stop on the mention's item is said before the run calls `createIssue`,
+the run SHALL file and post nothing, and its end record SHALL say it was stopped. That end record
+SHALL count as the mention's answer, as an answer-only run's does.
+
+#### Scenario: A filing request on a handed-back item is filed
+
+- **WHEN** an issue was handed back and nothing has answered it, and someone with write access, on
+  the Igor's pull request for that issue, asks the Igor to file another issue
+- **THEN** the filing run files the issue, and the handed-back issue stays unworked
+
+#### Scenario: A stop said before filing stops the filing run
+
+- **WHEN** someone stops the Igor on the mention's item after a filing run starts and before it
+  calls `createIssue`
+- **THEN** the run files nothing and posts nothing, and its end record says it was stopped
 
 ### Requirement: A filing run waits while its item is held for a flagged run
 

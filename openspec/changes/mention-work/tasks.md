@@ -44,7 +44,11 @@
       naming the mention, as `directed-interaction`'s task 3.3 has an answer-only run write, its
       end record saying whether it replied, handed off answering the mention, handed off for a
       spent seat, was stopped, failed, found the mention unanswerable, or was left to be started
-      over (`directed-interaction`'s task 3.3a). So 1.2c skips a mention whose run replied, handed
+      over. A run left to be started over, one that ends without publishing because a step could
+      not be taken in the `igor serve` process running it, such as #150's consistency read
+      waiting for a seat longer than #150 lets it wait, posts no
+      reply at all, neither an answer nor `directed-interaction`'s failure line, as *A run that ends to be started over leaves its mention waiting*
+      says. So 1.2c skips a mention whose run replied, handed
       off answering it, was stopped, failed with its reply, or marked it unanswerable, and hands on
       again one whose run handed off for a spent seat or was left to be started over
 - [ ] 1.6 While a condition about a refused command (one `stuck-conditions` opens when a command a
@@ -150,14 +154,10 @@
       unanswerable. Give the filing run's run row no seat and no cost, and a cure key only where
       its own GitHub call failed on one, such as a refused App credential. In the GitHub adapter's
       `createIssue`, so that every issue it opens notifies nobody, the chat path's included, escape
-      the title and body with `directed-interaction`'s task 8.1 escaper, which decodes entities
-      GitHub reads as `@` first, finds code as GitHub's Markdown does, and writes U+200B after
-      every `@` outside code and wherever it cannot tell whether an `@` is in code, as `surface-adapter`'s *A tracker adapter opens an
-      issue* says, a package scope such as `@types/node` outside code included. That escaper adds no U+200B after
-      an `@` inside a URL, as GFM's autolink extension finds one, or right after a letter, digit or `_`,
-      as in `git@github.com`, which a reader may copy, and writes U+200B where unsure. On 2026-12-13 GitHub read no mention of an account written right after
-      a letter, in an issue the App opened (issue 55 of igor-throwaway-tests), a digit or `_` (issue
-      57), but did mention an account written after `.` or `-` (issue 57), so those get U+200B. Do not wrap copied words in a code span
+      the title and body with `directed-interaction`'s task 8.1 escaper, as `surface-adapter`'s
+      *A reply or issue a tracker adapter posts notifies nobody* says. On 2026-12-13, in issues the App opened, GitHub read no mention of an
+      account written right after a letter (issue 55 of igor-throwaway-tests), a digit or `_` (issue
+      57), and did read a mention of one written after `.` or `-` (issue 57), as replies showed too. Do not wrap copied words in a code span
       instead: a backtick or blank line in them would end the span early and leave the rest able
       to mention. Accept the second issue that a lost state branch can cause, as *A filing run
       records its intent before it files* does. Do not work the issue
@@ -182,8 +182,15 @@
       owner can change a repository's visibility at any time. Where that read fails, copy no
       words, as for a repository that is not public
 
-- [ ] 4.6 Decline where the role does not grant the action, and do nothing for a requester
-      without write access
+- [ ] 4.6 Where the role does not grant `issue`, give a mention asking for an issue only an
+      answer, telling its worker that the role may not file issues, so the answer says so. A
+      requester without write access gets nothing, as for any mention of theirs
+- [ ] 4.6a Start a filing run even on an item handed back that nobody has replied to since: filing
+      does not work the item, so the deferral gate does not hold it. Just before calling
+      `createIssue`, re-read the mention's item for a stop said after the item was read by the
+      cycle that handed the mention on, as `directed-interaction`'s task 3.3a has an answer-only run do before it
+      posts; on a stop, file and post nothing, and write the end record marked stopped. A stop
+      said after `createIssue` comes too late to stop the filing; the run goes on and replies
 - [x] 4.7 Whether `@`, U+200B and a name makes a mention in a Linear issue's description:
       measured on 2026-12-12; the result moved to
       [#251](https://github.com/adamstallard/igor/issues/251) with the other Linear rules, and

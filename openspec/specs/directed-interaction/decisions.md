@@ -291,6 +291,16 @@
   pull request, would then wait for good, since nothing answers or releases it, so it gets only
   an answer.
   Evidence: a candidate whose repository and the store are a mismatch is skipped before triage, [visibility-guard spec](https://github.com/adamstallard/igor/pull/220)
+- **Rationale: A run that ends to be started over leaves its mention waiting.**
+  Only a run that does work for a mention can end this way: the steps an `igor serve` process may
+  be unable to take, such as #150's consistency read waiting for a seat, belong to work runs, and
+  an answer-only run has none of them. Such a run, ending without publishing because such a step
+  could not be taken, leaves its item to a later run, which starts it over and answers the mention. A failure
+  reply would count as the answer and ask the person to mention the Igor again, though nothing is
+  broken and the answer is still coming. So the run posts nothing and its end record answers
+  nothing. The rule is in this change's own words because #150, which ends runs this way, archives
+  after this change, so its requirement cannot be cited here yet.
+  Evidence: a two-phase run that cannot finish in its process ends without publishing, posts only a handoff its cause requires, releases its claim, and is started over by any Igor of the role, [#150](https://github.com/adamstallard/igor/pull/150)
 - **Rationale: A claim taken for a mention holds back a second answer.**
   After a takeover the same item comes back twice: as a claim the new process adopts, and as the
   mention handed on again. The adopted claim's run answers the mention, and the mentions source

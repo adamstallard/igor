@@ -22,20 +22,14 @@
   it still mentions, since GitHub decodes the entity first. An `@` inside code is left as written,
   since GitHub does not read it as a mention there, so code the reply carries still works when
   copied.
+  An issue the adapter opens is escaped as a reply is. A backtick with no closing one opens no code, so the escaper still writes
+  U+200B after an `@` that follows it; such a backtick
+  cannot shield a mention. A package scope such as `@types/node` outside code gets U+200B, since it
+  has the shape of a team mention, `@org/team`, which the adapter cannot tell it from. The cost is
+  that a package name in prose carries a zero-width character, so a reader who copies it from the
+  prose gets a name that does not resolve.
   Evidence: on 2026-12-05 in adamstallard/igor-throwaway-tests, `&#64;name` rendered a mention link and recorded a `mentioned` event, [issue 23](https://github.com/adamstallard/igor-throwaway-tests/issues/23); `@`, U+200B and the name rendered as plain text with no `mentioned` event, [issue 27](https://github.com/adamstallard/igor-throwaway-tests/issues/27#issuecomment-7445984830); that form, posted by the igor-generalist App on issue 28, notified nobody, [issue 28](https://github.com/adamstallard/igor-throwaway-tests/issues/28); the App's plain `@` on issue 27 notified within about 20 seconds, [issue 27](https://github.com/adamstallard/igor-throwaway-tests/issues/27) (igor-throwaway-tests is a private repository; its links open only for its collaborators)
   Evidence: an `@` only inside an inline code span and a fenced block on PR 51 left the pull request out of `issues?mentioned=`, [directed-interaction design](../../changes/directed-interaction/design.md)
-- **Rationale: A tracker adapter opens an issue.**
-  The adapter decodes each entity GitHub reads as `@` to `@`, then writes U+200B after each
-  `@` outside code in an issue it opens, so that a name the issue quotes notifies nobody. Inside code,
-  found as GitHub's Markdown finds it, an `@` stays as written, since GitHub reads no mention
-  there, so code can be copied; a stray backtick opens no code, so it cannot shield a mention, and
-  where the adapter cannot tell, it writes U+200B. An `@` inside a URL or right after a letter,
-  digit or `_` also stays as written, so a reader can copy the URL or an address such as
-  `git@github.com`; GitHub read none of these as a mention. An `@` after `.` or `-` gets U+200B,
-  since GitHub did read those as mentions. A package scope such as `@types/node` outside code
-  gets U+200B, since it has the shape of a team mention, `@org/team`, which the adapter cannot
-  tell it from. The cost is that a package name in prose carries a zero-width character, so a
-  reader who copies it from the prose gets a name that does not resolve.
   Evidence: on 2026-12-13 in adamstallard/igor-throwaway-tests, the igor-generalist App opened issue 53 with `@`, U+200B and a name in its body, which recorded no `mentioned` event and notified nobody, and issue 54 with the bare name, which recorded a `mentioned` event and notified that account with reason `mention` about 20 seconds later (igor-throwaway-tests is a private repository; its links open only for its collaborators), [issue 53](https://github.com/adamstallard/igor-throwaway-tests/issues/53), [issue 54](https://github.com/adamstallard/igor-throwaway-tests/issues/54)
   Evidence: on 2026-12-13 the igor-generalist App opened issue 55 of igor-throwaway-tests naming an account only in `https://example.com/@<name>/post` and in `build@<name>`, which recorded no `mentioned` event and notified nobody, [issue 55](https://github.com/adamstallard/igor-throwaway-tests/issues/55)
   Evidence: on 2026-12-13 the igor-generalist App opened issue 56 of igor-throwaway-tests naming an account after an `@` only in a code span and a fenced block, which recorded no `mentioned` event and notified nobody, [issue 56](https://github.com/adamstallard/igor-throwaway-tests/issues/56)
