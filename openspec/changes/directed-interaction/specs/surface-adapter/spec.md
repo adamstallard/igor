@@ -19,10 +19,9 @@ at its item's address.
 
 A tracker adapter for a surface with repositories SHALL return the items in given repositories on
 which the Igor's own account is mentioned, in a comment, a review or the item's body, with the id,
-link, author, author's numeric id and text of each mention. Each mention SHALL arrive as a
-candidate of its own, several on one item included, with that record as its requester beside its
-normalized fields, and the time the comment, review or body holding it last changed as its
-`updatedAt`.
+link, author, author's numeric id and text of each mention. Each mention SHALL arrive as its own
+candidate, several on one item too, those fields its requester, and its `updatedAt` the time the
+comment or body holding it last changed or, for a review, was submitted, even if edited since.
 
 #### Scenario: A mention arrives with its requester
 

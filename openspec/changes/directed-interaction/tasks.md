@@ -48,16 +48,22 @@
       reads, handing it on a single time even where a listing also returns it; read a mention in an item's body, which has no id of its own, at its item's
       address. Do not follow redirects, and count a redirect as a failed read: a transferred issue
       answers its old address with `301`, and its comments' old ids answer `404` (design.md). Where
-      every read of the mention, or every read of its author's write access, has failed for 24
-      hours, counted from the first failed read, whose time the execution log records, with none
-      succeeding between, write to the execution log an end record marked unanswerable, in the
+      every read of the mention, every read of its author's write access, or every read of its
+      repository's visibility has failed for 24
+      hours, counted for each kind on its own from that kind's first failed read, whose time the
+      execution log records, with no read of that kind succeeding since, write to the execution log an end record marked unanswerable, in the
       form 3.3c gives a run's, though no run is behind it, and name the mention in the cycle
       report. The 24 hours are a judgment, one day of failed reads, not a measured figure. Do not
       tell why a read fails: a deleted mention or item, a transfer and the role's App leaving the
       repository are each released the same way, after the same 24 hours. Also release, the same way, a waiting mention
       whose author, when the author's write access is read again, has none, with no 24-hour wait. Also release, the same way and with no wait,
       a waiting mention whose text, read by id, no longer mentions the Igor (1.1's matching), whether
-      an edit removed it from a comment, a review or an item's body
+      an edit removed it from a comment, a review or an item's body. Where the role's lore store
+      is public and a waiting mention's repository is private or internal, as when the store was
+      made public while the mention waited, drop the mention from the waiting set with no
+      execution-log record, since `visibility-guard` lets no record of such a repository reach a
+      public state branch, and name it in the cycle report, which is written to the host's
+      output, not the state branch
 - [ ] 1.1a When the mentions source has no watermark, on a role's first start or after the state
       branch is lost, alongside `work-discovery`'s look-back read, list the open issues and pull
       requests updated in the last 30 days in each repository it reads (1.2e), read each one's
@@ -249,7 +255,10 @@
       or posts, under #242's *A serving process that cannot rewrite its record stops its workers*;
       and a reply a worker posted before that is one 1.2c counts, so 1.2c skips the mention. The
       only duplicate accepted is the one a lost start record allows: with the state branch lost
-      while a run is going, 1.2c finds no start record and hands the mention on again. A lost start record costs at most one duplicate reply, since 1.2c's
+      while a run is going, the mentions source in another process finds no start record for 1.2c
+      to skip on, and hands the mention on again. Before starting a run, check the process's own runs in memory and start none for a
+      mention one of them is answering, so the process running a mention's run never starts a
+      second run for that mention. A lost start record costs at most one duplicate reply, since 1.2c's
       skip of a mention with a reply that counts stops a third reply. Give both records a kind, so that
       readers counting runs, such as spend attribution, skip them. As 1.1 says, the mention
       waits until it is answered
