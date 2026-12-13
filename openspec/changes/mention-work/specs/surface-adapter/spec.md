@@ -3,11 +3,11 @@
 ### Requirement: A tracker adapter opens an issue
 
 A tracker adapter SHALL open an issue with a given title and body and, on a surface with
-repositories, in a given repository. No `@` in the issue SHALL notify anybody: on GitHub the
-adapter writes U+200B right after every `@` outside code, a package scope such as `@types/node`
-included, except one inside a URL or right after a letter, digit, `.`, `-` or `_`, as in
-`git@github.com`. Inside code it leaves `@` as written. This holds for every issue it opens, an
-issue filed from chat included.
+repositories, in a given repository. No `@` SHALL notify anybody: on GitHub the adapter decodes
+each entity GitHub reads as `@`, then writes U+200B after every `@` outside code, a package scope
+included, except an `@` inside a URL or following a letter, digit or `_`, as in `git@github.com`.
+In code it leaves `@` as is; where unsure, it writes U+200B. This holds for every issue it opens,
+chat's included.
 
 #### Scenario: The issue is opened where it was asked
 
@@ -41,6 +41,16 @@ issue filed from chat included.
 - **WHEN** an issue body the adapter opens names `@types/node` outside code
 - **THEN** U+200B follows its `@`, since the adapter cannot tell it from a team mention such as
   `@acme/web-team`
+
+#### Scenario: An at sign after a hyphen or full stop gets a zero-width space
+
+- **WHEN** an issue body the adapter opens holds `cc.@alice` and `x-@alice`
+- **THEN** U+200B follows each `@`, and Alice is not notified
+
+#### Scenario: An at sign written as an entity notifies nobody
+
+- **WHEN** an issue body the adapter opens holds `&#64;alice`
+- **THEN** the opened issue notifies nobody
 
 #### Scenario: An identifier keeps its at sign
 

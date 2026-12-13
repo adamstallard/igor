@@ -128,10 +128,12 @@
   among the losses lost state may cause.
   It is the only duplicate reply accepted; `mention-work` accepts a second filed issue for the same loss. A takeover, where a new process serves the role in place of
   one that no longer does, adds no duplicate reply or issue: under #242, which archives before this change, the
-  displaced process stops its workers before any of them claims, publishes or posts, and a reply
-  a worker posted before then answers the mention, so the mentions source skips it.
+  displaced process stops its workers before any of them claims, publishes or posts, and itself
+  checks its serving record before every claim, publication or post. That check covers a filing
+  run, which has no worker, since opening an issue is a post. A reply posted before the displaced
+  process stops posting answers the mention, so the mentions source skips it.
   Evidence: every run's transcript and outcome, the execution log's records among them, are written to the state branch, [task-execution spec](../task-execution/spec.md)
-  Evidence: #242's *A serving process that cannot rewrite its record stops its workers* has a displaced process stop its workers before any claim, publication or post, [#242](https://github.com/adamstallard/igor/pull/242)
+  Evidence: #242's *A serving process that cannot rewrite its record stops its workers* has a displaced process stop its workers before any claim, publication or post, and has the process check its serving record before every claim, publication or post, [#242](https://github.com/adamstallard/igor/pull/242)
 - **Rationale: `igor run` answers no mention.**
   `igor run` is a dev tool. Letting it answer mentions would mean coordinating it with a served
   role: a start record naming the host `igor run` runs on, an `igor serve` process on another host
@@ -247,6 +249,15 @@
   for one is not held, and its issue is filed and the mention answered. Whether a mention gets
   work is triage's verdict, so triage judges it before anything holds it.
   Evidence: `exercisedNothing` treats a run as testing nothing only where it started no worker or its credential was refused, [src/conditions.ts](../../../src/conditions.ts)
+- **Rationale: A mention's triage call is bounded by its requester's share.**
+  A mention that may get work costs a model call before anyone knows whether it asks for work,
+  so one person's mentions could spend triage calls without limit. `requester_share` already
+  bounds one person's answering, so it bounds these calls too. With `conversation_share` at 0
+  every requester's part is 0, so a gate would stop every mention before triage and block the
+  pickups that run with answering off. At 0 the call is therefore not gated and counts toward the
+  role's budget, as the triage of any discovered candidate does; one person's mentions are then
+  bounded only by that budget, the same bound every other candidate's triage has.
+  Evidence: a requester's part is a fraction of `conversation_share`, and a mention's pickup runs with `conversation_share` at 0, [directed-interaction spec](../../changes/directed-interaction/specs/directed-interaction/spec.md), [mention-work spec](../../changes/mention-work/specs/directed-interaction/spec.md)
 - **Rationale: A filing run takes no claim and is recorded as it starts and ends.**
   The only use a claim on the mention's item would have is to keep a second run for the same
   mention from starting while the first is under way. The start record an answer-only run already
@@ -266,8 +277,9 @@
   repository holding the state branch, is made public after the cycle that handed the mention on:
   a mention on a private pull request for a public issue. Its run works the public issue, so the
   guard re-reads only the public repository and would write the private words. #220 is required,
-  through its line in the archive order issue #204, to re-read the mention's repository too. One
-  guard then
+  through its line in the archive order issue #204, to re-read the mention's repository too; until
+  #220's text carries that re-read, this case is an open gap, which #204 holds #220 to close, and
+  this change adds no guard of its own. One guard then
   keeps private words off a public state branch, rather than this change also writing a link in
   place of the words.
   Evidence: #220's guard keys on the run's repository, [visibility-guard spec](https://github.com/adamstallard/igor/pull/220)
@@ -278,11 +290,17 @@
   no URL; the next filing run lists the issues the App opened in that repository since the intent
   and finds the one linking the mention, so the stop costs no second issue. Search is not used,
   since nobody measured how soon it indexes a new issue, while the listing showed the App's new
-  issues at once. Only a lost state branch, which loses the intent too, can cost a second issue,
+  issue within 12 seconds. The run lists at least 60 seconds, five times that lag, after the
+  intent plus `createIssue`'s timeout, so a slow call cannot open the issue after the wait began.
+  It takes the intent's time from GitHub's clock, so the host's clock plays no part, and lists
+  from 150 seconds before it, a margin against GitHub's servers' clocks differing that costs only
+  a few more issues listed. So neither the lag nor a clock makes the run miss an issue an earlier
+  call opened. Only a lost state branch, which loses the intent too, can cost a second issue,
   accepted as a lost state branch's second reply is. The chat path still finds an earlier issue
   by search; issue [#258](https://github.com/adamstallard/igor/issues/258) is to move it to a
   record of the same kind.
   Evidence: on 2026-12-13 `issues?creator=igor-generalist[bot]&since=…`, read with the App's token, listed issues 53 and 54 of igor-throwaway-tests, opened by the App a minute before (igor-throwaway-tests is a private repository; its links open only for its collaborators), [issue 53](https://github.com/adamstallard/igor-throwaway-tests/issues/53)
+  Evidence: on 2026-12-13 the same listing left out issue 57 of igor-throwaway-tests 5 seconds after the App opened it, and showed it 12 seconds after, [issue 57](https://github.com/adamstallard/igor-throwaway-tests/issues/57)
   Evidence: with the listing off, TLC finds `NoSecondIssue` violated, `model/negative/Filing/NoLookUpIntent.cfg` against `model/Filing.tla`, [mention-work model](../../changes/mention-work/model/Filing.tla)
 - **Rationale: A filed issue with no reply gets one.**
   The serving process posts the fixed reply only where no run the mention started is under way,

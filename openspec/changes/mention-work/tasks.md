@@ -18,8 +18,9 @@
 - [ ] 1.2 A mention that may get work goes through the lane and the model stage like any
       candidate, and keeps triage's held and closed skips. It gets past only the in-flight skip,
       and only on the Igor's own open pull request, so it reaches triage as the item that pull request is for. On a proceed,
-      its model stage's verdict also names the work: a pickup of the open issue, acting on a
-      recorded option, or filing an issue, with the new issue's title. A skip, including one for a mention that asks for no work, gets an answer only,
+      its model stage's verdict also names the work: a pickup of the open issue;
+      work on the Igor's own artifact, such as acting on a recorded option; or filing an issue,
+      the last with the new issue's title. A skip, including one for a mention that asks for no work, gets an answer only,
       recorded as a skip, with why
 - [ ] 1.3 A mention on the Igor's own pull request enters triage as the item the pull request is
       for. Triage's skip of items with work in flight lets a writer's mention through (1.2)
@@ -51,7 +52,7 @@
       work to triage), and is
       answered, as `directed-interaction`'s task 1.2h says. Keep a held mention's verdict in the
       execution log, as 2.2 does, so a cycle that hands it on again makes no second model call,
-      and, as 2.2 does, run triage's held and closed skips on it again when its run starts
+      and, as 2.2 does, run triage's held, closed and in-flight skips on it again when its run starts
 - [ ] 1.7 A go-ahead from someone with write access that lifts a stop and names a recorded option also chooses it; a stop naming
       one does not. The choice, unlike the go-ahead, is held back for a seat like any request
 - [ ] 1.8 Tests: a request is screened like any other candidate; an answer that acts claims
@@ -76,14 +77,22 @@
       mention may still start a pickup, and one held back for a seat or a pause still waits, as
       `directed-interaction`'s task 1.1 keeps waiting mentions, until triage judges it, then
       only while it waits for its pickup to start; no reply says it waits
-- [ ] 2.2 Keep the triage verdict of a mention waiting for the share in the execution log, as its
-      kind of work its verdict names (pickup, option or filing) and any chosen option, with none
+- [ ] 2.2 Keep the triage verdict of a mention waiting for the share in the execution log, as the
+      kind of work its verdict names (a pickup or work on the Igor's own artifact; a filing verdict
+      never waits for the share) and any chosen
+      option, with none
       of the mention's words, so that
       the verdict survives a restart, and so that a cycle that hands the mention on again makes no
-      second model call for it. Still run triage's held
-      and closed skips on it again
-      when its run starts, since the item may have changed while it waited; where one skips it,
+      second model call for it. Still run triage's held,
+      closed and in-flight skips on it again
+      when its run starts, the in-flight skip still letting through the Igor's own pull request
+      as 1.2 does, since the item may have changed while it waited; where one skips it,
       the run only answers
+- [ ] 2.3 While `conversation_share` is above 0, count the model call that triages a mention
+      that may get work toward its requester's `requester_share` part, and where that part is
+      spent, leave the mention waiting untriaged with `directed-interaction`'s task 5.0a reply, which says
+      the requester's part is spent. At 0, make the call ungated and count it toward the role's
+      budget as any candidate's triage counts. Test both
 
 ## 3. The record
 
@@ -110,12 +119,18 @@
       the mention's words, its link and who asked, or, where task 4.5 applies, what 4.5 files instead, and carry only links to
       the mention's item and to the issue it concerns. First write the answer-only start record
       (`directed-interaction`'s task 3.3). Then, where an intent record names the mention with no URL record, list every page of the
-      issues the App opened in the target repository since 150 seconds before the intent, a
-      margin for the difference between the host's clock and GitHub's
-      (`GET /repos/{owner}/{repo}/issues?creator=<app slug>[bot]&since=<intent time less 150 s>&state=all`;
+      issues the App opened in the repository the intent names since 150 seconds before the
+      intent (`GET /repos/{owner}/{repo}/issues?creator=<app slug>[bot]&since=<intent time less 150 s>&state=all`;
       on 2026-12-13 this listed, with the App's token, the two issues the igor-generalist App had
       opened a minute before), and where one links the mention, record its URL and reply instead
-      of filing. Otherwise write the intent record, naming the mention and the repository, call
+      of filing. Take the intent's time from GitHub's clock, the `Date` header of a GitHub API
+      response received just before writing the intent record, so the host's clock plays no
+      part; the 150 seconds are a margin against GitHub's own servers' clocks differing, which
+      costs only a few more issues listed. Give `createIssue` a timeout, and list no sooner than
+      60 seconds after the intent plus that timeout, so the wait starts after any call could
+      have opened the issue: on 2026-12-13 the listing left out issue 57 of igor-throwaway-tests
+      5 seconds after the App opened it and showed it 12 seconds after, a lag measured once, so
+      60 seconds is five times it. Otherwise write the intent record, naming the mention and the repository, call
       `createIssue`, and write the issue's URL in a record naming the mention before replying.
       Write the end record after replying, after finding the issue already filed, or after
       failing. Where `createIssue` fails, first list as above, since a call that timed out may still have
@@ -124,14 +139,15 @@
       task 3.3a), with the words "file the issue" in place of "answer"; where a reply fails, mark the mention
       unanswerable. Give the filing run's run row no seat and no cost, and a cure key only where
       its own GitHub call failed on one, such as a refused App credential. In the GitHub adapter's
-      `createIssue`, so that every issue it opens notifies nobody, the chat path's included, write
-      U+200B (zero-width space) right after every `@` in the title and body outside code, a package scope such as
-      `@types/node` included, as
-      `surface-adapter`'s *A tracker adapter opens an issue* says, except an `@` inside a URL or
-      right after a letter, digit, `.`, `-` or `_`, as in `git@github.com`, which a reader may
-      copy and which GitHub did not read as a mention when the App opened issue 55 of
-      igor-throwaway-tests on 2026-12-13. Leave an `@` inside a code span or block as written,
-      finding code as GitHub's Markdown does, so that a backtick with no partner opens no code span. Do not wrap copied words in a code span
+      `createIssue`, so that every issue it opens notifies nobody, the chat path's included, escape
+      the title and body with `directed-interaction`'s task 8.1 escaper, which decodes entities
+      GitHub reads as `@` first, finds code as GitHub's Markdown does, and writes U+200B after
+      every `@` outside code and wherever it cannot tell whether an `@` is in code, as `surface-adapter`'s *A tracker adapter opens an
+      issue* says, a package scope such as `@types/node` outside code included. Add one exception,
+      for issues only, since this change owns the issue path and leaves replies as task 8.1 has them: leave an `@` inside a URL or right after a letter, digit or `_`, as in
+      `git@github.com`, which a reader may copy. On 2026-12-13 GitHub read no mention in an issue
+      the App opened after a letter (issue 55 of igor-throwaway-tests), a digit or `_` (issue
+      57), but did mention an account written after `.` or `-` (issue 57), so those get U+200B. Do not wrap copied words in a code span
       instead: a backtick or blank line in them would end the span early and leave the rest able
       to mention. Accept the second issue that a lost state branch can cause, as *A filing run
       records its intent before it files* does. Do not work the issue

@@ -32,9 +32,10 @@ a skip.
 ### Requirement: A proceed on a mention's candidate names the work it gets
 
 Where triage proceeds on a mention's candidate that *A requested candidate enters triage as an
-ordinary candidate* triages, its verdict SHALL also name the work: a pickup of the open issue,
-acting on a recorded option, or filing an issue, the last with the new issue's title. The outcome
-stays proceed or skip, as *The triage outcome is binary and carries no confidence score* requires.
+ordinary candidate* triages, its verdict SHALL also name the work: a pickup of the open issue; work
+on the Igor's own artifact, such as acting on a recorded option; or filing an issue, with the new
+issue's title. The outcome stays proceed or skip, as *The triage outcome is binary and carries no
+confidence score* requires.
 
 #### Scenario: A request to file an issue gets a filing verdict
 
