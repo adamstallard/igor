@@ -74,8 +74,10 @@ measured yet, each with a fallback.
   current approval or change request is resumed rather than skipped, as an artifact of its own
   that stopped merging already is. So is one past phase one that carries a change request.
 
-This change is stacked on five open changes, as this proposal's `Builds on:` lines say: #175,
-#228, #140, #257 and #141. This change also has phase two's worker, before the archive step of the change it builds, list in one file the issues to open for unfinished tasks, and the loop reads that file.
+This change is stacked on six open changes, as this proposal's `Builds on:` lines say: #175,
+#228, #82, #140, #257 and #141.
+
+One of #175's rules reaches a file this change adds. Phase two's worker, before the archive step of the change it builds, lists in one file the issues to open for unfinished tasks, and the loop reads that file.
 #175's `worker-user` has the Igor refuse any file from a worker that is a link, so that a
 worker cannot make it read a file outside the tree. This change applies that rule to the
 file unchanged. From
@@ -120,7 +122,9 @@ steps is a constant of the model, TRUE as specified, and each configuration unde
 pass and those that must fail. The model's opening comment lists what it leaves out, among
 them a lost claim, a person's stop, the fix round, the transcript the held store keeps, a run that starts over,
 and the stuck conditions
-under which a finish is held back; the requirements on those are checked by tests alone.
+under which a finish is held back; in TwoPhaseFinish.tla, tests alone check those requirements.
+`model/RunLifecycle.tla` models the lifecycle table of a run's record in `design.md`, with a
+negative configuration under `model/negative/lifecycle/` for each of its rules.
 
 ## Capabilities
 
@@ -155,8 +159,10 @@ under which a finish is held back; the requirements on those are checked by test
   taking items and names the cure; it clears at the start of a cycle that finds the script.
   A role that may open only drafts hands off where a repository refuses it a draft, and from
   the first such handoff starts no first run until its role file changes, as when a person
-  adds `pr` to its `allow`, or makes drafts available and then edits the file. It still revises open pull requests, and builds merged specifications outside the repositories it recorded. Neither condition takes a
-  probe run.
+  adds `pr` to its `allow`, or makes drafts available and then edits the file. It still revises open pull requests, and builds merged specifications outside the repositories it recorded under the condition. A host whose state directory cannot
+  be written stops taking items, and that condition clears at the start of a cycle that can write
+  to it. None of the three
+  conditions takes a probe run.
 - `role-config`: a role may declare `workflow: two-phase`, in the key list and as an overriding
   setting.
 - `surface-adapter`: each tracker adapter supplies a non-closing reference beside its linkage.

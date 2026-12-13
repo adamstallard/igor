@@ -104,7 +104,7 @@ such a resume before it is claimed.
 #### Scenario: A specification of one's own whose run ended unfinished is a candidate
 
 - **WHEN** an item's only open artifact is this Igor's own two-phase artifact, its pull request
-  or the branch a run pushed before opening one, no read is due on it, and `two-phase-workflow` has a later cycle finish a killed run
+  or the branch a run pushed before opening one, no read is due on it, and a run on that artifact waits for a later cycle to finish it under `two-phase-workflow`
 - **THEN** the item is a candidate, only for the steps that run left undone: at phase two, the
   archive step and the new title; the body, a reply the run owed, opening the pull request where
   the run has not yet opened it, the review request, and the entry that closes the record

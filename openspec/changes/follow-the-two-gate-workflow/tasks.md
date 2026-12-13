@@ -526,8 +526,8 @@ Code is cited by file and name; line numbers drift.
       and with no reviewers; review is then requested separately, through 7.3, from the people
       tasks 4.0 to 4.3 accept.
       *A run makes its held writes when it ends, not while its read waits*: `runItem` makes them
-      at the review-request entry, a lost claim (opening the pull request of a first run or
-      build as `main`'s lost-claim rule publishes work) or a handoff after the push with no read still due, and leaves them unmade in the held
+      at the review-request entry, a lost claim (where the run is unflagged and its pull request not
+      yet open, opening it as `main`'s lost-claim rule publishes work) or a handoff that closes the run's record, and leaves them unmade in the held
       store while 13.15's wait or a stop lasts. *An unflagged run that loses its claim offers its work as a draft*: only an unflagged first run or build whose pull request is not yet open opens that draft pull request, with a body built from the held store; tests for its scenarios. *A flagged run that loses its claim opens nothing*: a flagged one opens nothing and makes no held write; a test for its scenario. *A lost claim's draft carries only text that passed its steps*: the code writes that body as any body is built, taking the worker's words only from the passed texts the held store keeps where the role has a step, and from the transcript where it has none; a test for its scenario. Phase two's review request (9.5) goes to the people tasks 4.0 to 4.3 accept too
 - [ ] 13.17 *A review is not acted on while a read is due*: `planCycle` puts the read-due
       resume of 13.15 ahead of `actionableReview` (5.1), so that no revision and no phase two
@@ -759,10 +759,10 @@ Code is cited by file and name; line numbers drift.
       the record's commit, on a named volume that `deploy/docker-compose.yml` mounts there so that
       recreating the container keeps it. *The held store keeps texts redacted, with the run's flag*: `src/held.ts` takes each text through the code that redacts a transcript (#217) before it writes it, and keeps the run's flag and both privacy marks that #216's *#150's held store keeps both of a run's privacy marks* names (an answer more private than the item's repository, and one more private than the lore repository), and a finishing resume follows #216's rules for each; a finishing resume treats as flagged a run killed while a model step ran, before that step's completed report. Tests for its scenario.
       *Under igor run a flagged run's entry may be deleted from the held store*: `src/held.ts` exports the deletion #216's rule makes, and a run whose entry is gone is cut short; a test for its scenario.
-      Where #188's action log is on `main` when this is built, `runItem` puts the log in the held store with the transcript wherever the log holds more than tool names, and writes it as the run ends.
+      Where #188's action log is on `main` when this is built, `runItem` puts the whole log in the held store with the transcript, and writes it as the run ends.
       
       
-      *Each cycle's configuration governs that cycle's steps*: a resuming or finishing cycle uses the role and lore its process holds then; a test for its scenario. *A run cut short starts over*: a held store that cannot be read counts as keeping nothing, and a start-over goes through `planCycle`'s triage and gates as a new run does, and is kept out of `toClaim`, the `untaken` ids `settle` receives and the verdicts `passesMark` reads, so it moves no watermark and holds none; tests for its scenarios. A failed write to the held store is 13.48's occurrence, and is not passed to #173's breaker.
+      *Each cycle's configuration governs that cycle's steps*: a resuming or finishing cycle uses the role and lore its process holds then; a test for its scenario. *A run cut short starts over*: a held store that cannot be read counts as keeping nothing, and a start-over goes through `planCycle`'s triage and gates as a new run does, and, though it claims its item as any run does, is kept out of the watermark bookkeeping: `toClaim`'s list of chosen items, the `untaken` ids `settle` receives, the verdicts `passesMark` reads and, where #75 is on `main`, the untriaged candidates #75's refusal records, so it moves no watermark and holds none; tests for its scenarios. A failed write to the held store is 13.48's occurrence, and is not passed to #173's breaker.
       The handoff of *A role that may open only drafts hands off where the host offers none* names the pushed branch, and the loop appends with it the entry that closes the run's record; 13.22 builds the follow-up file's handoff and its closing entry.
       *A first run starts a fresh branch where an unopened branch cannot be finished*: the new branch is named by 13.32's numbering (*A branch name already taken gets a number*), and this task's start-over of a first run whose pull request is not yet open uses it too, and the cycle report names the old branch; the loop deletes no branch; a test for its scenario. `runItem` puts the
       worker's transcript and the paths it left out in the held store, then appends an
@@ -780,7 +780,11 @@ Code is cited by file and name; line numbers drift.
       with the value it holds in memory, after redacting that value, as #217's *A value read back is compared in its
       redacted form* has it. Where the claim is lost before the row is written, 13.2's commit
       is made with no row, and the catch-up's merge of the base (`catchUpItem`) writes none either. 13.25's
-      review-request entry closes every earlier record on the same artifact, and every run
+      review-request entry closes every earlier record on the same artifact, and the entry that
+      closes a start-over's record, whichever entry it is, closes every record the start-over
+      answers for, whether on the start-over's branch or on an
+      older one (*A start-over's closing entry closes every record it
+      answers for*, with a test for its scenario); and every run
       writes that entry once its last step is done (its review request, or a mention's
       reply), also where it asks nobody.
       **The finishing resume.** `planCycle` (5.1) treats an own open two-phase artifact as
@@ -809,8 +813,11 @@ Code is cited by file and name; line numbers drift.
       from the run's entry in the held store, which is keyed by the row's commit. Where the held store keeps nothing for the
       run, either resume instead starts the run over (*A run cut short starts over*): it claims
       the item and runs a run of the row's kind (first run, revision, phase two or mention), as 5.1 plans one, with its worker on the artifact's head,
-      answering the row's identifiers, and that run's review-request entry (13.25) closes the
-      old row.
+      answering the row's identifiers, and the entry that closes that run's record closes the
+      old row (the old run's record). *An unopened branch with an open record is work in flight*: `planCycle` counts
+      such an item as work in flight, with a test for its scenario. *A record whose commit was
+      never pushed is closed by the next cycle*: `planCycle` closes such a record, makes the
+      run's held writes as a failed run's from the store and deletes its entry, with a test for its scenario.
       **A review the run's own commit ended.** At its review request, every run and either
       resume adds each person whose review counts (4.0 to 4.3) and whose review, submitted
       after the record's commit was pushed, was current until a later commit of the loop's:
@@ -843,7 +850,7 @@ Code is cited by file and name; line numbers drift.
       row's commit, other than a read it made itself, from that read's report, or puts 14.11's
       line where the held store keeps none.
       Every model call the loop makes for a mention's run from its read onward (the read, the fix round and the archive step among them), where #257 counts that run as answering a requester (a run a mention asked for), is passed to `budgetGate` as answering for that mention's requester. A pickup is not such a run, since #257 counts it as the Igor's own work, not an answer. The spend of those calls counts against #140's `conversation_share` and `requester_share`, which may refuse them except where this paragraph exempts a call below, and 13.37 sorts a refusal by
-      either bound as one that ends without a person. `budgetGate` ties a read to its fix round and the read after that: it chooses a seat for each of those two as for any call, and where it chooses none, and the read's seat is refused only for a reserve (the seat's, or the role's where a change in force gives a role one) or for the role's `budget_share`, it admits the call on that seat. Where #143 is on `main`, a seat counts as refused for a reserve while #143 holds it back because the usage line #143 checks the seat's readings against for the role, the larger of the seat's and the role's reserve, which rises through the window, has passed the seat's last reading, until #143 reads the seat again. A seat that #143 passes over, because none of its readings of some window was taken since that window last reset, still refuses, since nothing then shows it is under 100% of that window. Neither `conversation_share` nor `requester_share` refuses the fix round or the read after it, nor the call of a step a text must pass before the push of a commit that the read, its fix round or the read after it makes. A seat at 100% of a window still refuses them, and so does an open stuck condition on the seat or any rule other than a reserve or `budget_share` that keeps the gate off a seat. `budgetGate` is still called for them, so that each call is given its seat and its spend is recorded against that seat and both bounds. Where either bound refuses the read, the loop posts #140's
+      either bound as one that ends without a person. `budgetGate` ties a read to its fix round and to the read after that fix round: it chooses a seat for the fix round and for that later read as for any call, and where it chooses none, and the read's seat is refused only for a reserve (the seat's, or the role's where a change in force gives a role one) or for the role's `budget_share`, it admits the call on that seat. Where #143 is on `main`, a seat counts as refused for a reserve while #143 holds it back until #143 reads the seat again, because the seat's last reading has passed the usage line #143 checks it against for the role (the larger of the seat's and the role's reserve, which rises through the window). A seat that #143 passes over, because it has no unreset reading of some window, still refuses, since nothing then shows it is under 100% of that window. Neither `conversation_share` nor `requester_share` refuses the fix round or the read after it, nor the call of a step that a text must pass before a commit is pushed, where that commit is the read's, its fix round's or the later read's. A seat at 100% of a window still refuses them, and so does an open stuck condition on the seat or any rule other than a reserve or `budget_share` that keeps the gate off a seat. `budgetGate` is still called for them, so that each call is given its seat and its spend is recorded against that seat and both bounds. Where either bound refuses the read, the loop posts #140's
       reply that tells a mention its answer waits for the share, under #140's
       conditions for that reply, counting as already given only a reply posted since the
       run's push, and a later cycle runs the read. The refusal can fall on 13.15's resume, which holds
@@ -857,7 +864,7 @@ Code is cited by file and name; line numbers drift.
       function with no step in it; a later change that has a role's words
       pass a step before they are published adds the step there, with a check for a stored
       text that makes no model call. Where the function holds a step, `runItem` puts the two
-      passed texts in the held store with the transcript. Every model call a later change puts between the worker's end and the push, the signing of a commit included, is passed to `budgetGate` as a call of the most recent start of the worker in that run: `budgetGate` chooses a seat as for any call, and where it chooses none, and the seat the worker's latest start ran on is refused only for a reserve (the seat's, or the role's where a change in force gives a role one) or for the role's `budget_share`, it admits the call on that seat. Where it still refuses, or the seat's limit cuts the call off, `runItem` treats it as a refusal for budget, not as a refused text or a step that cannot be run: it pushes nothing of that work and writes the transcript and the ordinary run row as for any failed run. Where an earlier work of the run has passed the function, it pushes that work alone and posts no handoff. Where none has, the run ends as that worker's own run ends when so refused: for the item's worker, with the budget or condition handoff `graceful-handoff` requires (for a mention's run, the handoff #257 has for a seat whose budget ran out) and no deferral; for a call that a read, a fix round or an archive step makes before pushing its own commit, as 13.15 and 13.37 end a refusal of that step. A step that a stop or a lost claim ends before it passed or refused a text is likewise neither a refused text nor a step that cannot be run: `runItem` goes on as 13.2 has it for a lost claim and as `task-execution`'s stop handling has it for a person's stop. Where the function refuses a text and allows no further
+      passed texts in the held store with the transcript. Every model call a later change puts between the worker's end and the push, the signing of a commit included, is passed to `budgetGate` as a call of the latest read, fix round or worker's run before it in that run: `budgetGate` chooses a seat as for any call, and where it chooses none, and the seat that latest run ran on is refused only for a reserve (the seat's, or the role's where a change in force gives a role one) or for the role's `budget_share`, it admits the call on that seat. Where it still refuses, or the seat's limit cuts the call off, `runItem` treats it as a refusal for budget, not as a refused text or a step that cannot be run: it pushes nothing of that work and writes the transcript and the ordinary run row as for any failed run. Where an earlier work of the run has passed the function, it pushes that work alone and posts no handoff. Where none has, the run ends as that worker's own run ends when so refused: for the item's worker, with the budget or condition handoff `graceful-handoff` requires (for a mention's run, the handoff #257 has for a seat whose budget ran out) and no deferral; for a call that a read, a fix round or an archive step makes before pushing its own commit, as 13.15 and 13.37 end a refusal of that step. A step that a stop or a lost claim ends before it passed or refused a text is likewise neither a refused text nor a step that cannot be run: `runItem` goes on as 13.2 has it for a lost claim and as `task-execution`'s stop handling has it for a person's stop. Where the function refuses a text and allows no further
       try, or a step in it cannot be run, `runItem` stores neither text, appends no row for what the run owes and pushes nothing; it writes the transcript and the ordinary run row as for any failed run, posts the handoff of a run
       that fails before it publishes, and defers the item where that post landed. The function takes the worker's texts once for each time the worker's work is committed in a run: on `main` that is once. This task builds `runItem` to take each work, the changes one start of the worker committed, in order: it calls the function for a work before the worker is started again, does not start it again where the function refuses that work's text, and, where the function refuses a text of a later work or cannot be run for it, stores the earlier work's texts, writes the row and pushes the earlier work's commit alone. A change that starts the worker again in one run (pull request #189) supplies the second start; this task's tests reach that path with a test step and a second start injected into `runItem`.       13.15's resume keeps the two rules of the last body as the finishing resume does:
       no archive step once the body carries the row's commit, and the body written again
@@ -949,19 +956,22 @@ Code is cited by file and name; line numbers drift.
       and *An open state-directory condition clears on a write at a cycle's start*. In
       `src/held.ts`, each failed write returns its failure to the caller, which records it under
       `instance:<role>@<host>:state-dir` on the row of the handoff it posts, or else appends an
-      entry of its own; `igor run` appends nothing under the key. In `src/conditions.ts`:
+      entry of its own, which, where #99 is on `main`, carries the fault's identity (such as
+      `EROFS` or `ENOSPC`) and origin as #99's *A recorded failure carries what a reader who was
+      not there can act on* has it; `igor run` appends nothing under the key. In `src/conditions.ts`:
       `scopeOf` makes the key instance-scoped, `thresholdFor` counts it as handoffs are
-      counted, a write that lands ends the count while no condition is open, and `probeAt`
+      counted, each run's ordinary run row records whether the run's held-store writes landed, and a row that says they did ends the count while no condition is open, and `probeAt`
       gives it no probe. At a cycle's start, while the condition is open on the instance, the
       loop writes a test file to the held store and deletes it, and appends the clear where
       both land; `describeCondition` prints 14.17's cure line. Tests for every scenario of the
       three requirements
-- [ ] 13.49 *A step a withdrawn seat ends waits for a seat*: where #171's code ends a model
-      step after the push because its seat was withdrawn from the role, `runItem` ends the step as a stop does, keeps the record open and the held entry,
+- [ ] 13.49 *A step ended by a removed seat file waits for a seat*: where #171's code ends a model
+      step after the push because its seat file was removed, `runItem` ends the step as a stop does, keeps the record open and the held entry,
       and leaves the handoff to #171's code; 13.15's resume then takes the run up on a seat
       the role draws on. `budgetGate` refuses the calls of *A call admitted with the run before
-      it may spend into the reserve* on a withdrawn seat. Build this after #171's code is on
-      `main`. Tests for its scenario and for the withdrawn seat refusing a fix round
+      it may spend into the reserve* on a seat whose file was removed or no longer lists the role. Build this after #171's code is on
+      `main`. Tests for its scenario and for such a seat refusing a fix round; in this case #171's handoff, as this change
+      requires of it, carries the sentence that the item will be tried again and writes no deferral
 - [ ] 13.50 *A model step is any model run the loop makes for a run*: the code that counts a
       run killed mid-step as flagged treats the worker, the read, the fix round, the archive
       step and each step a change in force adds before a push alike; a test for its scenario

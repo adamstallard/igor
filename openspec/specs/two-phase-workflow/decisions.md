@@ -109,7 +109,7 @@
   made once and defers nothing; its failure is an occurrence of the state-directory condition
   (`stuck-conditions`' *A failed write to the held store is an occurrence on its instance*);
   a state-branch write that lost a race or met no answer is made again before it counts as failed.
-  After such a run the Igor posts its handoff. Where the state branch refused the write
+  Where the state branch refused the write
   outright, *An item whose run could not write its record is deferred* keeps the worker
   from running again until the handoff is answered.
   Rejected: pushing without a record, which lets a run publish while the state branch
@@ -356,11 +356,13 @@
   Rejected: closing the record with a pull request open, which leaves its title and body
   unwritten and asks no reviewer to look at the pushed work.
   Evidence: the consistency review of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at commit a33d761e, split among five readers, found that the handoff closed the record on an open pull request and no finish then ran.
-- **Rationale: A step a withdrawn seat ends waits for a seat.**
-  A seat withdrawn from the role ends the step running on it, as #171's *A removed seat file
-  always takes effect* requires, while the Igor itself keeps running. The run's pushed work and
+- **Rationale: A step ended by a removed seat file waits for a seat.**
+  A removed seat file ends the step running on it, as #171's *A removed seat file always takes
+  effect* requires of every worker, while the Igor itself keeps running; each model step counts
+  as a worker there. #171's handoff for it defers nothing, since a seat the role still draws on, not a
+  person's answer, ends the wait. The run's pushed work and
   held entry are intact, so the run waits as a stopped step does and resumes on a seat the role
-  still draws on. It is no kill: its process lives and posts #171's handoff. #216 flags it,
+  still draws on. It is no kill of the run's process, which lives and posts #171's handoff. #216 flags the run,
   since its step ended before its completed report.
   Rejected: counting it as a kill, which posts nothing, and leaves #171's handoff unposted.
   Evidence: [#171's seat-budget spec at commit 5b83ea47](https://github.com/adamstallard/igor/blob/5b83ea47/openspec/changes/seat-files/specs/seat-budget/spec.md) ends every worker using a removed seat and hands off its item.
@@ -368,9 +370,10 @@
   A two-phase run whose read waits, or that a later cycle finishes, spans cycles, and each cycle
   takes the steps it runs under the configuration it read, as on `main`. A cure a person makes,
   such as editing a role's file or changing `reviewers`, reaches a waiting run at the first step
-  a cycle takes after the process has read the changed file (on `main`, after a restart), and a run's steps use
-  the skills that cycle has for the role: under `igor run` those the process loaded, under
-  `igor serve` those #174 loads from disk for the call.
+  a cycle takes after the process has read the changed file (on `main`, after a restart), and each of a run's model
+  steps reads the skill files as they stand on disk at that call. Under `igor run`, as a limit of
+  that mode, the set of skills linked is fixed at the process's start (#174), so a skill added to
+  or removed from the role reaches a waiting run only after a restart.
   Rejected: freezing the configuration of the cycle that started the run, which kept a drafts
   cure from reaching a waiting run, read `workflow` two ways (the run's frozen copy for its steps, the cycle's own for whether to resume it), held a removed seat in use, and
   needed a lore commit `main` does not keep.

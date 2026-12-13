@@ -872,7 +872,7 @@ no issue, and the Igor SHALL post on the item a handoff that names the file and 
 branch, after which the run ends or goes on as *A follow-up file's handoff ends the run as its
 pull request allows* has it.
 
-#### Scenario: A symbolic link as the follow-up file stops the run
+#### Scenario: A symbolic link as the follow-up file is refused
 
 - **WHEN** the archive step leaves `follow-up-issues.md` as a symbolic link to a file outside the
   outbox
@@ -880,7 +880,7 @@ pull request allows* has it.
   `follow-up-issues.md`
 - **AND** no archive is committed, and no issue is filed
 
-#### Scenario: A follow-up file with a second hard link stops the run the same way
+#### Scenario: A follow-up file with a second hard link is refused the same way
 
 - **WHEN** the archive step leaves `follow-up-issues.md` with a hard-link count of 2
 - **THEN** the loop does not open it, and the Igor hands off on the item, naming the file
@@ -888,10 +888,11 @@ pull request allows* has it.
 ### Requirement: A follow-up file's handoff ends the run as its pull request allows
 
 After the handoff of *The follow-up file is a file read from the worker*, a run with no pull
-request open SHALL add no commit, request no review, write with the handoff the entry that
-closes its record, and release its claim; the item is deferred as after any handoff. A run whose
+request open SHALL add no commit, request no review, close its record with the handoff's entry,
+and release its claim; the item is deferred as after any handoff. A run whose
 pull request is open SHALL go on with the change unarchived, as after a refused archive step,
-and the deferral that handoff writes SHALL hold back none of the run's remaining steps.
+an exception to #175's stop for a refused file (its deferral: *A follow-up file's deferral holds
+back no step of the run*).
 
 #### Scenario: A build whose pull request is open still asks for review
 
@@ -906,6 +907,18 @@ and the deferral that handoff writes SHALL hold back none of the run's remaining
   archive step leaves `follow-up-issues.md` as a symbolic link
 - **THEN** the Igor hands off on the item naming the file and the pushed branch, no pull
   request is opened, and the handoff's entry closes the run's record
+
+### Requirement: A follow-up file's deferral holds back no step of the run
+
+The deferral that a follow-up file's handoff writes, where the run's pull request is open, SHALL
+hold back none of the run's remaining steps, nor a later cycle's finish of them, as an exception
+to *A resume for a read and a late request for review pass the item's gates*.
+
+#### Scenario: A finish after a follow-up file's handoff is not held back
+
+- **WHEN** a phase two on an open pull request handed off for its follow-up file, and its process
+  was killed before its review request
+- **THEN** a later cycle finishes the run and requests review, though the item is deferred
 
 ### Requirement: Text a run wrote is shown in a body as text
 
@@ -1438,9 +1451,10 @@ before a hand-over that followed the merge of the item's phase-two artifact.
 ### Requirement: A first run starts a fresh branch where an unopened branch cannot be finished
 
 Where a run pushed an item's branch, opened no pull request on it and had its record closed,
-by a flagged run's lost claim or by its handoff, the item's next
-first run SHALL start a fresh branch from the item's base branch. So SHALL a first run or build
-started over with no pull request open, since no held entry shows the old run unflagged. Each new branch is named under *A branch name already taken gets a number*. The cycle
+by a flagged run's lost claim or by its handoff, the item's next first run or build SHALL start a
+fresh branch from the item's base branch, as SHALL one started over with no pull request open,
+since no held entry shows the old run unflagged. Each new branch is named under *A branch
+name already taken gets a number*. The cycle
 report SHALL name the old branch, which the Igor SHALL NOT delete.
 
 #### Scenario: A first run does not build on a flagged run's commit
@@ -1739,9 +1753,10 @@ where a worker can read it, *Under igor run a flagged run's entry may be deleted
 
 ### Requirement: A model step is any model run the loop makes for a run
 
-Wherever this capability says *model step*, it SHALL mean any model run the loop makes for a
-run: the worker, the consistency read, the fix round, the archive step, and each step that
-another OpenSpec change in force adds before a push.
+Wherever this capability says a run's *model step*, it SHALL mean a model step, as #174 defines
+the term, that the loop makes for the run: the worker, the consistency read, the fix round, the
+archive step, and each model step another change in force adds before a push, such as #153's
+prose pass.
 
 #### Scenario: A read killed before its report is a model step cut short
 
@@ -1846,10 +1861,10 @@ started over for.
 
 
 A run SHALL NOT push its worker's work where the write of that worker's transcript to the held
-store, or of its record to the state branch, has failed. A run whose write failed has failed before it published, and
-the Igor SHALL post the handoff it posts for such a run. A failed write to the held store SHALL
-defer nothing, and is an occurrence under `stuck-conditions`' *A failed write to the held store
-is an occurrence on its instance*.
+store, or of its record to the state branch, has failed. Where the record's write was refused
+outright, the run has failed before it published, and the Igor SHALL post the handoff it posts
+for such a run; *A transcript the held store refuses, or a record write that failed after its
+last try, defers nothing* says what the Igor posts after the other failures.
 
 #### Scenario: A state branch that refuses the record stops the push
 
@@ -2564,6 +2579,18 @@ identifiers whom to ask and what to answer.
   none
 - **THEN** no cycle resumes it under this requirement
 
+### Requirement: A record whose commit was never pushed is closed by the next cycle
+
+Where nobody holds an item's claim and the newest record of a run on it names a commit that is
+not on the run's branch, the next cycle that finds that record SHALL close it, make the run's
+held writes as a failed run's, and delete its entry from the held store.
+
+#### Scenario: A run killed between its record and its push leaves nothing open
+
+- **WHEN** a run was killed after it wrote its record and before its push
+- **THEN** the next cycle closes that record, writes the held transcript as a failed run's and
+  deletes the run's entry, and the item is taken again as a candidate
+
 ### Requirement: The worker's work is pushed before its read
 
 Before the read, the loop SHALL commit and push the worker's work, and SHALL request no review
@@ -2618,14 +2645,14 @@ on the item that `task-execution` has a lost claim leave, naming that commit.
 - **THEN** the read's run is ended, no read commit is added, and no review is requested
 - **AND** the worker's commit is still on the branch
 
-### Requirement: A step a withdrawn seat ends waits for a seat
+### Requirement: A step ended by a removed seat file waits for a seat
 
-Where a seat is withdrawn from the role (#171's seat file removed, or no longer listing the role)
-while a model step runs on it after the push, the loop SHALL end that step
-as a stop ends it, and the Igor SHALL post the handoff #171 requires. The run SHALL keep its
-record open and its held entry, and a later cycle SHALL resume it on a seat the role draws on
-once the item passes its gates. It SHALL NOT count as a kill; #216 flags the run, since its step
-ended before its completed report.
+Each model step SHALL count as a worker for #171's *A removed seat file always takes effect*.
+Where that rule ends one after the push, the loop SHALL discard its changes as a stop does, and the
+Igor SHALL post #171's handoff saying the item will be tried again, deferring nothing. The run
+SHALL keep its record and held entry, and a later cycle SHALL resume it on a seat the role
+draws on. That is no kill of the run's process; #216 flags the run, its step having ended before
+its completed report.
 
 #### Scenario: A read whose seat file is removed resumes on another seat
 
@@ -2633,15 +2660,15 @@ ended before its completed report.
   seat's file
 - **THEN** the read is ended with its changes discarded, the Igor posts #171's handoff, and the
   run's record stays open
-- **AND** a later cycle, once the item passes its gates, runs the read on a seat the role draws
-  on and finishes the run
+- **AND** the item is not deferred, and a later cycle runs the read on a seat the role draws on
+  and finishes the run
 
 ### Requirement: A run makes its held writes when it ends, not while its read waits
 
 
 A two-phase run SHALL make its held writes (*A two-phase run holds what a flagged run would
-withhold until it ends*) when it ends: at its last step, at a lost claim, or at a handoff after
-its push with no read due. A run whose read waits, including behind a handoff, or whose step a
+withhold until it ends*) when it ends: at its last step, at a lost claim, or at a handoff that
+closes its record. A run whose read waits, including one waiting after a handoff posted for a seat or budget, or whose step a
 stop ended, has not ended and SHALL keep them held until a later cycle resumes or finishes it,
 since a resumed read's fix round can still flag the run.
 
@@ -2695,9 +2722,8 @@ and to *An unflagged run that loses its claim offers its work as a draft*.
 ### Requirement: A lost claim's draft carries only text that passed its steps
 
 The body of the draft *An unflagged run that loses its claim offers its work as a draft* opens
-SHALL be one the loop's code writes from what the held store keeps, holding only those of the worker's words that passed every step of *Text that must pass a step
-is passed before the push and stored*, or, for a role with no step, the worker's words from the
-transcript.
+SHALL be one the loop's code writes from what the held store keeps, holding only the texts that passed every step they must pass under *Text that must pass a step
+is passed before the push and stored*, or, for a role with no step, the worker's words from the transcript.
 
 #### Scenario: A lost claim's draft carries the passed description, not the transcript
 
@@ -3142,9 +3168,7 @@ require for a worker's run so refused or failed, and no more.
 
 Where the loop runs spec-check's script or `openspec validate` on a tree a worker wrote, it
 SHALL run the copy installed with the Igor, never one in that tree. Under `igor run` the worker
-can edit that copy (#174's same-user mode), so there the rule keeps out only a planted one.
-Where the loop
-runs git on such a tree, `task-execution`'s *Nothing the worker writes is executed by the Igor* holds, and the git
+can edit the installed script (#174's same-user mode), so there only a planted copy is kept out. Where the loop runs git on such a tree, `task-execution`'s *Nothing the worker writes is executed by the Igor* holds, and the git
 directory the loop commits through SHALL be one it keeps outside the tree.
 
 #### Scenario: A script and a hook planted in the tree do not run

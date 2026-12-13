@@ -2,12 +2,11 @@
 
 ### Requirement: A call admitted with the run before it may spend into the reserve
 
-Where the budget gate chooses no seat for a read's fix round, the next read, or
-a call of a step a change in force adds before a push, it SHALL admit the fix round and that read
-on the seat of the read before the fix round, and the step's call on the seat of the last read,
-fix round or worker's run before it, wherever only a reserve or `budget_share` refuses that
-seat. A seat SHALL still refuse at 100% of a window, if passed over for want of usage figures, or
-if withdrawn from the role (#171).
+Where the gate chooses no seat for a read's fix round, the read after the fix round, or a call
+of a step a change in force adds before a push, it SHALL admit the fix round and the read after
+it on the seat of the read before the fix round, and the step's call on the seat of the latest
+read, fix round or worker's run before it, wherever only a reserve or `budget_share` refuses that seat, whatever
+*The reserve is untouchable* and *`budget_share` is a ceiling, not a reservation* say.
 
 #### Scenario: A fix round spends into the reserve
 
@@ -23,16 +22,27 @@ if withdrawn from the role (#171).
   `budget_share`
 - **THEN** the gate admits the fix round on the read's seat
 
-#### Scenario: A fix round does not run on a seat with no reading of a window
-
-- **WHEN** the gate admitted a consistency read on a seat, the read reports findings, and the
-  gate then chooses no seat, the read's seat being passed over for want of usage figures for
-  one of its windows, which once #143 is in force means no reading of that window since it
-  last reset
-- **THEN** the gate refuses the fix round
-
 #### Scenario: An item's first call still stops at the reserve
 
 - **WHEN** only a reserve keeps the gate from choosing each seat of a role, and the role
   would take a new item
 - **THEN** the gate refuses, as *The reserve is untouchable* has it
+
+### Requirement: Some seats refuse even a call admitted with the run before it
+
+A seat SHALL still refuse the calls of *A call admitted with the run before it may spend into
+the reserve*, whatever that requirement says, where it is at 100% of a window, where it is passed over for want of usage figures,
+and where #171 has removed its file or its file no longer lists the role.
+
+#### Scenario: A fix round does not run on a seat with no reading of a window
+
+- **WHEN** the gate admitted a consistency read on a seat, the read reports findings, and the
+  gate then chooses no seat, the read's seat being passed over for want of usage figures for
+  one of its windows (under #143, no unreset reading of that window)
+- **THEN** the gate refuses the fix round
+
+#### Scenario: A fix round does not run on a seat whose file was removed
+
+- **WHEN** the gate admitted a consistency read on a seat, the read reports findings, and a pull
+  of the lore checkout then removes that seat's file
+- **THEN** the gate refuses the fix round on that seat

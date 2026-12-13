@@ -11,21 +11,25 @@
 (*                                                                         *)
 (* The events are the table's: the last step, a failed write of the       *)
 (* closing entry, a failed write to the held store before the push, a     *)
-(* kill, a follow-up file's handoff, a lost claim, and the loss of the    *)
-(* held store's entry while the run waits. Left out: a record's write     *)
-(* refused before the push, which TwoPhaseFinish.tla checks; a failed     *)
-(* write into the held store after the push, which changes no state; and  *)
-(* a handoff while a read is due, which moves a run to "waiting" as a     *)
-(* kill does. A person's stop and a seat     *)
-(* withdrawn move a run to "waiting" as a kill does, with a post the      *)
-(* model does not track, so the kill stands for all three.                *)
+(* kill before or after the push, a follow-up file's handoff, a lost      *)
+(* claim, flagged or not, and the loss of the held store's entry while    *)
+(* the run waits. A person's stop, which posts nothing, and a removed     *)
+(* seat file, whose handoff the model does not track, move a run to       *)
+(* "waiting" as a kill does, so the kill stands for all three. Left out:  *)
+(* a record's write refused before the push, which TwoPhaseFinish.tla     *)
+(* checks, and one that fails after its last try, left out because it    *)
+(* would only repeat FailBeforePush without the occurrence; a failed      *)
+(* write into the held store after the push, which changes no state; a    *)
+(* handoff while a read is due, which moves a run to "waiting" as a kill  *)
+(* does; and the test write that closes a record under the stop on        *)
+(* refused state-branch writes.                                           *)
 (*                                                                         *)
-(* A run's pull request is open when it starts (pr) or not: a first run  *)
-(* or a build on a fresh branch has none until it ends. #173's breaker is    *)
+(* A run's pull request is open when it starts (pr) or not: a first run   *)
+(* or a build on a fresh branch has none until it ends. #173's breaker is *)
 (* modelled with a threshold of one: a failure it counts sets the item    *)
-(* down at once. The flag of #216, the reads, and the texts are left      *)
-(* out; TwoPhaseFinish.tla checks the steps between the push and the      *)
-(* closing entry.                                                         *)
+(* down at once. Three things are left out: #216's rules for a flagged    *)
+(* run, save at a lost claim; the reads; and the texts. TwoPhaseFinish.tla *)
+(* checks the steps between the push and the closing entry.               *)
 (*                                                                         *)
 (* Each rule is a constant, TRUE in the change as specified. Each         *)
 (* configuration under negative/lifecycle/ sets one FALSE, and TLC must   *)
@@ -37,7 +41,7 @@ CONSTANTS
     Procs,                \* processes of the role, as model values
     None,                 \* no process, as a model value
     MaxRuns,              \* runs that may start on the item, start-overs included
-    MaxKills,             \* kills, stops, withdrawn seats and lost claims together
+    MaxKills,             \* kills, stops, removed seat files and lost claims together
     MaxFaults,            \* failed writes and lost held entries together
     OccurrenceNotBreaker, \* a failed held-store write is an occurrence of the
                           \* state-directory condition, not a failed run for
@@ -168,6 +172,19 @@ FailBeforePush(n) ==
     /\ UNCHANGED <<runs, pr, br, branches, prOpen, prBr, lastBr, oldOf, held,
                    writes, reviewed, lost, handed, dead, onDead, kills>>
 
+(* A kill between the record and the push: nothing is pushed. The model  *)
+(* ends the run at once; in the system the next cycle closes its record   *)
+(* and deletes its entry.                                                 *)
+KillBeforePush(n) ==
+    /\ st[n] = "pre"
+    /\ kills < MaxKills
+    /\ kills' = kills + 1
+    /\ st' = [st EXCEPT ![n] = "ended"]
+    /\ claim' = None
+    /\ UNCHANGED <<runs, pr, br, branches, prOpen, prBr, lastBr, oldOf, held,
+                   writes, reviewed, lost, handed, dead, onDead, retry,
+                   deferred, count, faults>>
+
 Push(n) ==
     /\ st[n] = "pre"
     /\ st' = [st EXCEPT ![n] = "pushed"]
@@ -223,7 +240,7 @@ CloseFails(n) ==
     /\ UNCHANGED <<runs, pr, br, branches, lastBr, oldOf, held,
                    lost, handed, dead, onDead, retry, deferred, count, kills>>
 
-(* A kill, a person's stop, or a seat withdrawn from the role.            *)
+(* A kill, a person's stop, or a removed seat file.                      *)
 Interrupt(n) ==
     /\ st[n] \in {"pushed", "finishing"}
     /\ kills < MaxKills
@@ -251,17 +268,23 @@ FollowUpHandoff(n) ==
                    reviewed, lost, onDead, retry, deferred, count, kills,
                    faults>>
 
-(* A lost claim closes the record. An unflagged run with no pull request  *)
-(* open offers its work as a draft, which opens one.                      *)
-LoseClaim(n) ==
+(* A lost claim closes the record. With no pull request open, an         *)
+(* unflagged run offers its work as a draft, which opens one, and a       *)
+(* flagged one opens nothing and makes no write, which leaves its branch  *)
+(* dead. With one open, the run closes there, and only an unflagged run   *)
+(* makes its writes: the ELSE branch below holds both kinds.              *)
+LoseClaim(n, flagged) ==
     /\ st[n] \in {"pushed", "finishing"}
     /\ kills < MaxKills
     /\ kills' = kills + 1
     /\ lost' = [m \in Runs |-> IF m \in Chain(n) THEN TRUE ELSE lost[m]]
-    /\ writes' = Wrote(n)
-    /\ CloseRun(n, TRUE)
-    /\ prOpen' = TRUE
-    /\ prBr' = br[n]
+    /\ IF flagged /\ ~PrNow(n)
+         THEN /\ CloseRun(n, FALSE)
+              /\ UNCHANGED <<writes, prOpen, prBr>>
+         ELSE /\ writes' = IF flagged THEN writes ELSE Wrote(n)
+              /\ CloseRun(n, TRUE)
+              /\ prOpen' = TRUE
+              /\ prBr' = br[n]
     /\ claim' = None
     /\ UNCHANGED <<runs, pr, br, branches, lastBr, oldOf, reviewed, handed,
                    onDead, retry, deferred, count, faults>>
@@ -299,7 +322,8 @@ Next ==
     \/ \E p \in Procs : Start(p)
     \/ \E n \in Runs :
          \/ FailBeforePush(n) \/ Push(n) \/ LastStep(n) \/ CloseFails(n)
-         \/ Interrupt(n) \/ FollowUpHandoff(n) \/ LoseClaim(n) \/ LoseHeld(n)
+         \/ Interrupt(n) \/ FollowUpHandoff(n) \/ LoseHeld(n) \/ KillBeforePush(n)
+         \/ \E f \in BOOLEAN : LoseClaim(n, f)
     \/ \E p \in Procs, n \in Runs : Resume(p, n)
 
 Spec == Init /\ [][Next]_vars

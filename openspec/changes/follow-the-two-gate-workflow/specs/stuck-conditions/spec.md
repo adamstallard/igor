@@ -80,11 +80,11 @@ what observes that*, *No recurrence count or cooldown is fixed here* and `direct
 
 ### Requirement: While a condition stops the role, a resume is tried only as its probe
 
-While an open condition stops a role or its instance from taking items, a
-resume of one of that role's artifacts for a read, a revision or
-phase two SHALL count as taking an item, which a stopped role does only as its probe, a held
-mention taking that probe first. A resume that finishes a killed run SHALL be
-neither held back nor a probe, save as the next requirement says. *A draft-only role on a repository without drafts is a
+While an open condition stops a role or its instance from taking items, a resume of one of the
+role's artifacts for a read, a revision or phase two SHALL count as taking an item, which a
+stopped role does only as its probe; a held mention waiting SHALL get the probe first. A resume
+that finishes a waiting run SHALL be neither held back nor a probe, save as the next requirement
+says. *A draft-only role on a repository without drafts is a
 condition on the role*'s condition holds back no resume.
 
 #### Scenario: Waiting reads are not all tried while the condition is open
@@ -97,8 +97,8 @@ condition on the role*'s condition holds back no resume.
 
 #### Scenario: A run is finished while its role is stopped
 
-- **WHEN** a condition on the role's seats stops the role, and `two-phase-workflow` has a
-  later cycle finish a killed run of the role
+- **WHEN** a condition on the role's seats stops the role, and a run of the role waits for a
+  later cycle to finish it under `two-phase-workflow`
 - **THEN** a cycle finishes that run, and where every step of the finish succeeds the
   condition neither clears nor counts a recurrence for it
 - **AND** where the finish reaches phase two's archive step, the budget gate decides that
@@ -136,19 +136,20 @@ is open.
 
 A finish SHALL write no execution-log entry that ends a condition's count or clears an open
 condition, save that a finish whose call to spec-check's script runs ends the spec-check key's
-count (*A cycle on which the script runs ends the spec-check key's count*). This is an exception
-to #175's *A failed worker spawn is a condition on its instance*. A failed step of the finish SHALL count as any failed step does.
+count, and one whose held-store writes land ends the state-directory key's. This is an exception
+to #175's *A failed worker spawn is a condition on its instance*, under which any clean run ends
+an instance's count. A failed step of the finish SHALL count as any failed step does.
 
 #### Scenario: A finish under an open condition leaves the condition as it was
 
-- **WHEN** a condition on the role's seats is open, and a later cycle finishes a killed run of
+- **WHEN** a condition on the role's seats is open, and a later cycle finishes a waiting run of
   the role, and none of the finish's steps meets the condition
 - **THEN** the condition neither clears nor counts a recurrence for that finish
 
 ### Requirement: A probe row holds back no run its condition lets start
 
 Though #228's *A held scope stops only claims and bids* has a probe row (the execution-log row with which an Igor bids for a condition's probe item) stop new items in its
-scope, a probe row SHALL hold back no resume that finishes a killed run (save under the App
+scope, a probe row SHALL hold back no resume that finishes a waiting run (save under the App
 credential's condition, under which no finish is tried): the finish claims its item, which the
 hold would otherwise stop, but the condition itself lets a finish start.
 
@@ -251,7 +252,7 @@ now reads a role's file only at its start.
 
 ### Requirement: The drafts condition holds back only a mention whose run would open a pull request
 
-Of mentions, pickups included, the drafts condition SHALL hold back only those whose run would be a first run (`two-phase-workflow`'s *An item's first run is one with no artifact of the Igor's open or merged*), would open the pull request of a branch a run pushed, or would be a build in a recorded repository. Holding only these is an exception to *A mention waiting while its role is paused is told so*, whose reply each held one SHALL get.
+Of mentions, pickups included, the drafts condition SHALL hold back only those whose run would be a first run (`two-phase-workflow`'s *An item's first run is one with no artifact of the Igor's open or merged*) or a build in a recorded repository. Holding only these is an exception to *A mention waiting while its role is paused is told so*, whose reply each held one SHALL get.
 
 #### Scenario: A mention is answered while the drafts condition is open
 
@@ -342,7 +343,8 @@ name as its cure making the Igor's state directory writable.
 ### Requirement: A write to the held store that lands ends the state-directory key's count
 
 While no condition is open under the state-directory cure key, a write to the held store that
-lands SHALL end its instance's count under the key. No other event SHALL end it.
+lands SHALL end its instance's count under the key. Only such a write SHALL end it; a clean run, which ends an instance's count under *A failed worker
+spawn is a condition on its instance*, does not.
 
 #### Scenario: A write that lands starts the count again
 
@@ -373,11 +375,11 @@ test file to the held store and deleting it, and takes no probe (*The spec-check
 
 ### Requirement: An open condition never ends a running service
 
-`igor serve` SHALL NOT exit because a condition is open. It SHALL go on polling, and SHALL state in
-each cycle's report (its logged summary) which scopes are stopped, on which keys, and what would
-cure each. Each condition SHALL clear as its kind's requirement says. A fix the
+`igor serve` SHALL NOT exit because a condition is open. It SHALL go on polling, and state in each
+cycle's report (its logged summary) which scopes are stopped, on which cure keys,
+and what would cure each. Each condition SHALL clear as its kind's requirement says. A fix the
 process does not reread SHALL take effect at the first start whose environment holds it, and a fix to a lore
-file the process reads only at start at the first start after a person has updated the server's
+file read only at start takes effect at the first start after a person has updated the server's
 lore checkout.
 
 #### Scenario: A condition on the Igor's own credential leaves the service running
@@ -455,7 +457,7 @@ from an execution log it cannot read. Reading the listing SHALL change nothing.
 - **WHEN** a seat's `seat:<id>:decrypt` is open, and it is #171's read-cleared kind, which stops
   nothing by itself
 - **THEN** the listing names the seat, says the condition stops nothing, and says a passing read
-  of the seat's token clears it
+  clears it
 
 #### Scenario: One cure met by several Igors reads as one condition
 
