@@ -358,9 +358,10 @@
   is needed to observe it. A drafts probe spent a worker's whole run to see what one read
   of the role file or of a repository's visibility shows, and it tied this change to #228's probe rules in over ten places: its step and end
   rows, a further cooldown, rules for late and void rows, and exceptions to #228's hold.
-  Rejected: a drafts probe run, the earlier design; an operator command that clears a
+  Rejected: a drafts probe run; an operator command that clears a
   condition, which `main` has none of (its `stuck-conditions` says of the App credential's
   condition that no command clears it) and which this change would have to cite from a change
   archiving after it; and clearing on a restart alone, which spends a worker's run on a draft refused
   again where nothing changed.
   Evidence: on 2026-12-13, Adam decided in session that the drafts condition clears on signals the Igor can see, with no probe run, [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150)
+  Evidence: GitHub's documentation of [draft pull requests](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/about-pull-requests#draft-pull-requests) says that draft pull requests are available in public repositories with GitHub Free, and in public and private repositories with GitHub's paid plans.

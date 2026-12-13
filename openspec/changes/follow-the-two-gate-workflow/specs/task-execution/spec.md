@@ -82,10 +82,11 @@ message on the item naming what was committed.
 
 ### Requirement: A lost claim's commit onto an open artifact leaves out what cannot be read
 
-The commit of *A claim lost during a revision or phase two commits onto the open artifact* SHALL
-leave out every file the run cannot read and name each in the message it leaves on the item, as
-for any run that lost its claim (a rule taken from #120), an exception to #175's scenario *A file
-the worker made unreadable is not dropped*.
+Past phase one, the commit of *A claim lost during a revision or phase two commits onto the open
+artifact* SHALL leave out every file the Igor cannot read, and the run SHALL name each in the
+message it leaves on the item (#120's rule for any lost claim), an exception to #175's scenario
+*A file the worker made unreadable is not dropped*. At phase one, revisions included, *A phase-one run that lost its
+claim stops as any run does, save on an unreadable file* says the same of such a file.
 
 #### Scenario: A file the worker made unreadable is left out of a lost claim's commit
 

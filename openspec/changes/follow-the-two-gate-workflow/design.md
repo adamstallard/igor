@@ -51,8 +51,12 @@ finished by a later cycle to publish signed text, #153 has to provide these:
 - lists of the texts the loop writes without signing, and where each sits against the
   signed span, that include the texts of tasks 14.7 to 14.12, the HTML comment at the top
   of the body that holds the record's commit, a read's findings, the three other texts
-  *Text a run wrote is shown in a body as text* names, and the two replies that tell a
-  mention its answer waits;
+  *Text a run wrote is shown in a body as text* names (a worker's reason for leaving a
+  change open, an unfiled follow-up entry's title, and a discarded archive's task text), #140's two replies that tell a
+  mention its answer waits for the conversation share or for a seat, and the title and body of a start trial's draft (task 14.15);
+- an exception, in its rule that every commit carries `Prose:` and `Bug-hunter:` trailers,
+  for the empty commit a start trial pushes (*A process start tries a draft where the
+  drafts condition is open*), which no model writes and no worker's run makes;
 - the stuck-condition keys under which its check cannot run, and a stuck condition of
   #153's own that stops the role where #153's step cannot be run for a cause that needs
   a person, since otherwise each further item costs a worker's whole run before it is

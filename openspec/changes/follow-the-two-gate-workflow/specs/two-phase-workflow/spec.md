@@ -3058,10 +3058,11 @@ under which the probe item's run row would name them.
 
 ### Requirement: A late step row, or end row in its place, settles nothing
 
-Where a step row, or end row in its place, that a probe run gave up on lands by its void rows, it SHALL settle nothing, and each void row SHALL end its probe row. A late step row SHALL
-count as no run, and a late end row, the run's only one, as the run. These are exceptions to #228's *A row that names probe rows as ending them is their run row*, *A
-probe row names its bid, and a void row the probe row it ends* and *An occurrence row carries an
-identifier, and a cooldown has one occurrence row*.
+A step row, or end row in its place, that a probe run gave up on settles nothing where it lands
+after the run's void rows, as #228's *A run row after its own void row settles nothing* has it.
+Where it lands before them, after a fresh read missed it, it SHALL settle nothing too, and each void row SHALL end its probe
+row, as exceptions to #228's *A row that names probe rows as ending them is their run row* and *A
+probe row names its bid, and a void row the probe row it ends*.
 
 #### Scenario: A step row that lands after its void rows settles nothing
 
@@ -3070,9 +3071,6 @@ identifier, and a cooldown has one occurrence row*.
 - **THEN** that row settles nothing and counts as no run, though it names the probe row as one
   it ends
 - **AND** the void row stays the row that ends the probe row
-- **AND** the late row is no occurrence row, though as a run row meeting the condition it would
-  be one
-
 #### Scenario: A given-up end row that lands after its void row settles nothing
 
 - **WHEN** a spec-check probe's run ends before calling the script, its end row naming the probe
@@ -3088,6 +3086,34 @@ identifier, and a cooldown has one occurrence row*.
   stored first
 - **THEN** a reader of the log, such as `conditionOf`, counts the step row as no run, since the
   void row of the same run names the same probe row, and the void row ends the probe row
+
+### Requirement: A late step row counts as no run, and a late end row as the run
+
+A step row, or end row in its place, that a probe run gave up on and that lands, before or after
+the run's void rows, SHALL count as no run where it is a step row, and as the run where it is an
+end row, which is then the run's only one, so run counting counts each run once.
+
+#### Scenario: A late step row is not counted as a second run
+
+- **WHEN** a spec-check probe's step row got no answer on its last try, the run voided its probe
+  row and went on to end with its own end row, and the step row then lands
+- **THEN** run counting counts the run once, by its end row, and not by the late step row
+
+### Requirement: A late step row, or end row in its place, starts no cooldown
+
+A late row stored before the run's void rows, which *A late step row, or end row in its place,
+settles nothing* covers, SHALL start no cooldown and be no occurrence row, though a run row meeting
+the condition otherwise would be one: an exception to #228's *A row that starts a cooldown is its
+occurrence row* and *An occurrence row carries an identifier, and a cooldown has one occurrence
+row*. One stored after them is none by #228's *A run row after its own void row settles nothing*.
+
+#### Scenario: A late step row meeting the condition starts no cooldown
+
+- **WHEN** a spec-check probe's step row, carrying the cure key because the script could not
+  run, got no answer on its last try, a fresh read did not show it, and the row then lands before
+  the void row the run appends
+- **THEN** that row is no occurrence row and starts no cooldown, and the next item may probe the
+  key at once
 
 ### Requirement: A probe run's later rows carry the probe rows they follow
 

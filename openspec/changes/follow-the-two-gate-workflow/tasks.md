@@ -635,7 +635,8 @@ Code is cited by file and name; line numbers drift.
       Extend `conditionOf`'s outcome walk and `observes` in `src/conditions.ts`, and #228's probe code, wherever they read only kindless rows as run rows, to read the probe-ending row's own kind as a run row, ending the probe rows it names and counting as a run in the cooldowns of the conditions whose probe rows it ends (unlike budget run counting, which skips it). Correct each comment in `src/conditions.ts`, and the `SpendRecord` and `runsOf` comments in `src/budget.ts`, that this task or 13.38 makes false (the `src/budget.ts` comments must come to say: a kindless row can count as no run, a kinded row can be a run's probe-ending step row, and the budget gate and `igor budget` call `runsOf` directly), in the file as it stands when this task is built: whichever version of the comments is on `main` then (#224's rewrite once #224 has merged, or #228's where it has replaced them). The comments to correct include: one saying a probe ends only with a kindless run row (correct it to name this kind as well), the one on `observes` saying every run that did not meet a condition clears it (the spec-check key clears only through its probe, and the drafts key only as 13.39 has it), the one saying a void row marks a probe that ended with no run (a void row also comes from a run that goes on after its step row failed), the one on the `probing` state saying the scope takes no other item while a probe item's outcome is not in (a finish may start), and the one on `probeRunning` saying any other item's run in a probe's scope began before the probe row (a finish may start in that scope while the probe runs). The run's own end row names no probe row that the step row or a void row ended (*A two-phase probe run writes its run row at the step that observes its key*, *A two-phase probe run whose step row fails voids its probe rows*), and where #228's *A run already under way counts in the cooldown it lands in* is on `main`, the code that implements that requirement does not count the run's own end row, or any later row of a probe run, as a run begun before the condition stopped the scope, and lets no run under way clear the spec-check key, which clears only through its probe (*An open spec-check condition clears only through its probe*).
       Test every scenario of *A two-phase probe run writes its run row at the step that observes
       its key*, *The spec-check key's step is the script's call, or a read's first model call*,
-      *A spec-check probe row that precedes every worker observes that key alone*, *A two-phase probe run with no row at its step names its probe rows as it ends*, *An end row in place of a probe's step row counts an unreached key as unobserved*, *A two-phase probe run whose step row fails voids its probe rows*, *A voided probe run's later rows end none of its probe rows*, *A late step row, or end row in its place, settles nothing*, *A probe run's later rows carry the probe rows they follow* and *A probe run's rows after its void count as continuing its run*, and #228's scenario *A row of another kind ends the probe rows it names* with the step row given the kind 13.26 gives the probe-ending row. *A probe run's later rows carry the probe rows they follow*: each row a probe run writes after its probe rows ended, or after it gave up on voiding them, rows of a run that voided its probe rows included, carries their identifiers in a field of its own (`followsProbe`), a field that ends no probe row, which `conditionOf` and #228's code for *A run already under way counts in the cooldown it lands in* read to count no such row as a run begun before the stop. `conditionOf` counts the later rows of a run that voided its probe rows as #228's continuation rule counts them: settling nothing while the voided probe rows' condition stops the scope, and as any run's rows once that condition has cleared.
+      *A spec-check probe row that precedes every worker observes that key alone*, *A two-phase probe run with no row at its step names its probe rows as it ends*, *An end row in place of a probe's step row counts an unreached key as unobserved*, *A two-phase probe run whose step row fails voids its probe rows*, *A voided probe run's later rows end none of its probe rows*, *A late step row, or end row in its place, settles nothing*, *A late step row, or end row in its place, starts no cooldown*, *A late step row counts as no run, and a late end row as the run*, *A probe run's later rows carry the probe rows they follow* and *A probe run's rows after its void count as continuing its run*, and #228's scenario *A row of another kind ends the probe rows it names* with the step row given the kind 13.26 gives the probe-ending row.
+      Build *A probe run's later rows carry the probe rows they follow*: each row a probe run writes after its probe rows ended, or after it gave up on voiding them, rows of a run that voided its probe rows included, carries their identifiers in #228's field `followsProbe`, a field that ends no probe row. `conditionOf` and #228's code for *A run already under way counts in the cooldown it lands in* read that field to count no such row as a run begun before its condition stopped the scope. `conditionOf` counts the later rows of a run that voided its probe rows as #228's continuation rule counts them: settling nothing while the voided probe rows' condition stops the scope, and counts them as any run's rows once that condition has cleared.
       Build the finishing half of *A probe row holds back no run its condition lets start*: `planCycle` lets a finishing resume start while a probe row holds the role's or its instance's scope, save while the App credential's condition is open, with a test for its scenario *A finish runs while a probe row holds the role*. Then build *While a condition stops the role, a resume is tried only as its probe*, the finishing resume excepted as just built: while a condition other than the drafts condition of 13.39 stops the role or its instance, `planCycle` offers a
       resume of 5.1 or 13.15 only as the probe's item, after the resume has passed its gates (5.4's for a resume of 5.1, 13.27's for one of 13.15) and the budget gate, and
       never holds back or offers as a probe the finishing resume of 13.38. *A finish leaves
@@ -949,29 +950,58 @@ Code is cited by file and name; line numbers drift.
       gives that key the role's scope as it does any `role:` key, so it stops the role in
       every repository, and `thresholdFor` returns 1 for it, as it does for the App
       credential's key, whatever the configured threshold. While the condition is open,
-      `planCycle` still offers every resume and every build after a merged specification, and
-      starts no first run. The condition's report names each repository the handoff entries under the key name and
-      the three cures the requirement gives: adding `pr` to the role's `allow`, making the
-      repository public, or enabling drafts on it and restarting the Igor.
+      `planCycle` still offers every resume, and every build after a merged specification save one
+      in a repository the key's entries name, and starts no first run. The condition's report
+      (what `describeCondition` prints for the key) names each repository named in the key's
+      handoff entries since the condition opened and gives 14.16's cure lines; #140's paused reply gives 14.16's cause and
+      names no repository. Correct each comment and text that the drafts condition's behaviour
+      makes false, in the version on `main` when this is built (#224's rewrite once #224 has
+      merged): those saying every stopped role or seat waits out a cooldown and then lets one
+      item through as its probe, that a condition with no `probeAt` clears only when a check no
+      longer meets it (the drafts condition clears by a clear row), and
+      `igor.config.example.yaml`'s line that fixing the setting a condition names is enough
+      (enabling drafts on a repository also needs a restart). `probeAt` is the time a
+      condition's next probe is due.
       *The drafts condition clears on what a person does, with no probe*: the key takes no
       probe row, no bid and no cooldown, and `planCycle` takes no item as its probe. While the
-      condition is open, each cycle reads the role's `allow` from its configuration and,
-      with one read per repository, the visibility of each repository those entries name; it clears the condition where `allow`
-      lists `pr` or where every such repository reads as public. A visibility read that fails
-      clears nothing. *A process start tries a draft where the drafts condition is open*: before
-      its first cycle, a process of the role finds the condition open and, in each repository
-      the entries name, pushes a branch of its own holding one empty commit on the default
-      branch's head, opens a draft pull request from it, closes the pull request at once where it
-      opened, and deletes the branch either way. Where a draft opened in every such repository,
-      the condition clears. A refused trial posts no handoff and writes no entry under the key.
+      condition is open, each cycle checks the role's `allow` as the process last loaded it
+      (`serve`'s `loadRole` on `main` loads it only at start, so there the `allow` signal is
+      seen at the next start, and the scenario's first cycle that reads the new configuration is
+      the first after that restart), and reads the visibility of each repository the key's
+      handoff entries name, one read per repository, as the code host reports it: through #220's `visibilityOf` where #220's code
+      is on `main`, and otherwise through the repository read `isPublic` makes on `main` (an
+      `internal` repository is not public, and no visibility declared in configuration counts).
+      It clears the condition where `allow` lists `pr` or where every such repository reads as
+      public. A visibility read that fails clears nothing.
+      *A process start tries a draft where the drafts condition is open* and *A start trial is
+      no run and leaves nothing behind*: once a serving process has taken over its role (after
+      #242's lock, watch and takeover where #242's code is on `main`) and finds the condition
+      open with `allow` lacking `pr`, in each repository the entries name it closes any open pull
+      request from `igor/drafts-trial` and deletes that branch, pushes `igor/drafts-trial`, a name outside the loop's `igor/<role>/` prefix so that #141's scan of the Igor's closed pull requests skips it,
+      holding one empty commit on the default branch's head, opens a draft pull request from it
+      with 14.15's title and body, requesting no review, assigning no one and naming no item,
+      closes it at once where it opened, and deletes the branch. Where a draft opened in every
+      such repository, the condition clears. A refused or failed trial posts no handoff, writes
+      no handoff or occurrence entry under the key, does not stop the start, and is named in the process's cycle
+      report. `igor run` tries none.
       *A clear of the drafts condition is a row in the execution log*: each clear appends a row
-      of a kind of its own, naming the key and the signal seen (`allow`, visibility or the start
-      trial), and `conditionOf` reads the condition as cleared from that row; a run's refused draft after
-      it opens the condition again. Test every scenario of the seven requirements this task builds:
+      of a kind of its own, naming the key, the signal seen (`allow`, visibility or the start
+      trial) and the repositories it covers (for `allow`, every repository recorded under the
+      key). `conditionOf` reads the condition as cleared only where the newest such row covers
+      every repository named in the key's entries stored before it; a run's refused draft stored
+      after that row opens the condition again. The clear row's write takes 13.38's retry rule;
+      where it still fails, or is refused outright, the condition stays open until the signal
+      is recorded again, and the refused write sets no stop: by a later cycle for `allow` or visibility, or at the
+      next start for a trial. Test every scenario of the nine requirements this task builds:
       the two of `two-phase-workflow` named at its start (*Where the code host offers no draft…*
-      and *A role that may open only drafts…*) and the five of `stuck-conditions` named after
-      them. Where 1.4 finds that the draft-creation error it records cannot be told from other
-      refusals, build and test none of this task, and take those seven requirements, *The drafts condition's paused reply names no repository* and 13.42's *The drafts condition holds back only a mention that would start a first
+      and *A role that may open only drafts…*) and the seven of `stuck-conditions` it names
+      (*The first refused draft opens the drafts condition*, *A draft-only role on a repository
+      without drafts is a condition on the role*, *The drafts condition's report names its
+      repositories and three cures*, *The drafts condition clears on what a person does, with no
+      probe*, *A process start tries a draft where the drafts condition is open*, *A start trial
+      is no run and leaves nothing behind* and *A clear of the drafts condition is a row in the
+      execution log*). Where 1.4 finds that the draft-creation error it records cannot be told from other
+      refusals, build and test none of this task, and take those nine requirements, *The drafts condition's paused reply names no repository* and 13.42's *The drafts condition holds back only a mention that would start a first
       run* out of the change before it is archived. Also cut these passages, which name them (search
       the change for others before cutting): the last sentence of *While a condition stops the
       role, a resume is tried only as its probe*, the scenario line "it carries no line of
@@ -1021,10 +1051,6 @@ Code is cited by file and name; line numbers drift.
       where its head branch is in the repository and matches 3.7's pattern, and `prBody`
       says how many pull requests were left out for an unreadable permission. Tests for each
       scenario of the requirements this task names that no earlier task tests
-- [x] 13.41 *A drafts probe that settles nothing is followed by a cooldown* names #228's
-      *Which probe runs settle a condition* beside *A condition clears by not recurring, and a
-      probe is what observes that*, and makes the further cooldown start from the probe's run row; *A taken drafts probe's void row starts a further cooldown* starts it from a void row recording its item taken (13.44): #204 places #228 before this change, so *Which probe runs settle a condition*, which #228 adds, and *A condition clears by not recurring, and a probe is what observes that*, in the text #228 gives it, are in force when this change archives. Both drafts-probe requirements this task edited,
-      and the drafts probe they governed, were cut on 2026-12-13 (13.39), so these edits are moot
 - [ ] 13.42 Build *The stop's test write is a write the process owes* with 13.38's **Further
       rules**, which choose the test write, and `graceful-handoff`'s *A refused step before a
       read's commit ends the run as a refused read does* with 13.38's step admission. Where
@@ -1054,8 +1080,7 @@ Code is cited by file and name; line numbers drift.
 - [x] 13.44 #228's *A void row records whether its item was taken* (729ca5bf): no void row of
       this change's probe runs starts a cooldown, so a voided spec-check probe item settles
       nothing, taken or not, as #228's *Which probe runs settle a condition* has it, and
-      `conditionOf` needs nothing of this change to read a void row's record of whether its item was taken. The drafts probe, whose
-      taken void row started a further cooldown, was cut on 2026-12-13 (13.39)
+      `conditionOf` needs nothing of this change to read a void row's record of whether its item was taken
 - [x] 13.45 #228 added a general rule that a row a probe run writes after its probe rows
       ended names them in a field of its own, so no reader counts it as a run already under
       way. Once it is on #228's branch, cite it in *A probe run's later rows carry the probe rows they follow*, keeping only what this change adds, and make the code that writes `followsProbe` (13.26) write #228's field in place of its own. Done at #228's 577459f5: the requirement cites #228's *A row that continues a probe item's run is no run already under way*, and #228's task uses this change's name, `followsProbe`, for its field
@@ -1066,8 +1091,7 @@ Code is cited by file and name; line numbers drift.
       as its probe (not the spec-check condition; the drafts condition takes no probe), with a test for the scenario
 - [x] 13.47 Cite #228's *A held scope stops only claims and bids* in *A probe row holds back no
       run its condition lets start*, which stays an exception for a finish, since it takes its
-      item. Done against #228's branch at c40f219c: the requirement cites it. With the drafts
-      probe cut on 2026-12-13 (13.39), the requirement covers a finish alone
+      item. Done against #228's branch at c40f219c: the requirement cites it
 
 ## 14. The texts people read
 
@@ -1212,6 +1236,26 @@ when phase two starts.
       ```text
       role <role> is stopped in this process: the state branch refused a write (<status> <message>).
       It starts work again when its test write to the state branch lands.
+      ```
+- [ ] 14.15 The title and body of a start trial's draft pull request (*A start trial is no run
+      and leaves nothing behind*, 13.39). The wording is a first version for the repository's
+      owner to review, and may be reworded:
+      ```text
+      Igor drafts check (closed at once)
+      ```
+      ```text
+      An Igor opened this draft to learn whether this repository offers draft pull requests. The Igor closes this pull request and deletes its branch at once. Nothing here needs review.
+      ```
+- [ ] 14.16 The cause #140's paused reply gives while the drafts condition holds a mention
+      (*The drafts condition's paused reply names no repository*), and the cure lines of the
+      condition's report (*The drafts condition's report names its repositories and three cures*). `<key>` is `role:<role>:drafts` and `<repositories>` lists those recorded
+      under it. The wording is a first version for the repository's owner to review, and may
+      be reworded, but the reply never names a repository:
+      ```text
+      A repository I work in offers no draft pull requests, and this role may open only drafts (`<key>`). I'll answer once a person adds `pr` to the role's `allow`, or makes draft pull requests available in each repository that refused them, by making it public or by enabling drafts and restarting me.
+      ```
+      ```text
+      role <role> starts no new issue: these repositories offer no draft pull requests: <repositories>. To cure it, add `pr` to the role's `allow`, or, for each repository, either make it public or enable drafts on it and restart the Igor.
       ```
 
 ## 15. What the loop's own checks run
