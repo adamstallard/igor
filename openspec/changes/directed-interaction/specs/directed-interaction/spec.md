@@ -237,7 +237,7 @@ own* and *Running workers do not share a seat*, its mention waiting while either
 
 #### Scenario: A mention that finds no free seat waits
 
-- **WHEN** a worker slot of the role's process is free, but no seat of the role has headroom, and
+- **WHEN** a worker slot of the role's process is free, but the role has no seat it can spend, and
   someone with write access mentions the Igor
 - **THEN** no run starts for the mention, and the mention waits for a later cycle, with only the
   reply, if any, that *A mention waiting for a seat is told when one returns* gives
@@ -462,12 +462,11 @@ it.
 
 ### Requirement: A mention waiting for a seat is told when one returns
 
-Where no seat of the role has headroom, or the role has spent its `budget_share`, the mentions
-source SHALL hold back each mention the role would handle, except stops and go-aheads lifting them,
-until a seat has headroom and `budget_share` unspent. It SHALL reply to each whose author has write
-access, linking it, with the earliest hour a seat is back, marked approximate where `seat-budget`
-would, unless such a reply already links it or `seat-budget` states no hour, as for a spent
-`budget_share`.
+While the role has no seat it can spend (`seat-budget`'s term) or has spent its `budget_share`,
+the mentions source SHALL hold back each mention the role would handle, except a stop or a go-ahead
+lifting one. The source SHALL reply once to each held mention from someone with write access,
+linking the mention, with the hour the role next has a seat it can spend, as a `seat-budget`
+handoff states an hour; where no hour can be stated, as while `budget_share` is spent, it posts nothing.
 
 #### Scenario: The hour a seat is back is given
 
@@ -477,14 +476,14 @@ would, unless such a reply already links it or `seat-budget` states no hour, as 
 
 #### Scenario: The reset time is given while discovery returns the item
 
-- **WHEN** every seat of the role is spent, and a discovery source returns the mentioned item in
-  the cycle that holds the mention back
+- **WHEN** every seat serving the role is held, and a discovery source returns the mentioned item
+  in the cycle that holds the mention back
 - **THEN** the Igor posts the reply in that cycle, once, as `work-triage` allows on a candidate
-  that reached the model stage while no seat had headroom
+  that reached the model stage while every seat serving the role was held
 
 #### Scenario: A role at its budget share is held without an hour
 
-- **WHEN** the role has spent its `budget_share` though its seats still have headroom
+- **WHEN** the role has spent its `budget_share` though it still has a seat it can spend
 - **THEN** the mentions source holds the mention back and posts nothing
 - **AND** the mention is answered once the role's spend is back within its `budget_share`
 
@@ -506,9 +505,9 @@ would, unless such a reply already links it or `seat-budget` states no hour, as 
 
 #### Scenario: The reset time is given once
 
-- **WHEN** the role already replied to a mention with the hour its seats return, and on a later
-  cycle still no seat of the role has headroom
-- **THEN** the Igor posts no second such reply, and the mention keeps waiting
+- **WHEN** the mentions source already replied to a mention with the hour its seats return, and on
+  a later cycle the role still has no seat it can spend
+- **THEN** the source posts no second such reply, and the mention keeps waiting
 
 #### Scenario: A mention whose author's access could not be read gets no seat reply
 
@@ -564,7 +563,7 @@ mention that got the seat or share reply before the pause began SHALL get the pa
 
 #### Scenario: A mention held for both a seat and a pause gets only the pause reply
 
-- **WHEN** no seat of the role has headroom, a stuck condition about an unset seat token pauses
+- **WHEN** the role has no seat it can spend, a stuck condition about an unset seat token pauses
   the role, and someone with write access mentions the Igor
 - **THEN** the mention gets the pause reply and no reply giving the hour a seat is back
 
@@ -576,8 +575,8 @@ mention that got the seat or share reply before the pause began SHALL get the pa
 
 #### Scenario: A mention held through a pause gets the seat reply once the pause lifts
 
-- **WHEN** a mention got only the pause reply while no seat of the role had headroom, and the pause
-  lifts while still no seat has headroom
+- **WHEN** a mention got only the pause reply while the role had no seat it could spend, and the pause
+  lifts while the role still has none
 - **THEN** the mention gets the reply giving the hour a seat is back
 
 #### Scenario: A mention told the hour a seat is back is told of a later pause
@@ -588,8 +587,8 @@ mention that got the seat or share reply before the pause began SHALL get the pa
 
 #### Scenario: A question under a refused-command condition still gets the seat reply
 
-- **WHEN** a condition about a refused command stops the role, no seat of the role has headroom,
-  and someone with write access mentions the Igor with a question, which its run would only answer
+- **WHEN** a condition about a refused command stops the role, the role has no seat it can spend,
+  and someone with write access mentions the Igor with a question, so its run is answer-only
 - **THEN** the mention, which *No answer-only mention is held for a refused-command condition*
   keeps from being held for that condition, gets the reply giving the hour a seat is back
 
@@ -611,7 +610,8 @@ reading a seat's token, SHALL be the condition's next probe item, ahead of any d
   lets it, or, where its run is answer-only, *An answer-only probe item is taken without a
   claim*
 - **AND** where that run fails on the condition's fault, its cure key goes on its run row, as
-  *An answer-only run's fault counts toward its condition* says, so the condition stays
+  `stuck-conditions`' *A failed run that claims nothing counts toward the condition on its
+  fault* says, so the row counts as a recurrence and the condition stays
 - **AND** the held mention is taken ahead of a discovered item the role would take that cycle
 
 ### Requirement: No answer-only mention is held for a refused-command condition
@@ -627,8 +627,6 @@ item to probe the condition.
 - **WHEN** a condition about a refused command stops the role, and someone with write access
   mentions the Igor on an issue another party holds, asking why a test fails
 - **THEN** the mention is not held, gets no pause reply, and is answered
-- **AND** the answering run's row neither counts toward the condition nor clears it, even where
-  the run tried the refused command and was refused
 
 #### Scenario: A second condition still holds an answer-only mention back
 
@@ -662,19 +660,6 @@ command. The cycle report and the execution log SHALL name the cure key.
   meeting its own condition's fault
 - **THEN** its reply that it could not answer says that a seat's token is unset, and names no
   cure key and no seat's id
-
-### Requirement: An answer-only run's fault counts toward its condition
-
-An answer-only run that fails on a fault with a cure key, including one that fails before starting
-any worker, SHALL put that key on its run row in the execution log, not on its start or end record,
-so the fault counts as `stuck-conditions`' *A failed run that claims nothing counts toward its
-condition* says.
-
-#### Scenario: An answer that fails on an unset token counts toward the seat's condition
-
-- **WHEN** an answer-only run fails because its seat's token is unset
-- **THEN** its run's row carries the seat's cure key, and that failure counts toward the seat's
-  condition as a handoff with that cause would
 
 ### Requirement: A probe run that meets its condition again leaves its mention held
 

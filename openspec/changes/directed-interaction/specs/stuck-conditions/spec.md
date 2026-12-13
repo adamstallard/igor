@@ -24,13 +24,13 @@ so that its Igor takes the item on that requirement's checks of the log alone.
   probe rows, a void row naming and ending only that row, as *A probe row names its bid, and a
   void row the probe row it ends* defines a void row
 
-### Requirement: No refused-command condition applies to a run that claims nothing
+### Requirement: A refused-command condition stops no run that claims nothing
 
-A refused-command condition SHALL neither stop nor end a run that claims no item, such as an
-answer-only run, and SHALL read no row of such a run as an outcome: the row neither counts toward
-the condition, nor resets its count of recurrences, nor clears it. Every other condition applies to
-such a run as to any run. A run that claims nothing need not run the role's commands, so its rows
-are no reliable evidence about a refused command.
+A refused-command condition SHALL neither stop its scope from starting a run that claims no item,
+such as an answer-only run, nor end one under way: for such a run, that condition's stop is an
+exception to *A stop ends the runs under way in its scope, unpublished, and they start over*, *A run
+under way rereads the log once per keepalive interval* and *A run rechecks the stop just before each
+write outside the execution log*. Every other condition SHALL apply to such a run as to any run.
 
 #### Scenario: An answer under way when a refused-command condition opens is posted
 
@@ -45,6 +45,13 @@ are no reliable evidence about a refused command.
   token then stops the seat it runs on
 - **THEN** the run's reread of the execution log or its check before posting shows the seat's
   condition, and it ends without posting, and its mention waits
+
+### Requirement: A run that claims nothing is no evidence about a refused command
+
+A run row of a run that claims no item SHALL neither count toward a refused-command condition nor
+reset its count of recurrences, since such a run need not run the role's commands. Once the
+condition stops the scope, *In a stopped scope, only probe runs settle its condition* already has
+the row count as nothing; this rule covers the rows filed before it opens.
 
 #### Scenario: An answer refused a command does not count toward opening its condition
 
@@ -65,8 +72,8 @@ are no reliable evidence about a refused command.
 Where *A condition that recurs stops the affected scope from taking new work* stops a scope, such
 as a seat, a role, an instance or the whole Igor, from taking new items, the condition SHALL also
 stop it starting a run that claims no item, such as an answer-only run, save the run that tests
-the condition as its probe, and save as *No refused-command condition applies to a run that claims
-nothing* says.
+the condition as its probe, and save where *A refused-command condition stops no run that claims
+nothing* exempts the run.
 
 #### Scenario: A condition on every seat a role answers on stops an answer-only run
 
@@ -82,12 +89,15 @@ nothing* says.
 
 ### Requirement: A failed run that claims nothing counts toward the condition on its fault
 
-The failure of a run that claims no item, recorded by its cure key on its run row, SHALL count
-toward the condition on that key as a claimed run's handoff naming that key as its cause counts, save as *No refused-command
-condition applies to a run that claims nothing* says.
+A run that claims no item and fails on a fault with a cure key, even before starting any worker,
+SHALL put that key on its run row, not on any start or end record, which readers counting runs
+skip, and the row SHALL count toward
+the condition on that key as a claimed run's handoff naming that key counts, save as *A run that
+claims nothing is no evidence about a refused command* says.
 
 #### Scenario: Answers that fail on an unset token open the seat's condition
 
 - **WHEN** answer-only runs on a seat fail because its token is unset, as often as the recurrence
   threshold, and no handoff records that key
-- **THEN** the seat's condition opens, and the seat takes no new item
+- **THEN** each run's row, not its start or end record, carries the seat's cure key
+- **AND** the seat's condition opens, and the seat takes no new item

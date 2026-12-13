@@ -163,9 +163,10 @@ Explicitly out of scope:
 
 - `work-triage`: gains a second entry point. A candidate arrives from a mention rather than from
   discovery, carries its requester, and is ordered ahead of discovered work by being its own
-  source listed first. A mention that gets an answer only passes the skips of held, closed and
-  in-flight items, and bypasses the lane and the model stage. While no seat has headroom, no comment is posted on a candidate but one: the reply
-  to a mention held back for a seat, giving the hour a seat is back.
+  source listed first. A mention that gets only an answer gets past the skips of held, closed and
+  in-flight items, and bypasses the lane and the model stage. While every seat serving the role is
+  held, the only comments posted on a candidate are the fixed replies to a mention held back for a
+  seat or a pause.
 - `role-config`: a role file gains `conversation_share` and `requester_share`.
 - `work-claiming`: a reply to a mention is posted without a claim.
 - `surface-adapter`: an adapter finds the comments, reviews and item bodies that mention the Igor, with their author as

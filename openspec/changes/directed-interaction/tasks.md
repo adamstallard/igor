@@ -131,13 +131,13 @@
       can predate the repository's joining
 - [ ] 1.2f Hold back answers on a stopped item until it is eligible again, without losing the
       mention
-- [ ] 1.2g In the mentions source, when no seat of the role has headroom or the role has spent its
+- [ ] 1.2g In the mentions source, when the role has no seat it can spend (`seat-budget`) or has spent its
       `budget_share`, hold back each mention the role would handle, except a stop and a
       go-ahead's lifting of a stop (1.2d).
       Never hold one the role will not answer, such as any where its `allow` lacks `comment`. Reply once,
       only to a mention whose author a read showed to have write access (one waiting because that
-      read failed gets nothing, 2.4), with the earliest hour a seat is back, marked approximate where a `seat-budget` handoff would mark
-      it, whether or not a discovery source returned the item that cycle. Post it only if the
+      read failed gets nothing, 2.4), with the earliest hour the role will have a seat it can spend, marked approximate where a
+      `seat-budget` handoff would mark it, whether or not a discovery source returned the item that cycle. Post it only if the
       mention has no such reply yet, the mention is not also held back for a pause (such a mention gets
       1.2h's pause reply instead), and some seat's return hour can be stated; for a role held by
       its `budget_share`, none can, since the share bounds the role's own spend and `src/budget.ts`
@@ -181,7 +181,7 @@
       in `src/conditions.ts` skip a row so marked for every refused-command key, whether or not a
       condition on that key is open, so the row neither counts toward the condition, nor resets its
       count of recurrences, nor clears it (`stuck-conditions`'
-      *No refused-command condition applies to a run that claims nothing*). A run row that
+      *A run that claims nothing is no evidence about a refused command*). A run row that
       does not meet a key ends that key's count in `conditionOf`, so without the skip an answer would
       reset a refused command's count. On a
       fork's pull request (2.0a), a run answering a mention runs none of the role's commands at
@@ -448,40 +448,15 @@
 
 ## 9. Archiving
 
-- [ ] 9.1 Just before archiving, take the text of three changes that archive before this one in
-      [#204](https://github.com/adamstallard/igor/issues/204)'s order and touch what this change
-      writes, and merge it by hand into this change's `MODIFIED` copies and its `ADDED`
-      requirement *A mention waiting for a seat is told when one returns*, as listed:
-      - from #143, the `reserve` key, into `role-config`'s *Merge semantics differ by field kind*
-        and *A role declares its sources, lane, behaviour, permissions, and reviewers*;
-      - from #143 too, its term "a seat it can spend", into the `ADDED` *A mention waiting for
-        a seat is told when one returns*, in place of "no seat of the role has headroom". A
-        mention then waits while every seat of the role is at or past its line, the limit #143
-        sets from the share of the seat its owner keeps back, as for a spent seat. That line
-        rises through the window, so the reply gives the earlier of a seat's reset and the
-        instant its line rises past its reading, marked approximate as #143's *A handoff for a
-        window the line shut states its crossing, marked approximate* does;
-      - from #242, its wording of the scenario *An item the Igor itself holds is still a
-        candidate*, into `work-triage`'s *An item held by another party is never a candidate*;
-      - from #242 too, its role-file key `workers`, unless #242 by then modifies the two
-        requirements named next itself: list it as a key in *A role declares its sources, lane,
-        behaviour, permissions, and reviewers*, rewording that requirement to stay within 500
-        characters, and as an override setting in *Merge semantics differ by field kind*;
-      - from #171, its wording of `work-triage`'s *A candidate left untriaged is not a candidate
-        triage decided about* (held seats, not a held pool), into this change's copy of that
-        requirement, keeping this change's exception in that requirement's scenario *Nothing is posted to an item
-        nobody claimed*: the fixed replies `directed-interaction` posts;
-      - from #171 too, its wording of `stuck-conditions`' *A condition that recurs stops the
-        affected scope from taking new work*, into this change's copy: #171's read-cleared
-        condition, an exception the requirement gains, which becomes active after as many
-        failing reads in a row as its rule sets, stops no scope and clears on a good read; and
-        #171's four scenarios, *A seat file that fails to decrypt opens at once*, *A
-        malformed seat file opens at once*, *A good read clears the decryption condition* and *A
-        seat under a read-cleared condition is observed only by reading*.
-      - from #171 too, its rewording of two scenarios already in this change's copy of that
-        requirement: *A first occurrence is not a condition*, whose WHEN excepts a refused App
-        credential and a read-cleared condition, and *The record says which kind of idle this
-                is*, which adds holding back at a seat's line, #143's term, to the kinds it tells apart.
+- [ ] 9.1 This change's `MODIFIED` copies, and its *A mention waiting for a seat is told when one
+      returns*, are written against main with the changes before it in
+      [#204](https://github.com/adamstallard/igor/issues/204)'s order archived: #143's `reserve`
+      and *a seat it can spend*, #242's `workers` and its scenario *An item the Igor itself holds
+      is still a candidate*, and #171's held seats. Just before archiving, archive those changes
+      in that order onto a copy of main, then diff each requirement this change modifies against
+      that copy and carry in any text one of those three changed after these copies were written. `openspec archive` refuses a
+      copy only for a dropped scenario, so check every sentence and key by eye, and keep each
+      requirement within OpenSpec's limit of 500 characters.
 
       #216 adds a `work-triage` requirement, *No run works a flagged-held item until it is
       released*: an item held for a question that #216 flags gets no run, this change's answer
@@ -491,15 +466,6 @@
       first, add a reference to that requirement inside `work-triage`'s *An item held by another
       party is never a candidate*, beside its rule that a mention gets past that skip to be
       answered.
-
-      When merging #143's term, rewrite the entry *A mention waiting for a seat is told when
-      one returns* in openspec/specs/directed-interaction/decisions.md to state #143's rule, that
-      a seat at or past its line cannot be spent, as part of that requirement, and drop the
-      entry's sentence saying the requirement gains the rule through this task.
-
-      `openspec archive` refuses a copy only for a dropped scenario, so check every sentence and
-      key by eye. Keep each requirement's text under OpenSpec's limit of 500 characters, rewording
-      a copy where an added key would pass it
 - [ ] 9.4 #228 archives before this change in
       [#204](https://github.com/adamstallard/igor/issues/204)'s order. Its *Exactly one Igor
       takes a due probe, decided by the log after it writes* takes an item only where its claim

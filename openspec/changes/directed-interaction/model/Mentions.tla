@@ -21,7 +21,7 @@
 (* no run and no hold, where the role may not comment; it is held back     *)
 (* where a budget bound is spent, and otherwise starts an answering run.   *)
 (* One flag, `spent`, stands for every bound that holds every mention      *)
-(* back: no seat with headroom, a spent `budget_share`, a spent            *)
+(* back: no seat the role can spend, a spent `budget_share`, a spent       *)
 (* `conversation_share`. A set of authors, `reqSpent`, stands for those    *)
 (* whose `requester_share` is spent. The reply such a bound posts, which   *)
 (* answers nothing, is not modelled. The cycle ends by setting its         *)
@@ -421,8 +421,8 @@ NoDoubleAnswer == \A m \in Mentions : replies[m] <= 1
 \* - *A mention waits until it is answered* and *A waiting mention is read
 \*   by its id*;
 \* - *A mention waiting for a seat is told when one returns*: a held mention
-\*   waits "until a seat has headroom and the share is unspent", where the
-\*   share is `budget_share`;
+\*   waits until the role "has both" a seat it can spend and its
+\*   `budget_share` unspent;
 \* - *Conversation is bounded by budget, not by a count of exchanges*: "wait
 \*   for room";
 \* - *One requester's answers are bounded by spend*: "SHALL be answered

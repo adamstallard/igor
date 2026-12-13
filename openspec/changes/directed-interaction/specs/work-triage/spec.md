@@ -57,11 +57,9 @@ discovery's. Triage SHALL record which candidates came from a mention.
 
 ### Requirement: An item held by another party is never a candidate
 
-Triage SHALL skip any item whose holder field names a party other than the running Igor. This rule
-is universal and MUST NOT be configurable, because an org that forgot to write it as a lane would
-get an Igor that claims and retracts on a colleague's issue every cycle. A mention's candidate
-SHALL get past this skip, to be answered. The item stays no candidate for work: the Igor does not
-claim or work it.
+Triage SHALL skip any item whose holder field names a party other than the running Igor. This
+rule is universal and MUST NOT be configurable. A mention's candidate SHALL get past this skip, to
+be answered. The item is still no candidate for work: the Igor does not claim or work it.
 
 #### Scenario: An item someone else holds is skipped before any claim
 
@@ -77,7 +75,8 @@ claim or work it.
 
 #### Scenario: An item the Igor itself holds is still a candidate
 
-- **WHEN** a candidate is held only by the running Igor and has no work in flight
+- **WHEN** a candidate is held only by the running Igor, has no open artifact (no work in
+  flight), and none of the Igor's workers is working it
 - **THEN** it is not skipped, because that is a claim left behind by a process that stopped
 
 #### Scenario: Nobody named means nobody holds it
@@ -158,38 +157,36 @@ forgetting to write it would produce work on a settled item — visible on a sur
 
 ### Requirement: A candidate left untriaged is not a candidate triage decided about
 
-Where no model call is made about a candidate that reached the model stage, it SHALL be recorded as
-untriaged, with the reason, and hold its source's watermark back. It MUST NOT be recorded as a
-skip, or suppressed except on a tie. Where a cycle's cap on model calls is the cause, those left
-over SHALL be the newest. One sharing its `updatedAt` with a candidate its own source triaged that
-cycle is one change seen: it SHALL be dropped, the mark passing it, and listed again only once it
-changes.
+Each candidate that reaches the model stage with no model call made about it, for any reason,
+SHALL be recorded as untriaged, with the reason, and SHALL hold its source's watermark back so the
+next cycle with capacity considers it again. It MUST NOT be recorded as a skip, nor suppressed on
+any ground. Where the cycle's cap on model calls is the reason, those left SHALL be the newest.
+An untriaged candidate tied on `updatedAt` with one its own source triaged SHALL NOT hold the watermark back.
 
 #### Scenario: Untriaged is not decided
 
-- **WHEN** the role's seat pool is held, no seat in it having headroom, and candidates had
-  survived to the model stage
-- **THEN** each is recorded as untriaged, naming the held pool as the reason
+- **WHEN** every seat serving the role is held and candidates had survived to the model stage
+- **THEN** each is recorded as untriaged, naming the held seats as the reason
 - **AND** none is recorded as skipped, out of lane, or otherwise decided about
 
 #### Scenario: The watermark waits for them
 
-- **WHEN** a cycle triages nothing because the pool is held
+- **WHEN** a cycle triages nothing because every seat serving the role is held
 - **THEN** the source's mark does not advance past the oldest candidate left untriaged
 - **AND** the next cycle with capacity considers that candidate again, without the item needing
   an edit
 
 #### Scenario: An untriaged item is not suppressed
 
-- **WHEN** an item is left untriaged because the pool was held
+- **WHEN** an item is left untriaged because every seat serving the role was held
 - **THEN** nothing records it as handed back, deferred or quiet
 - **AND** it needs no reply and no edit to be worked once capacity returns
 
 #### Scenario: The reason the call did not happen does not change the handling
 
-- **WHEN** a candidate reaches the model stage and no call is made about it, because the pool is
-  held, because the seat the budget gate named for the call has no readable credential, or because the cycle reached
-  its cap on model calls first
+- **WHEN** a candidate reaches the model stage and no call is made about it, because every seat
+  serving the role is held, because the seat the budget gate named for the call has no readable credential, or
+  because the cycle reached its cap on model calls first
 - **THEN** it is recorded as untriaged with that reason and holds its source's mark back
 - **AND** which of those it was makes no difference to whether the item comes back
 

@@ -70,17 +70,18 @@
   Evidence: on 2026-12-12 an edit to a comment on that pull request moved the pull request's `updated_at` to the edit's own time, and `issues?since=` listed the pull request 4 seconds after the edit, [PR 51 in igor-throwaway-tests](https://github.com/adamstallard/igor-throwaway-tests/pull/51) (igor-throwaway-tests is a private repository; its links open only for its collaborators)
 - **Rationale: A mention waiting for a seat is told when one returns.**
   The reply giving the hour a seat is back is posted even on an item a discovery query returns,
-  as an exception to `work-triage`'s ban on commenting on a candidate while no seat has headroom.
+  as an exception to `work-triage`'s ban on commenting on a candidate while every seat serving the
+  role is held.
   Without that exception, the ban would block the reply on every cycle for an item in the role's
   query and lane: triage cannot judge such an item without a seat, so it holds discovery's
   watermark below it and is a candidate again each cycle. The person who mentioned the Igor
   there would hear nothing until a seat was back and the reply no longer mattered.
-  Under #143, which archives before this change, a seat's owner, the person whose subscription
-  it is, keeps back a share of it, and a seat at or past the line that share sets is not one the
-  role can spend. While every seat of the role is at or past its line, a mention waits as for a
-  spent seat, with the same reply, since answering would spend the share the owners keep back.
-  The line rises through the window, so the hour in that reply can come before the seat's reset.
-  The requirement *A mention waiting for a seat is told when one returns* gains this rule from #143's text when this change archives, by task 9.1.
+  The requirement uses #143's *a seat it can spend*, since #143 archives before this change. A
+  seat's owner, the person whose subscription it is, keeps back a share of it, and a seat at or
+  past the line that share sets is not one the role can spend. While every seat of the role is at
+  or past its line, a mention waits as for a spent seat, with the same reply, since answering
+  would spend the share the owners keep back. The line rises through the seat's usage window, so a
+  seat can be spent again before its reset, and the hour in that reply can come before it.
   Evidence: a candidate left untriaged holds its source's watermark back, [work-triage spec](../work-triage/spec.md); a seat at or past its line is not one the role can spend, and the line rises through the window, [#143](https://github.com/adamstallard/igor/pull/143)
 - **Rationale: A paused role's held mention gets only the pause reply.**
   A pause has no known end, so the hour a seat is back would promise an answer the pause may
@@ -229,14 +230,15 @@
 - **Rationale: No answer-only mention is held for a refused-command condition.**
   A refused-command condition stops the role, yet *No answer-only mention is held for a refused-command
   condition* excepts from the hold a mention whose run would only answer it and claim no
-  item, and `stuck-conditions`' *No refused-command condition applies to a run that claims nothing*
+  item, and `stuck-conditions`' *A refused-command condition stops no run that claims nothing*
   lets that run start.
   Such a run may answer, as for "why does this fail?", without running the command, so it cannot
   be relied on to test the fault: as a probe it could clear the condition uncured. Held, it would
   wait until a discovered item probes and clears the condition, since allowing the command does
   not clear the condition, only a probe whose run does not meet the fault again; for a role asked
   mostly questions, such an item may never come. So the mention is answered, and its run's row in
-  the execution log neither counts toward that condition, nor resets its count, nor clears it.
+  the execution log is no evidence about the command, as `stuck-conditions`' *A run that claims
+  nothing is no evidence about a refused command* says.
   Evidence: `exercisedNothing` treats a run as testing nothing only where it started no worker or its credential was refused, so a worker run with no commands counts as a probe's test of a refused-command condition and would clear it, [src/conditions.ts](../../../src/conditions.ts)
 - **Rationale: An answer-only run gets an issue from another repository only as a link unless that repository is public.**
   A run answering a mention on the Igor's pull request draws on the issue the pull request is for,
