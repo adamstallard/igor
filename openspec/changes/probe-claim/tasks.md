@@ -48,7 +48,12 @@
       already refuses a truncated tree. Test: *A log of more than 1,000 partitions is listed
       whole*
 - [ ] 1.3 A void row ends only the probe row whose identifier it carries, wherever it lands; a
-      probe's run row carries the identifier of each probe row of its bid, and ends only those
+      probe's run row carries the identifier of each probe row of its bid, and ends only those.
+      Every row the run writes, at any of its steps, carries those identifiers. `conditionOf`
+      reads the first of the run's rows in storage order after a probe row as that probe row's
+      run row, and the run's other rows, any filed ahead of the probe row included, as run rows
+      that are not its end and start no cooldown.
+      Test: *A probe run's later meeting row starts no cooldown*
 - [ ] 1.3a In `conditionOf`, take a probe row's one end as the first in storage order of a run row filed after the
       probe row and a void row naming it, unless a 14-minute gap in its stamps, counted as just
       before the first stamp after the gap, or, whenever it lands, a judgement row omitting the
@@ -124,14 +129,19 @@
       with the others*, *No bid follows a settling run row* and *A row given up before judging
       does not reopen it*
 - [ ] 2.11 The Igor that judges appends a judgement row of a new kind, naming the condition key,
-      the occurrence row that started the cooldown, the verdict and every probe row of the cooldown
-      its read showed. `conditionOf` takes the
+      the occurrence row that started the cooldown, the verdict, every probe row of the cooldown its read showed,
+      and the identifier of each meeting row naming no probe row, run or `check`, that the read
+      counted in the cooldown. `conditionOf` counts such a meeting row that is filed in a judged
+      cooldown but missing from its judgement row as though filed after that judgement row: after
+      a clearing judgement as a recurrence of the cleared condition, after a stopping one in the
+      cooldown of the first occurrence row after the judgement row. `conditionOf` takes the
       verdict from the first judgement row of the cooldown in storage order, and treats a probe
       row of the cooldown that row does not list as ended. An Igor that finds no judgement row,
       with the cooldown ready to judge, judges it, so a failed or given-up append is written again
       at the next read. Tests: *A judgement row lists the probe rows it judged*, *A probe row landing
-      after the judgement row ends nothing*, *A judgement row that fails to land is written again*
-      and *Two judgement rows for one cooldown agree*
+      after the judgement row ends nothing*, *A judgement row that fails to land is written again*, *Two judgement rows for one cooldown
+      agree* and *A meeting row landing after a clearing judgement counts toward reopening the
+      condition*
 - [ ] 2.12 Judge only from a fresh read through task 1.5's `readLog`, made at least a probe
       settle interval, by the judging Igor's clock, after its first read that showed a run row of the cooldown that met the condition or counted as clearing, and judge nothing from it where task 2.3's read would
       fail. Tests: *A judging read shows a probe row landed before it*, *A read before the probe
@@ -159,9 +169,9 @@
       first cooldown's occurrence row*
 - [ ] 2.15 For a condition that probes clear, count as clearing only a probe item's run row that
       is its probe row's end. Count a run row that names no probe row, whether its run began
-      before its condition stopped the scope or since, such as a catch-up run, and a `check` row, as a recurrence where it meets the condition, in the
-      cooldown whose occurrence row is the latest before it in storage order; where it does not
-      meet the condition, it settles nothing. A seat probe's `check` row, which #143's requirement makes a probe of the seat's credential
+      before its condition stopped the scope or since, such as a catch-up run, and a `check` row, as a recurrence where it meets the condition. It counts in the cooldown whose occurrence row is the latest before it in storage order. The exception is a row
+      that a judgement row of that cooldown does not name, which counts as task 2.11 says. Where it does not meet
+      the condition, it settles nothing. A seat probe's `check` row, which #143's requirement makes a probe of the seat's credential
       condition, clears that condition as #143 says. Tests: *A
       clearing run already under way settles nothing*, *A meeting run already under way starts a
       new cooldown*, *A meeting check row is a recurrence* and *A check row that is no probe and
@@ -273,9 +283,11 @@
         the item, so their text must say the service probes once the probe is due
       - #150 (`follow-the-two-gate-workflow`): its drafts condition clears on visible signals and its
         spec-check condition on a check at the start of a cycle, so neither takes a probe. While any
-        other condition, such as a seat's, stops a role, #150 makes a resume of one of the role's
-        artifacts, to read it, revise it or start its phase two, that condition's probe item, so
-        such a resume bids and ends its probe rows as any probe item does. #150 at 27352ffa cites
+        other condition, such as a seat's, stops a role, #150 must make a resume of one of the role's
+        artifacts, to read it, revise it or start its phase two, that condition's probe item, so such a resume bids and ends its probe rows as any probe item
+        does, and every row its run writes, at each of its steps, names those probe rows, as *A
+        probe row names its bid, and a void row the probe row it ends* requires, so its later
+        rows settle nothing and one resume counts as at most one recurrence. #150 at 27352ffa cites
         this change's *A held scope stops only claims and bids* for a finish, its resume that
         completes a killed run; that citation stays. It still names *A run already under way
         counts in the cooldown it lands in*, which this change no longer has, in *An open

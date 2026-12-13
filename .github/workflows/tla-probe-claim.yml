@@ -5,26 +5,29 @@
 # cooldown are judged once no bid is still in flight, and how that judgement is
 # recorded in a row of the log.
 #
-# The models allow two probe items of one cooldown to run at once in three ways. At midnight, a
-# probe row that lands late may go into the earlier day's file, ahead of the probe
-# row another Igor already read as the one deciding which Igor takes the item; whether such a landing ever lets a
-# second item be taken is unproven, as
+# The models allow for two probe items of one cooldown running at once in three ways.
+# First, at midnight a probe row may land late in the earlier day's file, ahead
+# of a probe row another Igor already read. Another Igor read that row as
+# deciding who takes the item. Whether such a landing ever lets a second item be
+# taken is unproven, as
 # openspec/specs/stuck-conditions/decisions.md says, so the models allow for
 # it. A probe row whose keepalives all fail lapses while its item still runs.
 # And an Igor may void its probe row and then run its item anyway.
 #
 # ProbeClaimMember and ProbeClaimJudge allow for a late midnight row in every
-# configuration. Of the configurations that must pass, they allow a lapse only
-# in ProbeClaimJudgeLapse.cfg, ProbeClaimJudgeUnderWay.cfg and
-# ProbeClaimMemberLapse.cfg; negative configurations may allow one too. ProbeClaim allows a
+# configuration. Of their configurations that must pass, only two allow a lapse,
+# ProbeClaimJudgeLapse.cfg and ProbeClaimMemberLapse.cfg; negative
+# configurations may allow one too. ProbeClaim allows a
 # lapse in ProbeClaimLiveLapse.cfg and ProbeClaimLivenessLiveLapse.cfg. Among the
-# configurations that must pass, only ProbeClaimJudgeLapse.cfg and
-# ProbeClaimJudgeUnderWay.cfg let an item void its row and then run, and only in
-# ProbeClaimJudgeUnderWay.cfg can runs that name no probe row land rows.
+# configurations that must pass, only ProbeClaimJudgeLapse.cfg lets
+# an item void its row and then run, and only in ProbeClaimJudgeUnderWay.cfg
+# can runs that name no probe row land rows and a probe run write a row after
+# its run row.
 #
 # Items of two cooldowns can also run at once
-# after the condition clears another way than by a probe's run, as when what the
-# condition's runs observe changes (a new discriminator), and reopens; the configurations of
+# after the condition clears another way than by a probe's run and then
+# reopens. One such clear is a change in what the condition's runs observe, a
+# new discriminator. The configurations of
 # ProbeClaimMember named *Clear* check that case, and ProbeClaimKeysClear.cfg
 # checks that such a clear of one condition leaves an item's probe row for
 # another condition holding.

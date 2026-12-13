@@ -43,9 +43,9 @@ complete list of them, and SHALL fail whole if one of them, or their list, is un
 
 An Igor bids with one probe row per key its item probes. The row SHALL name that key, the current
 cooldown's occurrence row as its bid read it, the item and a unique identifier, and SHALL count in
-that cooldown whatever its storage order. A void row SHALL name the identifier of the probe row it
-ends. A probe item's run row SHALL name each probe row of its bid, ending each one it is filed
-after.
+that cooldown whatever its storage order. A void row SHALL name the probe row it ends. Every row a
+probe item's run writes SHALL name each probe row of its bid. The first of them after a probe row in
+storage order is its run row and ends it; the rest, even one filed ahead of it, start no cooldown.
 
 #### Scenario: A void row names the probe row it ends
 
@@ -59,6 +59,13 @@ after.
 - **WHEN** an Igor's item probes a role's condition and a seat's, its probe rows for both keys
   decide, and it runs the item
 - **THEN** the item's run row names the identifiers of both probe rows, and ends both
+
+#### Scenario: A probe run's later meeting row starts no cooldown
+
+- **WHEN** a probe item's run row meets the condition and starts the next cooldown, and a later
+  step of the same run writes a row that meets the condition again
+- **THEN** that later row names the probe row, is not its end, and starts no cooldown, so the run
+  counts as one recurrence
 
 #### Scenario: A probe row filed after a new occurrence stays in its own cooldown
 
@@ -713,6 +720,21 @@ again. Every Igor SHALL take the cooldown's judgement from its first judgement r
 - **THEN** both name the same verdict, since each judgement was made from a read taken once every probe item had ended, though
   they may list different probe rows; every Igor takes the judgement from the first in storage
   order
+
+### Requirement: A judgement row names the meeting rows its read showed
+
+A judgement row SHALL name the identifier of each meeting row naming no probe row, run or `check`,
+that its read counted in the cooldown. Such a row filed in that cooldown that the judgement row
+does not name SHALL be no occurrence row of the judged cooldown and SHALL count as though filed
+after the judgement row: after a clearing judgement, as a recurrence of the cleared condition;
+after a stopping one, in the cooldown of the first occurrence row after the judgement row.
+
+#### Scenario: A meeting row landing after a clearing judgement counts toward reopening the condition
+
+- **WHEN** a cooldown is judged clearing, and a run already under way then lands a row that meets
+  the condition, filed in that cooldown before the judgement row
+- **THEN** the judgement stands and the condition cleared, and that row counts after it, as a
+  recurrence toward the condition reopening
 
 ### Requirement: An Igor whose clock is more than 2.5 minutes off bids for no probe
 
