@@ -187,8 +187,7 @@ another repository only as a link unless that repository is public* covers answe
 Where a mention's work is claimed, or the issue it asks for is filed, in a repository other than
 the mention's, the Igor SHALL do it only for a requester who also has write access in that
 repository, read the way *Authority to instruct is write access on the artifact* reads write
-access, and otherwise only answer. Where that read fails, the mention SHALL wait, as for a failed
-read of its author's write access.
+access, and otherwise only answer.
 
 #### Scenario: A writer of one repository files nothing in another
 
@@ -201,6 +200,14 @@ read of its author's write access.
 - **WHEN** someone with write access to the repository of the Igor's pull request, but none to the
   repository of the issue it is for, chooses an option the Igor offered on that pull request
 - **THEN** the Igor answers only, and claims and pushes nothing
+
+### Requirement: A failed read of write access in another repository leaves the mention waiting
+
+Where the read fails of a requester's write access in the other repository that *Work in another
+repository needs write access there* names, the mention SHALL wait, keeping its triage verdict,
+until a read succeeds or 24 hours of failed reads have it marked unanswerable, as
+`directed-interaction`'s *A waiting mention no run can answer is released* marks a mention whose
+author's write access cannot be read.
 
 #### Scenario: A failed read of write access in the other repository leaves the mention waiting
 
@@ -241,8 +248,9 @@ triaged afresh. An option a mention chose SHALL be acted on at most once.
 A run doing work that a mention started SHALL write the start and end records that
 `directed-interaction`'s *An answer-only run is recorded where it starts and ends* specifies. Its
 end record SHALL say whether it replied, handed off answering the mention, handed off for a spent
-seat, was stopped, failed, found the mention unanswerable, or was left to be started over as *A run
-that ends to be started over leaves its mention waiting* says.
+seat, was stopped, failed, met its condition's fault again as a probe, found the mention
+unanswerable, or was left to be started over as *A run that ends to be started over leaves its
+mention waiting* says.
 
 #### Scenario: A stopped pickup is not run again for its mention
 
@@ -280,10 +288,12 @@ the mention waits for the later run.
 
 ### Requirement: A failed work run says so
 
-A run doing work that a mention started, which fails other than on a spent seat budget or by being
-left to be started over, SHALL post the failure reply of `directed-interaction`'s *A mention being
-answered counts as being acted on*, linking the mention: that it could not do the work and that the
-mention's author may mention the Igor again once the fault is fixed. That reply answers the mention.
+A run doing work that a mention started, which fails, SHALL post the could-not-answer reply that
+`directed-interaction`'s *A mention being answered counts as being acted on* defines, linking the
+mention, except where its seat's budget was spent, it was left to be started over, or it was a
+stuck condition's probe meeting that fault again, which leaves the mention held. Where the run
+posts a handoff for its failure, the handoff SHALL carry the reply, which is the mention's one
+answer.
 
 #### Scenario: A pickup that fails says so
 
@@ -353,8 +363,7 @@ A go-ahead from someone with write access that lifts a stop and names an option 
 SHALL choose that option and SHALL reach triage as a mention, an exception to three rules that keep
 a go-ahead lifting a stop out of the mentions source: *A stop is read as a stop, never as a
 request*, *Authority to instruct is write access on the artifact* and *A mentions source with no
-watermark finds what still waits*. A stop naming an option stays only a stop. The choice SHALL wait
-for a seat.
+watermark finds what still waits*. A stop naming an option stays only a stop.
 
 #### Scenario: A go-ahead's option waits for a seat
 
@@ -376,6 +385,20 @@ for a seat.
 - **WHEN** someone with write access replies "@igor-backend go ahead with 2b" on a pull request
   where that Igor was stopped and offered question 2, while a seat has headroom
 - **THEN** the stop is lifted, and the Igor acts on option b of question 2
+
+### Requirement: A go-ahead's chosen option is held as a mention is
+
+Where no seat can pay for it or its role is paused, the choice a go-ahead names under *A go-ahead
+that names an option chooses it* SHALL be held, with the seat-wait or pause reply, as any mention
+is. This is an exception to `directed-interaction`'s *A mention waiting for a seat is told when one
+returns* and *A mention waiting while its role is paused is told so*, which never hold back a
+go-ahead that lifts a stop.
+
+#### Scenario: A go-ahead's option waits for a pause
+
+- **WHEN** someone with write access comments "@igor-backend go ahead with 2b" on a pull request
+  where that Igor was stopped and offered question 2, while a condition pauses the role
+- **THEN** the stop is lifted at once, and the choice of option b is held back with the pause reply
 
 ### Requirement: Under a refused-command condition a mention is held only once triage gives it work
 
@@ -427,7 +450,8 @@ it.
 ### Requirement: A requested item records who asked and what they said
 
 Where work is done because somebody asked, the run's entry in the execution log on the state branch
-SHALL name the requester and carry their words.
+SHALL name the requester, and SHALL carry their words where `visibility-guard` lets a run's records
+carry content.
 
 #### Scenario: A request is traceable to its requester
 
@@ -643,6 +667,13 @@ the stop.
 - **WHEN** a filing run has called `createIssue` and the issue is open, and someone then stops the
   Igor on the mention's item
 - **THEN** the run still replies with the issue's link, and its end record says it filed the issue
+
+#### Scenario: The fixed reply for a filed issue is posted after a stop
+
+- **WHEN** the execution log records an issue filed for a mention, no reply answers the mention,
+  and someone stopped the Igor on the mention's item after the filing run's last read before
+  `createIssue`
+- **THEN** the serving process still posts the fixed reply with the issue's link
 
 ### Requirement: A filing run records its intent before it files
 

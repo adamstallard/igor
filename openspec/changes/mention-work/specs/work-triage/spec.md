@@ -46,6 +46,20 @@ and triage SHALL record a skip.
 - **WHEN** someone with write access asks the Igor to fix an open issue outside the role's lane
 - **THEN** triage records a skip, and the Igor answers the mention
 
+### Requirement: A mention's candidate meets the deferral gate after its verdict
+
+Triage SHALL apply the deferral gate to a mention's candidate triaged under *A requested candidate
+enters triage as an ordinary candidate* after the model stage, not before it as *Triage runs in
+three stages, cheapest first* places the gate, and SHALL let a verdict naming a filing through the
+gate. Any other verdict on a handed-back item that nothing has answered SHALL get only an answer.
+
+#### Scenario: A filing verdict on a handed-back item passes the gate
+
+- **WHEN** an issue was handed back and nobody has replied on it since, and someone with write
+  access, on the Igor's pull request for that issue, asks the Igor to file another issue
+- **THEN** the model stage gives a filing verdict, the deferral gate lets it through, and the
+  requested new issue is filed
+
 ### Requirement: A proceed on a mention's candidate names the work it gets
 
 Where triage proceeds on a mention's candidate that *A requested candidate enters triage as an

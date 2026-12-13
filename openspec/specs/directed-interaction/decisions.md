@@ -333,11 +333,10 @@
   run that asks, which the guard covers. One case remains, arising only where the store, the
   repository holding the state branch, is made public after the cycle that handed the mention on:
   a mention on a private pull request for a public issue. Its run works the public issue, so the
-  guard re-reads only the public repository and would write the private words. #220 is required,
-  through its line in the archive order issue #204, to re-read the mention's repository too; #220's
-  text at 80e8d729 does not carry that re-read, so this case is an open gap, which #204 holds
-  #220 to close; this change adds no guard of its own. The gap is accepted until then, since it
-  needs a store made public after a mention was handed on. One guard then
+  guard re-reads only the public repository and would write the private words. Closing that needs
+  the guard to re-read the mention's repository too, which is `visibility-guard`'s to add. This change adds no guard of its own: the case needs a
+  store made public after a mention was handed on, and a second guard here would duplicate that
+  change's. One guard then
   keeps private words off a public state branch, rather than this change also writing a link in
   place of the words.
   Evidence: #220's guard keys on the run's repository, [visibility-guard spec](https://github.com/adamstallard/igor/pull/220)
@@ -353,7 +352,7 @@
   It takes the intent's time from GitHub's clock, so the host's clock plays no part, and lists
   from 150 seconds before it, a margin judged, not measured, against GitHub's servers' clocks
   differing, that costs only a few more issues listed. So neither the lag nor any clock, the host's or GitHub's, makes the run miss an issue an earlier
-  call opened. Only a lost state branch, which loses the intent too, can cost a second issue,
+  call opened. Within one Igor, only a lost state branch, which loses the intent too, can cost a second issue,
   accepted as a lost state branch's second reply is. The chat path still finds an earlier issue
   by search; issue [#258](https://github.com/adamstallard/igor/issues/258) is to move it to a
   record of the same kind.

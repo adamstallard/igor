@@ -15,8 +15,9 @@
       `directed-interaction`'s answer. A role whose `allow` lacks `comment` gets no work from a
       mention, filing included, and posts nothing for it
 - [ ] 1.2 A mention that may get work goes through the lane and the model stage like any
-      candidate, and keeps triage's held and closed skips and the deferral gate; only a filing run
-      passes the gate (4.6a). Of triage's skips, a mention that may get work gets past only the
+      candidate, and keeps triage's held and closed skips and the deferral gate, which it meets after
+      the model stage; the gate lets a filing verdict through (4.6a), and any other verdict on a
+      handed-back item that nothing has answered gets only an answer. Of triage's skips, a mention that may get work gets past only the
       in-flight skip, and only where it is on the Igor's own open pull request, so it reaches triage as the item that pull request is for. On a proceed,
       its model stage's verdict also names the work: a pickup of the open issue;
       work on the Igor's own artifact, such as acting on a recorded option; or filing an issue,
@@ -29,8 +30,9 @@
       first; filing an issue takes none (4.2). Where the filed issue, or the item the work is for, lands in another repository than the
       mention's, such as the repository of the issue the Igor's pull request is for, read the
       requester's write access there too, and where they lack it, only answer: do no work there
-      and file no issue. Where that read fails, keep the mention waiting, as `directed-interaction`'s
-      task 2.4 does for a failed read of the author's write access. On an artifact the Igor authored, the item is the one the artifact is
+      and file no issue. Where that read fails, keep the mention waiting with its triage verdict
+      in the execution log, as 2.2 keeps one, and mark it unanswerable after 24 hours of failed reads, as
+      `directed-interaction`'s task 1.1b marks a mention whose author's write access cannot be read. On an artifact the Igor authored, the item is the one the artifact is
       for, found through the tracker adapter's link from the artifact; a push to the artifact
       claims it too, and the artifact holds no claim. Where the claim fails, answer only
 - [ ] 1.5 Have `directed-interaction`'s mentions source (its task 1.2c) also skip a mention whose
@@ -45,15 +47,17 @@
       mention and answers it, unless posted when the run's seat was spent. A run doing work starts as any pickup does and also writes start and end records
       naming the mention, as `directed-interaction`'s task 3.3 has an answer-only run write, its
       end record saying whether it replied, handed off answering the mention, handed off for a
-      spent seat, was stopped, failed, found the mention unanswerable, or was left to be started
-      over. A run left to be started over, one that ends without publishing because a step could
+      spent seat, was stopped, failed, was the probe of a stuck condition and met that condition's fault again (posting no
+      failure reply and leaving the mention held until the condition's next probe or its clearing, as
+      `directed-interaction`'s task 1.2h has a probe answer-only run do), found the mention unanswerable (marked so, as `directed-interaction`'s task 1.1b marks a mention,
+      which then stops waiting), or was left to be started over. A run left to be started over, one that ends without publishing because a step could
       not be taken in the `igor serve` process running it, such as #150's consistency read
       waiting for a seat longer than #150 lets it wait, posts no
       reply at all, neither an answer nor `directed-interaction`'s failure line, as *A run that ends to be started over leaves its mention waiting*
       says, and a handoff that the cause ending it requires does not link the mention. A run doing
       work that fails for any other cause but a spent seat replies with `directed-interaction`'s
       failure line (its task 3.3a), with "do this" in place of "answer this" in "I could not answer
-      this". Each of those ends answers the mention except the two below, so
+      this", carried in the handoff where the run posts one, so the mention gets one answer. Each of those ends answers the mention except the probe's, which leaves it held, and the two below, so
       `directed-interaction`'s task 1.2c skips a mention whose run replied, handed
       off answering it, was stopped, failed with its reply, or marked it unanswerable, and hands on
       again one whose run handed off for a spent seat or was left to be started over
