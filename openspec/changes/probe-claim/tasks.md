@@ -68,9 +68,9 @@
       once the previous one decides, and is taken only where its row decides for every key; change
       `probe` in `src/wiring.ts`, which appends every key's row at once
 - [ ] 2.2 Give a probe row's append and a keepalive's append, and no other append, a deadline of 30 seconds, task 4.1's
-      figure, that bounds the whole append, which is not retried, and set the probe settle
+      figure, that bounds the whole append, and retry no probe row's append, and set the probe settle
       interval to the longer of twice that deadline and the deadline plus 5 minutes, which is 5
-      minutes 30 seconds
+      minutes 30 seconds. Test: *The probe settle interval is 5 minutes 30 seconds*
 - [ ] 2.3 The read in 2.1 fails as a whole, and the caller voids its rows, where the list of
       partitions or any partition's read fails, rather than return a shorter log that looks
       whole. Task 1.5 makes `readLog` read every partition from yesterday on fresh, so this
@@ -83,12 +83,14 @@
 - [ ] 2.6 Apply 2.1 to 2.5 at every caller: both loops in `src/serve.ts`, and the claim, catch-up
       and cycle paths in `src/cli.ts`
 - [ ] 2.7 In `src/state.ts`, keep the `Date` header of the latest GitHub response and the Igor's
-      clock reading when it arrived; in `probe` in `src/wiring.ts`, before each bid and each
-      judging read, compare the two.
-      Beyond 2.5 minutes apart, bid for no probe and judge no cooldown, and write to the
-      process's output, not the execution log, how far off the clock is. Tests: *An Igor whose
-      clock is 3 minutes off bids for no probe* and *An Igor whose clock is 3 minutes ahead
-      judges no cooldown*
+      clock reading when it arrived, and compare the two before each bid in `probe` in
+      `src/wiring.ts`, before each keepalive in task 1.2c's keepalive, and before each judging
+      read in task 2.9's judgement.
+      Beyond 2.5 minutes apart, bid for no probe, append no keepalive and judge no cooldown, and
+      write to the process's output, not the execution log, how far off the clock is. Tests: *An
+      Igor whose clock is 3 minutes off bids for no probe*, *An Igor whose clock is 3 minutes
+      ahead judges no cooldown*, *An Igor whose clock steps back during a probe run stops its
+      keepalives* and *An Igor whose clock is 1 minute off bids as usual*
 - [ ] 2.9 Judge a condition's probe outcome once every probe row taken in the cooldown has ended: it
       clears where at least one probe run counts as clearing and none meets it, and stops the scope
       for a cooldown longer than the one before where one meets it. A meeting run's row that lands
@@ -257,6 +259,10 @@
         the scope*, a probe is due only once no probe row holds the scope as well. #82's text must
         say that the instant its listing shows is when the cooldown passes, the earliest the probe
         can be due, and that a probe row still holding the scope can delay it
+      - #150 (`follow-the-two-gate-workflow`): its *A probe's step row counts as the probe item's
+        run row* states again what this change's *A row that names probe rows as ending them is
+        their run row* states. #150's text must cite this change's requirement instead, and have
+        its step row name the probe rows it ends
       - #150 (`follow-the-two-gate-workflow`), needs apart from its keys: its two-phase probe run
         writes its run row at the observing step, before the consistency read, fix round, second
         read and archive step that follow its worker's push, and keeps its keepalive going until

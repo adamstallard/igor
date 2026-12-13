@@ -190,12 +190,12 @@ is unended; no other decides meanwhile, save a row its Igor gave up on that land
 
 ### Requirement: A probe's append deadline and probe settle interval are fixed in code
 
-The append deadline is how long an Igor waits for a probe row's append, which it does not retry,
-before treating it as failed; a keepalive's append has it too. The probe settle interval,
-distinct from `work-claiming`'s, is the longer of twice the deadline and the deadline plus the 5
-minutes of clock skew allowed. Both SHALL be fixed in code, not configured, because every Igor's
-probe settle interval must cover every other Igor's deadline plus that skew, which per-role values
-would not.
+The append deadline, 30 seconds, is how long an Igor waits for a probe row's or keepalive's
+append before treating it as failed; a probe row's append is not retried. The probe settle
+interval, distinct from `work-claiming`'s, is the longer of twice the deadline and the deadline
+plus the 5 minutes of skew the clock check allows, so 5 minutes 30 seconds. Both SHALL be fixed in
+code: per-role values could leave one Igor's settle interval short of another's deadline plus
+that skew.
 
 #### Scenario: An append past its deadline counts as failed
 
@@ -216,15 +216,11 @@ would not.
 - **THEN** both use the same append deadline and probe settle interval, the ones Igor's code
   fixes
 
-#### Scenario: A short append deadline sets the probe settle interval at it plus 5 minutes
+#### Scenario: The probe settle interval is 5 minutes 30 seconds
 
-- **WHEN** the append deadline is 3 minutes
-- **THEN** the probe settle interval is 8 minutes
-
-#### Scenario: A long append deadline sets the probe settle interval at twice it
-
-- **WHEN** the append deadline is longer than 5 minutes
-- **THEN** the probe settle interval is twice the append deadline
+- **WHEN** an Igor's probe row lands
+- **THEN** that Igor rereads the log 5 minutes 30 seconds after the row lands, by its own clock:
+  the 30-second append deadline plus 5 minutes, which is longer than twice the deadline
 
 ### Requirement: A probe is due once its cooldown has passed and no probe row holds the scope
 
@@ -356,10 +352,10 @@ SHALL settle nothing and spend nothing, and ends a probe row only by the gap rul
 
 A probe row SHALL end for good where 14 minutes or more separate two consecutive stamps among its
 own, its keepalives' and its run or void row's: no later keepalive revives it, and its run row
-SHALL settle nothing, neither clearing nor meeting the condition, as with a voided item. The 14
-minutes are the lapse bound less the skew and the append deadline, rounded down, because a
-keepalive landing after a reader read the row as lapsed is then always at least that far from
-the stamp before it.
+SHALL settle nothing, neither clearing nor meeting the condition nor being an occurrence row. The
+14 minutes are the lapse bound less the skew and the append deadline, rounded down, so a
+keepalive landing after any reader read the row as lapsed is at least that far from the stamp
+before it.
 
 #### Scenario: A keepalive after a lapse revives nothing
 
@@ -628,12 +624,11 @@ again. Every Igor SHALL take the cooldown's judgement from its first judgement r
 
 ### Requirement: An Igor whose clock is more than 2.5 minutes off bids for no probe
 
-Before each probe bid or judging read, an Igor SHALL compare the `Date` header of its latest
-response from GitHub with its own clock's reading when that response arrived. When they are more
-than 2.5 minutes apart, it SHALL bid for no probe and judge no cooldown, though it takes other
-items, because the rules here assume any two Igors' clocks agree within 5 minutes, true when each is
-within 2.5 minutes of GitHub. It SHALL also write that offset to its own output, not the execution
-log.
+Before each probe bid, keepalive or judging read, an Igor SHALL compare the `Date` header of its
+latest response from GitHub with its own clock's reading when that response arrived. While they
+are more than 2.5 minutes apart, it SHALL bid for no probe, append no keepalive, judge no cooldown
+and write the offset to its own output, not the execution log, though it takes other items: two
+Igors each within 2.5 minutes of GitHub are within the 5 minutes of skew the rules here allow.
 
 #### Scenario: An Igor whose clock is 3 minutes off bids for no probe
 
@@ -650,6 +645,12 @@ log.
 - **THEN** it appends no judgement row, since it reads a probe row's lapse, which decides whether
   every probe row has ended, by a clock outside the skew the lapse bound allows
 - **AND** it still takes an item that probes no condition
+
+#### Scenario: An Igor whose clock steps back during a probe run stops its keepalives
+
+- **WHEN** an Igor's clock falls 10 minutes behind GitHub's while its probe item runs
+- **THEN** it appends no keepalive while its clock stays that far off, so its probe row lapses
+  for every reader and stays ended, and its run goes on, its run row settling nothing
 
 #### Scenario: An Igor whose clock is 1 minute off bids as usual
 

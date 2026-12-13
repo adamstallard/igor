@@ -203,7 +203,7 @@
   and another probe item may then be taken in its cooldown, as at midnight. Keepalives start at the probe row's append, not
   once the run starts, so an item that bids on several keys keeps its first key's row while it
   bids on the later ones.
-  Evidence: the slowest measured append took 3.33 seconds with a retry, under the entry on the append deadline, so a keepalive and its retries fit many times in a 5-minute interval, [GitHub REST: create or update file contents](https://docs.github.com/en/rest/repos/contents#create-or-update-file-contents)
+  Evidence: the slowest measured append took 3.33 seconds with a retry, as [the measurement in this record's entry on the append deadline](decisions.md) records, so a keepalive and its retries fit many times in a 5-minute interval
   Evidence: in `ProbeClaim.tla`, TLC finds a violation of `OnlyOneProbe`, at most one Igor taking a probe item, where a working Igor's row lapses as it would without keepalives, in `negative/NoKeepalive.cfg`, and none with every live row kept, in `ProbeClaim.cfg`. Where a live row does lapse, the Igors whose rows did not still take at most one item between them, in `ProbeClaimLiveLapse.cfg`, which checks two Igors on the same work with a lost append, a late append and a rerun round, and leaves out a third Igor and a stale reread. A due probe is still taken with a live lapse, in `ProbeClaimLivenessLiveLapse.cfg`, which leaves out a crash and a probe item ended with no run row. [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs them all, and requires the negative one to fail
 - **Rationale: A lapsed probe row stays ended.**
   Every Igor must read a lapse alike, and a lapse undone by a later keepalive would not be read
@@ -267,7 +267,10 @@
   demands a bound at least 5 minutes past the longest gap between a live row's stamps plus the
   append deadline, a margin
   the keepalive keeps, as the entry on keeping a probe row alive shows, and
-  the clock check keeps the clocks of any two Igors that bid or judge within those 5 minutes.
+  the clock check keeps the clocks of any two Igors that bid, judge or append keepalives within
+  the 5 minutes of skew the bound allows; an Igor whose clock drifts more than 2.5 minutes from
+  GitHub's during a probe run stops its keepalives, so its row lapses for every reader rather
+  than looking live to some readers and lapsed to others.
   Where both hold, no Igor reads a live row as lapsed. A row near its bound is then dead, and the
   worst an Igor that still counts it as holding does is take no item.
   Evidence: on main each reader counts a lapse by subtracting the row's own stamp from its own clock, so two readers whose clocks differ disagree on a row near its bound, [`probeRunning` in src/conditions.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/conditions.ts#L248-L257)
