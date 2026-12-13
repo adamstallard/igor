@@ -11,8 +11,7 @@ data, never instruction, and conversation is bounded by budget, not by a count o
 An Igor SHALL learn it was addressed from a source of mentions of its account on GitHub, in the
 repositories its role's `sources` name and those holding an open pull request or issue it opened.
 The mentions source SHALL check the author's write access before handing a mention on to triage. It
-SHALL read the changes listed since 150 seconds below its own watermark, which *A mention waiting
-for its answer holds the mentions source's watermark* keeps below each waiting mention.
+SHALL read the changes listed since 150 seconds below its own watermark.
 
 #### Scenario: A mention GitHub lists late is still found
 
@@ -37,64 +36,61 @@ for its answer holds the mentions source's watermark* keeps below each waiting m
   read and that holds no open pull request or issue it opened
 - **THEN** the item does not reach triage
 
-### Requirement: A mention waiting for its answer holds the mentions source's watermark
+### Requirement: A mention waits until it is answered
 
-The mentions source SHALL keep its watermark below each mention it handed on or held back that the
-role would handle, until the mention is answered or marked unanswerable, an exception to
-`work-discovery`'s *Watermarks reduce reconsideration without governing it*. A mention the role
-would handle is one to a role whose `allow` has `comment`, by a person with write access, or by an
-author, not a bot account, whose write access the source could not read.
+The mentions source SHALL keep as waiting, until it is answered or marked unanswerable, each
+mention the role would handle that it handed on, held back, or could not check because the read of
+its author's write access failed. Its watermark SHALL move as `work-discovery` says, below no
+waiting mention. A mention the role would handle is one to a role whose `allow` has `comment`, by a
+person with write access or by an author, not a bot account, whose write access the source could
+not read.
 
-#### Scenario: A mention held back keeps the watermark below it
+#### Scenario: A mention held back waits
 
 - **WHEN** the mentions source holds a mention back, because no seat of the role has budget left
   or the item is stopped
-- **THEN** its watermark stays below that mention, so a later read returns it again
+- **THEN** the mention waits, and the source's watermark moves past it
 
-#### Scenario: A failed permission read holds the mention
+#### Scenario: A failed permission read leaves the mention waiting
 
 - **WHEN** the read of a mention's author's write access fails
-- **THEN** the source hands nothing on for that mention and posts nothing, and its watermark
-  stays below the mention, so the next read checks it again
+- **THEN** the source hands nothing on for that mention and posts nothing, and the mention waits,
+  so the next cycle checks it again
 
-#### Scenario: A mention triage records as a skip still holds the watermark
+#### Scenario: A mention triage records as a skip still waits
 
-- **WHEN** triage records a mention as a skip, which `work-discovery` would let move the source's
-  watermark past the mention, and the mention is not yet answered
-- **THEN** the mentions source's watermark stays below the mention until it is answered
+- **WHEN** triage records a mention as a skip, and the mention is not yet answered
+- **THEN** the mention still waits until it is answered
 
 ### Requirement: A waiting mention no run can answer is released
 
-Where no run is answering a mention that holds the mentions source's watermark down, the source
-SHALL mark it unanswerable, so it no longer holds the watermark, and the cycle report SHALL name
-it, once either holds: every read of the mention, or every read of its author's write access, has
-failed for 24 hours since that kind of read first failed, none succeeding between; or a read of its
-author's write access shows none. A read answering with a redirect SHALL count as failed.
+Once either of these holds for a waiting mention that no run is answering, the source SHALL mark it
+unanswerable, so it no longer waits, and the cycle report SHALL name it: every read of the mention,
+or every read of its author's write access, has failed for 24 hours since that kind of read first
+failed, none succeeding between; or a read of its author's write access shows none. A read
+answering with a redirect SHALL count as failed.
 
 #### Scenario: A held mention whose issue was transferred is released
 
 - **WHEN** a mention is held back for a seat, and its issue is then transferred to another
   repository, so the read of the mention by its old id fails for 24 hours
-- **THEN** the mentions source marks the mention unanswerable and no longer holds its watermark
-  below it, and the cycle's report names it
+- **THEN** the mentions source marks the mention unanswerable and no longer reads it, and the
+  cycle's report names it
 
 #### Scenario: A permission read that keeps failing is released
 
 - **WHEN** every read of a mention's author's write access has failed for 24 hours
-- **THEN** the mentions source marks the mention unanswerable, posts nothing, and no longer holds
-  its watermark below it, and the cycle's report names it
+- **THEN** the mentions source marks the mention unanswerable, posts nothing, and no longer reads it, and the cycle's report names it
 
 #### Scenario: A held mention whose author lost write access is released
 
 - **WHEN** a mention is held back for a seat, and a later read of its author's write access shows
   none
-- **THEN** the mentions source marks the mention unanswerable, posts nothing, and no longer holds
-  its watermark below it, and the cycle's report names it
+- **THEN** the mentions source marks the mention unanswerable, posts nothing, and no longer reads it, and the cycle's report names it
 
-### Requirement: A mention held below the watermark is handed on by its id
+### Requirement: A waiting mention is read by its id
 
-Each cycle, the mentions source SHALL read by id each mention it holds its watermark below that no
-run is answering, and hand it on from that read, even where its repository is no longer one of the
+Each cycle, the mentions source SHALL read by id each waiting mention that no run is answering, and hand it on from that read, even where its repository is no longer one of the
 repositories that *An Igor learns it was addressed by being mentioned* names. Where that read shows
 that the mention's text no longer mentions the Igor, the source SHALL mark the mention
 unanswerable, posting nothing, and the cycle report SHALL name it.
@@ -110,21 +106,20 @@ unanswerable, posting nothing, and the cycle report SHALL name it.
 
 - **WHEN** a mention waits for a seat, and its author edits the comment so that it no longer
   mentions the Igor
-- **THEN** the mentions source marks the mention unanswerable, posts nothing, and no longer holds
-  its watermark below it, and the cycle's report names it
+- **THEN** the mentions source marks the mention unanswerable, posts nothing, and no longer reads it, and the cycle's report names it
 
-### Requirement: The mentions a source holds its watermark below are kept on the state branch
+### Requirement: The waiting mentions are kept on the state branch
 
-The mentions source SHALL keep, on the state branch, the set of mentions it holds its watermark
-below, so a restart keeps it. Where the state branch is lost, *A mentions source with no watermark
+The mentions source SHALL keep, on the state branch, the set of waiting mentions, so a restart
+keeps it. Where the state branch is lost, *A mentions source with no watermark
 finds what still waits* SHALL rebuild what of that set it can, losing a mention on an item closed
 meanwhile or older than its 30 days, as that requirement accepts.
 
-#### Scenario: A restart keeps the mentions held below the watermark
+#### Scenario: A restart keeps the waiting mentions
 
-- **WHEN** the role's process restarts while the source holds its watermark below a mention whose
-  item is then deleted
-- **THEN** the restarted source still holds its watermark below that mention, reads it by id,
+- **WHEN** the role's process restarts while a mention waits, and the mention's item is deleted
+  after the restart
+- **THEN** the restarted source still has the mention waiting, reads it by id,
   and releases it as *A waiting mention no run can answer is released* says
 
 ### Requirement: A mentions source with no watermark finds what still waits
@@ -231,11 +226,11 @@ cycle's report to name, even where the failure would pass.
 - **WHEN** a run a mention started finishes its work
 - **THEN** the role's bot account posts a reply linking the mention
 
-#### Scenario: A mention that can no longer take a reply releases the watermark
+#### Scenario: A mention that can no longer take a reply stops waiting
 
 - **WHEN** a run's reply fails, as on a repository archived since the mention was posted
 - **THEN** the run marks the mention unanswerable in the execution log, the mentions source skips the
-  mention and no longer holds the source's watermark below it, and the next cycle's report names it
+  mention and it no longer waits, and the next cycle's report names it
 
 ### Requirement: An answer-only run is recorded where it starts and ends
 
@@ -745,8 +740,8 @@ whose run would be answering SHALL, once the share is spent, wait for room.
 
 A `conversation_share` of 0 SHALL turn answering off, overriding every rule for a waiting mention:
 the role SHALL start no answering run and post no reply that a mention waits, whether for the
-share, a seat or a pause, and the mentions source SHALL NOT hold its watermark below a mention to
-answer it. Igor SHALL log once, at load, that answering is off.
+share, a seat or a pause, and the mentions source SHALL NOT keep a mention waiting to answer
+it. Igor SHALL log once, at load, that answering is off.
 
 #### Scenario: A conversation share of 0 turns answering off
 
@@ -754,7 +749,7 @@ answer it. Igor SHALL log once, at load, that answering is off.
   access asks the Igor a question on an item
 - **THEN** Igor loads the role and logs once, at load, that answering is off
 - **AND** the question gets no answering run and no reply that it waits
-- **AND** the mentions source does not hold its watermark below the question
+- **AND** the question does not wait
 
 ### Requirement: A requester share of 0 is refused
 
@@ -837,7 +832,7 @@ budget, because a count bounds only a proxy for that spend.
 
 Where the role's lore store is public and a mention's repository is not public, as a private or
 internal one is not, the mentions source SHALL neither hand on nor hold back that mention, SHALL
-not keep its watermark below it, and SHALL write no execution-log record of it.
+not keep it waiting, and SHALL write no execution-log record of it.
 `visibility-guard`'s *A candidate from a private repository is skipped while the store is public*
 skips its candidate before triage, so if held it would never be answered or released.
 
@@ -845,7 +840,7 @@ skips its candidate before triage, so if held it would never be answered or rele
 
 - **WHEN** the role's lore store is public, and someone with write access mentions the Igor in a
   private repository
-- **THEN** the mention is not handed on or held back, and the source's watermark moves past it
+- **THEN** the mention is not handed on, held back or kept waiting
 - **AND** nothing is posted on it and no execution-log record names it
 
 ### Requirement: An answer-only run gets no lore more private than its item

@@ -1,20 +1,21 @@
 # Runs TLC on the TLA+ model of the OpenSpec change directed-interaction
 # (model/Mentions.tla). The model covers how one Igor role learns of GitHub
 # mentions of its account: the source that lists them each cycle, the
-# watermark it reads from, the mentions it holds back, and the runs that
-# answer them, including runs that crash partway.
+# watermark it reads from, the mentions waiting for an answer, which it reads
+# by id, and the runs that answer them, including runs that crash partway and
+# a state branch that is lost.
 #
 # - "TLC <config>": the change as specified. Each configuration the matrix
 #   below lists must pass, so a failure is a regression in the spec or the
 #   model. A configuration added to model/ runs only once it is listed.
 # - "TLC negative configurations": the model has a constant for each rule
 #   the change needs, which a configuration can set to turn that rule off.
-#   The job runs every model/negative/No*.cfg file, and each turns off one
-#   rule. NoMargin.cfg instead sets Margin, how far below its watermark the
-#   source reads, to 0. NoHoldOnlyAnswerable.cfg, which turns off holding the
-#   watermark only for mentions the role would answer, also takes the
-#   `comment` permission from the role, since only a role without it has
-#   mentions it would not answer. TLC must find, in each file, a violation
+#   The job runs every model/negative/No*.cfg file. Each turns off one rule,
+#   except NoMargin.cfg, which sets Margin, how far below its watermark the
+#   source reads, to 0. NoHoldOnlyAnswerable.cfg, which lets a writer's
+#   mention the role would not answer wait, also takes the `comment`
+#   permission from the role, since only a role without it would not answer
+#   a writer's mention. TLC must find, in each file, a violation
 #   of the property the file's comment names, and the job fails on any file
 #   where it finds none or a different one.
 #
@@ -50,6 +51,7 @@ jobs:
       matrix:
         config:
           - Mentions.cfg
+          - MentionsLost.cfg
           - MentionsNoComment.cfg
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

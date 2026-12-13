@@ -24,8 +24,8 @@
   Evidence: #156 settles that on GitHub every Igor is a GitHub App, and rules out one Igor's review acting on another Igor's work, [#156](https://github.com/adamstallard/igor/pull/156)
 - **Rationale: A run a mention starts ends with a reply.**
   A mention whose run's reply fails, as on a repository archived since the mention, may never take
-  a reply. Without an end record marking it unanswerable, it would hold the mentions source's
-  watermark for good, and every later read would cover everything since; the cycle's report names
+  a reply. Without an end record marking it unanswerable, it would wait for good, read by id and handed on
+  to a run that fails every cycle. Once it is marked, the cycle's report names
   it so a person learns of it. The run does not tell a lasting failure from a passing one: telling
   them apart takes reads of the item, the repository and the App's installation whose answers
   were not measured, and no measurement shows these cases to be common. A mention whose reply was
@@ -69,45 +69,41 @@
   nothing, and its mention is answered later.
   Evidence: a used-up seat's window resets so it can be spent again, [seat-budget spec](../seat-budget/spec.md)
   Evidence: a condition clears when its probe item no longer meets its fault, [stuck-conditions spec](../stuck-conditions/spec.md)
-- **Rationale: A mention waiting for its answer holds the mentions source's watermark.**
+- **Rationale: A mention waits until it is answered.**
   `docs/architecture.md` rejects a floor held behind unfinished work, because a floor held behind
-  something that never clears re-reads everything newer every run. The mentions source holds one
-  anyway. Without the hold, a cycle moves the watermark past a mention whose run is still going.
-  When that run crashes or fails on a spent seat once the watermark is over 150 seconds past the time the mention is stamped with, the next read, which starts only 150 seconds below the watermark, no longer lists it. The hold has three causes, and each hold ends when its cause does. A mention whose run is going holds the watermark until the run answers it or marks it unanswerable,
-  and is handed on to a new run in a later cycle if the run crashed, or once the seat resets if it failed on a spent seat; a
-  mention held back from starting a run, which holds the watermark while it waits, waits only until its cause ends, as a seat resets, a pause lifts or the
-  conversation share frees; and a mention that can no longer be answered is marked unanswerable and
-  released, by its run's end record or, where no run is answering it, by the source once, for
-  24 hours, either every read of the mention or every read of its author's write access has failed. The 24 hours
-  are a judgment, one day of failed reads, not a measured figure. A mention whose item was
-  transferred fails every read, since the transfer gives the comment holding it a new id, and is
-  released the same way; the author is not told, and design.md's transfer entry gives what that
-  costs. The
-  source hands a held mention on from a read of it by id each cycle, not from a listing of its
-  repository, so the mention is not lost when its repository leaves the read set. The same read
-  releases a held mention edited so that it no longer mentions the Igor; no listing would find
-  it as a mention again, so it would otherwise hold the watermark for good. The source keeps the held set on the state branch, so a restart
-  loses none; after a lost state branch, the 30-day listing for a source with no watermark
-  rebuilds what of it that listing can find, losing any held mention older than the listing's 30 days or on an item closed since the mention was posted. A pause from a
-  condition nobody cures can last a long time, and the hold lasts as long, with every read
-  covering the changes since the oldest held mention. That cost is accepted because releasing the
-  mention would drop a request nobody had answered, while the pause reply has told its author why
-  the answer waits, and curing the pause ends the hold.
-  Evidence: on 2026-12-05 a review's new `updated_at` showed 10 to 12 seconds late, stamped with the review's earlier time, so a mention can reach a read only after the watermark has passed its time, and only the margin below the watermark lists it; once a crashed run's mention is more than the margin behind, no read lists it again, [PR 35 in igor-throwaway-tests](https://github.com/adamstallard/igor-throwaway-tests/pull/35) (igor-throwaway-tests is a private repository; its links open only for its collaborators)
+  something that never clears re-reads everything newer every run. The mentions source holds
+  none. It keeps the mentions waiting for an answer as a set on the state branch and reads each by
+  id every cycle, so its watermark moves as discovery's does. A cycle can move the watermark past a
+  mention whose run is still going; if that run crashes or fails on a spent seat, the mention still waits, and the
+  next cycle reads it by id and hands it on again. A mention held back waits until its cause ends,
+  as a seat resets, a pause lifts or the conversation share frees. One that can no longer be
+  answered is released, by its run's end record or, where no run is answering it, by the source
+  once either every read of the mention or every read of its author's write access has failed for
+  24 hours. The 24 hours are a judgment, one day of failed reads, not a measured figure. A
+  mention whose item was transferred fails every read, since the transfer gives the comment
+  holding it a new id, and is released the same way; the author is not told, and design.md's
+  transfer entry gives what that costs. Reading by id, not from a listing of the repository, keeps
+  a mention whose repository leaves the read set, and releases one edited so that it no longer
+  mentions the Igor, which no listing would find again. A restart loses no waiting mention; after
+  a lost state branch, the 30-day listing for a source with no watermark rebuilds what of the set
+  it can find, losing a waiting mention older than 30 days or on an item closed since it was
+  posted. A pause from a condition nobody cures can last a long time, and its mentions wait as
+  long, each read once a cycle. That cost is accepted because releasing a mention would drop a
+  request nobody had answered, while the pause reply has told its author why the answer waits.
+  Evidence: with the watermark moved to each cycle's read and held below nothing, TLC finds every writer's mention answered or released, except one deleted before any read handed it on or one the 30-day listing misses: through crashes and runs failing on a spent seat in `model/Mentions.cfg`, and through crashes and a state branch lost once in `model/MentionsLost.cfg`, both against `model/Mentions.tla`, [directed-interaction model](../../changes/directed-interaction/model/Mentions.tla)
   Evidence: on 2026-12-13 a REST read of a transferred issue at its old address answered `301` with its new one, and its comment got a new id and URL, [directed-interaction design](../../changes/directed-interaction/design.md)
-  Evidence: with the hold off, TLC finds a violation of the model of this change, `model/negative/NoHoldUnanswered.cfg` against `model/Mentions.tla`, [directed-interaction model](../../changes/directed-interaction/model/Mentions.tla)
 - **Rationale: A waiting mention no run can answer is released.**
   A mention held back, such as for a seat, starts no run until its cause ends. If the mention or
   its item is deleted or transferred meanwhile, or the App leaves its repository, no later read
-  lists it, so no run starts that could mark it unanswerable, and it would hold the watermark for
-  good. The source holds its watermark below a mention whose author's write access it cannot
-  read, so that it can check again, yet hands that mention to no run, so no run could mark it
+  lists it and every read of it by id fails, so no run starts that could mark it unanswerable, and
+  it would wait for good. A mention whose author's write access the source cannot read also
+  waits, so that it can check again, yet the source hands that mention to no run, so no run could mark it
   unanswerable either. The source releases on 24 hours of failed reads, whatever the failure,
   rather than tell deletion, transfer and a lost installation apart: none is shown to be common, each is named
   in the cycle report, and the read cannot tell the first two apart, since a deleted comment and a
   transferred issue's comment answer alike at their old id.
   Evidence: on 2026-12-13 a transferred issue's comment answered `404` at its old id in REST and resolved to nothing in GraphQL, and so did a comment the App deleted, [directed-interaction design](../../changes/directed-interaction/design.md)
-  Evidence: with that release off, TLC finds `WatermarkAdvances` violated, `model/negative/NoReleaseDeleted.cfg` against `model/Mentions.tla`, [directed-interaction model](../../changes/directed-interaction/model/Mentions.tla)
+  Evidence: with that release off, TLC finds `WaitingDrains` violated, a deleted mention waiting for good, `model/negative/NoReleaseDeleted.cfg` against `model/Mentions.tla`, [directed-interaction model](../../changes/directed-interaction/model/Mentions.tla)
 - **Rationale: A mentions source with no watermark finds what still waits.**
   A mentions source with no watermark reads back only `work-discovery`'s look-back window, so a
   mention that waited longer than that, for a seat, a pause or the conversation share, would never
@@ -117,8 +113,8 @@
   looks back 30 days, not over every open item, because `work-discovery` forbids reading a
   repository's entire open history on a first run. A first start cannot be told from a lost state
   branch, since neither has state to read, so the listing runs on both. The listing also drops a
-  mention followed by a person's stop on its item, though a source with a watermark would hold such
-  a mention and answer it once the stop lifts. A stop after a mention may have ended a run of it,
+  mention followed by a person's stop on its item, though a source with a watermark would keep such
+  a mention waiting and answer it once the stop lifts. A stop after a mention may have ended a run of it,
   and the listing cannot check, since that run's start record went with the state branch. Rerunning
   that work would act against a person's explicit stop, while dropping the mention costs only a
   second mention, so the drop is the cheaper mistake.
@@ -159,8 +155,7 @@
 - **Rationale: A conversation share of 0 turns answering off.**
   A `conversation_share` of 0 turns answering off because a role that
   comments as part of its work needs an off switch: leaving `comment` out of `allow` would stop
-  its work's own comments too. With answering off, no mention waits for an answer, so no mention
-  holds the mentions source's watermark to be answered. Igor logs once at load that answering is
+  its work's own comments too. With answering off, no mention waits for an answer. Igor logs once at load that answering is
   off, so a person who sees mentions go unanswered can find why.
   Evidence: a role's default actions are draft pull requests and comments, [task-execution spec](../task-execution/spec.md)
 - **Rationale: A mention waiting while its role is paused is told so.**
