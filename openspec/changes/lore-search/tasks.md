@@ -157,6 +157,11 @@
       answer more private than the lore repository writes its records without their content*
       where it got one more private than the lore repository. Tests for *A two-phase run's held
       writes keep its privacy limits*
+- [ ] 3.13 Build citations and questions-branch files into #150's held store, which is meant to
+      hold every write a flagged run withholds, though #150's task 13.63 does not list these. A
+      two-phase run then pushes them as it ends, and only if it ends unflagged, so a step after a
+      handoff that flags the run still keeps them unpushed. A test for *A flagged run pushes no
+      citations* in a two-phase run that hands off and is then flagged by a later step
 
 ## 4. The handback
 
@@ -239,6 +244,14 @@
 - [ ] 5.7 A flagged two-phase run under #150 gives only how many paths it left out of its commit,
       in its reply on the pull request and in the pull request's body, and names none. A test for
       *A two-phase run flagged in its fix round names no left-out path*
+- [ ] 5.8 A handoff a two-phase run posts before it ends follows the flagged-run handoff rules,
+      flagged or not. A test for *A handoff posted before a two-phase run ends quotes nothing of
+      its worker*
+- [ ] 5.9 The prompt of #150's consistency read ends with igor's fixed instruction to send the
+      completed report 3.1 defines, as 8.1's MODIFIED delta of #150's read-prompt
+      requirement has it. A test for that delta's scenario
+- [ ] 5.10 No cycle starts #150's consistency read on a flagged-held item's pull request until
+      the item is released. A test for *A read due on a flagged-held item's pull request waits for the release*
 
 ## 6. Identity
 
@@ -349,6 +362,12 @@
         rule that a mismatch withholds a transcript, keeping beside it this change's two other cases
         of a withheld transcript: the flagged run's line and the line for a run given an answer
         more private than the lore repository.
+      - #150's `two-phase-workflow` requirement *The read's run is a worker's run whose prompt is
+        the read's brief alone*: a MODIFIED delta that adds to the read's prompt igor's fixed
+        instruction to send a completed report, with a RENAMED entry if the title's "brief alone"
+        no longer fits, as *Every model step of an execution
+        counts as a worker run* requires of the read, with the scenario *A read's prompt asks for
+        its completed report*.
 
       Then cite #140's write-access read in *The Igor sets an answer's authority from its author's access*
       and in `work-triage`'s *A flagged hold is released only by the operator or a writer's edit*, and cite #220's reading of a repository's visibility wherever this change reads one, in place of

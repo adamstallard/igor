@@ -260,6 +260,21 @@ setting that would let the run proceed, SHALL still be stated.
 - **WHEN** a flagged run stops because the budget is exhausted
 - **THEN** the handoff states when capacity is expected to return
 
+### Requirement: A two-phase run's handoff before its end follows the flagged-run rules
+
+A handoff a two-phase run posts before the run ends SHALL be worded as this spec words a flagged
+run's handoff: its reason only in fixed words, no text the worker or provider wrote, no question,
+and a pointer to the item's transcript path. This holds whether or not the run is flagged yet, since a later step of the run can
+still flag it, and a handoff already posted cannot then be withheld.
+
+#### Scenario: A handoff posted before a two-phase run ends quotes nothing of its worker
+
+- **WHEN** a two-phase run in phase two, with its pull request open, hands off because the loop
+  refused its archive step's follow-up file (#150), no step has flagged it yet, and the run, not
+  yet ended, goes on to request review
+- **THEN** its handoff states its reason only in fixed words, quotes nothing the worker or the
+  provider wrote, asks no question, and points to the item's transcript path
+
 ### Requirement: A flagged run's handoff asks no question
 
 A flagged run's handoff SHALL ask no question and hold no text of one, whatever other rule would have the handoff say what the run needs from a person. Where the run stopped on a

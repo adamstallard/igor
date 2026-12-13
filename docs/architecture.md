@@ -467,8 +467,8 @@ handback, and pushes nothing to a `questions` branch. Where it stopped on a ques
 handback asks nothing, and the Igor keeps the question in a file on its own host, under
 `flagged-questions/` in its state directory, with the execution's session-log copies beside it. Under `igor run` the worker shares the
 Igor's user and could read those files, so the Igor keeps neither the question file nor any session-log copy, and its ledger row says only that the question was not kept.
-The item is then *flagged-held*: no run works it, not even an answer run on a mention, and a
-reply does not release it; `igor release` on the host does,
+The item such a run worked is then *flagged-held*: no run works it, not even an answer-only run,
+which only answers whoever mentioned the Igor, and a reply does not release it; `igor release` on the host does,
 and so does an edit by someone with write access, such as a relabel or an edit to the title or
 body, counted only where the tracker names who made it. The
 flagged-hold record on `igor-state` names, for each hold, only its state directory's random id
