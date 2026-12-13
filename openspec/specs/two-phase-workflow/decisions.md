@@ -298,12 +298,36 @@
   Evidence: the consistency read, split among several readers, of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at d67454be found that a base merge after a kill left the head unasked. The head now waits for the next
   run on the artifact, which may need a person to start it; that cost was accepted over asking
   for commits no read covered.
-- **Rationale: A phase two killed after its push has its title, body and linkage rewritten.**
+- **Rationale: A phase two killed after its push is started over on its pull request's head.**
   A phase two killed between its push and its title rewrite leaves the specification marker and no
-  linkage, so a merge would not close the item, and *An item whose implementation merged starts
-  again only on a new hand-over* would then refuse to start the item again. The read ran before the push, so nothing
-  remains but the title, the body and the linkage, which the loop can write without a worker.
-  A person's merge before then is that person's action, and stands.
-  Rejected: accepting the stale title, which leaves the item open after the merge; and a new
-  phase-two worker run, whose worker would find the implementation already there.
-  Evidence: the consistency read, split among several readers, of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at d67454be found that no rule rewrote the title after such a kill.
+  linkage, so a merge would leave the item open, and *An item whose implementation merged starts again
+  only on a new hand-over* would then refuse any new run on it. It is started over
+  like any run, on the pull request's head, answering the approval the killed run answered,
+  since that run's own push ended the approval. The start-over's worker may find the
+  implementation already pushed, so what it implemented is measured from the approved commit.
+  Rejected: a rewrite of the title, body and linkage by the loop with no worker, whose body
+  could not describe the implementation, since the killed run's texts died with its process.
+  Evidence: the consistency read, split among several readers, of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at 9500b15b found that the loop's rewrite left the body's description with nothing to draw on.
+- **Rationale: A follow-up issue notifies nobody and is filed once.**
+  Follow-up issues are filed before the push, so a run that then ends without publishing has
+  filed issues no branch links. The run logs each issue as it files it, so its start-over
+  reuses them rather than filing again. Only where no start-over follows is an issue left
+  linked from nothing, which is accepted.
+  Rejected: filing after the push, which leaves the pushed archive commit unable to link the
+  issues it ticks tasks for.
+  Evidence: the consistency read, split among several readers, of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at 9500b15b found that filing after the push broke the archived tasks' links.
+- **Rationale: A two-phase run records each model step's cost as the step ends.**
+  `seat-budget` charges spend to the seat and the window it was spent in, and the gate admits a
+  run's later steps against what is already recorded. A row per step, written as it ends with
+  its own seat and time, gives both; a kill loses only the step under way.
+  Rejected: one write of the run's cost as it ends, which charges every step to one seat and
+  time, leaves the gate blind to the run's spend while it goes on, and loses a killed run's
+  spend.
+  Evidence: the consistency read, split among several readers, of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at 9500b15b found that `main`'s `recordExecution` writes one row with one seat, stamped as it is written.
+- **Rationale: A two-phase run is flagged by any of its model steps.**
+  The read, the fix round and the archive step see the worker's tree and the worker's output, so
+  what any of them meets, or a report any of them fails to finish, decides what the run may
+  publish. This change states the rule in its own words, since #216, which holds the general
+  rule for a flagged run, archives after it.
+  Evidence: #216's `task-execution` requirement *A run is flagged when it met a category or lacks
+  its completed report*, [at ef97cc9a](https://github.com/adamstallard/igor/blob/ef97cc9a8798ae6a0856d03b1720b9c760360647/openspec/changes/lore-search/specs/task-execution/spec.md#L185-L191).

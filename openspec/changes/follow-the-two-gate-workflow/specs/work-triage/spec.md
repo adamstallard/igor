@@ -74,7 +74,7 @@ spec merged unapproved* counts.
 Whatever *Items with work already in flight are skipped* says, triage SHALL NOT skip an item
 for work in flight where that work is the triaging Igor's own two-phase artifact and
 `two-phase-workflow` has the Igor resume it: for an actionable review, for a consistency
-read that is due, or, with no worker, for the title, body and linkage of a phase two killed after its push. The item is then a candidate, and SHALL pass the gates `two-phase-workflow` names for
+read that is due, or for a phase two cut off after its push (phase-two commits under a specification title). The item is then a candidate, and SHALL pass the gates `two-phase-workflow` names for
 such a resume before it is claimed.
 
 #### Scenario: An approved specification of one's own is a candidate

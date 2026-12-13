@@ -76,9 +76,9 @@ measured yet, each with a fallback.
   without publishing: it pushes nothing, releases its claim in silence save for a handoff
   `seat-budget`, `stuck-conditions` or #171 requires for its cause, and any Igor serving
   the role may take the item for a new run. No later cycle takes up a run's steps. A later cycle may only ask the reviewers a killed run
-  did not ask (a late review request), run a consistency read that a change such as a base
-  merge made due on an open artifact, or rewrite the title, body and linkage of a phase two
-  killed after its push.
+  did not ask (a late review request), or run a consistency read made due on an open artifact
+  by a change such as a base merge. A phase two killed after its push is not resumed: a new
+  phase-two run takes the item on its pull request's head.
 - **Until a run ends, it publishes none of the texts #216 would withhold were the run later
   flagged.** #216 flags a run that met a sensitive question, and a flagged run withholds its
   transcript and any excerpt of its work. A two-phase run keeps those texts in the memory of

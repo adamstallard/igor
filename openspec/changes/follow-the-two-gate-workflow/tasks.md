@@ -284,10 +284,12 @@ Code is cited by file and name; line numbers drift.
       specification held*. For *A follow-up issue notifies nobody and is filed
       once*, the loop opens each issue through #257's `createIssue`, under which no `@` notifies
       anybody (`surface-adapter`'s *A tracker adapter opens an issue*), and ends
-      each issue's body with the non-closing reference to the item (6.4). Where an open issue
-      that the Igor's own App authored already exists whose title is the heading's and whose body ends with
-      that reference, the loop uses that issue's link for the heading's task and files no
-      second issue
+      each issue's body with the non-closing reference to the item (6.4). Before filing, the loop logs
+      in the execution log, in a row of a kind of its own, the item and the heading's title, and,
+      after filing, the issue's URL. A start-over that writes the same heading for the same item
+      uses the logged issue's link for the task and files no second issue; where a logged
+      intent has no URL, it finds the issue as #257's filing run does (`directed-interaction`'s
+      *A filing run records its intent before it files*)
 - [ ] 9.11 Tests for each scenario of the requirements that 9.3 and 9.10 name
 - [ ] 9.4 Nothing outside `openspec/changes/` means no commit, an unchanged title and body, a
       reply on the pull request naming the approval it answers, and a release that does not
@@ -397,9 +399,9 @@ Code is cited by file and name; line numbers drift.
       release with no handoff as the exception to §6.4's rule that exhaustion produces a posted
       state-of-work. In §5.0.2, which says correctness never depends on state, add that a
       two-phase run takes every step in the process that started it, keeps what it withholds in
-      that process's memory, and leaves nothing for a later cycle to finish; a late request, a read-due resume and the
-      rewrite of a killed phase two's title, body and linkage are acts of their own that take up
-      no run
+      that process's memory, and leaves nothing for a later cycle to finish; a late request and a read-due resume
+      are acts of their own that take up no run, and a phase two killed after its push is
+      taken by a new phase-two run on its pull request's head
 - [ ] 12.6 *The first refused draft opens the drafts condition* (`stuck-conditions`): in
       `igor.config.example.yaml`'s comment on the condition settings and the comment on
       `thresholdFor` in `src/conditions.ts`, whichever text is on `main` (#224's rewrite where #224 is on `main`), name `role:<role>:drafts` (13.39) beside the App credential's key, as the other key that opens on its first occurrence whatever `threshold` says
@@ -990,7 +992,7 @@ Code is cited by file and name; line numbers drift.
       resumes or finishes a run that an earlier cycle or another process started. No act
       between runs takes up an earlier run's steps: 13.15's read-due resume is a run of its own,
       with a fix round but no worker, started only where nobody holds the item's claim; 13.25's
-      late request, 13.65's rewrite, 13.33's reply and the claimless acts `work-claiming`
+      late request, 13.33's claimless reply to an approval of a specification holding other paths, and the claimless acts `work-claiming`
       lists take up no run either. Tests for each of its scenarios
 - [ ] 13.61 *An item whose first run ended without publishing holds its watermark back*: where
       a first run or a build ends without publishing, its `ItemRun` carries a field of its own,
@@ -1009,23 +1011,33 @@ Code is cited by file and name; line numbers drift.
 - [ ] 13.63 *The held store lives only in the run's process*: add `src/held.ts`, an object that
       `runItem` creates for each two-phase run and drops as the run ends, holding in memory the
       worker's transcript, the paths left out of the commit, each read's report, the passed
-      texts of 13.38, the run's flag and both privacy marks #216 names (an answer more private
+      texts of 13.38, the citations each step reported and the files #216 writes to its
+      questions branch for a question #216 stores aside rather than answers, the run's flag and both privacy marks
+      #216 names (an answer more private
       than the item's repository, and one more private than the lore repository); it writes no
       file. After the run's last model step and before its push (13.16), or at an end before
       that, `runItem` writes what it holds where the run is unflagged, the transcript
       through the code that writes one and the rest beside it, and as #216's flagged-run code has it where it is
       flagged. Tests for both scenarios
-- [ ] 13.65 *A phase two killed after its push has its title, body and linkage rewritten*:
-      `planCycle` offers an own open two-phase artifact whose title still carries the
-      specification marker, where the head is a commit carrying 13.32's phase-two trailer and the
-      head's read is recorded, and where the item passes the gates 13.15 checks: the stop gate,
-      the deferral gate, and no claim, a person's label naming this role not counting as one.
-      The cycle claims it, rewrites the title, and the body
-      through `prBody` (9.5) with 9.5's closing `linkage` but none of the texts the killed run
-      held (no transcript excerpt, worker's reason, read findings or 14.9 lines), starts no
-      worker, then makes the late request itself, and releases the claim. 13.25's per-cycle pass
-      of late requests skips an artifact this task applies to. The in-flight skip lets it through (5.2). Tests for both
-      scenarios
+- [ ] 13.65 *A phase two killed after its push is started over on its pull request's head*:
+      `planCycle` offers, as a phase two, an own open two-phase artifact whose head carries
+      13.32's phase-two trailer and whose title still carries the specification marker, once
+      the item passes a phase two's gates (13.17); 5.2 makes the in-flight skip pass it over.
+      `runItem` runs it as any phase two (section 9) on the head, answering the approval the killed run
+      answered, and 9.4 measures what it implemented from the approved commit rather than from
+      the head. Tests for both scenarios
+- [ ] 13.64 *A two-phase run records each model step's cost as the step ends*: as each model
+      step ends, `runItem` appends to `executions.ndjson` a row of a kind of its own, which the
+      code that counts runs (`observes`, #173's count, the cycle report's run counts) skips,
+      carrying the step's seat, its end time as `at`, and its cost; `spendInInstance`
+      (`src/capacity.ts`) and `spendByRole` (`src/budget.ts`) count those rows. The run's
+      outcome row is written as it ends, with no cost of its own. Tests for both scenarios
+- [ ] 13.69 *A two-phase run is flagged by any of its model steps*: `runItem` sets the run's
+      flag where a model step reports a sensitive question or ends before its whole report is
+      in its outbox; where #216's code is on `main`, it uses #216's check of a report, and
+      otherwise counts a step whose run ends with no report file marked whole as one that ended
+      before its whole report.
+      A test for its scenario
 - [ ] 13.66 *A late request asks only for the head its entry names*: 13.25's late request
       compares the artifact's head with the entry's commit and asks nobody where they differ;
       the next run's own entry and request (13.25) then cover its head. *A resume for a read

@@ -42,9 +42,8 @@ to publish signed text, #153 has to provide these:
   outside the signed part of the body, that include the text of task 14.9, a read's findings, the three
   other texts *Text a run wrote is shown in a body as text* names (a worker's reason for
   leaving a change open, an unfiled follow-up entry's title, and a discarded archive's task
-  text), #140's replies that tell a mention its answer waits, for one of #140's two shares
-  (`conversation_share` or `requester_share`) or for a seat, and the title and body the loop
-  writes for a phase two killed after its push;
+  text), #140's replies telling a mention that its answer waits on one of #140's two shares
+  (`conversation_share` or `requester_share`) or on a seat;
 - the stuck-condition keys under which its check cannot run, and a stuck condition of
   #153's own that stops the role where #153's step cannot be run for a cause that needs
   a person, since otherwise each further item costs a worker's whole run before it is
@@ -151,10 +150,14 @@ run wrote before the push lets a later cycle ask its reviewers (*A request for r
 not be made is made on a later cycle*), where the head is still the commit the entry names. Where a base merge moved the head, no
 late request is made; the head waits, unasked, until a run next works on the artifact, which may
 need a person to start it. No later cycle finishes a run, so the killed run's reply is never
-written. A later cycle does rewrite the title and body of a phase two killed after its push,
-since that run leaves the specification marker on the title and no linkage: it claims the item
-and, running no worker, rewrites the title, the body and the linkage from text the loop writes
-(*A phase two killed after its push has its title, body and linkage rewritten*).
+written. A phase two killed after its push leaves the specification marker on the title and no
+closing linkage to the item in the body. A new phase-two run then takes the item on the pull
+request's head and writes the title, body and linkage as phase two does (*A phase two killed
+after its push is started over on its pull request's head*).
+
+**Cost is recorded per step.** Each model step's cost is recorded as the step ends, in a row
+with its own seat and time, so a kill loses only the step under way (*A two-phase run records
+each model step's cost as the step ends*).
 
 **A refused step waits in its process for up to an hour** (*A step refused for a seat waits in
 its process up to an hour*). A fix round, the read after it and a step's call are admitted on
