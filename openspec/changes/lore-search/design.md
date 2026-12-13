@@ -39,6 +39,21 @@ on miss checks, and
   7.5 and 7.6) Each run that ends without that report counts as flagged: no transcript, no pull
   request summary, and a flagged-held item wherever the run stopped on a question.
 
+### Decisions for a person
+
+- **Which of a flagged run's withheld outputs has a two-phase run flagged in its fix round
+  already published?** Under #150 (at 9be5a113), a two-phase run's first worker writes the
+  change, then a consistency read checks it and a fix round answers the read. By the fix round
+  the run has already written to the state branch its first worker's transcript, the paths it
+  left out of its commit (listed in the row it writes when it pushes) and the consistency read's
+  report, and has opened its pull request with a body. The scenario of *Every rule for a flagged
+  run SHALL cover the whole execution* says a flag in the fix round keeps every transcript of the
+  execution unwritten, which the first worker's transcript already contradicts, and the other
+  three are out as well. A person picks one of three fixes, each trading #150's resume, which
+  reads that transcript, against the flagged-run guarantee: hold those writes until the run ends,
+  judge the flag per phase, or record the gap as a Known limit and narrow that scenario. Until
+  then, that scenario overstates what a two-phase run withholds.
+
 ### Waiting on another change
 
 - **Which lore entries a review proposes to retire or promote**, and how that review reads fire
