@@ -114,11 +114,18 @@ mention starts is answering, except a filing run, which spends nothing.
 ### Requirement: A mention's triage call is bounded by its requester's share
 
 Where a role sets `requester_share` and `conversation_share` is above 0, a model call triaging a
-mention that may get work SHALL count toward its requester's part of `conversation_share` under
-*One requester's answers are bounded by spend*, besides the role's budget, and where that part is
-spent the mention SHALL wait untriaged, with the reply a mention waiting for the share gets.
-Otherwise the call SHALL NOT be gated and SHALL count toward the role's budget only, as any triage
-does.
+mention that may get work SHALL count toward the role's budget and its requester's part of
+`conversation_share` under *One requester's answers are bounded by spend*, its cost row naming the
+mention's author as requester. Once that part is spent, the mention SHALL wait untriaged, with the
+reply that it waits for the share. Without both settings, the call SHALL count only toward the
+budget.
+
+#### Scenario: A triage call's cost is charged to the person who asked
+
+- **WHEN** a role sets `requester_share`, its `conversation_share` is above 0, and triage judges a
+  mention that may get work
+- **THEN** the execution log's cost row for that triage call names the mention's author as the
+  requester, and its cost counts toward that author's part of `conversation_share`
 
 #### Scenario: One person's mentions cannot spend the triage calls
 

@@ -143,7 +143,9 @@
       as 1.2 does, since the item may have changed while it waited; where one skips it,
       the run only answers
 - [ ] 2.3 Where the role sets `requester_share` and `conversation_share` is above 0, count the model call that triages a mention
-      that may get work toward its requester's `requester_share` part, and where that part is
+      that may get work toward the role's budget and toward its requester's part of
+      `conversation_share`, the part `requester_share` sizes, writing the call's cost row
+      with the mention's author as its requester so the part can be charged, and where that part is
       spent, leave the mention waiting untriaged with `directed-interaction`'s task 5.0a reply, which says the
       answer waits until the share allows. Otherwise, with `requester_share` unset or
       the share at 0, make the call ungated and count it toward the role's budget as any
