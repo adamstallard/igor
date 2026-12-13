@@ -24,7 +24,8 @@ at its item's address.
 ### Requirement: A tracker adapter finds the comments that mention the Igor
 
 A tracker adapter for a surface with repositories SHALL return the items in given repositories on
-which the Igor's own account is mentioned, in a comment, a review or the item's body, with the id,
+which the Igor's account is mentioned, in a comment, a line comment, a review or the item's
+body, with the id,
 link, author, author's numeric id and text of each mention. Each mention SHALL arrive as its own
 candidate, several on one item too, those fields its requester, and its `updatedAt` the time the
 comment or body holding it last changed or, for a review, was submitted, even if edited since.
@@ -34,6 +35,11 @@ comment or body holding it last changed or, for a review, was submitted, even if
 - **WHEN** a person comments `@acme-backend can you look at this?` on an issue
 - **THEN** the adapter returns the issue, with that comment's id, link, author, author's numeric
   id and text as its requester
+
+#### Scenario: A mention in a pull request's line comment arrives
+
+- **WHEN** a person mentions the Igor in a comment on a line of a pull request's diff
+- **THEN** the adapter returns the pull request, with that line comment as the mention
 
 #### Scenario: A mention's candidate carries its own time
 

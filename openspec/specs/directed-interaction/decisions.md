@@ -86,8 +86,8 @@
   A pause has no known end, so the hour a seat is back would promise an answer the pause may
   still hold up, and a reply saying the answer waits for the share would name the wrong cause; the pause reply says why the answer waits and gives no time. One
   reply, not both, keeps the mention from getting two fixed replies that disagree.
-  Evidence: a condition clears only when its probe finds the fault cured, at no time known in advance, [stuck-conditions spec](../stuck-conditions/spec.md)
-- **Rationale: A mention being answered counts as being acted on.**
+  Evidence: a condition clears when its probe finds the fault cured or its discriminator changes, at no time known in advance, [stuck-conditions spec](../stuck-conditions/spec.md)
+- **Rationale: A failed answer-only run says so.**
   A failed run's reply counts as the mention's answer, so the mention stops being acted on once
   it is posted. A run that fails for any reason but a spent seat budget, such as an unset seat
   token, posts that reply, inviting the person to mention the Igor again once the fault is fixed;
@@ -229,13 +229,14 @@
 - **Rationale: No answer-only mention is held for a refused-command condition.**
   A refused-command condition stops the role, yet *No answer-only mention is held for a refused-command
   condition* excepts from the hold a mention whose run would only answer it and claim no
-  item, and *A refused-command condition does not stop an answer-only run* lets that run start.
+  item, and `stuck-conditions`' *No refused-command condition applies to a run that claims nothing*
+  lets that run start.
   Such a run may answer, as for "why does this fail?", without running the command, so it cannot
   be relied on to test the fault: as a probe it could clear the condition uncured. Held, it would
   wait until a discovered item probes and clears the condition, since allowing the command does
   not clear the condition, only a probe whose run does not meet the fault again; for a role asked
   mostly questions, such an item may never come. So the mention is answered, and its run's row in
-  the execution log settles nothing for that condition.
+  the execution log neither counts toward that condition, nor resets its count, nor clears it.
   Evidence: `exercisedNothing` treats a run as testing nothing only where it started no worker or its credential was refused, so a worker run with no commands counts as a probe's test of a refused-command condition and would clear it, [src/conditions.ts](../../../src/conditions.ts)
 - **Rationale: An answer-only run gets an issue from another repository only as a link unless that repository is public.**
   A run answering a mention on the Igor's pull request draws on the issue the pull request is for,

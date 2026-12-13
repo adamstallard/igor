@@ -1,11 +1,11 @@
 ## ADDED Requirements
 
-### Requirement: No role sets the mentions source's timing
+### Requirement: The mentions source's timing is fixed in code
 
 The mentions source's 150-second margin, its 24-hour release of a mention it cannot read and its
-30-day look-back without a watermark SHALL be values fixed in code, with no key in a role file or
-any base it extends to set them, an exception to *Timing values are configurable with stated
-defaults*.
+30-day look-back without a watermark SHALL be values fixed in code, an exception to *Timing values
+are configurable with stated defaults*, because a role that shortened any of them could miss or
+drop mentions it should answer.
 
 #### Scenario: A role cannot change the mentions source's timing
 

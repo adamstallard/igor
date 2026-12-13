@@ -4,6 +4,9 @@
       mentions, in `model/Mentions.tla`, with its configurations and negative configurations,
       run in CI by `.github/workflows/tla-directed-interaction.yml`. Keep it passing as the
       rules below change
+- [ ] 1.0a Before building 1.1, edit the body of a review that mentions no one, adding a mention,
+      and, 30 seconds after the edit, twice the longest lag measured, read `issues?since=` from
+      just before the edit, as design.md's open question on review edits asks; record whether the pull request is listed and its `updated_at`
 
 - [ ] 1.1 A mentions source, so a mention reaches triage through the existing discovery sources and
       triage. It lists what changed on each repository it reads (1.2e) since 150 seconds before its
@@ -140,9 +143,10 @@
       its `budget_share`, none can, since the share bounds the role's own spend and `src/budget.ts`
       states no reset hour for a role passed over for it. That reply does not answer the mention. Keep a held mention
       waiting (1.1), as task 5.0 does for a mention waiting for the conversation share
-- [ ] 1.2h In the mentions source, while a rule in force other than a spent seat, `budget_share`
-      (1.2g) or no free worker slot (3.3) stops the role's new runs (a rule such as a `stuck-conditions` condition on the role or on
-      every seat it could answer on), hold back each mention the role would handle, with 1.2g's
+- [ ] 1.2h In the mentions source, while a rule in force stops the role's new runs, other than a
+      spent seat, a spent `budget_share` (1.2g), or the lack of a free worker slot or seat for the
+      mention's run (3.3), such as a `stuck-conditions` condition on the role or on every seat it
+      could answer on, hold back each mention the role would handle, with 1.2g's
       exceptions for a stop and for a go-ahead lifting a stop, and keep it waiting
       (1.1). Reply once, linking the mention, that the role is paused, with the cause where the
       rule gives one; post it only where a read showed the mention's author to have write access
@@ -171,14 +175,15 @@
       as recurring and the condition stays. A probe run that fails on its own condition's fault
       posts no reply saying that it could not answer, and its mention stays held, to be answered once the
       condition clears. As an exception to holding back each mention the role would handle: while a
-      condition about a refused command stops the role, hold no mention whose run would be
-      answer-only, one whose run would only answer it: answer it, with no pause reply, and leave its run row settling nothing for that
-      condition, neither counting toward it nor clearing it, even where the run tried the refused
-      command and was refused: write on that row a field naming the condition it settles nothing for, so that `observes` in
-      `src/conditions.ts`, which reads a run row that did not meet a condition as clearing it, and
-      the condition's rebuild, which counts a row that met its fault toward it, both skip the row, per
-      `stuck-conditions`' *An answer-only run under a refused-command condition settles nothing* and *A refused-command condition does not stop an answer-only run*. Such a run may answer without running the command, so its row is no even
-      test of the fault, and as it is not the condition's probe, its row is not the probe's test. On a
+      condition about a refused command stops the role, do not hold a mention whose run would only
+      answer it; answer that mention, with no pause reply. Write `claimless: true` on every run row
+      of a run that claims no item, such as an answer-only run, and have `observes` and `conditionOf`
+      in `src/conditions.ts` skip a row so marked for every refused-command key, whether or not a
+      condition on that key is open, so the row neither counts toward the condition, nor resets its
+      count of recurrences, nor clears it (`stuck-conditions`'
+      *No refused-command condition applies to a run that claims nothing*). A run row that
+      does not meet a key ends that key's count in `conditionOf`, so without the skip an answer would
+      reset a refused command's count. On a
       fork's pull request (2.0a), a run answering a mention runs none of the role's commands at
       all, nor on a pull request holding a commit by a bot other than the role's own App. Where no held mention could probe the condition, the condition waits for a discovered item to probe it.
 - [ ] 1.3 Requests are their own source and are considered first
@@ -207,7 +212,8 @@
       name each released after 24 hours of failed reads (1.1b)
 - [ ] 2.0a Where a run answers a mention on a pull request that is from a fork, or that holds a
       commit whose REST `author` or `committer` is a user of `type` `Bot` other than the role's own
-      App, such as Dependabot's, have the run execute none of the role's `commands` on its head, and start its worker with no settings read from the checked-out
+      App, such as Dependabot's, or is `null` because GitHub links that git identity to no account,
+      have the run execute none of the role's `commands` on its head, and start its worker with no settings read from the checked-out
       tree (`claude -p --setting-sources user`), so a `.claude/settings.json` in the fork's code
       cannot add permissions or hooks that run commands with the seat's token. A person may push
       to a bot's branch; the pull request, still holding the bot's commit, stays untrusted, which
@@ -309,9 +315,13 @@
 - [ ] 3.3f While an answer-only run is under way, read the execution log at least once per
       `stuck-conditions` keepalive interval and again just before posting its reply, as `stuck-conditions`' *A run
       under way rereads the log once per keepalive interval* and *A run rechecks the stop just
-      before each write outside the execution log* say. Where a read shows a condition stopping
-      any scope the run is in (its seat, its role, the instance serving it, or the whole Igor), end the run without
-      posting and write its end record marked ended by a condition. Do not end the run for a
+      before each write outside the execution log* say. Where a read shows that a condition stops
+      any scope the run is in (its seat, its role, the instance serving it, or the whole Igor), and
+      that condition clears by a probe item, end the run without posting and write its end record marked ended by a
+      condition, writing no run row, as `stuck-conditions`' *A stop ends the runs under way in its
+      scope, unpublished, and they start over* has it. A condition that takes no probe, such as the
+      App-credential condition, ends no run under that requirement; a run under way through the
+      App-credential condition goes on, and its reply fails while the credential is refused. Do not end the run for a
       refused-command condition, which never ends an answer-only run, nor for the condition the run
       is the probe of. 1.2c does not skip a mention whose run a condition ended; the mention keeps waiting
       for a new run
@@ -386,7 +396,7 @@
 - [ ] 5.3 Test that a fourth question on one item is answered, budget permitting
 - [ ] 5.4 Hold the mentions source's 150-second margin, its 24-hour release and its 30-day
       look-back as constants in code, with no role-file key for any of them, as `role-config`'s
-      *No role sets the mentions source's timing* requires
+      *The mentions source's timing is fixed in code* requires
 
 ## 7. Documentation
 
