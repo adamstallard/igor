@@ -186,8 +186,10 @@ code, and a change request on such a head gets the revision a phase-two artifact
 change request at phase two is answered on the same branch*).
 
 Because the record is written before the push, a run killed after its push is finished from its
-record and never run again. A phase two that lost its claim writes no record for its commit,
-so this guarantee does not cover it. A re-run of phase two on its own commits would need four rules this
+record and never run again. A phase two that loses its claim logs its record before its commit
+too, naming nobody to ask, since the message the lost claim leaves on the item defers it to a
+person (*A phase two that
+loses its claim logs its record before its commit*). A re-run of phase two on its own commits would need four rules this
 change does without: a line marking phase two's commits with the review they answer, so that
 the next rule could find them; an approval kept current through those commits, so that phase
 two could start again at all; a phase two answering a change request on them, since a phase-one
@@ -196,7 +198,12 @@ phase two that added nothing, so that the archive step read the current answer. 
 push goes without a record, the record's write must land: where it fails, the run pushes nothing.
 
 Each follow-up issue a record lists is filed exactly once, after the push, so a run that ends
-without publishing files none, and no later run looks for an earlier run's issues to reuse. A
+without publishing files none. Before filing, any run looks through the item's run records for
+the title of the follow-up file's entry and reuses an issue an earlier run filed. A merged artifact's late finish
+still files its follow-up issues; a closed one gets nothing more. A late finish still failing a
+day after its first failure hands off and marks the record done. A run whose texts
+draw on a source more private than the state branch's readers writes its record without them;
+where it is killed after its push, its item is started over. A
 flagged run's hold is a run record too, naming no commit. The records give each hold, and, with
 what each branch holds, each artifact's phase, so a cycle that cannot read them acts on no
 two-phase item (*A cycle that cannot read the run records acts on no two-phase item*) rather

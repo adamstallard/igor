@@ -312,7 +312,9 @@
   branch holds a commit a phase two's record names, or once the loop's entry saying so is in the
   log. A phase two killed after its push is therefore past phase one at once, and a later cycle
   makes the writes it left from its record (*A later cycle finishes the writes a run left after
-  its push*), so no new phase two starts on the commits of a phase two killed after its push. The body carries a line on the
+  its push*), and a phase two that loses its claim logs its record before its commit too (*A phase two that
+  loses its claim logs its record before its commit*), so no phase two runs twice on its own
+  commits. The body carries a line on the
   phase for people, but a person can edit the body, and a person can tidy the title, so neither
   gives the phase; nor do the workers' met or not-met answers recorded on its commits.
   Rejected: reading the phase only from the entry written after phase two's last write. That left
@@ -331,16 +333,61 @@
   commit linking them in the archived tasks follows, pushed on its own. A run that ends without
   publishing files none, and a run killed between filings leaves the rest to a later cycle's
   late finish, which files only the issues the record lists with no URL logged. So each issue is
-  filed once for its record, and no run looks for an earlier run's issues to reuse. A
-  `createIssue` that keeps failing leaves the late finish retrying each cycle, and nothing in this
-  change bounds that; issue #204 records that #173's breaker, which sets an item down after
-  repeated failures, must count those failures, which bounds them.
-  Rejected: filing before the push, with a later run reusing an open issue an earlier run had
-  logged for the same title. A run killed between the filing and the push left issues no branch
-  linked, and the reuse rules needed exceptions for closed issues and for titles no later run
-  wrote. Also rejected: filing after the push with no commit after it, which leaves the
+  filed once for its record. A phase two on a fresh branch killed after filing and before it
+  opened its pull request leaves no artifact for a late finish to reach, and its start-over lists
+  the same issues; so any run, before filing, looks through the item's run records for the
+  title of the follow-up file's entry, and reuses the issue a URL row gives. Where a title row
+  has no URL row, because a run was killed between its filing and that row, it reuses an issue
+  the Igor's App opened with that title and the item's reference. A `createIssue` that keeps failing stops after a day with a
+  handoff (*A late finish that still fails after a day hands off*); issue #204 also asks #173's
+  breaker, which sets an item down after repeated failures, to count them.
+  Rejected: filing before the push. A run killed between the filing and the push left issues no
+  branch linked. Also rejected: filing after the push with no commit after it, which leaves the
   pushed archive commit unable to link the issues it ticks tasks for.
-  Evidence: the consistency read, split among several readers, of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at 9500b15b found that filing after the push, with no link commit after it, broke the archived tasks' links; the root-cause review at d0c8372e found the reuse rules and the unbounded `createIssue` failures among the findings that writes around the push caused.
+  Evidence: the consistency read, split among several readers, of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at 9500b15b found that filing after the push, with no link commit after it, broke the archived tasks' links; the root-cause review at d0c8372e found the reuse rules and the unbounded `createIssue` failures among the findings that writes around the push caused; the split read at 55c00240 found that a phase two killed after filing and before opening its pull request had its issues filed twice.
+- **Rationale: A phase two that loses its claim logs its record before its commit.**
+  A lost claim's commit with no record left the artifact at phase one: the next approval started
+  phase two again on its own commits, a change request could start a phase-one revision over its
+  code, and the follow-up issues of its archive were never filed. With the record the artifact
+  is past phase one at once. Nobody is asked for review, since the lost claim's message defers
+  the item to a person, and the late finish files the archive's follow-up issues once that
+  message is answered. Where the claim was lost before the archive step, the change stays open
+  on a phase-two artifact, and a later phase-two revision archives it.
+  Rejected: accepting a second phase two after a lost claim and saying only that a phase two
+  killed after its push never runs twice. That left a lost claim's commits at phase one, the
+  window the four rules in the entry above were needed for.
+  Evidence: four of the five readers of the split read of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at 55c00240 found the re-run after a lost claim.
+- **Rationale: A phase two that implements nothing hands off.**
+  Whether phase two implemented anything is measured against the head it started on, so files a
+  person pushed onto the branch, and merges of the base, do not count as its work. Its record
+  names that head and no push, so the phase test does not count it, and the artifact stays at
+  phase one.
+  Rejected: measuring against the newest commit a phase-one run's record names, which counted a
+  person's pushed files and base merges as implemented.
+  Evidence: the split read of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at 55c00240 found base merges and a person's files counted as phase two's work.
+- **Rationale: A merged artifact's late finish files only its follow-up issues.**
+  The archived tasks point at follow-up issues, and the work those issues carry outlives the
+  merge, so a merge does not cancel their filing. Nothing else a record lists matters once the
+  branch is merged. A pull request closed unmerged was declined, so nothing more is written, and
+  the record is marked done so that no cycle reads it again.
+  Rejected: no late finish on a merged or closed artifact, which dropped the issues of a phase
+  two killed before its filing whenever a person merged first.
+  Evidence: the split read of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at 55c00240 found the issues lost on a merge.
+- **Rationale: A late finish that still fails after a day hands off.**
+  The late finish comes before any run on its artifact, so a write that fails every cycle would
+  stop work there with no bound. After a day of failures a person is told in fixed words, and
+  the record is marked done. #173's breaker counting the failures, which issue #204 asks for, is
+  a further bound that this change does not rely on.
+  Rejected: retrying without a limit until #173 archives.
+  Evidence: the split read of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at 55c00240 found a `createIssue` failing on every cycle with nothing to stop it.
+- **Rationale: A run whose texts may not be kept writes its record without them.**
+  Where a run's texts draw on a source more private than the state branch's readers, its record
+  still names the commit, the phase and whom to ask, which the phase test and the late request
+  need. Without the texts no late finish can make the writes, so where the run is killed after
+  its push, its item is started over.
+  Rejected: such a run writing no record, which would leave the phase unknown after its push
+  where the run was killed or lost its claim.
+  Evidence: the split read of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at 55c00240 found #216's private-answer runs writing records without their content.
 - **Rationale: A two-phase run records each model step's cost as the step ends.**
   `seat-budget` charges spend to the seat and the window it was spent in, and the gate admits a
   run's later steps against what is already recorded. A row per step, written as it ends with
@@ -395,9 +442,11 @@
   Every text a two-phase run publishes after its worker, the body, the reply, the follow-up
   issues and the archived tasks, carries the words of a model step, and the flag can come from
   any step up to the last. A flagged run therefore pushes nothing and posts only a handoff in
-  words fixed in Igor's code, and its item is held until a person with write access edits it
-  (*A flagged two-phase run's item is held until a writer edits it*), as #216 holds the item of
-  a flagged run that stopped on a question. An approval does not release it, since a reviewer
+  words fixed in Igor's code, and its item is held until a person with write access makes an
+  attributable edit to it (*A flagged two-phase run's item is held until a writer edits it*). That
+  is the hold #216 puts on the item of a flagged run that stopped on a question, stated in this
+  change's words so that the item has one hold, with one release, whichever change archives
+  first; issue #204 records what #216 must carry for that one hold. An approval does not release it, since a reviewer
   approving the pull request has not seen what flagged the run. Before the handoff is
   posted, the hold is recorded in a run record that names no commit (*A flagged run records its hold before its
   handoff*), so no handoff announces a hold the log lacks; a failed write posts nothing, and a

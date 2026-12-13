@@ -64,7 +64,9 @@ message on the item naming what was committed.
 #### Scenario: A lost claim during phase two keeps the pull request as it was
 
 - **WHEN** phase two's claim is lost after its worker finished
-- **THEN** what exists is committed onto the branch, and a message names it
+- **THEN** the worker's work is committed onto the branch, after the run record that
+  `two-phase-workflow`'s *A phase two that loses its claim logs its record before its commit*
+  requires, and a message names what was committed
 - **AND** no review is requested, and the title, body and draft state are unchanged
 
 #### Scenario: A lost claim during a phase-one revision stays confined

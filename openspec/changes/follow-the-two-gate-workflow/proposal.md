@@ -85,8 +85,9 @@ measured yet, each with a fallback.
   cycle does only three things for a run: it asks the reviewers a killed run did not ask (a late
   review request); it makes from the record the writes a run killed after its push left (a late
   finish); and it runs a consistency read made due on an open artifact by a change such as a
-  base merge. A head that holds a commit a phase two's record names is past phase one, so no new
-  phase two starts on the commits of a phase two killed after its push. A run waiting
+  base merge. A head that holds a commit a phase two's record names is past phase one, and a phase two
+  that loses its claim logs its record before its commit too. Only an approval at phase one
+  starts a phase two, so no second phase two starts on a head carrying the first one's commits. A run waiting
   for a seat gets a freed seat before any other item's run of its role.
 - **Until a run ends, it publishes none of the texts a flagged run withholds.** A run is
   flagged where any of its model steps reports as met one of the categories #216 defines that a
@@ -154,7 +155,8 @@ that ends without publishing reaches the host; a start-over never builds on a br
 killed after its push still gets its reviewers asked; an approval leads to phase two counting as
 published even where its run was killed between its push and its rewrite of the title and
 body, since a late finish makes that rewrite; and
-no phase-one run starts on a commit that a phase two killed after its push left.
+no phase-one run starts on a commit a phase two pushed, whether it was killed after its push or
+lost its claim.
 Each invariant's comment names the requirement it checks. Each lifecycle rule the change adopts is a
 constant of the model, TRUE as specified, and each configuration under `model/negative/`
 sets one FALSE and must fail. CI runs every configuration, those that must pass and those that
