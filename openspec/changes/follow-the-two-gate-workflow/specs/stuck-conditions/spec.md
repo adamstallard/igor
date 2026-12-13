@@ -253,7 +253,7 @@ The probe under `role:<role>:drafts` SHALL be a first run on an issue, perhaps t
 
 ### Requirement: A drafts probe that settles nothing is followed by a cooldown
 
-Where the drafts probe's run opens no pull request and has no draft refused, the condition SHALL stay open, and the run's end row, though it meets nothing, SHALL start, as its occurrence row, a further cooldown as long as the cooldown before this probe, as exceptions to *A condition clears by not recurring, and a probe is what observes that*, *Which probe runs settle a condition* and *A row that starts a cooldown is its occurrence row*.
+Where the drafts probe's run opens no pull request and has no draft refused, the condition SHALL stay open, and the run's end row, though it neither opens nor meets the drafts condition, SHALL start a further cooldown as long as the cooldown before this probe and be that cooldown's occurrence row, as exceptions to *A condition clears by not recurring, and a probe is what observes that*, *Which probe runs settle a condition* and *A row that starts a cooldown is its occurrence row*.
 
 #### Scenario: A probe that opens no pull request settles nothing
 
@@ -265,9 +265,11 @@ Where the drafts probe's run opens no pull request and has no draft refused, the
 
 ### Requirement: A row landing after its drafts probe row ended for good starts no cooldown
 
-A run row or void row that lands after #228's 14-minute gap ended its drafts probe row for good
-SHALL start no further cooldown, as #228's *A lapsed probe row stays ended* has a late run row
-settle nothing.
+A run row or void row that lands after its drafts probe row ended for good, by 14 minutes or more
+between two consecutive stamps under #228's *A lapsed probe row stays ended*, SHALL start no
+further cooldown, an exception to *A drafts probe that settles nothing is followed by a cooldown*
+and *A taken drafts probe's void row starts a further cooldown*; #228's rule likewise has such a
+late run row settle nothing.
 
 #### Scenario: A run row landing after its probe row ended for good starts no cooldown
 
@@ -281,7 +283,7 @@ settle nothing.
 Where a void row recording its item taken ends a drafts probe row, the condition SHALL stay open,
 and that void row SHALL start a further cooldown, as long as the cooldown before that probe, and
 be its occurrence row. This is an exception to #228's *Which probe runs settle a condition*,
-under which a voided probe item settles nothing; a taken item used up the probe as a run would, so the next probe waits as it would after a run. A void row recording its item never taken SHALL start no cooldown.
+under which a voided probe item settles nothing; a taken item used up the probe as a run would, so the next probe waits as it would after a drafts probe run that settles nothing.
 
 #### Scenario: A taken drafts probe voided after its pull request opened waits a cooldown
 
@@ -294,5 +296,5 @@ under which a voided probe item settles nothing; a taken item used up the probe 
 #### Scenario: A void row recording its item never taken starts no further cooldown
 
 - **WHEN** the drafts condition's probe row won its bid, the Igor's claim on the item failed before it took the item, and it appended a void row recording the item never taken
-- **THEN** no further cooldown starts from that void row, as the last sentence of *A taken drafts probe's void row starts a further cooldown* has it, and the
+- **THEN** no further cooldown starts from that void row, as #228's *Which probe runs settle a condition* has it for a voided item, and the
   next probe may be taken at once
