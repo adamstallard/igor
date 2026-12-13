@@ -595,17 +595,17 @@ refuses only a line of the answer copied whole, and an excerpt can hold it rewor
 
 ### Requirement: A cycle that publishes from a run's transcript keeps the run's limits
 
-Where #150's *A resumed run takes the worker's text from the run's transcript* has a later cycle
-take a run's words from its transcript, that cycle SHALL apply the line check of *The loop
-publishes no line of an answer more private than the item's repository*, and put no excerpt of
-the result in the pull request body where the run was flagged or given an answer more private
-than the item's repository. It SHALL take no words from a fixed line `task-execution` writes in
-place of a transcript.
+Where a later cycle takes the worker's result from a run's transcript, as #150's *A run that
+ended between its read and its review request is finished later* may, that cycle SHALL apply the
+line check of *The loop publishes no line of an answer more private than the item's repository*,
+and put no excerpt of it in the pull request body where the run got an answer more private than
+the item's repository. It SHALL take no words from the fixed line written instead of a transcript.
 
-#### Scenario: A resumed run given a private answer publishes no excerpt
+#### Scenario: A later cycle finishing a run given a private answer publishes no excerpt
 
 - **WHEN** a run on an issue of the public `o/web` got an answer from the private `o/api`, and a
-  later cycle resumes it to record a review that #150's budget gate had deferred
+  later cycle finishes that run, which had ended after its consistency read and before its review
+  request
 - **THEN** the pull request body that cycle writes holds no excerpt of the worker's result
 - **AND** that cycle publishes nothing holding a line the line check compares, copied whole
 

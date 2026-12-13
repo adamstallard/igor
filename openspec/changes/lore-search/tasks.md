@@ -152,9 +152,9 @@
       visibility as a destination and stays private as a source* and *A Linear item's words take
       the most private level in its run's files*, once
       #161 gives igor a Linear item to run
-- [ ] 3.12 The cycle #150 adds to resume or finish a run from its transcript applies 3.10's line
-      check, leaves the excerpt of the worker's result out of the pull request body where the run
-      was flagged or given an answer more private than the item's repository, and takes no words
+- [ ] 3.12 A cycle that #150 adds, which finishes a run from that run's transcript, applies 3.10's line check, and
+      leaves the excerpt of the worker's result out of the pull request body where the run was
+      given an answer more private than the item's repository, and takes no words
       from the fixed lines 3.10 and 5.1 write at the transcript path. Tests
       for *A cycle that publishes from a run's transcript keeps the run's limits*
 
@@ -247,6 +247,11 @@
       to write, that row is the handoff's entry, and the step row, if it lands later, supplies
       none of them, though it keeps the run's denials (5.7). Tests for *A run's ledger
       row is the row that records its end*
+- [ ] 5.9 Under #150's two-phase workflow, a run writes none of its worker transcripts, its
+      consistency read's report or its list of paths left out of its commit to the state branch,
+      and opens no pull request, until the whole run ends unflagged; a run cut short starts over.
+      #150 builds that behaviour; this task adds the test for *A two-phase run flagged in its fix round has published nothing of its
+      first worker*, the scenario of *A two-phase run publishes nothing until it ends unflagged*
 
 ## 6. Identity
 

@@ -129,10 +129,11 @@ flagged hold on its item* says.
 
 #### Scenario: Only the row that records a flagged two-phase run's end carries the mark
 
-- **WHEN** a two-phase run writes a row when its pull request opens, is flagged in its later fix
-  round, and stops on a question
+- **WHEN** a two-phase run that is the probe of `stuck-conditions`' spec-check condition writes an
+  early row when it starts the spec-check script, is flagged in its later fix round, and stops on
+  a question
 - **THEN** the row that records its end carries `flagged: true` and starts the flagged hold
-- **AND** the row written when its pull request opened carries no mark
+- **AND** the early row carries no mark
 
 ### Requirement: Whether an item is flagged-held is read from the ledger
 

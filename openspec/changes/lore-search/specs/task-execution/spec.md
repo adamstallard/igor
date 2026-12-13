@@ -382,6 +382,21 @@ comment or a label.
 - **THEN** `secret` appears in the question's file on the Igor's host, with its mark
 - **AND** it appears in no ledger row, nothing on the state branch, no comment and no label
 
+### Requirement: A two-phase run publishes nothing until it ends unflagged
+
+Where #150 runs an execution in two phases, the Igor SHALL write to the state branch none of that
+run's worker transcripts, its consistency read's report or its list of changed paths left out of
+its commit, and open no pull request for it, until the whole run ends unflagged, since a flag can
+come in its fix round. A run cut short SHALL start over, since resuming would need what it had
+written to the state branch.
+
+#### Scenario: A two-phase run flagged in its fix round has published nothing of its first worker
+
+- **WHEN** a two-phase run's first worker finishes, its consistency read runs, and its fix round
+  reports the flag
+- **THEN** no transcript of any of its worker runs, no report of its read and no path left out of
+  its commit is on the state branch, and no pull request of the run was opened
+
 ### Requirement: A run's ledger row is the row that records its end
 
 Where a requirement names a run's ledger row, it SHALL mean the row that records the run's end:
@@ -402,14 +417,15 @@ entry.
 ### Requirement: A two-phase run's flagged limits bind its ending row and every row after the flag
 
 Where #150's *A two-phase probe run writes its run row at the step that observes its key* has a
-run write a row while the run may yet be flagged, such as a probe's row when its pull request
-opens, that row SHALL hold no denied command and no changed path. A row written as the run ends
+run write a row while the run may yet be flagged, such as the row a spec-check probe writes
+when it starts the spec-check script, that row SHALL hold no denied command and no changed path. A row written as the run ends
 SHALL keep the run's denials as any run's row does. Once the run is flagged, *A flagged run's
 ledger row keeps only names and fixed words* SHALL bind every row written after the flag.
 
 #### Scenario: A probe's early row holds no denied command, and the ending row keeps names only
 
-- **WHEN** a two-phase run probing `stuck-conditions`' drafts key writes its run row when its pull request opens,
+- **WHEN** a two-phase run that is the probe of `stuck-conditions`' spec-check condition, testing
+  whether that condition still holds, writes an early row when it starts the spec-check script,
   and its later fix round meets a question about a secret, so the run is flagged
 - **THEN** the early row holds no denied command and no changed path
 - **AND** the row that ends the run keeps each denied command by name only and names no changed
