@@ -368,9 +368,9 @@ Elapse ==
 \* landed before it; with FreshRead FALSE it may miss any of them. The model
 \* has one condition and one cooldown, so its judgement row leaves out the
 \* condition key and the occurrence row that the spec's judgement row names.
-\* It also lists the check rows the read showed, which the spec's judgement row
-\* does not; only CheckInVerdict TRUE reads that list, and JudgedTogether
-\* intersects the list with Probes to leave them out.
+\* With CheckInVerdict TRUE only, the judgement row also lists the check rows
+\* the read showed, which the spec's judgement row does not, so that Checks,
+\* defined above, can tell which check rows the judgement counts.
 StartJudge(j) ==
     /\ JudgeRow
     /\ jpc[j] = "idle"
@@ -381,7 +381,9 @@ StartJudge(j) ==
          /\ Idx(view, "judge") = {}
          /\ jpc' = [jpc EXCEPT ![j] = "appending"]
          /\ jrow' = [jrow EXCEPT ![j] = Row("judge", "none", Verdict(view),
-                                            Ids(view) \cup {view[k].id : k \in Idx(view, "check")})]
+                                            Ids(view) \cup IF CheckInVerdict
+                                                            THEN {view[k].id : k \in Idx(view, "check")}
+                                                            ELSE {})]
     /\ UNCHANGED <<log, pc, waited, lapsed, voidran, extra>>
 
 \* The judgement row lands, at once or late, anywhere in storage order.
@@ -441,6 +443,8 @@ TypeOK ==
 \* a void row, either naming its probe row, cannot change the verdict the log
 \* gives;
 \* NoFirstEndJudge.cfg shows that weighing such a run row does change it.
+\* Counted holds check row ids only with CheckInVerdict TRUE; intersecting it
+\* with Probes keeps the first clause about probe rows alone.
 JudgedTogether ==
     /\ Cleared(log) => ({p \in Counted(log) \cap Probes : ~Ended(log, p)} = {} /\ ~Met(log))
     /\ Judged(log) =>

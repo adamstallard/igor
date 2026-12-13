@@ -121,8 +121,10 @@ further recurrence, and a probe row naming it counts in the cooldown the first s
 ### Requirement: A row that starts a cooldown is its occurrence row
 
 Whatever row starts a cooldown, including the row opening a condition, SHALL be that cooldown's
-occurrence row, and the cooldown's probe rows SHALL name its identifier. A run row or `check` row
-that opens the condition, or is the next cooldown's occurrence row, starts a cooldown.
+occurrence row, and the cooldown's probe rows SHALL name its identifier. Only these rows SHALL
+start a cooldown: a run row or `check` row that opens the condition, and the probe run row that
+*An occurrence row carries an identifier, and a cooldown has one occurrence row* makes the next
+cooldown's occurrence row.
 
 #### Scenario: The row that opens a condition is its first cooldown's occurrence row
 

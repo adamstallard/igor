@@ -152,8 +152,8 @@
       run rows; on `main` a `SpendRecord` (`src/budget.ts`)
       carries `at`, `kind`, `seat`, `role`, `costUsd`, `cures`, `denials`, `tokenFingerprint`,
       `workerless`, `item`, `key`, `met`, `discriminator` and `void`, and no identifier. A probe
-      row names its occurrence row by that identifier. Where two run rows or `check` rows
-      counting in a cooldown meet the condition, the first in storage order is the occurrence row
+      row names its occurrence row by the identifier this task adds. Where two probe run rows of
+      the cooldown they are probes of meet the condition, the first in storage order is the occurrence row
       starting the next cooldown, the two count as one recurrence, and a probe row naming either
       counts in the cooldown the occurrence row starts. Tests: *A run row and a check row carry
       identifiers*, *A probe row names its occurrence row's identifier*, *Two meeting run rows at
