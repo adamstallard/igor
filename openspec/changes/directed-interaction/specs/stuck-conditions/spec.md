@@ -38,6 +38,19 @@ the condition opened, even if refused the command. Being no probe's, it clears n
   tries the refused command and is refused
 - **THEN** the run's row does not count toward the condition's recurrences
 
+### Requirement: A condition that stops a scope stops its runs that claim nothing
+
+A condition that stops a scope taking new items under *A condition that recurs stops the affected
+scope from taking new work* SHALL also stop it starting a run that claims no item, such as an
+answer-only run, except the probe run that tests the condition and a run a requirement names as
+an exception, as *An answer-only run under a refused-command condition settles nothing* does.
+
+#### Scenario: A condition on a role stops an answer-only run
+
+- **WHEN** a condition about an unset seat token stops a role, and someone with write access
+  mentions the Igor
+- **THEN** no answer-only run starts for the mention while the condition is open
+
 ## MODIFIED Requirements
 
 ### Requirement: A condition that recurs stops the affected scope from taking new work

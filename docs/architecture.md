@@ -763,8 +763,13 @@ the same standing condition at a constant price rather than at the price of the 
 set on the state branch and reads each by id every cycle, so a mention whose run crashed, or whose
 run's seat ran out of budget, is handed on again however far the watermark has moved. Each read
 still starts 150 seconds below the watermark, to cover GitHub listing a change late, stamped with
-its earlier time. `directed-interaction`'s decision record gives the reasoning and how its TLA+
-model shows no mention lost beyond what a lost state branch costs.
+its earlier time. It has one bounded exception: while the lore store is public, a new mention
+whose repository's visibility cannot be read holds the watermark below it, because putting it in
+the waiting set would write it to the public state branch before anyone knows whether its
+repository is public. After 24 hours of failed reads the source moves past it, writing no record. `directed-interaction`'s decision record gives the reasoning and how its TLA+
+model shows no mention lost beyond what a lost state branch costs. The model leaves out visibility, so
+it does not cover the two public-store releases: a private repository's mention, and one whose
+visibility stays unreadable for 24 hours.
 
 **Offset paging is safe over a set that only grows, and `state=closed` is not one.** The old
 `state=all` sweep could not skip a row: a reopened pull request stays in `state=all`. Filtering to

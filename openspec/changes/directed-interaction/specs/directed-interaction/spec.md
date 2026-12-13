@@ -236,6 +236,13 @@ An answer-only run, a run that only answers a mention, SHALL take a free worker 
 any worker run does under `role-process`'s *A role's workers run at once, each in a slot of its
 own* and *Running workers do not share a seat*, its mention waiting while either is lacking.
 
+#### Scenario: A mention that finds no free seat waits
+
+- **WHEN** a worker slot of the role's process is free, but no seat of the role has headroom, and
+  someone with write access mentions the Igor
+- **THEN** no run starts for the mention, and the mention waits for a later cycle, with only the
+  reply, if any, that *A mention waiting for a seat is told when one returns* gives
+
 #### Scenario: A mention that finds no free slot waits
 
 - **WHEN** every worker slot of the role's process is running, and someone with write access
@@ -280,10 +287,10 @@ reply `igor serve` would post, posting nothing and writing no record.
 ### Requirement: A run a mention starts ends with a reply
 
 A run a mention starts SHALL end with the role's bot account replying, linking the mention, except
-where a `work-claiming` stop ends it, or where it ends unanswered on a spent seat budget or as a
-probe meeting its condition's fault again. Where posting a reply fails, the run SHALL instead mark
-the mention unanswerable in the execution log, for the next cycle's report, even for a failure that
-may pass, which it cannot tell from a lasting one.
+where a `work-claiming` stop ends it, or where it ends unanswered, on a spent seat budget or as *A
+probe run that meets its condition again leaves its mention held* says. Where posting a reply
+fails, the run SHALL instead mark the mention unanswerable in the execution log, for the next
+cycle's report, even for a failure that may pass, which it cannot tell from a lasting one.
 
 #### Scenario: A finished run replies
 
@@ -340,8 +347,8 @@ an answered mention, or one its worker is acting on.
 Until a run that only answers a mention ends, the mention SHALL count as one a worker is acting on,
 so no cycle starts a second run for it. Where that run fails, it SHALL reply that it could not
 answer and that the person may mention the Igor again once the cause is fixed, unless its seat's
-budget ran out or it is a probe run meeting its condition's fault again. A run whose process dies
-before it replies leaves the mention to a later cycle.
+budget ran out or *A probe run that meets its condition again leaves its mention held* applies. A
+run whose process dies before it replies leaves the mention to a later cycle.
 
 #### Scenario: Two cycles do not answer one mention
 
@@ -969,12 +976,12 @@ budget, because a count bounds only a proxy for that spend.
 
 ### Requirement: A mention of unknown visibility holds a public store's watermark
 
-Where the role's lore store is public and a mention's repository's visibility read fails, the
-mentions source SHALL hold its watermark below the mention, as `visibility-guard` holds an
-unreadable repository's candidate's, and SHALL post nothing about the mention and write nothing
-about it to the state branch; one already waiting stays waiting. After 24 hours of failed
-visibility reads, counted in memory, it SHALL move past the mention with no execution-log record,
-naming it in the cycle report.
+Where the role's lore store is public and a new mention's repository's visibility read fails, the
+mentions source SHALL hold its watermark below it, as `visibility-guard` does for an unreadable
+repository, posting and writing nothing about it; a waiting one stays waiting. After 24 hours of
+failed reads, timed in memory since the log is public, it SHALL pass a new one, or drop a waiting
+one from the waiting set, with none of the end record *A waiting mention no run can answer is
+released* writes.
 
 #### Scenario: A mention whose visibility cannot be read holds the watermark on a public store
 
@@ -989,6 +996,28 @@ naming it in the cycle report.
   for 24 hours
 - **THEN** the watermark moves past the mention, no execution-log record names it, and the cycle
   report names it
+
+#### Scenario: A waiting mention of unknown visibility stays waiting
+
+- **WHEN** a mention waits, the role's lore store is public, and the read of the mention's
+  repository's visibility fails
+- **THEN** the mention stays in the waiting set and is read by id again next cycle, and nothing is
+  posted on it
+
+### Requirement: A failed read of the store's own visibility holds every mention
+
+Where the read of the role's lore store's own visibility fails at a cycle, the mentions source
+SHALL, for that cycle, hand on no mention, new or waiting, leave its watermark where it was and
+write nothing to the state branch, as `visibility-guard`'s *An unanswered visibility read at a
+cycle leaves its repository unworked* already leaves every candidate unworked when the store's own
+read fails.
+
+#### Scenario: A store whose visibility cannot be read answers no mention that cycle
+
+- **WHEN** the read of the role's lore store's own visibility fails at a cycle, and someone with
+  write access mentions the Igor
+- **THEN** no run starts for the mention, the watermark does not move, the mentions source writes
+  nothing to the state branch, and the next cycle reads the mention again
 
 ### Requirement: A mention whose repository is kept from a public store is not held
 
@@ -1028,6 +1057,13 @@ count as not public.
 - **THEN** the answering run is not given that entry
 - **AND** it is given the in-scope entries whose provenance is all from public repositories
 
+#### Scenario: Lore from a repository declared public is given though its visibility is unread
+
+- **WHEN** an answer-only run's in-scope lore entry has its other provenance items from the
+  answered item's repository, and one whose `source` is a repository whose visibility read fails,
+  and a `lore-review` configuration declares that repository public
+- **THEN** the run is given that entry
+
 #### Scenario: Lore from another private repository stays out of a private answer
 
 - **WHEN** someone with write access mentions the Igor on an issue in private repository A, and an
@@ -1048,7 +1084,9 @@ count as not public.
 
 #### Scenario: Lore whose source cannot be read is withheld
 
-- **WHEN** the visibility of a lore entry's provenance repository cannot be read
+- **WHEN** the visibility of a repository, other than the answered item's, that one of a lore
+  entry's provenance items cites cannot be read, and no
+  `lore-review` configuration declares that repository public
 - **THEN** the answering run is not given that entry
 
 #### Scenario: Lore is judged by its provenance's source, not its link

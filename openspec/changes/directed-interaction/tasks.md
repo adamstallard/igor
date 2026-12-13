@@ -72,9 +72,16 @@
       about it to the state branch, and read it again each cycle. Keep the time of its first failed
       visibility read in the process's memory, since the public execution log must not hold it, and after
       24 hours of failed reads move the watermark past it with no execution-log record, naming it
-      in the cycle report; a restart starts the 24 hours again. A mention already waiting when
-      this happens stays waiting, read by id each cycle, and leaves the waiting set the same way
-      after 24 hours, with no execution-log record
+      in the cycle report; a restart starts the 24 hours again. A mention already waiting whose
+      repository's visibility read fails while the store is public stays in the waiting set, read
+      by id each cycle: its id is already in the branch's history, so rewriting it reveals only
+      that it still waits, and dropping it would lose it. Unlike 1.1b's general 24-hour release,
+      which writes an end record timed from the log, time its 24 hours in memory as for a new
+      mention, then drop it from the waiting set with no execution-log record, naming it in the
+      cycle report. Where the
+      read of the store's own visibility fails at a cycle, hand on no mention, leave the watermark
+      where it was and write nothing to the state branch that cycle; it releases nothing that
+      cycle, and the in-memory 24-hour clocks keep running through it
 - [ ] 1.1a When the mentions source has no watermark, on a role's first start or after the state
       branch is lost, alongside `work-discovery`'s look-back read, list the open issues and pull
       requests updated in the last 30 days in each repository it reads (1.2e), read each one's
@@ -107,7 +114,11 @@
       stop is in force is an ordinary mention
 - [ ] 1.2e Read only GitHub, and there only the repositories the role's `sources` name and those holding an open pull request or issue the role's App opened, found by searching GitHub rather than read from the state branch, so that a lost state branch
       does not lose which repositories to read. To find them, list open pull requests and issues by
-      the App's bot account with GitHub search's `author:app/<slug>`. Unlike a search for mentions,
+      the App's bot account with GitHub search's `author:app/<slug>`, scoped with `user:<account>`
+      to the accounts the role's `sources` are on, since `surface-adapter`'s *An Igor that cannot
+      act as its App does not start* checks the App's access only on the repositories the role
+      works. Check the App can act on each repository the search adds, as that start check does,
+      before reading it, and leave out one where it cannot. Unlike a search for mentions,
       which 1.1 rules out, a search by an App's author works: on 2026-12-05,
       `repo:adamstallard/igor-throwaway-tests author:app/igor-generalist` returned the App's three
       issues and its pull request. When a repository joins the set, read its changes back to when
@@ -129,9 +140,9 @@
       its `budget_share`, none can, since the share bounds the role's own spend and `src/budget.ts`
       states no reset hour for a role passed over for it. That reply does not answer the mention. Keep a held mention
       waiting (1.1), as task 5.0 does for a mention waiting for the conversation share
-- [ ] 1.2h In the mentions source, while a rule in force other than a spent seat or `budget_share`
-      (1.2g) stops the role's new runs, such as a `stuck-conditions` condition on the role or on
-      every seat it could answer on, hold back each mention the role would handle, with 1.2g's
+- [ ] 1.2h In the mentions source, while a rule in force other than a spent seat, `budget_share`
+      (1.2g) or no free worker slot (3.3) stops the role's new runs (a rule such as a `stuck-conditions` condition on the role or on
+      every seat it could answer on), hold back each mention the role would handle, with 1.2g's
       exceptions for a stop and for a go-ahead lifting a stop, and keep it waiting
       (1.1). Reply once, linking the mention, that the role is paused, with the cause where the
       rule gives one; post it only where a read showed the mention's author to have write access

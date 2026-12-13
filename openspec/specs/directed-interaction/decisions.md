@@ -120,7 +120,7 @@
   posted. A pause from a condition nobody cures can last a long time, and its mentions wait as
   long, each read once a cycle. That cost is accepted because releasing a mention would drop a
   request nobody had answered, while the pause reply has told its author why the answer waits.
-  Evidence: with the watermark moved to each cycle's read and held below nothing, TLC finds every writer's mention answered or released, except one deleted before any read handed it on or one the 30-day listing misses: through crashes and runs failing on a spent seat in `model/Mentions.cfg`, and through crashes and a state branch lost once in `model/MentionsLost.cfg`, both against `model/Mentions.tla`, [directed-interaction model](../../changes/directed-interaction/model/Mentions.tla)
+  Evidence: with the watermark moved to each cycle's read and held below nothing (the model has no public-store hold), TLC finds every mention by someone with write access answered or released, except one deleted before any read handed it on or one the 30-day listing misses. The model leaves out visibility, so it does not show the two releases with no answer that a public store adds, a private repository's mention and one whose visibility stays unreadable for 24 hours. It checks this through crashes and runs failing on a spent seat in `model/Mentions.cfg`, and through crashes and a state branch lost once in `model/MentionsLost.cfg`, both against `model/Mentions.tla`, [directed-interaction model](../../changes/directed-interaction/model/Mentions.tla)
   Evidence: a mention's candidate that work-triage drops on a tie on `updatedAt` is handed on again by the read by id the next cycle: TLC finds every mention triaged with the read on, `model/Ties.cfg`, and `EveryMentionTriaged` violated with it off, `model/negative/Ties/NoReadById.cfg`, both against `model/Ties.tla`, [mention-work model](../../changes/mention-work/model/Ties.tla)
   Evidence: on 2026-12-13 a REST read of a transferred issue at its old address answered `301` with its new one, and its comment got a new id and URL, [directed-interaction design](../../changes/directed-interaction/design.md)
 - **Rationale: A waiting mention no run can answer is released.**
@@ -165,17 +165,14 @@
   with it off, TLC finds two replies to one mention (`model/negative/NoInMemoryCheck.cfg`).
   Evidence: every run's transcript and outcome, the execution log's records among them, are written to the state branch, [task-execution spec](../task-execution/spec.md)
   Evidence: #242's *A serving process that cannot rewrite its record stops its workers* has a displaced process stop its workers before any claim, publication or post, and has the process check its serving record before every claim, publication or post, [#242](https://github.com/adamstallard/igor/pull/242)
-- **Rationale: A requester share of 0 is refused.**
-  A share of 0 would leave every requester's mentions waiting for good while `conversation_share`
-  still allows answering, which no role would want; a role that answers no one sets
-  `conversation_share: 0`.
-  Evidence: a requester's mentions wait while their share is spent, [directed-interaction spec](spec.md)
 - **Rationale: A mention of unknown visibility holds a public store's watermark.**
   A visibility read can fail for a moment, as any GitHub read can, and dropping the mention would
   then lose a request from a public repository for good on one bad read. Keeping it in the waiting set would write it to the
   public state branch before anyone knows its repository is public. Holding the mentions source's
   watermark below it, as `visibility-guard` holds a candidate whose repository it cannot read,
-  writes nothing and brings the mention back each cycle. The source otherwise holds no floor,
+  writes nothing and brings the mention back each cycle. A mention already waiting stays waiting: its id
+  is already in the branch's history, so writing it again publishes only that it still waits,
+  while keeping it only in memory would lose it on a restart. The source otherwise holds no floor,
   because a floor behind something that never clears re-reads everything newer for good; the
   24-hour release bounds that re-reading here, as it bounds every other failed read.
   Evidence: a visibility read GitHub does not answer leaves its repository unworked for the cycle and holds the candidate's source watermark back, [#220](https://github.com/adamstallard/igor/pull/220)
