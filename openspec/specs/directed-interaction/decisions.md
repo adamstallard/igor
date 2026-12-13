@@ -197,3 +197,59 @@
   copied.
   Evidence: on 2026-12-05 in adamstallard/igor-throwaway-tests, `&#64;name` rendered a mention link and recorded a `mentioned` event, [issue 23](https://github.com/adamstallard/igor-throwaway-tests/issues/23); `@`, U+200B and the name rendered as plain text with no `mentioned` event, [issue 27](https://github.com/adamstallard/igor-throwaway-tests/issues/27#issuecomment-7445984830); that form, posted by the igor-generalist App, notified nobody, whereas the App's plain `@` on issue 27 notified within about 20 seconds, [issue 28](https://github.com/adamstallard/igor-throwaway-tests/issues/28)
   Evidence: an `@` only inside an inline code span and a fenced block on PR 51 left the pull request out of `issues?mentioned=`, [directed-interaction design](../../changes/directed-interaction/design.md)
+- **Rationale: A mention narrows what an Igor may do.**
+  A mention gets work only where the Igor would take the work unasked, so a request changes which
+  item is taken first, never what the role may do, and an injected request cannot widen the role.
+  An assignee counts as a holder because `work-claiming`'s *An item someone else holds is not
+  claimed* forbids claiming an item assigned to a person. On GitHub an Igor's claim is its
+  `igor:<role>` label, which names no person, while an assignment names one, so the requirement
+  names both "holds" and "is assigned".
+  Evidence: the in-force requirement, [work-claiming spec](../work-claiming/spec.md)
+- **Rationale: An issue filed elsewhere for a mention in a private or internal repository copies none of the mention's words.**
+  Readers of another repository may have no access
+  to a repository that is not public (a private or internal one), so copying the mention's words
+  to the other repository would show them to readers the mention's repository keeps out. A link
+  shows them only to whoever can open the mention.
+  Evidence: a private repository's issues are visible only to people given access to it, [GitHub's repository visibility docs](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility)
+- **Rationale: An answer to a question the Igor asked may be acted on.**
+  A reply chooses an option in a comment that mentions the Igor, not by ticking a checkbox in the
+  description. Who ticked a box shows only in GraphQL's edit history, while the mentions source
+  lists comments over REST, where each one names the author whose write access the Igor checks.
+  A reply that chooses an option but mentions a different Igor gets only that Igor's answer,
+  since it did not author the artifact; a person who wants that Igor's role to do the work opens
+  an issue for that role, or asks for one to be filed. So no Igor acts on another Igor's artifact
+  because a person chose one of its options.
+  Evidence: GitHub reports who edited a description only through GraphQL's `userContentEdits`, [GitHub's GraphQL reference](https://docs.github.com/en/graphql/reference/interfaces#comment)
+  Evidence: #156 settles that on GitHub every Igor is a GitHub App, and rules out one Igor's review acting on another Igor's work, [#156](https://github.com/adamstallard/igor/pull/156)
+- **Rationale: A person with write access can have an Igor file an issue.**
+  The issue goes in the repository of the item the work is for, where that work is tracked: for a mention on the Igor's pull request, the repository of the issue the pull request is for. Filing grants nothing, since a person with write access to the repository it lands in could
+  open the issue themselves. For a mention on a repository that is not public, an issue filed anywhere but the mention's own repository carries only a link and the
+  requester's name, as the rationale entry
+  *An issue filed elsewhere for a mention in a private or internal repository copies none of the mention's words* explains. The Igor makes sure no `@` in the issue notifies anybody, which keeps the people a
+  request names from being pinged by an issue they did not ask for. Each `@` is followed by
+  U+200B, a zero-width space, rather than the copied words being wrapped in a code span, which a
+  backtick or blank line in them would end early. Writing `@` as `&#64;` does not work either: it
+  still mentions, since GitHub decodes the entity first. The accepted cost is that the hidden character copies with the text,
+  so a literal search for `@name` misses the issue.
+  Evidence: a private repository's issues are visible only to people given access to it, [GitHub's repository visibility docs](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility); write access includes opening issues, [GitHub's repository roles](https://docs.github.com/en/organizations/managing-user-access-to-your-organizations-repositories/managing-repository-roles/repository-roles-for-an-organization)
+  Evidence: on 2026-12-05 in adamstallard/igor-throwaway-tests, `&#64;name` rendered a mention link and recorded a `mentioned` event, [issue 23](https://github.com/adamstallard/igor-throwaway-tests/issues/23); `@`, U+200B and the name rendered as plain text with no `mentioned` event, [issue 27](https://github.com/adamstallard/igor-throwaway-tests/issues/27#issuecomment-7445984830); that form, posted by the igor-generalist App, notified nobody, whereas the App's plain `@` on issue 27 notified within about 20 seconds, [issue 28](https://github.com/adamstallard/igor-throwaway-tests/issues/28)
+- **Rationale: A run doing work gets the issue it works in full.**
+  A run acting on an option chosen on the Igor's pull request does the work of the issue that
+  pull request is for, and a mention's pickup does its issue's work, each as any pickup of that
+  issue does, publishing where any such run publishes. A pickup of an issue in a private
+  repository, whose pull request is in a public one, also works on that pull request and posts
+  there, so a run doing work exposes nothing a pickup does not. No rule guards what such a run
+  posts; that exposure is the one every pickup already has, and `directed-interaction`'s link rule
+  covers answer-only runs alone.
+  Evidence: GitHub lets a pull request be linked to, and close, an issue in another repository, with nothing tying the two repositories' visibility, [GitHub docs on linking a pull request to an issue](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue)
+- **Rationale: Under a refused-command condition a mention is held only once triage gives it work.**
+  A mention held under a condition about a refused command is one that gets work, whose run does
+  the role's work with its commands, so it can be the condition's probe. Whether a mention gets
+  work is triage's verdict, so triage judges it before anything holds it.
+  Evidence: `exercisedNothing` treats a run as testing nothing only where it started no worker or its credential was refused, [src/conditions.ts](../../../src/conditions.ts)
+- **Rationale: A filed issue is found by its record, not by search.**
+  The run that files an issue writes its URL before it replies, so a later cycle that finds the
+  record and no reply knows the issue exists without asking search, whose index of a new issue
+  nobody measured. A run that stops between filing and replying then costs one fixed reply,
+  never a second issue.
+  Evidence: the execution log is written to the state branch for every run, [task-execution spec](../task-execution/spec.md)

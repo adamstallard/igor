@@ -1173,6 +1173,15 @@ The mention's candidate gets past triage's skips of held, closed and in-flight i
 lane and its model call. An answer claims nothing and opens no artifact, so it takes nothing from
 a holder and reopens nothing closed, as the `directed-interaction` spec sets out.
 
+**A mention that may get work is triaged like a discovered candidate.** A mention from someone
+with write access on an open issue that nobody else holds or is assigned and that has no work in
+flight, or on the Igor's own open pull request, whose issue triage judges in its place, goes
+through triage's lane, its model call and its held and closed skips, unlike the answer-only
+candidate above, and gets work where triage would work that issue. Any other mention from someone
+with write access gets the answer above. Refusing direct requests to preserve
+the "finds its own work" property would be a design principle eating a real use case:
+self-directed discovery is the novel part, not the only part.
+
 - **Requested work outranks discovered work**, and this cuts across the fleet-level priority
   ordering (§2.1): a request to a low-priority role is served ahead of a discovered item in a
   high one, because the ordering exists to allocate *spare* capacity rather than to ignore

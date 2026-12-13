@@ -1,0 +1,129 @@
+## 1. What a mention may get
+
+- [ ] 1.1 A mention gets work done only where triage would work the item and nobody else holds or
+      is assigned it: an open artifact the Igor authored, or an open issue with no work in
+      flight. Claim the work first, on the item the work is for. Elsewhere it gets
+      `directed-interaction`'s answer
+- [ ] 1.2 A mention that may get work goes through the lane and the model stage like any
+      candidate, and keeps triage's held and closed skips. It gets past only the in-flight skip,
+      and only on the Igor's own open pull request, so it reaches that pull request. Its model
+      stage's verdict also says whether it asks for work; one that asks for none gets an answer
+      only, recorded as a skip, with why
+- [ ] 1.3 A mention on the Igor's own pull request enters triage as the item the pull request is
+      for. Triage's skip of items with work in flight lets a writer's mention through (1.2)
+      whether or not the adapter reports the Igor's own pull request as in flight
+- [ ] 1.4 Work a mention gets, opening an issue and acting on a chosen option included, takes a
+      claim on the item first. Where the issue or the work lands in another repository than the
+      mention's, such as the repository of the issue the Igor's pull request is for, read the
+      requester's write access there too, and where they lack it, only answer: do no work there
+      and file no issue. On an artifact the Igor authored, the item is the one the artifact is
+      for, found through the tracker adapter's link from the artifact; a push to the artifact
+      claims it too, and the artifact holds no claim. Where the claim fails, answer only
+- [ ] 1.5 Have `directed-interaction`'s mentions source (its task 1.2c) also skip a mention whose
+      item holds a claim taken by a run the mention started. A handoff from such a run links the
+      mention and answers it, unless posted when the run's seat was spent. A run doing work starts as any pickup does and writes no answer-only start or end
+      record (`directed-interaction`'s task 3.3), so where its reply fails, mark the mention
+      unanswerable on the run's own row in the execution log, as `directed-interaction`'s task 3.3c does on an answer-only run's end record
+- [ ] 1.6 While a condition about a refused command stops the role, hand a mention on an item in
+      the role's lane to triage before holding it, and hold it, with the pause reply, only where
+      triage gives it work. A mention that task 1.1 allows only an answer needs no triage for this, and is
+      answered, as `directed-interaction`'s task 1.2h says
+- [ ] 1.7 A go-ahead lifting a stop that names a recorded option also chooses it; a stop naming
+      one does not. The choice, unlike the go-ahead, is held back for a seat like any request
+- [ ] 1.8 Tests: a request is screened like any other candidate; an answer that acts claims
+      first; a mention on a held or closed item that asks for work gets an answer only; a
+      writer of one repository files nothing in another
+
+## 2. Budget
+
+- [ ] 2.1 Leave a mention's pickup, a pickup of an open issue a mention starts, unmarked as
+      answering: it spends as any pickup does. A run that claims an issue only to file another,
+      and one acting on a chosen option, are answering. Check the share after triage, so a
+      mention that triage hands on as a pickup is never held for the share, while one asking
+      only for an issue to be filed from that open issue is. With `conversation_share` at 0, a
+      mention may still start a pickup
+- [ ] 2.2 Keep the triage verdict of a mention waiting for the share in the execution log, so that
+      the verdict survives a restart, and so that a cycle that hands the mention on again makes no
+      second model call for it. Still run triage's held, closed and in-flight skips on it again
+      when its run starts, since the item may have changed while it waited; where one skips it,
+      the run only answers
+
+## 3. The record
+
+- [ ] 3.1 The run's entry in the execution log carries the requester and their words for a
+      requested item. Write the words only as an item's own content may reach the state branch:
+      redacted as #217 redacts every state-branch write, which removes secrets such as
+      tokens. For a mention from a repository that is not public (a private or internal one),
+      write a link to the mention instead of the words where the state branch's repository is
+      public
+- [ ] 3.2 Test that discovered items are unchanged
+
+## 4. Filing an issue
+
+- [ ] 4.1 A new role action, `issue`, for opening an issue, added to `ACTIONS` in `src/role.ts`
+      and granted nowhere by default. Do not gate the chat path in `src/chat.ts` on `issue`: `issue`
+      governs only filing for a mention, and the chat path files under `work-claiming`'s own rule
+- [ ] 4.2 Asked by someone with write access to file an issue, where a mention may get work
+      done, claim the item the work is for (for the Igor's pull request, the issue it is for).
+      Then look in the execution log for a record of an issue filed for the mention, and file one
+      only if none names it: in the repository of the issue the work is for, naming what was
+      asked, where, and by whom. Write the filed issue's URL to the execution log, in a record
+      naming the mention, before posting the reply. So that the issue notifies nobody, write
+      U+200B (zero-width space) right after every `@` in it, copied or not, including any inside
+      code, so that one rule covers all of it; `directed-interaction`'s task 8.2 measured that
+      form. Do not wrap the copied words in the issue in a code span instead: a backtick or blank
+      line in it would end the span early and leave the rest able to mention. Do not work the
+      issue. Use the adapter's `createIssue`, which the chat path already uses
+- [ ] 4.3 Where an execution-log record of a filed issue names a mention and no reply that counts as its answer under `directed-interaction`'s task 1.2c links it, have the serving process post a fixed-text reply with the issue's link in
+      the cycle that finds this, starting no run and spending no share, and have
+      `directed-interaction`'s mentions source (its task 1.2c) not skip the mention until that
+      reply exists
+- [x] 4.4 Filing an issue, and claiming a mention's work, on a tracker other than GitHub, such
+      as Linear: moved, with its rules, its measurement of Linear's search and its tasks, to
+      [#251](https://github.com/adamstallard/igor/issues/251) for whoever adds a Linear adapter,
+      since `main` has none and no test here could check those rules
+- [ ] 4.5 Where the mention is on a repository that is not public (a private or internal one) and the issue is filed in another
+      repository, file the issue with a link to
+      the mention and the requester's name only, copying no words.
+      Read the repository's visibility from GitHub when filing, not from a cached value, since an
+      owner can change a repository's visibility at any time
+- [ ] 4.6 Decline where the role does not grant the action, and do nothing for a requester
+      without write access
+- [x] 4.7 Whether `@`, U+200B and a name makes a mention in a Linear issue's description:
+      measured on 2026-12-12; the result moved to
+      [#251](https://github.com/adamstallard/igor/issues/251) with the other Linear rules, and
+      states it
+- [ ] 4.8 Tests: a second request for the same issue files nothing; a copied `@` in the issue
+      notifies nobody (compare code points, since U+200B is invisible); a filed issue that a
+      role's query finds is discovered like any other; a run that filed an issue and stopped
+      before replying gets its reply from the record
+
+## 5. Answering an Igor's own question
+
+- [ ] 5.1 Where an Igor posts numbered questions with lettered options, write the questions and
+      options to the execution log on the state branch when it posts them, with each
+      question's and option's text, a private repository's included until #220 archives (the
+      design's known limit). Put them in a record with a kind, so that readers counting runs, such as spend attribution, skip it
+- [ ] 5.2 Act on a reply that mentions the asking Igor and names a recorded option, such as
+      `2b`, matched against that record and never against the artifact alone
+- [ ] 5.3 A reply naming a question or option that was not recorded, including one edited into
+      the description, acts on nothing and gets a reply saying the Igor has no record of it
+- [ ] 5.4 A reply mentioning a different Igor gets that Igor's answer only
+- [ ] 5.5 Tests: an edited-in question acts on nothing; a reply from someone without write access
+      chooses nothing; a reply mentioning a different Igor gets only that Igor's answer
+
+## 6. Documentation
+
+- [ ] 6.1 `README.md`: how to ask an Igor for work, and what work a mention can get
+
+## 7. Archiving
+
+- [ ] 7.1 #220 archives after this change in
+      [#204](https://github.com/adamstallard/igor/issues/204)'s order, and its *Nothing from a
+      private repository is written to a public state branch* replaces this change's rule, in
+      *A requested item records who asked and what they said*, that a link to the mention stands
+      in for a private repository's words on a public state branch. Keep that rule and task
+      3.1's link until then. #220 carries no `directed-interaction` delta today, so it owes a
+      `MODIFIED` copy of *A requested item records who asked and what they said* that removes
+      the link rule and its scenario *A private repository's words stay off a public state
+      branch*

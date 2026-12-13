@@ -1,0 +1,87 @@
+Builds on: probe-claim (adamstallard/igor#228)
+Builds on: directed-interaction (adamstallard/igor#140)
+
+`probe-claim` (#228) is listed only because `directed-interaction` builds on it; this change takes
+nothing from it directly. `directed-interaction` (#140) archives right before this change, in the archive order issue #204
+sets. It has an Igor answer a mention, and act on nothing the mention asks; this change lets a
+mention get work. Every requirement here names `directed-interaction`'s rules where it adds to
+them.
+
+## Why
+
+An Igor that can only answer leaves a person who asks it to fix an issue, or who picks one of
+the options it offered on its own pull request, with an answer and no work. Work suggested on a
+pull request lives only in a comment thread, where no discovery query finds it and no role can claim it.
+
+## What Changes
+
+- **A mention never widens what the role may do.** A mention from someone with
+  write access gets work done only on an open pull request the Igor authored, or on an open issue
+  that nobody else holds or is assigned to and that has no work in flight. Anywhere else it gets
+  `directed-interaction`'s answer. A mention can get only work the role's `allow` already permits, on an item
+  triage would work anyway, so a successful injection through a comment gains the attacker
+  strictly less than the Igor could already do.
+
+  Work a mention gets, by picking up an issue, opening one or acting on an option the person
+  chose, first claims the item the work is for, as every pickup does: the issue itself, or, on the
+  Igor's pull request, the issue that pull request is for.
+
+  Where the person who *holds* the item mentions the Igor, that could be an invitation to open
+  a draft pull request on their item, which a mention may not get. This change leaves that out:
+  an answer carrying a small change already covers most such requests.
+- **A mention that may get work enters triage as an ordinary candidate.** Same path, same
+  guardrails, held and closed skips included; only provenance differs. It passes the in-flight
+  skip only on the Igor's own pull request, since that pull request is the in-flight work for the mention's item.
+- **A mention's pickup is not answering.** A pickup of an open issue that a mention starts
+  spends as any pickup does, not from `conversation_share`, and runs even with answering off.
+  Acting on a chosen option and filing an issue are answering, since neither is a pickup of an
+  open issue, the work the role's budget already bounds.
+- **A requested item records who asked and what they said.** The decision log already carries
+  the item, the stage, the outcome and triage's reason, and the execution record adds the seat,
+  the cost, what changed and what was refused. For a discovered item that is complete, because
+  the provenance is the query. For a requested one it is not: the person and their words are
+  missing, and the record reads only "triage said proceed".
+
+  A field on the record, not a second mechanism. The reason is sharper than audit in the
+  abstract — it is what distinguishes a request from an injection after the fact, and "who told
+  it to" is the first question anybody asks about an Igor that did something odd.
+- **A person with write access can have an Igor file an issue.** Asked to track something on a pull
+  request it authored, or on an issue nobody holds, an Igor opens an issue
+  carrying what was asked, where, and by whom, and does not work it. It claims the item the work is for first,
+  checks its own record of an issue filed for the request, and neutralizes each `@` it copies so the
+  issue notifies nobody.  Opening an issue is a new role
+  action and must be granted like any other, so a mention still cannot widen a role. A mention on an Igor's pull request files its issue in the repository of the issue that pull
+  request is for, which may be another repository. When the mention is on a repository that is not
+  public and the issue is filed in another repository, the issue carries a link to the mention and
+  who asked, not the words. Roles that claim on another tracker, such as Linear, are left to #251,
+  which holds their rules for whoever adds a Linear adapter to carry into that change. Filing for a
+  mention is separate from the chat path: `work-claiming` already has an Igor file an issue on the claiming
+  tracker for a request made in a chat channel, such as Discord.
+- **An answer to a question the Igor asked may be acted on.** An Igor that posts a decision with
+  numbered options — bug-hunter's open decisions on a pull request it published, per
+  [#139](https://github.com/adamstallard/igor/issues/139) — takes the answer from a comment that
+  mentions it. Matched against what it recorded when it asked, never read back out of the
+  description, so a reply can choose among options the Igor already proposed but cannot add one.
+  Mentioning a different Igor gets that Igor's answer only, since it did not author the
+  artifact; for that Igor's role to do the work, the person opens an issue for the role, or has an
+  Igor file one.
+
+## Capabilities
+
+### New Capabilities
+
+None.
+
+### Modified Capabilities
+
+- `directed-interaction`: a mention narrowing the action space to work it may get; a mention's
+  pickup; filing an issue; acting on an option the Igor offered; and recording who asked.
+- `work-triage`: a mention that may get work is triaged as a discovered candidate, keeping the
+  held and closed skips.
+- `role-config`: `allow` gains `issue`.
+- `surface-adapter`: an adapter opens an issue.
+
+## Impact
+
+- Lets a person with write access direct an Igor's work by mentioning it, within what the role
+  allows, so the authority rule of `directed-interaction` now bounds work as well as answers.
