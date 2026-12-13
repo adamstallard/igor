@@ -36,10 +36,9 @@ nothing.
 
 Work a mention gets, acting on an option the Igor offered included, SHALL be claimed first, on the
 item the work is for, which for an artifact the Igor authored is the item it is for, as *Work on an
-Igor's own artifact claims the item the artifact is for* says. Filing an issue, work a mention may
-get on the same items, claims nothing: see *A filing run takes no claim and is recorded as it
-starts and ends*. Where a claim this requires cannot be taken, the mention SHALL get only an
-answer.
+Igor's own artifact claims the item the artifact is for* says. Filing an issue, which a filing run
+does, claims nothing: see *A filing run takes no claim and is recorded as it starts and ends*.
+Where a claim this requires cannot be taken, the mention SHALL get only an answer.
 
 #### Scenario: An answer that acts takes a claim first
 
@@ -227,9 +226,10 @@ author's write access cannot be read.
 
 Where one of the workers of the process serving the role is working the item that a mention's work
 would be on, the mention SHALL get only `directed-interaction`'s answer, so that no second worker
-or claim goes to that item. The answer still comes: under `directed-interaction`'s *An answer-only
-run takes a worker slot and a seat*, the answer-only run runs beside that worker in a free slot,
-and the mention waits while no slot is free.
+or claim goes to that item, unless triage gives it a filing, which works no item. The answer still
+comes: under `directed-interaction`'s *An answer-only run takes a worker slot and a seat*, the
+answer-only run runs beside that worker in a free slot, and the mention waits while no slot is
+free.
 
 #### Scenario: A request on the Igor's pull request while a worker works its issue
 
@@ -423,10 +423,11 @@ go-ahead that lifts a stop.
 ### Requirement: Under a refused-command condition a mention is held only once triage gives it work
 
 While only conditions about a refused command stop the role, every mention that may get work SHALL
-go to triage. Only one that triage gives work other than filing an issue SHALL be held back,
-keeping its verdict, with the pause reply unless `conversation_share` is 0; no other mention is
-held or sent the pause reply, an exception to *A mention waiting while its role is paused is told
-so*, which holds every mention back with that reply.
+go to triage. Only one that triage gives work other than filing SHALL be held back, with its
+verdict and the pause reply, an exception to *A mention waiting while its role is paused is told
+so*, which holds every mention. With `conversation_share` at 0, only a pickup is held, with no
+reply; other work stops waiting, as *A mention that may get work waits for triage even with
+answering off* says.
 
 #### Scenario: Under a refused-command condition a mention is held only after triage gives it work
 
@@ -441,7 +442,7 @@ so*, which holds every mention back with that reply.
 #### Scenario: A role with no conversation share sends no pause reply under a refused-command condition
 
 - **WHEN** a role's `conversation_share` is 0, a condition about a refused command stops it, and
-  someone with write access asks the Igor for work, which triage gives the mention
+  someone with write access asks the Igor to work an open issue, and triage gives the mention a pickup
 - **THEN** the mention is held with its verdict and gets no pause reply
 
 #### Scenario: A mention held under a refused-command condition keeps its verdict
@@ -460,11 +461,8 @@ so*, which holds every mention back with that reply.
 ### Requirement: A filing request is filed under a refused-command condition
 
 While only conditions about a refused command stop the role, a mention that triage gives a filing
-SHALL be filed and answered, an exception to `stuck-conditions`' *A condition that recurs stops the
-affected scope from taking new work*, which stops every new run in its scope, a filing run, which
-claims nothing, included. A filing run runs none of the role's `commands`, so cannot meet or test
-the refusal; its execution-log row SHALL neither count toward a refused-command condition nor clear
-it.
+SHALL be filed and answered: `stuck-conditions`' *A filing run under a refused-command condition
+settles nothing* exempts a filing run from such a condition.
 
 #### Scenario: A filing request under a refused-command condition is filed
 
@@ -662,11 +660,12 @@ crashed run filed, rather than a new model call giving the mention other work.
 
 ### Requirement: A filing run passes the deferral gate, and a stop stops it
 
-A filing run SHALL start on an item handed back that nobody has replied to since, an exception to
-`work-triage`'s *An item handed back is not re-worked until something answers*, since filing does
-not work the item. Where the run's re-read of the mention's item, just before it calls
+A mention on an item handed back that nobody has replied to since still gets its filing run, as
+`work-triage`'s *A mention's candidate meets the deferral gate after its verdict* lets a filing
+through the gate. Where the run's re-read of the mention's item, just before it calls
 `createIssue`, finds a stop, the run SHALL file and post nothing, and its end record SHALL say it
-was stopped. That end record SHALL count as the mention's answer, as an answer-only run's does.
+was stopped. That end record SHALL count as the mention's answer, as an answer-only run's does, so
+no later cycle files it.
 
 #### Scenario: A filing request on a handed-back item is filed
 
@@ -777,6 +776,7 @@ answers the mention. If that reply fails, the run SHALL mark the mention unanswe
   repository
 - **THEN** the run replies, linking the mention, that it could not file the issue and that the
   person may mention the Igor again once that is fixed
+- **AND** the reply names the blocker by its kind and names no cure key
 - **AND** its end record is marked failed, and no later cycle files for the mention
 
 #### Scenario: A filing run whose reply fails marks the mention unanswerable

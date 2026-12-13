@@ -6,7 +6,7 @@ A mention's candidate that *A mention narrows what an Igor may do* lets get work
 as a discovered one, an exception to *A mention's candidate is answered without the lane or model
 stage* and *Items with work already in flight are skipped*: it keeps the held and closed skips and
 the deferral gate, passes the in-flight skip only where the mention is on the Igor's own pull
-request, and the model stage judges whether the mention asks for work.
+request with no other work in flight, and the model stage judges whether the mention asks for work.
 
 #### Scenario: A request is screened like anything else
 

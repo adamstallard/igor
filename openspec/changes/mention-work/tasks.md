@@ -18,7 +18,8 @@
       candidate, and keeps triage's held and closed skips and the deferral gate, which it meets after
       the model stage; the gate lets a filing verdict through (4.6a), and any other verdict on a
       handed-back item that nothing has answered gets only an answer. Of triage's skips, a mention that may get work gets past only the
-      in-flight skip, and only where it is on the Igor's own open pull request, so it reaches triage as the item that pull request is for. On a proceed,
+      in-flight skip, and only where it is on the Igor's own open pull request and that pull
+      request is the only work in flight on its issue; it then reaches triage as the item that pull request is for (1.3). On a proceed,
       its model stage's verdict also names the work: a pickup of the open issue;
       work on the Igor's own artifact, such as acting on a recorded option; or filing an issue,
       the last with the new issue's title. A skip, including one for a mention that asks for no work, gets an answer only,
@@ -98,8 +99,9 @@
       included: its mentions get only `directed-interaction`'s answer. The rules and tasks for such
       a role's work wait in
       [#251](https://github.com/adamstallard/igor/issues/251) for whoever adds a Linear adapter
-- [ ] 1.10 Give only an answer to a mention whose work would be on an item one of the process's
-      workers is working, so no second worker or claim goes to that item; the answer-only run
+- [ ] 1.10 Give only an answer, so that no second worker or claim goes to the item, to a mention
+      whose work would be on an item one of the process's workers is working; a filing request
+      there is filed, since filing works no item; the answer-only run
       still takes a free slot, as `directed-interaction`'s task 3.3 says, and the mention waits while
       none is free, so the answer is not lost
 - [ ] 1.11 Add to `work-discovery`'s *State is a cache and correctness never depends on it* the

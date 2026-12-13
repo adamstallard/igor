@@ -338,9 +338,11 @@
   re-reads the visibility of a run's own repository before writing that run's records. Under a
   public store, `directed-interaction` hands on no mention from a repository that is not public,
   so words from one reach a run only where the store is made public after the cycle that handed
-  the mention on. Two records this change adds carry no such words: the kept triage verdict holds
-  only its kind and any chosen option, and the question record is written with the records of the
-  run that asks, which the guard covers. One case remains, arising only where the store, the
+  the mention on. Of the records this change adds, the kept triage verdict holds only the kind of
+  work it names and any chosen option. The question record, written by a run that asks the
+  person a question, and a filing run's intent record, which keeps triage's title drawn from the
+  mention, are written alongside that run's other records, so the guard's re-read of the run's
+  repository covers them. One case remains, arising only where the store, the
   repository holding the state branch, is made public after the cycle that handed the mention on:
   a mention on a private pull request for a public issue. Its run works the public issue, so the
   guard re-reads only the public repository and would write the private words. Closing that needs
