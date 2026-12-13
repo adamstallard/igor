@@ -170,6 +170,15 @@
   still allows answering, which no role would want; a role that answers no one sets
   `conversation_share: 0`.
   Evidence: a requester's mentions wait while their share is spent, [directed-interaction spec](spec.md)
+- **Rationale: A mention of unknown visibility holds a public store's watermark.**
+  A visibility read can fail for a moment, as any GitHub read can, and dropping the mention would
+  then lose a request from a public repository for good on one bad read. Keeping it in the waiting set would write it to the
+  public state branch before anyone knows its repository is public. Holding the mentions source's
+  watermark below it, as `visibility-guard` holds a candidate whose repository it cannot read,
+  writes nothing and brings the mention back each cycle. The source otherwise holds no floor,
+  because a floor behind something that never clears re-reads everything newer for good; the
+  24-hour release bounds that re-reading here, as it bounds every other failed read.
+  Evidence: a visibility read GitHub does not answer leaves its repository unworked for the cycle and holds the candidate's source watermark back, [#220](https://github.com/adamstallard/igor/pull/220)
 - **Rationale: `igor run` answers no mention.**
   `igor run` is a dev tool. Letting it answer mentions would mean coordinating it with a served
   role: a start record naming the host `igor run` runs on, an `igor serve` process on another host
