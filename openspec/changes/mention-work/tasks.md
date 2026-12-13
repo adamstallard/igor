@@ -36,7 +36,11 @@
       item holds a claim taken by a run the mention started, but only while the process that
       started the run still serves the role, as #242's serving record shows, in the way
       `directed-interaction`'s task 3.3 skips a start record only while the process that wrote it
-      still serves the role. A handoff from such a run links the
+      still serves the role. A claim the serving process adopted from its predecessor under
+      #242's *A process that takes over adopts or gives back every claim of its role* counts as
+      that process's: skip the mention while it is held, and have the run working the adopted
+      claim answer the mention, which the predecessor's run record names. Test a takeover: the
+      skip, and the adopted run's answer. A handoff from such a run links the
       mention and answers it, unless posted when the run's seat was spent. A run doing work starts as any pickup does and writes no answer-only start or end
       record (`directed-interaction`'s task 3.3), so where its reply fails, mark the mention
       unanswerable on the run's own row in the execution log, as `directed-interaction`'s task 3.3c does on an answer-only run's end record, and have the
@@ -88,11 +92,13 @@
       when its run starts, the in-flight skip still letting through the Igor's own pull request
       as 1.2 does, since the item may have changed while it waited; where one skips it,
       the run only answers
-- [ ] 2.3 While `conversation_share` is above 0, count the model call that triages a mention
+- [ ] 2.3 Where the role sets `requester_share` and `conversation_share` is above 0, count the model call that triages a mention
       that may get work toward its requester's `requester_share` part, and where that part is
       spent, leave the mention waiting untriaged with `directed-interaction`'s task 5.0a reply, which says the
-      answer waits until the share allows. At 0, make the call ungated and count it toward the role's
-      budget as any candidate's triage counts. Test both
+      answer waits until the share allows. Otherwise, with `requester_share` unset or
+      the share at 0, make the call ungated and count it toward the role's budget as any
+      candidate's triage counts. Test all three: a gated call, `requester_share` unset, and
+      `conversation_share` at 0
 
 ## 3. The record
 

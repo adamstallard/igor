@@ -99,8 +99,6 @@ None.
 - `work-triage`: a mention that may get work is triaged as a discovered candidate, keeping the
   held and closed skips, and a proceed names the work it gets.
 - `work-claiming`: an issue filed for a mention needs no claim.
-- `stuck-conditions`: a filing run's row counts toward a stuck condition only where its own
-  GitHub call failed with that condition's cure key.
 - `role-config`: `allow` gains `issue`.
 - `surface-adapter`: an adapter opens an issue.
 

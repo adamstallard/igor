@@ -133,17 +133,18 @@ mention starts is answering, except a filing run, which spends nothing.
 
 ### Requirement: A mention's triage call is bounded by its requester's share
 
-While `conversation_share` is above 0, a model call triaging a mention that may get work SHALL
-count toward its requester's part under *One requester's answers are bounded by spend*, and where
-that part is spent the mention SHALL wait untriaged, with the reply that it waits until the share
-allows. At 0, the call SHALL NOT be gated and SHALL count toward the role's budget as any triage
-does, since a gate would block the pickups that *A mention's pickup is not answering* still lets
-run at 0.
+Where a role sets `requester_share` and `conversation_share` is above 0, a model call triaging a
+mention that may get work SHALL count toward its requester's part of `conversation_share` under
+*One requester's answers are bounded by spend*, besides the role's budget, and where that part is
+spent the mention SHALL wait untriaged, with the reply a mention waiting for the share gets.
+Otherwise the call SHALL NOT be gated and SHALL count toward the role's budget only, as any triage
+does.
 
 #### Scenario: One person's mentions cannot spend the triage calls
 
-- **WHEN** one person's mentions asking for work have spent their part of `conversation_share`,
-  and that person mentions the Igor asking for work again
+- **WHEN** a role sets `requester_share` and a `conversation_share` above 0, one person's
+  answers and triage calls have spent their part of it, and that person mentions the Igor asking
+  for work again
 - **THEN** no model call triages the new mention, it waits, and it gets the reply saying that it
   waits until the share allows
 
@@ -151,6 +152,13 @@ run at 0.
 
 - **WHEN** a role sets `conversation_share: 0`, and someone with write access asks its Igor to fix
   an open issue in its lane
+- **THEN** a model call triages the mention, counted toward the role's budget, and the issue is
+  picked up
+
+#### Scenario: With no requester share set, triage is not gated
+
+- **WHEN** a role leaves `requester_share` unset, answering has spent its `conversation_share`,
+  and someone with write access asks its Igor to fix an open issue in its lane
 - **THEN** a model call triages the mention, counted toward the role's budget, and the issue is
   picked up
 
@@ -237,10 +245,11 @@ answer the mention, which is answered later. An option a mention chose SHALL be 
 
 ### Requirement: A claim taken for a mention holds back a second answer
 
-While a run a mention started holds a claim it took for that mention, the mentions source SHALL NOT
-hand the mention on again, provided the process that started the run still serves the role.
-`role-process`'s serving record, which names the process serving each role, shows whether it does.
-A claim left by a process that no longer serves the role SHALL hold nothing back.
+While a claim taken for a mention is held by a run of the process serving the role, as
+`role-process`'s serving record shows, the mentions source SHALL NOT hand the mention on again, and
+that run answers it. A claim adopted under `role-process`'s *A process that takes over adopts or
+gives back every claim of its role* counts as held by the adopting process's run. A claim left by a
+process that no longer serves the role, and adopted by none, SHALL hold nothing back.
 
 #### Scenario: A claim under way holds back a second answer
 
@@ -253,6 +262,13 @@ A claim left by a process that no longer serves the role SHALL hold nothing back
   label stays on the item
 - **THEN** once the serving record shows that process no longer serves the role, the mention is
   handed on again
+
+#### Scenario: After a takeover the adopted claim's run answers
+
+- **WHEN** a process taking over the role adopts a claim its predecessor took for a mention's
+  pickup, and the mention comes back
+- **THEN** the mentions source skips the mention while the adopted claim is held, and the run
+  working that claim answers it
 
 ### Requirement: A mention waiting for the share keeps its triage verdict
 
@@ -317,9 +333,8 @@ stop. The choice, unlike the go-ahead, SHALL wait for a seat.
 While only conditions about a refused command stop the role, every mention that may get work SHALL
 go to triage. Only one that triage gives work other than filing an issue SHALL be held back with
 the pause reply, keeping its verdict; no other is held or sent it, an exception to *A mention
-waiting while its role is paused is told so*. A filing request SHALL be filed and answered: its row
-meets a condition only on its own call's fault, per *A filing run's row meets only its own call's
-fault*.
+waiting while its role is paused is told so*. A filing request SHALL be filed and answered; its
+row, carrying no refused command, neither meets nor clears that condition.
 
 #### Scenario: Under a refused-command condition a mention is held only after triage gives it work
 
@@ -513,6 +528,12 @@ filed, failed, or found the mention unanswerable.
 - **WHEN** someone with write access, on an open issue, asks the Igor to file another issue
 - **THEN** the filing run puts no claim on the open issue
 - **AND** its start record keeps the next cycle from handing the mention on while it runs
+
+#### Scenario: A filing run's end record says how it ended
+
+- **WHEN** a filing run ends having filed the issue, having found it already filed, having
+  failed, or having found the mention unanswerable, deleted or edited to drop the Igor
+- **THEN** its end record says which of the four it was
 
 ### Requirement: A mention with an unfinished filing goes back to its filing run
 

@@ -269,12 +269,14 @@
   Evidence: `exercisedNothing` treats a run as testing nothing only where it started no worker or its credential was refused, [src/conditions.ts](../../../src/conditions.ts)
 - **Rationale: A mention's triage call is bounded by its requester's share.**
   A mention that may get work costs a model call before anyone knows whether it asks for work,
-  so one person's mentions could spend triage calls without limit. `requester_share` already
-  bounds one person's answering, so it bounds these calls too. With `conversation_share` at 0
-  every requester's part is 0, so a gate would stop every mention before triage and block the
-  pickups that run with answering off. At 0 the call is therefore not gated and counts toward the
-  role's budget, as the triage of any discovered candidate does; one person's mentions are then
-  bounded only by that budget, the same bound every other candidate's triage has.
+  so one person's mentions could spend triage calls without limit. Where a role sets
+  `requester_share`, the requester's part of `conversation_share` already bounds one person's answering, so it bounds these calls
+  too. Unset, a requester's part is the whole `conversation_share`, so once answering spent the
+  share a gate would stop every request for work before triage, though a pickup does not spend
+  the share. At 0 every part is 0 and a gate would block the pickups that run with answering
+  off. In both cases the call is not gated and counts toward the role's budget, as the triage of
+  any discovered candidate does; one person's mentions are then bounded only by that budget, the
+  same bound every other candidate's triage has.
   Evidence: a requester's part is a fraction of `conversation_share`, and a mention's pickup runs with `conversation_share` at 0, [directed-interaction spec](../../changes/directed-interaction/specs/directed-interaction/spec.md), [mention-work spec](../../changes/mention-work/specs/directed-interaction/spec.md)
 - **Rationale: Work on an Igor's own artifact claims the item the artifact is for.**
   Where the role's lore store is public and the item the artifact is for is in a repository that
@@ -282,6 +284,13 @@
   pull request, would then wait for good, since nothing answers or releases it, so it gets only
   an answer.
   Evidence: a candidate whose repository and the store are a mismatch is skipped before triage, [visibility-guard spec](https://github.com/adamstallard/igor/pull/220)
+- **Rationale: A claim taken for a mention holds back a second answer.**
+  After a takeover the same item comes back twice: as a claim the new process adopts, and as the
+  mention handed on again. The adopted claim's run answers the mention, and the mentions source
+  skips the mention while that claim is held, as it does for a claim the process took itself.
+  Without the skip, the item would get two pickups; without the adopted run answering, the
+  mention would never be answered.
+  Evidence: a process taking over treats each claim the Igor itself set as its predecessor's claim and works it under that claim, [#242](https://github.com/adamstallard/igor/pull/242)
 - **Rationale: A filing run takes no claim and is recorded as it starts and ends.**
   Within one role, the only use a claim on the mention's item would have is to keep a second run
   for the same mention from starting while the first is under way. The start record an answer-only run already
