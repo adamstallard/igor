@@ -40,9 +40,9 @@ SHALL read the changes listed since 150 seconds below its own watermark.
 
 The mentions source SHALL keep waiting, until it is answered or released, each mention the role
 would handle: one naming the Igor's account, whose role's `allow` has `comment`, by a non-bot
-author who has write access or whose write access could not be read. It waits where the source
-handed it on or held it back, or where a read failed of its author's write access or, with the
-store private, of its repository's visibility. No waiting mention holds back the source's
+author who has write access or whose write access could not be read. It waits in each of these
+cases: the source handed it on or held it back, or a read of its author's write access or of its
+repository's visibility failed. Only a new mention, never a waiting one, may hold back the source's
 watermark.
 
 #### Scenario: A mention held back waits
@@ -65,12 +65,12 @@ watermark.
 
 ### Requirement: A waiting mention no run can answer is released
 
-The source SHALL mark unanswerable a waiting mention that no run is answering, so it stops waiting,
-and the cycle report SHALL name it, once either holds: one kind of read, of the mention, of its
-author's write access or of its repository's visibility, has failed for 24 hours since that kind
-first failed, none of that kind succeeding since; or a read of its author's write access shows
-none. `surface-adapter`'s *A tracker adapter reads a mention by its id* sets what a failed mention
-read is.
+The source SHALL mark unanswerable, with an end record in the execution log, a waiting mention no
+run is answering, and the cycle report SHALL name it, once a read shows its author lacks write
+access, or once one kind of read has failed for 24 hours with none of that kind succeeding since:
+of the mention, a failed one being as `surface-adapter`'s *A tracker adapter reads a mention by its
+id* defines; of its author's write access; or, with the lore store private, of its repository's
+visibility.
 
 #### Scenario: A held mention whose issue was transferred is released
 
@@ -303,12 +303,28 @@ cycle's report, even for a failure that may pass, which it cannot tell from a la
 - **THEN** the run marks the mention unanswerable in the execution log, the mentions source skips the
   mention and it no longer waits, and the next cycle's report names it
 
+### Requirement: An answer-only run a condition ends leaves its mention waiting
+
+Where `stuck-conditions`' *A stop ends the runs under way in its scope, unpublished, and they start
+over* ends an answer-only run, the run SHALL post nothing, its end record SHALL say a condition
+ended it, and its mention SHALL keep waiting, to be answered by a new run once the scope that
+condition stopped takes work again, an exception to *A run a mention starts ends with a reply*.
+Such an end record SHALL NOT count as the mention's answer.
+
+#### Scenario: An answer under way when a seat condition opens is answered later
+
+- **WHEN** an answer-only run is under way, and a condition about an unset seat token then stops
+  the seat it runs on
+- **THEN** the run ends and posts nothing, its end record says a condition ended it, and a new run
+  answers the mention once the seat takes work again
+
 ### Requirement: An answer-only run is recorded where it starts and ends
 
 An answer-only run, one that only answers a mention, SHALL append a record naming the mention to
-the execution log when it starts, and another when it ends saying whether it replied, was stopped,
-failed or found the mention unanswerable. Each record has a kind that code counting runs skips; the
-run's spend stays on its run row, the row the execution log holds for every run.
+the execution log when it starts, and another when it ends saying whether it replied, was stopped
+by a `work-claiming` stop, was ended by a condition, failed or found the mention unanswerable. Each
+record has a kind that code which counts runs skips; the run's spend is on its run row, the row the
+execution log holds for every run, beside these two records.
 
 #### Scenario: An answer-only run leaves two records
 
@@ -995,6 +1011,13 @@ released* writes.
 - **WHEN** the role's lore store is public and a mention's repository's visibility read has failed
   for 24 hours
 - **THEN** the watermark moves past the mention, no execution-log record names it, and the cycle
+  report names it
+
+#### Scenario: A waiting mention whose visibility stays unreadable for a day is dropped
+
+- **WHEN** a mention waits, the role's lore store is public, and the read of the mention's
+  repository's visibility has failed for 24 hours
+- **THEN** the mention leaves the waiting set, no new execution-log record names it, and the cycle
   report names it
 
 #### Scenario: A waiting mention of unknown visibility stays waiting

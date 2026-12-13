@@ -24,33 +24,54 @@ so that its Igor takes the item on that requirement's checks of the log alone.
   probe rows, a void row naming and ending only that row, as *A probe row names its bid, and a
   void row the probe row it ends* defines a void row
 
+### Requirement: A refused-command condition does not stop an answer-only run
+
+A refused-command condition SHALL NOT stop or end an answer-only run if *No answer-only mention is
+held for a refused-command condition* leaves its mention unheld, so it posts its answer, setting
+aside *A condition that stops a scope stops its runs that claim nothing*, *A stop ends the runs
+under way in its scope, unpublished, and they start over*, *A run under way rereads the log once
+per keepalive interval* and *A run rechecks the stop just before each write outside the execution
+log*.
+
+#### Scenario: An answer under way when a refused-command condition opens is posted
+
+- **WHEN** an answer-only run is under way, and a condition about a refused command then stops its
+  role
+- **THEN** the run goes on and posts its answer, and its mention is answered
+
 ### Requirement: An answer-only run under a refused-command condition settles nothing
 
-As an exception to *A condition that recurs stops the affected scope from taking new work* and
-*Only a probe run clears, and a meeting row naming no probe row is a recurrence*, a refused-command
-condition SHALL NOT stop an answer-only run whose mention `directed-interaction` does not hold back
-for it, and such a run's row SHALL NOT count as a recurrence, whether the run began before or after
-the condition opened, even if refused the command. Being no probe's, it clears nothing either.
+An answer-only run's row filed before a refused-command condition opened SHALL NOT count toward
+opening it, even if the run was refused the command, an exception to *A condition that recurs stops
+the affected scope from taking new work*: an answer need not run the command, so its rows test the
+fault unevenly. A row filed while the condition stops the scope counts as nothing under *In a
+stopped scope, only probe runs settle its condition*. Being no probe's, neither row clears it.
 
-#### Scenario: An answer refused the command under its condition does not count toward it
+#### Scenario: An answer refused a command does not count toward opening its condition
 
-- **WHEN** a condition about a refused command stops a role, and an answer-only run on that role
-  tries the refused command and is refused
-- **THEN** the run's row does not count toward the condition's recurrences
+- **WHEN** an answer-only run tries a command and is refused, before any condition about that
+  command has opened on its role
+- **THEN** the run's row does not count toward the recurrences that would open the condition
 
 ### Requirement: A condition that stops a scope stops its runs that claim nothing
 
-Where *A condition that recurs stops the affected scope from taking new work* stops a scope, a
-seat, a role or the whole Igor, from taking new items, the condition SHALL also stop that scope
-starting a run that claims no item, such as an answer-only run. While the condition is open, only a
-run that tests it as its probe, claiming an item or not, and a run another requirement exempts, as
-*An answer-only run under a refused-command condition settles nothing* exempts some answer-only
-runs, start.
+Where *A condition that recurs stops the affected scope from taking new work* stops a scope, such
+as a seat, a role, an instance or the whole Igor, from taking new items, the condition SHALL also
+stop it starting a run that claims no item, such as an answer-only run. While the condition is
+open, the only runs that start are a run that tests it as its probe, claiming an item or not, and a
+run another requirement exempts, as *A refused-command condition does not stop an answer-only run*
+does.
 
-#### Scenario: A condition on a role stops an answer-only run
+#### Scenario: A condition on every seat a role answers on stops an answer-only run
 
-- **WHEN** a condition about an unset seat token stops a role, and someone with write access
-  mentions the Igor
+- **WHEN** a condition about an unset seat token stops every seat a role could answer on, and
+  someone with write access mentions the Igor
+- **THEN** no answer-only run starts for the mention while the condition is open
+
+#### Scenario: A condition on the whole Igor stops an answer-only run
+
+- **WHEN** the Igor's App credential is refused, opening the Igor-scoped condition, and someone
+  with write access mentions the Igor
 - **THEN** no answer-only run starts for the mention while the condition is open
 
 ## MODIFIED Requirements
