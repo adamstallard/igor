@@ -48,7 +48,8 @@
   rows by hand, which edits a log every Igor rebuilds its conditions from.
   Known limit: two processes serving the role (two hosts, or two of #208's ranks, its processes of one Igor) reading copies of the role's file with
   different contents clear and reopen the condition in turn, at each read of the other copy, and
-  each reopening costs a first run's whole worker run before its draft is refused.
+  each reopening costs a first run's whole worker run before its draft is refused. `igor run`,
+  which may read uncommitted edits, neither opens nor clears the condition, so it is no such process.
   Evidence: `main`'s `stuck-conditions` says, in *A condition clears by not recurring, and a probe is what observes that*, "A condition carrying a discriminator SHALL also clear the moment its scope yields a different discriminator", [openspec/specs/stuck-conditions/spec.md](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/openspec/specs/stuck-conditions/spec.md#L130-L131)
   Evidence: GitHub's documentation of [draft pull requests](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/about-pull-requests#draft-pull-requests) says that draft pull requests are available in public repositories with GitHub Free, and in public and private repositories with GitHub's paid plans.
 - **Rationale: A failed write to the held store is an occurrence on its instance.**

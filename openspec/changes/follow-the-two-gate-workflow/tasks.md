@@ -989,13 +989,31 @@ Code is cited by file and name; line numbers drift.
       after #82's code is on `main`. Tests for the four scenarios this change adds or changes: *A stopped role leaves the
       service running* and the spec-check, drafts and state-directory listing scenarios
 - [ ] 13.52 *No answer-only mention is held for the spec-check or state-directory
-      condition* and *An answer-only run under the spec-check or state-directory condition
-      settles nothing*: under either condition, each mention that may get work goes to triage,
+      condition* and *An answer-only or filing run under the spec-check or state-directory
+      condition settles nothing*: under either condition, each mention on an item where a mention may get work goes to triage,
       as #257's code sends it under `directed-interaction`'s *Under a refused-command condition a
       mention is held only once triage gives it work*; only a mention to which triage gives
-      work is held, and the run of a mention to which triage gives only an answer starts, its row settling nothing for
-      either condition; a test for each scenario. The drafts condition's mention rule,
+      work other than a filing is held, and the run of a mention to which triage gives only an
+      answer or a filing starts, its row neither counted under either condition's key nor clearing
+      an open one; a test for each scenario. The drafts condition's mention rule,
       which 13.42 builds, uses the same triage verdict. Build this after #257's code is on `main`
+- [ ] 13.53 *A handoff that closes a record is posted only after its closing entry*: for the
+      drafts handoff and a follow-up file's handoff with no pull request open, `runItem` writes
+      the closing entry, then posts the handoff; the held entry names the handoff, and where the
+      closing entry fails the record's holder, at its next cycle, closes the record and posts the
+      handoff, taking no other step; a test for its scenario
+- [ ] 13.54 *A model step that stops on a question writes the run's end row*: where any model
+      step stops on a question and the run waits, `runItem` appends the
+      ledger row recording its end, with #216's flagged mark where flagged, and leaves the
+      record open; a test for its scenario. Build this after #216's code is on `main`
+- [ ] 13.55 *Only a record's holder finishes it or starts it over*: the record row of 13.38
+      names its host and whether `serve` or `run` keeps the run's held entry. Every resume,
+      finish, start-over and close in 13.15 and 13.38 skips a record another holder holds. The
+      close of *A record whose commit was never pushed is closed by the next cycle* looks at
+      every open record, not only the newest. A test for each scenario
+- [ ] 13.56 *igor run neither opens nor clears the drafts condition*: under `igor run`, the
+      drafts handoff's closing entry carries no cure key, and the `current` callback of 13.39
+      clears nothing; a test for its scenario
 
 ## 14. The texts people read
 

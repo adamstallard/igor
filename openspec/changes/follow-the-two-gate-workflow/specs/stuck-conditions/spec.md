@@ -252,11 +252,12 @@ now reads a role's file only at its start.
 
 ### Requirement: No answer-only mention is held for the spec-check or state-directory condition
 
-While the spec-check or the state-directory condition stops an instance, each mention that triage could
-give work SHALL go to triage, as under `directed-interaction`'s *Under a refused-command condition
-a mention is held only once triage gives it work*. Only a mention to which triage gives work SHALL
-be held, with the pause reply. One to which triage gives only an answer SHALL be neither held nor
-sent that reply, an exception to *A mention waiting while its role is paused is told so*.
+While the spec-check or the state-directory condition stops an instance, each mention on an item
+where a mention may get work SHALL go to triage, as under `directed-interaction`'s *Under a
+refused-command condition a mention is held only once triage gives it work*. Only one triage
+gives work other than filing an issue SHALL be held, with the pause reply; one given only an
+answer or a filing SHALL NOT be, an exception to *A mention waiting while its role is paused is
+told so*.
 
 #### Scenario: A question asked on a host without spec-check is answered
 
@@ -264,12 +265,13 @@ sent that reply, an exception to *A mention waiting while its role is paused is 
   access mentions the Igor, on an item that instance watches, asking a question
 - **THEN** triage gives it only an answer, and it is not held, gets no pause reply, and is answered
 
-### Requirement: An answer-only run under the spec-check or state-directory condition settles nothing
+### Requirement: An answer-only or filing run under the spec-check or state-directory condition settles nothing
 
 As an exception to *A condition that recurs stops the affected scope from taking new work*,
 neither the spec-check nor the state-directory condition SHALL stop the run of a mention to which
-triage gives only an answer, and such a run's row SHALL neither count toward either condition nor clear
-it: the run needs neither spec-check's script nor the held store.
+triage gives only an answer or a filing, and such a run's row SHALL neither be counted under
+either condition's key nor clear an open one: the run needs neither spec-check's script nor the
+held store.
 
 #### Scenario: An answer given while the state directory is read-only counts nothing
 
@@ -277,6 +279,13 @@ it: the run needs neither spec-check's script nor the held store.
   an answer
 - **THEN** the answering run starts and replies
 - **AND** its row neither counts toward the condition nor clears it
+
+#### Scenario: A filing request on a host without spec-check is filed
+
+- **WHEN** the spec-check condition stops an instance, and someone with write access asks the
+  Igor to file an issue on an item that instance watches, and triage gives the mention a filing
+- **THEN** the issue is filed and the mention answered, with no pause reply
+- **AND** the filing run's row neither counts toward the condition nor clears it
 
 ### Requirement: The drafts condition holds back only a mention whose run would open a pull request
 
@@ -332,6 +341,20 @@ qualifies an occurrence, never its scope*.
   and then edits the role's file
 - **THEN** the condition clears once the Igor reads the changed file
 - **AND** where drafts are still missing there, the next refused draft opens it again
+
+### Requirement: igor run neither opens nor clears the drafts condition
+
+Under `igor run`, which may read uncommitted edits of the role's file, the loop SHALL record no
+occurrence under the drafts key, whose hash would then name a file no serving process reads, and
+SHALL clear no drafts condition. These are exceptions to *The drafts condition clears when the
+role's file changes* and to `two-phase-workflow`'s *A role that may open only drafts hands off
+where the host offers none*, the drafts handoff's closing entry then carrying no cure key.
+
+#### Scenario: An edited role file under igor run leaves the condition open
+
+- **WHEN** the drafts condition is open, and a person runs `igor run` for the role with an
+  uncommitted edit to the role's file
+- **THEN** the condition stays open, and a draft that run is refused records nothing under the key
 
 ### Requirement: The drafts condition takes no probe, and no run clears it
 

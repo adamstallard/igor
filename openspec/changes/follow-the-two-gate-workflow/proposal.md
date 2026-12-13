@@ -67,7 +67,7 @@ measured yet, each with a fallback.
   carrying the read's `Spec-check:` trailer records that the read covered the change. The
   loop starts that reader as a separate run, after the worker's run, and requests no review
   until such a commit is on the branch.
-- **Until a run ends, it publishes none of the texts #216's flag could still withhold; it still pushes its worker's commit before the read.** #216 flags a run that met a sensitive question, and a flagged run withholds its transcript and any excerpt of its work. A two-phase run keeps each model step's transcript, the action log, the paths it left out and each read's report in a held store, out of every reader's sight, puts off opening its pull request, and publishes them, to the state branch and the pull request, only as the
+- **Until a run ends, it publishes none of the texts #216 would withhold were the run later flagged; it still pushes its worker's commit before the read, which #216 does not withhold.** #216 flags a run that met a sensitive question, and a flagged run withholds its transcript and any excerpt of its work. A two-phase run keeps the text of every write #216 withholds from a flagged run in a held store, out of every reader's sight, puts off opening its pull request, and publishes those texts, to the state branch and the pull request, only as the
   whole run ends unflagged; #216's rules decide what a flagged run writes. A later cycle resumes a run only from that store; a run whose
   writes the store lost starts over.
 - **The in-flight skip gains a second exception.** An Igor's own phase-one artifact carrying a

@@ -137,11 +137,13 @@ change in force adds before a push (#153's prose pass is one).
 | Event | Next state | Held store and its writes | Posted |
 |---|---|---|---|
 | last step done | closed, by the review-request entry | writes made, then the entry deleted | the review request, or a mention's reply |
+| a row the run adds to its written record after the push fails after its last try, other than the closing entry, such as the row listing a reviewer the code host refused to ask | waiting: the run ends and releases its claim, and a later cycle finishes it (the last sentence of *A state-branch write that lost a race is made again*) | kept | nothing beyond what was already posted |
 | the closing entry's write fails | waiting | writes already made, never made again | nothing more |
 | a write into the held store fails, such as a read's report | unchanged; the run goes on, and a read whose report was not stored still makes its commit | that text is missing from the store; the run's own process keeps it in memory and uses it in the body it writes, and a later cycle that writes the body puts a line in its place | an occurrence under `instance:<role>@<host>:state-dir` |
 | kill | waiting | kept | nothing |
 | a person's stop | waiting, until the stop gate lets the item through | kept | nothing |
 | seat file removed | waiting, until the item passes the resume's gates and the budget gate admits, on a seat the role draws on, the step that #171 ended for the removed file | kept | #171's handoff, which defers nothing, whatever `work-triage` says of an item handed back |
+| the closing entry of the drafts handoff, or of a follow-up file's handoff with no pull request open, fails after its last try | waiting, with nothing posted (*A handoff that closes a record is posted only after its closing entry*) | kept until closed | nothing until then |
 | the drafts or follow-up file's handoff, no pull request open | closed, by the handoff's entry | writes made, then the entry deleted | the handoff, naming the pushed branch |
 | the follow-up file's handoff, a pull request open | unchanged; the run goes on unarchived | kept until closed | the handoff |
 | any other handoff while a read is due | waiting | kept | the handoff |
@@ -156,6 +158,7 @@ state the run moves to:
 | The later cycle finds | Next state |
 |---|---|
 | the held store keeps the run's entry | finishing, where the item passes the resume's gates (*A resume for a read and a late request for review pass the item's gates*), a deferral that a follow-up file's handoff wrote not counting against the deferral gate (*A follow-up file's deferral holds back no step of the run*); else still waiting |
+| the run owes only a handoff whose closing entry failed, as the held entry names | closed: the first cycle of the record's holder that finds it, where the item passes the resume's gates, writes the closing entry and posts the handoff, finishing no other step |
 | the run owes only its closing entry, and the later cycle's own process is stopped for refused state-branch writes | closed, by that process's test write (*The stop's test write is a write the process owes*) |
 | the held store keeps nothing, or cannot be read | still waiting while a start-over runs: a new run of the record's kind, which passes every gate a new run passes, triage included; the entry that closes the start-over's record, however written, closes the old record and each record the old run was itself started over for |
 
@@ -164,10 +167,12 @@ state the run moves to:
 | Event | What happens | Item |
 |---|---|---|
 | the transcript's write to the held store fails | nothing is pushed; a handoff saying the item will be tried again, and an occurrence under the state-directory key | not deferred |
-| the action log's write to the held store fails | the push goes on, as #188 has a failed log write stop nothing; an occurrence under the state-directory key | not deferred |
+| a step of the pre-publish function refuses the worker's description or reply, or cannot be run | no text stored, no record written, nothing pushed; the transcript and outcome written as a failed run's (*A run whose text its step refuses has failed before it published*) | deferred where its handoff was posted |
+| a step refuses a text of the worker's second work, its work after a change in force starts it again | the first work is pushed with its passed texts, nothing of the second (*A refused text of a worker's second work leaves the first work to be published*) | as after the first work's push |
+| the budget gate refuses a step's call though it admitted the run's worker, or a seat's limit cuts the call off | an earlier work that passed its step is pushed alone with no handoff; else nothing is pushed (*A step the gate still refuses costs the run and not the item*) | not deferred |
 | the record's write is refused outright, with no retry | nothing is pushed; the handoff for a run that failed before it published | deferred where its handoff was posted, and the process's new runs stop until a test write lands |
 | the record's write fails after its last try | nothing is pushed; a handoff saying the item will be tried again | not deferred |
-| a kill after the record and before the push | nothing is pushed or posted; the next cycle that finds the record naming a commit not on the branch closes it, and makes the run's held writes as a failed run's and deletes its entry (*A record whose commit was never pushed is closed by the next cycle*) | taken again as a candidate |
+| a kill after the record and before the push | nothing is pushed or posted; the first cycle of the record's holder that finds it open and naming a commit not on the branch closes it, and makes the run's held writes as a failed run's and deletes its entry (*A record whose commit was never pushed is closed by the next cycle*) | taken again as a candidate |
 | the claim is found lost | no record is written and the run's own push is not made; the worker's change is committed and pushed onto an open artifact's branch for a revision or phase two (`task-execution`'s *A claim lost during a revision or phase two commits onto the open artifact*), and is otherwise offered as a draft, as *Work finished before a claim is lost is offered, not discarded* has it | held by whoever took the claim, as after any lost claim |
 | seat file removed | nothing is pushed; #171's handoff | as #171 has it, which this change does not settle |
 

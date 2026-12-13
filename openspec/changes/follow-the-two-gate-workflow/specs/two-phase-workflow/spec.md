@@ -909,6 +909,23 @@ back no step of the run*).
 - **THEN** the Igor hands off on the item naming the file and the pushed branch, no pull
   request is opened, and the handoff's entry closes the run's record
 
+### Requirement: A handoff that closes a record is posted only after its closing entry
+
+Where a handoff closes a run's record, as the drafts handoff and a follow-up file's with no
+pull request open do, the loop SHALL write the closing entry before the Igor posts the
+handoff, the run's held entry naming the handoff until then. Where that write fails after its
+last try, the Igor SHALL post nothing; the record's holder SHALL close it and post the
+handoff at its next cycle, finishing no other step, where *A state-branch write that lost a race
+is made again* would finish the run.
+
+#### Scenario: A drafts handoff whose closing entry fails opens no pull request later
+
+- **WHEN** a first run's draft is refused for want of drafts, and the entry closing its record
+  fails after its last try
+- **THEN** no handoff is posted, and the next cycle of that instance closes the record and posts
+  the handoff
+- **AND** no cycle opens a pull request for that run
+
 ### Requirement: A follow-up file's deferral holds back no step of the run
 
 The deferral that a follow-up file's handoff writes, where the run's pull request is open, SHALL
@@ -1720,8 +1737,7 @@ its reply.
 ### Requirement: A two-phase run holds what a flagged run would withhold until it ends
 
 A two-phase run SHALL keep in the Igor's held store, which nobody can read through the code host
-or the state branch, the text of every write a flagged run would withhold: each model step's
-transcript, the action log (#188), the paths left out of its commit and each read's report. It
+or the state branch, the text of every write #216 withholds from a flagged run. It
 SHALL make those writes only as the run ends (*A run makes its held writes when it ends, not
 while its read waits*); where a step was flagged, #216's rules SHALL decide each write and whether
 the pull request opens.
@@ -1823,6 +1839,20 @@ the configuration and lore its process holds at that cycle, as the code on `main
 - **WHEN** a run's read waited for budget, and the role's `reviewers` changed before a later
   cycle resumed the run
 - **THEN** the resumed run requests review from the reviewers the role names at the time of the resume
+
+### Requirement: Only a record's holder finishes it or starts it over
+
+A run's record SHALL name its holder: its host, and whether `igor serve` or `igor run` keeps its
+held entry. A cycle SHALL resume, finish, start over or close a run only where the record names
+the cycle's own host and kind of process as its holder, and SHALL NOT start over another
+holder's run because its own store has no entry for it.
+
+#### Scenario: igor run leaves a served run's record alone
+
+- **WHEN** a served run waits for its read, and a person runs `igor run` for the role on the same
+  host
+- **THEN** that loop neither resumes nor starts over the served run, and the role's `igor serve`
+  process finishes it
 
 ### Requirement: A run cut short starts over
 
@@ -2586,8 +2616,8 @@ identifiers whom to ask and what to answer.
 
 ### Requirement: A record whose commit was never pushed is closed by the next cycle
 
-Where nobody holds an item's claim and the newest record of a run on it names a commit that is
-not on the run's branch, the next cycle that finds that record SHALL close it, make the run's
+Where nobody holds an item's claim and an open record of a run on it names a commit that is not
+on the run's branch, the first cycle of the record's holder that finds it SHALL close it, make the run's
 held writes as a failed run's, and delete its entry from the held store.
 
 #### Scenario: A run killed between its record and its push leaves nothing open
@@ -2624,7 +2654,7 @@ requested (*Review is requested only from those whose review counts*).
 Where the code host refuses a draft because the repository offers none, and the role's
 `allow` lists `draft-pr` and not `pr`, the loop SHALL open no pull request, and the Igor SHALL
 hand off on the item, saying that the repository offers no draft pull requests and naming the
-pushed branch. With the handoff the loop SHALL write the entry that closes the run's record, and SHALL record the handoff in that closing entry, under the cure key `role:<role>:drafts` and with the repository's name.
+pushed branch. Before the handoff the loop SHALL write the entry that closes the run's record, and SHALL record the handoff in that closing entry, under the cure key `role:<role>:drafts` and with the repository's name.
 
 #### Scenario: A role that may open only drafts hands off where there are none
 
@@ -2666,6 +2696,21 @@ later cycle SHALL resume it on a seat the role draws on. No process of the run i
 - **AND** #216 flags the run, as the read ended before its completed report
 - **AND** the item is not deferred, and a later cycle runs the read on a seat the role draws on
   and finishes the run
+
+### Requirement: A model step that stops on a question writes the run's end row
+
+Where a model step stops on a question it could not settle and its run then releases its claim to
+wait for a person's answer, the run SHALL append the ledger row #216 reads as a run's end,
+with #216's flagged mark where the run is flagged, so that #216's flagged hold starts; an
+unflagged run's row starts nothing. The run has not ended here: its record SHALL stay open and
+its held writes wait.
+
+#### Scenario: A fix round that stops on a sensitive question holds the item
+
+- **WHEN** a run's fix round meets one of #216's categories, stops on a question it could not
+  settle, and the run waits
+- **THEN** the run appends its end row with the flagged mark, and #216's flagged hold starts on
+  the item while the record stays open
 
 ### Requirement: A run makes its held writes when it ends, not while its read waits
 
