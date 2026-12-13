@@ -113,6 +113,7 @@ jobs:
           - ProbeClaimLivenessLiveLapse.cfg
           - ProbeClaimJudgeLapse.cfg
           - ProbeClaimJudgeResidue.cfg
+          - ProbeClaimJudgeCheck.cfg
           - ProbeClaimMemberLapse.cfg
           - ProbeClaimMemberClear.cfg
           - ProbeClaimMemberLivenessClear.cfg

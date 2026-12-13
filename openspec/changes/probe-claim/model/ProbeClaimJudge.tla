@@ -137,8 +137,13 @@ CONSTANTS
     MaxVoidRuns,     \* the most items that void their row and then run
     ResidueRuns,     \* runs whose row's append raced the stop, each landing one row
     MaxLater,        \* the most probe runs that write a row after their run row
-    ResidueCounts    \* a meeting residue row enters the verdict, counts as
+    ResidueCounts,   \* a meeting residue row enters the verdict, counts as
                      \* settling and can start a cooldown
+    CheckProbes,     \* seat probes, each landing one check row while the
+                     \* condition stops the scope
+    CheckInVerdict   \* a seat probe's check row enters the verdict as a probe
+                     \* run row does: before any judgement row lands, or where
+                     \* the first judgement row in storage order lists it
 
 Outs == {"met", "clear", "nothing", "void"}
 
@@ -154,8 +159,8 @@ VARIABLES
     jrow,     \* each attempt's judgement row, once it has read the log
     lapsed,   \* bids whose row lapsed while their item still ran
     voidran,  \* bids that voided their row and then ran on
-    extra     \* the residue runs that have landed their row, and the probe
-              \* items whose run has written a row after its run row
+    extra     \* the residue runs and check probes that have landed their row,
+              \* and the probe items whose run has written a row after its run row
 
 vars == <<log, pc, waited, jpc, jrow, lapsed, voidran, extra>>
 
@@ -193,10 +198,30 @@ Weighed(lg) == {k \in Idx(lg, "run") : FirstEndOnly => k = FirstEnd(lg, lg[k].id
 \* nothing; with ResidueCounts TRUE a meeting one counts as a probe run row
 \* that met the condition would.
 ResidueMet(lg) == {k \in Idx(lg, "residue") : lg[k].out = "met"}
-InVerdict(lg) == IF ResidueCounts THEN ResidueMet(lg) ELSE {}
+\* Check rows of a seat probe, which another change (#143) adds, landing while
+\* the condition stops the scope: a "met" row stands for a refused seat probe
+\* and a "clear" row for a successful one. With CheckInVerdict FALSE, as
+\* specified, a refused one counts as nothing. A successful one clears the
+\* condition as a clear another way; this model leaves that clear out, so here
+\* a successful row lands and counts as nothing too, and ProbeClaimMember.tla
+\* models a clear another way, though without a row. With CheckInVerdict TRUE one enters
+\* the verdict as a probe run row does, counting where no judgement row has
+\* landed or the first judgement row lists it, and TLC finds two judgement
+\* rows disagreeing, in negative/NoCheckOutsideJudge.cfg.
+JudgedYet(lg) == JudgeRow /\ Idx(lg, "judge") # {}
+Checks(lg) == IF ~CheckInVerdict THEN {}
+              ELSE {k \in Idx(lg, "check") :
+                      ~JudgedYet(lg) \/ lg[k].id \in lg[Min(Idx(lg, "judge"))].ids}
+InVerdict(lg) == (IF ResidueCounts THEN ResidueMet(lg) ELSE {})
+                 \cup {k \in Checks(lg) : lg[k].out = "met"}
+\* InVerdict holds meeting rows only, since a residue row counts only where it
+\* meets the condition; a counted check row settles either way, so its clearing
+\* rows are added here.
 Settling(lg) == {k \in Weighed(lg) : lg[k].out \in {"met", "clear"}} \cup InVerdict(lg)
+                \cup {k \in Checks(lg) : lg[k].out = "clear"}
 Met(lg) == (\E k \in Weighed(lg) : lg[k].out = "met") \/ InVerdict(lg) # {}
-Clear(lg) == \E k \in Weighed(lg) : lg[k].out = "clear"
+Clear(lg) == (\E k \in Weighed(lg) : lg[k].out = "clear")
+             \/ \E k \in Checks(lg) : lg[k].out = "clear"
 Verdict(lg) == IF Met(lg) THEN "stop" ELSE IF Clear(lg) THEN "clear" ELSE "none"
 \* Whether a read of the log shows the cooldown ready to judge.
 Ready(lg) == Open(lg) = {} /\ Settling(lg) # {}
@@ -308,6 +333,14 @@ Residue(u) ==
     /\ extra' = extra \cup {u}
     /\ UNCHANGED <<pc, waited, jpc, jrow, lapsed, voidran>>
 
+\* A seat probe's check row lands at the end of the log at any time, even after
+\* the judgement: "met" for a refused seat probe, "clear" for a successful one.
+CheckProbe(c) ==
+    /\ c \notin extra
+    /\ \E out \in {"met", "clear"} : log' = Append(log, Row("check", c, out, {}))
+    /\ extra' = extra \cup {c}
+    /\ UNCHANGED <<pc, waited, jpc, jrow, lapsed, voidran>>
+
 \* A probe item's run writes one more row after its run row, as a run of
 \* several steps does. That row names the probe row too, so it is a run row
 \* that is not the probe row's end.
@@ -335,6 +368,9 @@ Elapse ==
 \* landed before it; with FreshRead FALSE it may miss any of them. The model
 \* has one condition and one cooldown, so its judgement row leaves out the
 \* condition key and the occurrence row that the spec's judgement row names.
+\* It also lists the check rows the read showed, which the spec's judgement row
+\* does not; only CheckInVerdict TRUE reads that list, and JudgedTogether
+\* intersects the list with Probes to leave them out.
 StartJudge(j) ==
     /\ JudgeRow
     /\ jpc[j] = "idle"
@@ -344,7 +380,8 @@ StartJudge(j) ==
          /\ Ready(view)
          /\ Idx(view, "judge") = {}
          /\ jpc' = [jpc EXCEPT ![j] = "appending"]
-         /\ jrow' = [jrow EXCEPT ![j] = Row("judge", "none", Verdict(view), Ids(view))]
+         /\ jrow' = [jrow EXCEPT ![j] = Row("judge", "none", Verdict(view),
+                                            Ids(view) \cup {view[k].id : k \in Idx(view, "check")})]
     /\ UNCHANGED <<log, pc, waited, lapsed, voidran, extra>>
 
 \* The judgement row lands, at once or late, anywhere in storage order.
@@ -369,6 +406,7 @@ Next ==
     \/ Elapse
     \/ Done
     \/ \E u \in ResidueRuns : Residue(u)
+    \/ \E c \in CheckProbes : CheckProbe(c)
     \/ \E p \in Probes : LaterRow(p)
     \/ \E p \in Probes : Take(p) \/ GiveUp(p) \/ LandLate(p) \/ VoidStray(p) \/ End(p) \/ Lapse(p)
           \/ VoidRun(p) \/ RunAfterVoid(p)
@@ -404,7 +442,7 @@ TypeOK ==
 \* gives;
 \* NoFirstEndJudge.cfg shows that weighing such a run row does change it.
 JudgedTogether ==
-    /\ Cleared(log) => ({p \in Counted(log) : ~Ended(log, p)} = {} /\ ~Met(log))
+    /\ Cleared(log) => ({p \in Counted(log) \cap Probes : ~Ended(log, p)} = {} /\ ~Met(log))
     /\ Judged(log) =>
          /\ \A k \in Idx(log, "run") : log[k].id \in Counted(log)
          /\ Verdict(log) = JVerdict(log)
@@ -434,7 +472,9 @@ NeverReopened ==
 
 \* The rows that start a cooldown, as a reader finds them walking the log in
 \* storage order. A counted meeting row belongs to a cooldown: a weighed probe
-\* run row to its probe row's cooldown, the one this model judges (0), and,
+\* run row, or with CheckInVerdict TRUE a counted check row, which counts only
+\* before the judgement or where it lists it, to the cooldown this model
+\* judges (0), and,
 \* with ResidueCounts TRUE only, a residue row to the cooldown whose occurrence
 \* row is the latest before it (the judged cooldown, 0, having its occurrence
 \* row before the log starts), numbered by how many occurrence rows precede
@@ -453,7 +493,7 @@ Walk(lg) ==
         f[i \in 0..Len(lg)] ==
           IF i = 0 THEN {}
           ELSE IF ~Counts(i) THEN f[i-1]
-          ELSE LET c == IF lg[i].t = "run" THEN 0
+          ELSE LET c == IF lg[i].t \in {"run", "check"} THEN 0
                         ELSE Cardinality({x \in f[i-1] : x[3]})
                IN f[i-1] \cup {<<i, c, ~\E x \in f[i-1] : x[2] = c>>}
     IN f[Len(lg)]

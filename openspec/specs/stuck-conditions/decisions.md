@@ -61,9 +61,9 @@
   Evidence: TLC finds a violation of `HeldOnlyByItsProbe` in the change's model with this rule turned off, in `NoVoidAbandoned.cfg`, and none with it on in `ProbeClaim.cfg` and `ProbeClaimRounds.cfg`, each of which lets one probe item end with no run row. `ProbeClaimLiveness.cfg` and `ProbeClaimLivenessLosses.cfg` also let one end so, with the rule on, and check only `DueProbed`, so their passes show the void keeps the probe from stalling. [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs them all
   Evidence: the probe row is voided where a probe item ends with no worker execution, [`serve.ts` on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/serve.ts#L183)
 - **Rationale: A run row settles only as its probe row's end.**
-  A probe row can be ended several ways, and a run row naming it can land after another end: after a void row, when its Igor voided the row and the worker ran anyway; after a 14-minute gap in its stamps, which is how every reader finds a lapse alike; or after a judgement that omitted the row or a clear another way. In each case
+  A probe row can be ended several ways, and a run row naming it can land after another end: after a void row, when its Igor voided the row and the worker ran anyway; after a 14-minute gap in its stamps, which is how every reader finds a lapse alike; after a judgement that omitted the row; after a clear another way; or after its occurrence row came to count in no cooldown. In each case
   the cooldown may already have been judged without that run, and weighing it would make the
-  verdict depend on when each reader read. One rule covers every case: a probe row has one end,
+  verdict depend on when each reader read. One end, an occurrence row coming to count in no cooldown, reaches only a probe row with no run or void row in the log; it is part of the late-filing cost that *A probe row whose occurrence row counts in no cooldown ends* accepts. A probe row whose run or void row is in the log keeps that end, wherever the late row is filed, so a settlement already made stands. One rule covers every case: a probe row has one end,
   the first, and only a run row that is that end settles for it. A list of exceptions, one per way a run row can come too late, goes wrong with each new end; the cost of the single rule is that a recurrence a late run saw goes unrecorded until the next probe sees
   it.
   Evidence: in `ProbeClaimJudge.tla`, TLC finds a violation of `JudgedTogether` where every run row naming a probe row is weighed, in `negative/NoFirstEndJudge.cfg`: the cooldown is judged as clearing once a gap or a void row has ended a probe row, and that row's run row then lands meeting the condition. With the rule, `JudgedTogether` holds in `ProbeClaimJudgeLapse.cfg`, which lets one row lapse and one item void its row and then run. [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs both, and requires the negative one to fail
@@ -138,9 +138,14 @@
   cooldown it counts in, whether it enters a verdict, and which side of a clear it falls; each such
   rule leaves a case open, since the row can land at any time, even after a judging read. Counting
   it as nothing needs none. The cost is a recurrence observation lost where such a row met the
-  condition, and a clear lost where it observed none; the probe observes both again. A `check` row
-  that another change's requirement makes a probe, as #143's seat probe, counts as that
-  requirement says.
+  condition, and a clear lost where it observed none; the probe observes both again. A seat probe's
+  row (#143) inside the stop either clears the condition at once, as a clear another way, where it
+  is a `check` row that #143's requirement says clears the condition, or counts as nothing where
+  refused. Entering the verdict
+  as a probe run row does was weighed and rejected: a seat probe writes no probe row, so its row
+  can land after the probe settle interval, between two judging reads, and two judgements of one
+  cooldown then disagree.
+  Evidence: in `ProbeClaimJudge.tla`, with a seat probe's row counted before any judgement row or where the judgement row lists it, TLC finds `JudgementsAgree` violated in `negative/NoCheckOutsideJudge.cfg`: one judging read is made before a meeting check row lands and one after. With such rows entering no verdict, every property holds in `ProbeClaimJudgeCheck.cfg`, by construction. That model treats an accepting row as nothing too, and the model of a clear another way, `ProbeClaimMember.tla`, writes no row and has no judgement rows, so no model checks a clear another way landing between two judging reads or after a judgement row; hourly seat probes make that race routine where a new discriminator made it rare. The change accepts it: a clear another way ends every probe row of the condition and closes it, so a judgement row landing after it judges a cooldown that has already ended and changes nothing, and one landing before it is followed by the clear; either way every reader of the log reaches the same state. [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs both, and requires the negative one to fail
   Evidence: the walk from the newest row counts each row observing the scope that meets the condition and stops at the first that does not, [`conditionOf` in src/conditions.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/conditions.ts#L199-L202)
   Evidence: in `ProbeClaimJudge.tla`, TLC finds `JudgedTogether` violated where a meeting residue row, a run's row whose append was on its way as the stop landed, enters the verdict, in `negative/NoResidueCountsJudge.cfg`: the cooldown is judged as clearing, and then such a row lands meeting the condition. With `ResidueCounts` FALSE, as this rule requires, every property holds in `ProbeClaimJudgeResidue.cfg`, where one such row lands at any time and two judging attempts may read either side of it. That pass holds by construction, since the verdict then reads no residue row, so it is no evidence for the rule; the evidence is the negative configuration failing. [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs both, and requires the negative one to fail
 - **Rationale: A stop ends the runs under way in its scope, unpublished, and they start over.**
@@ -153,8 +158,9 @@
   filed late between the row that stops the scope and the row that clears it count as nothing too, so they can neither undo a cooldown
   started there nor stop a closed condition again. What late filing still reaches is a row filed
   ahead of the row that opened the condition, whose cost the Rationale of *A probe row whose
-  occurrence row counts in no cooldown ends* gives, and a late row carrying a new discriminator,
-  which clears the condition where it is filed, as on main. Apart from that late-filing cost, the
+  occurrence row counts in no cooldown ends* gives, and a late row carrying a new discriminator or a
+  `check` row that another change's requirement says clears the condition, either of which clears it
+  where it is filed, as a new discriminator does on main. Apart from that late-filing cost, the
   cost of ending runs is a wasted worker run,
   accepted: the item is taken again as a new run once the scope takes items. Ending it takes a
   reread of the log once per keepalive interval while a run is under way, and a reread just before

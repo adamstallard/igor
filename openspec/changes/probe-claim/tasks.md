@@ -163,17 +163,18 @@
       condition, not only a later meeting run row. Test: *The row that opens a condition is its
       first cooldown's occurrence row*
 - [ ] 2.15 For a condition that clears by a probe item, count toward it, while it stops its scope,
-      only a probe item's run row that is its probe row's end, save a `check` row another change
-      makes a probe and a row carrying a new discriminator, which clears it. The row that clears the condition is a
-      judgement row that clears it or a row whose new discriminator clears it. Every other row
-      filed in storage order after the row that stopped the scope and before that clearing row
-      counts as nothing: no verdict, no settling, no cooldown. Such rows
-      are a run's row whose append raced the stop and a `check` row that is no probe. `conditionOf`'s
-      walk back from the newest row stops at that clearing row, so rows after it count by the
-      rules `conditionOf` on `main` applies. A seat probe's `check` row, which #143's requirement
-      makes a probe of the seat's credential condition, clears that condition as #143 says.
-      Tests: *A run's row whose append raced the stop counts as nothing* and *A check row that is
-      no probe counts as nothing*
+      only a probe item's run row that is its probe row's end. A row carrying a new discriminator,
+      and a `check` row that another change's requirement says clears the condition at once (#143's
+      seat probe getting a `rate_limit_event`, which finds the credential accepted), clear it as a
+      clear another way, ending the condition's probe rows. The row that clears the condition is a
+      judgement row that clears it or one of those rows. Every other row filed in storage order
+      after the row that stopped the scope and before that clearing row counts as nothing: no
+      verdict, no settling, no cooldown. Such rows are a run's row whose append raced the stop and
+      any other `check` row, a refused seat probe's included. `conditionOf`'s walk back from the
+      newest row stops at that clearing row, so rows after it count by the rules `conditionOf` on
+      `main` applies. Tests: *A run's row whose append raced the stop counts as nothing*, *A check
+      row that clears nothing counts as nothing* and *A seat probe inside a stop clears at once or
+      counts as nothing*
 - [ ] 2.16 In the run path in `src/loop.ts` and `src/execute.ts`, end a run under way, other than
       the probe item of the condition stopping its scope with its probe row unended, once a read
       of the log shows a condition that clears by a probe item stopping that scope: stop its
@@ -194,13 +195,14 @@
       shares: pushes, pull requests, comments, review requests and labels on `main`, and #216's
       citation pushes to a lore repository, which #216's text must route through the same gate.
       A write already made is not undone. Test: *A stop that lands before the push stops the push*
-- [ ] 2.19 In `probeRunning` and `conditionOf`, end a probe row, settling nothing, once the row
-      it names as its occurrence row neither starts a cooldown nor counts in one, and then count
-      its item's run rows as any run's: as nothing while the condition stops the scope, and by
-      the rules `conditionOf` on `main` applies otherwise. A probe row whose occurrence row
-      another meeting row of that cooldown, filed late ahead of it, replaces is not ended: it
-      counts in the replacement's cooldown. Test: *A probe row ends when a
-      row filed late undoes its occurrence row*
+- [ ] 2.19 In `probeRunning` and `conditionOf`, end a probe row that has no run or void row in the
+      log, settling nothing, once the row it names as its occurrence row neither starts a cooldown
+      nor counts in one; a probe row whose run or void row is in the log keeps that end, wherever
+      the late row is filed. Count the run rows of a probe row so ended as a non-probe run's rows:
+      as nothing while the condition stops the scope, and by the rules `conditionOf` on `main`
+      applies otherwise. Where a meeting row of that cooldown, filed late ahead of a probe row's
+      occurrence row, replaces it, the probe row is not ended: it counts in the replacement's
+      cooldown. Test: *A probe row ends when a row filed late undoes its occurrence row*
 - [ ] 2.20 Leave the Igor-scoped App-credential condition out of every rule for conditions
       that clear by a probe item, so the `check` row that `appCredential` in `src/wiring.ts`
       writes still clears it. Test: *An accepted App credential
@@ -369,6 +371,17 @@
         edit to `openspec/specs/stuck-conditions/decisions.md` must add a Constraint that a seat probe, the model call #143 makes on a seat's token to read
         its window, writes no probe row: a seat probe takes no item, and a probe row would hold
         a stopped scope as if an item were being probed
+      - #143 (`read-seat-windows-from-the-stream`): while the seat's credential condition stops
+        the seat, a seat probe's row counts only as this change's *In a stopped scope, only probe
+        runs settle its condition* says: one that gets a `rate_limit_event`, which finds the credential
+        accepted, is a `check` row that #143's requirement says clears the condition at once, a
+        clear another way, and a refused
+        one counts as nothing. #143's *A seat probe counts toward its seat's credential
+        condition, and clears it when it gets an event*, its `seat-budget` scenario saying a
+        refused seat probe is recorded as a row that `stuck-conditions` counts, and its task 6.7
+        must each say a refusal counts as an occurrence only while the condition does not stop
+        the seat. #143 must also record a seat probe's event as a `check` row, so that it clears
+        as this change's rule has it
       - #242: its retry of every state write the branch refused leaves out a probe row's append,
         which stops at its deadline. Its copy of *Timing values are configurable with stated
         defaults* keeps this change's exception for the probe's append deadline, probe settle interval,
