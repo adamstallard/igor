@@ -15,7 +15,8 @@
       edited since: an edit is not a new request. The source keeps as waiting every mention
       it handed on or held back that the role would handle, until that mention is answered. That
       covers a mention held back (1.2g, 1.2h, 5.0), one being answered by a run that may still
-      fail or crash (3.3), and one whose author's write access could not be read (2.4).
+      fail or crash (3.3), one whose author's write access could not be read (2.4), and one that `visibility-guard` left
+      unworked that cycle because its repository's visibility read failed.
       Once nothing is answering a waiting mention, the next cycle's read of it by id (1.1b) hands
       it on again. Its watermark moves to each cycle's read, as `work-discovery`'s does, held below
       no waiting mention. Keep the set of waiting mentions on the state branch, so a restart keeps
@@ -278,13 +279,15 @@
       either matches, reword the reply until neither does, for instance by putting "Answer:"
       before an opening "stop"
 - [ ] 3.4 Before an answer-only run starts, drop from its fired lore every entry with a
-      provenance item from a repository more private than the answered item's repository, or from
+      provenance item from a repository more private (private above internal above public) than
+      the answered item's repository, or from
       a private repository other than the item's own, as task 3.3e does for issues and as *An
       answer-only run gets no lore more private than its item* says. Take each
       provenance item's repository from its `source` (`github:<owner>/<name>`, from
       `provenance-names-its-source`), never from its `url`, and read from GitHub the visibility of
       the answered item's repository and of each such repository; a `source` naming no GitHub
-      repository counts as unreadable. Count a provenance item with no `source` as from the
+      repository counts as unreadable, unless configuration declares that repository public, as
+      `lore-review` allows (#100). Count a provenance item with no `source` as from the
       repository holding the role's lore store. Where
       the item's repository cannot be read, drop every entry; where a provenance item's cannot,
       drop that entry. Test a public item's answer (no entry with a private source; entries with
@@ -309,7 +312,8 @@
       of it, was spent
 - [ ] 5.0a Reply once to each mention from someone with write access left
       waiting because the share, or its requester's part of it, is spent, linking it and saying the answer waits until the share
-      allows, only if no such reply links it yet and the role's `allow` has `comment`; that reply
+      allows, only if no such reply links it yet, the role is not paused (1.2h's reply goes
+      instead), and the role's `allow` has `comment`; that reply
       does not answer the mention, and posting it is not an answering run
 - [ ] 5.1 A `conversation_share` key in the role file, merged monotonically: a role
       file that sets it above the value it inherits from the organization or a base role is
@@ -356,7 +360,11 @@
       8.2), then write U+200B (zero-width space) right after every `@`
       outside fenced code blocks and inline code spans, since GitHub does not turn an `@` inside code into a mention
       (measured on PR 51, design.md), so code the reply carries, such as a suggested patch, still
-      works when copied, which an invisible U+200B inside it would break. Find code spans by GFM's
+      works when copied, which an invisible U+200B inside it would break. Leave as written also an
+      `@` inside a URL, as GFM's autolink extension finds one, or right after a letter, digit or
+      `_`, as in `git@github.com`: GitHub reads no mention there (issues 55 and 57 of
+      igor-throwaway-tests, 2026-12-13), and a reader may copy it. Where unsure whether an `@` is
+      in a URL, write U+200B. Find code spans by GFM's
       rules, as for the fences below (a run of backticks closed by a run of the same length,
       possibly across a line break); wherever the implementation cannot tell whether an `@` is
       inside a span, write U+200B after it. Find the fences by GitHub's own GFM rules, including

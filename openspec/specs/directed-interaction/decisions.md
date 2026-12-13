@@ -8,14 +8,15 @@
   people who may not read a second private repository. `lore-firing` in force filters lore by
   the roles an entry applies to, not by where its sources came from. #216's *No entry reaches a
   run more visible than its sources* withholds lore from any run whose output is seen more widely
-  than the lore's sources, but #216 is built well after this change, so until then answering
-  would repeat such lore. The cost is that an answer-only run lacks that lore even where it would
+  than the lore's sources, but #216 archives well after this change, so until it is built,
+  answering could repeat such lore but for this rule. The cost is that an answer-only run lacks that lore even where it would
   only have used it, not repeated it; an answer can still say less than it could. Task 3.3e draws
   the same line for issues. Each provenance item's repository is read from its `source`, which the
   miner recorded, as #216 reads it; a link can be missing or point elsewhere, so reading it would
   let a private source through. #100 rejects an item with a `url` and no `source`, so an item
   with no `source` is an authorship item, written by hand in the repository holding the role's
   lore store, and as private as that repository.
+  Evidence: #216 archives after this change, #140, in the archive order, [#204](https://github.com/adamstallard/igor/issues/204)
   Evidence: a directly authored entry records provenance with no `url` and no `source`, and `source` names where a mined item came from and is never rebuilt from its `url`, [#100](https://github.com/adamstallard/igor/pull/100)
 - **Rationale: Authority to instruct is write access on the artifact.**
   A bot account's mention is ignored by the account's type, not by its permission read. The
@@ -60,9 +61,9 @@
   The line rises through the window, so the hour in that reply can come before the seat's reset.
   The requirement *A mention waiting for a seat is told when one returns* gains this rule from #143's text when this change archives, by task 9.1.
   Evidence: a candidate left untriaged holds its source's watermark back, [work-triage spec](../work-triage/spec.md); a seat at or past its line is not one the role can spend, and the line rises through the window, [#143](https://github.com/adamstallard/igor/pull/143)
-- **Rationale: A mention held for a seat and a pause gets only the pause reply.**
+- **Rationale: A paused role's held mention gets only the pause reply.**
   A pause has no known end, so the hour a seat is back would promise an answer the pause may
-  still hold up past that hour; the pause reply says why the answer waits and gives no time. One
+  still hold up, and a reply saying the answer waits for the share would name the wrong cause; the pause reply says why the answer waits and gives no time. One
   reply, not both, keeps the mention from getting two fixed replies that disagree.
   Evidence: a condition clears only when its probe finds the fault cured, at no time known in advance, [stuck-conditions spec](../stuck-conditions/spec.md)
 - **Rationale: A mention being answered counts as being acted on.**

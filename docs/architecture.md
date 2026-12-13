@@ -1148,9 +1148,6 @@ a holder and reopens nothing closed, as the `directed-interaction` spec sets out
   ordering (§2.1): a request to a low-priority role is served ahead of a discovered item in a
   high one, because the ordering exists to allocate *spare* capacity rather than to ignore
   people.
-- **Ambiguity gets a question rather than a guess**, and nothing counts the questions: a
-  question costs a comment, and a bad guess costs a wrong artifact and somebody's time. The
-  item then waits, through the deferral record, until someone answers.
 - **An Igor is never "busy", only out of budget.** It fans out subagents, so serial attention
   is not its constraint the way it is a human's. When it cannot take a request yet, it says so
   wherever it can: when none of the role's seats, the model subscriptions the role pays

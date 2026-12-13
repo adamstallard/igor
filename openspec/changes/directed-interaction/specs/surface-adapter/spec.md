@@ -56,10 +56,10 @@ normalized fields, and the time the comment, review or body holding it last chan
 
 A tracker adapter for a surface with repositories SHALL find a mention by reading the comments,
 reviews and item bodies changed on the given repositories since a time its caller gives. It SHALL
-match `@` and the Igor's account name, in any letter case, less any `[bot]` suffix, with no letter,
-digit or hyphen just before the `@` or just after the name, and not in a quoted line or in code. It
-SHALL NOT rely on the surface's search, which found no mention of an App's bot account where
-measured.
+match `@` and the Igor's account name, in any case, less any `[bot]` suffix, with no letter, digit
+or `_` just before the `@`, nor a letter, digit or hyphen just after the name, and not in a quoted
+line or in code. It SHALL NOT rely on the surface's search, which found none for an App's bot
+account.
 
 #### Scenario: A mention of an App's account is found
 

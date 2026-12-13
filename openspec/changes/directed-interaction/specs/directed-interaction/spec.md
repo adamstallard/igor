@@ -38,12 +38,12 @@ SHALL read the changes listed since 150 seconds below its own watermark.
 
 ### Requirement: A mention waits until it is answered
 
-The mentions source SHALL keep as waiting, until it is answered or marked unanswerable, each
-mention the role would handle that it handed on, held back, or could not check because the read of
-its author's write access failed. Its watermark SHALL move as `work-discovery` says, below no
-waiting mention. A mention the role would handle is one to a role whose `allow` has `comment`, by a
-person with write access or by an author, not a bot account, whose write access the source could
-not read.
+The mentions source SHALL keep waiting, until answered or marked unanswerable, each mention the
+role would handle that it handed on or held back, or could not check because a read of its author's
+write access or its repository's visibility failed. Its watermark moves as `work-discovery` says,
+held back by no waiting mention. A mention the role would handle mentions the Igor, is by a writer
+or a non-bot author whose write access could not be read, and is to a role whose `allow` has
+`comment`.
 
 #### Scenario: A mention held back waits
 
@@ -112,9 +112,10 @@ unanswerable, posting nothing, and the cycle report SHALL name it.
 ### Requirement: The waiting mentions are kept on the state branch
 
 The mentions source SHALL keep, on the state branch, the set of waiting mentions, so a restart
-keeps it. Where the state branch is lost, *A mentions source with no watermark
-finds what still waits* SHALL rebuild what of that set it can, losing a mention on an item closed
-meanwhile or older than its 30 days, as that requirement accepts.
+keeps it. Where the state branch is lost, the source SHALL rebuild what of that set it can, as *A
+mentions source with no watermark finds what still waits* says, losing each mention that
+requirement accepts losing, such as one on an item closed meanwhile or older than its 30-day
+look-back, and also one in a repository the source no longer reads.
 
 #### Scenario: A restart keeps the waiting mentions
 
@@ -454,19 +455,32 @@ cure key* allows.
   clears
 - **THEN** the mention is answered
 
-### Requirement: A mention held for a seat and a pause gets only the pause reply
+### Requirement: A paused role's held mention gets only the pause reply
 
-Where a mention is held for a seat, because no seat has headroom or `budget_share` is spent, and at
-the same time another rule pauses the role, it SHALL get the reply *A mention waiting while its
-role is paused is told so* gives and no reply giving the hour a seat is back, an exception to *A
-mention waiting for a seat is told when one returns*, since a pause can outlast that hour. One that
-got the hour reply before the pause began still gets the pause reply.
+While a rule other than a spent seat or `budget_share` pauses the role, a mention also held for a
+seat or waiting for `conversation_share` SHALL get only the reply *A mention waiting while its role
+is paused is told so* gives, an exception to *A mention waiting for a seat is told when one
+returns* and *A mention waiting for the conversation share is told so*, since a pause can outlast
+either; they apply again once it lifts. One that got either reply before it SHALL get the pause
+reply too.
 
 #### Scenario: A mention held for both a seat and a pause gets only the pause reply
 
 - **WHEN** no seat of the role has headroom, a stuck condition about an unset seat token pauses
   the role, and someone with write access mentions the Igor
 - **THEN** the mention gets the pause reply and no reply giving the hour a seat is back
+
+#### Scenario: A paused role's mention waiting for the share gets only the pause reply
+
+- **WHEN** answering has spent the role's `conversation_share`, a stuck condition pauses the role,
+  and someone with write access mentions the Igor
+- **THEN** the mention gets the pause reply and no reply saying the answer waits for the share
+
+#### Scenario: A mention told the hour a seat is back is told of a later pause
+
+- **WHEN** a mention held for a seat got the reply giving the hour a seat is back, and a stuck
+  condition then pauses the role
+- **THEN** the mention also gets the pause reply
 
 ### Requirement: A held mention probes the condition that paused its role
 
@@ -798,6 +812,12 @@ instead; once a seat returns, it gets the share's reply if the share is still sp
   on a later cycle
 - **THEN** nothing more is posted until the answer
 
+#### Scenario: A mention told of a seat is told of the share once the seat returns
+
+- **WHEN** a mention held for a seat got the reply giving the hour a seat is back, and when a seat
+  returns the share is still spent
+- **THEN** the Igor replies, linking the mention, that the answer waits until the share allows
+
 #### Scenario: The share's wait reply spends nothing of the share
 
 - **WHEN** the Igor posts the reply saying a mention waits for the share
@@ -845,12 +865,12 @@ budget, because a count bounds only a proxy for that spend.
 
 ### Requirement: A mention whose repository is kept from a public store is not held
 
-Where the role's lore store is public and a mention's repository is not, as a private or internal
-one is not, the source SHALL neither hand on, hold back nor keep waiting that mention, and SHALL
-write no execution-log record of it; one already waiting SHALL be marked unanswerable, posting
-nothing, for the cycle report to name. `visibility-guard`'s *A candidate from a private repository
-is skipped while the store is public* would skip it before triage, so a held one would never be
-answered.
+Where the role's lore store, whose repository holds the state branch, is public and a mention's
+repository is private or internal, the source SHALL neither hand on, hold back nor keep waiting
+that mention, SHALL post nothing about it, and SHALL write no execution-log record of it save, for
+one already waiting, a record marking it unanswerable, for the cycle report to name.
+`visibility-guard`'s *A candidate from a private repository is skipped while the store is public*
+skips it before triage.
 
 #### Scenario: A private repository's mention with a public store holds nothing
 
@@ -869,11 +889,10 @@ answered.
 ### Requirement: An answer-only run gets no lore more private than its item
 
 An answer-only run SHALL get no lore entry whose provenance cites a repository more private than
-the answered item's (private above internal above public), or another private one. A provenance
-item's repository is its `source`, not its link; one with no `source` counts as the lore store's.
-An unreadable visibility SHALL withhold its entry, or every entry for the answered item's
-repository. It is an exception to `lore-firing`'s *The whole in-scope store is injected while it
-fits*.
+the answered item's, or another private one. A provenance item's repository is its `source`, not
+its link; one with no `source` counts as the lore store's. An unreadable visibility SHALL withhold
+the entry, for a source not declared public, or every entry, for the answered item's repository. It
+is an exception to `lore-firing`'s *The whole in-scope store is injected while it fits*.
 
 #### Scenario: Private lore stays out of a public answer
 
