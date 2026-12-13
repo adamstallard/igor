@@ -56,8 +56,8 @@
       Test: *A probe run's later meeting row starts no cooldown*
 - [ ] 1.3a In `conditionOf`, take a probe row's one end as the first in storage order of a run row filed after the
       probe row and a void row naming it, unless a 14-minute gap in its stamps, counted as just
-      before the first stamp after the gap, or, whenever it lands, a judgement row omitting the
-      probe row or a clear another way ended it first. A run row settles for that probe row,
+      before the first stamp after the gap, or another end that *What ends a probe row* lists,
+      whenever that end lands, ended the probe row first. A run row settles for that probe row,
       meeting or clearing its condition and counting in its cooldown, only where it is that end.
       Tests: *A run row after a void row naming its probe row settles nothing*, *A run row that is
       its probe row's end settles* and *A run row after a 14-minute gap settles nothing*
@@ -116,7 +116,7 @@
       ahead judges no cooldown*, *An Igor whose clock steps back during a probe run stops its
       keepalives* and *An Igor whose clock is 1 minute off bids as usual*
 - [ ] 2.9 Judge a cooldown's probe outcome, once every probe row of that cooldown in the log has ended
-      and the wait of tasks 2.10 and 2.12 has passed: the condition clears where at least one probe run counts as clearing and none meets it, and stops the scope
+      and the wait of tasks 2.10 and 2.12 has passed: the condition clears where at least one probe run counts as clearing and none meets it, save as task 2.17 says, and stops the scope
       for a cooldown longer than the one before where one meets it. A meeting run's row that lands
       first is a new occurrence, and must not make the other probe items read as runs already under
       way. Today `conditionOf` lets whichever probe item's run row landed last win. Tests: *A
@@ -162,20 +162,35 @@
       condition, not only a later meeting run row. Test: *The row that opens a condition is its
       first cooldown's occurrence row*
 - [ ] 2.15 For a condition that probes clear, count as clearing only a probe item's run row that
-      is its probe row's end. Two kinds of row
-      enter no judgement's verdict, whenever they land: a run row that names no probe row, whether
-      its run began before its condition stopped the scope or since, such as a catch-up run, and a
-      `check` row that is no probe. One that meets the condition counts only as a recurrence, in
-      the cooldown whose occurrence row is the latest before it in storage order. A clear, judged
-      or another way, does not change which cooldown the row counts in, nor which row starts the
-      next: the cooldown's first meeting row of any kind in storage order starts it. Unlike main,
-      where meeting rows after a clear count toward a recurrence threshold, no threshold applies
-      here. One
-      that does not meet the condition settles nothing. A seat probe's `check` row, which #143's requirement makes a probe of the seat's credential
-      condition, clears that condition as #143 says. Tests: *A
-      clearing run already under way settles nothing*, *A meeting run already under way starts a
-      new cooldown*, *A meeting row landing after a clearing judgement starts the next cooldown*, *A meeting check row is a recurrence* and *A check row that is no probe and
-      finds no recurrence settles nothing*
+      is its probe row's end. Two kinds of row enter no judgement's verdict, whenever they land: a
+      run row that names no probe row, whether its run began before its condition stopped the
+      scope or since, such as a catch-up run, and a `check` row that is no probe. One that meets
+      the condition and is filed before the condition's clear row (task 2.16) counts only as a
+      recurrence, in the cooldown whose occurrence row is the latest before it in storage order,
+      and the cooldown's first meeting row of any kind starts the next cooldown. One that does
+      not meet the condition settles nothing. A seat probe's `check` row, which #143's
+      requirement makes a probe of the seat's credential condition, clears that condition as
+      #143 says. Tests: *A clearing run already under way settles nothing*, *A meeting run
+      already under way starts a new cooldown*, *A meeting check row is a recurrence* and *A
+      check row that is no probe and finds no recurrence settles nothing*
+- [ ] 2.16 In `conditionOf`, take a condition's clear row as the first in storage order of a
+      judgement row that clears it (task 2.17) and a row whose new discriminator clears it
+      another way. From the clear row on, count the condition's rows as `conditionOf` on `main`
+      does: the recurrence count starts at the clear row, a first occurrence opens nothing unless the
+      base rules open on one, as for a refused App credential, and a row whose discriminator is not
+      the one the scope now yields starts a new count. Take all of this from the log on
+      every read, so a row filed late at midnight moves the clear row or a cooldown as the log now
+      shows. Tests: *A meeting row filed after a clearing judgement row is a first occurrence*, *A
+      row of the old discriminator after a clear another way starts a new count* and *A meeting
+      row filed late ahead of a clear row is read where it is filed*
+- [ ] 2.17 Read a clearing judgement row as no clear where a row filed before it in storage order
+      already started the cooldown after the one it judges; the condition then stays stopped for
+      that cooldown, and the judgement still settles the judged cooldown's probe items. Test: *A
+      meeting row filed ahead of a clearing judgement row keeps the scope stopped*
+- [ ] 2.18 In `probeRunning` and `conditionOf`, end a probe row, settling nothing, once the row
+      it names as its occurrence row neither starts a cooldown nor counts in one; a row replaced as occurrence row by
+      one filed late ahead of it still counts. Test: *A probe row ends when a clear row filed late
+      lands ahead of its occurrence row*
 
 ## 3. Tests
 

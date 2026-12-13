@@ -72,20 +72,25 @@
 (* A clearing one settles nothing. A meeting one is a recurrence, counted *)
 (* in the cooldown whose occurrence row is the latest before it, and      *)
 (* where it is that cooldown's first counted meeting row it starts the    *)
-(* next cooldown. That holds too where cooldown 0 was judged as clearing, *)
-(* the only clear this model has; the spec says the same of a clear       *)
-(* another way. With UnderInVerdict FALSE, as specified, neither kind of  *)
-(* row enters a judgement's verdict, so these rows can never be what      *)
-(* makes JudgedTogether, JudgementsAgree or NeverReopened fail. They can  *)
-(* change only the cooldown numbering of Walk, defined below, and they    *)
-(* never start a cooldown in place of a probe run's row, since a probe    *)
-(* run row's cooldown is 0 whatever precedes it. OneOccurrencePerRun      *)
-(* counts only rows whose id is a probe's. With LaterRowsName FALSE a     *)
-(* probe run's later row is an "under" row that keeps its probe's id, so  *)
-(* OneOccurrencePerRun counts it, and that is where the property can      *)
-(* fail. With UnderInVerdict TRUE a meeting one enters the verdict and    *)
-(* counts as settling, and TLC finds a clearing judgement contradicted by *)
-(* such a row landing after it, in negative/NoRecurrenceOnlyJudge.cfg.    *)
+(* next cooldown. The model places such a row the same way whether it is  *)
+(* filed before or after a clearing judgement row. The spec instead       *)
+(* counts a row filed after the clear row by the base rules, and makes a  *)
+(* judgement after a started cooldown no clear; ProbeClaimClear.tla       *)
+(* models that, and neither difference reaches the properties here, which *)
+(* read only the verdict and the probe runs' rows. With UnderInVerdict    *)
+(* FALSE, as specified, neither kind of row enters a judgement's verdict, *)
+(* so these rows can never be what makes JudgedTogether, JudgementsAgree  *)
+(* or NeverReopened fail. They can change only the cooldown numbering of  *)
+(* Walk, defined below: one landing ahead of a probe run's meeting row    *)
+(* can start cooldown 1 in that row's place, as the scenario "A meeting   *)
+(* run already under way starts a new cooldown" says, and the probe run   *)
+(* row then starts none. OneOccurrencePerRun counts only rows whose id is *)
+(* a probe's. With LaterRowsName FALSE a probe run's later row is an      *)
+(* "under" row that keeps its probe's id, so OneOccurrencePerRun counts   *)
+(* it, and that is where the property can fail. With UnderInVerdict TRUE  *)
+(* a meeting one enters the verdict and counts as settling, and TLC finds *)
+(* a clearing judgement contradicted by such a row landing after it, in   *)
+(* negative/NoRecurrenceOnlyJudge.cfg.                                    *)
 (*                                                                        *)
 (* LaterRow(p), at most MaxLater times, lets a probe item's run write one *)
 (* more row after its own run row, as a run of several steps does. With   *)
@@ -449,9 +454,8 @@ NeverReopened ==
 \* naming no probe row to the cooldown whose occurrence row is the latest before
 \* it, numbered by how many occurrence rows precede it. A counted meeting row
 \* starts the next cooldown where no earlier counted meeting row belongs to the
-\* same cooldown. That holds whether or not the log shows cooldown 0 judged
-\* as clearing, the model's only clear: after it, the cooldown's first counted
-\* meeting row still starts the cooldown after the one it belongs to. Each entry
+\* same cooldown. The walk ignores clear rows, as the UnderWay paragraph above
+\* says; ProbeClaimClear.tla models what the spec does around them. Each entry
 \* of the walk is <<position, cooldown, starts>>, where starts is TRUE where the
 \* row starts a cooldown.
 \*
