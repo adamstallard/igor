@@ -3,10 +3,9 @@
 ### Requirement: Timing values are configurable with stated defaults
 
 Every interval SHALL be configurable and have a default, except the probe row's append deadline, the
-probe settle interval and the probe lapse bound, which `stuck-conditions` fixes in code. A role's
-claim settle interval SHALL NOT exceed the cap `stuck-conditions` fixes for it. The defaults are a
-**claim settle interval** of 10 seconds before a claim is verified, and a **cooldown** of 1 hour
-before a stopped item returns to the pool.
+probe settle interval, the keepalive interval and the probe lapse bound, which `stuck-conditions`
+fixes in code. The defaults are a **claim settle interval** of 10 seconds before a claim is
+verified, and a **cooldown** of 1 hour before a stopped item returns to the pool.
 
 These two SHALL be documented as untuned starting points.
 

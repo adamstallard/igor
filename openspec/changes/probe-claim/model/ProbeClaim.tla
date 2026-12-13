@@ -78,10 +78,16 @@
 (* occurrence as cooled. The probe settle interval is modelled as the    *)
 (* condition that no append which could still land ahead of an Igor's    *)
 (* row is in flight.                                                     *)
-(* A lapse is a step that may happen only to a row whose Igor crashed,   *)
-(* or whose run or void row was lost. The spec's requirement that every *)
-(* Igor judges a lapse alike keeps the age at which a row lapses beyond  *)
-(* the longest a live row lasts, so a working Igor's row never lapses.   *)
+(* Keepalive rows are left out: what they decide is which rows lapse. A  *)
+(* row lapses where its Igor crashed, or its run or void row was lost    *)
+(* (Lapse), since its keepalives have stopped. A working Igor's row      *)
+(* lapses only where its keepalives fail for the lapse bound (LiveLapse, *)
+(* at most MaxLiveLapses times), and its Igor goes on. Where it lapses   *)
+(* while its Igor rereads, the reread finds the row ended and the Igor   *)
+(* takes no item. Where it lapses once its Igor is claiming or running,  *)
+(* the row is excused: its run row settles nothing, neither clearing nor *)
+(* meeting, and another Igor may take an item beside it. With StaysEnded *)
+(* FALSE a later keepalive can undo a lapse (Revive).                    *)
 (*                                                                         *)
 (* What the model does not check. It has one condition, so the rule for  *)
 (* an item that would probe several is checked in ProbeClaimKeys.tla     *)
@@ -123,6 +129,8 @@ CONSTANTS
     FailedTakesNone,  \* an Igor whose append failed takes no item
     VoidFailed,       \* ... and voids the row it tried to append
     VoidAbandoned,    \* an Igor that took the item and ends with no run row voids its row
+    MaxLiveLapses,    \* rows that lapse while their Igor still works them
+    StaysEnded,       \* a keepalive landing after a row lapsed does not revive it
     KeyWide           \* an unended probe row of an earlier cooldown holds the scope
 
 Igors == First \cup Second
@@ -161,17 +169,21 @@ VARIABLES
     orphaned,   \* ids of probe rows nobody will end: their Igor crashed, or their end was lost
     lapsed,     \* ids of probe rows that lapsed
     cooled,     \* the index of the occurrence whose cooldown has passed, or 0
-    losses, lates, stales, crashes, claimLosses, rounds, nothings, abandons
+    losses, lates, stales, crashes, claimLosses, rounds, nothings, abandons,
+    liveLapses, \* how many rows lapsed while their Igor still worked them
+    excused     \* ids of probe rows that lapsed once their Igor was claiming or running
 
 vars == <<log, inflight, pc, attempt, chosen, reads, next, orphaned, lapsed, cooled,
-          losses, lates, stales, crashes, claimLosses, rounds, nothings, abandons>>
+          losses, lates, stales, crashes, claimLosses, rounds, nothings, abandons, liveLapses, excused>>
 
 (* ---- Reading the log, as `conditionOf` and its probe rule would ------- *)
 
 Max(S) == CHOOSE m \in S : \A n \in S : n <= m
 Min(S) == CHOOSE m \in S : \A n \in S : m <= n
 
-IsOcc(lg, k) == lg[k].t = "run" /\ lg[k].out = "met"
+\* A run row of an excused row settles nothing.
+Weighed(r) == r.t = "run" /\ r.of \notin excused
+IsOcc(lg, k) == Weighed(lg[k]) /\ lg[k].out = "met"
 
 \* The id of the current cooldown's occurrence row, as a set. The log starts
 \* at an occurrence row, and a meeting run row whose occ names a cooldown's
@@ -186,7 +198,7 @@ Gen(lg) == GenFrom(lg, {lg[1].id})
 \* The index of the current cooldown's occurrence row: the condition's latest occurrence.
 Last(lg) == Min({k \in 1..Len(lg) : IsOcc(lg, k) /\ lg[k].id \in Gen(lg)})
 
-Cleared(lg) == \E k \in 1..Len(lg) : lg[k].t = "run" /\ lg[k].out = "clear" /\ lg[k].occ \in Gen(lg)
+Cleared(lg) == \E k \in 1..Len(lg) : Weighed(lg[k]) /\ lg[k].out = "clear" /\ lg[k].occ \in Gen(lg)
 
 \* Whether a later row `e` ends probe row `p`.
 Ends(e, p) ==
@@ -249,12 +261,13 @@ Init ==
     /\ cooled = 0
     /\ losses = 0 /\ lates = 0 /\ stales = 0 /\ crashes = 0
     /\ claimLosses = 0 /\ rounds = 0 /\ nothings = 0 /\ abandons = 0
+    /\ liveLapses = 0 /\ excused = {}
 
 Tick ==
     /\ ~Cleared(log) /\ cooled # Last(log)
     /\ cooled' = Last(log)
     /\ UNCHANGED <<log, inflight, pc, attempt, chosen, reads, next, orphaned, lapsed,
-                   losses, lates, stales, crashes, claimLosses, rounds, nothings, abandons>>
+                   losses, lates, stales, crashes, claimLosses, rounds, nothings, abandons, liveLapses, excused>>
 
 \* An Igor reads the log, finds the probe due, and appends its probe row.
 Start(i) ==
@@ -268,7 +281,7 @@ Start(i) ==
          /\ next' = [next EXCEPT ![i] = @ + 1]
          /\ pc' = [pc EXCEPT ![i] = "appending"]
     /\ UNCHANGED <<log, orphaned, lapsed, cooled,
-                   losses, lates, stales, crashes, claimLosses, rounds, nothings, abandons>>
+                   losses, lates, stales, crashes, claimLosses, rounds, nothings, abandons, liveLapses, excused>>
 
 \* An append lands, at the end or, late, ahead of rows that landed while it was in
 \* flight. Two cuts keep the model finite and small, and neither changes what
@@ -304,7 +317,7 @@ Land(f) ==
              \* With nothing in flight and every probe row ended, only the last
              \* occurrence and whether a run cleared it are ever read again.
              quiet == kept = {} /\ \A k \in 1..Len(trimmed) : trimmed[k].t = "probe" => Ended(trimmed, k)
-             closed == {k \in 2..Len(trimmed) : trimmed[k].t = "run" /\ trimmed[k].out = "clear"
+             closed == {k \in 2..Len(trimmed) : Weighed(trimmed[k]) /\ trimmed[k].out = "clear"
                                                 /\ trimmed[k].occ \in Gen(trimmed)}
          IN /\ log' = IF ~quiet THEN trimmed
                       ELSE <<trimmed[1]>> \o (IF closed = {} THEN <<>> ELSE <<trimmed[Min(closed)]>>)
@@ -323,7 +336,7 @@ Land(f) ==
              /\ losses' = losses + 1
           \/ /\ ~waiting
              /\ UNCHANGED <<pc, losses>>
-    /\ UNCHANGED <<attempt, chosen, reads, next, stales, crashes, claimLosses, rounds, nothings, abandons>>
+    /\ UNCHANGED <<attempt, chosen, reads, next, stales, crashes, claimLosses, rounds, nothings, abandons, liveLapses, excused>>
 
 Lose(f) ==
     /\ f \in inflight /\ losses < MaxLosses
@@ -336,7 +349,7 @@ Lose(f) ==
          ELSE /\ orphaned' = orphaned \cup {f.row.of}   \* a lost end leaves the row to lapse
               /\ UNCHANGED pc
     /\ UNCHANGED <<log, attempt, chosen, reads, next, lapsed, cooled,
-                   lates, stales, crashes, claimLosses, rounds, nothings, abandons>>
+                   lates, stales, crashes, claimLosses, rounds, nothings, abandons, liveLapses, excused>>
 
 \* After the probe settle interval (a wait only where Settle is TRUE), an Igor
 \* re-reads, and goes on to claim the item only where its row decides.
@@ -355,7 +368,7 @@ Settled(i) ==
                            THEN Issue(Row("void", attempt[i], attempt[i], chosen[i], "none", reads[i]), i)
                            ELSE UNCHANGED inflight
     /\ UNCHANGED <<log, attempt, chosen, reads, next, orphaned, lapsed, cooled,
-                   losses, lates, crashes, claimLosses, rounds, nothings, abandons>>
+                   losses, lates, crashes, claimLosses, rounds, nothings, abandons, liveLapses, excused>>
 
 \* An Igor told its append failed. The append may have landed all the same.
 Failed(i) ==
@@ -368,14 +381,14 @@ Failed(i) ==
          ELSE /\ pc' = [pc EXCEPT ![i] = "claiming"]
               /\ UNCHANGED inflight
     /\ UNCHANGED <<log, attempt, chosen, reads, next, orphaned, lapsed, cooled,
-                   losses, lates, stales, crashes, claimLosses, rounds, nothings, abandons>>
+                   losses, lates, stales, crashes, claimLosses, rounds, nothings, abandons, liveLapses, excused>>
 
 \* The claim on the probe item: won, or lost to somebody else, which voids the row.
 Claim(i) ==
     /\ pc[i] = "claiming"
     /\ pc' = [pc EXCEPT ![i] = "running"]
     /\ UNCHANGED <<log, inflight, attempt, chosen, reads, next, orphaned, lapsed, cooled,
-                   losses, lates, stales, crashes, claimLosses, rounds, nothings, abandons>>
+                   losses, lates, stales, crashes, claimLosses, rounds, nothings, abandons, liveLapses, excused>>
 
 ClaimLost(i) ==
     /\ pc[i] = "claiming" /\ claimLosses < MaxClaimLosses
@@ -383,7 +396,7 @@ ClaimLost(i) ==
     /\ pc' = [pc EXCEPT ![i] = "idle"]
     /\ Issue(Row("void", attempt[i], attempt[i], chosen[i], "none", reads[i]), i)
     /\ UNCHANGED <<log, attempt, chosen, reads, next, orphaned, lapsed, cooled,
-                   losses, lates, stales, crashes, rounds, nothings, abandons>>
+                   losses, lates, stales, crashes, rounds, nothings, abandons, liveLapses, excused>>
 
 \* The probe's run ends, and its run row is appended.
 Finish(i) ==
@@ -396,7 +409,7 @@ Finish(i) ==
     /\ pc' = [pc EXCEPT ![i] = "idle"]
     /\ next' = [next EXCEPT ![i] = @ + 1]
     /\ UNCHANGED <<log, attempt, chosen, reads, orphaned, lapsed, cooled,
-                   losses, lates, stales, crashes, claimLosses, abandons>>
+                   losses, lates, stales, crashes, claimLosses, abandons, liveLapses, excused>>
 
 \* An Igor took the probe item and stops work on it with no run row, as when
 \* the comment announcing its claim fails to post, its worker cannot start, or
@@ -410,7 +423,7 @@ Abandon(i) ==
          THEN Issue(Row("void", attempt[i], attempt[i], chosen[i], "none", reads[i]), i)
          ELSE UNCHANGED inflight
     /\ UNCHANGED <<log, attempt, chosen, reads, next, orphaned, lapsed, cooled,
-                   losses, lates, stales, crashes, claimLosses, rounds, nothings>>
+                   losses, lates, stales, crashes, claimLosses, rounds, nothings, liveLapses, excused>>
 
 \* An Igor dies. Its probe row, landed or still in flight, is left to lapse.
 Crash(i) ==
@@ -419,12 +432,34 @@ Crash(i) ==
     /\ pc' = [pc EXCEPT ![i] = "idle"]
     /\ orphaned' = orphaned \cup {attempt[i]}
     /\ UNCHANGED <<log, inflight, attempt, chosen, reads, next, lapsed, cooled,
-                   losses, lates, stales, claimLosses, rounds, nothings, abandons>>
+                   losses, lates, stales, claimLosses, rounds, nothings, abandons, liveLapses, excused>>
 
 Lapse ==
     /\ \E id \in orphaned \ lapsed : lapsed' = lapsed \cup {id}
     /\ UNCHANGED <<log, inflight, pc, attempt, chosen, reads, next, orphaned, cooled,
+                   losses, lates, stales, crashes, claimLosses, rounds, nothings, abandons, liveLapses, excused>>
+
+\* A working Igor's keepalives fail for the lapse bound, and its landed row
+\* lapses. The Igor goes on. One still rereading finds its row ended and takes
+\* no item, so its row is not excused; one claiming or running goes on with its
+\* item, and its row is excused.
+LiveLapse(i) ==
+    /\ pc[i] \in {"settling", "claiming", "running"} /\ liveLapses < MaxLiveLapses
+    /\ Landed(attempt[i]) /\ attempt[i] \notin lapsed
+    /\ liveLapses' = liveLapses + 1
+    /\ lapsed' = lapsed \cup {attempt[i]}
+    /\ excused' = IF pc[i] = "settling" THEN excused ELSE excused \cup {attempt[i]}
+    /\ UNCHANGED <<log, inflight, pc, attempt, chosen, reads, next, orphaned, cooled,
                    losses, lates, stales, crashes, claimLosses, rounds, nothings, abandons>>
+
+\* With StaysEnded FALSE, a keepalive that lands after the lapse revives the row.
+Revive(i) ==
+    /\ ~StaysEnded /\ pc[i] \in {"settling", "claiming", "running"}
+    /\ attempt[i] \in lapsed
+    /\ lapsed' = lapsed \ {attempt[i]}
+    /\ UNCHANGED <<log, inflight, pc, attempt, chosen, reads, next, orphaned, cooled,
+                   losses, lates, stales, crashes, claimLosses, rounds, nothings, abandons,
+                   liveLapses, excused>>
 
 \* The condition is closed and nothing is left to do. Any other state with no
 \* step is a deadlock, which TLC reports.
@@ -438,6 +473,7 @@ Next ==
     \/ Tick \/ Lapse \/ Done
     \/ \E f \in inflight : Land(f) \/ Lose(f)
     \/ \E i \in Igors : Step(i) \/ ClaimLost(i) \/ Abandon(i) \/ Crash(i)
+                           \/ LiveLapse(i) \/ Revive(i)
 
 Spec ==
     /\ Init /\ [][Next]_vars
@@ -452,7 +488,7 @@ StateView ==
       [i \in Igors |-> IF pc[i] = "idle" THEN NoId ELSE attempt[i]],
       [i \in Igors |-> IF pc[i] = "idle" THEN NoItem ELSE chosen[i]],
       [i \in Igors |-> IF pc[i] = "idle" THEN NoId ELSE reads[i]],
-      losses, lates, stales, crashes, claimLosses, rounds, nothings, abandons>>
+      losses, lates, stales, crashes, claimLosses, rounds, nothings, abandons, liveLapses, excused>>
 
 (* ---- Properties ------------------------------------------------------- *)
 
@@ -463,10 +499,20 @@ TypeOK ==
     /\ cooled \in 0..Len(log)
 
 \* Requirement: Exactly one Igor takes a due probe, decided by the log after
-\* it writes. At most one Igor is ever taking a probe item. That at least one
-\* takes it is DueProbed, below.
-ExactlyOneProbe ==
-    Cardinality({i \in Igors : pc[i] \in {"claiming", "running"}}) <= 1
+\* it writes. At most one Igor is ever taking a probe item, leaving out one
+\* whose row is excused. An Igor whose row lapsed while it reread is not left
+\* out: requirement *A lapsed probe row stays ended* keeps it from taking an
+\* item, and NoStaysEnded.cfg shows that without that rule it can. That at least one Igor takes the probe is DueProbed, below.
+Taking == {i \in Igors : pc[i] \in {"claiming", "running"} /\ attempt[i] \notin excused}
+ExactlyOneProbe == Cardinality(Taking) <= 1
+
+\* Requirement *An Igor keeps its probe row alive until the row ends*: while
+\* every working Igor's keepalives land, no working Igor's row lapses, and at
+\* most one Igor takes a probe item, excused or not. Every safety
+\* configuration with MaxLiveLapses = 0 checks it; negative/NoKeepalive.cfg,
+\* where a working Igor's row lapses as it would without keepalives, shows it
+\* fails then.
+OnlyOneProbe == Cardinality({i \in Igors : pc[i] \in {"claiming", "running"}}) <= 1
 
 \* Requirements *An Igor that bid for a probe and takes no item voids its
 \* row*, with its scenario *A probe row nobody is taking does not hold the
@@ -494,7 +540,7 @@ HeldOnlyByItsProbe ==
 \* a loser is while its void row is in flight; this property can. It holds with
 \* KeyWide TRUE; NoKeyWide.cfg shows it fails without.
 OneProbePerKey ==
-    (\E i \in Igors : pc[i] \in {"claiming", "running"}) => Earlier(log) = {}
+    Taking # {} => Earlier(log) = {}
 
 \* Requirement: A due probe is eventually taken; its scenario "A due probe is
 \* taken". Once the cooldown has passed and the condition is not closed, some

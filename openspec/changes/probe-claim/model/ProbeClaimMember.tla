@@ -44,7 +44,11 @@
 (* item still runs. With KeyWide TRUE, as specified, a bid of occurrence  *)
 (* 1 takes an item only once every probe row of occurrence 0 has ended,   *)
 (* and NoOverlapAcrossCooldowns checks that items of the two never run    *)
-(* together. NoKeyWideMember.cfg, without the hold, fails it.             *)
+(* together. NoKeyWideMember.cfg, without the hold, fails it. A taken     *)
+(* item's row may lapse while the item runs (Lapse, at most MaxLapses     *)
+(* times), because its keepalives failed. Its row then holds nothing, so  *)
+(* NoOverlapAcrossCooldowns leaves that item out, whatever its            *)
+(* occurrence, and its run settles nothing and starts no occurrence.      *)
 (*                                                                        *)
 (* Beyond these two properties, the model has no judgement rows, and      *)
 (* leaves out which probe row decides. Two meeting run rows of occurrence *)
@@ -59,7 +63,8 @@ CONSTANTS
     Probes,   \* the bids, as model values
     Late,     \* the bids that read occurrence 1; the rest read occurrence 0
     ByName,   \* a probe row's cooldown is the occurrence it names
-    KeyWide   \* an unended probe row of an earlier cooldown holds the scope
+    KeyWide,  \* an unended probe row of an earlier cooldown holds the scope
+    MaxLapses \* rows that lapse while their item still runs
 
 ASSUME Late \subseteq Probes
 
@@ -69,9 +74,10 @@ Occ(p) == IF p \in Late THEN 1 ELSE 0
 
 VARIABLES
     log,   \* rows in storage order
-    pc     \* each bid: "idle" (not begun), "bidding", "taken", "ended" or "none"
+    pc,    \* each bid: "idle" (not begun), "bidding", "taken", "ended" or "none"
+    lapsed \* bids whose row lapsed while their item still ran
 
-vars == <<log, pc>>
+vars == <<log, pc, lapsed>>
 
 Row(t, id, out, occ) == [t |-> t, id |-> id, out |-> out, occ |-> occ]
 Insert(lg, k, r) == SubSeq(lg, 1, k-1) \o <<r>> \o SubSeq(lg, k, Len(lg))
@@ -84,7 +90,8 @@ ProbeAt(lg, p) == CHOOSE k \in Idx(lg, "probe") : lg[k].id = p
 \* The occurrence a probe row names.
 Named(lg, p) == lg[ProbeAt(lg, p)].occ
 \* The meeting run rows of occurrence 0's probe items; the first starts occurrence 1.
-Starts(lg) == {k \in Idx(lg, "run") : lg[k].out = "met" /\ Named(lg, lg[k].id) = 0}
+Starts(lg) == {k \in Idx(lg, "run") : lg[k].out = "met" /\ Named(lg, lg[k].id) = 0
+                                     /\ lg[k].id \notin lapsed}
 Started(lg) == Starts(lg) # {}
 
 \* The cooldown a reader takes a probe row to belong to.
@@ -95,8 +102,9 @@ ReaderOcc(lg, k) ==
 Members(lg, o) == {lg[k].id : k \in {j \in Idx(lg, "probe") : ReaderOcc(lg, j) = o}}
 TrueMembers(lg, o) == {lg[k].id : k \in {j \in Idx(lg, "probe") : lg[j].occ = o}}
 
-Ended(lg, p) == \E k \in 1..Len(lg) : lg[k].t \in {"run", "void"} /\ lg[k].id = p
-RunsOf(lg, S) == {k \in Idx(lg, "run") : lg[k].id \in S}
+Ended(lg, p) == p \in lapsed \/ \E k \in 1..Len(lg) : lg[k].t \in {"run", "void"} /\ lg[k].id = p
+\* The run rows that can settle the cooldown S belongs to: no lapsed row's.
+RunsOf(lg, S) == {k \in Idx(lg, "run") : lg[k].id \in S \ lapsed}
 Verdict(lg, S) ==
     IF \E k \in RunsOf(lg, S) : lg[k].out = "met" THEN "stop"
     ELSE IF \E k \in RunsOf(lg, S) : lg[k].out = "clear" THEN "clear" ELSE "none"
@@ -110,13 +118,14 @@ Ready(lg, o) ==
 Init ==
     /\ log = <<>>
     /\ pc = [p \in Probes |-> IF p \in Late THEN "idle" ELSE "bidding"]
+    /\ lapsed = {}
 
 \* A bid that reads occurrence 1 begins once that occurrence has started.
 Begin(p) ==
     /\ pc[p] = "idle"
     /\ Started(log)
     /\ pc' = [pc EXCEPT ![p] = "bidding"]
-    /\ UNCHANGED log
+    /\ UNCHANGED <<log, lapsed>>
 
 \* Whether every landed probe row of a cooldown before occurrence o has ended.
 EarlierEnded(lg, o) == \A k \in Idx(lg, "probe") : lg[k].occ < o => Ended(lg, lg[k].id)
@@ -131,11 +140,12 @@ Take(p) ==
     /\ KeyWide => EarlierEnded(log, Occ(p))
     /\ \E k \in 1..Len(log)+1 : log' = Insert(log, k, Row("probe", p, "none", Occ(p)))
     /\ pc' = [pc EXCEPT ![p] = "taken"]
+    /\ UNCHANGED lapsed
 
 GiveUp(p) ==
     /\ pc[p] = "bidding"
     /\ pc' = [pc EXCEPT ![p] = "none"]
-    /\ UNCHANGED log
+    /\ UNCHANGED <<log, lapsed>>
 
 \* A probe item ends with a row anywhere in storage order after its probe row.
 End(p) ==
@@ -144,12 +154,21 @@ End(p) ==
          log' = Insert(log, k, IF out = "void" THEN Row("void", p, "none", Occ(p))
                                               ELSE Row("run", p, out, Occ(p)))
     /\ pc' = [pc EXCEPT ![p] = "ended"]
+    /\ UNCHANGED lapsed
+
+\* A taken item's keepalives fail for the lapse bound: its row lapses and the
+\* item goes on.
+Lapse(p) ==
+    /\ pc[p] = "taken" /\ p \notin lapsed
+    /\ Cardinality(lapsed) < MaxLapses
+    /\ lapsed' = lapsed \cup {p}
+    /\ UNCHANGED <<log, pc>>
 
 Done ==
     /\ \A p \in Probes : pc[p] \in {"ended", "none", "idle"}
     /\ UNCHANGED vars
 
-Next == Done \/ \E p \in Probes : Begin(p) \/ Take(p) \/ GiveUp(p) \/ End(p)
+Next == Done \/ \E p \in Probes : Begin(p) \/ Take(p) \/ GiveUp(p) \/ End(p) \/ Lapse(p)
 
 Spec == Init /\ [][Next]_vars
 
@@ -173,10 +192,11 @@ JudgedWithOwnCooldown ==
 \* a probe row holds the scope for its key until it ends, even after a later
 \* occurrence lands. Two probe items of occurrence 0 may run together, as the
 \* change allows when a probe row accepted late at midnight lets a second item
-\* be taken, and one's meeting run row then starts
-\* occurrence 1 while the other still runs. No probe item of occurrence 1
-\* runs at the same time as one of occurrence 0. NoKeyWideMember.cfg shows
-\* that without the hold one does.
+\* be taken, and one's meeting run row then starts occurrence 1 while the other
+\* still runs. No probe item of occurrence 1 runs at the same time as one of
+\* occurrence 0, leaving out any item whose row lapsed, of either occurrence.
+\* NoKeyWideMember.cfg shows that
+\* without the hold one does.
 NoOverlapAcrossCooldowns ==
-    \A p, q \in Probes : pc[p] = "taken" /\ pc[q] = "taken" => Occ(p) = Occ(q)
+    \A p, q \in Probes \ lapsed : pc[p] = "taken" /\ pc[q] = "taken" => Occ(p) = Occ(q)
 ==============================================================================

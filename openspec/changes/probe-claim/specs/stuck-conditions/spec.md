@@ -67,6 +67,19 @@ end, each probe row of the bid that took the item, and SHALL count in the cooldo
 - **THEN** that probe row belongs to the earlier occurrence's cooldown and is judged with it, and it
   neither decides nor is judged in the cooldown the meeting run row starts
 
+### Requirement: A row that names probe rows as ending them is their run row
+
+A row other than a void row or judgement row that names probe rows as the rows it ends SHALL count
+as their run row whatever kind it carries, ending them and counting in their cooldowns as a probe item's run row does, so that a
+change may end a probe with a row of its own kind.
+
+#### Scenario: A row of another kind ends the probe rows it names
+
+- **WHEN** a probe item's Igor appends a row of a kind other than a run row that names its probe
+  row as the row it ends
+- **THEN** that probe row is ended, the row counts in the probe row's cooldown as its run row, and
+  the probe row's keepalives stop
+
 ### Requirement: An occurrence row carries an identifier, and a cooldown has one occurrence row
 
 Every run row, `check` row and void row SHALL be written with an identifier unique to it, since each
@@ -165,8 +178,8 @@ is unended; no other decides meanwhile, save a row its Igor gave up on that land
 #### Scenario: A row whose Igor died lapses
 
 - **WHEN** an Igor dies after its probe row decided, before its run row or void row
-- **THEN** the row holds the scope until it lapses, and every Igor in the scope then reads it as
-  ended
+- **THEN** the row holds the scope until it lapses, 20 minutes after the newest stamp in it or its
+  keepalives, and every Igor in the scope then reads it as ended
 
 #### Scenario: A probe row whose run row and void row are both refused holds the scope until its lapse
 
@@ -177,12 +190,12 @@ is unended; no other decides meanwhile, save a row its Igor gave up on that land
 
 ### Requirement: A probe's append deadline and probe settle interval are fixed in code
 
-The append deadline is how long an Igor waits for a probe row's append, which it does not retry, before
-treating it as failed; no other append has one. The probe settle interval, distinct from
-`work-claiming`'s, is the longer of twice the deadline and the deadline plus the 5 minutes of skew allowed
-between hosts. Both SHALL be fixed in code, not configured, because every Igor's probe settle
-interval must cover every other Igor's deadline plus that skew, which per-role values would not
-ensure.
+The append deadline is how long an Igor waits for a probe row's append, which it does not retry,
+before treating it as failed; a keepalive's append has it too. The probe settle interval,
+distinct from `work-claiming`'s, is the longer of twice the deadline and the deadline plus the 5
+minutes of clock skew allowed. Both SHALL be fixed in code, not configured, because every Igor's
+probe settle interval must cover every other Igor's deadline plus that skew, which per-role values
+would not.
 
 #### Scenario: An append past its deadline counts as failed
 
@@ -244,9 +257,8 @@ listing does, it SHALL show when the cooldown passes, the earliest the probe can
 An Igor that finds a probe due SHALL append a probe row and reread the log a probe settle interval
 after it lands. It SHALL take the item if that read shows its row deciding for each key, and no
 meeting or clearing run row of the cooldown, and its claim holds; and SHALL NOT if any of that
-fails, or its append failed or timed out. No Igor but the one whose row decides SHALL take an item
-for that probe, save one reading, at midnight, a given-up row landed ahead of a row already read as
-deciding.
+fails, or its append failed or timed out. No other Igor SHALL take an item for that probe, save at
+midnight or once a running item's row lapses, as *A condition clears by not recurring* allows.
 
 #### Scenario: Two Igors find the probe due together
 
@@ -309,13 +321,65 @@ announcement fails, its worker cannot start, or a stop arrives before the worker
 - **WHEN** an Igor's probe row decided and it took the item, and the item's worker cannot start
 - **THEN** it appends a void row naming its probe row, and the row no longer holds the scope
 
+### Requirement: An Igor keeps its probe row alive until the row ends
+
+From appending its probe row until the row's run row or void row lands, or the Igor gives up on
+appending that run or void row, an Igor SHALL append a keepalive row naming the probe row every 5 minutes, the
+keepalive interval, fixed in code, each within the append deadline. Where one fails, it SHALL try
+again within the interval, and its bid or run SHALL go on whatever those appends do. A keepalive row
+SHALL settle nothing and spend nothing, and ends a probe row only by the gap rule below.
+
+#### Scenario: A probe run longer than the lapse bound keeps its row
+
+- **WHEN** an Igor's probe item runs for two hours, and its keepalive rows land every 5 minutes
+- **THEN** its probe row holds the scope until its run row lands, and no Igor reads it as lapsed
+
+#### Scenario: A dead Igor's row lapses 20 minutes after its newest stamp
+
+- **WHEN** an Igor dies while working a probe item
+- **THEN** every Igor in the scope reads the probe row as lapsed once 20 minutes have passed since
+  the newest stamp in the row or its keepalives, and the probe can be due again
+
+#### Scenario: A row whose keepalives all fail lapses while its run goes on
+
+- **WHEN** every keepalive append of an Igor working a probe item fails for 20 minutes
+- **THEN** its run goes on, its probe row lapses and stays ended, and another Igor may take a
+  probe item for the condition
+
+### Requirement: A lapsed probe row stays ended
+
+A probe row SHALL end for good where 14 minutes or more separate two consecutive stamps among its
+own, its keepalives' and its run or void row's: no later keepalive revives it, and its run row
+SHALL settle nothing, neither clearing nor meeting the condition, as with a voided item. The 14
+minutes are the lapse bound less the skew and the append deadline, rounded down, because a
+keepalive landing after a reader read the row as lapsed is then always at least that far from
+the stamp before it.
+
+#### Scenario: A keepalive after a lapse revives nothing
+
+- **WHEN** an Igor's keepalives fail for 25 minutes and then one lands
+- **THEN** every Igor reads its probe row as lapsed from the end of the 20 minutes on, and the late
+  keepalive does not make the row hold the scope again
+
+#### Scenario: A keepalive read before the lapse keeps the row
+
+- **WHEN** an Igor's keepalive lands 13 minutes after the newest stamp before it
+- **THEN** the row has not ended for good, and holds the scope while no reader reads it as lapsed
+
+#### Scenario: A run row after a 14-minute gap settles nothing
+
+- **WHEN** an Igor's keepalives fail for 15 minutes and then its run row lands meeting the
+  condition, or counting as clearing
+- **THEN** the run neither stops the scope again nor clears the condition, starts no cooldown, and
+  the cooldown is judged from its other probe items
+
 ### Requirement: Every Igor in a scope judges a probe row's lapse alike, from the log
 
-Every Igor in the scope SHALL decide a probe row's lapse by the same rule, read from the log. Where
-the rule compares a timestamp in the log with the reader's clock, its bound, the probe lapse bound,
-SHALL be a constant fixed in code, and SHALL exceed by at least 5 minutes, the clock skew assumed
-between hosts, the longest a row still being worked can last, counted from the event the rule counts
-from, such as its append.
+Every Igor in the scope SHALL decide a probe row's lapse by the same rule, read from the log: a
+probe row SHALL lapse once 20 minutes, the probe lapse bound, have passed by the reader's clock
+since the newest time stamped in it or in a keepalive row naming it. The bound SHALL be fixed in
+code. It SHALL be at least the sum of three terms: the longest gap between the stamps of a row
+whose Igor keeps it alive, the append deadline, and 5 minutes, the clock skew assumed between hosts.
 
 #### Scenario: A reader's clock within the skew does not lapse a live row
 
@@ -332,7 +396,8 @@ from, such as its append.
 #### Scenario: A role's intervals leave the probe lapse bound unchanged
 
 - **WHEN** a role sets every interval it may set, its claim settle interval and cooldown among them
-- **THEN** a probe row lapses at the same age as under the defaults
+- **THEN** a probe row lapses 20 minutes after the newest stamp in it or its keepalives, as under
+  the defaults
 
 ### Requirement: An item that would probe several conditions bids for them one at a time
 
@@ -564,32 +629,14 @@ log.
 
 - **WHEN** an Igor's clock is 3 minutes ahead of the `Date` header of its latest response from
   GitHub, and a cooldown's probe items look ready to judge
-- **THEN** it appends no judgement row, so a live probe row is not judged as ended: with its clock
-  that far ahead and the row's writer's clock up to 2.5 minutes behind, it could read the row as
-  lapsed
+- **THEN** it appends no judgement row, since it reads a probe row's lapse, which decides whether
+  every probe row has ended, by a clock outside the skew the lapse bound allows
 - **AND** it still takes an item that probes no condition
 
 #### Scenario: An Igor whose clock is 1 minute off bids as usual
 
 - **WHEN** an Igor's clock is 1 minute ahead of that header, and a probe is due in its scope
 - **THEN** it bids for the probe as these requirements say
-
-### Requirement: A role whose claim settle interval would break the lapse margin is refused
-
-Igor SHALL refuse to load a role whose claim settle interval exceeds a largest value fixed in its
-code, and SHALL name that value in the refusal. The value keeps a probe row's lapse bound at least
-5 minutes beyond the longest a live probe row can last, from its append to the run row that ends
-it, because a larger interval would let a live row lapse while its Igor still works it.
-
-#### Scenario: A claim settle interval over the largest is refused
-
-- **WHEN** a role sets a claim settle interval larger than the largest the lapse margin allows
-- **THEN** Igor refuses to load the role, and the refusal names the largest value allowed
-
-#### Scenario: A claim settle interval within the largest loads
-
-- **WHEN** a role sets a claim settle interval no larger than the largest the lapse margin allows
-- **THEN** Igor loads the role
 
 ## MODIFIED Requirements
 
@@ -624,10 +671,9 @@ so every reader counting runs, such as spend attribution, skips them.
 
 A condition SHALL clear by not recurring, with no outside sign of the cure. After a cooldown the
 scope SHALL take the next item as its probe, and another only once a probe item settled nothing,
-save that a second taker at midnight is not ruled out, under *Exactly one Igor takes a due probe,
-decided by the log after it writes*. *Which probe runs settle a condition* says how their runs
-settle it. A condition with a discriminator SHALL also clear the moment its scope yields a new
-discriminator.
+save that a second taker is not ruled out at midnight or once a live probe row's keepalives all
+fail. *Which probe runs settle a condition* says how their runs settle it. A condition with a
+discriminator SHALL also clear the moment its scope yields a new discriminator.
 
 #### Scenario: A cured condition clears itself
 
@@ -642,7 +688,8 @@ discriminator.
 #### Scenario: One item, not a resumption
 
 - **WHEN** a scope is probing
-- **THEN** it takes one item, or two where the midnight exception allows a second, and stops again
+- **THEN** it takes one item, or more where the midnight exception or a lapsed live row lets
+  another through, and stops again
   until their outcome is known
 
 #### Scenario: A changed discriminator clears without a probe

@@ -4,7 +4,7 @@
 - **Rejected: a conditional probe-row append, refused if the state branch moved since the read that decided.**
   Facing: a probe-row write stamped just before midnight, which the store accepts into the earlier day's partition after its Igor gave up on it, is filed ahead of a row already read as deciding, and may give a second probe by a path not yet established.
   Lost because: every write to the state branch by any role moves its one ref, and two concurrent writes to different paths conflict on that ref, so on a busy fleet a probe append would be refused for unrelated writes and each retry would need a new reread, [the 409 measurement in adamstallard/igor#179](https://github.com/adamstallard/igor/blob/7eacf627c5762dbee331011f60538a39d9c7acaf/openspec/changes/concurrent-instances/proposal.md#L136-L139).
-  Instead: the oldest unended probe row decides on a reread after the probe settle interval, and a second probe at midnight, should one follow, is accepted at the cost of one extra worker run; revisit this if the log ever shows a double probe, two probe rows for one cooldown that each led to a run.
+  Instead: the oldest unended probe row decides on a reread after the probe settle interval, and a second probe at midnight, should one follow, is accepted at the cost of one extra worker run; revisit this if the log ever shows a double probe, two probe rows for one cooldown, neither of which lapsed, that each led to a run.
   Paths: src/conditions.ts, src/wiring.ts, src/state.ts
 
 
@@ -56,7 +56,7 @@
   A probe row ends with a run row naming it. So when an Igor takes a probe item and stops with no
   run row, as when the comment announcing its claim fails to post, its worker cannot start, or a
   stop arrives before the worker runs, its row is one nobody works, holding the scope until it
-  lapses, 90 minutes past the run ceiling. The requirement writes down what Igor's code on main
+  lapses, 20 minutes after its newest stamp. The requirement writes down what Igor's code on main
   already does in each of these cases, so that a rewrite of the probe keeps it.
   Evidence: TLC finds a violation of `HeldOnlyByItsProbe` in the change's model with this rule turned off, in `NoVoidAbandoned.cfg`, and none with it on in `ProbeClaim.cfg` and `ProbeClaimRounds.cfg`, each of which lets one probe item end with no run row. `ProbeClaimLiveness.cfg` and `ProbeClaimLivenessLosses.cfg` also let one end so, with the rule on, and check only `DueProbed`, so their passes show the void keeps the probe from stalling. [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs them all
   Evidence: the probe row is voided where a probe item ends with no worker execution, [`serve.ts` on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/serve.ts#L183)
@@ -70,8 +70,10 @@
   order, and the judgement row lists the probe rows of its own cooldown only.
   Evidence: in `ProbeClaimMember.tla`, a meeting run row of occurrence 0's probe items starts occurrence 1, and rows land anywhere in storage order. `JudgedWithOwnCooldown` says a reader that finds a cooldown ready to judge judges it from the probe rows naming its occurrence. Where membership comes from the occurrence a row names, in `ProbeClaimMember.cfg`, the property holds by definition, so its passing is no evidence for the rule. The evidence is that TLC finds a violation where membership comes from storage order, in `negative/NoOccurrenceMember.cfg`: a meeting run row lands ahead of another probe item's row of the same occurrence, and the reader judges that occurrence's cooldown without it. [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs both, and requires the second to fail
 - **Rationale: A probe row ends with its run, its own void row or its lapse.**
-  A stopped scope lets one probe item through per cooldown, or two at midnight, and never items of
-  two cooldowns at once. A probe row that has not ended may still have its probe item running:
+  A stopped scope lets one probe item at a time through per cooldown, save at midnight or once a
+  live row's keepalives all fail, and never items of two cooldowns at once save in that second
+  case, where the lapsed row's item still runs and holds nothing, so the cooldown a later meeting
+  run starts may take an item beside it. A probe row that has not ended may still have its probe item running:
   where two probe items of one cooldown run at midnight, one's meeting run row can start the next
   cooldown while the other is still running. If that occurrence released the scope, a probe item
   of the new cooldown could be taken while the earlier one runs, and two would run in the stopped
@@ -152,8 +154,7 @@
   something unique to be named by. On `main` no execution-log row carries one: a `SpendRecord`
   holds `at`, `kind`, `seat`, `role`, `costUsd`, `cures`, `denials`, `tokenFingerprint`,
   `workerless`, `item`, `key`, `met`, `discriminator` and `void`, and two rows can match on all of
-  them. If two probe items of one cooldown run at midnight, though no path is yet shown to give
-  two, both can meet the condition. Counting each as a recurrence would lengthen the next cooldown
+  them. If two probe items of one cooldown run at midnight, both can meet the condition. Counting each as a recurrence would lengthen the next cooldown
   twice where the condition came back once, and would split the next cooldown's probe rows between
   two occurrence rows. Timestamps never order rows, so this requirement picks the occurrence row
   by storage order, and counts probe rows naming either in its cooldown so that membership does
@@ -177,36 +178,47 @@
   landed. The measurement covers one host and one small repository at one time of day; a deadline
   twelve times the slowest measured append is meant to absorb what it does not cover.
   Evidence: on 2026-12-06 UTC, in `adamstallard/igor-throwaway-tests` on branches since deleted, so the result is checked by repeating these steps, one host running `gh` made each step as Igor's code makes it: 30 appends one after another, each the GET for content and sha and the PUT that `appendRecord` makes, leaving untimed the GET of the branch ref it makes first, took 1.18 to 2.01 seconds, median 1.34; 20 appends made two at once to one file, each retrying after a refused PUT, as #242's retry of state writes does for a run row's append and not for a probe row's, took 1.11 to 3.33 seconds with any retry, median 1.93, with 10 retries in all; 30 reads as `readLog` makes them, a directory listing then the partition, took 0.35 to 0.48 seconds; 5 shallow clones and checkouts as `CloneProvider.provision` makes them took 0.39 to 0.54 seconds for that repository and 0.59 to 0.66 seconds for `adamstallard/igor`; 5 publications as `createBranchWithFiles` and `openPullRequest` make them for one changed file, a blob, tree, commit and branch then a draft pull request, took 2.93 to 3.59 seconds, about 0.7 seconds a request, [GitHub REST: create or update file contents](https://docs.github.com/en/rest/repos/contents#create-or-update-file-contents)
-- **Rationale: A role whose claim settle interval would break the lapse margin is refused.**
-  The largest claim settle interval is 10 minutes, and a probe row lapses at `PROBE_LAPSE_MS`, the
-  run ceiling plus 90 minutes, which is 7 hours 30 minutes. The ceiling counts from the worker's
-  spawn, so those 90 minutes, less the 5-minute margin, must cover everything else in a live probe
-  row's life: 85 minutes. The lapse is a constant of its own, not the tree sweep's
-  `SWEEP_AFTER_MS`, the ceiling plus 60 minutes: the sum below, with #150's keys, comes to more
-  than 60 minutes. Being separate, the probe's bound can grow for keys other changes add without
-  keeping a dead worker's tree on disk longer. The
-  cost is that a dead Igor's probe row holds its scope 30 minutes longer than the sweep's interval
-  would, delaying the next probe by that much, which a stopped scope waiting hours for its
-  cooldown can bear.
-  Today at most four condition keys can be due for one item, its role's `commands` and `allow` and
-  its seat's `token` and `credential`, since the App credential of the item's Igor is never due.
-  The bound is sized for seven, adding #150's `role:<role>:drafts` and
-  `instance:<role>@<host>:spec-check` and one of #173's role keys. For each key, the row's append up
-  to its 30-second deadline, the 5 minutes 30 seconds of probe settle interval and the read after
-  it take at most about 6 minutes 30 seconds, 45 minutes 30 seconds for seven. The other steps took
-  seconds each when measured, or were not timed and make a few requests each, and get allowances:
-  5 minutes for provisioning a larger repository; 1 minute for publication, enough for about 80
-  changed files at the measured rate; 1 minute for the run row's append; and 1 minute for the rest
-  together, which is taking and verifying the claim and its comment, the merge that brings the
-  tree up to date before the worker, the claim checkpoint and the release or handoff comment after
-  the worker, and the state writes made before the run row. #150's retried writes take up to 6
-  minutes more, and its spec-check call 1 minute. With the 10-minute cap, that is 70 minutes 30
-  seconds of the 85, leaving 14 minutes 30 seconds for allowances that prove short. The shipped default of 10 seconds is far
-  under the cap.
-  Evidence: the tree sweep's constant is the run ceiling plus an hour, [`SWEEP_AFTER_MS` in src/sweep.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/sweep.ts#L25), and the ceiling's timer is set when the worker is spawned, [`watchWorker` in src/execute.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/execute.ts#L780-L786)
-  Evidence: #150 adds the drafts and spec-check keys, retries its state writes for up to 6 minutes and allows 1 minute for spec-check's call, [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150)
-  Evidence: an item's probes are its role's and its seat's due conditions, [`gate` in src/wiring.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/wiring.ts#L112-L158), and an App's credential condition is never due, [`conditionOf` in src/conditions.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/conditions.ts#L224-L228)
-  Evidence: publication posts one blob per changed file, which the measurement under the entry above made for one file, [`createBranchWithFiles` in src/github.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/github.ts#L74-L81)
+- **Rationale: A row that names probe rows as ending them is their run row.**
+  A row that carries a kind is not a run, so spend attribution skips it, but a change may end a
+  probe at a step whose row is of its own kind, as #150's two-phase probe ends it at the step
+  that observes its key. What ends a probe row is that a row names it as ending it, so such a row
+  counts as its run row whatever its kind, and a change that adds one cites this rule rather
+  than redefining a run row.
+  Evidence: #150's step row stands in for a probe item's run row, [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150)
+- **Rationale: An Igor keeps its probe row alive until the row ends.**
+  A probe row nobody ends must stop holding the scope, and one whose Igor still works it must not.
+  A fixed age cannot do both: it must outlast the longest a probe item can live, which grows with
+  every key an item bids on and every step another change adds around the worker, such as
+  signing, a second worker run or a round of checks, and a dead Igor's row then holds the scope
+  that long. A keepalive row every 5 minutes, with the row lapsing 20 minutes after its newest
+  stamp, leaves no sum to keep up as changes add keys or steps, and a dead Igor's row holds the
+  scope for 20 minutes rather than hours. The 20 minutes hold for a live row: a keepalive is tried
+  again within its interval, each try within the 30-second append deadline, so the stamps of a
+  live row are at most 10 minutes apart and the newest lands within 30 seconds of its stamp; with
+  5 minutes of clock skew a reader sees it at most 15 minutes 30 seconds old, 4 minutes 30
+  seconds under the bound. The cost is one append per 5 minutes per probe row while its Igor
+  works it. The keepalive stops once the row's run row or void row lands, or its Igor gives that
+  append up as failed, so a row whose end was lost lapses rather than being kept alive by a process that has
+  finished with it. A row whose keepalives all fail for the bound lapses while its run goes on,
+  and another probe item may then be taken in its cooldown, as at midnight. Keepalives start at the probe row's append, not
+  once the run starts, so an item that bids on several keys keeps its first key's row while it
+  bids on the later ones.
+  Evidence: the slowest measured append took 3.33 seconds with a retry, under the entry on the append deadline, so a keepalive and its retries fit many times in a 5-minute interval, [GitHub REST: create or update file contents](https://docs.github.com/en/rest/repos/contents#create-or-update-file-contents)
+  Evidence: in `ProbeClaim.tla`, TLC finds a violation of `OnlyOneProbe`, at most one Igor taking a probe item, where a working Igor's row lapses as it would without keepalives, in `negative/NoKeepalive.cfg`, and none with every live row kept, in `ProbeClaim.cfg`. Where a live row does lapse, the Igors whose rows did not still take at most one item between them, in `ProbeClaimLiveLapse.cfg`, which checks two Igors on the same work with a lost append, a late append and a rerun round, and leaves out a third Igor and a stale reread. A due probe is still taken with a live lapse, in `ProbeClaimLivenessLiveLapse.cfg`, which leaves out a crash and a probe item ended with no run row. [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs them all, and requires the negative one to fail
+- **Rationale: A lapsed probe row stays ended.**
+  Every Igor must read a lapse alike, and a lapse undone by a later keepalive would not be read
+  alike: an Igor that read the row as lapsed may have bid and taken an item meanwhile, and a
+  revived older row would then decide over a row that already took one. A reader reads a lapse
+  by its own clock, but a gap between stamps is in the log for every reader, so ending the row
+  for good at a gap is read alike. The gap is 14 minutes: a reader up to 5 minutes ahead reads
+  the row as lapsed 15 minutes after its newest stamp, and a keepalive landing after that was
+  stamped at most 30 seconds before it lands, so its gap is at least 14 minutes 30 seconds, and
+  14 minutes rounds that down; a live row's stamps are at most 10 minutes apart. The run row of a row ended for good settles
+  nothing, neither clearing nor meeting, since the cooldown may be judged before or after it
+  lands and weighing it would make the verdict depend on when each reader read; the cost is a
+  recurrence it saw going unrecorded until the next probe sees it.
+  Evidence: in `ProbeClaim.tla`, TLC finds a violation of `ExactlyOneProbe` where a keepalive landing after the lapse revives the row, in `negative/NoStaysEnded.cfg`: a row lapses while its Igor rereads, a second Igor's row decides and it takes the item, the first row is revived, and the first Igor's reread then shows its row deciding, so both take an item. In `ProbeClaimJudge.tla`, TLC finds a violation of `JudgedTogether` where a lapsed row's run is weighed, in `negative/NoLapsedApartJudge.cfg`: the cooldown is judged as clearing once the row has lapsed, and the row's run then lands meeting the condition. With the rule, both properties hold, in `ProbeClaimLiveLapse.cfg` and `ProbeClaimJudgeLapse.cfg`. [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs all four, and requires the negative ones to fail
+  Evidence: on main the lapse is the row's own stamp compared with the reader's clock, which a later row cannot change, [`probeRunning` in src/conditions.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/conditions.ts#L248-L257)
 - **Rationale: An Igor's reread after its probe row lands is fresh, in storage order.**
   Every Igor appends through GitHub's contents API and reads the log's partitions back through it,
   listing them from the tree of the commit that an uncached read of the branch's ref names. A read that
@@ -252,13 +264,13 @@
 - **Rationale: Every Igor in a scope judges a probe row's lapse alike, from the log.**
   Igors that disagree on a lapse disagree on which row decides. Igors whose clocks differ can
   still disagree about a row near its lapse bound, but that only delays a probe. This requirement
-  demands a bound at least 5 minutes past the longest a live row can last, a margin
-  that `PROBE_LAPSE_MS` keeps for any claim settle interval up to 10 minutes, as the sum in the
-  entry on refusing a larger claim settle interval shows, and
+  demands a bound at least 5 minutes past the longest gap between a live row's stamps plus the
+  append deadline, a margin
+  the keepalive keeps, as the entry on keeping a probe row alive shows, and
   the clock check keeps the clocks of any two Igors that bid or judge within those 5 minutes.
   Where both hold, no Igor reads a live row as lapsed. A row near its bound is then dead, and the
   worst an Igor that still counts it as holding does is take no item.
-  Evidence: the lapse bound is counted from the time its writer stamped in the row, and the age is the row's own time subtracted from now, [`probeRunning` in src/conditions.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/conditions.ts#L248-L257)
+  Evidence: on main each reader counts a lapse by subtracting the row's own stamp from its own clock, so two readers whose clocks differ disagree on a row near its bound, [`probeRunning` in src/conditions.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/conditions.ts#L248-L257)
 - **Rationale: An item that would probe several conditions bids for them one at a time.**
   Igors that bid for every key at once and judge their rows only once all have landed can each
   win one key, void every row, and do the same at the next probe without end, so no probe is

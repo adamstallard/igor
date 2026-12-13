@@ -15,32 +15,39 @@ is claimed and a worker spent against a fault that is probably still there.
 - An Igor takes a due probe item only when a read of the log, made a probe settle interval after its
   own probe row landed, shows its row as the oldest unended probe row since the last occurrence. The
   probe settle interval is a wait fixed in code, long enough for any probe row that could land ahead
-  of the Igor's own to have landed. The probe row's append has a deadline fixed in code, and so
-  does the probe lapse bound, the age at which a probe row nobody ended stops holding the scope.
+  of the Igor's own to have landed. The probe row's append has a deadline fixed in code.
+- From appending its probe row until the row ends, an Igor appends a keepalive row naming it every
+  5 minutes, and a probe row lapses 20 minutes after the newest stamp in it or its keepalives, so a dead Igor's row stops
+  holding the scope within 20 minutes however long a live probe item runs.
 - The reread lists the log's day partitions in full, however many there are.
 
 ## Capabilities
 
 ### Modified Capabilities
 
-- `stuck-conditions`: adds twenty-two requirements on who takes a due probe, how its probe items are
+- `stuck-conditions`: adds twenty-four requirements on who takes a due probe, how its probe items are
   judged and how the log's rows name the occurrence they belong to, and modifies *A condition is
   rebuilt from the execution log alone* and *A condition clears by not recurring, and a probe is
-  what observes that*; each promised exactly one probe item. These two now allow one exception: the
-  log is one file per UTC day, and a probe row stamped just before midnight but accepted late into
-  the earlier day's file may let a second probe item be taken in the same cooldown. No path to a
-  second item is yet shown; the change permits a second item rather than forbid it, since nothing in how the
-  store orders rows can stop a row being filed late into the earlier day.
-- `role-config`: makes the probe's append deadline, probe settle interval and probe lapse bound,
-  fixed in code, the exception to its rule that every interval is configurable.
+  what observes that*; each promised exactly one probe item. These two now allow two exceptions,
+  each letting a second probe item be taken in one cooldown. The log is one file per UTC day, and a
+  probe row stamped just before midnight but accepted late into the earlier day's file may let
+  one through; no path to it is yet shown, but nothing in how the store orders rows can stop a
+  row being filed late into the earlier day. And a probe row whose keepalives all fail for 20
+  minutes lapses while its run goes on. The change permits a second item in both cases rather
+  than forbid it, since a second item costs one worker run, and preventing either costs more: a
+  conditional append at midnight, and, against a lapse, a dead Igor's row holding the scope for good. At midnight both items are judged together; a row that lapsed while its run
+  went on ends for good, and its run settles nothing.
+- `role-config`: makes the probe's append deadline, probe settle interval, keepalive interval
+  and probe lapse bound, fixed in code, the exception to its rule that every interval is
+  configurable.
 - `work-claiming`: names its settle interval the claim settle interval, apart from the probe
   settle interval.
 
 ## Impact
 
 - **Code:** `probeRunning` and `conditionOf` in `src/conditions.ts`, with the probe lapse bound
-  as a constant in that file, apart from the tree sweep's `SWEEP_AFTER_MS` so that it is sized for
-  the probe alone; `probe` in `src/wiring.ts`
+  and keepalive interval as new constants in that file beside the tree sweep's `SWEEP_AFTER_MS`, which keeps its value;
+  the run path in `src/loop.ts` and `src/execute.ts`, which keeps the keepalive going; `probe` in `src/wiring.ts`
   and its callers in `src/serve.ts` and `src/cli.ts`; in `src/state.ts`,
   `appendRecord` for the probe row's append deadline, `readLog` for an uncached read of every
   partition from the reader's yesterday on, and `listPartitions` for a list of partitions taken
