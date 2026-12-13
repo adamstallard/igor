@@ -96,7 +96,9 @@ CONSTANTS
     ReleaseDeleted, \* the source marks unanswerable a waiting mention that has been deleted
     MaxLosses,      \* the most times the state branch is lost
     MaxCloses,      \* the most items closed
-    Window          \* a source with no watermark lists mentions this many ticks old or newer
+    Window,         \* a source with no watermark lists mentions this many ticks old or newer
+    OneWrite        \* the source writes its watermark and its waiting set in one commit at a
+                    \* cycle's end; in the model, a loss then falls only between cycles
 
 \* Four mentions. m1 and m2 are on one item, by two writers, and m2 is listed
 \* two ticks late. m3 is on another item, posted in the same tick as m2. s1
@@ -309,8 +311,16 @@ GiveUp(m) ==
 
 \* The state branch is lost, with the watermark, the waiting set and every
 \* start and end record. What the process holds in memory, and the replies
-\* on GitHub, stay.
+\* on GitHub, stay. With OneWrite, a cycle writes its watermark and the
+\* whole waiting set it holds in memory together, at its end. That write puts
+\* back what a loss during the cycle erased, all but the start and end
+\* records, so such a loss ends the same as one just after the cycle, which
+\* the model takes instead: a loss between cycles, after which the next read
+\* is the rebuild. Without OneWrite, a loss can fall during a cycle, after it
+\* read the waiting set and before it ends; EndCycle then writes a watermark,
+\* so the rebuild never runs, while the waiting set stays empty.
 LoseState ==
+    /\ OneWrite => phase = "idle"
     /\ losses < MaxLosses
     /\ losses' = losses + 1
     /\ fresh' = TRUE /\ wm' = 0 /\ handedOn' = {}

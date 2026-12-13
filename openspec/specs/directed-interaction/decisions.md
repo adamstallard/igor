@@ -90,7 +90,7 @@
   posted. A pause from a condition nobody cures can last a long time, and its mentions wait as
   long, each read once a cycle. That cost is accepted because releasing a mention would drop a
   request nobody had answered, while the pause reply has told its author why the answer waits.
-  Evidence: with the watermark moved to each cycle's read and held below nothing, through crashes, runs failing on a spent seat, and the state branch lost once, TLC finds every writer's mention answered or released except one the 30-day listing misses, `model/Mentions.cfg` against `model/Mentions.tla`, [directed-interaction model](../../changes/directed-interaction/model/Mentions.tla)
+  Evidence: with the watermark moved to each cycle's read and held below nothing, TLC finds every writer's mention answered or released, except one deleted before any read handed it on or one the 30-day listing misses: through crashes and runs failing on a spent seat in `model/Mentions.cfg`, and through crashes and a state branch lost once in `model/MentionsLost.cfg`, both against `model/Mentions.tla`, [directed-interaction model](../../changes/directed-interaction/model/Mentions.tla)
   Evidence: on 2026-12-13 a REST read of a transferred issue at its old address answered `301` with its new one, and its comment got a new id and URL, [directed-interaction design](../../changes/directed-interaction/design.md)
 - **Rationale: A waiting mention no run can answer is released.**
   A mention held back, such as for a seat, starts no run until its cause ends. If the mention or

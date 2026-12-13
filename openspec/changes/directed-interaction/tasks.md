@@ -19,7 +19,9 @@
       Once nothing is answering a waiting mention, the next cycle's read of it by id (1.1b) hands
       it on again. Its watermark moves to each cycle's read, as `work-discovery`'s does, held below
       no waiting mention. Keep the set of waiting mentions on the state branch, so a restart keeps
-      it; after a lost state branch, 1.1a's listing rebuilds what of it that listing can find,
+      it, writing it with the watermark in one commit at the cycle's end, the whole set as the cycle
+      holds it in memory: written apart, a state branch lost between the two writes leaves a watermark past
+      mentions the lost set held (`model/negative/NoOneWrite.cfg`); after a lost state branch, 1.1a's listing rebuilds what of it that listing can find,
       losing a mention on an item closed meanwhile or older than 30 days. A mention stops waiting
       once its end record marks it unanswerable (3.3c), and a mention the role will never answer,
       such as one from someone without write access, or any mention where the role's `allow` lacks
