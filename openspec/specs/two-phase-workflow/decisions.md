@@ -82,7 +82,9 @@
   as it ends unflagged, and opens its pull request only then. The store is its process's memory,
   so a run whose process dies before its push has published nothing but any follow-up issue it
   filed, and is started over.
-  #188's action log is held with them, since #216 reduces that log for a flagged run. #188 writes a log
+  #188's action log is held with them, in the same process memory: an unflagged run writes it with
+  its other held writes, and a flagged or killed run's log is discarded with the store, as are the entries of
+  a step cut off from outside. #188 writes a log
   for every run that started the worker, and a log written before the run ends would therefore
   publish the first worker's commands and output before a fix round could flag the run.
   ([#188's rule at commit f521f166](https://github.com/adamstallard/igor/blob/f521f166311d3f9f2264343e4a33330816f90814/openspec/changes/keep-action-log/specs/task-execution/spec.md#L3-L8)).
@@ -237,9 +239,8 @@
   posting nothing meanwhile. Only where the run then ends without publishing does the Igor post
   #171's handoff, before it releases the claim, and that handoff defers nothing. Posted at once,
   the handoff would say the item will be tried again while the same run might still find a seat
-  and publish, leaving a handoff beside published work. Where the step was asked for a report, the
-  run is flagged, since the step ended before the Igor had its whole report (*A two-phase run is
-  flagged by any of its model steps*).
+  and publish, leaving a handoff beside published work. The run is not flagged, since a removed seat file cut the step off
+  from outside (*A step cut off from outside flags nothing*).
   Where no other seat is left, nothing ends the wait but a person, so the run ends at once, save
   at an archive step, which waits out its hour as any refused archive step does.
   Rejected: counting a step a removed seat file ended as a kill, which posts nothing, and leaves
@@ -270,7 +271,10 @@
   run. Where every seat the role draws on names a reset past the hour, as a weekly limit does,
   the run ends at once, and its start-over costs one worker run.
   The waiting run holds no seat: each time it retries during the wait it asks the gate, and the gate chooses a seat
-  under the same admission rules as at the first ask, so the run keeps no seat from the role's other workers.
+  under the same admission rules as at the first ask. A seat that frees goes to a waiting run's
+  step before any other item's run of the role (*A waiting run takes a seat ahead of new claims*), since
+  where a role has more worker slots than seats a new claim could otherwise take every freed seat
+  for up to six hours and leave the waiting run to end unpublished.
   Rejected: waiting for any reset, which can hold a slot for days; and not waiting, which
   restarts a run whose seat returns minutes later; and reserving the refused seat for the waiting run, which under #242's worker
   slots holds a seat idle that another slot could spend.
@@ -305,16 +309,23 @@
   run on the artifact, which may need a person to start it; that cost was accepted over asking
   for commits no read covered.
 - **Rationale: An artifact is at phase one until phase two has published on it.**
-  Phase two has published once the loop writes the line in the body that goes with its title,
-  body and linkage, the last write phase two makes to the pull request before its review
-  request. A phase two killed
-  between its push and that write leaves the artifact at phase one with its approval still
+  Phase two has published once the loop writes its execution-log entry saying so, after phase
+  two's title, body and linkage and before its review request. The body carries a line saying
+  the same for people to read, but a person can edit the body, so the phase is read from the
+  loop's own entry. A phase two killed
+  between its push and that entry leaves the artifact at phase one with its approval still
   current (*An approval stays current through its own phase two's commits*), so phase two's
   ordinary start runs again on the head, where its worker finds the implementation already
   there; what it implemented is measured from the tree before phase two's first commit, and on a head that already
-  holds the archive it archives nothing. The body is read rather than the title, which a
-  person may tidy, or the commits' recorded answers, which a killed run leaves behind. Every
-  commit a phase two makes is marked with the approval it answers, since a recorded answer sits
+  holds the archive it archives nothing. The entry is read rather than the title, which a
+  person may tidy, or the commits' recorded answers, which a killed run leaves on the branch whether or not
+  phase two published. A change
+  request on such a head is answered by a phase two rather than a phase-one revision, since a
+  phase-one revision would confine itself to the specification and describe only it, on a
+  branch that already carries code. A phase two whose worker adds nothing records its answer in
+  an empty marked commit, so the archive step is decided on the current answer and not on the
+  killed run's. Every
+  commit a phase two makes is marked with the review it answers, since a recorded answer sits
   only on the worker's commit and on a read's commit after a fix round, and phase two's other
   commits (a read's commit with no fix round, the archive commit and the link commit) would
   otherwise end the approval.
@@ -328,7 +339,10 @@
   an issue; the loop then writes the issues' links into the archived tasks in a commit of its
   own. A process killed between the filing and the push, a filing that fails after earlier ones,
   or a stop after the filing leaves filed issues that no branch links. The run logs each issue as it files it, so any later run on the item
-  reuses them rather than filing again. Only where no later run writes an entry of that title is
+  reuses them, while they are open, rather than filing again; a closed issue was settled by a
+  person, so it is not reused, and a new issue is filed. A `createIssue` that keeps failing ends each run
+  unpublished; issue #204 records that #173's breaker, which sets an item down after repeated failures, must
+  count those failures. Only where no later run writes an entry of that title is
   an issue left linked from nothing, which is accepted. A failed filing ends the run without
   publishing, since the archived tasks would otherwise carry a pointer to no issue.
   Rejected: filing after the push, which leaves the pushed archive commit unable to link the
@@ -351,10 +365,21 @@
   The read, the fix round and the archive step see the worker's tree and the worker's output, so
   what any of them meets, or a report any of them fails to finish, decides what the run may
   publish. This change states the rule in its own words, since #216, which holds the general
-  rule for a flagged run, archives after it. Until #216 archives, no model step is
-  asked for a report, so the rule flags no run in use, not even one whose step a removed seat
-  file cuts off; the scenarios that flag a run
+  rule for a flagged run, archives after it. No model step is asked for a report until
+  #216 archives and adds the instruction to send one (#216's task 8.1), and the exemption for a
+  step with a fixed prompt then decides which steps are asked; until then the rule flags no run
+  in production; the scenarios that flag a run
   through a step's report are tested by driving that report with fixtures. That is accepted, and #216's instruction to send a completed report makes the rule whole.
+  A step cut off from outside, by a seat's limit, a person's stop, the loss of the claim, a
+  removed seat file or the death of the Igor's process, flags nothing: its missing report says
+  nothing about what the step met, and holding the item would wait on a person for a cause
+  outside the step. Some such steps are tried again in the same run, and a partial output could
+  otherwise mix into what the retry publishes, so what keeps the run safe is that it keeps and
+  publishes nothing the cut-off step wrote, its log entries included. The limits the Igor sets on
+  a step's silence and length end a step because of how the step behaved, so a step they end still
+  flags the run.
+  #216's *A two-phase step cut off from outside flags nothing* (at a9a4644c) draws the same line
+  for #216's rule.
   Rejected: having the read's brief ask for a report before #216 archives, which would write
   #216's report format into this change ahead of the change that defines it.
   Evidence: #216's `task-execution` requirement *A run is flagged when it met a category or lacks
@@ -380,7 +405,10 @@
   words fixed in Igor's code, and its item is held until a person with write access edits it
   (*A flagged two-phase run's item is held until a writer edits it*), as #216 holds the item of
   a flagged run that stopped on a question. An approval does not release it, since a reviewer
-  approving the pull request has not seen what flagged the run.
+  approving the pull request has not seen what flagged the run. The hold is recorded in the
+  run's outcome row before the handoff is posted (*A flagged run records its hold before its
+  handoff*), so no handoff announces a hold the log lacks; a failed write posts nothing, and a
+  kill before the write leaves the run to start over.
   Rejected: publishing a flagged run's work with each of its texts withheld, which needed a rule
   for every body line, reply and issue, and left an archive commit with a read's commit on top of
   it when the read after the archive flagged the run.

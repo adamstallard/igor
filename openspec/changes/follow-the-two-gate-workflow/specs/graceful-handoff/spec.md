@@ -17,12 +17,12 @@ whatever *An Igor never goes silent on a claimed item* says of where a handoff g
 
 ### Requirement: A run that ends without publishing posts no handoff
 
-Where a two-phase run ends without publishing (*A run that ends without publishing is started
-over*), the Igor SHALL release its claim and post no handoff, overriding *An Igor never goes
-silent on a claimed item* and `seat-budget`'s refused-run handoff. For a read, fix round,
-archive step whose wait has ended, or step's call refused for a cause needing a person, or
-failed on its seat, it SHALL post
-what `seat-budget` or `stuck-conditions` requires, and for a removed seat file #171's handoff.
+Where a two-phase run ends without publishing, the Igor SHALL release its claim and post no
+handoff, overriding *An Igor never goes silent on a claimed item* and `seat-budget`'s refused-run
+handoff, save that it SHALL post what `seat-budget` or `stuck-conditions` requires where a read,
+fix round, archive step still refused after its wait, or step put before the push is refused
+for a cause needing a person or fails on its seat, and #171's handoff where a seat file's removal
+ended the run.
 
 #### Scenario: A read refused by the budget ends the run without a handoff
 
@@ -50,7 +50,9 @@ what `seat-budget` or `stuck-conditions` requires, and for a removed seat file #
 
 #### Scenario: A run whose read ended without a report ends the same way
 
-- **WHEN** the read's run ends without a report, and the budget did not end it
+- **WHEN** the read's run, asked for no completed report (no step is until a change in force
+  asks for one), ends without writing its findings, and neither the budget nor a cut-off from
+  outside ended it
 - **THEN** the Igor releases its claim and posts no handoff
 
 ### Requirement: A refused step before the push ends the run as a refused read does

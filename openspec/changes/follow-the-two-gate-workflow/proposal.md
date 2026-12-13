@@ -45,8 +45,8 @@ measured yet, each with a fallback.
 - **A role opts in with `workflow: two-phase`.** A role without it behaves exactly as today.
 - **Phase one publishes a specification and nothing else.** The worker is asked for an OpenSpec
   change. The loop, not the worker's instructions, publishes only paths under
-  `openspec/changes/**` and names everything it dropped. A run left with nothing under that
-  path publishes nothing and hands off.
+  `openspec/changes/**` and `openspec/specs/<capability>/decisions.md`, and names everything it
+  dropped. A run left with none of those paths publishes nothing and hands off.
 - **A phase-one pull request says what it is and closes nothing.** Its title carries a
   specification marker, its body opens by saying it is specification only, and it refers to its
   item without a closing keyword. Phase one releases the claim and leaves the item open, as any
@@ -82,12 +82,20 @@ measured yet, each with a fallback.
   the role may take the item for a new run. No later cycle takes up a run's steps. A later cycle may only ask the reviewers a killed run
   did not ask (a late review request), or run a consistency read made due on an open artifact
   by a change such as a base merge. A phase two killed after its push is not resumed: because
-  its approval is still current, an Igor starts a new phase two on the pull request's head.
+  its approval is still current, an Igor starts a new phase two on the pull request's head,
+  and a change request on that head is answered by a phase two as well, since a phase-one
+  revision would describe only the specification on a branch that carries code. A run waiting
+  for a seat gets a freed seat before any other item's run of its role.
 - **Until a run ends, it publishes none of the texts a flagged run withholds.** A run is
-  flagged where any of its model steps reports any value as met, or ends without its whole
-  report. A flagged run publishes nothing but a handoff in fixed words: no push, archive,
+  flagged where any of its model steps reports as met one of the categories #216 defines that a
+  person must look at first, such as a sensitive question, or ends on its own without
+  its whole report; a step cut off from outside (a seat's limit, a person's stop, a lost claim, a removed
+  seat file or the process's death) flags nothing, since its missing report says nothing about what it met, and the run keeps
+  nothing that step wrote. A flagged run publishes nothing but a handoff in fixed words: no push, archive,
   follow-up issue, title, body or reply. On the state branch it writes only that each held text was
-  withheld, and no Igor works its item again until a person with write access edits the item. A two-phase run keeps its texts in the
+  withheld, and no Igor works its item again until a person with write access edits it in a way #141
+  counts as an answer, such as a relabel. The
+  hold is recorded before the handoff is posted. A two-phase run keeps its texts in the
   memory of its own process and publishes them only after its last model step, before its
   push.
 - **The in-flight skip gains exceptions for two-phase artifacts.** An Igor's own phase-one artifact carrying a
@@ -143,7 +151,7 @@ meanwhile. TLC checks what the code host and the execution log are left holding:
 that ends without publishing reaches the host (follow-up issues it filed are left out of the model), a start-over never builds on a branch an earlier run
 left without a pull request, a run killed after its push still gets its reviewers asked, and an approval leads to phase two
 publishing even where a phase two was killed between its push and its rewrite of the title and
-body.
+body, and no phase-one revision runs on a head that holds a phase two's pushed commit.
 Each invariant's comment names the requirement it checks. Each lifecycle rule the change adopts is a
 constant of the model, TRUE as specified, and each configuration under `model/negative/`
 sets one FALSE and must fail. CI runs every configuration, those that must pass and those that

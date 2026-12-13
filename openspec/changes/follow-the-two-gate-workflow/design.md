@@ -88,8 +88,15 @@ the function.
 
 A run's *completed report*, under #216's *A run is flagged when it met a category or lacks its
 completed report*, is the whole report a worker writes to its outbox, marked as whole, holding
-its flag. A run whose model step ends before the Igor has its step's report is flagged under
-#216. #216's *Every model step of an execution counts as a worker run* (at ef97cc9a) has each
+its flag. A run whose model step ends on its own before the Igor has its step's report is
+flagged under #216. A step cut off from outside, by a seat's limit, a person's stop, the loss of
+the claim, a removed seat file or the death of the Igor's process, flags nothing, under #216's *A
+two-phase step cut off from outside flags nothing* (at a9a4644c) and this change's *A step cut off from
+outside flags nothing*; the run keeps nothing that step wrote, its log entries included. #188's
+rule that every run writes its action log, and #216's rule that a flagged run's log keeps the
+commands' names without their output, must each allow a flagged two-phase run to discard its own
+log with its held store (the texts the run keeps in its process's memory until it may write
+them); issue #204 records that #188 and #216 must each change their rule before they archive. #216's *Every model step of an execution counts as a worker run* (at ef97cc9a) has each
 model step send such a report, save a step that runs a prompt fixed in Igor's code and is given
 no text of the item. This change's read, fix round and archive step are each given the change, which
 is text of the item, so once #216 archives each sends one, as does a step another change adds before a push, such
@@ -158,11 +165,15 @@ run wrote before the push lets a later cycle ask its reviewers (*A request for r
 not be made is made on a later cycle*), where the head is still the commit the entry names. Where a base merge moved the head, no
 late request is made; the head waits, unasked, until a run next works on the artifact, which may
 need a person to start it. No later cycle finishes a run, so the killed run's reply is never
-written. A phase two killed after its push leaves the artifact at phase one, since the pull request's
-body lacks the line phase two writes there with its title, body and linkage. The approval that
+written. A phase two killed after its push leaves the artifact at phase one, since the execution log
+lacks the entry the loop writes once phase two's title, body and linkage (the tracker's closing
+reference to the item) are written. The approval that
 phase two answered stays current through the commits that phase two made. Once the claim is
 free, any process serving the role starts a new phase two on the head, as for any current
-approval, and its worker finds the implementation already there (*An artifact is at phase one until phase two has published on it*).
+approval, and its worker finds the implementation already there (*An artifact is at phase one until phase two has published on it*). A change request on that head is answered by a phase two too,
+since a phase-one revision would describe only the specification on a branch that carries code.
+A phase two whose worker adds nothing records, in an empty commit, whether every requirement is
+met, so that the archive decision reads the current answer.
 
 **Cost is recorded per step.** Each model step's cost is recorded as the step ends, in a row
 with its own seat and time, so a kill loses only the step under way (*A two-phase run records
