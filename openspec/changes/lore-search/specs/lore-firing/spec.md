@@ -135,11 +135,15 @@ it public.
   is `jira:ACME`, which configuration does not declare public
 - **THEN** the entry does not fire into the run
 
-#### Scenario: An entry fires into a run as private as its sources
+#### Scenario: This rule does not withhold an entry from a run as private as its sources
 
 - **WHEN** a run works an item in the private `o/web`, and an `active` `global` entry's provenance
   `source` is `github:o/api`, a private repository
-- **THEN** the entry fires into the run
+- **THEN** this requirement does not withhold the entry, so it fires into the run unless another
+  rule withholds it
+- **AND** where the run only answers a mention, `directed-interaction`'s *An answer-only run gets
+  no lore more private than its item* withholds it, since that rule also withholds lore from a
+  private repository other than the item's own
 
 ### Requirement: A run's ledger row counts the entries kept from it for visibility
 
