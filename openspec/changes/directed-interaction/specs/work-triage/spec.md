@@ -1,19 +1,10 @@
 ## ADDED Requirements
 
-### Requirement: A requested candidate enters triage as an ordinary candidate
+### Requirement: A mention's candidate is answered without the lane or model stage
 
-A candidate from `directed-interaction`'s mentions source SHALL be triaged as a discovered one,
-without the held, closed and in-flight skips. It SHALL bypass the lane and model stage unless it is
-on the Igor's own open pull request for an item, or an open issue with no work in flight and no
-other holder or assignee. There the model stage SHALL also judge if the mention asks for work; if
-it does not, or triage skips the item, the mention SHALL be recorded as a skip, with why, and
-answered.
-
-#### Scenario: A request is screened like anything else
-
-- **WHEN** a candidate requested for work falls outside the role's lane
-- **THEN** it is not worked, exactly as a discovered candidate would not be, and the request
-  gets only a reply
+A candidate from `directed-interaction`'s mentions source SHALL get past the held, closed and
+in-flight skips and bypass the lane and model stage, and SHALL be recorded as a skip, a decision to
+do no work, with why, and answered.
 
 #### Scenario: A question outside the lane is answered
 
@@ -21,31 +12,16 @@ answered.
   did not author, where a mention may only be answered, and the role's lane excludes it
 - **THEN** the Igor answers, and no model call triages the pull request
 
-#### Scenario: A question on an item the Igor could work is answered
-
-- **WHEN** someone with write access asks the Igor "why does this fail?" on an open issue in the
-  role's lane that nobody holds
-- **THEN** the model stage finds that the mention asks for no work
-- **AND** the Igor answers, and the mention's run neither claims nor works the issue
-- **AND** triage's record shows a skip, with the reason that the mention asks for no work
-
 ### Requirement: The mentions source is considered first
 
 The mentions source SHALL be a source of its own, considered before every discovery source. An item
-it and discovery both return in one cycle SHALL be triaged as the mention's candidate and, where
-the mention asks for no work, also as discovery's. Triage SHALL record which candidates came from a
-mention.
+it and discovery both return in one cycle SHALL be triaged as the mention's candidate and also as
+discovery's. Triage SHALL record which candidates came from a mention.
 
 #### Scenario: Requests are considered first
 
 - **WHEN** a cycle has both requested and discovered candidates
 - **THEN** the requested ones are considered first
-
-#### Scenario: An item both sources return is the mention's
-
-- **WHEN** a discovery source and the mentions source both return one issue in a cycle, and the
-  mention asks for work
-- **THEN** triage considers it once, as the mention's candidate
 
 #### Scenario: A question does not hide an issue discovery would work
 
@@ -66,10 +42,9 @@ mention.
 
 Triage SHALL skip any item whose holder field names a party other than the running Igor. This rule
 is universal and MUST NOT be configurable, because an org that forgot to write it as a lane would
-get an Igor that claims and retracts on a colleague's issue every cycle. A mention that may only be
-answered, under `directed-interaction`'s *A mention narrows what an Igor may do*, SHALL get past
-this skip, to be answered. The item stays no candidate for work: the Igor does not claim or work
-it.
+get an Igor that claims and retracts on a colleague's issue every cycle. A mention's candidate
+SHALL get past this skip, to be answered. The item stays no candidate for work: the Igor does not
+claim or work it.
 
 #### Scenario: An item someone else holds is skipped before any claim
 
@@ -103,9 +78,8 @@ it.
 
 Triage SHALL skip any item the adapter reports as having work already in flight, unless the
 artifact in flight is the Igor's own and cannot merge, or the item comes from a mention by someone
-with write access. An item from a mention gets the answer or work that `directed-interaction`'s
-*A mention narrows what an Igor may do* allows. This
-rule is universal and MUST NOT be configurable; only its detection is adapter-supplied.
+with write access. An item from a mention gets the answer that `directed-interaction` gives it.
+This rule is universal and MUST NOT be configurable; only its detection is adapter-supplied.
 
 #### Scenario: Item with an open linked artifact skipped
 
@@ -139,13 +113,6 @@ rule is universal and MUST NOT be configurable; only its detection is adapter-su
 - **WHEN** an item's in-flight artifact was produced by another party and cannot merge
 - **THEN** it is skipped, because it is theirs
 
-#### Scenario: A writer's mention on the Igor's own pull request passes
-
-- **WHEN** someone with write access mentions the Igor on its own healthy open pull request,
-  choosing an option it offered
-- **THEN** the issue the pull request is for is not skipped as work in flight, and the Igor acts
-  on the option
-
 #### Scenario: A mention on an item with an open pull request is answered
 
 - **WHEN** someone with write access asks the Igor "can you look at this?" on an issue that has
@@ -157,8 +124,7 @@ rule is universal and MUST NOT be configurable; only its detection is adapter-su
 
 Stage one is deliberately loose and written in the tracker's own language, so a source query may
 legitimately omit a state filter. Triage SHALL skip any candidate whose normalized state is closed,
-except to answer a mention that `directed-interaction`'s *A mention narrows what an Igor may do*
-limits to an answer. This is a universal skip rather than a lane, because an organization
+except to answer a mention. This is a universal skip rather than a lane, because an organization
 forgetting to write it would produce work on a settled item — visible on a surface people watch.
 
 #### Scenario: Closed item skipped whatever the query returned
@@ -238,8 +204,7 @@ its source triaged that cycle SHALL be dropped: the mark passes it until its ite
 #### Scenario: Nothing is posted to an item nobody claimed
 
 - **WHEN** the model stage is skipped for want of a seat
-- **THEN** no comment is posted to any candidate, except fixed replies `directed-interaction` posts: to a mention the mentions source holds back,
-  one giving the hour a seat returns or one saying the role is paused; and to a mention only a
-  filed issue links, one giving that issue's link. The reply that a mention waits for the share
+- **THEN** no comment is posted to any candidate, except the fixed replies `directed-interaction` posts to a mention, such as one giving
+  the hour a seat returns or one saying the role is paused. The reply that a mention waits for the share
   comes only after the model stage, so it is not among them
 - **AND** the cycle's own report is where the Igor says what happened

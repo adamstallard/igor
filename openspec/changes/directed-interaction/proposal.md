@@ -26,9 +26,8 @@ to reply to.
 
 - **An Igor replies when addressed, and only then.** Not to every comment on an item it
   claimed. Otherwise a busy pull request becomes a budget sink.
-- **Answering is liberal; acting is strict.** To anyone with write access, it answers about its own work — what it
-  claimed, why, current status, what it intends. Acting on what it is told
-  requires authority.
+- **An Igor answers, and acts on nothing a mention says.** To anyone with write access, it answers questions, such as about its own work: what it claimed, why, current status, what it intends. Work a
+  mention can get is the `mention-work` change, which builds on this one.
 - **Authority to instruct never exceeds authority over the artifact.** Someone without
   write access to a repository carries no weight instructing an Igor working in it. Injection by an
   outsider therefore gains them nothing they could not already do directly, which is a
@@ -70,22 +69,17 @@ to reply to.
   item on, so a stranger's mention cannot bring an item to triage. It reads GitHub only, since
   authority is write access on a repository, which a Linear issue does not have; a mention made
   on Linear is not read.
-- **A mention narrows the action space rather than widening it.** A mention from someone with
-  write access gets work done only on an open pull request the Igor authored, or on an open issue
-  that nobody else holds or is assigned to and that has no work in flight. Anywhere else it gets an answer only: the Igor
-  investigates and replies, and does not claim the item, take the work, or publish. An answer
-  only passes triage's skips of held, closed and in-flight items, because reading is not taking, so
-  the holder keeps the item and still gets an answer.
+- **A mention gets an answer only.** The Igor investigates and replies, and does not claim the
+  item, take the work, or publish. An answer passes triage's skips of held, closed and in-flight
+  items, because reading is not taking, so the holder keeps the item and the person who asked still gets an answer.
 
-  It also makes mention-handling incapable of escalation. Permissions merge monotonically, so
-  a level may restrict and never widen; if a mention can only narrow, then a successful
-  injection through a comment gains the attacker strictly less than the Igor could already do.
-  That is a stronger guarantee than detecting manipulation.
+  This makes mention-handling incapable of escalation. A mention can get nothing but an answer,
+  which the role's `comment` permission already allows, so a successful injection through a
+  comment gains strictly less than the Igor could already do. That is a stronger
+  guarantee than detecting manipulation.
 
   A plain answer claims nothing. A claim tells other Igors to stand off an item; with none, no
-  stop receipt is owed, nothing blocks, and no claim marker or settle interval applies. Where a
-  mention may get work done, an answer that acts, by opening an issue or acting on an option the
-  person chose, first claims the item it was asked on, as every pickup does.
+  stop receipt is owed, nothing keeps other Igors off the item, and no claim marker or settle interval applies.
 
   An answer is not a mode that can only describe problems. The worker still investigates and
   still works out the change; a comment carrying the fix is delivery, and for a small one it
@@ -94,16 +88,11 @@ to reply to.
   knows what it would change, so the answer carries it.
 
   Past some size that inverts. A four-line fix inline is a gift and a four-hundred-line one
-  buries the thread, so above a threshold the answer says what it would change and offers a
-  draft instead of pasting one.
-
-  Where the person who *holds* the item is the one who mentioned the Igor, that is an
-  invitation and the action space may widen back to a draft. Left out of the first version,
-  and less pressing than it looked, since a comment already delivers the common case.
-- **A direct request enters at triage as an ordinary candidate.** Same path, same
-  guardrails; only provenance differs. Requested work outranks discovered work, because a
-  person asking is a far stronger relevance signal than a query match — which is source
-  ordering rather than a priority mechanism: requests are their own source, listed first.
+  buries the thread, so above a size that a standing instruction to the worker sets, the answer says what it would change instead of
+  pasting it.
+- **A mention enters at triage, ahead of discovered work.** A person asking is a far stronger
+  relevance signal than a query match. That ordering is by source, not a priority mechanism:
+  mentions are their own source, listed first.
 - **Out-of-lane requests are declined with a route**, not a bare refusal — "not my lane,
   `igor-backend` covers it" — is not in this change:
   [#162](https://github.com/adamstallard/igor/issues/162) builds it, and answering lore questions.
@@ -145,40 +134,11 @@ to reply to.
   as its GitHub App's bot account, and a mention from any bot account gets no answer and no
   work, whatever GitHub's permission lookup reports for it. So neither another Igor nor any
   other bot directs an Igor. A stop is not a mention, so any Igor can still stop another.
-- **A requested item records who asked and what they said.** The decision log already carries
-  the item, the stage, the outcome and triage's reason, and the execution record adds the seat,
-  the cost, what changed and what was refused. For a discovered item that is complete, because
-  the provenance is the query. For a requested one it is not: the person and their words are
-  missing, and the record reads only "triage said proceed".
-
-  A field on the record, not a second mechanism. The reason is sharper than audit in the
-  abstract — it is what distinguishes a request from an injection after the fact, and "who told
-  it to" is the first question anybody asks about an Igor that did something odd.
-
-- **A person with write access can have an Igor file an issue.** Asked to track something on a pull
-  request it authored, or on an issue nobody holds, an Igor opens an issue in the same repository
-  carrying what was asked, where, and by whom, and does not work it. It claims the item it was asked on first,
-  looks for an issue that already links the request, and neutralizes each `@` it copies so the
-  issue notifies nobody. Without this, work suggested on a pull request lives only in a comment
-  thread, where nothing can discover it or be scoped to it. Opening an issue is a new role
-  action and must be granted like any other, so a mention still cannot widen a role. A mention on an Igor's pull request files its issue in the repository of the issue that pull
-  request is for, which may be another repository. When the mention is on a repository that is not
-  public and the issue is filed in another repository, the issue carries a link to the mention and
-  who asked, not the words. Roles that claim on another tracker, such as Linear, are left to #251,
-  which holds their rules for whoever adds a Linear adapter to carry into that change. Filing for a
-  mention is separate from the chat path: `work-claiming` already has an Igor file an issue on the claiming
-  tracker for a request made in a chat channel, such as Discord.
-- **An answer to a question the Igor asked may be acted on.** An Igor that posts a decision with
-  numbered options — bug-hunter's open decisions on a pull request it published, per
-  [#139](https://github.com/adamstallard/igor/issues/139) — takes the answer from a comment that
-  mentions it. Matched against what it recorded when it asked, never read back out of the
-  description, so a reply can choose among options the Igor already proposed but cannot add one.
-  Mentioning a different Igor gets that Igor's answer only, since it did not author the
-  artifact; for that Igor's role to do the work, the person opens an issue for the role, or has an
-  Igor file one.
-
 Explicitly out of scope:
 
+- **Work a mention gets**: picking up an issue a mention asks for, acting on an option the Igor
+  offered, filing an issue, and recording the requester and their words in the execution log. The `mention-work` change, which builds on
+  this one, adds them.
 - **What #162 builds:** declining an out-of-lane request with a route, answering people's
   questions about lore, and a bound per requester on requested work, which is served ahead of
   discovered work. Answering is bounded per requester by this change, with `requester_share`.
@@ -190,23 +150,20 @@ Explicitly out of scope:
 ### New Capabilities
 
 - `directed-interaction`: learning it was addressed through a mentions source; replying to
-  people with write access on the artifact and to no one else; a mention narrowing the action
-  space; treating everything ingested as data; bounding conversation by
-  budget rather than by a count; asking rather than guessing; and recording who asked.
+  people with write access on the artifact and to no one else; treating everything ingested as
+  data; bounding conversation by budget rather than by a count; and asking rather than guessing.
 
 ### Modified Capabilities
 
-- `work-triage`: gains a second entry point. A requested candidate arrives from a mention
-  rather than from discovery, carries its requester, and is ordered ahead of discovered work
-  by being its own source listed first. Any mention from someone with write access passes the skip
-  of an item with work in flight; only one that gets an answer only passes the skips of held and
-  closed items. While no seat has headroom, no comment is posted on a candidate but one: the reply
+- `work-triage`: gains a second entry point. A candidate arrives from a mention rather than from
+  discovery, carries its requester, and is ordered ahead of discovered work by being its own
+  source listed first. A mention that gets an answer only passes the skips of held, closed and
+  in-flight items, and bypasses the lane and the model stage. While no seat has headroom, no comment is posted on a candidate but one: the reply
   to a mention held back for a seat, giving the hour a seat is back.
-- `role-config`: `allow` gains `issue`, and a role file gains `conversation_share` and `requester_share`.
+- `role-config`: a role file gains `conversation_share` and `requester_share`.
 - `work-claiming`: a reply to a mention is posted without a claim.
 - `surface-adapter`: an adapter finds the comments, reviews and item bodies that mention the Igor, with their author as
-  the requester; reads whether a party may write to a repository; and opens an issue or finds
-  one linking a comment.
+  the requester; and reads whether a party may write to a repository.
 
 ## Impact
 

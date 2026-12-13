@@ -10,10 +10,13 @@
   Evidence: on 2026-10-04 the collaborator permission endpoint on this repository returned `permission: none` and `push: false` for `dependabot[bot]` and `github-actions[bot]`, two installed Apps, [bdc3dd4](https://github.com/adamstallard/igor/commit/bdc3dd4)
   Evidence: #156 settles that on GitHub every Igor is a GitHub App, and rules out one Igor's review acting on another Igor's work, [#156](https://github.com/adamstallard/igor/pull/156)
 - **Rationale: A run a mention starts ends with a reply.**
-  A mention whose item was deleted, whose repository was archived, or where the mentioned Igor's
-  App can no longer post in its repository can never take a reply. Without an end record marking it
-  unanswerable, it would hold the mentions source's watermark for good, and every later read
-  would cover everything since; the cycle's report names it so a person learns of it.
+  A mention whose run's reply fails, as on a repository archived since the mention, may never take
+  a reply. Without an end record marking it unanswerable, it would hold the mentions source's
+  watermark for good, and every later read would cover everything since; the cycle's report names
+  it so a person learns of it. The run does not tell a lasting failure from a passing one: telling
+  them apart takes reads of the item, the repository and the App's installation whose answers
+  were not measured, for a case that is rare, and a reply lost to a passing failure is named in
+  the cycle report like any other.
   Evidence: an archived repository is read-only, so nothing can reply on it, [GitHub docs](https://docs.github.com/en/repositories/archiving-a-github-repository/archiving-repositories)
 - **Rationale: An Igor learns it was addressed by being mentioned.**
   The mentions source reads from 150 seconds before its watermark, because GitHub lists a pull
@@ -64,17 +67,12 @@
   from then on holds it as any handed-on mention does; a
   mention held back waits only until its cause ends, as a seat resets, a pause lifts or the
   conversation share frees; and a mention that can no longer be answered is marked unanswerable and
-  released, by its run's end record or, where no run is answering it, by the source once the
-  mention or its item is gone or every read of its author's write access has failed for 24 hours.
-  The 24 hours are a judgment, one day of failed reads, not a measured figure. A mention whose
-  item was transferred is released as a deleted one is: the transfer gives the comment or item holding the mention a new id,
-  so answering in the repository the item moved to would mean finding the mention again by author and creation time, and reading
-  its author's write access in a repository where it can differ and where the App may not be
-  installed. That path is not built, so the mention is released whether or not the role reads the new
-  repository. The mention's author is not told: a reply would have to be posted on the item in its
-  new repository, which needs the same path. Where the role reads the new repository, the author can mention the Igor again there, though
-  nothing prompts them to; where it does not, the request is lost, and only the cycle report
-  names it, as it does any released mention. The
+  released, by its run's end record or, where no run is answering it, by the source once, for
+  24 hours, either every read of the mention or every read of its author's write access has failed. The 24 hours
+  are a judgment, one day of failed reads, not a measured figure. A mention whose item was
+  transferred fails every read, since the transfer gives the comment holding it a new id, and is
+  released the same way; the author is not told, and design.md's transfer entry gives what that
+  costs. The
   source keeps reading a repository while it holds its watermark below a mention there, because it
   hands a held mention on again only by listing its repository, so a mention would otherwise be
   lost when its repository leaves the read set. It keeps the held set on the state branch, so a restart
@@ -90,8 +88,14 @@
   Evidence: with the hold off, TLC finds a violation of the model of this change, `model/negative/NoHoldUnanswered.cfg` against `model/Mentions.tla`, [directed-interaction model](../../changes/directed-interaction/model/Mentions.tla)
 - **Rationale: A waiting mention no run can answer is released.**
   A mention held back, such as for a seat, starts no run until its cause ends. If the mention or
-  its item is deleted meanwhile, no later read lists it, so no run starts that could mark it
-  unanswerable, and it would hold the watermark for good. The source holds its watermark below a mention whose author's write access it cannot read, so that it can check again, yet hands that mention to no run, so no run could mark it unanswerable either.
+  its item is deleted or transferred meanwhile, or the App leaves its repository, no later read
+  lists it, so no run starts that could mark it unanswerable, and it would hold the watermark for
+  good. The source holds its watermark below a mention whose author's write access it cannot
+  read, so that it can check again, yet hands that mention to no run, so no run could mark it
+  unanswerable either. The source releases on 24 hours of failed reads, whatever the failure,
+  rather than tell deletion, transfer and a lost installation apart: each is rare, each is named
+  in the cycle report, and telling them apart would rest on GitHub answers nobody measured.
+  Evidence: on 2026-12-13 a transferred issue's comment answered `404` at its old id, [directed-interaction design](../../changes/directed-interaction/design.md)
   Evidence: with that release off, TLC finds `WatermarkAdvances` violated, `model/negative/NoReleaseDeleted.cfg` against `model/Mentions.tla`, [directed-interaction model](../../changes/directed-interaction/model/Mentions.tla)
 - **Rationale: A mentions source with no watermark finds what still waits.**
   A mentions source with no watermark reads back only `work-discovery`'s look-back window, so a
@@ -162,67 +166,34 @@
   hit the condition's fault. Under a condition about a refused command, no answer-only mention is held at all. A run answering such a mention
   may answer, as for "why does this fail?", without running a command, so it cannot test the
   fault: as a probe it would clear the condition uncured, and held it would wait until a discovered item
-  or a mention that gets work probes and clears the condition, since a person curing the command
-  clears nothing and the condition clears only by not recurring; for a role asked mostly
+  probes and clears the condition, since curing the command does not clear the condition: only a probe whose run does not meet the fault again clears it; for a role asked mostly
   questions, that may never come. So it
-  is answered, and its row settles nothing for that condition. A held mention under such a
-  condition is one that gets work, whose run does the role's work with its commands, so it can
-  probe. #228's take rule lets a scope take its probe item only where its claim on the item holds, and
+  is answered, and its row settles nothing for that condition. #228's take rule lets a scope take its probe item only where its claim on the item holds, and
   an answer-only run takes no claim, so this change adds *An answer-only probe item is taken
   without a claim*; its Rationale entry in `stuck-conditions`' decisions.md gives the reasoning.
   Evidence: a condition stops its scope taking new items and says what would cure it, and clears only after a cooldown through one probe item, [stuck-conditions spec](../stuck-conditions/spec.md)
   Evidence: `exercisedNothing` treats a run as testing nothing only where it started no worker or its credential was refused, so a worker run with no commands counts as a probe's test of a refused-command condition and would clear it, [src/conditions.ts](../../../src/conditions.ts)
-- **Rationale: A mention narrows what an Igor may do.**
-  An assignee counts as a holder because `work-claiming`'s *An item someone else holds is not
-  claimed* forbids claiming an item assigned to a person, while on GitHub an Igor's claim is its
-  `igor:<role>` label, which names no person, so the requirement names "holds or is assigned"
-  separately.
-  Evidence: the in-force requirement, [work-claiming spec](../work-claiming/spec.md)
-- **Rationale: An issue filed outside a repository that is not public copies none of its words.**
-  Readers of another repository may have no access
-  to a repository that is not public (a private or internal one), so copying the mention's words
-  to the other repository would show them to readers the mention's repository keeps out. A link
-  shows them only to whoever can open the mention.
-  Evidence: a private repository's issues are visible only to people given access to it, [GitHub's repository visibility docs](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility)
-- **Rationale: An answer to a question the Igor asked may be acted on.**
-  A reply chooses an option in a comment that mentions the Igor, not by ticking a checkbox in the
-  description. Who ticked a box shows only in GraphQL's edit history, while the mentions source
-  lists comments over REST, where each one names the author whose write access the Igor checks.
-  A reply that chooses an option but mentions a different Igor gets only that Igor's answer,
-  since it did not author the artifact; a person who wants that Igor's role to do the work opens
-  an issue for that role, or asks for one to be filed. So no Igor acts on another Igor's artifact
-  because a person chose one of its options.
-  Evidence: GitHub reports who edited a description only through GraphQL's `userContentEdits`, [GitHub's GraphQL reference](https://docs.github.com/en/graphql/reference/interfaces#comment)
-  Evidence: #156 settles that on GitHub every Igor is a GitHub App, and rules out one Igor's review acting on another Igor's work, [#156](https://github.com/adamstallard/igor/pull/156)
 - **Rationale: Only a role that claims on GitHub handles mentions.**
-  Work a mention gets is claimed first, and a role whose claiming tracker is Linear would claim
-  there, through a Linear adapter `main` does not have, so no test could check the rules for
-  claiming and filing on Linear. Their text waits in #251 for whoever adds that adapter. Until
-  then such a role handles no mention at all, answers included, and its load log says so: a role
-  that could answer but never act would reply to requests for work it cannot take.
+  The `mention-work` change, which builds on this one, has a mention's work claimed first, and a
+  role whose claiming tracker is Linear would claim there, through a Linear adapter `main` does
+  not have, so no test could check the rules for claiming and filing on Linear. Their text waits
+  in #251 for whoever adds that adapter. Until then such a role handles no mention at all,
+  answers included, and its load log says so: a role that could answer but never act would reply
+  to requests for work it cannot take.
   Evidence: `src/` on `main` holds `github-adapter.ts` and no Linear adapter, [src](../../../src)
   Evidence: #251 holds this change's rules for a role that claims on Linear, [#251](https://github.com/adamstallard/igor/issues/251)
 - **Rationale: A run whose reply is more public than an issue it draws on gets only a link to it.**
-  A mention on the Igor's pull request is worked from the issue the pull request is for, which can
-  be in a more private repository, so a public reply could repeat that issue's words. What an answer-only run
+  A run answering a mention on the Igor's pull request draws on the issue the pull request is for,
+  which can be in a more private repository, so a public reply could repeat that issue's words. What an answer-only run
   may see is bounded by where its output is published: limiting what the run is given, rather than
   filtering what it writes, keeps the issue's words out of the reply. So this rule does not depend on #216's line check, an output filter that stops a reply repeating a private issue's lines; #216's
-  change archives after this one, so its filter is not there for this rule to rely on. A run acting on an option chosen on the Igor's pull request does the work of the issue that
-  pull request is for, and a mention's pickup does its issue's work, each as any pickup of that
-  issue does, publishing where any such run publishes. A pickup of an issue in a private repository, whose pull request is in a public one, also works on that pull request and
-  posts there, so a run doing work exposes nothing a pickup does not. No rule in this change guards
-  what such a run posts; that exposure is the one every pickup already has, and this rule covers
-  answer-only runs alone.
+  change archives after this one, so its filter is not there for this rule to rely on.
   Evidence: GitHub lets a pull request be linked to, and close, an issue in another repository, with nothing tying the two repositories' visibility, so the issue's repository can be more private than the pull request's, [GitHub docs on linking a pull request to an issue](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue)
-- **Rationale: A person with write access can have an Igor file an issue.**
-  The issue goes in the repository of the item the work is for, where that work is tracked: for a mention on the Igor's pull request, the repository of the issue the pull request is for. Filing grants nothing, since a person with write access to the repository it lands in could
-  open the issue themselves. For a mention on a repository that is not public, an issue filed anywhere but the mention's own repository carries only a link and the
-  requester's name, as the rationale entry
-  *An issue filed outside a repository that is not public copies none of its words* explains. The Igor makes sure no `@` in the issue notifies anybody, which keeps the people a
-  request names from being pinged by an issue they did not ask for. Each `@` is followed by
-  U+200B, a zero-width space, rather than the copied words being wrapped in a code span, which a
-  backtick or blank line in them would end early. Writing `@` as `&#64;` does not work either: it
-  still mentions, since GitHub decodes the entity first. The accepted cost is that the hidden character copies with the text,
-  so a literal search for `@name` misses the issue.
-  Evidence: a private repository's issues are visible only to people given access to it, [GitHub's repository visibility docs](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility); write access includes opening issues, [GitHub's repository roles](https://docs.github.com/en/organizations/managing-user-access-to-your-organizations-repositories/managing-repository-roles/repository-roles-for-an-organization)
+- **Rationale: A requester's words are ingested content.**
+  Each `@` in a reply outside code is followed by U+200B, a zero-width space, so a mention's words
+  that the reply repeats cannot make the Igor ping anybody. Writing `@` as `&#64;` does not work:
+  it still mentions, since GitHub decodes the entity first. An `@` inside code is left as written,
+  since GitHub does not read it as a mention there, so code the reply carries still works when
+  copied.
   Evidence: on 2026-12-05 in adamstallard/igor-throwaway-tests, `&#64;name` rendered a mention link and recorded a `mentioned` event, [issue 23](https://github.com/adamstallard/igor-throwaway-tests/issues/23); `@`, U+200B and the name rendered as plain text with no `mentioned` event, [issue 27](https://github.com/adamstallard/igor-throwaway-tests/issues/27#issuecomment-7445984830); that form, posted by the igor-generalist App, notified nobody, whereas the App's plain `@` on issue 27 notified within about 20 seconds, [issue 28](https://github.com/adamstallard/igor-throwaway-tests/issues/28)
+  Evidence: an `@` only inside an inline code span and a fenced block on PR 51 left the pull request out of `issues?mentioned=`, [directed-interaction design](../../changes/directed-interaction/design.md)

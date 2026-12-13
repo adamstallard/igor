@@ -1,21 +1,5 @@
 ## MODIFIED Requirements
 
-### Requirement: A role's `allow` names only actions from a closed vocabulary
-
-A role's `allow` SHALL list only actions from a closed set: `comment`, `review-comment`, `draft-pr`,
-`pr`, `label`, `issue`. A role that lists any other word SHALL be refused at load, naming the valid
-actions. An org base is advised, not required, to ship with `[draft-pr, comment]`.
-
-#### Scenario: An action outside the vocabulary is refused
-
-- **WHEN** a role's `allow` lists `unassign`
-- **THEN** the role is refused at load, naming the valid actions
-
-#### Scenario: Opening an issue is an action a role may list
-
-- **WHEN** a role's `allow` lists `issue`
-- **THEN** the role loads
-
 ### Requirement: Merge semantics differ by field kind
 
 Inheritance SHALL apply three merge semantics, selected per field:
@@ -30,11 +14,6 @@ Inheritance SHALL apply three merge semantics, selected per field:
 
 - **WHEN** the org base allows `[draft-pr, comment]` and a role allows `[comment]`
 - **THEN** the role's effective allow list is `[comment]`
-
-#### Scenario: Opening an issue is granted like any action
-
-- **WHEN** the org base allows `[comment, issue]` and a role allows `[comment]`
-- **THEN** the role may not open an issue for a mention
 
 #### Scenario: Role attempting to widen a permission is rejected
 

@@ -99,18 +99,3 @@ read the surface answers by saying the party's account does not exist SHALL repo
 - **WHEN** the permission endpoint returns an error
 - **THEN** the adapter reports that it could not read, not that the party lacks write access
 
-### Requirement: A tracker adapter opens an issue and finds one that links a comment
-
-A tracker adapter SHALL open an issue with a given title and body and, on a surface with
-repositories, in a given repository, and SHALL find an existing issue whose body links a given
-comment.
-
-#### Scenario: The issue is opened where it was asked
-
-- **WHEN** the Igor asks the adapter to open an issue in `acme/web`
-- **THEN** the issue is opened in `acme/web` and its link is returned
-
-#### Scenario: An issue linking the comment is found
-
-- **WHEN** an issue's body links a comment and the adapter is asked for issues linking it
-- **THEN** that issue is returned

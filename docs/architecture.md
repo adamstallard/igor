@@ -760,8 +760,7 @@ never clears still costs its few requests every run and holds one of a hundred s
 the same standing condition at a constant price rather than at the price of the bound.
 
 **The mentions source holds a floor behind unfinished work, and is the one exception to that
-rejection.** A mention is held back while it waits for a seat, for a pause to lift or for the
-conversation share. Where the role would handle a mention, by answering it or picking up its item,
+rejection.** A mention is held back while it waits for a seat, for a pause to lift or for room in the conversation share. Where the role would answer a mention,
 the source keeps its watermark below that mention from the moment it hands the mention on to triage
 or holds it back, until the mention is answered or marked unanswerable. It also keeps the watermark
 below a mention whose author's write access it could not read, since the role might handle that
@@ -789,9 +788,7 @@ the watermark when the run answers it or marks it unanswerable, and is handed on
 crashed or failed on a spent seat; a mention left untriaged on a tie is triaged in a later cycle; a
 mention held back waits until a seat resets, a pause lifts or the conversation share frees; and a
 mention that can no longer be answered is marked unanswerable and released, by its run's end record
-or, where no run is answering it, by the source once the mention or its item is deleted or
-transferred, its repository archived or gone from the App's installation, or every read of its
-author's write access has failed for 24 hours. A seat and the conversation share free on their own
+or, where no run is answering it, by the source once, for 24 hours, either every read of the mention or every read of its author's write access has failed. A seat and the conversation share free on their own
 when the budget window they are counted in resets, but a pause nobody cures can last a long time,
 and the hold lasts as long, with every read covering the changes since the oldest held mention.
 That cost is accepted because the alternative, releasing the mention, would drop a request nobody
@@ -1171,14 +1168,10 @@ already have, and the audit trail makes a successful steer discoverable afterwar
   handoffs, stand-downs. Two Igors in a polite loop would burn a week's allowance in an
   afternoon.
 
-**A direct request is a candidate that enters at triage rather than discovery.** Everything
-downstream is the same path, and every guardrail applies, with one exception. A mention on an
-item where the Igor may do no work, such as one another party holds, can only be answered. That
-answer gets past triage's skips of held, closed and in-flight items, and bypasses triage's lane
-and its model call. An answer claims nothing and opens no artifact, so it takes nothing from a holder and
-reopens nothing closed, as the `directed-interaction` spec sets out. Refusing direct requests to preserve the "finds its own work"
-property would be a design principle eating a real use case — self-directed discovery is the
-novel part, not the only part.
+**A mention is a candidate that enters at triage rather than discovery, and gets an answer.**
+The mention's candidate gets past triage's skips of held, closed and in-flight items, and bypasses triage's
+lane and its model call. An answer claims nothing and opens no artifact, so it takes nothing from
+a holder and reopens nothing closed, as the `directed-interaction` spec sets out.
 
 - **Requested work outranks discovered work**, and this cuts across the fleet-level priority
   ordering (§2.1): a request to a low-priority role is served ahead of a discovered item in a
