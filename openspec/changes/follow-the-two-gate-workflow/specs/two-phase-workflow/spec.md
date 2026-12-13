@@ -746,7 +746,9 @@ SHALL remove the tick and the `(issue: <title>)` from each task that carries one
 ### Requirement: A follow-up issue is filed only for a task the approved specification held
 
 The loop SHALL file an issue for an entry only where `tasks.md` held the task that carries its
-title, that task being matched by its task number, unticked, both at the head the branch's first phase two started on and when the archive step began. Where a
+title, matched by its task number, and that task was unticked both in the parent of the earliest
+commit any phase two's run record names as its push on the branch and when the archive step
+began. Where a
 task's pointer names an entry that fails this, the loop SHALL discard the archive as *An
 archive that is not checked is discarded* has it, and the body SHALL name the task.
 
@@ -804,10 +806,10 @@ a run record lists is filed exactly once*).
 ### Requirement: Each follow-up issue a run record lists is filed exactly once
 
 Before filing an issue a run record lists, the loop SHALL look through the item's run records
-for a row naming the title of the follow-up file's entry, and reuse the issue a URL row gives,
-or else an issue the Igor's App opened with that title whose body ends with the item's
-reference, logging its URL in a row. It SHALL file only where it finds none, logging a row with
-the title before filing and one with the URL after. The link commit SHALL follow the last filing.
+for a row naming the follow-up file entry's title, and reuse the issue its URL row gives, or
+where it has no URL row, an issue the Igor's App opened since that row with that title whose
+body ends with the item's reference, logging its URL in a row. It SHALL file only where it
+finds none: first a row with the title, then the filing, then a row with the issue's URL.
 
 #### Scenario: A run killed between two filings has only the rest filed
 
@@ -965,12 +967,11 @@ refused.
 
 ### Requirement: A run logs its record before its push, and a failed write publishes nothing
 
-Before its push, a run that still holds its claim SHALL log a run record naming the commit it
-will push, whether the run is a phase two, each review it answers, whom to ask, and each write
-its end will make: follow-up issues, and the title, body, reply or handoff it will publish. It
-SHALL write the record after its last model step and pre-publish check. Where the write fails,
-the run SHALL push nothing and end without publishing, and the cycle's report SHALL count the
-run as failed.
+Before its push, after its last model step and the check of its texts, a run that still holds
+its claim SHALL log a run record naming the commit it will push, whether it is a phase two, each
+review it answers, whom to ask, and each write its end will make: follow-up issues, the title,
+body, reply or handoff, and a phase two's linkage and log entry that it has published. Where the
+write fails, the run SHALL push nothing and end without publishing, counted as failed.
 
 #### Scenario: A run whose record could not be written pushes nothing
 
@@ -996,11 +997,12 @@ item SHALL be started over as after an end without publishing.
 
 ### Requirement: A phase two that loses its claim logs its record before its commit
 
-Before committing onto its open artifact after a lost claim, a phase two SHALL log a run
-record naming that commit as its push, listing the message on the item and the follow-up issues
-of an archive the commit holds, and naming nobody to ask. Where that write fails, it SHALL
-commit nothing, an exception to `task-execution`'s *A claim lost during a revision or phase two
-commits onto the open artifact*, leave its message saying so, and count as failed.
+Before it pushes after a lost claim, onto its open artifact or as a draft, a phase two SHALL log
+a run record naming the commit it will push, the message on the item, the follow-up issues of an
+archive that commit holds, and nobody to ask. Where that write fails, it SHALL push nothing, an
+exception to `task-execution`'s lost-claim rules, say in its message that nothing was pushed,
+and count as failed. A late finish posting the message for a killed run SHALL make no other
+write before its answer.
 
 #### Scenario: A phase two that lost its claim leaves a phase-two artifact
 
@@ -1014,6 +1016,13 @@ commits onto the open artifact*, leave its message saying so, and count as faile
 - **WHEN** phase two lost its claim after its archive commit, its run record listing one
   follow-up issue, and a person then answers the message the lost claim left on the item
 - **THEN** a later cycle's late finish files the issue and pushes the link commit
+
+#### Scenario: A build that loses its claim logs its record before its draft
+
+- **WHEN** phase two on a fresh `-build` branch loses its claim after its worker finished, with
+  no pull request open
+- **THEN** its run record is logged before the draft's push, and the draft pull request is a
+  phase-two artifact
 
 ### Requirement: A later cycle finishes the writes a run left after its push
 
@@ -1067,7 +1076,9 @@ mark the record done.
 
 Where a write a run record lists is still unmade 24 hours after the late finish's first failed
 try at it, which the loop logs in a row of the record, the loop SHALL stop trying, post a
-handoff in fixed words on the artifact, and mark the record done.
+handoff in fixed words on the artifact, log a row for it, and then mark the record done. A later
+cycle SHALL post the handoff where no such row is logged, so a kill between the post and the row
+can post it twice.
 
 #### Scenario: A filing that fails for a day stops
 
@@ -1145,11 +1156,11 @@ the item.
 ### Requirement: A phase two that implements nothing hands off
 
 Where nothing outside `openspec/changes/` differs between the worker's tree and the head this
-phase two started on, so that a person's pushed files count for nothing, the Igor SHALL make no
-commit and leave the title and body as they are. Its run record SHALL name that head and no
-push. It SHALL reply on the artifact naming the review it answers, saying nothing was
-implemented and naming each path the worker edited, and release its claim, and SHALL NOT act on
-that review again.
+phase two started on, so a person's pushed files count for nothing, the Igor SHALL make no
+commit, leave the title and body as they are, and before its reply log a run record naming that
+head, no push and nobody to ask. It SHALL reply on the artifact naming the review it answers,
+saying nothing was implemented and naming each path the worker edited, release its claim, and
+not act on that review again.
 
 #### Scenario: An implementation confined to the spec path is not published
 
@@ -1160,11 +1171,19 @@ that review again.
 
 #### Scenario: Files a person pushed are not implemented
 
-- **WHEN** a person pushed a change under `src/` onto a phase-one artifact, an approval starts
-  phase two, and its worker changes nothing outside `openspec/changes/`
+- **WHEN** a person pushed a change under `src/` onto a phase-one artifact, the loop answered a
+  first approval with its reply naming that path, a later approval starts phase two, and its
+  worker changes nothing outside `openspec/changes/`
 - **THEN** the phase two hands off as implementing nothing, and its run record names the head
-  it started on and no push, and holds the reply, so a late finish can post it
+  it started on, no push and nobody to ask, and holds the reply, so a late finish can post it
 - **AND** the artifact is still at phase one
+
+#### Scenario: A phase two that implements nothing and cannot log its record posts nothing
+
+- **WHEN** a phase two's worker changes nothing outside `openspec/changes/`, and the write of
+  its run record fails on its last try
+- **THEN** no reply is posted, the claim is released, and the cycle's report counts the run as
+  failed
 
 ### Requirement: A phase two on a head that holds its archive archives nothing
 
@@ -1173,7 +1192,7 @@ Where phase two runs on a head that already holds its change under
 no archive step, and the body SHALL say that the change is archived, giving the worker's reason
 where it named a requirement as unmet, so that a reviewer sees it before approving the build.
 
-#### Scenario: A phase two run again on an archived head archives nothing
+#### Scenario: A phase two on a head a person archived archives nothing
 
 - **WHEN** a person ran `openspec archive` on the change and pushed it onto the phase-one
   artifact, and an approval then starts phase two on the head
@@ -1868,12 +1887,11 @@ that name a path the run could not read.
 
 ### Requirement: A flagged two-phase run's item is held until a writer edits it
 
-After a flagged two-phase run, no run of any Igor SHALL claim or work its item, nor resume its
-artifact for a read, a late request or a late finish, until a person with write access to its
-repository makes an attributable edit to the item, a relabel or a change of assignee or claim
-holder included. A bot's edit, the Igor's own included, SHALL release nothing, and no reply or
-review SHALL release the item, an actionable review included, whatever *An actionable review
-answers a handoff* says.
+After a flagged two-phase run, no run of any Igor, an answer-only or mention's run included,
+SHALL claim or work its item, nor resume its artifact for a read, a late request or a late
+finish, until a person with write access to its repository makes an attributable edit to the
+item after the hold's record, a relabel or a change of assignee or of the holder field included. A
+bot's edit SHALL release nothing, nor SHALL a reply or review, an actionable review included.
 
 #### Scenario: An approval does not restart a flagged run's item
 
@@ -1896,7 +1914,8 @@ the run without publishing, and the run is started over with no hold.
 #### Scenario: A hold that cannot be recorded posts nothing
 
 - **WHEN** a flagged run's write of its run record fails
-- **THEN** no handoff is posted, the item is not held, and the run counts as failed
+- **THEN** no handoff is posted, this change puts no hold on the item, though another change's
+  hold may still apply, and the run counts as failed
 
 ### Requirement: A cycle that cannot read the run records acts on no two-phase item
 
@@ -1951,6 +1970,18 @@ row SHALL name its own seat.
   credential is refused
 - **THEN** the row recording that occurrence names seat B, as `stuck-conditions` has a failure
   recorded for the seat it ran on
+
+### Requirement: A probe run meets its condition through any of its condition rows
+
+Where a two-phase run is the probe of a stuck condition, it SHALL count as having met that
+condition where any condition row it writes carries the condition's key, whatever its outcome
+row carries.
+
+#### Scenario: A probe whose read meets the condition has met it
+
+- **WHEN** the probe for a condition on seat B runs its worker on B, and its read is refused
+  B's credential
+- **THEN** the run's condition row carries B's key, and the condition stays open
 
 ### Requirement: An answering run's step rows count as its spend
 
@@ -2120,7 +2151,8 @@ whatever that requirement says of the longest a tree is in use.
 A write a run or a later cycle makes to the state branch under this capability, refused
 because the branch or file moved, or met by no answer, a timeout, a server
 error or a rate limit, SHALL be made again on what the branch then holds, at most three more
-times, and fails when the last fares the same. A write refused for another reason fails at
+times, and fails when the last of those tries meets one of those answers too, though #242's *A
+state write refused because the branch moved is retried* retries with no limit. A write refused for another reason fails at
 once.
 
 #### Scenario: A write that lost a race is made again

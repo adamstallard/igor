@@ -56,9 +56,14 @@
 (* - commits a person pushes, and merges of the base, onto the artifact's *)
 (*   head.                                                                *)
 (* - follow-up issues and their link commit, made after the push.         *)
-(* - a phase two's worker finding its implementation already on the head; *)
-(*   a phase two on a head that already holds its archive; a phase two    *)
-(*   that implements nothing.                                             *)
+(* - a failed write of a lost claim's entry, after which nothing is       *)
+(*   pushed; and a revision's lost claim writing no entry, where the      *)
+(*   model writes one for every run that loses its claim; that adds      *)
+(*   behaviours and hides none, since a revision's entry never marks a    *)
+(*   head past phase one, and the late finish skips a lost claim's head.  *)
+(* - a phase two on a head that already holds its archive, and a phase   *)
+(*   two that implements nothing, even where a person pushed an           *)
+(*   implementation onto the branch.                                      *)
 (* - the reply to an approval of a phase-one artifact whose changes hold  *)
 (*   paths outside its specification.                                     *)
 (* - a flagged run, which answers an approval with its handoff alone, and *)
@@ -99,7 +104,7 @@ CONSTANTS
     EntryFirst,      \* the entry is written before the push
     EntryMustLand,   \* a run whose entry write fails pushes nothing
     LateRequest,     \* a later cycle finishes from the entry, asks for review
-    LostClaimEntry   \* a run that lost its claim writes its entry before its push
+    LostClaimEntry   \* a lost claim's run writes its entry before its push
 
 ASSUME MaxRuns \in Nat /\ MaxKills \in Nat /\ MaxGiveUps \in Nat
        /\ MaxEntryFails \in Nat /\ MaxLosses \in Nat /\ MaxReviews \in Nat
@@ -470,7 +475,8 @@ ApprovalLeadsToPublish ==
     appr ~> (published \/ (head \in lost /\ Ph2) \/ cr \/ runs = MaxRuns)
 
 (* *A run logs its record before its push, and a failed write publishes  *)
-(* nothing*: no run starts as phase one on a head a phase two pushed.     *)
+(* nothing* and *A phase two that loses its claim logs its record before  *)
+(* its commit*: no run starts as phase one on a head a phase two pushed.  *)
 (* Without the entry, a killed phase two's head is not known to be past   *)
 (* phase one.                                                             *)
 (* With EntryFirst or EntryMustLand FALSE, a change request after a phase *)

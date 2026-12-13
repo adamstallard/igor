@@ -96,9 +96,10 @@ two-phase step cut off from outside flags nothing for its missing report* (at a9
 change's *A step cut off from outside flags nothing*. The run keeps nothing that step wrote,
 including that step's entries in the run's log. #188's
 rule that every run writes its action log, and #216's rule that a flagged run's log keeps the
-commands' names without their output, must each allow a flagged two-phase run to discard its own
-log with its held store (the texts the run keeps in its process's memory until it may write
-them); issue #204, which orders the open changes for archiving, records that #188 and #216 must each
+commands' names without their output, must each allow a two-phase run to discard its log: all
+of it for a flagged run or a killed process, discarded together with its held store (the texts
+the run keeps in its process's memory until it may write them), and a step's entries for a step
+cut off from outside; issue #204, which orders the open changes for archiving, records that #188 and #216 must each
 change their rule before either of them archives. #216's *Every model step of an execution counts as a worker run* (at a9a4644c) has each
 model step send a completed report, save a step that runs a prompt fixed in Igor's code and is given
 no text of the item. This change's read, fix round and archive step are each given the change, which
@@ -181,13 +182,14 @@ record's reviewers only where the head is still the record's commit or its link 
 late request asks only for the head its record names*); where a base merge moved the head, the
 head waits, unasked, until a run next works on the artifact. With no review pending, only a
 person's review or mention starts that run. Phase two has published once the branch holds a
-commit a phase two's record names, so no phase two starts again on a head that carries its
+commit a phase two's record names as its push. Only an approval at phase one starts a phase
+two, so no phase two starts again on a head that carries its
 code, and a change request on such a head gets the revision a phase-two artifact gets (*A
 change request at phase two is answered on the same branch*).
 
 Because the record is written before the push, a run killed after its push is finished from its
-record and never run again. A phase two that loses its claim logs its record before its commit
-too, naming nobody to ask, since the message the lost claim leaves on the item defers it to a
+record and never run again. A phase two that loses its claim logs its record before its commit too,
+whether it then pushes onto its open artifact or opens a draft, naming nobody to ask, since the message the lost claim leaves on the item defers it to a
 person (*A phase two that
 loses its claim logs its record before its commit*). A re-run of phase two on its own commits would need four rules this
 change does without: a line marking phase two's commits with the review they answer, so that

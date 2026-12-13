@@ -280,7 +280,8 @@ Code is cited by file and name; line numbers drift.
       #257 adds; build this task after #257's code is on `main`. A flagged run files
       nothing (13.69). Where none of those cases holds and the run is unflagged, the loop lists in 13.25's record
       one issue for each heading whose title a ticked task carries, where `tasks.md` held that task (matched by its task number) unticked both at the commit before
-      phase two's first commit on the branch and when the archive step began, and after the push
+      the earliest commit any phase two's 13.25 record names as its push on the branch, and when
+      the archive step began, and after the push
       files each listed issue through the tracker adapter and replaces that task's `(issue:
       <title>)` in the archived `tasks.md` with the issue's link, in a commit of the loop's own,
       logged in a row of the record and then pushed. Where a task's pointer names a
@@ -296,17 +297,21 @@ Code is cited by file and name; line numbers drift.
       opened since the earliest such row, whose title is the heading's and whose body ends with
       the item's reference; it logs the reused issue's URL in a row. It files only where it
       finds none, logging a row of 13.25's record kind, naming the record's commit and the
-      title, before filing, and a row with the issue's URL after.
+      title, before filing, and a row with the issue's URL after; where that first row cannot be
+      written, it files nothing.
       The link commit follows the last filing. Where `createIssue` fails, the run makes its other
       writes but requests no review, and a later cycle's late finish (13.25) files the issue,
       pushes the link commit, and leaves the review request to 13.25's late request
 - [ ] 9.11 Tests for each scenario of the requirements that 9.3 and 9.10 name
 - [ ] 9.4 Where nothing outside `openspec/changes/` differs between the worker's tree and the
       head the run started on, so that files a person pushed count for nothing, the run makes
-      no commit, leaves the title and body unchanged, logs a 13.25 record naming that head and
-      no push, replies on the pull request naming the review it answers, and releases without
-      deferring the item (`graceful-handoff`'s *A two-phase run with nothing to publish hands
-      off on its pull request*)
+      no commit, leaves the title and body unchanged, and, before its reply, logs a 13.25 record
+      naming that head, no push and nobody to ask; where that write fails, it posts nothing,
+      releases its claim and counts as failed in the cycle's report. Otherwise it replies on the
+      pull request naming the review it answers, and releases; the reply is its handoff, and,
+      unlike a handoff on the item, defers nothing
+      (`graceful-handoff`'s *A two-phase run with nothing to publish hands off on its pull
+      request*)
 - [ ] 9.5 *Phase two rewrites the artifact's title and body* and *Phase two asks the role's reviewers for review*: after the commit and any read that is due (13.3), update the title (drop the marker) and the body (the code and the
       spec, and `linkage`), ending the body with the line below, which tells people that phase two
       has published and which the loop strips from every text a worker wrote; it may not be
@@ -450,9 +455,10 @@ Code is cited by file and name; line numbers drift.
       phase two runs on a fresh `-build` branch with no pull request open, this task gives way
       to `task-execution`'s *Work finished before a claim is lost is offered, not discarded*.
       *A phase two that loses its claim logs its record before its commit*: before that commit,
+      or before the draft push of a phase two on a fresh `-build` branch,
       a phase two logs a 13.25 record naming the commit as its push, listing the message and the
       follow-up issues of an archive the commit holds, and naming nobody to ask; where that
-      write fails, it commits nothing, its message says so, and the cycle's report counts the
+      write fails, it pushes nothing, its message says that nothing was pushed, and the cycle's report counts the
       run as failed. The run makes only the commit and the message; 13.25's
       late finish files the issues once the message is answered.
       Tests for each scenario of those requirements
@@ -637,12 +643,14 @@ Code is cited by file and name; line numbers drift.
       push, after its last check of the claim, a run writes a run record to the execution log,
       with a row kind of its own so that code counting runs in the log skips it, naming the
       commit it is about to push, whether the run is a phase two, the review ids it answers, the
-      people it is to ask, and each write its end will make ; 9.4's record names the head the
-      run started on and no push, and 13.2's record names a lost claim's commit. The writes are: the follow-up issues 9.10 lists, and
-      the title, body, reply or handoff it will publish, taken from the held store (13.63). The
+      people it is to ask, and each write its end will make; 9.4's record names the head the run started on, no push and
+      nobody to ask, and 13.2's record names a lost claim's commit and nobody to ask. The
+      writes are: the follow-up issues 9.10 lists; the title, body, reply or handoff it will
+      publish, taken from the held store (13.63); and, for a phase two that publishes, the
+      linkage and 9.5's entry. The
       people to ask are the role's `reviewers` after a first run or phase two and the answered
-      reviews' authors after a revision, and, after every run, each person whose review the
-      run's push ends (13.38); after a mention's run, only the people whose review its push ended. Where that write fails after
+      reviews' authors after a revision, and, after every run that requests review, each person whose
+      review the run's push leaves no longer current (13.38); after a mention's run, only the people whose review its push ended. Where that write fails after
       the tries *A state-branch write that lost a race is made again* allows, the run pushes
       nothing, ends without publishing (13.59) and counts as failed in the cycle's report; where
       #173's code is on `main` and the last try got no answer, the run also counts toward #173's
@@ -660,17 +668,19 @@ Code is cited by file and name; line numbers drift.
       records once, before `planCycle` acts, and its late finishes and late requests use that
       read together with the rows the cycle itself adds; where that read fails, the cycle starts no
       two-phase run, read, late request or late finish and posts nothing on a two-phase item.
-      **The late finish.** Each cycle, before `planCycle` starts any run, for each own open
+      **The late finish.** Each cycle, before `planCycle` starts any run, for each own
       two-phase artifact whose item is not claimed, not held after a flag (13.69) and passes
       the stop and deferral gates, and whose branch holds the commit of any run record, take the
-      newest such record and, unless it is marked done, make each listed write that has no row:
-      the title, body and reply or handoff; and, for a phase two, each follow-up issue, filed as
-      9.10 files it, then the link commit, logged before it is pushed, the linkage, and 9.5's
-      entry. Once every listed write is made, mark the record done. Where the artifact was merged, make only the follow-up
+      newest such record and, unless it is marked done, make each write it lists that has no
+      row: the title, body and reply or handoff; each follow-up issue, filed as 9.10 files it,
+      then the link commit, logged before it is pushed; and the linkage and 9.5's entry. Where the run was
+      killed before posting a lost claim's message (13.2), the late finish posts it and makes no
+      other write until a person answers it, as 10.6's deferral record counts an answer. Once every listed write is made, mark the record done. Where the artifact was merged, make only the follow-up
       filings, and then mark the record done; where it was closed unmerged, make none and mark
       it done. Where a listed write has failed, log a row of the failure; where a write is still
-      unmade 24 hours after its first such row, stop, post 14.18's handoff on the artifact, and
-      mark the record done. **The late request.** Each cycle, for each own open
+      unmade 24 hours after its first such row, stop, post 14.18's handoff on the artifact, log a
+      row for it, and then mark the record done; a later cycle posts the handoff where no such
+      row is logged, so a kill between the post and the row can post it twice. **The late request.** Each cycle, for each own open
       two-phase artifact on which no read is due by 13.3 and `actionableReview` finds no
       actionable review, whose item is neither deferred, claimed nor held after a flag (13.69),
       whose record's follow-up issues all have URL rows and, where it lists any, a logged link
@@ -691,9 +701,9 @@ Code is cited by file and name; line numbers drift.
       spec-check condition clears on a passing check at a cycle's start* and *While a condition
       stops the role, a resume is tried only as its probe*.
       In `src/conditions.ts`: `keysOf` and `conditionOf` count 13.11's entries under the
-      spec-check key; `probeAt` gives that key no probe and no cooldown, and the code for #228's *Only a
-      probe run clears, and a meeting row naming no probe row is a recurrence*, which binds
-      only a condition that probes clear, leaves the key alone; 13.40's passing check, and
+      spec-check key; `probeAt` gives that key no probe and no cooldown, and the code for #228's *In a
+      stopped scope, only probe runs settle its condition* leaves the key alone, since that rule
+      binds only a condition that probes clear; 13.40's passing check, and
       while no condition is open a cycle whose call of the script ran, append a `check` row with
       `met: false` under the key, which `conditionOf` reads as the clear while the condition is
       open and as the end of the instance's count while it is not. In `planCycle` (`src/loop.ts`): the offering and
@@ -1120,7 +1130,9 @@ Code is cited by file and name; line numbers drift.
       names its first step's seat, and a condition row its own step's*, the outcome row names the seat
       of the run's first worker step, or, with no worker, of its first model step, and a
       condition row about a seat names the seat its step ran on and counts toward that seat's
-      key. Tests for the two scenarios of each requirement this task names
+      key. For *A probe run meets its condition through any of its condition rows*,
+      `conditionOf` judges a probe met where any condition row of its run carries the key. Tests
+      for the scenarios of each requirement this task names
 - [ ] 13.69 *A two-phase run is flagged by any of its model steps*: `runItem` sets the run's
       flag where a model step's report marks any value as met, or where a step asked for a
       report ends before its whole report is in its outbox; a step running a prompt fixed in
@@ -1133,8 +1145,8 @@ Code is cited by file and name; line numbers drift.
       handoff in fixed words*: a flagged run pushes nothing, starts no archive step after the flag, files no
       issue and writes no title, body or reply; the Igor posts 14.17's handoff. *A flagged
       two-phase run's item is held until a writer edits it*: the loop records the hold in the
-      execution log and claims, resumes, late-requests and late-finishes nothing on the item until an
-      attributable edit by a person with write access, read as #141's code for *Only a writer
+      execution log and claims, resumes, late-requests and late-finishes nothing on the item, and starts no
+      answer-only or mention's run on it, until an attributable edit, made after the hold's record by a person with write access, read as #141's code for *Only a writer
       answers a deferral* reads one, a relabel or a change of assignee or claim holder included,
       and never a bot's edit, the Igor's own included; 5.7's answer by an actionable review does
       not release it. The tests drive each step's report with fixtures, so the flag scenarios

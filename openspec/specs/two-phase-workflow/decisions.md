@@ -309,7 +309,7 @@
   Before its push a run logs a run record naming the commit, whether the run is a phase two and
   the texts it will publish, and pushes nothing where that write fails (*A run logs its record
   before its push, and a failed write publishes nothing*). Phase two has published once the
-  branch holds a commit a phase two's record names, or once the loop's entry saying so is in the
+  branch holds a commit a phase two's record names as its push, or once the loop's entry saying so is in the
   log. A phase two killed after its push is therefore past phase one at once, and a later cycle
   makes the writes it left from its record (*A later cycle finishes the writes a run left after
   its push*), and a phase two that loses its claim logs its record before its commit too (*A phase two that

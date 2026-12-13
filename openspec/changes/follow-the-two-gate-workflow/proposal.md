@@ -85,7 +85,7 @@ measured yet, each with a fallback.
   cycle does only three things for a run: it asks the reviewers a killed run did not ask (a late
   review request); it makes from the record the writes a run killed after its push left (a late
   finish); and it runs a consistency read made due on an open artifact by a change such as a
-  base merge. A head that holds a commit a phase two's record names is past phase one, and a phase two
+  base merge. A branch that holds a commit a phase two's record names as its push is past phase one, and a phase two
   that loses its claim logs its record before its commit too. Only an approval at phase one
   starts a phase two, so no second phase two starts on a head carrying the first one's commits. A run waiting
   for a seat gets a freed seat before any other item's run of its role.
@@ -96,8 +96,10 @@ measured yet, each with a fallback.
   seat file or the process's death) flags nothing, since its missing report says nothing about what it met, and the run keeps
   nothing that step wrote. A flagged run publishes nothing but a handoff in fixed words: no push, archive,
   follow-up issue, title, body or reply. On the state branch it writes only that each held text was
-  withheld, and no Igor works its item again until a person with write access edits it in a way #141
-  counts as an answer, such as a relabel. Before the handoff is posted, the hold is recorded in the same kind of run record a publishing
+  withheld, and no Igor works its item again until a person with write access makes an attributable edit to
+  it, such as a relabel, as #216's *A flagged hold is released only by the operator or a
+  writer's edit* reads such an edit. The operator's release on the host, which that rule
+  also allows, is #216's to extend to this hold. Before the handoff is posted, the hold is recorded in the same kind of run record a publishing
   run logs. A two-phase run keeps its texts in the
   memory of its own process and publishes them only after its last model step, before its
   push.
