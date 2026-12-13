@@ -1,7 +1,7 @@
 ## 1. Reading the log
 
-- [ ] 1.1 Give every probe row an identifier unique to it, and have a void row carry the
-      identifier of the row it ends
+- [ ] 1.1 Give every probe row an identifier unique to it, and have a void row name the probe
+      row it ends
 - [ ] 1.2 Make `probeRunning`, which answers for one condition key, return the probe row that
       holds the condition's scope. That row's hold stops new claims in the scope, save its own
       probe item, and new bids there, and nothing else, until the row ends (test: *A held scope stops claims and bids, nothing else*). That row
@@ -47,7 +47,7 @@
       answer marked `truncated` counts as unreadable, so the read fails whole, as `src/github.ts`
       already refuses a truncated tree. Test: *A log of more than 1,000 partitions is listed
       whole*
-- [ ] 1.3 A void row ends only the probe row whose identifier it carries, wherever it lands; a
+- [ ] 1.3 A void row ends only the probe row it names, wherever it lands; a
       probe's run row carries the identifier of each probe row of its bid, and ends only those.
       Every row the run writes, at any of its steps, carries those identifiers. `conditionOf`
       reads the first of the run's rows in storage order after a probe row as that probe row's
@@ -122,28 +122,22 @@
       way. Today `conditionOf` lets whichever probe item's run row landed last win. Tests: *A
       meeting probe run outweighs a clearing one*, *A meeting run that lands first still outweighs a
       clearing one* and *A clearing run does not clear while another probe row is open*
-- [ ] 2.10 Once a run row of the cooldown has met the condition or counted as clearing, bid for
-      that condition's probe no more, and judge the cooldown's probe items no sooner than task
+- [ ] 2.10 Once an Igor has read a probe run row of the cooldown that met the condition or
+      counted as clearing, have it bid for that condition's probe no more, and judge the cooldown's probe items no sooner than task
       2.12 allows. Never reopen a judgement: a probe row given up before
       the judgement takes no item, even where it lands after. Tests: *A late probe row is judged
       with the others*, *No bid follows a settling run row* and *A row given up before judging
       does not reopen it*
 - [ ] 2.11 The Igor that judges appends a judgement row of a new kind, naming the condition key,
-      the occurrence row that started the cooldown, the verdict, every probe row of the cooldown its read showed,
-      and the identifier of each meeting row naming no probe row, run or `check`, that the read
-      counted in the cooldown. `conditionOf` counts such a meeting row that is filed in a judged
-      cooldown but missing from its judgement row as though filed after that judgement row: after
-      a clearing judgement as a recurrence of the cleared condition, after a stopping one in the
-      cooldown of the first occurrence row after the judgement row. `conditionOf` takes the
+      the occurrence row that started the cooldown, the verdict and every probe row of the cooldown its read showed. `conditionOf` takes the
       verdict from the first judgement row of the cooldown in storage order, and treats a probe
       row of the cooldown that row does not list as ended. An Igor that finds no judgement row,
       with the cooldown ready to judge, judges it, so a failed or given-up append is written again
       at the next read. Tests: *A judgement row lists the probe rows it judged*, *A probe row landing
-      after the judgement row ends nothing*, *A judgement row that fails to land is written again*, *Two judgement rows for one cooldown
-      agree* and *A meeting row landing after a clearing judgement counts toward reopening the
-      condition*
+      after the judgement row ends nothing*, *A judgement row that fails to land is written again* and *Two judgement rows for one cooldown
+      agree*
 - [ ] 2.12 Judge only from a fresh read through task 1.5's `readLog`, made at least a probe
-      settle interval, by the judging Igor's clock, after its first read that showed a run row of the cooldown that met the condition or counted as clearing, and judge nothing from it where task 2.3's read would
+      settle interval, by the judging Igor's clock, after its first read that showed a probe run row of the cooldown that met the condition or counted as clearing, and judge nothing from it where task 2.3's read would
       fail. Tests: *A judging read shows a probe row landed before it*, *A read before the probe
       settle interval judges nothing* and *A judging read that fails judges nothing*
 - [ ] 2.13 A probe row names the occurrence row its bid read as current, and belongs to that
@@ -168,13 +162,15 @@
       condition, not only a later meeting run row. Test: *The row that opens a condition is its
       first cooldown's occurrence row*
 - [ ] 2.15 For a condition that probes clear, count as clearing only a probe item's run row that
-      is its probe row's end. Count a run row that names no probe row, whether its run began
-      before its condition stopped the scope or since, such as a catch-up run, and a `check` row, as a recurrence where it meets the condition. It counts in the cooldown whose occurrence row is the latest before it in storage order. The exception is a row
-      that a judgement row of that cooldown does not name, which counts as task 2.11 says. Where it does not meet
-      the condition, it settles nothing. A seat probe's `check` row, which #143's requirement makes a probe of the seat's credential
+      is its probe row's end. Two kinds of row
+      enter no judgement's verdict, whenever they land: a run row that names no probe row, whether
+      its run began before its condition stopped the scope or since, such as a catch-up run, and a
+      `check` row that is no probe. One that meets the condition counts only as a recurrence, in
+      the cooldown whose occurrence row is the latest before it in storage order; one that does
+      not settles nothing. A seat probe's `check` row, which #143's requirement makes a probe of the seat's credential
       condition, clears that condition as #143 says. Tests: *A
       clearing run already under way settles nothing*, *A meeting run already under way starts a
-      new cooldown*, *A meeting check row is a recurrence* and *A check row that is no probe and
+      new cooldown*, *A meeting row landing after a clearing judgement counts toward reopening the condition*, *A meeting check row is a recurrence* and *A check row that is no probe and
       finds no recurrence settles nothing*
 
 ## 3. Tests
@@ -282,7 +278,12 @@
         earlier cooldown can hold the probe past that, and only the Igor whose row decides takes
         the item, so their text must say the service probes once the probe is due
       - #150 (`follow-the-two-gate-workflow`): its drafts condition clears on visible signals and its
-        spec-check condition on a check at the start of a cycle, so neither takes a probe. While any
+        spec-check condition on a check at the start of a cycle, so neither needs a probe run to
+        observe it clear, and neither takes a probe. For each key that no run row carries, such as
+        the drafts, spec-check and state-directory keys, #150 must record an observation that meets
+        the condition as main's `check` row with `met: true`, which carries the key and
+        discriminator; #150 adds no row kind. Such a row counts toward its condition as
+        `conditionOf` on main counts a meeting `check` row. While any
         other condition, such as a seat's, stops a role, #150 must make a resume of one of the role's
         artifacts, to read it, revise it or start its phase two, that condition's probe item, so such a resume bids and ends its probe rows as any probe item
         does, and every row its run writes, at each of its steps, names those probe rows, as *A

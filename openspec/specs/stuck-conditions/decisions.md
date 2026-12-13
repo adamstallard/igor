@@ -136,8 +136,16 @@
   settles nothing: only a probe item's run clears, so each other kind of row needs no rule of its
   own for which cooldown it clears in or how it is judged with the probe items, rules each of which would have to agree with every other. The cost is that a condition such a run saw clear stays stopped until a probe run clears it, usually the next one, though a probe run that observes nothing leaves it for the one after. A `check` row that another change's
   requirement makes a probe, as #143's seat probe, clears as that requirement says.
+  A meeting row of a run already under way, or a `check` row that is no probe, enters no
+  judgement's verdict either. Such a row can land at any time, even after a judging read, and still
+  be filed in the judged cooldown, since a judgement row starts no cooldown; if it entered the
+  verdict, a cooldown judged as clearing would read as stopped once it landed, and two judging reads
+  made either side of it would disagree. Kept out of every verdict, it is only a recurrence: while the condition is
+  stopped, it starts the next cooldown where it is its cooldown's first meeting row, and after a
+  clearing judgement it counts toward the condition reopening. Either way every judgement of the
+  earlier cooldown agrees.
   Evidence: the walk from the newest row counts each row observing the scope that meets the condition and stops at the first that does not, [`conditionOf` in src/conditions.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/conditions.ts#L199-L202)
-  Evidence: in `ProbeClaimJudge.tla`, `ProbeClaimJudgeUnderWay.cfg` lets one run naming no probe row land a meeting or clearing row at any time, with one judging attempt, and TLC finds every property holds; that pass shows little, since the model builds the rule in, [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml)
+  Evidence: in `ProbeClaimJudge.tla`, TLC finds `JudgedTogether` violated where a meeting row of a run naming no probe row enters the verdict, in `negative/NoRecurrenceOnlyJudge.cfg`: the cooldown is judged as clearing, and then such a row lands meeting the condition. With `UnderInVerdict` FALSE, as this rule requires, every property, `JudgementsAgree` included, holds in `ProbeClaimJudgeUnderWay.cfg`, where one such run lands a meeting or clearing row at any time and two judging attempts may read either side of it. That pass holds by construction, since with the rule the model's verdict reads no row of such a run, meeting or clearing, so it is no evidence for the rule; the evidence is the negative configuration failing. [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs both, and requires the negative one to fail
 - **Rationale: A cooldown's probe items are judged once no probe row can still land.**
   A probe row can land late, at midnight, ahead of rows already read, and a late row that takes a
   probe item adds a run to the cooldown. Judging as soon as the probe items' rows in the log have
@@ -186,14 +194,6 @@
   come and they agree on the verdict; they may list different probe rows, so taking the first in
   storage order makes every reader pick the same one.
   Evidence: in `ProbeClaimJudge.tla`, each of two judging attempts' rows lands at once, lands late anywhere in storage order, or never lands, and another attempt may start while the log shows no judgement row, and every attempt may be lost. Reading only the log, TLC finds that `JudgedTogether`, `JudgementsAgree` (every judgement row gives the same verdict) and `NeverReopened` (a reader that finds the cooldown judged finds it judged, with the same verdict, at every later step) hold in `ProbeClaimJudge.cfg`, and that `NeverReopened` fails where no judgement row is written, in `NoJudgeRowJudge.cfg`. With a judgement row, the passing `NeverReopened` is little evidence: a judgement row once in the log stays, so only its verdict part, which `JudgementsAgree` also checks, could fail. The evidence for the judgement row is `NoJudgeRowJudge.cfg` failing and `JudgementsAgree` holding. The model assumes, without checking, that an unlisted probe row holds no scope, and does not check that a lost judgement row is written again, which is liveness. In `NoJudgeRowJudge.cfg`, after the cooldown reads as judged, a given-up probe row lands late, open until its void lands, and the next reader finds the cooldown not judged. [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs both, and requires the second to fail
-- **Rationale: A judgement row names the meeting rows its read showed.**
-  A run already under way can land a meeting row at any time, and at midnight such a row can be
-  filed in a cooldown already judged. Counting it there would make the judgement's verdict
-  depend on when each reader read: a cooldown judged as clearing would read as stopped once the
-  row landed. Naming in the judgement row the meeting rows its read counted fixes the judged
-  cooldown's rows, as naming its probe rows does, and a meeting row it does not name counts after
-  the judgement, where it is a recurrence toward reopening a cleared condition.
-  Evidence: in `ProbeClaimJudge.tla`, TLC finds `JudgedTogether` violated where every meeting row of a run naming no probe row counts in the judged cooldown, in `negative/NoMeetListJudge.cfg`: the cooldown is judged as clearing, and then such a row lands meeting the condition. With the rule, it holds in `ProbeClaimJudgeUnderWay.cfg`, where such a row lands at any time, with one judging attempt. With two judging attempts the model with this rule fails: TLC finds `JudgementsAgree` violated, since one attempt can judge the cooldown as clearing, a meeting row then land, and a second attempt that finds no judgement row yet judge it as stopped and name that row. So as written, this rule breaks the scenario *Two judgement rows for one cooldown agree* where a run naming no probe row lands a meeting row between two judging reads. This is a known fault, not yet decided; a person decides the fix. [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs both, and requires the negative one to fail
 - **Rationale: An occurrence row carries an identifier, and a cooldown has one occurrence row.**
   A probe row ties itself to its cooldown by naming an occurrence row, so the occurrence row needs
   something unique to be named by. On `main` no execution-log row carries one: a `SpendRecord`

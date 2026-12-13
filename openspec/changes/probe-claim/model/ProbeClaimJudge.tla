@@ -7,9 +7,8 @@
 (* items are judged once no probe row can still land", "A judging read is *)
 (* made after the probe settle interval and is fresh", "A cooldown's      *)
 (* judgement is a row in the execution log", "A run row settles only as   *)
-(* its probe row's end", "Only a probe run clears, and a meeting row      *)
-(* naming no probe row is a recurrence" and "A judgement row names the    *)
-(* meeting rows its read showed".                                         *)
+(* its probe row's end" and "Only a probe run clears, and a meeting row   *)
+(* naming no probe row is a recurrence".                                  *)
 (*                                                                        *)
 (* Two probe items of one cooldown can run at once in three ways. At      *)
 (* midnight a probe row lands late, in the earlier day's partition, so    *)
@@ -28,11 +27,11 @@
 (* storage order, and its Igor takes a probe item, which is the worst     *)
 (* case the midnight gap allows; or the bid is given up and takes none.   *)
 (* With TakeRule TRUE, as specified, a bid takes an item only while the   *)
-(* log shows no run row that met the condition or counted as clearing, as *)
-(* its reread checks. That a given-up bid takes no item is the scenario   *)
-(* "A failed append takes no item" of the change's requirement "An Igor   *)
-(* that bid for a probe and takes no item voids its row", which           *)
-(* ProbeClaim.tla checks; here it is assumed. A given-up row may still    *)
+(* log shows no probe run row that met the condition or counted as        *)
+(* clearing, as its reread checks. That a given-up bid takes no item is   *)
+(* assumed here; ProbeClaim.tla checks it, as the scenario "A failed      *)
+(* append takes no item" of the change's requirement "An Igor that bid    *)
+(* for a probe and takes no item voids its row". A given-up row may still *)
 (* land late, anywhere and at any time, and its Igor then voids it.       *)
 (*                                                                        *)
 (* A probe item ends with one row naming its probe row. That row is       *)
@@ -70,19 +69,15 @@
 (* UnderWay(u), for each run u in UnderRuns, lands a row of a run that    *)
 (* names no probe row ("Only a probe run clears, and a meeting row naming *)
 (* no probe row is a recurrence"), at any time, even after the judgement. *)
-(* A clearing one settles nothing, and a meeting one is a recurrence.     *)
-(* With JudgeListsMeets TRUE, as specified ("A judgement row names the    *)
-(* meeting rows its read showed"), the judgement row names the meeting    *)
-(* rows of such runs that its read showed, and one it does not name       *)
-(* counts after the judgement, so it cannot change the verdict; with      *)
-(* JudgeListsMeets FALSE every one counts in the judged cooldown.         *)
-(*                                                                        *)
-(* That rule is a fault in the spec that is still open: with a run naming *)
-(* no probe row and two judging attempts, TLC finds JudgementsAgree       *)
-(* violated, since two attempts can read the log either side of such a    *)
-(* meeting row and judge it differently. So no configuration that must    *)
-(* pass has both, and the passing configurations show nothing about that  *)
-(* case.                                                                  *)
+(* A clearing one settles nothing, and a meeting one is a recurrence,     *)
+(* counted in the cooldown whose occurrence row is the latest before it.  *)
+(* With UnderInVerdict FALSE, as specified, neither enters a judgement's  *)
+(* verdict, so JudgedTogether, JudgementsAgree and NeverReopened hold by  *)
+(* construction for these rows; they only shift the cooldown numbering    *)
+(* that OneOccurrencePerRun reads. With UnderInVerdict TRUE a meeting one *)
+(* enters the verdict and counts as settling, and TLC finds a clearing    *)
+(* judgement contradicted by such a row landing after it, in              *)
+(* negative/NoRecurrenceOnlyJudge.cfg.                                    *)
 (*                                                                        *)
 (* LaterRow(p), at most MaxLater times, lets a probe item's run write one *)
 (* more row after its own run row, as a run of several steps does. With   *)
@@ -140,8 +135,8 @@ CONSTANTS
     UnderRuns,       \* runs that name no probe row, each landing one row
     MaxLater,        \* the most probe runs that write a row after their run row
     LaterRowsName,   \* every row a probe run writes names its probe rows
-    JudgeListsMeets  \* a judgement row lists the meeting rows of runs naming no
-                     \* probe row that its read showed
+    UnderInVerdict   \* a meeting row of a run naming no probe row enters the
+                     \* judgement's verdict and counts as settling
 
 Outs == {"met", "clear", "nothing", "void"}
 
@@ -162,12 +157,13 @@ VARIABLES
 
 vars == <<log, pc, waited, jpc, jrow, lapsed, voidran, underway>>
 
-Row(t, id, out, ids) == [t |-> t, id |-> id, out |-> out, ids |-> ids, mets |-> {}]
-\* A judgement row: its verdict, the probe rows it counts, and the meeting rows
-\* of runs naming no probe row that its read showed, by the id of the run that
-\* wrote each; only InJudged reads that last field, and only with
-\* JudgeListsMeets.
-JRowOf(out, ids, mets) == [t |-> "judge", id |-> "none", out |-> out, ids |-> ids, mets |-> mets]
+\* A log row: its kind t, an id, its outcome and the probe ids it counts. The
+\* id is not the row's own identifier; it means, by kind: for a "probe" row,
+\* its bid; for a "run", "void" or "gap" row, the probe row it names, standing
+\* also for the run that wrote it; for an "under" row, the run u that wrote it,
+\* or with LaterRowsName FALSE the probe p whose run wrote it; for a "judge"
+\* row, "none".
+Row(t, id, out, ids) == [t |-> t, id |-> id, out |-> out, ids |-> ids]
 NoRow == Row("none", "none", "none", {})
 
 \* Puts row r at position k of the log, k = Len(log)+1 being the end.
@@ -193,11 +189,12 @@ FirstEnd(lg, p) == Min(Ends(lg, p))
 \* FirstEndOnly FALSE every run row naming a probe row is weighed.
 Weighed(lg) == {k \in Idx(lg, "run") : FirstEndOnly => k = FirstEnd(lg, lg[k].id)}
 \* Rows of runs that name no probe row: any meeting one is a recurrence, and a
-\* clearing one settles nothing, since only a probe run clears.
+\* clearing one settles nothing, since only a probe run clears. With
+\* UnderInVerdict FALSE, as specified, a meeting one enters no verdict either.
 UnderMet(lg) == {k \in Idx(lg, "under") : lg[k].out = "met"}
-MetIds(lg) == {lg[k].id : k \in UnderMet(lg)}
-Settling(lg) == {k \in Weighed(lg) : lg[k].out \in {"met", "clear"}} \cup UnderMet(lg)
-Met(lg) == (\E k \in Weighed(lg) : lg[k].out = "met") \/ UnderMet(lg) # {}
+InVerdict(lg) == IF UnderInVerdict THEN UnderMet(lg) ELSE {}
+Settling(lg) == {k \in Weighed(lg) : lg[k].out \in {"met", "clear"}} \cup InVerdict(lg)
+Met(lg) == (\E k \in Weighed(lg) : lg[k].out = "met") \/ InVerdict(lg) # {}
 Clear(lg) == \E k \in Weighed(lg) : lg[k].out = "clear"
 Verdict(lg) == IF Met(lg) THEN "stop" ELSE IF Clear(lg) THEN "clear" ELSE "none"
 \* Whether a read of the log shows the cooldown ready to judge.
@@ -215,17 +212,6 @@ Pick(lg, S) ==
 Judged(lg) == IF JudgeRow THEN Idx(lg, "judge") # {} ELSE waited /\ Ready(lg)
 JRow(lg) == lg[Min(Idx(lg, "judge"))]
 JVerdict(lg) == IF JudgeRow THEN JRow(lg).out ELSE Verdict(lg)
-\* The meeting rows of runs naming no probe row that count in the judged
-\* cooldown. Before any judgement row is in the log, every one does. Once one
-\* is, with JudgeListsMeets TRUE, as specified, only those the judgement row
-\* lists do; this leaves an unlisted one out of the judged cooldown, and Walk,
-\* below, is where it counts after the judgement. With JudgeListsMeets FALSE,
-\* every one in the log counts in the judged cooldown.
-InJudged(lg) == IF JudgeRow /\ JudgeListsMeets /\ Idx(lg, "judge") # {}
-                  THEN {k \in UnderMet(lg) : lg[k].id \in JRow(lg).mets}
-                  ELSE UnderMet(lg)
-MetJudged(lg) == (\E k \in Weighed(lg) : lg[k].out = "met") \/ InJudged(lg) # {}
-VerdictJudged(lg) == IF MetJudged(lg) THEN "stop" ELSE IF Clear(lg) THEN "clear" ELSE "none"
 \* The probe rows the judgement counts.
 Counted(lg) == IF JudgeRow /\ Idx(lg, "judge") # {} THEN JRow(lg).ids ELSE Ids(lg)
 
@@ -361,7 +347,7 @@ StartJudge(j) ==
          /\ Ready(view)
          /\ Idx(view, "judge") = {}
          /\ jpc' = [jpc EXCEPT ![j] = "appending"]
-         /\ jrow' = [jrow EXCEPT ![j] = JRowOf(Verdict(view), Ids(view), MetIds(view))]
+         /\ jrow' = [jrow EXCEPT ![j] = Row("judge", "none", Verdict(view), Ids(view))]
     /\ UNCHANGED <<log, pc, waited, lapsed, voidran, underway>>
 
 \* The judgement row lands, at once or late, anywhere in storage order.
@@ -406,8 +392,7 @@ TypeOK ==
 \* lands first still outweighs a clearing one" and "A clearing run does not
 \* clear while another probe row is open": the condition is never cleared while
 \* a probe row the judgement counts has not ended, nor once a weighed probe run
-\* row, or a meeting row naming no probe row that the judgement names, met the
-\* condition.
+\* row met the condition.
 \*
 \* Requirements "A cooldown's probe items are judged once no probe row can
 \* still land", with its scenario "A late probe row is judged with the others",
@@ -422,10 +407,10 @@ TypeOK ==
 \* gives;
 \* NoFirstEndJudge.cfg shows that weighing such a run row does change it.
 JudgedTogether ==
-    /\ Cleared(log) => ({p \in Counted(log) : ~Ended(log, p)} = {} /\ ~MetJudged(log))
+    /\ Cleared(log) => ({p \in Counted(log) : ~Ended(log, p)} = {} /\ ~Met(log))
     /\ Judged(log) =>
          /\ \A k \in Idx(log, "run") : log[k].id \in Counted(log)
-         /\ VerdictJudged(log) = JVerdict(log)
+         /\ Verdict(log) = JVerdict(log)
 
 \* Requirement "A cooldown's judgement is a row in the execution log", with its
 \* scenario "Two judgement rows for one cooldown agree": every judgement row
@@ -457,13 +442,15 @@ NeverReopened ==
 \* it, numbered by how many occurrence rows precede it. A counted meeting row
 \* starts the next cooldown where no earlier counted meeting row belongs to the
 \* same cooldown. Each entry of the walk is <<position, cooldown, starts>>.
-\* The walk departs from the spec in two ways, neither of which reaches
-\* OneOccurrencePerRun: it ignores judgement rows, so after a clearing
-\* judgement it numbers a meeting row the judgement does not name in cooldown 0,
-\* where the spec counts it as a recurrence of the cleared condition, still one
-\* occurrence; and UnderWay and LaterRow only append at the end, so no such row
-\* is filed late ahead of rows already landed, which moves rows between
-\* cooldowns but never gives one run two first meeting rows.
+\* The walk departs from the spec in two ways, neither of which changes
+\* whether OneOccurrencePerRun holds. First, it ignores judgement rows, so after
+\* a clearing judgement it has a meeting row start the next cooldown, whereas
+\* the spec counts it toward the condition reopening; either way the row is one
+\* recurrence. Second, UnderWay and LaterRow only append at the end, so no such
+\* row is filed late ahead of rows already landed. A late filing would move
+\* rows between cooldowns, but a probe run's rows other than its run row name
+\* its probe row and are not weighed, so they are never counted and never a
+\* first meeting row; the run still has at most one.
 Walk(lg) ==
     LET Counts(i) == i \in UnderMet(lg) \/ (i \in Weighed(lg) /\ lg[i].out = "met")
         f[i \in 0..Len(lg)] ==

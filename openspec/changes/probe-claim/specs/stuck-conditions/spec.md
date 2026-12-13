@@ -52,7 +52,7 @@ storage order is its run row and ends it; the rest, even one filed ahead of it, 
 - **WHEN** an Igor appends a probe row for a role's condition key and item X, and later voids it
 - **THEN** the probe row names that key, the occurrence row the Igor read as current, X and the
   row's identifier
-- **AND** the void row names that identifier
+- **AND** the void row names that probe row
 
 #### Scenario: A probe item's run row names each of its probe rows
 
@@ -318,9 +318,9 @@ listing does, it SHALL show when the cooldown passes, the earliest the probe can
 ### Requirement: Exactly one Igor takes a due probe, decided by the log after it writes
 
 An Igor that finds a probe due SHALL append a probe row and reread the log a probe settle interval
-after it lands. It SHALL take the item if that read shows its row deciding for each key, and no run
-row of the cooldown that met the condition or counted as clearing, and its claim holds; and
-otherwise SHALL NOT. No other Igor SHALL take one, save where a row filed late into yesterday
+after it lands. It SHALL take the item if that read shows its row deciding for each key and no probe
+run row of the cooldown that met the condition or counted as clearing, and if its claim holds;
+otherwise it SHALL NOT. No other Igor SHALL take one, save where a row filed late into yesterday
 decides for some readers, as this design accepts, or the taker's row has ended with the probe due
 again.
 
@@ -569,9 +569,9 @@ items are judged together* says how the probe runs that meet it or count as clea
 
 For a condition cleared by a probe, a cooldown's probe items SHALL be judged together once every
 probe row of the cooldown in the log has ended, even where one probe item's meeting run row lands
-first: the cooldown's other probe items are still judged with it. The condition SHALL clear where a
-probe run counting in the cooldown counts as clearing and no row counting in it meets the
-condition; where one meets it, the scope SHALL stop for a cooldown longer than the one just judged.
+first. The condition SHALL clear where a probe run counting in the cooldown counts as clearing and
+no probe run counting in it meets the condition. Where one meets it, the scope SHALL stop for a
+cooldown longer than the judged one; where none clears or meets it, a later probe settles it.
 
 #### Scenario: A meeting probe run outweighs a clearing one
 
@@ -595,10 +595,10 @@ condition; where one meets it, the scope SHALL stop for a cooldown longer than t
 ### Requirement: Only a probe run clears, and a meeting row naming no probe row is a recurrence
 
 For a condition that probes clear, only a probe item's run row SHALL count as clearing, save where
-another change's requirement makes a `check` row a probe of the condition. A run row naming no
-probe row, whenever its run began, is a run already under way. Such a row and a `check` row SHALL
-each, where it meets the condition, count as a recurrence in the cooldown whose occurrence row is
-the latest before it in storage order, and otherwise settle nothing.
+another change's requirement makes a `check` row a probe of the condition. A run whose rows name no
+probe row is called a run already under way, whenever it began. Its row, and a `check` row no such
+requirement makes a probe, SHALL enter no judgement's verdict; one meeting the condition SHALL count
+as a recurrence in the cooldown whose occurrence row is the latest before it in storage order.
 
 #### Scenario: A clearing run already under way settles nothing
 
@@ -614,6 +614,13 @@ the latest before it in storage order, and otherwise settle nothing.
   that row landed lands, also meeting the condition
 - **THEN** the first row is the occurrence row starting the next cooldown, the probe item's row
   counts as no further recurrence, and the probe is due again only once the new cooldown passes
+
+#### Scenario: A meeting row landing after a clearing judgement counts toward reopening the condition
+
+- **WHEN** a cooldown is judged clearing, and a run already under way then lands a row that meets
+  the condition, filed in that cooldown before the judgement row
+- **THEN** the judgement stands, since that row enters no verdict, and the row counts as one
+  recurrence toward the recurrence threshold that reopens the condition
 
 #### Scenario: A meeting check row is a recurrence
 
@@ -631,12 +638,11 @@ the latest before it in storage order, and otherwise settle nothing.
 
 ### Requirement: A cooldown's probe items are judged once no probe row can still land
 
-No Igor SHALL bid for a condition's probe once a run row of the cooldown has met the condition or
-counted as clearing. The cooldown's probe items SHALL be judged no sooner than *A judging read is
-made after the probe settle interval and is fresh* allows, so a probe row landing in that wait is
-judged with the rest, and a later one takes no item, its reread showing the run row. A judgement
-SHALL NOT be reopened: a probe row given up before the judgement takes no item, even where it lands
-after.
+No Igor SHALL bid for a condition's probe once it has read a probe run row of the cooldown that met
+the condition or counted as clearing. The cooldown's probe items SHALL be judged no sooner than *A
+judging read is made after the probe settle interval and is fresh* allows, so a probe row landing
+meanwhile is judged with the rest, and a later one takes no item, as its reread shows. A judgement
+SHALL NOT be reopened: a probe row given up before the judgement takes no item, even landing after.
 
 #### Scenario: A late probe row is judged with the others
 
@@ -661,7 +667,7 @@ after.
 ### Requirement: A judging read is made after the probe settle interval and is fresh
 
 An Igor SHALL judge a cooldown only from a read made at least a probe settle interval, by its own
-clock, after its first read that showed a run row of the cooldown that met the condition or counted
+clock, after its first read that showed a probe run row of the cooldown that met the condition or counted
 as clearing, timed by its own read, since a row's stamp does not say when the row landed. That read
 SHALL show every row landed before it, in storage order, as a bidder's reread is, and the Igor
 SHALL judge nothing from it where the partition list or a partition is unreadable.
@@ -675,7 +681,7 @@ SHALL judge nothing from it where the partition list or a partition is unreadabl
 #### Scenario: A read before the probe settle interval judges nothing
 
 - **WHEN** an Igor reads the log before a probe settle interval has passed, by its own clock, since
-    its first read that showed a run row of the cooldown that met the condition or counted as clearing
+    its first read that showed a probe run row of the cooldown that met the condition or counted as clearing
 - **THEN** it judges nothing from that read
 
 #### Scenario: A judging read that fails judges nothing
@@ -720,21 +726,6 @@ again. Every Igor SHALL take the cooldown's judgement from its first judgement r
 - **THEN** both name the same verdict, since each judgement was made from a read taken once every probe item had ended, though
   they may list different probe rows; every Igor takes the judgement from the first in storage
   order
-
-### Requirement: A judgement row names the meeting rows its read showed
-
-A judgement row SHALL name the identifier of each meeting row naming no probe row, run or `check`,
-that its read counted in the cooldown. Such a row filed in that cooldown that the judgement row
-does not name SHALL be no occurrence row of the judged cooldown and SHALL count as though filed
-after the judgement row: after a clearing judgement, as a recurrence of the cleared condition;
-after a stopping one, in the cooldown of the first occurrence row after the judgement row.
-
-#### Scenario: A meeting row landing after a clearing judgement counts toward reopening the condition
-
-- **WHEN** a cooldown is judged clearing, and a run already under way then lands a row that meets
-  the condition, filed in that cooldown before the judgement row
-- **THEN** the judgement stands and the condition cleared, and that row counts after it, as a
-  recurrence toward the condition reopening
 
 ### Requirement: An Igor whose clock is more than 2.5 minutes off bids for no probe
 
