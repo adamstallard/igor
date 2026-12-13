@@ -606,10 +606,10 @@ clears or meets it, the scope SHALL take another probe item in that cooldown.
 ### Requirement: In a stopped scope, only probe runs settle its condition
 
 While a condition that clears by a probe item stops its scope, only a probe run row that ends its
-probe row SHALL count toward it, save a row with a new discriminator or a `check` row that another
-change's requirement says clears it, either of which clears it at once as a clear another way. Any
-other row filed in storage order from the row that stops the scope to the row that clears it, such
-as a row a run writes before it reads the stop or any other `check` row, SHALL count as nothing.
+probe row SHALL count toward it. A row with a new discriminator, or one any other requirement names
+as clearing the condition at once, SHALL clear it at once, a clear another way. Each other row filed
+in storage order after the row that stops the scope and before the clearing judgement row or such a
+row, such as a row a run writes before it reads the stop or a `check` row, SHALL count as nothing.
 
 #### Scenario: A run's row whose append raced the stop counts as nothing
 
@@ -629,9 +629,10 @@ as a row a run writes before it reads the stop or any other `check` row, SHALL c
 
 - **WHEN** a seat's credential condition stops the seat, and a seat probe of it, which another
   change adds, records a row
-- **THEN** a `check` row that change's requirement says clears the condition clears it at once, as
-  a clear another way, ending the condition's probe rows; a refused one counts as nothing, neither
-  recurring nor entering any judgement
+- **THEN** where the seat probe gets the event that change's requirement names as clearing the
+  condition, the probe's row, of whatever kind, clears it at once, a clear another way that ends
+  the condition's probe rows; a refused seat probe's row counts as nothing, neither recurring nor
+  entering any judgement
 
 ### Requirement: A stop ends the runs under way in its scope, unpublished, and they start over
 
@@ -703,10 +704,10 @@ make the write and SHALL end the run as that requirement says. A write made SHAL
 ### Requirement: A probe row whose occurrence row counts in no cooldown ends
 
 A probe row with no run or void row in the log SHALL end, settling nothing, once a read shows its
-occurrence row neither starting a cooldown nor counting in one as a further recurrence, as where a
-row filed late at midnight ahead of the opening row unopens the condition there. One with a run or
-void row in the log keeps that end. Where a meeting row of the cooldown filed late ahead of a probe
-row's occurrence row replaces it, the probe row counts in the replacement's cooldown.
+occurrence row neither starting a cooldown nor counting in one as a further recurrence. One a run or
+void row already ended keeps that end; where that run row met the condition, it SHALL be the
+occurrence opening the condition at it, starting a cooldown. Where a meeting row filed late ahead of
+a probe row's occurrence row takes its place in that cooldown, the probe row SHALL count there.
 
 #### Scenario: A probe row ends when a row filed late undoes its occurrence row
 
@@ -715,6 +716,13 @@ row's occurrence row replaces it, the probe row counts in the replacement's cool
   ahead of the opening row, so the condition no longer opens there
 - **THEN** on the next read the probe row has ended and holds nothing, and its item's run row,
   wherever it lands, settles nothing
+
+#### Scenario: A meeting probe run row that stands opens the condition again
+
+- **WHEN** a probe item's run row met the condition and ended its probe row, and a row filed late
+  at midnight then means the condition no longer opens at that probe row's occurrence row
+- **THEN** the probe row keeps the end its run row gave it, and that run row is the occurrence that
+  opens the condition at it, starting a new cooldown
 
 ### Requirement: The App-credential condition does not clear by a probe item
 
@@ -895,7 +903,7 @@ A condition, save the Igor-scoped App-credential condition, SHALL clear by not r
 outside sign of the cure. After a cooldown the scope SHALL take the next item as its probe, and
 another in that cooldown only once a probe item settled nothing or where *Exactly one Igor takes a
 due probe, decided by the log after it writes* allows a second taker. It SHALL also clear at once on
-a new discriminator, or on a `check` row that another change's requirement says clears it.
+a new discriminator, or on any row another requirement names as clearing it at once.
 
 #### Scenario: A cured condition clears itself
 

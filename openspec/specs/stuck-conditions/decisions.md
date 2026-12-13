@@ -140,8 +140,9 @@
   it as nothing needs none. The cost is a recurrence observation lost where such a row met the
   condition, and a clear lost where it observed none; the probe observes both again. A seat probe's
   row (#143) inside the stop either clears the condition at once, as a clear another way, where it
-  is a `check` row that #143's requirement says clears the condition, or counts as nothing where
-  refused. Entering the verdict
+  records the event #143's requirement says clears the condition, whatever kind of row #143 records
+  it as, or counts as nothing where refused. The rule names the event, not a row kind, so #143
+  chooses the kind of row that records its seat probe. Entering the verdict
   as a probe run row does was weighed and rejected: a seat probe writes no probe row, so its row
   can land after the probe settle interval, between two judging reads, and two judgements of one
   cooldown then disagree.
@@ -159,8 +160,9 @@
   started there nor stop a closed condition again. What late filing still reaches is a row filed
   ahead of the row that opened the condition, whose cost the Rationale of *A probe row whose
   occurrence row counts in no cooldown ends* gives, and a late row carrying a new discriminator or a
-  `check` row that another change's requirement says clears the condition, either of which clears it
-  where it is filed, as a new discriminator does on main. Apart from that late-filing cost, the
+  row that another requirement names as clearing the condition, either of which clears it at its
+  place in storage order, as a new discriminator does on main: rows a reader had counted inside
+  the stop may then fall after the clear and count by main's rules. Apart from that late-filing cost, the
   cost of ending runs is a wasted worker run,
   accepted: the item is taken again as a new run once the scope takes items. Ending it takes a
   reread of the log once per keepalive interval while a run is under way, and a reread just before
@@ -183,7 +185,7 @@
   probe row keeps its cooldown where another meeting row of that cooldown, filed late ahead of
   the row it names, becomes the occurrence row: it counts in the cooldown that row starts.
   The late filing itself is an accepted cost: such a row can undo a stop, or move which row opened
-  the condition. It needs a write accepted late into the earlier day's file, which happens only at
+  the condition. Where such a row undoes a cooldown whose probe run row met the condition and already ended its probe row, the probe row keeps the end the run row gave it, and the run row counts as the occurrence that opens the condition at it, starting a new cooldown: the run did observe the condition, and its end stands as every reader already read it. The late filing needs a write accepted late into the earlier day's file, which happens only at
   midnight, and `conditionOf` on main has the same exposure, since it rereads its count from the
   log as it stands. Three fixes were weighed and rejected, as *An Igor's reread after its probe
   row lands is fresh, in storage order* records: taking storage order from commit order needs a read of the state
