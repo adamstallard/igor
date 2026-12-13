@@ -61,6 +61,13 @@ GitHub behaviour no entry measured is listed under *Waiting* below.
   ([issue 27](https://github.com/adamstallard/igor-throwaway-tests/issues/27#issuecomment-7445984830)),
   and posted by the igor-generalist App it notified nobody
   ([issue 28](https://github.com/adamstallard/igor-throwaway-tests/issues/28)).
+- **Where an `@` mentions someone**, for *A requester's words are ingested content* and *A
+  mention is found by reading the repositories, not by search*. On 2026-12-13, in issues the
+  igor-generalist App opened in igor-throwaway-tests, GitHub read no mention in an `@` inside a
+  URL or written right after a letter (both on issue 55), or right after a digit or `_` (issue
+  57), and did mention an account written after `.` or `-` (issue 57). Each case was measured
+  once. So the reply escaper leaves those three cases as written, and the source's matcher counts
+  an `@` after `.` or `-` as a mention and one after a letter, digit or `_` as none.
 - **An `@` inside code**, for *A requester's words are ingested content*. A comment on PR 51 in
   igor-throwaway-tests naming an account only in an inline code span and in a fenced block left
   the pull request out of `issues?mentioned=` for that account, which lists every item where

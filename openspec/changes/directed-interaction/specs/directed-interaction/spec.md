@@ -40,10 +40,9 @@ SHALL read the changes listed since 150 seconds below its own watermark.
 
 The mentions source SHALL keep waiting, until answered or marked unanswerable, each mention the
 role would handle that it handed on or held back, or could not check because a read of its author's
-write access or its repository's visibility failed. Its watermark moves as `work-discovery` says,
-held back by no waiting mention. A mention the role would handle mentions the Igor, is by a writer
-or a non-bot author whose write access could not be read, and is to a role whose `allow` has
-`comment`.
+write access or its repository's visibility failed. No waiting mention holds back its watermark,
+which moves to each cycle's read. Such a mention names the Igor's account, whose role's `allow` has
+`comment`, and is by a non-bot author who has write access or whose write access could not be read.
 
 #### Scenario: A mention held back waits
 
@@ -56,6 +55,7 @@ or a non-bot author whose write access could not be read, and is to a role whose
 - **WHEN** the read of a mention's author's write access fails
 - **THEN** the source hands nothing on for that mention and posts nothing, and the mention waits,
   so the next cycle checks it again
+
 
 #### Scenario: A mention triage records as a skip still waits
 
@@ -108,6 +108,20 @@ unanswerable, posting nothing, and the cycle report SHALL name it.
 - **WHEN** a mention waits for a seat, and its author edits the comment so that it no longer
   mentions the Igor
 - **THEN** the mentions source marks the mention unanswerable, posts nothing, and no longer reads it, and the cycle's report names it
+
+### Requirement: A mention whose visibility read fails waits instead of holding the watermark
+
+Where a mention's repository's visibility read fails at a cycle, by an error or no answer, the
+mentions source SHALL keep the mention waiting and move its watermark past it, an exception to
+`visibility-guard`'s *An unanswered visibility read at a cycle leaves its repository unworked*,
+whose rule holds a candidate's source watermark back. *A waiting mention is read by its id* brings
+the mention back each cycle, so moving the watermark loses nothing.
+
+#### Scenario: A failed visibility read leaves the mention waiting
+
+- **WHEN** the read of a mention's repository's visibility fails at a cycle
+- **THEN** the source hands nothing on for that mention and posts nothing, its watermark moves
+  past it, and the mention waits, so the next cycle checks it again
 
 ### Requirement: The waiting mentions are kept on the state branch
 
@@ -207,13 +221,6 @@ reply `igor serve` would post, posting nothing and writing no record.
 - **WHEN** `igor run --plan` runs for a role that has been mentioned
 - **THEN** it lists the mentions the source would hand on or hold back, with any reply `igor
   serve` would post, and posts nothing and writes no record
-
-#### Scenario: A dry run posts no wait reply
-
-- **WHEN** `igor run --plan` finds a mention it would hold back for a seat, for the
-  conversation share or for a pause
-- **THEN** it reports the reply `igor serve` would post, and posts nothing, as `role-config`'s dry run
-  requires
 
 ### Requirement: A run a mention starts ends with a reply
 
@@ -390,8 +397,8 @@ it.
 ### Requirement: A mention waiting for a seat is told when one returns
 
 Where no seat of the role has headroom, or the role has spent its `budget_share`, the mentions
-source SHALL hold back each mention the role would handle, save a stop and a go-ahead lifting a
-stop, until a seat has headroom and the share is unspent, and SHALL reply, linking it, with the
+source SHALL hold back each mention the role would handle, except stops and go-aheads lifting them,
+until a seat has headroom and `budget_share` unspent, and SHALL reply, linking it, with the
 earliest hour a seat is back, marked approximate where `seat-budget` would. It SHALL NOT post that
 reply where an earlier such reply links the mention, or where `seat-budget` states no hour, as for
 a spent share.

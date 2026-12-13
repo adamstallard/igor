@@ -211,7 +211,9 @@
   Evidence: GitHub lets a pull request be linked to, and close, an issue in another repository, with nothing tying the two repositories' visibility, so the issue's repository can be more private than the pull request's, [GitHub docs on linking a pull request to an issue](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue)
 - **Rationale: A requester's words are ingested content.**
   Each `@` in a reply outside code is followed by U+200B, a zero-width space, so a mention's words
-  that the reply repeats cannot make the Igor ping anybody. Writing `@` as `&#64;` does not work:
+  that the reply repeats cannot make the Igor ping anybody. An `@` inside a URL or right after a
+  letter, digit or `_` is left without U+200B: GitHub reads no mention there, and a U+200B would
+  break a URL or address a reader copies. Writing `@` as `&#64;` does not work:
   it still mentions, since GitHub decodes the entity first. An `@` inside code is left as written,
   since GitHub does not read it as a mention there, so code the reply carries still works when
   copied.
