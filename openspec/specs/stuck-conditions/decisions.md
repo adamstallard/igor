@@ -97,9 +97,9 @@
   any row observing the scope settles the condition. Counting such a row in the cooldown it lands
   in keeps a meeting one an occurrence, as on main, since the condition did recur. A clearing one
   is judged with the cooldown's probe items rather than clearing the condition at once, so the
-  condition does not clear while a probe item's run, which may still meet it, is unjudged. No
-  model covers these runs, since `ProbeClaim.tla` leaves them out; task 2.15's tests, once
-  written, are the check, and until then the rule rests on this reasoning alone.
+  condition does not clear while a probe item's run, which may still meet it, is unjudged. None
+  of the change's models starts with a run under way, so none covers these runs; the tests
+  `probe-claim`'s task 2.15 adds check the rule.
   Evidence: the walk from the newest row counts each row observing the scope that meets the condition and stops at the first that does not, [`conditionOf` in src/conditions.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/conditions.ts#L199-L202)
 - **Rationale: A cooldown's probe items are judged once no probe row can still land.**
   A probe row can land late, at midnight, ahead of rows already read, and a late row that takes a
@@ -254,7 +254,7 @@
   running Igor that finds the probe due bids, and a dead Igor's row holds the scope only until it
   lapses, so the probe is taken while some Igor runs; TLC checks this as `DueProbed`.
   Evidence: TLC checks `DueProbed` in `ProbeClaimLiveness.cfg`, [ProbeClaim.tla on this branch](https://github.com/adamstallard/igor/blob/53e2a884103f7af489af887bf71bbaadd44d9433/openspec/changes/probe-claim/model/ProbeClaim.tla#L509)
-  Evidence: a dead designee is noticed by nobody, [adamstallard/igor#241](https://github.com/adamstallard/igor/issues/241)
+  Evidence: no role spans hosts, and a dead host stops its roles until it returns or someone starts them elsewhere, so a designee on it stays dead until a person acts, [adamstallard/igor#241](https://github.com/adamstallard/igor/issues/241)
 - **Rationale: A condition is rebuilt from the execution log alone.**
   A lock file per condition, created only if absent, would decide a probe in one step, but it is
   condition state kept apart from the log, which a reader can find disagreeing with the log with

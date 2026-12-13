@@ -140,10 +140,11 @@
       row* and *A further cooldown after a probe with no run row names its void row*
 - [ ] 2.15 Count a run row from a run begun before its condition stopped the scope, which names no
       probe row, in the cooldown whose occurrence row is the latest before it in storage order, as
-      a run row of that cooldown: a meeting one is a new occurrence, a clearing one
-      counts as clearing in that cooldown's judgement, and it ends no probe row. Tests: *A
-      clearing run already under way is judged with the probe items* and *A meeting run already
-      under way starts a new cooldown*
+      a run row of that cooldown. A meeting one is one of its meeting run rows, the first of which
+      in storage order starts the next cooldown. A clearing one counts as clearing in that
+      cooldown's judgement. Neither ends a probe row. Tests: *A clearing run already under way is judged with the probe
+      items*, *A clearing run already under way with no probe row clears the condition* and *A
+      meeting run already under way starts a new cooldown*
 
 ## 3. Tests
 
@@ -172,6 +173,12 @@
 - [ ] 4.4 Before archiving, check that each of these needs is in the issue body of the change it
       names. File an issue for any need not met by then, and tick this task with a pointer to
       that issue, or to the issue bodies where every need is met:
+      - Each bullet below names text another change must take into its own copy of a
+        requirement this change also modifies. They assume the archive order that issue #204
+        states, which archives this change before #143, #175, #171 and #242. If this change
+        archives after one of them instead, this change must first take that change's edits and
+        scenarios into its own copy of the requirement, as the #242 bullet below already says
+        for *A claim is verified after a settle interval*
       - #175 and #171: their copies of *A condition clears by not recurring, and a probe is what
         observes that* must restate this change's MODIFIED text. Their copies of *A condition's
         scope is its cure's scope* carry a copy of the scenario *A probe is taken once*, which this

@@ -82,12 +82,12 @@ change may end a probe with a row of its own kind.
 
 ### Requirement: An occurrence row carries an identifier, and a cooldown has one occurrence row
 
-Every run row, `check` row and void row SHALL be written with an identifier unique to it, since each
-can be a row that starts a cooldown, and a probe row SHALL name its occurrence row by it. Of a
-cooldown's probe items' run rows that meet the condition, the first in storage order, as each read
-finds it, SHALL be the occurrence row starting the next cooldown; a later one SHALL count as no
-further recurrence, and a probe or judgement row naming it SHALL count in the cooldown the first
-starts.
+Every run row, `check` row and void row SHALL carry a unique identifier, which a probe row naming
+any of them as its occurrence row SHALL use. Of the run rows
+counting in a cooldown that meet the condition, runs already under way included, the first in
+storage order in a reader's read SHALL be the occurrence row starting the next cooldown; a later
+one SHALL count as no further recurrence, and a row naming a later one counts in the cooldown the
+first starts.
 
 #### Scenario: A run row, a check row and a void row carry identifiers
 
@@ -160,8 +160,8 @@ is unended; no other decides meanwhile, save a row its Igor gave up on that land
 
 - **WHEN** an Igor has read yesterday's partition before a void row or run row, stamped just
   before midnight, is accepted into it
-- **THEN** that Igor's next read of the log shows the row, and reads the probe row it ends as
-  ended
+- **THEN** once that Igor reads the partition again, it reads as ended the probe row that the void
+  row or run row ends
 
 #### Scenario: A run that began before the probe row does not end it
 
@@ -334,6 +334,12 @@ SHALL settle nothing and spend nothing, and ends a probe row only by the gap rul
 - **WHEN** an Igor's probe item runs for two hours, and its keepalive rows land every 5 minutes
 - **THEN** its probe row holds the scope until its run row lands, and no Igor reads it as lapsed
 
+#### Scenario: A role's intervals leave the keepalive interval unchanged
+
+- **WHEN** a role sets every interval it may set
+- **THEN** its Igor appends a keepalive every 5 minutes, the same interval a role that sets no
+  interval gets
+
 #### Scenario: A dead Igor's row lapses 20 minutes after its newest stamp
 
 - **WHEN** an Igor dies while working a probe item
@@ -396,8 +402,8 @@ whose Igor keeps it alive, the append deadline, and 5 minutes, the clock skew as
 #### Scenario: A role's intervals leave the probe lapse bound unchanged
 
 - **WHEN** a role sets every interval it may set, its claim settle interval and cooldown among them
-- **THEN** a probe row lapses 20 minutes after the newest stamp in it or its keepalives, as under
-  the defaults
+- **THEN** a probe row lapses 20 minutes after the newest stamp in it or its keepalives, the same
+  bound a role that sets no interval gets
 
 ### Requirement: An item that would probe several conditions bids for them one at a time
 
@@ -472,10 +478,9 @@ clearing settle it.
 
 For a condition cleared by a probe, a cooldown's probe items SHALL be judged together once every
 probe row of the cooldown in the log has ended, even where a meeting run's row lands first: the
-others stay its probe items. The condition SHALL clear where at least one of their runs counts as
-clearing and none meets it; where one meets it, the scope SHALL stop for a longer cooldown. A run
-begun before the scope stopped is judged with them; a changed discriminator clears the condition at
-once.
+others stay its probe items. Counting runs already under way, the condition SHALL clear where
+at least one run counting in the cooldown counts as clearing and none meets it; where one meets it,
+the scope SHALL stop for a cooldown longer than the one just judged.
 
 #### Scenario: A meeting probe run outweighs a clearing one
 
@@ -500,8 +505,10 @@ once.
 
 A run row that names no probe row, from a run begun before its condition stopped the scope, SHALL
 count in the cooldown whose occurrence row is the latest before it in storage order, as a run row of
-that cooldown: where it meets the condition it is a new occurrence, and where it observes the scope
-without the condition recurring it counts as clearing, judged with that cooldown's probe items. It
+that cooldown: a meeting one is the occurrence row starting the next cooldown where it is the
+cooldown's first meeting run row, and one that
+observes the scope without the condition recurring counts as clearing, judged with that
+cooldown's probe items. It
 SHALL end no probe row.
 
 #### Scenario: A clearing run already under way is judged with the probe items
@@ -511,10 +518,21 @@ SHALL end no probe row.
 - **THEN** the condition does not clear until that probe row ends, and then clears unless a probe
   run met it
 
+#### Scenario: A clearing run already under way with no probe row clears the condition
+
+- **WHEN** a run begun before the condition stopped its scope lands a row that observes the scope
+  without the condition recurring, while the cooldown has no probe row
+- **THEN** no Igor bids for that cooldown's probe from then on, and once a probe settle interval has
+  passed, so that no bid begun earlier can still land a probe row, the cooldown is judged from that
+  run, clearing the condition
+
 #### Scenario: A meeting run already under way starts a new cooldown
 
-- **WHEN** a run begun before the condition stopped its scope lands a row that meets the condition
-- **THEN** that row is a new occurrence, and the probe is due again only once its cooldown passes
+- **WHEN** a run begun before the condition stopped its scope lands a row that meets the condition,
+  ahead of any other meeting row of the cooldown, and then the run row of a probe item taken before
+  that row landed lands, also meeting the condition
+- **THEN** the first row is the occurrence row starting the next cooldown, the probe item's row
+  counts as no further recurrence, and the probe is due again only once the new cooldown passes
 
 ### Requirement: A cooldown's probe items are judged once no probe row can still land
 
