@@ -94,6 +94,14 @@ resume at all.
 - **AND** where the finish reaches phase two's archive step, the budget gate decides that
   step as it does on any cycle
 
+#### Scenario: A held mention probes ahead of a waiting resume
+
+- **WHEN** an unset seat token stops the role, a read waits for its resume, and a mention is
+  held because the role is stopped
+- **THEN** the held mention is the condition's next probe, ahead of that waiting read,
+  as `directed-interaction`'s scenario *A held mention probes ahead of a run waiting to resume*
+  has it
+
 ### Requirement: A finish leaves out what an open condition says is broken
 
 While a condition on the role's instance says that a worker cannot be spawned or spec-check's
@@ -178,8 +186,10 @@ no second condition and clears nothing.
 - **WHEN** that condition is open, and a specification of the role's was merged with its
   approval
 - **THEN** the build starts as usual, and is not the condition's probe
-- **AND** where its repository is one that refuses drafts, the build's pull request is
-  refused like any other, which is a recurrence of the condition
+- **AND** where its repository offers no drafts, the code host refuses the build's draft, which
+  meets the condition again and so starts a new cooldown: though the build began after the stop,
+  its row counts in the cooldown it lands in, as a run begun before the stop counts under #228's
+  *A run already under way counts in the cooldown it lands in*
 
 ### Requirement: The drafts condition holds back only a mention that would start a first run
 
@@ -210,15 +220,17 @@ The probe under `role:<role>:drafts` SHALL be a first run on an issue, perhaps t
 - **WHEN** that condition is open, its cooldown has passed, and the repository that refused
   the draft has an issue the role would take
 - **THEN** the role takes that issue as its probe, ahead of any issue of another repository
-- **AND** the condition clears if the issue's pull request opens, as a draft or ready, and
-  stays open if the draft is refused again
+- **AND** the condition clears if the issue's pull request opens, as a draft or ready (ready where a
+  person added `pr` to the role's `allow`), and the probe run's step row, its run row at that
+  opening, lands
+- **AND** the condition stays open if the draft is refused again
 
 #### Scenario: With no issue left in the refusing repository, the next issue is the probe
 
 - **WHEN** the cooldown has passed and the role has no candidate in a repository recorded
   under the key
 - **THEN** the next issue the role would take is the probe, and the condition clears if its
-  pull request opens
+  pull request opens and the probe run's step row, its run row at that opening, lands
 - **AND** a later refusal in the first repository opens the condition again at once
 
 #### Scenario: A pull request opened by a run already under way does not clear the condition
@@ -230,8 +242,7 @@ The probe under `role:<role>:drafts` SHALL be a first run on an issue, perhaps t
 
 ### Requirement: A drafts probe that settles nothing is followed by a cooldown
 
-Where the drafts probe's run opens no pull request and has no draft
-refused, or a void row recording its item taken ended the probe row, the condition SHALL stay open, as exceptions to *A condition clears by not recurring, and a probe is what observes that* and *Which probe runs settle a condition*. The next probe SHALL wait a cooldown as long as the one before this probe, run from the row ending this probe, which is its occurrence row under *A row that starts a cooldown is its occurrence row*.
+Where the drafts probe's run opens no pull request and has no draft refused, the condition SHALL stay open and the next probe SHALL wait a cooldown, not probe at once, as exceptions to *A condition clears by not recurring, and a probe is what observes that* and *Which probe runs settle a condition*. The cooldown SHALL last as long as the one before this probe, from the probe's run row (its end row), which becomes its occurrence row under *A row that starts a cooldown is its occurrence row*.
 
 #### Scenario: A probe that opens no pull request settles nothing
 
@@ -240,6 +251,21 @@ refused, or a void row recording its item taken ended the probe row, the conditi
 - **THEN** that run counts neither as a recurrence nor as a clearing: the condition stays
   open, and the next issue chosen as the requirement above chooses is the probe only after a
   cooldown of the same length, not at once: each probe costs a worker's whole run
+
+### Requirement: A taken drafts probe's void row starts a further cooldown
+
+Where a void row recording its item taken ends a drafts probe row, the condition SHALL stay open,
+and that void row SHALL start a further cooldown, as long as the cooldown before that probe, and be the new cooldown's occurrence row, since the taken item cost a worker's run, as an exception to #228's *Which probe runs settle a condition*, under which a
+voided probe item settles nothing. A void row recording its item never taken SHALL start no
+cooldown, and the next probe may be taken at once.
+
+#### Scenario: A taken drafts probe voided after its pull request opened waits a cooldown
+
+- **WHEN** a drafts probe's pull request opened, its step row failed, and the run appended a void
+  row recording its item taken
+- **THEN** the condition stays open, since it clears only where the probe's step row lands, and
+  the next probe waits a cooldown as long as the one before,
+  from that void row
 
 #### Scenario: A void row recording its item never taken starts no further cooldown
 

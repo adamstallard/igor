@@ -28,9 +28,10 @@ stop cancels a hand-over*).
 ### Requirement: A hand-over during an open two-phase artifact is told what a close does
 
 Where a person hands an item to an Igor while the Igor's own two-phase artifact for it is open,
-the Igor SHALL post one comment on the item that names that artifact. The comment SHALL say
-what `defer-a-closed-pull-request`'s *A hand-over waiting on the Igor's own pull request says a
-close is asked about* adds to the wait comment: that if the artifact is closed without merging,
+the Igor SHALL post one comment on the item that names that artifact. The comment SHALL carry
+the sentence that #141's `work-claiming` requirement *A hand-over waiting on the Igor's own pull request says a
+close is asked about* adds:
+that if the artifact is closed without merging,
 the Igor asks what the close meant rather than starting again. The Igor SHALL post no other
 comment about the hand-over.
 
