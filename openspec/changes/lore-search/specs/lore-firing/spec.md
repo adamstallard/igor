@@ -593,21 +593,22 @@ refuses only a line of the answer copied whole, and an excerpt can hold it rewor
 - **THEN** the pull request's body holds no excerpt of the worker's result and no link to a
   transcript
 
-### Requirement: A cycle that publishes from a run's transcript keeps the run's limits
+### Requirement: #150's held store keeps both of a run's privacy marks
 
-Where a later cycle takes the worker's result from a run's transcript, as #150's *A run that
-ended between its read and its review request is finished later* may, that cycle SHALL apply the
-line check of *The loop publishes no line of an answer more private than the item's repository*,
-and put no excerpt of it in the pull request body where the run got an answer more private than
-the item's repository. It SHALL take no words from the fixed line written instead of a transcript.
+#150's held store SHALL keep, with a run's held writes, whether `file-answer` gave the run an
+answer more private than the item's repository and whether it gave one more private than the lore
+repository. A cycle finishing the run from the store SHALL apply this spec's line check and its
+no-excerpt rule for the first mark, and its rule that a run's records are written without their
+content for the second.
 
-#### Scenario: A later cycle finishing a run given a private answer publishes no excerpt
+#### Scenario: A run finished from the held store keeps the rule for an answer more private than the lore repository
 
-- **WHEN** a run on an issue of the public `o/web` got an answer from the private `o/api`, and a
-  later cycle finishes that run, which had ended after its consistency read and before its review
-  request
-- **THEN** the pull request body that cycle writes holds no excerpt of the worker's result
-- **AND** that cycle publishes nothing holding a line the line check compares, copied whole
+- **WHEN** a run on an issue of the private `o/web` got an answer from the private `o/api`, the
+  lore repository is public, and a later cycle finishes the run from #150's held store
+- **THEN** that cycle writes the run's transcript, action log, ledger row and refusal record
+  without their content, as
+  *A run given an answer more private than the lore repository writes its records without their
+  content* has it
 
 ### Requirement: An Igor publishes the citations its worker reports
 

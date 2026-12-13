@@ -127,14 +127,6 @@ flagged hold on its item* says.
 - **WHEN** an unflagged run's ledger row has a `reason` beginning `needs a person`
 - **THEN** its item is not flagged-held, and a reply re-works it as any handed-back item
 
-#### Scenario: Only the row that records a flagged two-phase run's end carries the mark
-
-- **WHEN** a two-phase run that is the probe of `stuck-conditions`' spec-check condition writes an
-  early row when it starts the spec-check script, is flagged in its later fix round, and stops on
-  a question
-- **THEN** the row that records its end carries `flagged: true` and starts the flagged hold
-- **AND** the early row carries no mark
-
 ### Requirement: Whether an item is flagged-held is read from the ledger
 
 A flagged hold SHALL be open while its `needs a person` row has no `released` row naming it. The Igor SHALL read this from the execution ledger, and while any ledger file cannot be read it
