@@ -38,11 +38,12 @@ SHALL read the changes listed since 150 seconds below its own watermark.
 
 ### Requirement: A mention waits until it is answered
 
-Each mention the role would handle SHALL stay waiting until answered or released, where the
-mentions source handed it on, held it back, or failed to read its author's write access or its
-repository's visibility. No waiting mention holds back its watermark, which moves to each cycle's
-read. Such a mention names the Igor's account, whose role's `allow` has `comment`, and is by a
-non-bot author who has write access or whose write access could not be read.
+The mentions source SHALL keep waiting, until it is answered or released, each mention the role
+would handle: one naming the Igor's account, whose role's `allow` has `comment`, by a non-bot
+author who has write access or whose write access could not be read. It waits where the source
+handed it on or held it back, or where a read failed of its author's write access or, with the
+store private, of its repository's visibility. No waiting mention holds back the source's
+watermark.
 
 #### Scenario: A mention held back waits
 
@@ -118,11 +119,11 @@ unanswerable, posting nothing, and the cycle report SHALL name it.
 ### Requirement: A mention whose visibility read fails waits instead of holding the watermark
 
 Where the role's lore store is private and a mention's repository's visibility read fails at a
-cycle, the mentions source SHALL keep the mention waiting, a new one included, and move the
-source's watermark past it, an exception to `visibility-guard`'s *An unanswered visibility read at
-a cycle leaves its repository unworked*. It rereads the mention and its visibility each cycle; 24
-hours of failed visibility reads mark it unanswerable. With a public store, its repository counts
-as private.
+cycle, the mentions source SHALL keep the mention waiting, new or not, and move the source's
+watermark past it, an exception to `visibility-guard`'s *An unanswered visibility read at a cycle
+leaves its repository unworked*, until *A waiting mention no run can answer is released* releases
+it. With a public store, *A mention whose repository is kept from a public store is not held*
+applies instead.
 
 #### Scenario: A failed visibility read leaves the mention waiting
 
@@ -483,11 +484,11 @@ would, unless such a reply already links it or `seat-budget` states no hour, as 
 
 ### Requirement: A mention waiting while its role is paused is told so
 
-Where a rule in force other than a spent seat or `budget_share` stops the role's new runs, the
-mentions source SHALL hold back, until the rule lifts, each mention the role would handle but a
-stop, a go-ahead lifting a stop, and a mention taken as a probe under *A held mention probes the
-condition that paused its role*. It SHALL reply once to each held mention whose author has write
-access, linking it, saying the role is paused and, where the rule gives a cause, why.
+Where a rule in force other than a spent seat, `budget_share` or no free worker slot stops the
+role's new runs, the mentions source SHALL hold back, until the rule lifts, each mention the role
+would handle except a stop, a go-ahead lifting a stop or a mention taken as the condition's probe.
+It SHALL reply once to each held mention whose author has write access, linking the mention, saying
+the role is paused and, where the rule names them, its cause and cure.
 
 #### Scenario: A paused role says what would cure it
 
@@ -700,8 +701,6 @@ settings* already keeps its settings out.
 - **WHEN** someone with write access asks the Igor why a test fails on a pull request from a fork
 - **THEN** the Igor answers from reading the code, and runs none of the role's `commands` on the
   pull request's head
-- **AND** a `.claude/settings.json` in the fork's code adds no permission or hook to the run, and
-  a `CLAUDE.md` there gives it no instruction
 
 #### Scenario: A Dependabot pull request is answered without running its code
 
@@ -870,10 +869,10 @@ it. Igor SHALL log once, at load, that answering is off.
 
 ### Requirement: A requester share of 0 is refused
 
-A `requester_share` of 0 SHALL be refused at load, not read as answering off, an exception to
-`role-config`'s monotonic merge, under which a role may lower an inherited share. A share of 0
-would leave every requester's mentions waiting for good while `conversation_share` still allows
-answering; `conversation_share: 0` is how a role answers no one.
+A `requester_share`, a requester's part of `conversation_share`, of 0 SHALL be refused at load, not
+read as answering off, an exception to `role-config`'s monotonic merge, under which a role may
+lower an inherited share. The refusal holds because a share of 0 would leave every requester's
+mentions waiting for good.
 
 #### Scenario: A requester share of 0 is refused
 
