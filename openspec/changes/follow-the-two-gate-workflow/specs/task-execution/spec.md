@@ -80,21 +80,6 @@ message on the item naming what was committed.
 - **THEN** what exists is published as a draft with no reviewers, as *Work finished before a
   claim is lost is offered, not discarded* has it
 
-### Requirement: A lost claim's commit onto an open artifact leaves out what cannot be read
-
-Past phase one, the commit of *A claim lost during a revision or phase two commits onto the open
-artifact* SHALL leave out every file the Igor cannot read, and the run SHALL name each in the
-message it leaves on the item (#120's rule for any lost claim), an exception to #175's scenario
-*A file the worker made unreadable is not dropped*. At phase one, revisions included, *A phase-one run that lost its
-claim stops as any run does, save on an unreadable file* says the same of such a file.
-
-#### Scenario: A file the worker made unreadable is left out of a lost claim's commit
-
-- **WHEN** a phase-two run loses its claim after its worker finished, and the worker left a file
-  the Igor cannot read
-- **THEN** the commit onto the open artifact leaves that file out, and the Igor's message on the
-  item names it
-
 ### Requirement: The message a lost claim leaves on a two-phase item defers it
 
 Wherever a requirement has the loop leave a message on the item because a two-phase run lost
@@ -107,24 +92,3 @@ that the work waits for a person.
   open artifact, and that party has since released the item
 - **THEN** no later cycle requests review of the artifact or starts a run on it, until the
   message on the item is answered as `work-triage` has a handoff answered
-
-### Requirement: `pr` in a two-phase role's `allow` covers the draft a run opens
-
-*Only reversible artifacts are produced* confines execution to the artifact types a role's
-`allow` lists. `two-phase-workflow` has the loop open each pull request of a two-phase role as
-a draft where the code host offers one, and, where `allow` lists `pr`, has the loop mark that draft ready once no consistency read
-is due on it. Where
-the role's effective `allow` lists `pr` and not `draft-pr`, that draft SHALL count as the
-pull request the list permits.
-
-#### Scenario: A role that lists only `pr` gets its draft, then a ready pull request
-
-- **WHEN** a two-phase role's effective `allow` lists `pr` and not `draft-pr`, and a first run
-  publishes
-- **THEN** the loop opens the pull request as a draft, and marks it ready once the run's
-  consistency read is recorded
-
-#### Scenario: A build on a fresh branch is covered too
-
-- **WHEN** the same role's phase two opens its pull request on a `-build` branch
-- **THEN** that pull request opens as a draft, and the loop marks it ready once no read is due

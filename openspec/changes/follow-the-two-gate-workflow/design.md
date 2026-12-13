@@ -49,20 +49,16 @@ finished by a later cycle to publish signed text, #153 has to provide these:
   which holds a fix round's edits, nor the archive's commit causes a stored description
   to be rewritten;
 - lists of the texts the loop writes without signing, and where each sits against the
-  signed span, that include the texts of tasks 14.7 to 14.12, the HTML comment at the top
+  signed span, that include the texts of tasks 14.9, 14.11 and 14.12, the HTML comment at the top
   of the body that holds the record's commit, a read's findings, the three other texts
   *Text a run wrote is shown in a body as text* names (a worker's reason for leaving a
-  change open, an unfiled follow-up entry's title, and a discarded archive's task text), #140's two replies that tell a
-  mention its answer waits for the conversation share or for a seat, and the title and body of a start trial's draft (task 14.15);
-- an exception, in its rule that every commit carries `Prose:` and `Bug-hunter:` trailers,
-  for the empty commit a start trial pushes (*A process start tries a draft where the
-  drafts condition is open*), which no model writes and no worker's run makes;
+  change open, an unfiled follow-up entry's title, and a discarded archive's task text), and #140's replies that tell a mention its answer waits, for one of its two shares (`conversation_share` or `requester_share`) or for a seat;
 - the stuck-condition keys under which its check cannot run, and a stuck condition of
   #153's own that stops the role where #153's step cannot be run for a cause that needs
   a person, since otherwise each further item costs a worker's whole run before it is
   deferred;
 - every model call it makes between the worker's end and the push, the signing of a
-  commit included, passed to the budget gate as a call of the worker's start that came before it, so
+  commit included, passed to the budget gate as a call of the worker's latest start before the call, so
   that the gate admits it as *A step's calls are admitted with the worker's run* has it;
 - where a provider refuses a call of its step for a limit, a record that the seat is at
   100% of a window, as the loop records one for a worker's run that a provider refuses
@@ -98,12 +94,6 @@ the function.
 
 ## Measured
 
-- **An App's installation token may mark a draft pull request ready** (task 7.5). On
-  2026-12-05 the `igor-generalist` App ran GraphQL's `markPullRequestReadyForReview` on draft
-  pull request [igor-throwaway-tests#26](https://github.com/adamstallard/igor-throwaway-tests/pull/26),
-  and the timeline shows a `ReadyForReviewEvent` by that App. A person had opened that draft,
-  not the App, so the App needed only its write access to the repository. The design takes
-  it that the App may mark a draft it opened itself ready too, which was not tried.
 - **A review's `commit { oid }` names the commit it was submitted against** (task 1.2). Measured
   on 2026-12-05 on [igor-throwaway-tests#34](https://github.com/adamstallard/igor-throwaway-tests/pull/34).
   The same test does not show that `latestOpinionatedReviews` leaves out a comment-only review:

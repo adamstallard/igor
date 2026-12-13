@@ -71,20 +71,20 @@
   archive, on a branch that edits a decision record, would fail that check without a second
   read.
   Evidence: the same run on 2026-12-05 as in the entry above: after a recorded read and then `openspec archive`, the script's value named `openspec/specs/two-phase-workflow/decisions.md` as still to be read, [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150)
-- **Rationale: A resumed run takes the worker's text from the run's transcript.**
-  The record a run writes before its push holds a commit, a kind, identifiers and paths, and
-  none of the worker's prose and no login. A second copy of those in the execution log would
-  need the same redaction and withholding the transcript already gets. A run resumed on a later
-  cycle still owes a body and a reply that hold the worker's words. The transcript on the
-  state branch already holds them, written under whatever redaction and withholding applies
-  to that branch. The resumed
-  run reads the worker's words from that transcript. What the state branch may hold and what
-  a pull request may show can differ, as where a private answer may be kept in a private
-  store and not shown on a public pull request; a change that adds such a limit has to
-  apply it to the cycle that publishes from a transcript too.
-  Rejected: a reduced body and reply for every resumed run. A read that waits for budget is
-  common, and each such run would publish no summary.
-  Evidence: on 2026-12-05 a consistency read of the change `follow-the-two-gate-workflow` at commit 6c660c75 found that a run resumed for its read after an ordinary wait for budget could not write the reply that says what changed or the body that describes the implementation, both of which the change requires of every run, because the record held none of the worker's text. The read's report is not published; commit [86af6103](https://github.com/adamstallard/igor/pull/150/commits/86af6103876ae175cb265ce237ec83b64e5adca9) of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) carries the fixes for its other findings.
+- **Rationale: A two-phase run holds what a flagged run would withhold until it ends.**
+  A two-phase run goes on past its first worker to a read, a fix round and, at phase two, an
+  archive step, and any of them can flag the run: #216 flags a run whose worker met a sensitive question, and a flagged run withholds its transcript and any excerpt of its work. #216's rules for a flagged run cover the
+  whole execution, so a flag in the fix round must still keep the first worker's transcript,
+  the paths left out of the commit and the read's report unwritten, and the pull request's
+  body free of excerpts. A run that had already written them could not meet that. So the run
+  keeps them in a store no reader of the code host or the state branch sees, writes them only
+  as it ends unflagged, and opens its pull request only then. A later cycle resumes a run only
+  from that store, and a run whose writes it lost is started over (*A run cut short starts
+  over*), since nothing published can stand in for them.
+  Rejected: judging the flag per phase, which lets a later phase's flag leave the earlier
+  phase's transcript published; and recording the gap as a known limit, which leaves a flagged
+  run's first transcript on the state branch.
+  Evidence: [#216's design at commit 833203e8](https://github.com/adamstallard/igor/blob/833203e8c3672266becb68b59b0f484495bed4a6/openspec/changes/lore-search/design.md) lists, under its decisions for a person, that a two-phase run flagged in its fix round has already written its first worker's transcript, the left-out paths and the read's report, and opened its pull request with a body.
 - **Rationale: A review that a run's own commit ended is requested again.**
   A cycle finishes a cut-short run before it acts on a review that arrived meanwhile. At
   phase two the finish can add the archive's commit. Any commit but a merge of the base ends
@@ -97,10 +97,10 @@
   steps the cut-short run left undone.
   Evidence: the same read on 2026-12-05 found that the archive commit of a finishing cycle lands after a review submitted meanwhile, and that the change's own rule on when a review is current then leaves a change request that starts no revision ([adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150), the same unpublished report). TLC then found the wider case on the model `TwoPhaseFinish.tla` of that change: with the rule limited to a finishing cycle's archive commit, the invariant `ReviewAnsweredOrAskedAgain` fails for a review submitted between a push and the read's commit, with no kill.
 - **Rationale: A run that cannot write its transcript or its record does not push.**
-  The record is what lets a later cycle finish a run that was cut short, so pushed work
-  without one can be left with no reply and no review request. The transcript is
-  written first and the record names its commit, so a transcript whose write fails is
-  treated as a record whose write fails. In either case the run pushes nothing and has
+  The record is what lets a later cycle finish a killed run or start it over, so pushed work
+  without one can be left with no reply and no review request. The transcript is put in
+  the held store first, and a later cycle needs both it and the record to finish the run, so a
+  transcript whose write fails is treated as a record whose write fails. In either case the run pushes nothing and has
   failed before it published, so the Igor does for the item what it does after any such run. A write
   refused only because the state branch moved is made again first.
   After such a run the Igor posts its handoff. Where the state branch refused the write
@@ -108,15 +108,15 @@
   from running again until the handoff is answered.
   Rejected: pushing without a record, which lets a run publish while the state branch
   cannot be written, and leaves its pushed work with no reply and no review request if
-  the run is then cut short; for a write the branch refused outright, posting the handoff and keeping the item a
+  the run is then killed; for a write the branch refused outright, posting the handoff and keeping the item a
   candidate, which runs the whole worker again after each restart and in each other
   process while the state branch refuses writes; and
   releasing the item in silence, which `graceful-handoff` forbids.
   Evidence: in the change's model, `model/negative/NoStopOnFailedRecord.cfg` lets a run push after its record's write failed, and TLC finds `PushedWorkIsFinished` violated: a kill after that push leaves work no later cycle finishes.
-- **Rationale: A read's report is written to the state branch.**
+- **Rationale: A read's report is kept in the held store.**
   A cycle that finishes a run makes no read, and the worker's transcript holds nothing of
   the read. The read's findings and counts, which a body must hold, come from the read's
-  own report on the state branch.
+  own report, kept in the held store with the transcript.
   Rejected: running the read again, which spends a model call on a read already recorded;
   and a body that only says the findings are not shown, which stays as the fallback where
   the report cannot be read.
@@ -163,13 +163,14 @@
   request for work already pushed.
   Evidence: the requirement *A finish leaves out what an open condition says is broken*, which the change `follow-the-two-gate-workflow` adds to `stuck-conditions` for a worker that cannot be spawned and a script that cannot run, has a finish go on to its review request without its archive step; this entry applies the same reasoning to the check of a stored text.
 - **Rationale: The worker's work is pushed before its read.**
-  The work is pushed, and so can be seen, before its consistency read is recorded. Where
-  the code host offers drafts, a first pull request therefore opens as one, whatever the
-  role's `allow` lists, because no reviewer should see a ready specification before its
-  read. A draft is how GitHub says that a pull request is not yet for review.
-  Rejected: the role choosing, with `draft-pr` opening a draft and `pr` opening the pull
-  request ready, which lets a review start before the read.
-  Evidence: GitHub's documentation of [draft pull requests](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/about-pull-requests#draft-pull-requests) says that a draft cannot be merged and that code owners are not automatically asked to review one.
+  The work is pushed before its read, so that a later cycle can run a read that waited for
+  budget on the commit the record names. The pull request opens only as the run ends, after the
+  read, because its opening is one of the writes a flagged run withholds (*A two-phase run
+  holds what a flagged run would withhold until it ends*). No reviewer therefore sees it before
+  its read, and the role's `allow` alone decides whether it opens ready or as a draft.
+  Rejected: opening a draft at the push and marking it ready after the read, which publishes
+  the pull request's body before the run knows whether it is flagged.
+  Evidence: [#216's design at commit 833203e8](https://github.com/adamstallard/igor/blob/833203e8c3672266becb68b59b0f484495bed4a6/openspec/changes/lore-search/design.md) lists the pull request's opening body among what a two-phase run flagged in its fix round has already published.
 - **Rationale: A specification that holds other paths is still a specification.**
   The phase is read from the line the loop writes in the commit message of its phase-two
   worker's commit. A
@@ -307,31 +308,6 @@
   notice; and answering it all the same, which starts a run whose record the state
   branch refuses.
   Evidence: [adamstallard/igor#140](https://github.com/adamstallard/igor/pull/140) at commit e6db693f has, in *A mention waiting while its role is paused is told so*, "Where a rule in force other than a spent seat or `budget_share` stops the role's new runs" and "It SHALL reply once, linking the mention, that the role is paused, with the cause where the rule gives one".
-- **Rationale: A two-phase probe run writes its run row at the step that observes its key.**
-  Under #228 a probe row holds the scope until its run row lands, and while it does, the
-  condition stays open and no other item can probe it. A two-phase run goes on past its
-  worker's push to the consistency read, a fix round, a second read and, in phase two, the
-  archive step, which can take hours. A run row written at the run's end would hold the scope
-  through all of them, though the key's fault was already observed, or not, at one step. So the
-  row is written at the step that would see the key's fault, which for the spec-check key is the
-  script's call, or a read's first model call. #228's keepalive keeps the probe row alive
-  until that step's row, or a void row, lands, so while its keepalives land, the run's steps
-  before then do not make the row lapse, however long they take.
-  Rejected: writing the row at the run's end, which holds the scope through every later step.
-  Evidence: [#228's *An Igor keeps its probe row alive until the row ends*](https://github.com/adamstallard/igor/blob/10a9e22ecdc75e5149dea94d55f0a75d798b0f44/openspec/changes/probe-claim/specs/stuck-conditions/spec.md#L324-L348) at commit 10a9e22e says, in its scenario *A probe run longer than the lapse bound keeps its row*, that the "probe row holds the scope until its run row lands"
-- **Rationale: The spec-check key's step is the script's call, or a read's first model call.**
-  In a resume for a read, `planCycle` asks spec-check's script whether a read is due before
-  the claim, and the script's next call, the read commit's signing, comes after the reads. The
-  resume therefore asks the script again once its claim settles, which puts the call inside
-  the run and before the read. A probe-ending row written at that call, before the read's model
-  call, would judge a seat's `token` and `credential` keys in the same bid as clean without
-  having used them, so where a read follows, the row waits for the return of the read's first
-  model call. That keeps the row, and so the condition's probe, from waiting through the fix round and second read.
-  Rejected: bidding for the spec-check key alone, so that the early row judges nothing it has
-  not observed. The spec-check condition stops every item on its host, and a seat's condition
-  stops every item drawing on that seat, so with both open on a host with one seat every item
-  would need both keys, and no item could ever be taken.
-  Evidence: [#228's *An item that would probe several conditions bids for them one at a time*](https://github.com/adamstallard/igor/blob/53e2a884103f7af489af887bf71bbaadd44d9433/openspec/changes/probe-claim/specs/stuck-conditions/spec.md#L324-L330) at commit 53e2a884 says an Igor "SHALL take the item only once its row for each key decides"
 - **Rationale: Phase one keeps worker-user's stops on a path it drops.**
   Phase one sets aside the rules that would refuse a run over a path it does not carry, since
   it publishes only the specification. #175's stops on a changed path are kept: a path beneath
@@ -348,20 +324,18 @@
   Evidence: [#175's *Nothing the worker writes is executed by the Igor*](https://github.com/adamstallard/igor/blob/99ba4cf662f95efe49755544337acc25cbbb2e94/openspec/changes/worker-user/specs/task-execution/spec.md#L160-L208) at commit 99ba4cf6 says "A changed nested repository with working content SHALL stop the run, naming it"
   Evidence: [#120's *A path execution cannot read is never silently omitted*](https://github.com/adamstallard/igor/blob/e76bfbeb6c85472f228f954bdc7f8f35bb273cd3/openspec/changes/rename-arrives-whole/specs/task-execution/spec.md#L3-L9) at commit e76bfbeb says a run with an unreadable path "SHALL publish nothing for that run ... and SHALL hand the item off naming the path. Where the claim was lost, the loss rules SHALL govern, their message naming the path"
 - **Rationale: A role that may open only drafts hands off where the host offers none.**
-  The condition this handoff opens, under `role:<role>:drafts`, clears on what a person does, with no probe
-  (`stuck-conditions`' *The drafts condition clears on what a person does, with no probe*).
-  Decided by Adam on 2026-12-13. A role that may open only drafts is refused one because of
-  something no worker's run can change: the role's `allow`, the repository's visibility, or
-  the plan its owner pays for. The cure is always a person's action that the Igor can see
-  directly (the configuration it reads, the visibility it reads) or be told of (a restart,
-  after which the starting process tries one draft from an empty commit). So no worker's run
-  is needed to observe it. A drafts probe spent a worker's whole run to see what one read
-  of the role file or of a repository's visibility shows, and it tied this change to #228's probe rules in over ten places: its step and end
-  rows, a further cooldown, rules for late and void rows, and exceptions to #228's hold.
-  Rejected: a drafts probe run; an operator command that clears a
-  condition, which `main` has none of (its `stuck-conditions` says of the App credential's
-  condition that no command clears it) and which this change would have to cite from a change
-  archiving after it; and clearing on a restart alone, which spends a worker's run on a draft refused
-  again where nothing changed.
-  Evidence: on 2026-12-13, Adam decided in session that the drafts condition clears on signals the Igor can see, with no probe run, [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150)
+  The condition this handoff opens, under `role:<role>:drafts`, takes no probe and clears when
+  the role's file changes (`stuck-conditions`' *The drafts condition clears when the role's file
+  changes*). A role that may open only drafts is refused one because of something no worker's
+  run can change: the role's `allow`, the repository's visibility, or the plan its owner pays
+  for. The cure is always a person's action, and the person can tell the Igor by editing the
+  role's file, which the Igor already reads. Carrying the file's hash as the condition's
+  discriminator lets `main`'s rule that a changed discriminator clears a condition do the rest,
+  with no new action on the code host and no new kind of row.
+  Rejected: a drafts probe run, which spent a worker's whole run to see what an edit shows and
+  needed exceptions to #228's probe rules in over ten places; a draft opened and closed in each
+  refusing repository at every start, which notifies the repository's watchers and needed rules of its own beside #153's signing of each commit, #190's rule for what a body holds and #242's takeover of a role by one serving process; a read of each repository's visibility every cycle,
+  which misses an owner who moves to a plan that offers drafts on a private repository; and deleting the condition's
+  rows by hand, which edits a log every Igor rebuilds its conditions from.
+  Evidence: `main`'s `stuck-conditions` says, in *A condition clears by not recurring, and a probe is what observes that*, "A condition carrying a discriminator SHALL also clear the moment its scope yields a different discriminator", [openspec/specs/stuck-conditions/spec.md](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/openspec/specs/stuck-conditions/spec.md#L130-L131)
   Evidence: GitHub's documentation of [draft pull requests](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/about-pull-requests#draft-pull-requests) says that draft pull requests are available in public repositories with GitHub Free, and in public and private repositories with GitHub's paid plans.

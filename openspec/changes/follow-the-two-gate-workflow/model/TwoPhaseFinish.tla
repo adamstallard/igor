@@ -34,27 +34,17 @@
 (* claim of a dead process is freed later, by whatever rule frees it, and *)
 (* until then no later cycle resumes or finishes the run, since both need *)
 (* the item unclaimed.                                                    *)
-(* A refusal by the budget gate that never ends is left out, so the       *)
-(* model says nothing of a read that waits for ever. One person outside   *)
-(* the role's reviewers submits at most MaxReviews reviews. The change    *)
-(* also specifies stuck conditions for a role that may open only drafts,  *)
-(* whose condition clears on what a person does with no probe, and for a  *)
-(* spec-check script that cannot run, whose condition has a probe of its  *)
-(* own. This model leaves both out, because neither adds a race between   *)
-(* processes. Nor do the things left out with them: which item is the     *)
-(* spec-check condition's probe, when a condition clears, at which step   *)
-(* the probe item's run writes the row ending the probe rows its Igor     *)
-(* appended to bid for the item, and what that row carries. The race over *)
-(* which process takes a probe, and the lapse of a probe row whose        *)
-(* process dies or whose keepalives fail, belong to `stuck-conditions`    *)
-(* and are checked by that capability's own model.                        *)
-(* A run whose step row (the run row it writes at the step that observes  *)
-(* its probe's key) fails voids its probe rows and goes on. That run's    *)
-(* later rows count as continuing the probe item's run, so while the      *)
-(* condition stays open they settle nothing for the keys those probe rows *)
-(* bid for. They take no part in the race over the next probe, which      *)
-(* `stuck-conditions`' model checks after a void row, so this model       *)
-(* leaves them out.                                                       *)
+(* A refusal by the budget gate that never ends is left out, so the model *)
+(* says nothing of a read that waits for ever. One person outside the     *)
+(* role's reviewers submits at most MaxReviews reviews. The change also   *)
+(* specifies stuck conditions for a role that may open only drafts and    *)
+(* for a spec-check script that cannot run. This model leaves both out:   *)
+(* neither takes a probe, each clears on what a cycle reads (the role's   *)
+(* file, or the script at a cycle's start), and neither adds a race       *)
+(* between processes. Where a resume of this change is the probe of       *)
+(* another condition, such as one on a seat, the race between processes   *)
+(* over that probe is `stuck-conditions`' own and checked by that         *)
+(* capability's model.                                                    *)
 (*                                                                         *)
 (* The model includes the stop on a role's new runs after a refused       *)
 (* record write, with                                                     *)
@@ -62,24 +52,25 @@
 (* watermark passing it. The deferral of the item whose write was refused *)
 (* and the reply that tells a mention the role is paused are left out.    *)
 (*                                                                         *)
-(* Also left out: what a body that opens with the line for a run cut      *)
-(* short says of the read; the reply that tells a mention its answer      *)
-(* waits, which is not the reply the model counts; the texts a run stores before its push where its role's *)
-(* words must pass a step, which a later cycle publishes with no model    *)
-(* call; the bounds on what answering a mention may spend (a call   *)
-(* that such a bound refuses waits, as does a call the gate refuses); a   *)
-(* report that is written and cannot be fetched later; a lost race on any *)
-(* state-branch write but the record's, a write the code host does not    *)
-(* answer, a failed write of an entry that closes a record, and more lost *)
-(* races than the change's tries allow; the fix round,                                   *)
-(* whose edit is part of the read's commit;                               *)
-(* a read that falls due again after the archive; a merge of the base or  *)
-(* a person's push between a kill and the finish; a kill between the push *)
+(* Also left out: the reply that tells a mention its answer waits, which  *)
+(* is not the reply the model counts; the texts a run stores before its   *)
+(* push where its role's words must pass a step, which a later cycle      *)
+(* publishes with no model call; the bounds on what answering a mention   *)
+(* may spend, since a call such a bound refuses waits just as a call the  *)
+(* gate refuses does, which the model has; a report that is written and   *)
+(* cannot be fetched later; a lost race on any state-branch write but the *)
+(* record's, a write the code host does not answer, a failed write of an  *)
+(* entry that closes a record, and more lost races than the change's      *)
+(* tries allow; the fix round, whose edit is part of the read's commit; a *)
+(* read that falls due again after the archive; a merge of the base or a  *)
+(* person's push between a kill and the finish; a kill between the push   *)
 (* of a first run's branch and the opening of its pull request; the       *)
-(* transcript, which is written before the record and read by a later     *)
-(* cycle; a revision past phase one, which owes an archive step and a     *)
-(* reply together; and the stuck conditions under which a finish skips    *)
-(* its archive step or is not tried. The model takes it that the role's   *)
+(* transcript and the paths left out, which the held store keeps for a    *)
+(* later cycle (the model keeps only the read's reports there); a run     *)
+(* whose writes the held store lost, which starts over as a new run; a    *)
+(* revision past phase one, which owes an archive step and a reply        *)
+(* together; and the stuck conditions under which a finish skips its      *)
+(* archive step or is not tried. The model takes it that the role's       *)
 (* `allow` lists `pr` and that a reviewer of the role has authority.      *)
 (* Every configuration sets MaxReviews to 1. With more, `asked` would     *)
 (* still hold the outside person from the first new request, so the model *)
@@ -141,9 +132,9 @@ VARIABLES
     readDone,   \* runs whose read is recorded
     archived,   \* the OpenSpec change is archived on the branch
     archives,   \* archive commits made
-    body,       \* "old", "full", "cut", or "nofindings" where a later cycle
-                \* that did not make the read itself has no report to take
-                \* the read's findings from
+    body,       \* "old" for any body but a run's last, "full", or
+                \* "nofindings" where a later cycle that did not make the
+                \* read itself has no report to take the read's findings from
     mark,       \* the run whose commit the body carries, or 0
     everFull,   \* runs whose full body was written
     replies,    \* replies posted for each run
@@ -158,7 +149,8 @@ VARIABLES
     stale,      \* an archive commit landed after the body that describes the run
     ended,      \* runs that reached their last step and released the claim
     wasted,     \* a later cycle started on a run that had ended
-    reports,    \* runs whose read's report is on the state branch
+    reports,    \* runs whose read's report is in the held store (the one
+                \* part of the held store the model keeps)
     lost,       \* runs whose read's report could not be written
     own,        \* TRUE where the process made the run's read in this cycle
     races,      \* writes of a record refused because the state branch moved
@@ -363,8 +355,9 @@ Archive(p) ==
 AfterBody == IF Replies THEN "look" ELSE IF Requests THEN "ready" ELSE "close"
 
 \* The run writes its last body. A later cycle leaves a body that carries the
-\* record's commit; otherwise it writes the body from the transcript, or the
-\* cut-short line where it cannot read the transcript.
+\* record's commit; otherwise it writes the body from the held store, without
+\* the read's findings where no report is held. The change starts over a run
+\* whose writes the held store lost; the model leaves that new run out.
 Body(p) ==
     /\ pc[p] = "body"
     /\ \/ /\ \/ /\ BodyMarker /\ mark = cur[p]
@@ -377,11 +370,6 @@ Body(p) ==
              \/ /\ ~(BodyMarker /\ mark = cur[p])
                 /\ later[p] /\ ~own[p] /\ cur[p] \notin reports
                 /\ body' = "nofindings"
-                /\ mark' = cur[p]
-                /\ UNCHANGED everFull
-             \/ /\ ~(BodyMarker /\ mark = cur[p])
-                /\ later[p]
-                /\ body' = "cut"
                 /\ mark' = cur[p]
                 /\ UNCHANGED everFull
           /\ pc' = [pc EXCEPT ![p] = AfterBody]
@@ -535,7 +523,7 @@ TypeOK ==
     /\ claim \in Procs \cup {None}
     /\ runs \in 0..MaxRuns
     /\ pushed \subseteq Runs /\ readDone \subseteq Runs
-    /\ body \in {"old", "full", "cut", "nofindings"}
+    /\ body \in {"old", "full", "nofindings"}
     /\ reports \subseteq Runs /\ lost \subseteq Runs
     /\ own \in [Procs -> BOOLEAN]
     /\ races \in 0..MaxRaces /\ discarded \in BOOLEAN
@@ -571,8 +559,9 @@ OnlyForPushedWork ==
     /\ \A n \in Runs : replies[n] > 0 => n \in pushed
     /\ asked # {} => pushed # {}
 
-\* *A run's last body says which push it covers*: a body the run wrote is
-\* not replaced by the line for a run cut short.
+\* *A run's last body says which push it covers*: a full body that the run or
+\* a later cycle wrote is
+\* not replaced by one that does not show the read's findings.
 BodyKept == \A n \in Runs : (n \in everFull /\ mark = n) => body = "full"
 
 \* *A run's last body says which push it covers*, its words "SHALL take no
@@ -611,9 +600,9 @@ NoRunWhileStopped == ~startedStopped
 \* be posted, are left out.
 HeldItemNotPassed == ~passed
 
-\* *A read's report is written to the state branch*, its words "Before a
-\* consistency read's commit": a recorded read has its report on the state
-\* branch unless the report's write failed, so a kill never costs a body
+\* *A read's report is kept in the held store*, its words "Before a
+\* consistency read's commit": a recorded read has its report in the held
+\* store unless the report's write failed, so a kill never costs a body
 \* its findings.
 ReportKept == \A n \in readDone : n \in reports \/ n \in lost
 

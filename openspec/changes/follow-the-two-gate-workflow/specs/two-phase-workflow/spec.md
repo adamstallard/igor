@@ -83,25 +83,17 @@ file on the worker's behalf through a link*), an unreadable file while the run h
   holds its claim
 - **THEN** the run stops, naming the nested repository, and nothing is published
 
-### Requirement: A phase-one run that lost its claim stops as any run does, save on an unreadable file
+### Requirement: A phase-one run that lost its claim commits only the specification
 
-After a lost claim, a phase-one run SHALL stop on #175's link, hard-link and nested-repository
-stops as any run does. An unreadable file SHALL NOT stop it: like any run that lost its claim, the
-run SHALL leave the file out and name it in the message it posts on finding its claim lost (a rule
-taken from #120), an exception to #175's scenario *A file the worker made unreadable is not
-dropped*. The run SHALL commit nothing outside the specification path.
+After a lost claim, a phase-one run SHALL commit nothing outside the specification path; every
+other stop on a changed path, and every path left out of the commit, is as for any run that lost its claim, under #175 and
+#120.
 
 #### Scenario: A phase-one run that lost its claim still stops on a hard-linked file
 
 - **WHEN** a phase-one worker leaves a hard-linked file under `src/`, and the run has lost its
   claim
 - **THEN** the run stops on the file, as #175 has any run do, and commits nothing
-
-#### Scenario: An unreadable file does not stop a phase-one run that lost its claim
-
-- **WHEN** a phase-one worker leaves a file under `src/` that the Igor cannot read, and the run
-  has lost its claim
-- **THEN** the run does not stop on the file, leaves it out, names it in the message it posts on finding its claim lost, and commits nothing outside the specification path
 
 ### Requirement: A decision record counts as a path under the specification path
 
@@ -945,8 +937,8 @@ such a person.
 #### Scenario: A role whose reviewers all lack write access gets no request
 
 - **WHEN** none of the people the role's `reviewers` names has write access
-- **THEN** the loop requests no review; it still marks the pull request ready where it may, and
-  releases the claim
+- **THEN** the loop requests no review; it still opens the pull request where the run opens one,
+  and releases the claim
 
 ### Requirement: A request for review that could not be made is made on a later cycle
 
@@ -1465,8 +1457,8 @@ SHALL report no finding about one that is not among them.
 ### Requirement: A two-phase artifact is the Igor's own pull request on a two-phase role's item
 
 The loop SHALL treat as an Igor's own two-phase artifact each pull request that the Igor's own
-App authored on a branch whose name `surface-adapter` matches to an item, for as long as the
-`workflow` in effect for the role the Igor holds is `two-phase`. To no other pull request SHALL
+App authored on a branch whose name `surface-adapter` matches to an item, and a branch the Igor's own run pushed for a pull request that the run has not yet opened, for as long as the `workflow` in effect for
+the role the Igor holds is `two-phase`. To no other pull request SHALL
 it apply a requirement of this capability that speaks of a two-phase artifact.
 
 #### Scenario: Another author's pull request is not a two-phase artifact
@@ -1653,14 +1645,34 @@ its reply.
 - **WHEN** such a review is submitted between a mention's run's push and its read's commit
 - **THEN** the run requests review from that person and from nobody else
 
-### Requirement: A resumed run takes the worker's text from the run's transcript
+### Requirement: A two-phase run holds what a flagged run would withhold until it ends
 
-Before it writes its record, a run SHALL write its worker's transcript to the state branch
-(`task-execution`, *Transcripts and outcomes are captured to the state branch*), and the
-record SHALL name the state-branch commit holding it, or none where none is written. A cycle
-that resumes the run for a read still due, or finishes it, SHALL take the worker's words for
-the body and reply from that transcript and the paths left out of the commit from the
-record, and write both as an unbroken run does.
+A two-phase run SHALL keep in the Igor's held store, which neither the code host nor any reader
+of the state branch can read, every write a flagged run would withhold: its first worker's
+transcript, the paths it left out of its commit, each read's report, and the opening of its pull
+request. It SHALL make those writes only as the whole run ends, and only where it ends unflagged;
+where any step of it was flagged, #216's rules for a flagged run SHALL decide each of them.
+
+#### Scenario: A flag in the fix round keeps the first worker's transcript unwritten
+
+- **WHEN** a first run's worker ends unflagged, its read finds an error, and its fix round
+  meets one of #216's categories, a sensitive question that flags the run
+- **THEN** no transcript of the first worker, no path the run left out, and no report of the
+  read was ever written to the state branch
+- **AND** the pull request opens only as the run ends, with a body that holds no excerpt of
+  either worker's result
+
+#### Scenario: An unflagged run writes what it held as it ends
+
+- **WHEN** a revision's run ends with no step flagged
+- **THEN** the run writes its worker's transcript and its read's report to the state branch,
+  and names in its reply each path it left out, as it ends
+
+### Requirement: A resumed run takes the worker's text from the held store
+
+A cycle that resumes a run for a read still due, or finishes it, SHALL take the worker's
+words for the body and reply, the paths left out of the commit and each read's report only from
+what the held store keeps for that run, and write them as an unbroken run does.
 
 #### Scenario: A run whose read waited for budget still writes the whole body and reply
 
@@ -1668,51 +1680,35 @@ record, and write both as an unbroken run does.
   run, records the read and goes on
 - **THEN** the body holds the worker's summary and the read's findings, and the reply says
   what changed and names each path left out of the commit, as the unbroken run would have
-  written them: the worker's words come from the transcript, and the paths from the record
+  written them; the worker's words and the paths come from the held store, and the findings from
+  the read the cycle made
 
-#### Scenario: The text is published as the state branch holds it
+### Requirement: A run cut short starts over
 
-- **WHEN** the transcript on the state branch holds a value in a redacted form, or withholds
-  part of what the worker wrote
-- **THEN** the cycle publishes the text in that form, and nothing the state branch does not
-  hold
+A run is cut short where the held store keeps nothing for it when a later cycle would resume
+or finish it. That cycle SHALL NOT resume or finish it, and SHALL start it over instead: run its
+worker again as a run of the record's kind, on the artifact's head, answering what the record's
+identifiers name; the new run's review-request entry closes the old record.
 
-### Requirement: Without the transcript, a resumed run says that it was cut short
+#### Scenario: A revision whose process died is started over
 
-A cycle cannot read a run's transcript where the record names no commit for it, the commit
-cannot be fetched, or it holds none or only a line saying the transcript was withheld. Such a
-cycle SHALL put, ahead of all else a reader sees in a body that lacks the pushed commit the
-record names, one line saying that the run ended before it finished the description, and add
-no summary of the worker's. A reply it owes SHALL say that the run ended before it reported
-what changed.
+- **WHEN** a revision's run was killed after its read was recorded and before its reply, and
+  the held store keeps nothing for it
+- **THEN** the later cycle runs the revision's worker again on the artifact's head, with its
+  own read, and the new run replies to each change request the old record names
+- **AND** the commit the killed run pushed stays on the branch, beneath the new run's
 
-#### Scenario: A transcript that cannot be read leaves a reduced reply
+#### Scenario: A first run cut short before its pull request opened starts over on its branch
 
-- **WHEN** a revision's run was killed before its reply, and the later cycle cannot read the
-  run's transcript
-- **THEN** the reply names each change request it answers, says that the run ended before it
-  reported what changed, and points to the commits on the pull request
-
-#### Scenario: A withheld transcript counts as none
-
-- **WHEN** the state-branch commit the record names holds, at the transcript's path, only a
-  line saying that the transcript was withheld
-- **THEN** the cycle takes no summary from it, writes the line for a run cut short, and its
-  reply names no path left out of the commit: where a run's content is withheld from the
-  state branch its paths are too, so the record of such a run holds none
-
-#### Scenario: A mention gets the same reduced reply
-
-- **WHEN** a mention's run was killed before its reply, and the later cycle cannot read the
-  run's transcript
-- **THEN** the reply to the mention says that the run ended before it reported what changed,
-  and points to the commits
+- **WHEN** a first run pushed its branch and was killed before its pull request opened, and
+  the held store keeps nothing for it
+- **THEN** the later cycle runs the first run's worker again on that branch's head, and opens
+  the pull request there as the new run ends
 
 ### Requirement: A run that cannot write its transcript or its record does not push
 
-A run SHALL NOT push its worker's work where the write of that worker's transcript or of its
-record to the state branch has failed. A transcript that a rule in force keeps off the state
-branch is not a failed write. A run whose write failed has failed before it published, and
+A run SHALL NOT push its worker's work where the write of that worker's transcript to the held
+store, or of its record to the state branch, has failed. A run whose write failed has failed before it published, and
 the Igor SHALL post the handoff it posts for such a run.
 
 #### Scenario: A state branch that refuses the record stops the push
@@ -1955,55 +1951,38 @@ after its last try.
 - **THEN** no further try is made, the run pushes nothing, the Igor posts the handoff that
   says the item will be tried again, and nothing is deferred
 
-### Requirement: A read's report is written to the state branch
+### Requirement: A read's report is kept in the held store
 
-Before a consistency read's commit, the loop SHALL write the read's report to the state
-branch: the findings, each cited issue the read was not given, and how many pull requests
-were left out and why. A rule in force that redacts a transcript, or keeps one off the
-state branch, SHALL apply to the report too. The read's commit SHALL name the state-branch commit that holds the report, or none
-where no report was written. A failed write SHALL NOT stop the read's
-commit.
-
-#### Scenario: A report that a rule keeps off the state branch is named by no commit
-
-- **WHEN** a rule in force keeps a run's transcript off the state branch, and the read's run
-  has ended
-- **THEN** the loop writes no report to the state branch, and the read's commit names none
-- **AND** where a later cycle finishes the run, its body says that the read's findings are
-  not shown
+Before a consistency read's commit, the loop SHALL put the read's report in the held store: the
+findings, each cited issue the read was not given, and how many pull requests were left out and
+why. A rule in force that redacts a transcript, or keeps one off the state branch, SHALL apply
+to the report too when the run writes it as it ends (*A two-phase run holds what a flagged run
+would withhold until it ends*). A failed write SHALL NOT stop the read's commit.
 
 #### Scenario: A report is redacted as a transcript is
 
 - **WHEN** a rule in force redacts a value from a run's transcript on its way to the state
   branch, and the read's findings quote that value
-- **THEN** the report on the state branch holds the value in its redacted form, and so does
-  a body a later cycle builds from the report
+- **THEN** the report the run writes as it ends holds the value in its redacted form, and so
+  does a body built from the report
 
 #### Scenario: A report whose write fails does not stop the read
 
-- **WHEN** the read's run has ended, and the write of its report to the state branch fails
-- **THEN** the loop makes the read's commit, which names no report, and the run goes on
+- **WHEN** the read's run has ended, and the write of its report to the held store fails
+- **THEN** the loop makes the read's commit, and the run goes on
 
 ### Requirement: A cycle that resumes or finishes a run takes each read's findings from its report
 
 A cycle that resumes or finishes a run SHALL write what the body says of each read since the
 record's commit from that read's report, except for a read it made itself, and SHALL say in
-the body which reads it could not show. A body that opens with the line for a run cut short
-SHALL hold both as well.
+the body which reads it could not show.
 
 #### Scenario: A run killed between its read and its body still shows the findings
 
 - **WHEN** a run was killed after the commit that records its read and before its last body
-- **THEN** the later cycle makes no read, takes the findings, the issues not given and the
-  counts from the read's report on the state branch, and writes them into the body as the
+- **THEN** the later cycle makes no read, takes the findings, the issues not given and how many
+  pull requests were left out, and why, from the read's report in the held store, and writes them into the body as the
   unbroken run would have
-
-#### Scenario: A body that opens with the line for a run cut short still shows the findings
-
-- **WHEN** a later cycle finishes a run whose transcript it cannot read, and the report of
-  the run's read can be read
-- **THEN** the body opens with the line for a run cut short, and holds the read's findings
-  from the report beneath it
 
 #### Scenario: A resuming cycle shows an earlier read's findings from its report
 
@@ -2014,8 +1993,8 @@ SHALL hold both as well.
 
 #### Scenario: A report that cannot be read is said to be missing
 
-- **WHEN** the read's commit names no report, or the later cycle cannot fetch the
-  state-branch commit it names
+- **WHEN** the held store keeps the run's transcript but no report of a read, because its write
+  failed
 
 - **THEN** the body says that a consistency read ran, and that its findings and what it was
   not given are not shown
@@ -2172,8 +2151,8 @@ waits for a share is told that it waits* says. Neither reply answers the mention
 
 Where a change in force gives a role's publishing a step that can refuse text before it is
 published, a run SHALL pass its description and reply through that step before it writes
-its record, and SHALL store the passed texts on the state branch with its transcript, under
-every rule for a transcript there. A cycle that resumes or finishes the run SHALL
+its record, and SHALL keep the passed texts in the held store with its transcript, under every
+rule for a transcript. A cycle that resumes or finishes the run SHALL
 publish the stored texts, not the transcript's words, after the check the same change gives
 for a stored text, and SHALL run no such step.
 
@@ -2187,8 +2166,8 @@ for a stored text, and SHALL run no such step.
 #### Scenario: A role with no such step publishes the transcript's words
 
 - **WHEN** the role's publishing has no step that a worker's words must pass
-- **THEN** a later cycle takes the description and the reply from the transcript, as *A
-  resumed run takes the worker's text from the run's transcript* has it
+- **THEN** a later cycle takes the description and the reply from the transcript in the held
+  store, as *A resumed run takes the worker's text from the held store* has it
 
 ### Requirement: A run whose text its step refuses has failed before it published
 
@@ -2299,21 +2278,6 @@ run, and the run SHALL go on as the rule for that stop or that lost claim has it
   and the handoff and the deferral of *A run whose text its step refuses has failed
   before it published* do not happen
 
-### Requirement: With a step that can refuse text, the stored-text rules alone decide description and reply
-
-Where a role's publishing has a step that can refuse text, *Without the transcript, a
-resumed run says that it was cut short* SHALL NOT apply to the description or to the reply.
-*Text that must pass a step is passed before the push and stored* and *A stored text that is
-missing or fails its check is replaced by a line* decide them, whether or not the transcript
-can be read.
-
-#### Scenario: An unreadable transcript does not add the cut-short line for a role with a step
-
-- **WHEN** a role's publishing has such a step, and a later cycle can read neither the
-  run's transcript nor its stored texts
-- **THEN** the body carries the line saying that the description could not be published,
-  and not the line for a run cut short
-
 ### Requirement: A stored text that is missing or fails its check is replaced by a line
 
 Where a role's publishing has a step that can refuse text, and a cycle that resumes or
@@ -2383,12 +2347,12 @@ write the body again.
 
 ### Requirement: A run that ended between its read and its review request is finished later
 
-Before it acts on any review of it, the loop SHALL resume an open two-phase pull request of
-the Igor's own on which no read is due and whose newest record of *A run records what it still
-owes when it pushes its work* is open and names a commit on its branch. It SHALL claim the
-item as a worker's run does and repeat no worker's work. It SHALL take each step of a run of
-the record's kind that the artifact does not show as done, finding by the record's
-identifiers whom to ask and what to answer.
+Before acting on an artifact's reviews, the loop SHALL resume its own two-phase artifact, an
+unopened run's branch included, with no read due whose newest record of *A run records what
+it still owes when it pushes its work* is open, names a pushed commit and has its writes held. It SHALL claim
+the item as a worker's run does, repeat no worker's work and take each step of a run of the
+record's kind not shown done, finding by the record's identifiers whom to ask and
+what to answer.
 
 #### Scenario: A record whose commit was never pushed finishes nothing
 
@@ -2399,11 +2363,10 @@ identifiers whom to ask and what to answer.
 
 #### Scenario: A phase-one run killed after its read is finished by a later cycle
 
-- **WHEN** phase one's run recorded its read and its process was killed before it marked the
-  pull request ready
-- **THEN** a later cycle claims the item, marks the pull request ready where the role's `allow`
-  lists `pr`, requests review from the role's reviewers with authority, and writes the
-  review-request entry
+- **WHEN** phase one's run recorded its read and its process was killed before it opened the
+  pull request, and the held store keeps what the run held
+- **THEN** a later cycle claims the item, opens the pull request on the run's branch, requests
+  review from the role's reviewers with authority, and writes the review-request entry
 - **AND** it starts no worker run and no read
 
 #### Scenario: At phase two the archive step and the new body come first
@@ -2411,9 +2374,9 @@ identifiers whom to ask and what to answer.
 - **WHEN** phase two's run was killed after its read was recorded and before the archive
   step, and the worker's recorded answer is that every requirement is met
 - **THEN** the later cycle runs the archive step, replaces the title and body as phase two
-  does, with the worker's summary taken from the run's transcript, and then requests review
+  does, with the worker's summary taken from the held store, and then requests review
 
-#### Scenario: A revision that was cut short still answers its change request
+#### Scenario: A finished revision still answers its change request
 
 - **WHEN** a revision's run was killed after its read was recorded and before its reply
 - **THEN** the later cycle looks up each change request by the identifier in the record,
@@ -2425,29 +2388,18 @@ identifiers whom to ask and what to answer.
 - **THEN** the later cycle finds that reply on the artifact, posts none, and asks the change
   request's author to review again
 
-#### Scenario: A mention's run that was cut short gets its reply and no reviewers' request
+#### Scenario: A finished mention's run gets its reply and asks none of the role's reviewers
 
 - **WHEN** a mention's run was killed after its read was recorded and before its reply
 - **THEN** the later cycle replies to the mention the record identifies, unless the item
   shows a handoff that already answered it or a stop that `directed-interaction` counts as
   dealing with it, and requests no review from the role's reviewers
 
-#### Scenario: Without the transcript, the body opens by saying that the run was cut short
-
-- **WHEN** a run of any kind was killed before its last body, so that the body does not carry
-  the commit the run's record names, and the later cycle cannot read the run's transcript
-- **THEN** the later cycle puts first among the body's visible lines a line that says the run that last pushed
-  ended before it finished this description, so the description may not cover that push
-- **AND** at phase two that line stands above the body the cycle rebuilds, which holds no
-  summary of the worker's; for the other kinds it stands above the body as it was
-
 #### Scenario: A body the run had already written is left as it is
 
 - **WHEN** a run was killed after its last body and before its review request
 - **THEN** the later cycle finds in the body the commit the record names, and changes nothing
   in the body
-- **AND** it carries no line of *Where the code host offers no draft, the pull request opens
-  ready and unreviewed*
 
 #### Scenario: A run whose push made no read due is finished the same way
 
@@ -2486,42 +2438,25 @@ identifiers whom to ask and what to answer.
 ### Requirement: The worker's work is pushed before its read
 
 Before the read, the loop SHALL commit and push the worker's work, and SHALL request no review
-with that push. Where the push opens the pull request, the loop SHALL open it as a draft where the code
-host offers one, whatever the role's `allow` lists. Once no read is due for the run, because its
-read is recorded or its push made none due, the loop SHALL mark a draft it opened ready where
-`allow` lists `pr`, and review SHALL be requested (*Review is requested only from those whose
-review counts*).
+with that push. A run that opens a pull request SHALL open it only as the run ends, once no read
+is due for it: ready where the role's `allow` lists `pr`, and else as a draft. Review SHALL then be
+requested (*Review is requested only from those whose review counts*).
 
-#### Scenario: The pull request exists before its first read
+#### Scenario: The pull request opens only once its read is recorded
 
 - **WHEN** phase one's worker has finished and no read has run
-- **THEN** the loop opens the pull request as a draft, with the worker's commit, and requests no
-  review until the read is recorded
+- **THEN** the loop pushes the worker's commit to the run's branch and opens no pull request
+  until the read is recorded
 
-#### Scenario: A recorded read marks the pull request ready
+#### Scenario: A recorded read opens the pull request ready
 
 - **WHEN** a first run's read is recorded, and the role's `allow` lists `pr`
-- **THEN** the loop marks the pull request ready for review and requests review
+- **THEN** the loop opens the pull request ready for review and requests review
 
-#### Scenario: A role that opens only drafts keeps its draft
+#### Scenario: A role that opens only drafts opens a draft
 
 - **WHEN** a first run's read is recorded, and the role's `allow` lists `draft-pr` and not `pr`
-- **THEN** the pull request stays a draft, and review is requested on it
-
-### Requirement: Where the code host offers no draft, the pull request opens ready and unreviewed
-
-Where the code host refuses a draft because the repository offers none, and the role's
-`allow` lists `pr`, the loop SHALL open the pull request ready, with a line saying that its consistency read has not run placed first in its body, ahead of
-the notice that it is specification only where there is one, and SHALL request no review
-while a read is due. The cycle that requests review SHALL first remove that line.
-
-#### Scenario: A repository without drafts gets a ready pull request that nobody is asked to review yet
-
-- **WHEN** phase one's worker has finished, the role's `allow` lists `pr`, and the code host
-  refuses a draft because the repository offers none
-- **THEN** the loop opens the pull request ready, its body opening with the line that says its
-  consistency read has not run, and requests no review
-- **AND** once the read is recorded, the loop removes that line and requests review
+- **THEN** the pull request opens as a draft, and review is requested on it
 
 ### Requirement: A role that may open only drafts hands off where the host offers none
 
@@ -2986,209 +2921,6 @@ require for a worker's run so refused or failed, and no more.
 - **AND** the Igor posts on the item the handoff `seat-budget` requires for a worker's run
   refused for that cause, where it requires one; `work-triage` defers no item for it, so a
   review of the pull request is acted on as usual
-
-### Requirement: A two-phase probe run writes its run row at the step that observes its key
-
-A two-phase probe run SHALL write, at the step observing the key it probes, one row ending all
-its probe rows, of which it has one per key, as *A row that names probe rows as ending them is their run row* has it; no
-later row SHALL name any probe row as one it ends. *The spec-check key's step is the script's
-call, or a read's first model call* gives the spec-check key's step.
-
-#### Scenario: A spec-check probe's later steps end no probe row
-
-- **WHEN** the spec-check condition is open, a first run on an issue is its probe, and the
-  script runs at the worker's commit
-- **THEN** the run row naming the probe row is written at that call
-- **AND** the read, any fix round and the review request write no row that names the probe row
-  as one it ends
-
-### Requirement: A two-phase probe run with no row at its step names its probe rows as it ends
-
-Where a two-phase probe run ends before the step of *A two-phase probe run writes its run row at
-the step that observes its key*, the row recording its end SHALL name its probe rows and so end
-them. Where no row of the run names its probe rows as rows it ends, as when the run throws before its worker or its end row fails after its last try, the run's Igor SHALL void those probe rows as `stuck-conditions`' *An Igor that took a probe item and ends with no run row voids its row* has it.
-
-#### Scenario: A spec-check probe with nothing to publish ends its probe row at its end
-
-- **WHEN** the spec-check condition is open, a first run on an issue is its probe, and the run
-  has nothing to publish, so it never calls the script
-- **THEN** the row that records the run's end names the probe row
-
-#### Scenario: A probe run that throws before its worker voids its probe rows
-
-- **WHEN** a probe run throws before its worker starts and so writes no run row
-- **THEN** it appends a void row naming each of its probe rows
-
-### Requirement: An end row in place of a probe's step row counts an unreached key as unobserved
-
-Where the row recording a two-phase probe run's end names its probe rows in place of its step
-row, it comes from a run that never reached its key's step, and SHALL count as not observing that
-key: a spec-check probe ended so settles nothing.
-
-#### Scenario: A spec-check probe that ends before calling the script settles nothing for it
-
-- **WHEN** the spec-check condition is open, a first run on an issue is its probe, and the run
-  ends with nothing to publish before it calls the script
-- **THEN** the row that records the run's end names the probe row and observes no spec-check
-  key, and the next item may probe that key
-
-### Requirement: A two-phase probe run whose step row fails voids its probe rows
-
-Where a probe run's step row failed after its last try or was refused outright, and a fresh read of the execution log does not show it, the run SHALL void its probe rows and go on to its next step, each void row recording, as #228's *A void row records whether its item was taken* has it, that its item was taken. A probe row whose void row fails lapses, unless its step row lands and ends it, even late, before the row lapses: #228's 14-minute gap is measured to its stamp, taken at its step.
-
-#### Scenario: A spec-check probe whose step row failed has its probe row voided
-
-- **WHEN** the spec-check condition is open, a first run on an issue is its probe, the script
-  runs at the worker's commit, and the row at that step could not be written after its last try
-- **THEN** the run appends a void row naming the probe row before its consistency read, and the
-  condition stays open
-- **AND** the row that later records the run's end names no probe row as one it ends
-- **AND** the next item may probe the key at once, as after any voided probe item
-
-### Requirement: A voided probe run's later rows end none of its probe rows
-
-No later row of a two-phase probe run that voided its probe rows SHALL name them as ending them,
-as an exception to #228's *A probe row names its bid, and a void row the probe row it ends*,
-under which the probe item's run row would name them.
-
-#### Scenario: A voided probe run's end row names no probe row
-
-- **WHEN** a probe run's step row failed, the run voided its probe rows, and the run then ends
-- **THEN** the row that records its end names none of those probe rows as rows it ends
-
-### Requirement: A late step row, or end row in its place, settles nothing
-
-A step row, or end row in its place, that a probe run gave up on settles nothing where it lands
-after the run's void rows, as #228's *A run row after its own void row settles nothing* has it.
-Where it lands before them, after a fresh read missed it, it SHALL settle nothing too, and each void row SHALL end its probe
-row, as exceptions to #228's *A row that names probe rows as ending them is their run row* and *A
-probe row names its bid, and a void row the probe row it ends*.
-
-#### Scenario: A step row that lands after its void rows settles nothing
-
-- **WHEN** a spec-check probe's step row got no answer on its last try, a fresh read did not
-  show it, the run voided its probe row, and the step row then lands
-- **THEN** that row settles nothing and counts as no run, though it names the probe row as one
-  it ends
-- **AND** the void row stays the row that ends the probe row
-#### Scenario: A given-up end row that lands after its void row settles nothing
-
-- **WHEN** a spec-check probe's run ends before calling the script, its end row naming the probe
-  row fails after its last try, the run voids the probe row, and the end row then lands
-- **THEN** that end row settles nothing, and the void row ends the probe row
-- **AND** the end row still counts as the run, as the run's only end row: run counting counts
-  it, and #216's rules for the row that ends a run apply to it
-
-#### Scenario: A step row stored before its void row still counts as no run
-
-- **WHEN** a spec-check probe's step row got no answer on its last try, a fresh read did not
-  show it, and the row then lands between that read and the void row the run appends, so it is
-  stored first
-- **THEN** a reader of the log, such as `conditionOf`, counts the step row as no run, since the
-  void row of the same run names the same probe row, and the void row ends the probe row
-
-### Requirement: A late step row counts as no run, and a late end row as the run
-
-A step row, or end row in its place, that a probe run gave up on and that lands, before or after
-the run's void rows, SHALL count as no run where it is a step row, and as the run where it is an
-end row, which is then the run's only one, so run counting counts each run once.
-
-#### Scenario: A late step row is not counted as a second run
-
-- **WHEN** a spec-check probe's step row got no answer on its last try, the run voided its probe
-  row and went on to end with its own end row, and the step row then lands
-- **THEN** run counting counts the run once, by its end row, and not by the late step row
-
-### Requirement: A late step row, or end row in its place, starts no cooldown
-
-A late row stored before the run's void rows, which *A late step row, or end row in its place,
-settles nothing* covers, SHALL start no cooldown and be no occurrence row, though a run row meeting
-the condition otherwise would be one: an exception to #228's *A row that starts a cooldown is its
-occurrence row* and *An occurrence row carries an identifier, and a cooldown has one occurrence
-row*. One stored after them is none by #228's *A run row after its own void row settles nothing*.
-
-#### Scenario: A late step row meeting the condition starts no cooldown
-
-- **WHEN** a spec-check probe's step row, carrying the cure key because the script could not
-  run, got no answer on its last try, a fresh read did not show it, and the row then lands before
-  the void row the run appends
-- **THEN** that row is no occurrence row and starts no cooldown, and the next item may probe the
-  key at once
-
-### Requirement: A probe run's later rows carry the probe rows they follow
-
-Every run row a two-phase probe run writes after its probe rows have ended, by its step row or a void
-row, or after it gave up on voiding them, SHALL name those probe rows in the field (`followsProbe`) that #228's *A row that continues a probe item's run is no run already under way* reads.
-
-#### Scenario: A probe run's row after its read is not read as a run already under way
-
-- **WHEN** a spec-check probe's step row landed and ended its probe row, and the script then cannot run at its call for the read commit's `Spec-check:` trailer, so a later row of the run carries the
-  spec-check cure key
-- **THEN** that row names the probe row in #228's continuation field, and no reader counts it as
-  a run already under way
-- **AND** the row settles nothing while the condition stays open, and once #228's judgement of
-  the probe's cooldown clears the condition it counts as any run's row would, as #228's *A row that continues a probe item's run is no
-  run already under way* has it
-
-### Requirement: A probe run's rows after its void count as continuing its run
-
-The rows a two-phase probe run writes after it voided its probe rows, or after it gave up on voiding them, SHALL count as #228's *A row that continues a probe item's run is no run already under way*
-counts a row continuing a probe item's run, even carrying a voided probe row's cure key; where
-the run gave up on voiding them, its rows SHALL count as continuing rows before the probe rows lapse as well as
-after, extending #228's rule past rows written once probe rows have ended.
-
-#### Scenario: A voided spec-check probe that meets the fault later settles nothing
-
-- **WHEN** a spec-check probe's step row failed and the run voided its probe row, and the script then cannot run at its call for the read commit's `Spec-check:` trailer, so a later row of the run carries the spec-check
-  cure key
-- **THEN** that row neither meets nor clears the open condition and starts no cooldown, and the
-  next item may probe the key at once, as after any voided spec-check probe item
-
-### Requirement: The spec-check key's step is the script's call, or a read's first model call
-
-The spec-check key's step SHALL be the run's first call of spec-check's script once its claim has
-been verified (after the claim settle interval, where one applies); or the finding, without a call, that it cannot run. A resume for a read that probes the key SHALL make that call before the read starts. Where
-the script then names a read due in that resume, the step SHALL instead be the return of the
-read's first model call, so the row also shows whether the read met a fault of its seat's
-keys.
-
-#### Scenario: A spec-check probe's run row lands after the read's first call
-
-- **WHEN** the spec-check condition is open, a resume for a read is its probe, its claim settles,
-  and the script runs and names the read due
-- **THEN** the run row naming the probe row is written once the read's run has spawned and its
-  first model call has returned
-- **AND** the rest of the read, any fix round and the second read write no row that names the
-  probe row
-
-#### Scenario: A first run that is the spec-check probe writes its row at the worker's commit
-
-- **WHEN** the spec-check condition is open, a first run on an issue is its probe, and the loop calls the script at the worker's commit
-- **THEN** the run row naming the probe row is written at that call, carrying
-  `instance:<role>@<host>:spec-check` where the script could not run, and the read that
-  follows writes no row that names the probe row as one it ends
-
-### Requirement: A spec-check probe row that precedes every worker observes that key alone
-
-Where a spec-check probe's run row is written before any worker of the run has started, as where
-the script cannot run or names no read due, *Which probe runs settle a condition* SHALL read
-that row as observing the spec-check key alone: as clearing it where the script ran, and as
-meeting it again where the script could not run. It SHALL observe no other key of the bid.
-
-#### Scenario: A spec-check probe resume whose script names no read clears the key
-
-- **WHEN** the spec-check condition is open, a resume for a read is its probe, and after its
-  claim settles the script runs and names no read due
-- **THEN** the run row naming the probe row is written then, starts no read, and clears the
-  spec-check key
-- **AND** a seat key of the same bid is not cleared by that row
-
-#### Scenario: A spec-check probe whose script still cannot run starts no read
-
-- **WHEN** the spec-check condition is open, a resume for a read is its probe, and the script
-  still cannot run after its claim settles
-- **THEN** the run row naming the probe row is written then, carrying
-  `instance:<role>@<host>:spec-check`, and no read starts
 
 ### Requirement: The loop's own checks run nothing from the worker's tree
 

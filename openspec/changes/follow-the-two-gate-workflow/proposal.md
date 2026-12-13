@@ -65,6 +65,9 @@ measured yet, each with a fallback.
   carrying the read's `Spec-check:` trailer records that the read covered the change. The
   loop starts that reader as a separate run, after the worker's run, and requests no review
   until such a commit is on the branch.
+- **A run publishes nothing that #216's flag could still withhold until the run ends.** #216 flags a run that met a sensitive question, and a flagged run withholds its transcript and any excerpt of its work. A two-phase run keeps its first worker's transcript, the paths it left out and each read's report in a held store, out of every reader's sight, puts off opening its pull request, and writes them only as the
+  whole run ends unflagged. A later cycle resumes a run only from that store; a run whose
+  writes the store lost starts over.
 - **The in-flight skip gains a second exception.** An Igor's own phase-one artifact carrying a
   current approval or change request is resumed rather than skipped, as an artifact of its own
   that stopped merging already is. So is one past phase one that carries a change request.
@@ -113,7 +116,8 @@ invariant's comment names the requirement it checks. Each rule the change adopts
 steps is a constant of the model, TRUE as specified, and each configuration under
 `model/negative/` sets one FALSE and must fail. CI runs every configuration, those that must
 pass and those that must fail. The model's opening comment lists what it leaves out, among
-them a lost claim, a person's stop, the fix round, the transcript, and the stuck conditions
+them a lost claim, a person's stop, the fix round, the transcript the held store keeps, a run that starts over,
+and the stuck conditions
 under which a finish is held back; the requirements on those are checked by tests alone.
 
 ## Capabilities
@@ -146,11 +150,11 @@ under which a finish is held back; the requirements on those are checked by test
   role's `budget_share`, so that work already done is not discarded.
 - `stuck-conditions`: each time spec-check's script cannot run, that counts toward a stuck
   condition as a handoff's cause does, though no handoff is posted, so that the Igor stops
-  taking items and names the cure. A role that may open only drafts hands off where a
-  repository refuses it a draft, and from the first such handoff takes no new item until it
-  sees a person's cure: `pr` added to the role's `allow`, the repository made public, or
-  drafts enabled and the Igor restarted, after which a trial draft opens. It still revises
-  open pull requests and builds merged specifications. No probe run tests for the cure.
+  taking items and names the cure; it clears at the start of a cycle that finds the script.
+  A role that may open only drafts hands off where a repository refuses it a draft, and from
+  the first such handoff starts no first run until its role file changes, as when a person
+  adds `pr` to its `allow`, or makes drafts available and then edits the file. It still revises open pull requests, and builds merged specifications outside the repositories it recorded. Neither condition takes a
+  probe run.
 - `role-config`: a role may declare `workflow: two-phase`, in the key list and as an overriding
   setting.
 - `surface-adapter`: each tracker adapter supplies a non-closing reference beside its linkage.
