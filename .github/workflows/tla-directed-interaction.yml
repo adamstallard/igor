@@ -7,13 +7,16 @@
 # - "TLC <config>": the change as specified. Each configuration the matrix
 #   below lists must pass, so a failure is a regression in the spec or the
 #   model. A configuration added to model/ runs only once it is listed.
-# - "TLC negative configurations": the model makes each rule the change
-#   needs a constant that a configuration can turn off. The job runs every
-#   model/negative/No*.cfg file, and each turns off one rule. NoMargin.cfg
-#   instead sets Margin, how far below its watermark the source reads, to 0.
-#   NoHoldOnlyAnswerable.cfg also takes the `comment` permission from the
-#   role, the only case where that rule matters. TLC must find a violation
-#   in each file, and the job fails on any file where it finds none.
+# - "TLC negative configurations": the model has a constant for each rule
+#   the change needs, which a configuration can set to turn that rule off.
+#   The job runs every model/negative/No*.cfg file, and each turns off one
+#   rule. NoMargin.cfg instead sets Margin, how far below its watermark the
+#   source reads, to 0. NoHoldOnlyAnswerable.cfg, which turns off holding the
+#   watermark only for mentions the role would answer, also takes the
+#   `comment` permission from the role, since only a role without it has
+#   mentions it would not answer. TLC must find, in each file, a violation
+#   of the property the file's comment names, and the job fails on any file
+#   where it finds none or a different one.
 #
 # To move to another tla2tools.jar release, change TLA_TOOLS_VERSION and
 # TLA_TOOLS_SHA256 together: the checksum step rejects any other file.
@@ -85,19 +88,26 @@ jobs:
         working-directory: openspec/changes/directed-interaction/model
         run: |
           # TLC exits 12 for a broken invariant and 13 for a broken temporal
-          # or action property. Any other code, including 0, fails this step.
+          # or action property. Any other code, including 0, fails this step,
+          # and so does a violation of any property but the one the
+          # configuration's comment names (check_negative.py).
           failed=""
           for cfg in negative/No*.cfg; do
             echo "::group::TLC $cfg"
             set +e
             java -XX:+UseParallelGC -cp "$RUNNER_TEMP/tla2tools.jar" tlc2.TLC \
               -workers 1 -cleanup -metadir "$RUNNER_TEMP/states-$(basename "$cfg")" \
-              -config "$cfg" Mentions.tla
+              -config "$cfg" Mentions.tla > "$RUNNER_TEMP/tlc.out" 2>&1
             code=$?
+            cat "$RUNNER_TEMP/tlc.out"
             set -e
             echo "::endgroup::"
             case $code in
-              12|13) echo "$cfg: violation found, as required" ;;
+              12|13)
+                if ! python3 check_negative.py "$cfg" "$RUNNER_TEMP/tlc.out"; then
+                  echo "::error file=openspec/changes/directed-interaction/model/$cfg::TLC broke a property other than the one this configuration names"
+                  failed="$failed $cfg"
+                fi ;;
               *) echo "::error file=openspec/changes/directed-interaction/model/$cfg::TLC exited $code; a violation was required"
                  failed="$failed $cfg" ;;
             esac

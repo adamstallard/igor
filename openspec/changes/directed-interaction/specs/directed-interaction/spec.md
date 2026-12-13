@@ -73,11 +73,11 @@ seat once the watermark was over 150 seconds past it, would be listed by no late
 
 ### Requirement: A waiting mention no run can answer is released
 
-Where a mention the mentions source holds its watermark below is deleted, or its item is deleted or
-transferred or its repository archived, and no run is answering it, the source SHALL mark it
-unanswerable, releasing its watermark, and the cycle report SHALL name it. The source SHALL do the
-same for a mention whose author's write access every read has failed to read for the 24 hours since
-the first such failure.
+Where a mention that holds the mentions source's watermark down is deleted, or its item is deleted
+or transferred, or its repository archived or no longer readable by the role's App, and no run is
+answering it, the source SHALL mark it unanswerable, so it no longer holds the watermark, and the
+cycle report SHALL name it. The source SHALL do the same for a mention whose author's write access
+every read has failed to read for the 24 hours since the first such failure.
 
 #### Scenario: A held mention whose item is deleted is released
 
@@ -90,6 +90,13 @@ the first such failure.
 - **WHEN** every read of a mention's author's write access has failed for 24 hours
 - **THEN** the mentions source marks the mention unanswerable, posts nothing, and no longer holds
   its watermark below it, and the cycle's report names it
+
+#### Scenario: A mention the App can no longer read is released
+
+- **WHEN** the role's App is removed from the repository of a mention the source holds its
+  watermark below, so reading that repository is refused
+- **THEN** the source marks the mention unanswerable and no longer holds its watermark below it
+- **AND** the cycle's report names it
 
 ### Requirement: A mentions source with no watermark finds what still waits
 
@@ -112,6 +119,14 @@ reading a repository's entire open history, as `work-discovery` forbids.
   stop
 - **THEN** the mentions source, starting with no watermark, does not hand that mention on, since it cannot tell whether the stop ended a run of the mention
 
+#### Scenario: A mention on an item closed meanwhile is not listed
+
+- **WHEN** a mention by someone with write access waits for a seat, its item is then closed, and
+  the state branch is then lost
+- **THEN** the mentions source, starting with no watermark, does not hand that mention on, since
+  it lists open items only: a loss this change accepts rather than also reading closed items,
+  and the person can mention the Igor again
+
 #### Scenario: A mention older than 30 days is not listed
 
 - **WHEN** the state branch is lost, and an open item holds a 40-day-old mention of the Igor by
@@ -133,9 +148,11 @@ reading a repository's entire open history, as `work-discovery` forbids.
 ### Requirement: A run whose records were lost may reply twice
 
 Where the state branch, with a run's start record, is lost before that run writes its end record, a
-cycle in a process that did not start the run SHALL treat its mention as unanswered unless a reply
-answering it links it. The original run may still post its own reply, so the mention may get two, a
-loss `work-discovery`'s *State is a cache and correctness never depends on it* accepts.
+cycle in another process, which has no record that the run is going, SHALL treat the mention as
+unanswered unless a reply answering the mention links to it, an exception to *A mention being
+answered counts as being acted on*. The original run may still post its own reply, so the mention
+may get two, a cost `work-discovery`'s *State is a cache and correctness never depends on it*
+accepts.
 
 #### Scenario: A run whose records were lost may reply twice
 
@@ -475,11 +492,11 @@ rule's cause if any.
 
 ### Requirement: A pause reply in a public repository quotes no refused command
 
-In a public or internal repository, the reply that a role is paused SHALL NOT quote from the cause
-a refused command, a file path, or the command a seat runs to get its token, since people outside
-the role's operators can read it. Where the cause has a cure key, that reply SHALL name the key and
-the setting the key's cure changes, in the role's or the organization's configuration. In a private
-repository the reply gives the cause in full.
+In a public or internal repository, the reply that a role is paused SHALL NOT quote, from the
+cause, a refused command, a file path, or the command a seat runs to get its token, since anyone,
+or any member of the organization, can read it. Where the cause has a cure key, that reply SHALL
+name the key and the configuration setting that applying its cure changes, in the role's or the
+organization's configuration. In a private repository the reply gives the cause in full.
 
 #### Scenario: A public repository's pause reply leaves out the refused command
 
@@ -487,6 +504,12 @@ repository the reply gives the cause in full.
   the Igor on an issue in a public repository
 - **THEN** the reply names the condition's cure key and the setting to change
 - **AND** it does not quote the refused command
+
+#### Scenario: A private repository's pause reply gives the cause in full
+
+- **WHEN** a condition on a refused command stops the role, and someone with write access mentions
+  the Igor in a private repository
+- **THEN** the reply gives the cause in full, the refused command included
 
 #### Scenario: A seat's token path stays out of an internal repository's pause reply
 
@@ -821,14 +844,13 @@ wait, and SHALL be answered once the share allows.
 - **WHEN** a run answers a mention
 - **THEN** its entry in the execution log marks it as answering one
 
-### Requirement: A conversation share of 0 turns answering off, and a requester share of 0 is refused
+### Requirement: A conversation share of 0 turns answering off
 
-A `conversation_share` of 0 SHALL turn answering off: the role SHALL start no answering run and
-post no reply that a mention waits, whether for the share, a seat or a pause, and the mentions
-source SHALL NOT hold its watermark below a mention in order to answer it. A mention MAY still
-start a pickup of an open issue. Igor SHALL log once, when it loads the role, that answering is
-off. A `requester_share` of 0 SHALL be refused at load, since every requester's mentions would then
-wait for good.
+A `conversation_share` of 0 SHALL turn answering off, overriding every rule for a waiting mention:
+the role SHALL start no answering run and post no reply that a mention waits, whether for the
+share, a seat or a pause, and the mentions source SHALL NOT hold its watermark below a mention to
+answer it. A mention MAY still start a pickup of an open issue. Igor SHALL log once, at load, that
+answering is off.
 
 #### Scenario: A conversation share of 0 turns answering off
 
@@ -843,6 +865,12 @@ wait for good.
 - **WHEN** a role sets `conversation_share: 0`, and someone with write access asks its Igor to fix
   an open issue in the role's lane that nobody holds
 - **THEN** the Igor picks up the issue as it would with answering on
+
+### Requirement: A requester share of 0 is refused
+
+A `requester_share` of 0 SHALL be refused at load, not read as answering off, since it would leave
+every requester's mentions waiting for good while the share it divides still allows answering;
+`conversation_share: 0` is how a role answers no one.
 
 #### Scenario: A requester share of 0 is refused
 
@@ -977,12 +1005,12 @@ in for them.
 
 ### Requirement: A person with write access can have an Igor file an issue
 
-Asked by someone with write access, where a mention may get work or the role claims on
-another tracker, the Igor SHALL open an issue on the claiming tracker, in the item's repository
-where that is GitHub, with what was asked, linking the mention and naming who asked, unless an
-issue already links the mention. No `@` in the issue SHALL notify anybody. The run that files the
-issue SHALL NOT work it; the issue enters discovery like any other. A role whose `allow` lacks
-`issue` SHALL NOT file one.
+Asked by someone with write access, where a mention may get work under *A mention narrows what an
+Igor may do*, or where the role claims on another tracker, so only an issue there can carry the
+work, the Igor SHALL open an issue on the claiming tracker with what was asked, linking the mention
+and naming who asked, unless an issue already links it. On GitHub it goes in the repository of the
+issue the work is for. No `@` in the issue SHALL notify anybody. The run that files it SHALL NOT
+work it.
 
 #### Scenario: Asked to file an issue by someone with write access
 
@@ -1023,6 +1051,18 @@ issue SHALL NOT work it; the issue enters discovery like any other. A role whose
 
 - **WHEN** an Igor whose role does not grant opening issues is asked to file one
 - **THEN** it declines, as it would decline any action its role does not grant
+
+### Requirement: Filing an issue for a mention needs the `issue` action
+
+A role without `issue` in `allow` SHALL NOT file an issue for a mention, save one it opens on the
+claiming tracker to claim the mention's work, which is how that work is claimed. A filed issue
+enters discovery like any other.
+
+#### Scenario: A role without the action files no issue
+
+- **WHEN** a role whose `allow` lacks `issue` is asked by someone with write access to file an
+  issue
+- **THEN** the Igor files nothing
 
 ### Requirement: An issue filed away from a private repository carries no words
 

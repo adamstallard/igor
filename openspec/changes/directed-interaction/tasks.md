@@ -50,7 +50,9 @@
       cannot tell whether such a stop ended a run of it; and no reply that counts as its answer
       under 1.2c links it; a reply giving only the hour seats return, or saying the role is paused
       or waits for the share, does not count. Hand them on as a read since the watermark would. A
-      mention on an item closed meanwhile is not found: the item no longer takes work. Never GitHub
+      waiting mention on an item closed meanwhile is not found, since the listing reads open
+      items only; that loss is accepted rather than also reading closed items' history, and
+      the person can mention the Igor again. Never GitHub
       search, as in 1.1. Accept the one duplicate reply a run in flight when its records were lost
       can cause; do not guard it
 - [ ] 1.2 Carry provenance on a candidate: requested by whom, and their words, cut to their first 1,000
@@ -141,7 +143,8 @@
 - [ ] 2.0c Before relying on 2.1, read the endpoint once with the installation token for a
       collaborator with write access only and for a non-collaborator, and record each response's
       `user.permissions.push` (design.md)
-- [ ] 2.0b Have the cycle report count mentions dropped because the permission read failed
+- [ ] 2.0b Have the cycle report count mentions held because the permission read failed, and
+      name each released after 24 hours of failed reads (1.1b)
 - [ ] 2.0a Have a run answering a mention on a pull request from a fork run none of the role's
       `commands` on its head, and start its worker with no settings read from the checked-out
       tree (`claude -p --setting-sources user`), so a `.claude/settings.json` in the fork's code
@@ -318,8 +321,9 @@
 ## 8. Filing an issue, and answering an Igor's own question
 
 - [ ] 8.1 A new role action, `issue`, for opening an issue, added to `ACTIONS` in `src/role.ts`
-      and granted nowhere by default. Leave the chat path in `src/chat.ts` unchecked: the issue
-      it opens for a chat request needs no `issue`
+      and granted nowhere by default. Do not gate the chat path in `src/chat.ts` on `issue`: the
+      issue it opens for a chat request needs no `issue`, and nor does an issue opened on the
+      claiming tracker to claim a mention's work (3.1)
 - [ ] 8.2 Asked by someone with write access where a mention may get work done, claim the item;
       where the role claims on another tracker, take no claim, since `work-claiming` lets no claim be taken on GitHub there. Then
       look for an issue that already links the mention, and file one only if none does: in the
@@ -416,6 +420,10 @@
         #171's four scenarios, *A seat file that fails to decrypt opens at once*, *A
         malformed seat file opens at once*, *A good read clears the decryption condition* and *A
         seat under a read-cleared condition is observed only by reading*.
+      - from #171 too, its rewording of two scenarios already in this change's copy of that
+        requirement: *A first occurrence is not a condition*, whose WHEN excepts a refused App
+        credential and a read-cleared condition, and *The record says which kind of idle this
+        is*, which adds holding back at a seat's line, #143's term, to the kinds it tells apart.
 
       #216 adds a `work-triage` requirement, *No run works a flagged-held item until it is
       released*: an item held for a question that #216 flags gets no run, this change's answer

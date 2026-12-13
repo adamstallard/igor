@@ -109,7 +109,7 @@
   private setup. The key and setting are
   enough for a person who can change that configuration to find the fix.
   Evidence: a public repository is visible to everyone on the internet, [GitHub docs](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility)
-- **Rationale: A conversation share of 0 turns answering off, and a requester share of 0 is refused.**
+- **Rationale: A conversation share of 0 turns answering off.**
   A `conversation_share` of 0 turns answering off because a role that
   comments as part of its work needs an off switch: leaving `comment` out of `allow` would stop
   its work's own comments too. With answering off, no mention waits for an answer, so none holds
@@ -171,7 +171,10 @@
   Evidence: #156 settles that on GitHub every Igor is a GitHub App, and rules out one Igor's review acting on another Igor's work, [#156](https://github.com/adamstallard/igor/pull/156)
 - **Rationale: A person with write access can have an Igor file an issue.**
   The issue goes in the repository of the item the work is for, where that work is tracked: for a mention on the Igor's pull request, the repository of the issue the pull request is for. Filing grants nothing, since a person with write access to the repository it lands in could
-  open the issue themselves. Where the role claims on another tracker, the issue goes there
+  open the issue themselves. An issue opened on the claiming tracker only to claim a mention's
+  work needs no `issue` in `allow`, as the chat path's issue needs none: it is how the work is
+  claimed, not a filing someone asked for, and requiring `issue` would leave a role that claims
+  on Linear unable to do any work a mention asks for. Where the role claims on another tracker, the issue goes there
   instead, the tracker where `work-claiming` files a chat request's issue; from a private
   repository, when filed anywhere but the mention's own repository, it carries only a link and the
   requester's name, as the entry
