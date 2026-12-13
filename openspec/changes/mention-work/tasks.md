@@ -2,7 +2,8 @@
 
 - [x] 0.1 TLA+ models in `model/`: `Filing.tla`, of a filing run, its intent record and the
       serving process's fixed reply, and `Ties.tla`, of a mention's candidates under the cap on
-      model calls, each with its configuration and negative configurations, run in CI by
+      model calls, where triage drops one of two tied mentions and the source's read of the dropped mention by
+      its id brings it back, each with its configuration and negative configurations, run in CI by
       `.github/workflows/tla-mention-work.yml`. Keep them passing as the rules below change
 
 ## 1. What a mention may get
@@ -56,7 +57,8 @@
 - [ ] 1.8 Tests: a request is screened like any other candidate; an answer that acts claims
       first; a claim that fails leaves only an answer; a mention on a held or closed item that
       asks for work gets an answer only; a writer of one repository files nothing in another; a
-      mention's candidate that ties on `updatedAt` is not dropped; a claim left by a crashed
+      mention's candidate that triage drops on a tie on `updatedAt` is handed on again by its id
+      the next cycle; a claim left by a crashed
       process holds nothing back; a role without `comment` starts nothing for a mention; a role
       claiming on Linear answers a request for work and claims, files and works nothing
 - [ ] 1.9 Give a role whose claiming tracker is not GitHub no work from a mention, filing
@@ -71,8 +73,9 @@
       run spends nothing (4.2). Check the share after triage, so a
       mention that triage hands on as a pickup is never held for the share, while one acting
       on a chosen option is. With `conversation_share` at 0, a
-      mention may still start a pickup, and one held back for a seat or a pause still keeps the
-      watermark below it, though no reply says it waits
+      mention may still start a pickup, and one held back for a seat or a pause still waits, as
+      `directed-interaction`'s task 1.1 keeps waiting mentions, until triage judges it, then
+      only while it waits for its pickup to start; no reply says it waits
 - [ ] 2.2 Keep the triage verdict of a mention waiting for the share in the execution log, as its
       kind of work its verdict names (pickup, option or filing) and any chosen option, with none
       of the mention's words, so that
@@ -122,18 +125,20 @@
       unanswerable. Give the filing run's run row no seat and no cost, and a cure key only where
       its own GitHub call failed on one, such as a refused App credential. In the GitHub adapter's
       `createIssue`, so that every issue it opens notifies nobody, the chat path's included, write
-      U+200B (zero-width space) right after every `@` in the title and body, inside code too, as
+      U+200B (zero-width space) right after every `@` in the title and body outside code, a package scope such as
+      `@types/node` included, as
       `surface-adapter`'s *A tracker adapter opens an issue* says, except an `@` inside a URL or
       right after a letter, digit, `.`, `-` or `_`, as in `git@github.com`, which a reader may
       copy and which GitHub did not read as a mention when the App opened issue 55 of
-      igor-throwaway-tests on 2026-12-13. Do not wrap copied words in a code span
+      igor-throwaway-tests on 2026-12-13. Leave an `@` inside a code span or block as written,
+      finding code as GitHub's Markdown does, so that a backtick with no partner opens no code span. Do not wrap copied words in a code span
       instead: a backtick or blank line in them would end the span early and leave the rest able
       to mention. Accept the second issue that a lost state branch can cause, as *A filing run
       records its intent before it files* does. Do not work the issue
 - [ ] 4.3 Where an execution-log record of a filed issue names a mention, and the mention has no reply counting as its answer under `directed-interaction`'s task 1.2c and no run under way (1.5), have the serving process post a fixed-text reply with the issue's link in
       the cycle that finds this, starting no run and spending no share, and have
-            `directed-interaction`'s mentions source (its task 1.2c) keep the mention unanswered, holding
-      its watermark, until that reply exists, unless 1.5 skips it
+            `directed-interaction`'s mentions source (its task 1.2c) keep the mention unanswered and waiting
+      until that reply exists, unless the source skips it as task 1.5 says
 - [x] 4.4 Filing an issue, and claiming a mention's work, on a tracker other than GitHub, such
       as Linear: moved, with its rules, its measurement of Linear's search and its tasks, to
       [#251](https://github.com/adamstallard/igor/issues/251) for whoever adds a Linear adapter,

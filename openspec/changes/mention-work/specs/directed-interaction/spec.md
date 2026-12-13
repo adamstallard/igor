@@ -128,27 +128,27 @@ mention starts is answering, except a filing run, which spends nothing.
   asking for work on an open issue that triage would work
 - **THEN** the issue is picked up as any discovered item is, and nothing says it waits
 
-### Requirement: A mention's pickup that waits keeps the watermark below it
+### Requirement: A held mention waits for triage even with answering off
 
-The mentions source SHALL keep its watermark below a mention held back for a seat or a pause, even
-with `conversation_share` at 0, until triage has judged it; where triage makes its run a pickup,
-until the pickup starts; and where triage makes it answering with the share at 0, no longer. Only
-triage tells a pickup from an answer. This is an exception to *A conversation share of 0 turns
-answering off*. With the share at 0, no reply says the mention waits.
+A mention held back for a seat or a pause SHALL wait, as `directed-interaction`'s *A mention waits
+until it is answered* says, even with `conversation_share` at 0, until triage judges it. Where
+triage makes its run a pickup, it SHALL wait until the pickup starts. Where triage makes it
+answering with the share at 0, it SHALL stop waiting, unanswered and with nothing posted. This is
+an exception to *A conversation share of 0 turns answering off*, under which no mention waits.
 
 #### Scenario: A pickup held for a seat with answering off is not lost
 
 - **WHEN** a role sets `conversation_share: 0`, someone with write access asks its Igor to fix an
   open issue triage would work, and no seat has headroom
-- **THEN** no reply says the mention waits, the watermark stays below it, and the issue is picked
+- **THEN** no reply says the mention waits, it still waits, and the issue is picked
   up once a seat returns
 
 #### Scenario: An answer held for a seat with answering off is released once triaged
 
 - **WHEN** a role sets `conversation_share: 0`, someone with write access chooses an option on the
   Igor's pull request while no seat has headroom, and a seat then returns
-- **THEN** triage makes the mention's run answering, so the mentions source no longer keeps its
-  watermark below the mention, and nothing is posted or run for it
+- **THEN** triage's verdict classes the mention as answering, so it stops waiting, unanswered,
+  and nothing is posted or run for it
 
 ### Requirement: A run doing work gets the issue it works in full
 
@@ -561,7 +561,7 @@ mention. Where the reply fails, the run SHALL mark the mention unanswerable.
 
 A mention on a role whose `allow` lacks `comment` SHALL get no work, filing included, as it gets no
 answer under `directed-interaction`'s *A role that may not comment answers no mention*.
-`directed-interaction` holds no watermark for such a role's mentions and lets it post nothing, so a
+`directed-interaction` keeps no such mention waiting, and the role posts nothing for it, so a
 mention's work could neither wait for a seat nor be linked to the mention.
 
 #### Scenario: A role that may not comment starts nothing for a mention

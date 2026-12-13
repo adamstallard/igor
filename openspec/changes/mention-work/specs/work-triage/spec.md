@@ -63,17 +63,3 @@ discovery's watermark may pass it, as it may not pass a candidate left untriaged
   mention asks for work
 - **THEN** triage considers it once, as the mention's candidate
 - **AND** discovery's watermark moves past the issue, as past any candidate triage decided
-
-### Requirement: A mention's candidate left untriaged on a tie is not dropped
-
-Where a cycle's cap on model calls leaves a mention's candidate untriaged, and it shares its
-`updatedAt` with a candidate from the mentions source that triage took that cycle, it SHALL NOT be
-dropped, an exception to *A candidate left untriaged is not a candidate triage decided about*.
-
-#### Scenario: A mention's tie is not conceded
-
-- **WHEN** a mention's candidate is left untriaged and shares its `updatedAt` with one the
-  mentions source triaged in that cycle
-- **THEN** the candidate is not dropped, and the mentions source keeps its watermark below the
-  mention, as `directed-interaction` requires for every mention it handed on or held back that
-  the role would handle, until that mention is answered or marked unanswerable

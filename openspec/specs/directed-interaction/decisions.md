@@ -91,6 +91,7 @@
   long, each read once a cycle. That cost is accepted because releasing a mention would drop a
   request nobody had answered, while the pause reply has told its author why the answer waits.
   Evidence: with the watermark moved to each cycle's read and held below nothing, TLC finds every writer's mention answered or released, except one deleted before any read handed it on or one the 30-day listing misses: through crashes and runs failing on a spent seat in `model/Mentions.cfg`, and through crashes and a state branch lost once in `model/MentionsLost.cfg`, both against `model/Mentions.tla`, [directed-interaction model](../../changes/directed-interaction/model/Mentions.tla)
+  Evidence: a mention's candidate that work-triage drops on a tie on `updatedAt` is handed on again by the read by id the next cycle: TLC finds every mention triaged with the read on, `model/Ties.cfg`, and `EveryMentionTriaged` violated with it off, `model/negative/Ties/NoReadById.cfg`, both against `model/Ties.tla`, [mention-work model](../../changes/mention-work/model/Ties.tla)
   Evidence: on 2026-12-13 a REST read of a transferred issue at its old address answered `301` with its new one, and its comment got a new id and URL, [directed-interaction design](../../changes/directed-interaction/design.md)
 - **Rationale: A waiting mention no run can answer is released.**
   A mention held back, such as for a seat, starts no run until its cause ends. If the mention or
@@ -296,11 +297,11 @@
   share once triaged, and cannot test a refused command's fault.
   Evidence: triage's model stage reads each candidate that reaches it, [work-triage spec](../work-triage/spec.md)
 - **Rationale: A role that may not comment gets no work from a mention.**
-  `directed-interaction` holds no watermark for a mention on such a role and lets it post nothing
-  for one. Work a mention got there could not wait for a seat, since nothing would bring the
+  `directed-interaction` keeps no mention to such a role waiting, and the role posts nothing for
+  one. Work a mention got there could not wait for a seat, since nothing would bring the
   mention back, and could not be linked to the mention, though every run a mention starts ends by
   linking it. Discovery still works the item where its query returns it.
-  Evidence: with the watermark held for every writer's mention, a role without `comment` pins it below a mention it never answers, `model/negative/NoHoldOnlyAnswerable.cfg` against `model/Mentions.tla`, [directed-interaction model](../../changes/directed-interaction/model/Mentions.tla)
+  Evidence: `directed-interaction` keeps no mention to such a role waiting, since in its model's negative configuration, where every writer's mention waits, a role without `comment` keeps a mention it never answers waiting for good, `model/negative/NoHoldOnlyAnswerable.cfg` against `model/Mentions.tla`, [directed-interaction model](../../changes/directed-interaction/model/Mentions.tla)
 - **Rationale: A role that claims elsewhere than GitHub gets only answers.**
   This change has a mention's work claimed first, and a role whose claiming tracker is Linear
   would claim there, through a Linear adapter `main` does not have, so no test could check the
