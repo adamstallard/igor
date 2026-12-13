@@ -122,9 +122,11 @@
       kind that every reader counting runs, that rebuild included, skips. That way the fault counts
       as recurring and the condition stays. A probe run that fails on its own condition's fault
       posts no reply that it could not answer, and its mention stays held, to be answered once the
-      condition clears. A run that runs no commands, such as one on a fork's pull request (2.0a),
-      cannot hit a condition about a refused command, so such a mention never probes one; where no
-      held mention could, the condition waits for a discovered item to probe it
+      condition clears. An answer-only run never probes a condition about a refused command. It
+      may answer without running any command, and would then clear the condition uncured. On a
+      fork's pull request (2.0a), a run answering a mention runs none of the role's commands at
+      all. Where no held mention could probe the condition, it waits for a discovered item to
+      probe it, or for a person to cure the fault
 - [ ] 1.3 Requests are their own source and are considered first
 - [ ] 1.4 Tests: mentioned outside the query reaches triage; a stranger's mention outside it
       does not; a request is screened like any other candidate; an answered mention is not
@@ -276,8 +278,9 @@
       waiting because the share, or its requester's part of it, is spent, linking it and saying the answer waits until the share
       allows, only if no such reply links it yet and the role's `allow` has `comment`; that reply
       does not answer the mention, and posting it is not an answering run
-- [ ] 5.1 A `conversation_share` key in the role file, merged monotonically, the smaller value
-      winning. Where it is 0, answering is off: the role starts no answering run,
+- [ ] 5.1 A `conversation_share` key in the role file, merged monotonically: a role
+      file that sets it above the value it inherits from the organization or a base role is
+      refused at load, as for any widened permission. Where it is 0, answering is off: the role starts no answering run,
       posts no reply that a mention waits, whether for the share, a seat or a pause, and never
       holds its watermark below a mention to answer it; a mention may still start a pickup of an
       open issue. Igor logs once at load that answering is off. A role that comments as part of

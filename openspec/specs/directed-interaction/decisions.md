@@ -20,9 +20,10 @@
   request's new update time some seconds after a review or line comment, stamped with that
   event's earlier time, so a read from the watermark exactly would pass over it for good. The
   longest delay measured was 14 seconds, one sample accurate to about 1.5 seconds either way;
-  150 seconds is ten times that, rounded up, a factor that leaves room for delays longer than the few seen. The wide margin costs only re-reading two and a half
-  minutes of changes, of which the source drops by id each mention it handed on that is already
-  answered.
+  150 seconds is ten times that, rounded up. The factor of ten is not fitted to data, since each
+  lag was measured once; it is a starting value that leaves room for delays longer than the few
+  seen. The wide margin costs only re-reading two and a half minutes of changes, and among them
+  the source drops by id each mention it already handed on that is answered.
   Evidence: on 2026-12-05 a comment-only review moved its pull request's `updated_at` in REST, GraphQL and search, but the new value showed 10 to 12 seconds after the review, stamped with the review's `submitted_at`, and `issues?since=` still left the pull request out 4 seconds after, [PR 35 in igor-throwaway-tests](https://github.com/adamstallard/igor-throwaway-tests/pull/35)
   Evidence: on 2026-12-12, on a draft pull request opened by one GitHub App, another App's approval showed in the pull request's `updated_at` 12 seconds late and in `issues?since=` 14 seconds late, and its line comment showed in `updated_at` 11 seconds late and in `issues?since=` 13 seconds late, though `pulls/comments?since=` listed that comment after 3 seconds, [PR 51 in igor-throwaway-tests](https://github.com/adamstallard/igor-throwaway-tests/pull/51)
   Evidence: on 2026-12-12 an edit to a comment on that pull request moved the pull request's `updated_at` to the edit's own time, and `issues?since=` listed the pull request 4 seconds after the edit, [PR 51 in igor-throwaway-tests](https://github.com/adamstallard/igor-throwaway-tests/pull/51)
@@ -107,10 +108,10 @@
   repository, every member of the organization in an internal one, and outside collaborators in
   a private one. So in every repository the reply names the cure key and the setting to change,
   in the role's or the organization's configuration, and quotes no refused command, file path or
-  token command. One rule for every repository is also simpler than one per visibility. The key
+  token command. The key
   and setting tell a person who can change that configuration where the fix goes, and the
-  details, such as the refused command itself, are in the execution log, which that person can
-  read.
+  details, such as the refused command itself, are in the execution log on the state branch,
+  which the role's operators read.
   Evidence: a public repository is visible to everyone on the internet, [GitHub docs](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility)
   Evidence: an outside collaborator added to a private repository can read it without being a member of the organization, [GitHub docs](https://docs.github.com/en/organizations/managing-user-access-to-your-organizations-repositories/managing-outside-collaborators/adding-outside-collaborators-to-repositories-in-your-organization)
 - **Rationale: A conversation share of 0 turns answering off.**
@@ -134,8 +135,9 @@
   holds back every mention the role would answer, so for a role whose only incoming work is
   mentions, nothing but a held mention could ever be the probe; without one, that role's
   condition would never clear. So the earliest held mention is the probe, provided its run could
-  hit the condition's fault: a run with no commands cannot hit a refused-command condition, and
-  would finish without testing the fault, clearing the condition uncured. A refused-command condition on a role whose held mentions cannot
+  hit the condition's fault. An answer-only run never probes a refused-command condition: it may
+  answer, as for "why does this fail?", without running a command, and would then finish without
+  testing the fault, clearing the condition uncured. A refused-command condition on a role whose held mentions cannot
   hit it then waits for a discovered item, or for a person to cure the fault, since clearing it
   uncured would only restart the failures it stopped. #228, which archives before this change,
   lets a scope take its probe item only where its claim on the item holds, and an answer-only
@@ -158,9 +160,10 @@
   that is not the claiming tracker, such as Discord. A role that claims on Linear can then act on
   a mention on GitHub, as it acts on a request in a Discord channel.
   Evidence: a request on a surface that is not the claiming tracker is claimed on the claiming tracker, [work-claiming spec](../work-claiming/spec.md)
-- **Rationale: An issue filed away from a private repository carries no words.**
+- **Rationale: An issue filed outside a repository that is not public copies none of its words.**
   People in the claiming tracker's workspace, or readers of another repository, may have no access
-  to the private repository, so copying its words there would show them to readers it keeps out. A link
+  to a repository that is not public, private or internal, so copying its words there would show
+  them to readers it keeps out. A link
   shows them only to whoever can open the mention.
   Evidence: a private repository's issues are visible only to people given access to it, [GitHub's repository visibility docs](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility)
 - **Rationale: An answer to a question the Igor asked may be acted on.**
@@ -181,8 +184,8 @@
   on Linear unable to do any work a mention asks for. Where the role claims on another tracker, the issue goes there
   instead, the tracker where `work-claiming` files a chat request's issue; from a private
   repository, when filed anywhere but the mention's own repository, it carries only a link and the
-  requester's name, as the entry
-  *An issue filed away from a private repository carries no words* explains. No `@` in the issue notifies anybody, which keeps the people a
+  requester's name, as the rationale entry
+  *An issue filed outside a repository that is not public copies none of its words* explains. The Igor makes sure no `@` in the issue notifies anybody, which keeps the people a
   request names from being pinged by an issue they did not ask for. Each `@` is followed by
   U+200B, a zero-width space, rather than the copied words being wrapped in a code span, which a
   backtick or blank line in them would end early. Writing `@` as `&#64;` does not work either: it

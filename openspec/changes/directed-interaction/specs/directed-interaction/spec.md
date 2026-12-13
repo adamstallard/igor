@@ -151,8 +151,7 @@ Where the state branch, with a run's start record, is lost before that run write
 cycle in another process, which has no record that the run is going, SHALL treat the mention as
 unanswered unless a reply answering the mention links to it, an exception to *A mention being
 answered counts as being acted on*. The original run may still post its own reply, so the mention
-may get two, a cost `work-discovery`'s *State is a cache and correctness never depends on it*
-accepts.
+may get two, a cost this change accepts.
 
 #### Scenario: A run whose records were lost may reply twice
 
@@ -438,10 +437,9 @@ mention, or where no hour can be stated, as for a spent `budget_share`.
 
 Where a rule in force other than a spent seat or `budget_share` stops the role's new runs, the
 mentions source SHALL hold back each mention the role would answer, save a stop or a go-ahead
-lifting one, until the rule lifts. Once a pausing `stuck-conditions` condition's probe is due, the
-earliest-posted held mention whose run could hit that fault SHALL be one of its probe items. The
-source SHALL reply once to each held mention, linking it, that the role is paused, giving the
-rule's cause if any.
+lifting one, until the rule lifts. The source SHALL reply once to each held mention, linking it,
+saying that the role is paused and why, where the rule gives a cause, within the limits of *A pause
+reply quotes no setup detail*.
 
 #### Scenario: A paused role says what would cure it
 
@@ -462,6 +460,20 @@ rule's cause if any.
   mention is still held back
 - **THEN** it posts no second reply, whatever now pauses the role
 
+#### Scenario: A mention held for a pause is answered once the pause ends
+
+- **WHEN** the rule that stopped the role's new runs lets them start again, as when a condition
+  clears
+- **THEN** the mention is answered
+
+### Requirement: A held mention probes the condition that paused its role
+
+Once a pausing `stuck-conditions` condition's probe is due, the earliest-posted mention held for it
+whose run would do what the condition's fault is about, such as reading a seat's token, SHALL be a
+probe item of the condition, beside any other `stuck-conditions` allows. An answer-only run, one
+that only answers a mention, SHALL NOT probe a condition about a refused command, since it may
+answer without running a command and would then clear the condition uncured.
+
 #### Scenario: A held mention is the condition's probe
 
 - **WHEN** a condition pauses the role, holding mentions back, and its probe is due as
@@ -479,16 +491,10 @@ rule's cause if any.
 #### Scenario: A mention does not probe a condition its run cannot hit
 
 - **WHEN** a condition about a refused command stops the role, its probe is due, and every
-  held mention is on a pull request from a fork, where *An answer runs no commands on a fork's code* forbids each mention's run to
-  run commands
+  held mention is one *A mention narrows what an Igor may do* allows only an answer, so its run
+  may run no command
 - **THEN** no held mention is its probe, and the mentions stay held until a discovered item
   probes the condition and it clears
-
-#### Scenario: A mention held for a pause is answered once the pause ends
-
-- **WHEN** the rule that stopped the role's new runs lets them start again, as when a condition
-  clears
-- **THEN** the mention is answered
 
 ### Requirement: A pause reply quotes no setup detail
 
@@ -984,9 +990,9 @@ an interpretation, and the number of such questions SHALL NOT be capped. The ite
 ### Requirement: A requested item records who asked and what they said
 
 Where work is done because somebody asked, the run's entry in the execution log on the state branch
-SHALL name the requester and carry their words, except that words from a private repository SHALL
-NOT be written to that entry on a state branch in a public repository; a link to the mention stands
-in for them.
+SHALL name the requester and carry their words, except that words from a repository that is not
+public, private or internal, SHALL NOT be written to that entry where the state branch's repository
+is public; a link to the mention stands in for them.
 
 #### Scenario: A request is traceable to its requester
 
@@ -1048,11 +1054,6 @@ work it.
 - **WHEN** a filed issue matches a role's query and lane
 - **THEN** that role's Igor finds and triages it as it would any issue, whichever Igor filed it
 
-#### Scenario: A role that may not open issues does not
-
-- **WHEN** an Igor whose role does not grant opening issues is asked to file one
-- **THEN** it declines, as it would decline any action its role does not grant
-
 ### Requirement: Filing an issue for a mention needs the `issue` action
 
 A role without `issue` in `allow` SHALL NOT file an issue for a mention, save one it opens on the
@@ -1065,13 +1066,13 @@ enters discovery like any other.
   issue
 - **THEN** the Igor files nothing
 
-### Requirement: An issue filed away from a private repository carries no words
+### Requirement: An issue filed outside a repository that is not public copies none of its words
 
-This requirement overrides what *A person with write access can have an Igor file an issue* says
-of carrying what was asked. Where a mention on a private repository asks for an issue that the Igor
-files anywhere but in that repository, on another tracker or in another repository, the issue SHALL
-link the mention and name who asked, and SHALL copy no words from the mention or its item, so they
-stay where only the repository's collaborators can read them.
+This requirement overrides what *A person with write access can have an Igor file an issue* says of
+carrying what was asked. Where a mention on a repository that is not public, private or internal,
+asks for an issue that the Igor files anywhere but in that repository, on another tracker or in
+another repository, the issue SHALL link the mention and name who asked, and SHALL copy no words
+from the mention or its item, so they stay where only the repository's readers can read them.
 
 #### Scenario: A private repository's request reaches Linear as a link
 
