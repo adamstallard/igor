@@ -127,12 +127,10 @@ step of it counts as any does.
 
 ### Requirement: A probe row holds back no run its condition lets start
 
-Though #228's *What ends a probe row* has a probe row hold its key's scope, a probe
-row SHALL hold back no resume that finishes a run cut short (save while the App credential's
-condition is open) and, while the drafts condition is open, no resume
-of an artifact already open, no mention the role answers as usual and no build that follows a merged
-specification: these runs start
-while the condition stops the scope, by the rules above, so its probe stops them no more than the condition does.
+#228's *What ends a probe row* also sets up a probe row's hold on its scope, yet a probe row SHALL hold back no resume that finishes a run cut short (save while the App
+credential's condition is open) and, while the drafts condition is open, no resume of an artifact
+already open, no mention answered as usual and no build after a merged specification: `stuck-conditions`' own rules let these runs start while the condition stops the
+scope, so its probe row SHALL stop them no more.
 
 #### Scenario: A finish runs while a probe row holds the role
 
@@ -140,6 +138,12 @@ while the condition stops the scope, by the rules above, so its probe stops them
   role's scope, and a run of the role was cut short
   after its push
 - **THEN** a cycle finishes that run while the probe runs
+
+#### Scenario: A mention is answered while the drafts probe runs
+
+- **WHEN** the drafts condition is open, its probe row holds the role's scope, and someone with write access mentions
+  the Igor on a pull request the role opened
+- **THEN** the mention is answered as usual while the probe runs
 
 #### Scenario: A revision runs while the drafts probe runs
 
@@ -330,19 +334,19 @@ under which a voided probe item settles nothing; a taken item used up the probe 
 
 ### Requirement: A further drafts cooldown starts only where no meeting row started one
 
-Where a row meeting the drafts condition is stored after a drafts probe's probe row and ahead of
-its end row or void row, that row starts the next cooldown, and the end or void row
-SHALL start no further cooldown, as an exception to *A drafts
-probe that settles nothing is followed by a cooldown* and *A taken drafts probe's void row starts
-a further cooldown*: a cooldown has one occurrence row, under #228's *An occurrence row
-carries an identifier, and a cooldown has one occurrence row*.
+Where a row meeting the drafts condition counts in the cooldown a drafts probe's probe row names,
+and is stored ahead of the end row or void row that would start that probe's further cooldown,
+that end or void row SHALL start none, as an exception to *A drafts probe that settles nothing is
+followed by a cooldown* and *A taken drafts probe's void row starts a further cooldown*: the
+meeting row starts the next one, and under #228 a cooldown has one occurrence row.
 
 #### Scenario: A build's refused draft while the probe runs leaves the probe's end row starting nothing
 
 - **WHEN** a build's draft is refused while the drafts probe runs, its row is stored ahead of the
   probe's end row, and the probe's run opens no pull request
-- **THEN** the build's row, the first row meeting the condition since the cooldown before the
-  probe, starts the next cooldown, as #228's *A row that starts a cooldown is its occurrence
+- **THEN** the build's row, the first row meeting the condition in the cooldown the probe row
+  names, starts the next cooldown, since under #228 a cooldown takes in meeting rows until a
+  new occurrence row starts the next, even after its wait has passed and its probe is running, as #228's *A row that starts a cooldown is its occurrence
   row* has it, and the probe's end row starts none
 - **AND** where the probe was voided with its item taken instead, its void row starts none
   either

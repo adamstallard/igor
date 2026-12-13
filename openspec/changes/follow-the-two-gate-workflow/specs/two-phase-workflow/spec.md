@@ -3044,7 +3044,7 @@ drafts key *A drafts probe that settles nothing is followed by a cooldown* appli
 
 ### Requirement: A two-phase probe run whose step row fails voids its probe rows
 
-Where a probe run's step row failed after its last try or was refused outright, and a fresh read of the execution log does not show it, the run SHALL void its probe rows and go on to its next step, each void row recording, as #228's *A void row records whether its item was taken* has it, that its item was taken. A probe row whose void row fails lapses, unless its step row lands and ends it, late or not: #228's 14-minute gap is measured to its stamp, taken at its step.
+Where a probe run's step row failed after its last try or was refused outright, and a fresh read of the execution log does not show it, the run SHALL void its probe rows and go on to its next step, each void row recording, as #228's *A void row records whether its item was taken* has it, that its item was taken. A probe row whose void row fails lapses, unless its step row lands and ends it, even late, before the row lapses: #228's 14-minute gap is measured to its stamp, taken at its step.
 
 #### Scenario: A drafts probe whose pull request opened but whose row failed is voided
 
@@ -3110,6 +3110,20 @@ the run's only one, count as no run, and each void row SHALL end its probe row, 
   stored first
 - **THEN** a reader of the log, such as `conditionOf`, counts the step row as no run, since the
   void row of the same run names the same probe row, and the void row ends the probe row
+
+### Requirement: A late step row is no run though it carries no kind
+
+A late step row that *A late step row, or end row in its place, settles nothing* counts as no run
+SHALL be read as no run though it carries no kind, as an exception to *A condition is rebuilt
+from the execution log alone*, under which every row that is no run carries a kind: a refused
+draft's step row has none, and it is written before the run learns that its write failed.
+
+#### Scenario: A refused draft's late step row is not counted as a second run
+
+- **WHEN** a refused draft's step row failed after its last try, the run voided its probe row and
+  wrote the handoff's entry on its own, and the step row then lands
+- **THEN** a reader counting runs counts the run once, by the handoff's entry, and not by the
+  late step row, though that row carries no kind
 
 ### Requirement: A probe run's later rows carry the probe rows they follow
 
