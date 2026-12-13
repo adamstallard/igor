@@ -47,8 +47,9 @@ taken* sets.
 - **WHEN** an id is created for a claim whose slug names a rejection on the default branch, and
   the checkout does not have it
 - **THEN** the id handed out is not that one
-- **AND** it is reported that the name is rejected there and that the person should not propose such a
-  claim again, since proposing cannot refuse it under the new id
+- **AND** it is reported that the name is rejected there, and that a claim deriving that name
+  should not be proposed again, since proposing refuses a rejected claim by its id and the id
+  handed out is not the rejected one
 
 #### Scenario: A name the checkout already holds in the same kind
 

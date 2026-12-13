@@ -385,10 +385,10 @@ comment or a label.
 ### Requirement: A two-phase run's flagged limits bind its ending row and every row after the flag
 
 Where #150's *A two-phase probe run writes its run row at the step that observes its key* has a
-run write a row before the row #150 defines as ending the run, that early row SHALL hold no
-denied command and no changed path, since the run may yet be flagged. The ending row SHALL keep the
-run's denials as any run's row does. Once the run is flagged, *A flagged run's ledger row keeps
-only names and fixed words* SHALL bind the ending row and every row written after the flag.
+run write a row while the run may yet be flagged, such as a probe's row when its pull request
+opens, that row SHALL hold no denied command and no changed path. A row written as the run ends
+SHALL keep the run's denials as any run's row does. Once the run is flagged, *A flagged run's
+ledger row keeps only names and fixed words* SHALL bind every row written after the flag.
 
 #### Scenario: A probe's early row holds no denied command, and the ending row keeps names only
 
@@ -407,3 +407,10 @@ only names and fixed words* SHALL bind the ending row and every row written afte
 - **AND** the run is not flagged, and was given no answer more private than the lore repository,
   since `lore-firing` gives a run given such an answer a flagged run's ledger row, flagged or not
 - **THEN** that row keeps each command the sandbox denied, whole, as any run's row does
+
+#### Scenario: A refused draft's step row that lands after the handoff's entry keeps the run's denials
+
+- **WHEN** a refused draft's step row, written as the run ends, has its write fail, so the run
+  writes the handoff's entry as its ending row, and the step row then lands after it anyway
+- **THEN** both rows keep the run's denials as any run's row does, since neither was written while
+  the run could yet be flagged

@@ -236,9 +236,10 @@
 - [ ] 5.6 `worker-user`'s task 8.3 gives `deploy/docker-compose.yml` its `STATE_DIRECTORY`
       setting and trees volume. Check that they leave `flagged-questions` writable by the image's
       user and not hidden by the trees volume; change them only by citing that task
-- [ ] 5.7 Under #150's two-phase workflow, a run row written before the row that ends the run
-      holds no denied command and no changed path; the ending row keeps the run's denials unless
-      the run is flagged, and the limits of *A flagged run's ledger row keeps only names and fixed words* bind the row that
+- [ ] 5.7 Under #150's two-phase workflow, a run row written while the run may yet be flagged
+      holds no denied command and no changed path; a row written as the run ends, including a
+      refused draft's step row that lands after the handoff's entry, keeps the run's denials as
+      any run's row does, and the limits of *A flagged run's ledger row keeps only names and fixed words* bind the row that
       ends the run and every row written after the flag. Tests for *A two-phase run's flagged
       limits bind its ending row and every row after the flag*
 
