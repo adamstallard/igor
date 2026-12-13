@@ -15,8 +15,9 @@
       edited since: an edit is not a new request. The source keeps as waiting every mention
       it handed on or held back that the role would handle, until that mention is answered. That
       covers a mention held back (1.2g, 1.2h, 5.0), one being answered by a run that may still
-      fail or crash (3.3), one whose author's write access could not be read (2.4), and one that `visibility-guard` left
-      unworked that cycle because its repository's visibility read failed.
+      fail or crash (3.3), one whose author's write access could not be read (2.4), and, with the role's lore store
+      private, one whose repository `visibility-guard` left unworked that cycle because the
+      repository's visibility read failed.
       Once nothing is answering a waiting mention, the next cycle's read of it by id (1.1b) hands
       it on again. Its watermark moves to each cycle's read, as `work-discovery`'s does, held below
       no waiting mention. Keep the set of waiting mentions on the state branch, so a restart keeps

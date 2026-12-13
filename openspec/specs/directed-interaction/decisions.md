@@ -165,6 +165,11 @@
   with it off, TLC finds two replies to one mention (`model/negative/NoInMemoryCheck.cfg`).
   Evidence: every run's transcript and outcome, the execution log's records among them, are written to the state branch, [task-execution spec](../task-execution/spec.md)
   Evidence: #242's *A serving process that cannot rewrite its record stops its workers* has a displaced process stop its workers before any claim, publication or post, and has the process check its serving record before every claim, publication or post, [#242](https://github.com/adamstallard/igor/pull/242)
+- **Rationale: A requester share of 0 is refused.**
+  A share of 0 would leave every requester's mentions waiting for good while `conversation_share`
+  still allows answering, which no role would want; a role that answers no one sets
+  `conversation_share: 0`.
+  Evidence: a requester's mentions wait while their share is spent, [directed-interaction spec](spec.md)
 - **Rationale: `igor run` answers no mention.**
   `igor run` is a dev tool. Letting it answer mentions would mean coordinating it with a served
   role: a start record naming the host `igor run` runs on, an `igor serve` process on another host
