@@ -16,11 +16,10 @@
       mention it handed on or held back that the role would handle, until that mention is answered:
       one held back (1.2g, 1.2h, 5.0), or being answered
       by a run that may still fail or crash (3.3). Once nothing is answering a mention still
-      waiting for its answer, the next read hands it on again. Keep the set of mentions the
+      waiting for its answer, the next cycle's read of it by id (1.1b) hands it on again. Keep the set of mentions the
       watermark is held below on the state branch, so a restart keeps it; after a lost state
       branch, 1.1a's listing rebuilds what of it that listing can find, losing a mention on an
-      item closed meanwhile or older than 30 days. Keep reading a repository while the watermark is held
-      below a mention there, since a held mention is handed on again only by listing it, even once it has otherwise left the repositories 1.2e reads. The source stops holding its
+      item closed meanwhile or older than 30 days. The source stops holding its
       watermark for a mention whose end record marks the mention unanswerable (3.3c), and it never
       holds its watermark for a mention it will never answer, such as one from someone without
       write access, or any mention where the role's `allow` lacks `comment`. The 150-second margin
@@ -41,7 +40,8 @@
       hyphen just before the `@` or just after the account name, and not in a quoted line or in
       code. Never use GitHub search to find mentions: a search for mentions of an App's bot account finds none
 - [ ] 1.1b Each cycle, read by id each mention the source holds its watermark below that no run is
-      answering; read a mention in an item's body, which has no id of its own, at its item's
+      answering, and hand it on from that read, whether or not its repository is still one 1.2e
+      reads, handing it on a single time even where a listing also returns it; read a mention in an item's body, which has no id of its own, at its item's
       address. Do not follow redirects, and count a redirect as a failed read: a transferred issue
       answers its old address with `301`, and its comments' old ids answer `404` (design.md). Where
       every read of the mention, or every read of its author's write access, has failed for 24
@@ -51,9 +51,9 @@
       report. The 24 hours are a judgment, one day of failed reads, not a measured figure. Do not
       tell why a read fails: a deleted mention or item, a transfer and the role's App leaving the
       repository are each released the same way, after the same 24 hours. Also release, the same way, a held mention
-      whose author has no write access when it is read again, with no 24-hour wait. A mention in a body
-      stays held while its item reads, even after an edit removes it from the body, as a comment
-      mention stays held after its comment is edited
+      whose author, when the author's write access is read again, has none, with no 24-hour wait. Also release, the same way and with no wait,
+      a held mention whose text, read by id, no longer mentions the Igor (1.1's matching), whether
+      an edit removed it from a comment, a review or an item's body
 - [ ] 1.1a When the mentions source has no watermark, on a role's first start or after the state
       branch is lost, alongside `work-discovery`'s look-back read, list the open issues and pull
       requests updated in the last 30 days in each repository it reads (1.2e), read each one's
@@ -85,7 +85,7 @@
 - [ ] 1.2d Read a comment that is a stop under `work-claiming` as a stop, never as a request, and
       a go-ahead that lifts a stop in force as a go-ahead, never as a request. A go-ahead where no
       stop is in force is an ordinary mention
-- [ ] 1.2e Read only GitHub, and there only the repositories the role's `sources` name and those holding an open pull request or issue the role's App opened (and, as 1.1 says, any repository still holding a waiting mention), found by searching GitHub rather than read from the state branch, so that a lost state branch
+- [ ] 1.2e Read only GitHub, and there only the repositories the role's `sources` name and those holding an open pull request or issue the role's App opened, found by searching GitHub rather than read from the state branch, so that a lost state branch
       does not lose which repositories to read. To find them, list open pull requests and issues by
       the App's bot account with GitHub search's `author:app/<slug>`. Unlike a search for mentions,
       which 1.1 rules out, a search by an App's author works: on 2026-12-05,
@@ -112,10 +112,10 @@
       every seat it could answer on, hold back each mention the role would handle, with 1.2g's
       exceptions for a stop and for a go-ahead lifting a stop, and keep the watermark below it
       (1.1). Reply once, linking the mention, that the role is paused, with the cause where the
-      rule gives one, such as the cure a condition records under its cure key. In any
-      repository, name the cure key and the setting that cure changes, in the role's or the
-      organization's configuration, or, where the rule has no cure key, say in the reply's own
-      words what stops the role. Never quote a refused command, a file path on the Igor's host,
+      rule gives one. In any repository, name what is stuck only by its kind, such as a seat's
+      token, and whose configuration the cure changes, the role's or the organization's, never a
+      cure key or a seat's id (*A fixed-text reply names no cure key*); name the cure key in the cycle
+      report. Where the rule has no cure key, say in plain words what stops the role. Never quote a refused command, a file path on the Igor's host,
       or the command a seat runs to get its token. Write nothing more to the execution log for
       this: the failing run's row there already holds the full cause.
       Never post a second such reply to that mention. Where the rule is a stuck condition, once its probe is due,
@@ -150,7 +150,9 @@
 - [ ] 1.3 Requests are their own source and are considered first
 - [ ] 1.4 Tests: mentioned outside the query reaches triage; a stranger's mention outside it
       does not; a mention is answered without the lane or the model stage; an answered mention is not
-      answered again; "@<igor> stop" stops
+      answered again; "@<igor> stop" stops; a held mention is handed on from its read by id after
+      its repository has left those 1.2e reads; a held mention edited to drop the Igor is released;
+      a pause reply and a failure reply name no cure key and no seat's id
 
 ## 2. Authority
 
@@ -219,7 +221,7 @@
 ## 3. What a mention may get
 
 - [ ] 3.1 A mention gets an answer only. A role without `comment` answers nothing, as *A role that may not comment
-      does nothing for a mention* says
+      answers no mention* says
 - [ ] 3.2 An answer-only mention from someone with write access gets past triage's held,
       in-flight and closed skips, bypasses the lane and the model stage, and is recorded as a
       skip, with why
@@ -249,12 +251,14 @@
       started, as a claim's re-read does; on a stop, post nothing and write the end record marked
       stopped. A run that failed because its seat's budget ran out posts no failure reply; one that
       failed for any other reason, such as an unset seat token, replies with the line below, which
-      answers the mention. The line may be reworded, but must keep two things: the cure key, which names what is stuck without quoting a refused
-      command, and the invitation to mention the Igor again. Where the failure has no cure key,
-      leave out the parenthesis:
+      answers the mention. The line may be reworded, but must keep two things: where the failure has a cure key, what is
+      stuck, named only by its kind, such as `a seat's token is unset`, never by its cure key or a seat's id
+      (*A fixed-text reply names no cure key*), and the invitation to mention the Igor again. Name the
+      cure key in the cycle report instead. Where the failure has no cure key, leave out the
+      parenthesis:
 
       ```
-      I could not answer this (cause: <cure key>). Once the problem is fixed, mention me again for a new answer.
+      I could not answer this (cause: <what is stuck, by its kind>). Once the problem is fixed, mention me again for a new answer.
       ```
 - [ ] 3.3c When a run's reply fails, for any reason, write the end record marked
       unanswerable. 1.2c skips such a mention, 1.1 stops holding the watermark below it, and the

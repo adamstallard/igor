@@ -13,13 +13,11 @@
 (* reads every listed mention posted at or after its watermark less the    *)
 (* margin, skips some (task 1.2c), and hands the rest on, each mention a   *)
 (* candidate of its own rather than merged into its item's (*A tracker     *)
-(* adapter finds the comments that mention the Igor*). Triage takes at     *)
-(* most Cap candidates a cycle. Cap, and the tie rule that HoldSet's       *)
-(* `left` models further down, apply only to a candidate that reaches the  *)
-(* model stage. An answer-only candidate never does; the `mention-work`    *)
-(* change, which builds on this one and lets a mention get work, adds      *)
-(* candidates that do. For an answer-only candidate they never fire, so    *)
-(* they add states and change no result. A taken mention is dropped, with  *)
+(* adapter finds the comments that mention the Igor*). Triage takes      *)
+(* every candidate handed on: an answer-only candidate never reaches       *)
+(* work-triage's model stage, so that stage's cap on model calls and its   *)
+(* rule for a candidate left untriaged never apply to it, and this TLA+   *)
+(* model leaves both out. A taken mention is dropped, with                 *)
 (* no run and no hold, where the role may not comment; it is held back     *)
 (* where a budget bound is spent, and otherwise starts an answering run.   *)
 (* One flag, `spent`, stands for every bound that holds every mention      *)
@@ -63,15 +61,12 @@
 (* answer, until it is answered or marked                                  *)
 (* unanswerable; "at or below" is the model's stand-in for the             *)
 (* requirement's "below". Without HoldUnanswered the model holds the       *)
-(* watermark only below a mention held back, one left untriaged that ties  *)
-(* on `updatedAt` with no candidate taken that cycle, or one whose run     *)
-(* ended without its reply or whose process stopped. That fails two ways.  *)
-(* First, a cycle can pass a mention whose run is still going, so when     *)
-(* that run crashes or fails on a spent seat budget the watermark has to   *)
-(* move back below the read's lower bound to bring the mention back.       *)
-(* Second, work-triage's tie rule drops a candidate left untriaged that    *)
-(* shares its `updatedAt` with one its source triaged that cycle, and the  *)
-(* watermark then passes that mention for good. With HoldUnanswered and    *)
+(* watermark only below a mention held back, or one whose run ended        *)
+(* without its reply or whose run's process stopped. Then a cycle can pass *)
+(* a mention whose run is still going, so when that run crashes or fails   *)
+(* on a spent seat budget the watermark has to move back below the next    *)
+(* read's lower bound, the watermark less the margin, to bring the mention *)
+(* back. With HoldUnanswered and                                           *)
 (* without HoldOnlyAnswerable, the watermark is held for every writer's    *)
 (* mention, so a role whose `allow` lacks `comment` pins it below a        *)
 (* mention it never answers.                                               *)
@@ -84,7 +79,6 @@ EXTENDS Naturals, FiniteSets
 CONSTANTS
     MaxTime,        \* the last tick
     Margin,         \* the source reads from this many ticks below its watermark
-    Cap,            \* the most candidates triage takes in one cycle
     CanComment,     \* the role's `allow` has `comment`
     MaxCrashes, MaxFails, MaxSpends,
     MentionTime,    \* a mention's candidate carries its mention's posted time as `updatedAt`
@@ -106,7 +100,7 @@ Author == [m \in Mentions |-> CASE m = "m2" -> "b" [] m = "s1" -> "s" [] OTHER -
 Post == [m \in Mentions |-> CASE m = "m1" -> 0 [] m = "s1" -> 1 [] OTHER -> 3]
 Lag == [m \in Mentions |-> IF m = "m2" THEN 2 ELSE 0]
 
-ASSUME /\ Cap \in 1..3 /\ Margin \in Nat
+ASSUME /\ Margin \in Nat
        /\ \A m \in Mentions : Post[m] + Lag[m] < MaxTime
 
 Authors == {Author[m] : m \in {k \in Mentions : Writer[k]}}
@@ -159,7 +153,7 @@ Min(S) == CHOOSE x \in S : \A y \in S : x <= y
 Visible(m) == now >= Post[m] + Lag[m]
 Answered(m) == replies[m] >= 1
 \* The role answers a writer's mention only where it may comment
-\* (*A role that may not comment does nothing for a mention*).
+\* (*A role that may not comment answers no mention*).
 WouldAnswer(m) == Writer[m] /\ CanComment
 \* *A tracker adapter finds the comments that mention the Igor*: the
 \* candidate's `updatedAt`. Without MentionTime it is the item's latest
@@ -203,7 +197,7 @@ Read ==
                    spent, reqSpent, crashes, fails, spends, gone, deleted>>
 
 Take(m) ==
-    /\ phase = "triage" /\ m \in queue /\ Cardinality(taken) < Cap
+    /\ phase = "triage" /\ m \in queue
     /\ queue' = queue \ {m} /\ taken' = taken \cup {m}
     /\ IF ~CanComment
          THEN UNCHANGED <<held, run, rec>>
@@ -217,23 +211,21 @@ Take(m) ==
 
 \* What the watermark is held below at the end of a cycle. With
 \* HoldUnanswered, every mention handed on and not yet answered. Without it,
-\* only these: a candidate left untriaged unless it ties on
-\* `updatedAt` with one taken this cycle (work-triage), a mention held back
+\* only these: a mention held back
 \* for a spent bound, and a mention whose run ended without its reply or
 \* whose run's process no longer serves the role (task 3.3). Either way,
 \* only a mention the role would answer is held; with HoldOnlyAnswerable
 \* FALSE, every writer's mention is, and still never a stranger's.
 Holdable(m) == IF HoldOnlyAnswerable THEN WouldAnswer(m) ELSE Writer[m]
 HoldSet ==
-    LET left == {m \in queue : ~\E t \in taken : Stamp(t) = Stamp(m)}
-        crashed == {m \in Mentions : rec[m][1] = "open" /\ rec[m][2] # pid}
-        once == left \cup held \cup failed \cup crashed
-    IN {m \in (IF HoldUnanswered THEN handedOn ELSE once) :
+    LET crashed == {m \in Mentions : rec[m][1] = "open" /\ rec[m][2] # pid}
+        onlyThese == held \cup failed \cup crashed
+    IN {m \in (IF HoldUnanswered THEN handedOn ELSE onlyThese) :
             Holdable(m) /\ ~Answered(m) /\ m \notin unans}
 
 EndCycle ==
     /\ phase = "triage"
-    /\ queue = {} \/ Cardinality(taken) = Cap
+    /\ queue = {}
     /\ wm' = Min({readAt} \cup {Stamp(m) : m \in HoldSet})
     /\ phase' = "idle" /\ queue' = {} /\ taken' = {}
     /\ UNCHANGED <<now, readAt, handedOn, held, run, rec, endReplied, replies,
