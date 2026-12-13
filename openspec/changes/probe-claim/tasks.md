@@ -14,7 +14,8 @@
       or lapsed. Read storage order as each partition's line order, earlier days first, and
       accept that it can differ from the order the store accepted the rows at midnight, where a
       row stamped before midnight can be accepted after a row already in the next day's file.
-      This replaces the walk that answers from the newest probe row.
+      This replaces the walk that answers from the newest probe row. Test: *Storage order, not
+      stamps, picks the deciding row*
 - [ ] 1.2a The lapse 1.2 uses: a probe row has lapsed once `PROBE_LAPSE_MS`, a new constant of 20
       minutes in `src/conditions.ts`, has passed since the newest time stamped in it or in a
       keepalive row naming it. `probeRunning` uses it in place of `SWEEP_AFTER_MS`, which goes on
@@ -140,11 +141,10 @@
       the cooldown the occurrence row starts. Tests: *A run row, a check row and a void row
       carry identifiers*, *A probe row names its occurrence row's identifier*, *Two meeting run
       rows at midnight start one cooldown* and *A meeting run row accepted late ahead of the
-      occurrence row replaces it*. Whatever row starts a cooldown is its occurrence row and
-      carries an identifier, including the row ending a probe after which another capability's
-      rule starts a further cooldown: that probe's run row, or, where the item was taken and has
-      no run row, its void row. Tests: *A further cooldown after a probe run that met nothing names that run
-      row* and *A further cooldown after a probe with no run row names its void row*
+      occurrence row replaces it*. `conditionOf`'s lookup of the occurrence row a probe row names accepts whatever row started the
+      cooldown, including a `check` row or the run row that opened the condition, not only a
+      later meeting run row. Test: *The row that opens a
+      condition is its first cooldown's occurrence row*
 - [ ] 2.15 Count a run row from a run begun before its condition stopped the scope, which names no
       probe row, in the cooldown whose occurrence row is the latest before it in storage order, as
       a run row of that cooldown. A meeting one is one of its meeting run rows, the first of which
@@ -155,7 +155,8 @@
       of `SpendRecord` (`src/budget.ts`) named as #150 names it, the probe rows of the probe item
       whose run it continues is no run already under way, ends no probe row, and settles nothing
       while its condition stops the scope. Tests: *A row continuing a probe run after its run row is no run already under
-      way*, *A row continuing a probe run that meets the condition starts no cooldown* and *A row
+      way*, *A row continuing a probe run that meets the condition starts no cooldown*, *A row
+      continuing a probe run after its condition cleared counts as any run's* and *A row
       continuing a probe run ends no probe row*
 
 ## 3. Tests
@@ -207,17 +208,21 @@
         change's requirement stays general and does not change for #150: a probe run that neither
         meets nor clears the condition, such as a run that observes nothing, settles nothing, and
         the next item may probe at once, as that requirement's scenario *A probe run that observes
-        nothing settles nothing* shows. Under this change's *A row that starts a cooldown is
-        its occurrence row*, the occurrence row of #150's further cooldown is the row ending the
-        drafts probe: its run row, or, where the probe has no run row, the void row ending its
-        probe row, which carries an identifier of its own as every void row does. #150's text must
-        start its further drafts cooldown only from a void row that records the item as taken, as
-        *A void row records whether its item was taken* defines it, and never from one recording
-        the item never taken, as after a lost claim or a probe row that did not decide. #150's clause
+        nothing settles nothing* shows. Still needed in #150's text: within that named exception, #150 must
+        state which row starts its further cooldown, since this change's *A row that starts a
+        cooldown is its occurrence row* says only that such a row is the cooldown's occurrence
+        row. #150 must state that the row is the one ending the drafts probe: the probe's run row,
+        or, where the probe has no run row, the void row ending its probe row, which carries an
+        identifier as every void row does. Where that row is a void row, the further cooldown
+        starts only from one recording the item taken, never from one recording it never taken,
+        as after a lost claim or a probe row that did not decide. *A void row records whether its
+        item was taken* makes the void row carry that mark but says nothing of further cooldowns,
+        so #150's scenario on a never-taken void row must cite #150's own exception for why no
+        cooldown starts from that void row. #150's clause
         that, where the probe has no run row, counts the further cooldown from the log row
         appended when the item was taken as the probe, its probe row under this change, must count
         it from that void row instead, and the next probe row names that void
-        row's identifier. Already done in #150 at 8fcc558d: where both the run row and the void
+        row's identifier. Needing nothing more, since #150 at 8fcc558d already does it: where both the run row and the void
         row fail to land and the probe row lapses, #150 starts no cooldown and the probe is due
         again, which this change allows, since a lapse is no row and records nothing about
         whether the item was taken

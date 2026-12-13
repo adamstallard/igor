@@ -202,9 +202,11 @@
   Evidence: #150's step row stands in for a probe item's run row, [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150)
 - **Rationale: A void row records whether its item was taken.**
   A void row ends a probe row whether or not its Igor took the item, and judging needs nothing
-  more, since a void row settles nothing whichever it records. A rule that starts a further cooldown after a
-  probe with no run row does need more: #150 starts a full drafts cooldown after a drafts probe
-  that opened no pull request. A void row recording the item never taken ends a bid that ran no
+  more, since a void row settles nothing whichever it records. Whether the item was taken is
+  still a fact about the probe that only the void row can carry, and a rule that starts a further
+  cooldown after a probe with no run row needs that fact. #150 adds such a rule to this capability: a
+  full drafts cooldown after a drafts probe that opened no pull request, which includes a taken
+  item that ended with no run row, its probe row ended by a void row recording it taken. A void row recording the item never taken ends a bid that ran no
   probe, since another Igor took the item or none did, so a cooldown from it would stop the scope
   on a bid alone. A taken item that ends with no run row was the probe, even where its worker never
   started. Nothing else in the log tells the two apart, so the void row records it.

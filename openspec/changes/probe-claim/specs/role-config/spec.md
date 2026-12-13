@@ -2,11 +2,10 @@
 
 ### Requirement: Timing values are configurable with stated defaults
 
-Every interval SHALL be configurable and have a default: a **claim settle interval** of 10
-seconds before a claim is verified, and a **cooldown** of 1 hour before a stopped item returns to
-the pool. No configuration SHALL set the probe timings `stuck-conditions` defines: the append
-deadline, probe settle interval, keepalive interval, lapse bound, the 14-minute gap ending a probe
-row for good, and the 2.5-minute bound on an Igor's clock.
+No role sets the probe values `stuck-conditions` fixes in code: the append deadline, probe settle
+interval, keepalive interval, lapse bound, 14-minute gap and 2.5-minute clock-skew bound. Every other interval SHALL be configurable and have a default,
+and there are two: a **claim settle interval** of 10 seconds before a claim is verified, and a
+stopped item's **cooldown**, not a condition's, of 1 hour before the item returns to the pool.
 
 These two SHALL be documented as untuned starting points.
 
