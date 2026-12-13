@@ -14,9 +14,10 @@
 - **Unmeasured: the error for a repository without draft pull requests** (task 1.4). The
   design assumes GitHub refuses the creation with a validation error whose message names
   draft pull requests. If the error cannot be told from other refusals, task 13.39 builds no
-  special handling: a refused draft then fails the run as any failed publish does. Every
-  first pull request of a two-phase role is a draft, so no two-phase role, whatever its
-  `allow` lists, can then work a repository without drafts. Opening the pull request ready
+  special handling: a refused draft then fails the run as any failed publish does. A role whose
+  `allow` lists `draft-pr` and not `pr` opens every first pull request as a draft, so in a
+  repository without drafts each of its first runs then fails after a worker's whole run, and
+  no condition stops the next. Opening the pull request ready
   after a draft is refused for any reason is a choice pull request #189 puts to this
   project's owner; this change does not make that retry.
 
@@ -32,8 +33,8 @@ finished by a later cycle to publish signed text, #153 has to provide these:
   also signs each commit and can refuse one, which changes what is pushed, so the step
   has to run once the signing of a commit is over, for each commit the worker's work is committed in, in turn (a run commits the work of each start of its worker): the stored texts then
   describe the commits that are pushed;
-- redaction before signing in that step: a stored text that is redacted after it was
-  signed, on its way to the state branch, no longer passes its check;
+- redaction before signing in that step: the loop redacts every text it puts in the held store, so a text
+  signed before it is stored would change after its signature and no longer pass its check;
 - for a mention's run on a two-phase artifact, the files #153 calls goals, in which the
   worker says what each text must cover, for the reply and for the description, as #153
   has a revision's worker write them;

@@ -1404,8 +1404,8 @@ removed first or left.
 
 ### Requirement: An item's first run is one with no artifact of the Igor's open or merged
 
-An item's first run SHALL be a run on an item for which the Igor has opened no two-phase
-artifact that is open or merged. One closed without merging SHALL NOT count, nor one opened
+An item's first run SHALL be a run on an item for which the Igor has no two-phase artifact that
+is open or merged, a run's branch whose pull request is not yet open counting as open. One closed without merging SHALL NOT count, nor one opened
 before a hand-over that followed the merge of the item's phase-two artifact.
 
 #### Scenario: A closed specification does not end the first run
@@ -1575,15 +1575,14 @@ is followed by a new review request* has it.
 After its last check that it holds the claim and before it pushes its worker's work onto a
 two-phase artifact, a run SHALL write in the execution log the commit it is about to push, its
 kind (first run, revision, phase two or mention's run), the identifier of each review it
-answers or mention it owes a reply, and, unless its transcript is withheld, each path it left out of the commit. The record SHALL hold none of the worker's prose and no person's
-name: the transcript holds those.
+answers or mention it owes a reply. The record SHALL hold none of the worker's prose, no path
+it left out of the commit and no person's name: the held store keeps the first two.
 
 #### Scenario: A revision's record names the change request it answers
 
 - **WHEN** a revision's run pushes its worker's work
 - **THEN** its record says that the run is a revision and holds the identifier of the change
-  request it answers and the paths the run left out of its commit, and no login and no
-  prose of the worker's
+  request it answers, and no path it left out, no login and no prose of the worker's
 
 ### Requirement: The review-request entry closes a run's record
 
@@ -1668,6 +1667,21 @@ where any step of it was flagged, #216's rules for a flagged run SHALL decide ea
 - **THEN** the run writes its worker's transcript and its read's report to the state branch,
   and names in its reply each path it left out, as it ends
 
+### Requirement: The held store keeps texts redacted, with the run's flag
+
+A run SHALL redact each text before it puts it in the held store, as a transcript on its way to
+the state branch is redacted. With the run's writes the held store SHALL keep whether the run
+is flagged or was given lore more private than its repository (#216), and a run killed before
+any model step's completed report SHALL count as flagged, since that step's flag is unknown. A
+cycle that finishes the run SHALL follow #216's rules for each mark the store keeps.
+
+#### Scenario: A run flagged and then killed is finished as flagged
+
+- **WHEN** a run's fix round met a sensitive question, and its process was killed before the
+  run's review request
+- **THEN** the later cycle that finishes it writes no transcript of it, and the pull request
+  body holds no excerpt of its work
+
 ### Requirement: A resumed run takes the worker's text from the held store
 
 A cycle that resumes a run for a read still due, or finishes it, SHALL take the worker's
@@ -1688,7 +1702,8 @@ what the held store keeps for that run, and write them as an unbroken run does.
 A run is cut short where the held store keeps nothing for it when a later cycle would resume
 or finish it. That cycle SHALL NOT resume or finish it, and SHALL start it over instead: run its
 worker again as a run of the record's kind, on the artifact's head, answering what the record's
-identifiers name; the new run's review-request entry closes the old record.
+identifiers name; the new run's review-request entry closes the old record. A start-over SHALL be
+held back by every stop and condition that holds back a new run of the record's kind.
 
 #### Scenario: A revision whose process died is started over
 
@@ -1709,7 +1724,8 @@ identifiers name; the new run's review-request entry closes the old record.
 
 A run SHALL NOT push its worker's work where the write of that worker's transcript to the held
 store, or of its record to the state branch, has failed. A run whose write failed has failed before it published, and
-the Igor SHALL post the handoff it posts for such a run.
+the Igor SHALL post the handoff it posts for such a run. A failed write to the held store SHALL
+defer nothing and stop no role.
 
 #### Scenario: A state branch that refuses the record stops the push
 
@@ -1722,7 +1738,7 @@ the Igor SHALL post the handoff it posts for such a run.
 
 ### Requirement: An item whose run could not write its record is deferred
 
-Where the write, before its push, of a run's transcript or record failed at once under
+Where the write, before its push, of a run's record failed at once under
 *A state-branch write that lost a race is made again*, and the run's handoff was posted, the Igor SHALL defer the item as a handed-back
 item is deferred, until that handoff is answered by what `work-triage` counts as an
 answer. This holds whatever `work-triage` says of a failure caused by the Igor's own
@@ -2281,19 +2297,11 @@ run, and the run SHALL go on as the rule for that stop or that lost claim has it
 ### Requirement: A stored text that is missing or fails its check is replaced by a line
 
 Where a role's publishing has a step that can refuse text, and a cycle that resumes or
-finishes a run finds no stored text, one that a rule in force kept off the state branch, or one that
-fails its check, it SHALL
+finishes a run finds no stored text, or one that fails its check, it SHALL
 write in that text's place a line saying that the text could not be published, SHALL NOT
 publish the transcript's words there, and SHALL go on. Where an open stuck condition says
 that something the check needs is broken, such a cycle SHALL NOT try the check and SHALL
 write that line.
-
-#### Scenario: A stored text that a rule kept off the state branch is replaced by the line
-
-- **WHEN** a role's publishing has such a step, a rule in force kept a run's content off the
-  state branch, and a later cycle finishes the run
-- **THEN** the cycle writes the line in place of the description and of the reply, and
-  publishes none of the transcript's words
 
 #### Scenario: A body whose text passed its check is kept when the reply's text does not
 
@@ -2312,8 +2320,8 @@ write that line.
 ### Requirement: A run's last body says which push it covers
 
 The last body a run writes, after its read where one is due, SHALL carry as its first line,
-in an HTML comment, the commit its record names. The body a first run opens its pull request
-with SHALL carry none. A cycle that resumes or finishes a run SHALL count the body as
+in an HTML comment, the commit its record names; a first run opens its pull request as it
+ends, so its opening body is its last. A cycle that resumes or finishes a run SHALL count the body as
 written only where it carries that commit, SHALL carry it in any body it writes, and SHALL
 take no archive step once the body is written. A resuming cycle whose own read ran SHALL
 write the body again.
@@ -2324,13 +2332,6 @@ write the body again.
   of the base then makes a read due
 - **THEN** the cycle that resumes the run for that read takes no archive step, and writes
   the body again so that it holds that read's findings
-
-#### Scenario: The opening body of a first run does not count as its last
-
-- **WHEN** a first run opened its pull request, and was killed after its read was recorded
-  and before it wrote the read's findings into the body
-- **THEN** the body carries no commit of a record, and the later cycle treats the body as not
-  yet written
 
 #### Scenario: A change left unarchived by its run is not archived by the finish
 
@@ -2488,6 +2489,27 @@ on the item that `task-execution` has a lost claim leave, naming that commit.
   was pushed
 - **THEN** the read's run is ended, no read commit is added, and no review is requested
 - **AND** the worker's commit is still on the branch
+
+### Requirement: A run makes its held writes when it ends, not while its read waits
+
+A two-phase run SHALL make the writes *A two-phase run holds what a flagged run would withhold
+until it ends* holds back at its review-request entry, at a lost claim or at a failure after its
+push, not while its read waits or a stop holds it, since a later cycle finishes it. After a lost claim, a first run
+whose pull request is not yet open SHALL open it as `task-execution`'s *Work finished before a
+claim is lost is offered, not discarded* has a loss publish its work: as a draft, asking no one.
+
+#### Scenario: A first run that loses its claim during its read still offers its work
+
+- **WHEN** a first run pushed its branch, and its claim is found lost while its read runs
+- **THEN** the run ends, makes its held writes as #216's rules for its flag have them, and opens
+  its pull request as a draft with no reviewers, and its message on the item names it
+
+#### Scenario: A run whose read waits for budget writes nothing yet
+
+- **WHEN** a revision's read is refused by the budget gate, and the run releases its claim to
+  wait
+- **THEN** its transcript, paths and report stay in the held store until a later cycle ends the
+  run
 
 ### Requirement: A resume for a read and a late request for review pass the item's gates
 

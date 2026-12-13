@@ -50,8 +50,16 @@ cooldown it lands in*.
   script and an `openspec` new enough on its host
 - **THEN** the instance's next cycle finds both at its start, as `two-phase-workflow`'s *A script
   that lacks the `openspec` it needs counts as a script that cannot run* checks them, and the
-  condition clears
+    condition clears
+- **AND** the cycle records the clear in the execution log, from which every process rebuilds
+  the condition
 - **AND** no item is taken as the condition's probe
+
+#### Scenario: A failed check at a cycle's start keeps the condition open and counts nothing
+
+- **WHEN** the spec-check condition is open, and a cycle's start still finds no script
+- **THEN** the condition stays open, and the failed check is no occurrence under the key
+
 
 #### Scenario: A run already under way does not clear the spec-check key
 
@@ -109,8 +117,7 @@ While a condition on the role's instance says that a worker cannot be spawned or
 script cannot run, a resume that finishes a run SHALL skip phase two's archive step, which
 needs both, and request review with the change unarchived. As the one exception to "SHALL NOT
 be held back", the loop SHALL try no finish while the condition on the Igor's App credential
-is open. A finish SHALL write no execution-log entry that ends a condition's count; a failed
-step of it counts as any does.
+is open.
 
 #### Scenario: A finish under an instance's condition does not archive
 
@@ -125,6 +132,18 @@ step of it counts as any does.
 - **WHEN** the condition on the Igor's App credential is open
 - **THEN** no cycle tries to finish a run, and the record that `two-phase-workflow` has the
   run write at its push stays open until the condition clears
+
+### Requirement: A finish neither ends a condition's count nor clears it
+
+A finish SHALL write no execution-log entry that ends a condition's count or clears an open
+condition, an exception to #228's *A run already under way counts in the cooldown it lands in*,
+which would have a finish's clean row clear it as a run already under way. A failed step of it SHALL count as any failed step does.
+
+#### Scenario: A finish under an open condition leaves the condition as it was
+
+- **WHEN** a condition on the role's seats is open, and a later cycle finishes a killed run of
+  the role, and none of the finish's steps meets the condition
+- **THEN** the condition neither clears nor counts a recurrence for that finish
 
 ### Requirement: A probe row holds back no run its condition lets start
 
@@ -206,10 +225,11 @@ affected scope from taking new work*.
 
 ### Requirement: The drafts condition's report names its repositories and its cures
 
-The drafts condition's report SHALL name every repository recorded under the key since the
-condition opened, and its cures: adding `pr` to the role's `allow`, or making draft pull requests
-available in each such repository, by making it public or moving its owner to a plan that offers drafts on private repositories, and then editing the
-role's file, which *The drafts condition clears when the role's file changes* turns into a clear.
+The drafts condition's report SHALL name each repository recorded under the key since it opened,
+and its cures: adding `pr` to the role's `allow`, or making draft pull requests
+available in each such repository, by making it public or moving its owner to a plan with private drafts, and then, either way,
+editing the role's file. The Igor clears the condition when it next reads that file (*The drafts
+condition clears when the role's file changes*), at its next start where it reads it only then.
 
 #### Scenario: The report names the repository and the cures
 
@@ -219,7 +239,7 @@ role's file, which *The drafts condition clears when the role's file changes* tu
 
 ### Requirement: The drafts condition holds back only a mention that would start a first run
 
-Of mentions, the drafts condition SHALL hold back only one whose item's next run would be its first run (`two-phase-workflow`'s *An item's first run is one with no artifact of the Igor's open or merged*), a pickup included, and SHALL take none as its probe. Each held one SHALL get the reply of *A mention waiting while its role is paused is told so*. Holding only these is an exception to that requirement, and taking no probe one to *A held mention probes the condition that paused its role*.
+Of mentions, pickups included, the drafts condition SHALL hold back only those whose run would be a first run (`two-phase-workflow`'s *An item's first run is one with no artifact of the Igor's open or merged*), would open the pull request of a branch a run pushed, or would be a build in a recorded repository. Holding only these is an exception to *A mention waiting while its role is paused is told so*, whose reply each held one SHALL get.
 
 #### Scenario: A mention is answered while the drafts condition is open
 
@@ -253,25 +273,33 @@ made in.
 
 ### Requirement: The drafts condition clears when the role's file changes
 
-The drafts condition SHALL take no probe or cooldown, and its entries SHALL carry a hash of the
-role's file as their discriminator, so that *A condition clears by not recurring, and a probe is
-what observes that* clears it the moment a cycle reads a role file that hashes otherwise, as
-adding `pr` does. No run SHALL clear it. Each is an exception to that requirement, to
-*No recurrence count or cooldown is fixed here* or to #228's *A run already under way counts in
-the cooldown it lands in*.
+The drafts condition's entries SHALL carry as their discriminator a hash of the role's file and
+of the configuration it inherits `allow` from, so
+that *A condition clears by not recurring, and a probe is what observes that* clears it the
+moment the process reads files whose hash differs from the open condition's. Carrying a
+discriminator though the key alone names what is stuck is an exception to *A discriminator
+qualifies an occurrence, never its scope*.
 
 #### Scenario: Adding `pr` to the role clears the condition
 
 - **WHEN** the drafts condition is open, and a person adds `pr` to the role's `allow`
-- **THEN** the condition clears on the first cycle that reads the changed file, and the role
-  takes items again
+- **THEN** the condition clears once the Igor reads the changed file, at its next start where it
+  reads the file only then, and the role takes items again
 
 #### Scenario: Editing the role file after making drafts available clears the condition
 
 - **WHEN** the drafts condition is open, and a person makes drafts available in the recorded repository
   and then edits the role's file
-- **THEN** the condition clears on the first cycle that reads the changed file
+- **THEN** the condition clears once the Igor reads the changed file
 - **AND** where drafts are still missing there, the next refused draft opens it again
+
+### Requirement: The drafts condition takes no probe, and no run clears it
+
+The drafts condition SHALL take no probe, no held mention as its probe, and no cooldown, and no
+run SHALL clear it. These are exceptions to *A condition clears by not recurring, and a probe is
+what observes that*, *No recurrence count or cooldown is fixed here*, `directed-interaction`'s
+*A held mention probes the condition that paused its role* and #228's *A run already under way
+counts in the cooldown it lands in*.
 
 #### Scenario: No run clears the condition, and no item probes it
 

@@ -2,8 +2,8 @@
 
 ## Rationale
 - **Rationale: An approval counts on a draft and with the item untouched.**
-  GitHub accepts an approving review on a draft pull request, so a phase-one pull request can be approved while it is still the draft that the loop opens
-  before the consistency read, and a role that allows only `draft-pr` can use the workflow. This entry is evidence for the
+  GitHub accepts an approving review on a draft pull request, so a phase-one pull request can be approved while it is a draft. Every pull request of a role that
+  may open only drafts is one, and a role that allows only `draft-pr` can use the workflow. This entry is evidence for the
   draft half of the requirement only.
   Evidence: on 2026-10-04, in `adamstallard/igor-throwaway-tests`, the App `igor-generalist` opened draft pull request #10; a person's `POST /pulls/10/reviews` with `event=APPROVE` returned `state: APPROVED`, and read back as the App, REST gave one review by a `User` with state `APPROVED` while GraphQL gave `isDraft: true` and `reviewDecision: APPROVED`, [adamstallard/igor-throwaway-tests#10](https://github.com/adamstallard/igor-throwaway-tests/pull/10)
 - **Rationale: A phase-one artifact says it is a specification and closes nothing.**
@@ -323,19 +323,3 @@
   Evidence: [#175's *The Igor reads no file on the worker's behalf through a link*](https://github.com/adamstallard/igor/blob/99ba4cf662f95efe49755544337acc25cbbb2e94/openspec/changes/worker-user/specs/task-execution/spec.md#L209-L271) at commit 99ba4cf6 says "A changed path beneath a link, or with more than one hard link, SHALL stop the run", and its scenario *A file the worker made unreadable is not dropped* stops the run on a file the Igor cannot read
   Evidence: [#175's *Nothing the worker writes is executed by the Igor*](https://github.com/adamstallard/igor/blob/99ba4cf662f95efe49755544337acc25cbbb2e94/openspec/changes/worker-user/specs/task-execution/spec.md#L160-L208) at commit 99ba4cf6 says "A changed nested repository with working content SHALL stop the run, naming it"
   Evidence: [#120's *A path execution cannot read is never silently omitted*](https://github.com/adamstallard/igor/blob/e76bfbeb6c85472f228f954bdc7f8f35bb273cd3/openspec/changes/rename-arrives-whole/specs/task-execution/spec.md#L3-L9) at commit e76bfbeb says a run with an unreadable path "SHALL publish nothing for that run ... and SHALL hand the item off naming the path. Where the claim was lost, the loss rules SHALL govern, their message naming the path"
-- **Rationale: A role that may open only drafts hands off where the host offers none.**
-  The condition this handoff opens, under `role:<role>:drafts`, takes no probe and clears when
-  the role's file changes (`stuck-conditions`' *The drafts condition clears when the role's file
-  changes*). A role that may open only drafts is refused one because of something no worker's
-  run can change: the role's `allow`, the repository's visibility, or the plan its owner pays
-  for. The cure is always a person's action, and the person can tell the Igor by editing the
-  role's file, which the Igor already reads. Carrying the file's hash as the condition's
-  discriminator lets `main`'s rule that a changed discriminator clears a condition do the rest,
-  with no new action on the code host and no new kind of row.
-  Rejected: a drafts probe run, which spent a worker's whole run to see what an edit shows and
-  needed exceptions to #228's probe rules in over ten places; a draft opened and closed in each
-  refusing repository at every start, which notifies the repository's watchers and needed rules of its own beside #153's signing of each commit, #190's rule for what a body holds and #242's takeover of a role by one serving process; a read of each repository's visibility every cycle,
-  which misses an owner who moves to a plan that offers drafts on a private repository; and deleting the condition's
-  rows by hand, which edits a log every Igor rebuilds its conditions from.
-  Evidence: `main`'s `stuck-conditions` says, in *A condition clears by not recurring, and a probe is what observes that*, "A condition carrying a discriminator SHALL also clear the moment its scope yields a different discriminator", [openspec/specs/stuck-conditions/spec.md](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/openspec/specs/stuck-conditions/spec.md#L130-L131)
-  Evidence: GitHub's documentation of [draft pull requests](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/about-pull-requests#draft-pull-requests) says that draft pull requests are available in public repositories with GitHub Free, and in public and private repositories with GitHub's paid plans.

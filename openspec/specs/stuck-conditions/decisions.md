@@ -23,3 +23,17 @@
   clears the condition, because a clear on request would serve an operator who believes they
   fixed the credential and has not, and the seat would go straight back to failing items.
   Evidence: budget reporting showed a stopped seat as having an unreadable credential when its usage reading failed, bug-hunter finding 1 on adamstallard/igor#65
+- **Rationale: The drafts condition clears when the role's file changes.**
+  The condition a draft-only role's handoff opens, under `role:<role>:drafts`, takes no probe. A role that may open only drafts is refused a draft pull request because of something no worker's
+  run can change: the role's `allow`, the repository's visibility, or the plan its owner pays
+  for. The cure is always a person's action, and the person can tell the Igor by editing the
+  role's file, which the Igor already reads (on `main`, only at each start, so the person restarts it). Carrying the file's hash as the condition's
+  discriminator lets `main`'s rule that a changed discriminator clears a condition do the rest,
+  with no new action on the code host and no new kind of row.
+  Rejected: a drafts probe run, which spent a worker's whole run to see what an edit shows and
+  needed exceptions to #228's probe rules in over ten places; a draft opened and closed in each
+  refusing repository at every start, which notifies the repository's watchers and needed rules of its own: #153 would have to exempt its empty commit from signing, #190 to give its body an evidence section, and #242 to run it only in the serving process; a read of each repository's visibility every cycle,
+  which misses an owner who moves to a plan that offers drafts on a private repository; and deleting the condition's
+  rows by hand, which edits a log every Igor rebuilds its conditions from.
+  Evidence: `main`'s `stuck-conditions` says, in *A condition clears by not recurring, and a probe is what observes that*, "A condition carrying a discriminator SHALL also clear the moment its scope yields a different discriminator", [openspec/specs/stuck-conditions/spec.md](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/openspec/specs/stuck-conditions/spec.md#L130-L131)
+  Evidence: GitHub's documentation of [draft pull requests](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/about-pull-requests#draft-pull-requests) says that draft pull requests are available in public repositories with GitHub Free, and in public and private repositories with GitHub's paid plans.

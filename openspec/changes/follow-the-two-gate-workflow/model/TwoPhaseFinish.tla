@@ -3,9 +3,11 @@
 (* A model of one two-phase pull request that an Igor opened, and of the  *)
 (* processes of that Igor's role that may work it. It covers the steps    *)
 (* the OpenSpec change `follow-the-two-gate-workflow` specifies for after *)
-(* a worker has finished: the record, the push, the consistency read,     *)
-(* the archive step, the body, the reply, marking ready, the review       *)
-(* request and the entry that closes the record.                          *)
+(* a worker has finished: the record, the push, the consistency read, the *)
+(* archive step, the body, the reply, the step that opens a first run's   *)
+(* pull request (the model's `ready`, which the model also passes through for    *)
+(* other kinds, where the step changes nothing on the code host), the     *)
+(* review request and the entry that closes the record.                   *)
 (*                                                                         *)
 (* A process can be killed between any two of those steps, and the budget *)
 (* gate can refuse the read or the archive step. A later cycle of any     *)
@@ -138,7 +140,7 @@ VARIABLES
     mark,       \* the run whose commit the body carries, or 0
     everFull,   \* runs whose full body was written
     replies,    \* replies posted for each run
-    ready,      \* the pull request is marked ready
+    ready,      \* the step that opens a first run's pull request is done
     asked,      \* whom review was requested from: "role", "outsider"
     review,     \* the outside person's review: "none", "current" or "ended"
     reviews,    \* reviews submitted so far
@@ -396,6 +398,8 @@ Reply(p) ==
                    archives, body, mark, everFull, ready, asked, review,
                    reviews, endedBy, kills, failed, refusals, stale, ended, wasted, reports, lost, own, races, discarded, refused, waiting, passed, startedStopped>>
 
+\* Opens a first run's pull request as the run ends; for other kinds the pull
+\* request is already open and this step changes nothing on the code host.
 Ready(p) ==
     /\ pc[p] = "ready"
     /\ ready' = TRUE
