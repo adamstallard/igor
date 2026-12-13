@@ -27,9 +27,9 @@ host.
 
 ### Requirement: In a probe run, the spec-check entry is the run's row
 
-Where the spec-check condition's probe run is one in which spec-check's script could not run,
+Where the spec-check condition's probe run could not run spec-check's script at that key's step, as `two-phase-workflow` defines it, and did not void its probe row after that step's row failed,
 the entry that *A spec-check script that cannot run is an occurrence without a handoff* counts
-SHALL be that probe's run row, carrying the cure key, so that *Which probe runs settle a
+SHALL be that probe's run row, the row ending its probe row, carrying the cure key, so that *Which probe runs settle a
 condition* reads the run as having met the fault again.
 
 #### Scenario: A probe whose script still cannot run carries the key on its run row
@@ -173,9 +173,9 @@ no second condition and clears nothing.
 
 ### Requirement: The drafts condition holds back only a mention that would start a first run
 
-Of mentions, the condition under `role:<role>:drafts` SHALL hold back only one on an item
+Of mentions, the drafts condition SHALL hold back only a mention on an item
 whose next run would be its first run, as `two-phase-workflow`'s *An item's first run is one
-with no artifact of the Igor's open or merged* decides. It SHALL take no mention as its probe, though `directed-interaction`'s *A held mention probes the condition that paused its role* would, and each mention it holds SHALL get the paused reply of *A mention waiting while its role is paused is told so*.
+with no artifact of the Igor's open or merged* decides, and SHALL take none as its probe, though `directed-interaction`'s *A held mention probes the condition that paused its role* would take one. Each mention it holds, pickups included, SHALL get the paused reply of *A mention waiting while its role is paused is told so*.
 
 #### Scenario: A mention is answered while the drafts condition is open
 
@@ -187,8 +187,9 @@ with no artifact of the Igor's open or merged* decides. It SHALL take no mention
 
 - **WHEN** that condition is open, and someone with write access mentions the Igor on an
   issue on which the Igor has opened no two-phase artifact that is open or merged
-- **THEN** the mention is held back as a first run is, gets the paused reply, and is not the
-  condition's probe
+- **THEN** the mention is held back as a first run is, gets the paused reply, and is not the  condition's probe
+- **AND** where it asks the Igor to work that issue, a pickup, it is held and replied to all the
+  same, though `directed-interaction`'s pause rule holds only mentions it counts as answering
 
 ### Requirement: The drafts condition's probe is a new issue, from a refusing repository first
 
@@ -219,11 +220,8 @@ The probe under `role:<role>:drafts` SHALL be a first run on an issue, perhaps t
 
 ### Requirement: A drafts probe that settles nothing is followed by a cooldown
 
-Where the probe's run for `role:<role>:drafts` opens no pull request and has no draft
-refused, or a void row ended its probe row, the condition SHALL stay open and the next probe wait a new cooldown, as an
-exception to *A condition clears by not recurring, and a probe is what observes that* and to
-*Which probe runs settle a condition*. That cooldown SHALL equal the last and start at the row ending this probe, which is its occurrence row under *A row that starts a
-cooldown is its occurrence row*.
+Where the drafts probe's run opens no pull request and has no draft
+refused, or a void row ended its probe row where its Igor took the item, the condition SHALL stay open, the next probe waiting a cooldown, as exceptions to *A condition clears by not recurring, and a probe is what observes that* and *Which probe runs settle a condition*. It SHALL be as long as the one before and run from the row ending this probe, its occurrence row under *A row that starts a cooldown is its occurrence row*.
 
 #### Scenario: A probe that opens no pull request settles nothing
 

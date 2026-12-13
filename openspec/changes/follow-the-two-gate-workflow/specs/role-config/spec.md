@@ -100,7 +100,7 @@ Inheritance SHALL apply three merge semantics, selected per field:
 #### Scenario: Opening an issue is granted like any action
 
 - **WHEN** the org base allows `[comment, issue]` and a role allows `[comment]`
-- **THEN** the role may not open an issue for a mention, which is what `issue` grants
+- **THEN** the role may not open an issue, such as the one #140's code files to take up a mention's request
 
 #### Scenario: Role attempting to widen a permission is rejected
 

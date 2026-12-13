@@ -54,15 +54,8 @@ body.
 
 ### Requirement: Phase one keeps worker-user's stops on a path it drops
 
-Each path #175 stops a run on SHALL stop a phase-one run, though phase one would drop it: a path beneath a link or with more than one hard link (*The Igor reads no
-file on the worker's behalf through a link*), an unreadable file (its scenario *A file the worker made unreadable is not dropped*), and a nested repository with working content (*Nothing the worker writes is executed by the Igor*). After a lost claim it SHALL stop as any run would, committing nothing outside the specification path.
-
-#### Scenario: A phase-one run that lost its claim takes the lost-claim path
-
-- **WHEN** a phase-one worker leaves a hard-linked file under `src/`, and the run has lost its
-  claim
-- **THEN** the run stops on the file, as #175 has any run do, and commits nothing outside the
-  specification path
+Each path on which #175 (`worker-user`) stops a run SHALL stop a phase-one run too, though phase one would otherwise drop it: a path beneath a link or with two or more hard links (*The Igor reads no
+file on the worker's behalf through a link*), an unreadable file (*A file the worker made unreadable is not dropped*), and a nested repository with working content (*Nothing the worker writes is executed by the Igor*).
 
 #### Scenario: A hard-linked file outside the specification path stops a phase-one run
 
@@ -89,6 +82,18 @@ file on the worker's behalf through a link*), an unreadable file (its scenario *
 - **WHEN** a phase-one worker leaves a nested repository with working content under `src/`, and the run
   holds its claim
 - **THEN** the run stops, naming the nested repository, and nothing is published
+
+### Requirement: A phase-one run that lost its claim stops as any run does
+
+After a lost claim, a phase-one run SHALL stop on #175's link, hard-link and nested-repository
+stops as any run does. An unreadable file SHALL NOT stop it: under #120's rules for a lost claim, the run leaves the file out and names it in the lost claim's message, since #120 refuses such a file only for a run holding its claim. The run
+SHALL commit nothing outside the specification path.
+
+#### Scenario: A phase-one run that lost its claim still stops on a hard-linked file
+
+- **WHEN** a phase-one worker leaves a hard-linked file under `src/`, and the run has lost its
+  claim
+- **THEN** the run stops on the file, as #175 has any run do, and commits nothing
 
 ### Requirement: A decision record counts as a path under the specification path
 
@@ -2023,8 +2028,8 @@ answering that mention for
 
 #### Scenario: A pickup's read is not bounded by the shares
 
-- **WHEN** a mention asks the Igor to work an open issue, a pickup, which `directed-interaction`
-  does not count as answering, and answering for that requester has spent what `requester_share` allows
+- **WHEN** a mention asks the Igor to work an open issue with no work in flight (a pickup, which the
+  loop runs as a first run and `directed-interaction` does not count as answering), and answering for that requester has spent what `requester_share` allows
 - **THEN** the read after that run's push is put to the budget gate as any run's read, and
   neither share refuses it
 
@@ -2976,11 +2981,7 @@ require for a worker's run so refused or failed, and no more.
 
 ### Requirement: A two-phase probe run writes its run row at the step that observes its key
 
-Where a probe item's run probes the drafts or the spec-check key, it SHALL write the run row
-ending its probe rows, one per key it bid for, at the step that observes that key, or the later
-of the two steps where it probes both. Once that row lands, no later row of the run SHALL name
-a probe row. The drafts key's step SHALL be the pull request's opening, or the code host's
-refusal of its draft; *The spec-check key's step is the script's call, or a read's first model
+A drafts or spec-check probe run SHALL write, at the step that observes that key or at the later of the two keys' steps where it probes both, the row ending its probe rows, one per key, naming them as *A row that names probe rows as ending them is their run row* has it; no later row of the run SHALL name a probe row. The drafts key's step SHALL be the pull request opening, or its draft refused; *The spec-check key's step is the script's call, or a read's first model
 call* gives the other.
 
 #### Scenario: A drafts probe's run row lands when its pull request opens
@@ -3001,7 +3002,7 @@ call* gives the other.
 
 Where a two-phase probe run ends before the step of *A two-phase probe run writes its run row at
 the step that observes its key*, the row recording its end SHALL name its probe rows and so end
-them. Where it writes no run row, as when it fails before its worker or its end row fails after its last try, it SHALL void them as `stuck-conditions`' *An Igor that took a probe item and ends with no run row voids its row* has it.
+them. Where it writes no run row, as when it throws before its worker and so records nothing, or when its end row fails after its last try, its Igor SHALL void them as `stuck-conditions`' *An Igor that took a probe item and ends with no run row voids its row* has it.
 
 #### Scenario: A drafts probe with nothing to publish ends its probe row at its end
 
@@ -3009,6 +3010,11 @@ them. Where it writes no run row, as when it fails before its worker or its end 
   nothing to publish
 - **THEN** the row that records the run's end names the probe row, and the further cooldown of
   *A drafts probe that settles nothing is followed by a cooldown* starts at that row
+
+#### Scenario: A probe run that throws before its worker voids its probe rows
+
+- **WHEN** a probe run throws before its worker starts and so writes no run row
+- **THEN** it appends a void row naming each of its probe rows
 
 ### Requirement: An end row in place of a probe's step row counts an unreached key as unobserved
 
@@ -3023,10 +3029,19 @@ drafts key *A drafts probe that settles nothing is followed by a cooldown* appli
 - **THEN** the row that records the run's end names the probe row and observes no spec-check
   key, and the next item may probe that key
 
+#### Scenario: A run probing both keys that ends after the script failed carries the cure key
+
+- **WHEN** a first run probes the drafts and spec-check keys, the script cannot run at the
+  worker's commit, and the run then ends before its pull request opens, as when its push fails
+- **THEN** the row that records the run's end names both probe rows and carries the spec-check
+  cure key, so it meets the spec-check condition again, and observes no drafts key
+
 ### Requirement: A two-phase probe run whose step row fails voids its probe rows
 
-Where a two-phase probe run's step row failed after its last try or was refused outright, and a fresh read shows it did not land, the run SHALL void each of its probe rows at once and go on. Voided probe rows settle nothing, and no later row of the run SHALL name them, as an exception to `stuck-conditions`' rule that a probe item's run row names each probe row.
-Where a void row fails too, its probe row ends by its lapse, and a drafts probe's further cooldown starts when it lapses.
+Where a two-phase probe run's step row failed after its last try or was refused outright, and a
+fresh read does not show it landed, the run SHALL void each of its probe rows at once and go on.
+Voided probe rows, and the failed step row if a try of it lands late, SHALL settle nothing, and no later row of the run SHALL name the voided rows, as exceptions to `stuck-conditions`' rules on a probe item's run row. A
+probe row whose void row fails too ends by its `stuck-conditions` lapse.
 
 #### Scenario: A drafts probe whose pull request opened but whose row failed is voided
 
@@ -3036,24 +3051,43 @@ Where a void row fails too, its probe row ends by its lapse, and a drafts probe'
   condition stays open
 - **AND** the row that later records the run's end names no probe row
 
-#### Scenario: A refused draft whose probe row failed is voided
+#### Scenario: A refused draft whose step row failed is voided
 
 - **WHEN** a drafts probe's draft is refused, and the row at that step could not be written
   after its last try
 - **THEN** the run appends a void row naming the probe row, and the condition stays open
+- **AND** the handoff's entry is written on its own, carrying `role:<role>:drafts` and the
+  repository, as an ordinary run's row
 
-### Requirement: A probe's step row counts as the probe item's run row
+### Requirement: A probe run's later rows name the probe rows they follow
 
-The row a two-phase probe run writes at its step SHALL name its probe rows as the rows it
-ends, so that `stuck-conditions`' *A row that names probe rows as ending them is their run row*
-makes it the probe item's run row, whatever kind it carries.
+Every row a two-phase probe run writes after its probe rows have ended, by its step row, a void
+row or a lapse, SHALL carry those probe rows' identifiers in a field of its own, separate from
+the field naming the rows it ends (that field names none of them), so that no reader counts it under `stuck-conditions`' *A run already under way
+counts in the cooldown it lands in* as a run begun before the condition stopped the scope.
 
-#### Scenario: A step row of a row kind that run counting skips ends the probe row
+#### Scenario: A probe run's row after its read is not read as a run already under way
 
-- **WHEN** a spec-check probe's run writes its step row at the script's call after the worker's
-  commit, in a row kind that the code counting runs skips
-- **THEN** that row ends the probe row, and the probe row's cooldown judges it as the probe
-  item's run row
+- **WHEN** a spec-check probe's step row landed and ended its probe row, and the script
+  then cannot run at the read commit's signing, so a later row of the run carries the
+  spec-check cure key
+- **THEN** that row carries the probe row's identifier in that field, and no reader counts it
+  as a run already under way that meets the condition; it counts as an ordinary run's row
+
+### Requirement: A probe run's rows after its void count as an ordinary run's
+
+The rows a two-phase probe run writes after it voided its probe rows, under *A two-phase probe run
+whose step row fails voids its probe rows*, SHALL count as an ordinary run's rows, not as the
+probe's, even where they carry the cure key of a probe row it voided. They SHALL settle nothing for a condition still open, since they end no probe row and the run began after the condition stopped the scope; for a key with no condition open they count as any run's rows do.
+
+#### Scenario: A voided spec-check probe that meets the fault later settles nothing
+
+- **WHEN** a spec-check probe's step row failed and the run voided its probe row, and the script
+  then cannot run at the read commit's signing, so a later row of the run carries the spec-check
+  cure key
+- **THEN** that row neither meets nor clears the open condition and starts no cooldown, and the
+  next item may probe the key at once, as after any voided spec-check probe item; the further
+  cooldown after a void is the drafts key's alone
 
 ### Requirement: A refused draft's probe row carries the drafts key
 
@@ -3071,9 +3105,8 @@ condition* reads the probe as having met the fault again and the condition stays
 
 ### Requirement: The spec-check key's step is the script's call, or a read's first model call
 
-The spec-check key's step SHALL be the run's first call of spec-check's script once its claim
-has passed the claim settle interval and been verified, or the finding that the script cannot
-run. A resume for a read that probes the key SHALL make that call before the read starts. Where
+The spec-check key's step SHALL be the run's first call of spec-check's script once its claim has
+been verified (after the claim settle interval, where one applies); or the finding, without a call, that it cannot run. A resume for a read that probes the key SHALL make that call before the read starts. Where
 the script then names a read due in that resume, the step SHALL instead be the return of the
 read's first model call, so the row also shows whether the read met a fault of its seat's
 keys.
