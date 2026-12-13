@@ -526,8 +526,8 @@ Code is cited by file and name; line numbers drift.
       tasks 4.0 to 4.3 accept.
       *A run makes its held writes when it ends, not while its read waits*: `runItem` makes them
       at the review-request entry, a lost claim (opening a first run's pull request as
-      `main`'s lost-claim rule publishes work) or a failure after the push, and leaves them unmade in the held
-      store while 13.15's wait or a stop lasts. *An unflagged first run that loses its claim offers its work as a draft*: only an unflagged run opens that draft pull request, and a flagged one makes no held write; tests for its scenarios. Phase two's review request (9.5) goes to those people too
+      `main`'s lost-claim rule publishes work) or a handoff after the push with no read still due, and leaves them unmade in the held
+      store while 13.15's wait or a stop lasts. *An unflagged run that loses its claim offers its work as a draft*: only an unflagged run that is a first run or a build opens that draft pull request, with a body built from the held store, and a flagged one makes no held write; tests for its scenarios. Phase two's review request (9.5) goes to those people too
 - [ ] 13.17 *A review is not acted on while a read is due*: `planCycle` puts the read-due
       resume of 13.15 ahead of `actionableReview` (5.1), so that no revision and no phase two
       starts on an artifact while a read is due on it
@@ -748,14 +748,14 @@ Code is cited by file and name; line numbers drift.
       *The review-request entry closes a run's record*, *A run's last body says which push
       it covers*, *A two-phase run holds what a flagged run would withhold until it ends*, *A resumed run takes the worker's text from the held store*,
       *A run cut short starts over*, *A review that a run's own commit ended is requested again* and *A run that ended between its read and its review request is finished later*.
-      **The held store and the record.** Add `src/held.ts`, the held store: a directory of the
-      instance's own, outside the state branch and every worktree a worker can read, keyed by
-      the record's commit, on a named volume that `deploy/docker-compose.yml` mounts so that
-      recreating the container keeps it. *The held store keeps texts redacted, with the run's flag*: `src/held.ts` takes each text through the code that redacts a transcript (#217) before it writes it, and keeps the run's flag and a mark for lore more private than the item's repository (#216), and a finishing resume follows #216's rules for each; a run killed before a model step's completed report is marked flagged. Tests for its scenario. After its last check of the claim (13.2), `runItem` puts the
+      **The held store and the record.** Add `src/held.ts`, the held store: `held/` in the Igor's
+      state directory (#216's `$STATE_DIRECTORY`), which #175 keeps the worker from reading under `igor serve` (*The held store sits in the state directory*, with a test for its scenario), keyed by
+      the record's commit, on a named volume that `deploy/docker-compose.yml` mounts there so that
+      recreating the container keeps it. *The held store keeps texts redacted, with the run's flag*: `src/held.ts` takes each text through the code that redacts a transcript (#217) before it writes it, and keeps the run's flag and both privacy marks of #216's *#150's held store keeps both of a run's privacy marks*, and a finishing resume follows #216's rules for each; a finishing resume treats as flagged a run killed while a model step ran, before that step's completed report. Tests for its scenario. *Under igor run a flagged run's entry may be deleted from the held store*: `src/held.ts` exports the deletion #216's rule makes, and a run whose entry is gone is cut short; a test for its scenario. `runItem` puts the
       worker's transcript and the paths it left out in the held store, then appends an
-      execution-log row, then pushes. As the run ends, `runItem` writes what the held store
+      execution-log row, then makes its last check of the claim (13.2), then pushes. As the run ends, `runItem` writes what the held store
       keeps for it through the code that writes a transcript where the run is unflagged, and
-      as #216's flagged-run code has it where it is flagged, opens the pull request where the run opens one, and then deletes the run's entry from the held store. Where 13.2's last check finds the claim lost after the row was written, the run appends the entry that closes it. The row has a row kind of its own, so that
+      as #216's flagged-run code has it where it is flagged, opens the pull request where the run opens one, and deletes the run's entry from the held store only once the entry closing its record is written (*The held store keeps a run's entry until its record is closed*, with a test for its scenario); a finishing resume makes no held write that the run's held-store entry marks as made. Where 13.2's last check finds the claim lost after the row was written, the run appends the entry that closes it. The row has a row kind of its own, so that
       code counting runs in the log skips it. It holds the commit about to be pushed, the kind
       of run (first run, revision, phase two, mention), and the identifiers of the reviews a
       revision answers or of the mention's comment. Because the row precedes the push, a kill between
@@ -812,7 +812,7 @@ Code is cited by file and name; line numbers drift.
       **Retries.** The retry rule below covers every write to the state branch that this task, 13.11, 13.25, 13.26, 13.29, 13.35 and 13.39 make for `two-phase-workflow` and `stuck-conditions`. Each such write
       that is refused because the branch or the file changed since it was read (a moved
       ref or a `sha` mismatch; both are tried again), or that the code host leaves
-      unanswered (no status, a 5xx, a 408, a 429 or a rate-limit 403), is tried again: four tries in all, the first included. Each further try first reads the branch's head, counts the write as landed where the head already holds it (an unanswered write can have landed), and otherwise writes on that head; a try after a rate-limit answer waits the time that answer names; where that is over a minute no further try is made, and the write has failed as after its last try. The test for a landed write looks for the row or entry the write would add, and for the file it would write, each compared in the form the write would store, redacted as it would be, or, for a withheld transcript, as the fixed withheld line. Where pull request #207's `noteHandoff` and `writeStateOver` are on `main` when this is built, they take this rule for `deferred.json`: four tries, the unanswered answers retried, and also a 409, and a 422 only for a write naming no `sha`, since #207's code already retries those for that file, and the head read before each further try. A write refused for any other reason has failed at once. A write to the held store is made once; a failed one ends the run as a write that failed after its last try does, with no deferral and no stop. Where the transcript's write to the held store fails, or the row's write still fails after the retry rule or fails for another reason, `runItem` pushes nothing. Where the transcript's or the record's write failed only after its last try,
+      unanswered (no status, a 5xx, a 408, a 429 or a rate-limit 403), is tried again: four tries in all, the first included. Each further try first reads the branch's head, counts the write as landed where the head already holds it (an unanswered write can have landed), and otherwise writes on that head; a try after a rate-limit answer waits the time that answer names; where that is over a minute no further try is made, and the write has failed as after its last try. The test for a landed write looks for the row or entry the write would add, and for the file it would write, each compared in the form the write would store, redacted as it would be, or, for a flagged run's transcript, as the fixed line written in its place. Where pull request #207's `noteHandoff` and `writeStateOver` are on `main` when this is built, they take this rule for `deferred.json`: four tries, the unanswered answers retried, and also a 409, and a 422 only for a write naming no `sha`, since #207's code already retries those for that file, and the head read before each further try. A write refused for any other reason has failed at once. A write to the held store is made once, and a failed one defers nothing and stops no role; a report's failed write stops nothing (*A read's report is kept in the held store*). Where the transcript's write to the held store fails, or the row's write still fails after the retry rule or fails for another reason, `runItem` pushes nothing. Where the transcript's write to the held store failed, or the record's only after its last try,
       `runItem` posts the handoff of a run that fails before it publishes with `next: 'retry'`, the value `src/handoff.ts` takes for a run that will be tried again, so that the handoff closes with that file's existing sentence for a retry and no new sentence is written; for a mention's run that handoff links no mention; nothing is deferred and the item stays a
       candidate. Where the post of the handoff failed, after either kind of failed write (after its last try, or at once, the case described next), the cycle does not move the source's watermark past the item; such a run's `ItemRun` carries a field of its own, `holdsMark: true`, which `passesMark` (`src/loop.ts`) reads to hold the mark, for a resumed item as for any
       other (*A resumed item whose handoff could not be posted holds its watermark back too*,
@@ -869,16 +869,15 @@ Code is cited by file and name; line numbers drift.
       *The drafts condition's report names its repositories and its cures*, *The drafts
       condition clears when the role's file changes* and *The drafts condition takes no probe, and no run clears it*. In `openPullRequest`, the error 1.4
       records for a repository without drafts becomes the handoff, whose execution-log entry
-      holds the repository's name and, as its discriminator, a hash of the role's file and of the configuration it inherits `allow` from. In
-      `src/conditions.ts`: `scopeOf`, `thresholdFor` and `probeAt` for the key; where
-      `loadRole` (`serve`, on `main` only at start) reads files whose hash differs from the open condition's, the loop appends the condition row that clears the condition. `planCycle` holds first runs in every repository, and builds in a
+      holds the repository's name and, as its discriminator, a hash of the role's file and of the `allow` it inherits. In
+      `src/conditions.ts`: `scopeOf`, `thresholdFor` and `probeAt` for the key;
+      `carriesDiscriminator` holds for the drafts key too, `discriminatorOf` reads the hash from the handoff's row, and the `current` callback, which `conditionOf` takes, gives the hash of what `loadRole` last read (on `main`, `serve` calls `loadRole` only at start), so a changed hash closes the condition with no row, as `main`'s rule does. While the condition is open, `planCycle` holds first runs in every repository, and builds in a
       recorded repository; `describeCondition` prints 14.16's cure lines. Where #217 redacts
       the repository's name, the match against a candidate's repository uses the redacted form.
       Correct each comment and text these requirements make false, in the version on `main`
       when this is built (#224's rewrite once #224 has merged). Tests for every scenario of
       those six requirements. Where 1.4 finds that error cannot be told from other refusals,
-      build none of this task, and take those six requirements, *The drafts condition holds
-      back only a mention that would start a first run*, *The drafts condition's paused reply
+      build none of this task, and take those six requirements, *The drafts condition holds back only a mention whose run would open a pull request*, *The drafts condition's paused reply
       names no repository*, 12.6, 14.16 and every passage naming them out of the change before
       it is archived
 - [ ] 13.40 *A script that lacks the `openspec` it needs counts as a script that cannot run*
@@ -924,8 +923,7 @@ Code is cited by file and name; line numbers drift.
       on `main`: *`igor run` makes no read or finish of a mention's run* in `planCycle`; *A
       mention that a later cycle cannot reply to is marked unanswerable* in the code that posts
       an owed reply, which writes #140's unanswerable mark, a transferred item included, as #140 at commit 57469761
-      releases a mention whose item was deleted; `stuck-conditions`' *The drafts condition holds back
-      only a mention that would start a first run* and *The drafts condition's paused reply names
+      releases a mention whose item was deleted; `stuck-conditions`' *The drafts condition holds back only a mention whose run would open a pull request* and *The drafts condition's paused reply names
       no repository* in the code that holds #140's paused mentions, judged by *An item's first
       run is one with no artifact of the Igor's open or merged* (13.5); and *The spec-check
       condition takes no held mention as its probe* in `planCycle`. Tests for each scenario of
@@ -1068,10 +1066,10 @@ when phase two starts.
       it. The wording is a first version for the repository's owner to review, and may be
       reworded, but the reply never names a repository:
       ```text
-      A repository I work in offers no draft pull requests, and this role may open only drafts (`<key>`). I'll answer once a person adds `pr` to the role's `allow` or makes draft pull requests available, and then, either way, edits the role's file and restarts me.
+      A repository I work in offers no draft pull requests, and this role may open only drafts (`<key>`). I'll answer once a person adds `pr` to the role's `allow` (and to the `allow` it inherits, where that lacks it) or makes draft pull requests available, then, either way, edits the role's file, and I next read it.
       ```
       ```text
-      role <role> starts no first run on any issue, and no build in these repositories: these repositories offer no draft pull requests: <repositories>. To cure it, add `pr` to the role's `allow`, or make each repository public or move its owner to a plan that offers drafts, and then edit the role's file and restart the Igor.
+      role <role> starts no first run on any issue, and no build in <repositories>, which offer no draft pull requests. To cure it, add `pr` to the role's `allow` (and to the `allow` it inherits, where that lacks it), or make each repository public or move its owner to a plan that offers drafts, and then edit the role's file; the condition clears when the Igor next reads that file.
       ```
 ## 15. What the loop's own checks run
 

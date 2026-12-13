@@ -147,7 +147,7 @@ which would have a finish's clean row clear it as a run already under way. A fai
 
 ### Requirement: A probe row holds back no run its condition lets start
 
-Though #228's *A held scope stops only claims and bids* has a probe row, the execution-log row with which an Igor claims a condition's probe item, stop new items in its
+Though #228's *A held scope stops only claims and bids* has a probe row (the execution-log row with which an Igor bids for a condition's probe item) stop new items in its
 scope, a probe row SHALL hold back no resume that finishes a killed run (save under the App
 credential's condition, under which no finish is tried): the finish claims its item, which the
 hold would otherwise stop, but the condition itself lets a finish start.
@@ -225,11 +225,11 @@ affected scope from taking new work*.
 
 ### Requirement: The drafts condition's report names its repositories and its cures
 
-The drafts condition's report SHALL name each repository recorded under the key since it opened,
-and its cures: adding `pr` to the role's `allow`, or making draft pull requests
-available in each such repository, by making it public or moving its owner to a plan with private drafts, and then, either way,
-editing the role's file. The Igor clears the condition when it next reads that file (*The drafts
-condition clears when the role's file changes*), at its next start where it reads it only then.
+The drafts condition's report SHALL name each repository the open condition recorded,
+and its cures: adding `pr` to the role's `allow`, and to an inherited `allow` lacking `pr`, or making draft pull requests
+available in each recorded repository, by making it public or moving its owner to a plan with private drafts, and then, either way,
+editing the role's file. The Igor clears the condition when it next reads that file changed (*The drafts
+condition clears when the role's file changes*).
 
 #### Scenario: The report names the repository and the cures
 
@@ -237,7 +237,7 @@ condition clears when the role's file changes*), at its next start where it read
 - **THEN** its report names that repository, and says to add `pr` to the role's `allow`, or to
   make drafts available there and then edit the role's file
 
-### Requirement: The drafts condition holds back only a mention that would start a first run
+### Requirement: The drafts condition holds back only a mention whose run would open a pull request
 
 Of mentions, pickups included, the drafts condition SHALL hold back only those whose run would be a first run (`two-phase-workflow`'s *An item's first run is one with no artifact of the Igor's open or merged*), would open the pull request of a branch a run pushed, or would be a build in a recorded repository. Holding only these is an exception to *A mention waiting while its role is paused is told so*, whose reply each held one SHALL get.
 
@@ -274,9 +274,9 @@ made in.
 ### Requirement: The drafts condition clears when the role's file changes
 
 The drafts condition's entries SHALL carry as their discriminator a hash of the role's file and
-of the configuration it inherits `allow` from, so
+of the `allow` value it inherits, so
 that *A condition clears by not recurring, and a probe is what observes that* clears it the
-moment the process reads files whose hash differs from the open condition's. Carrying a
+moment the process reads a role whose hash differs from the open condition's. Carrying a
 discriminator though the key alone names what is stuck is an exception to *A discriminator
 qualifies an occurrence, never its scope*.
 

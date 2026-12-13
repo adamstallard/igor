@@ -1405,7 +1405,7 @@ removed first or left.
 ### Requirement: An item's first run is one with no artifact of the Igor's open or merged
 
 An item's first run SHALL be a run on an item for which the Igor has no two-phase artifact that
-is open or merged, a run's branch whose pull request is not yet open counting as open. One closed without merging SHALL NOT count, nor one opened
+is open or merged, a run's branch whose pull request is not yet open counting as open while that run's record is open. An artifact closed without merging SHALL NOT count, nor one opened
 before a hand-over that followed the merge of the item's phase-two artifact.
 
 #### Scenario: A closed specification does not end the first run
@@ -1457,7 +1457,7 @@ SHALL report no finding about one that is not among them.
 ### Requirement: A two-phase artifact is the Igor's own pull request on a two-phase role's item
 
 The loop SHALL treat as an Igor's own two-phase artifact each pull request that the Igor's own
-App authored on a branch whose name `surface-adapter` matches to an item, and a branch the Igor's own run pushed for a pull request that the run has not yet opened, for as long as the `workflow` in effect for
+App authored on a branch whose name `surface-adapter` matches to an item, and such a branch the Igor's own run pushed whose pull request that run has not yet opened, while the run's record is open, for as long as the `workflow` in effect for
 the role the Igor holds is `two-phase`. To no other pull request SHALL
 it apply a requirement of this capability that speaks of a two-phase artifact.
 
@@ -1667,13 +1667,25 @@ where any step of it was flagged, #216's rules for a flagged run SHALL decide ea
 - **THEN** the run writes its worker's transcript and its read's report to the state branch,
   and names in its reply each path it left out, as it ends
 
+### Requirement: The held store sits in the state directory
+
+The held store SHALL sit in the Igor's state directory, so that under `igor serve` no worker can
+read it (#175's *Under serve, the worker cannot read the lore or the Igor's state*). Under `igor run`,
+where a worker can read it, *Under igor run a flagged run's entry may be deleted from the held store* applies.
+
+#### Scenario: A worker cannot read another run's held transcript
+
+- **WHEN** under `igor serve`, a worker runs while the held store keeps another run's transcript
+- **THEN** the worker cannot read that transcript
+
 ### Requirement: The held store keeps texts redacted, with the run's flag
 
+
 A run SHALL redact each text before it puts it in the held store, as a transcript on its way to
-the state branch is redacted. With the run's writes the held store SHALL keep whether the run
-is flagged or was given lore more private than its repository (#216), and a run killed before
-any model step's completed report SHALL count as flagged, since that step's flag is unknown. A
-cycle that finishes the run SHALL follow #216's rules for each mark the store keeps.
+the state branch is redacted. With the run's writes the store SHALL keep
+the run's flag and the marks #216's *#150's held store keeps both of a run's privacy marks*
+names, and a cycle that finishes the run SHALL follow #216's rules for the flag and each mark. A run killed
+while a model step runs, before that step's completed report, SHALL count as flagged, since that step's flag is unknown.
 
 #### Scenario: A run flagged and then killed is finished as flagged
 
@@ -1681,6 +1693,18 @@ cycle that finishes the run SHALL follow #216's rules for each mark the store ke
   run's review request
 - **THEN** the later cycle that finishes it writes no transcript of it, and the pull request
   body holds no excerpt of its work
+
+### Requirement: Under igor run a flagged run's entry may be deleted from the held store
+
+The held store SHALL let #216's *Under igor run a flagged run keeps nothing in #150's held
+store* delete a flagged run's entry. A later cycle that would then resume or finish the run finds it cut short (*A run cut short starts over*).
+
+#### Scenario: A flagged run whose entry was deleted starts over
+
+- **WHEN** under `igor run`, a run's fix round met a sensitive question, #216's rule deleted
+  the run's entry from the held store, and the run was killed before its review request
+- **THEN** the later cycle runs the worker again, as a run cut short
+
 
 ### Requirement: A resumed run takes the worker's text from the held store
 
@@ -1703,7 +1727,7 @@ A run is cut short where the held store keeps nothing for it when a later cycle 
 or finish it. That cycle SHALL NOT resume or finish it, and SHALL start it over instead: run its
 worker again as a run of the record's kind, on the artifact's head, answering what the record's
 identifiers name; the new run's review-request entry closes the old record. A start-over SHALL be
-held back by every stop and condition that holds back a new run of the record's kind.
+held back by every stop, condition and skip that keeps a new run of the record's kind from starting.
 
 #### Scenario: A revision whose process died is started over
 
@@ -1725,7 +1749,7 @@ held back by every stop and condition that holds back a new run of the record's 
 A run SHALL NOT push its worker's work where the write of that worker's transcript to the held
 store, or of its record to the state branch, has failed. A run whose write failed has failed before it published, and
 the Igor SHALL post the handoff it posts for such a run. A failed write to the held store SHALL
-defer nothing and stop no role.
+defer nothing and stop no role, and its handoff is the one *A record write that failed after its last try defers nothing* names.
 
 #### Scenario: A state branch that refuses the record stops the push
 
@@ -1752,7 +1776,7 @@ setup. Without a posted handoff the item SHALL stay a candidate.
 
 ### Requirement: A record write that failed after its last try defers nothing
 
-Where the write of a run's transcript or record failed only after its last try, the run
+Where a run's transcript could not be put in the held store, or its record's write failed only after its last try, the run
 SHALL push nothing and the Igor SHALL post the handoff it posts where the item will be
 tried again. The Igor SHALL NOT defer the item, whatever `work-triage` says of an item handed
 back. For a mention's run, that handoff SHALL link no mention, whatever `directed-interaction`
@@ -1913,7 +1937,7 @@ A write a run or a later cycle makes to the state branch under this capability, 
 because the branch or file moved, or met by no answer, a timeout, a server
 error or a rate limit, SHALL be made again on what the branch then holds, at most three more
 times, and fails when the last fares the same. A write refused for another reason fails at
-once. Where a failed write closes or adds to a written record, the cycle SHALL end,
+once. Where a write meant to close or add to a written record fails, the run SHALL end,
 releasing its claim, and a later cycle SHALL finish the run.
 
 #### Scenario: A write that lost a race is made again
@@ -1939,7 +1963,7 @@ releasing its claim, and a later cycle SHALL finish the run.
 
 - **WHEN** a run has pushed and requested review, and the write of the entry that closes
   its record is refused for want of a permission
-- **THEN** the cycle ends and releases its claim, the process starts no new worker's run
+- **THEN** the run ends and releases its claim, the process starts no new worker's run
   until a test write of its lands, and a later cycle finishes the run
 
 #### Scenario: An entry that closes a record is written again too
@@ -2493,9 +2517,10 @@ on the item that `task-execution` has a lost claim leave, naming that commit.
 ### Requirement: A run makes its held writes when it ends, not while its read waits
 
 A two-phase run SHALL make its held writes (*A two-phase run holds what a flagged run would
-withhold until it ends*) when it reaches its review request, loses its claim or fails after its
-push. A run whose read waits, or whose step a stop ended, has not ended its run and SHALL keep them
-held until a later cycle resumes or finishes it, since a flag can still come in that cycle's fix round.
+withhold until it ends*) when it ends: at its review request, at a lost claim, or at a handoff
+after its push with no read still due for it. A run whose read waits, or whose step a stop
+ended, has not ended and SHALL keep them held until a later cycle resumes or finishes it and makes them as the run ends,
+since a resumed read's fix round can still flag the run.
 
 #### Scenario: A run whose read waits for budget writes nothing yet
 
@@ -2504,12 +2529,27 @@ held until a later cycle resumes or finishes it, since a flag can still come in 
 - **THEN** its transcript, paths and report stay in the held store until a later cycle ends the
   run
 
-### Requirement: An unflagged first run that loses its claim offers its work as a draft
+### Requirement: The held store keeps a run's entry until its record is closed
 
-After a lost claim, an unflagged first run whose pull request is not yet open SHALL open it the
-way `task-execution`'s *Work finished before a claim is lost is offered, not discarded* publishes
-a lost claim's work: as a draft that requests no review. A run #216 flagged, one that met a
-sensitive question, SHALL open none and make none of its held writes.
+A run's entry SHALL leave the held store only once the entry that closes its record is written,
+or where #216's rule deletes it (*Under igor run a flagged run's entry may be deleted from the held store*). A cycle that finishes a run whose held writes were made before that entry's write
+failed SHALL make none of them again, and SHALL take what the finish needs from the entry.
+
+#### Scenario: A closing entry that failed is finished from the held store
+
+- **WHEN** a run made its held writes and requested review, and the write of the entry that
+  closes its record failed
+- **THEN** the later cycle that finishes it finds the run's entry in the held store, writes the
+  closing entry, and makes no held write a second time
+
+
+### Requirement: An unflagged run that loses its claim offers its work as a draft
+
+After a lost claim, an unflagged run whose pull request is not yet open SHALL open it the way
+`task-execution`'s *Work finished before a claim is lost is offered, not discarded* publishes a
+lost claim's work: as a draft that requests no review, with a body built from what the held store
+keeps, though a read is due or `allow` lists `pr`, an exception to *The worker's work is pushed
+before its read*'s opening rule. A run #216 flagged SHALL open none and make none of its held writes.
 
 #### Scenario: A first run that loses its claim during its read still offers its work
 
