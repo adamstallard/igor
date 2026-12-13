@@ -6,7 +6,9 @@
 (*                                                                         *)
 (* `work-triage`'s *A candidate left untriaged is not a candidate triage   *)
 (* decided about* leaves the newest candidates untriaged where the cap is  *)
-(* reached and holds its source's watermark below each. It drops one that  *)
+(* reached, and holds a discovery source's watermark below each candidate *)
+(* left untriaged; `mention-work` exempts the mentions source's watermark. *)
+(* Triage, under that rule, drops a candidate that                         *)
 (* shares its `updatedAt` with a candidate its own source triaged that     *)
 (* cycle, taking the two as one change seen, so the watermark passes the   *)
 (* dropped one, and no listing returns it unless it changes. A mention's   *)
@@ -47,9 +49,9 @@ Min(S) == CHOOSE x \in S : \A y \in S : x <= y
 (* One cycle: list the candidates at or after the watermark that are neither
    triaged nor dropped, and, with ReadById, every mention handed on and not
    yet triaged; triage the Cap oldest; drop each one left that ties one taken;
-   and set the watermark at the stamp of the oldest one left that the cycle
-   did not drop, so the next cycle lists it again, or, with none left, at 3,
-   past every stamp. *)
+   and move the watermark past every stamp, since neither a mention's
+   candidate left untriaged nor a dropped one holds the mentions source's
+   watermark back; only the read by id lists either again. *)
 Cycle ==
     LET listed == ({m \in Mentions : Stamp[m] >= wm} \ (triaged \cup dropped))
                   \cup (IF ReadById THEN handed \ triaged ELSE {})
@@ -59,11 +61,10 @@ Cycle ==
             /\ \A t \in taken, l \in listed \ taken : Stamp[t] <= Stamp[l]
             /\ LET left == listed \ taken
                    tied == {m \in left : \E t \in taken : Stamp[t] = Stamp[m]}
-                   hold == left \ tied
                IN /\ handed' = handed \cup listed
                   /\ triaged' = triaged \cup taken
                   /\ dropped' = dropped \cup tied
-                  /\ wm' = IF hold = {} THEN 3 ELSE Min({Stamp[m] : m \in hold})
+                  /\ wm' = 3
 
 Next == Cycle \/ UNCHANGED vars
 

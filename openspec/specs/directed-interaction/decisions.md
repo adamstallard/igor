@@ -267,6 +267,12 @@
   role's budget, as the triage of any discovered candidate does; one person's mentions are then
   bounded only by that budget, the same bound every other candidate's triage has.
   Evidence: a requester's part is a fraction of `conversation_share`, and a mention's pickup runs with `conversation_share` at 0, [directed-interaction spec](../../changes/directed-interaction/specs/directed-interaction/spec.md), [mention-work spec](../../changes/mention-work/specs/directed-interaction/spec.md)
+- **Rationale: Work on an Igor's own artifact claims the item the artifact is for.**
+  Where the role's lore store is public and the item the artifact is for is in a repository that
+  is not, `visibility-guard` skips that item before triage every cycle. The mention, on a public
+  pull request, would then wait for good, since nothing answers or releases it, so it gets only
+  an answer.
+  Evidence: a candidate whose repository and the store are a mismatch is skipped before triage, [visibility-guard spec](https://github.com/adamstallard/igor/pull/220)
 - **Rationale: A filing run takes no claim and is recorded as it starts and ends.**
   Within one role, the only use a claim on the mention's item would have is to keep a second run
   for the same mention from starting while the first is under way. The start record an answer-only run already
@@ -290,9 +296,10 @@
   repository holding the state branch, is made public after the cycle that handed the mention on:
   a mention on a private pull request for a public issue. Its run works the public issue, so the
   guard re-reads only the public repository and would write the private words. #220 is required,
-  through its line in the archive order issue #204, to re-read the mention's repository too; until
-  #220's text carries that re-read, this case is an open gap, which #204 holds #220 to close, and
-  this change adds no guard of its own. One guard then
+  through its line in the archive order issue #204, to re-read the mention's repository too; #220's
+  text at 80e8d729 does not carry that re-read, so this case is an open gap, which #204 holds
+  #220 to close; this change adds no guard of its own. The gap is accepted until then, since it
+  needs a store made public after a mention was handed on. One guard then
   keeps private words off a public state branch, rather than this change also writing a link in
   place of the words.
   Evidence: #220's guard keys on the run's repository, [visibility-guard spec](https://github.com/adamstallard/igor/pull/220)
@@ -306,8 +313,8 @@
   issue within 12 seconds. The run lists at least 60 seconds, five times that lag, after the
   intent plus `createIssue`'s timeout, so a slow call cannot open the issue after the wait began.
   It takes the intent's time from GitHub's clock, so the host's clock plays no part, and lists
-  from 150 seconds before it, a margin against GitHub's servers' clocks differing that costs only
-  a few more issues listed. So neither the lag nor a clock makes the run miss an issue an earlier
+  from 150 seconds before it, a margin judged, not measured, against GitHub's servers' clocks
+  differing, that costs only a few more issues listed. So neither the lag nor any clock, the host's or GitHub's, makes the run miss an issue an earlier
   call opened. Only a lost state branch, which loses the intent too, can cost a second issue,
   accepted as a lost state branch's second reply is. The chat path still finds an earlier issue
   by search; issue [#258](https://github.com/adamstallard/igor/issues/258) is to move it to a

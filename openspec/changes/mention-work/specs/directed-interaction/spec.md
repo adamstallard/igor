@@ -35,13 +35,16 @@ nothing.
 ### Requirement: A branch pushed without its pull request is work in flight
 
 For *A mention narrows what an Igor may do*, an open issue SHALL count as having work in flight
-where the Igor has pushed a branch for it and has not yet opened that branch's pull request, so a
-mention there gets only an answer.
+where the Igor has pushed a branch for it, has not yet opened that branch's pull request, and the
+execution log holds an open record of a run working that branch, so a mention there gets only an
+answer. A branch that no open run works counts for nothing, so a branch a run left behind does not
+make every later mention an answer only.
 
 #### Scenario: A pushed branch with no pull request yet is work in flight
 
-- **WHEN** the Igor has pushed a branch for an open issue and not yet opened its pull request, and
-  someone with write access asks the Igor, on that issue, to fix it
+- **WHEN** the Igor has pushed a branch for an open issue and not yet opened its pull request, a
+  run working that branch is still open, and someone with write access asks the Igor, on that
+  issue, to fix it
 - **THEN** the Igor answers, and starts no second pickup of the issue
 
 ### Requirement: Work a mention gets is claimed first
@@ -69,10 +72,10 @@ answer.
 ### Requirement: Work on an Igor's own artifact claims the item the artifact is for
 
 Work a mention gets on an open artifact the Igor authored, a push to that artifact included, SHALL
-first take a claim on the item the artifact is for, as any pickup does, and triage SHALL judge that
-item, not the artifact. The artifact SHALL hold no claim. An issue the Igor filed counts as an open
-issue, not as its artifact. Where the artifact is for no item, or that claim cannot be taken, the
-mention SHALL get only a reply.
+first take a claim on the item the artifact is for and triage SHALL judge that item, not the
+artifact. The artifact SHALL hold no claim. An issue the Igor filed counts as an open issue, not as
+its artifact. Where the artifact is for no item, that claim cannot be taken, or the item's
+repository is not public while the role's lore store is, the mention SHALL get only an answer.
 
 #### Scenario: Triage judges the issue, not the pull request
 
@@ -132,8 +135,8 @@ mention starts is answering, except a filing run, which spends nothing.
 
 While `conversation_share` is above 0, a model call triaging a mention that may get work SHALL
 count toward its requester's part under *One requester's answers are bounded by spend*, and where
-that part is spent the mention SHALL wait untriaged, with the reply saying the requester's part is
-spent. At 0, the call SHALL NOT be gated and SHALL count toward the role's budget as any triage
+that part is spent the mention SHALL wait untriaged, with the reply that it waits until the share
+allows. At 0, the call SHALL NOT be gated and SHALL count toward the role's budget as any triage
 does, since a gate would block the pickups that *A mention's pickup is not answering* still lets
 run at 0.
 
@@ -141,8 +144,8 @@ run at 0.
 
 - **WHEN** one person's mentions asking for work have spent their part of `conversation_share`,
   and that person mentions the Igor asking for work again
-- **THEN** no model call triages the new mention, it waits, and it gets the reply that its
-  requester's part is spent
+- **THEN** no model call triages the new mention, it waits, and it gets the reply saying that it
+  waits until the share allows
 
 #### Scenario: With answering off, a request for work is still triaged
 
@@ -151,14 +154,14 @@ run at 0.
 - **THEN** a model call triages the mention, counted toward the role's budget, and the issue is
   picked up
 
-### Requirement: A held mention waits for triage even with answering off
+### Requirement: A mention that may get work waits for triage even with answering off
 
-A mention that may get work, held back for a seat or a pause, SHALL wait, as
+A mention that may get work, handed on to triage or held back, SHALL wait, as
 `directed-interaction`'s *A mention waits until it is answered* says, even with
-`conversation_share` at 0, until triage judges it. Given a pickup or a filing by triage, it SHALL
-wait until that run starts. Where triage makes it answering with the share at 0, it SHALL stop
-waiting, unanswered and with nothing posted. This is an exception to *A conversation share of 0
-turns answering off*, under which no mention waits.
+`conversation_share` at 0, until triage judges it. Where triage's verdict names a pickup or a
+filing, it SHALL wait until that run starts; where it leaves only an answer with the share at 0, it
+SHALL stop waiting, unanswered and with nothing posted. This is an exception to *A conversation
+share of 0 turns answering off*.
 
 #### Scenario: A pickup held for a seat with answering off is not lost
 
@@ -511,14 +514,26 @@ filed, failed, or found the mention unanswerable.
 - **THEN** the filing run puts no claim on the open issue
 - **AND** its start record keeps the next cycle from handing the mention on while it runs
 
+### Requirement: A mention with an unfinished filing goes back to its filing run
+
+Where a filing run's intent record, written before it calls `createIssue`, names a mention and no
+record of the issue's URL follows, the mention SHALL go to a filing run without triage, filing the
+title the intent record keeps, so that run lists the issues the Igor's App opened and finds one a
+crashed run filed, rather than a new model call giving the mention other work.
+
+#### Scenario: A filing cut short is finished, not triaged again
+
+- **WHEN** a filing run crashes after `createIssue` opened the issue and before the URL record
+- **THEN** the next cycle starts a filing run for the mention without triage, and that run finds
+  the issue and replies with its link
+
 ### Requirement: A filing run records its intent before it files
 
-A filing run SHALL record the mention and repository before calling `createIssue`, and the issue's
-URL before replying. Where it finds an intent with no URL record, or `createIssue` fails, it SHALL
-list, at least 60 seconds after the intent plus `createIssue`'s timeout, every page of the issues
-the App opened in the intent's repository since 150 seconds before the intent by GitHub's clock,
-and where one links the mention, record its URL and reply with it. It SHALL never search for the
-issue.
+A filing run SHALL record the mention, repository and title before calling `createIssue`, and the
+issue's URL before replying. Where it finds an intent with no URL record, or `createIssue` fails,
+it SHALL list, at least 60 seconds after the intent plus `createIssue`'s timeout, the issues the
+App opened in the intent's repository since 150 seconds before the intent by GitHub's clock, and
+where one links the mention, record its URL and reply with it. It SHALL never search for the issue.
 
 #### Scenario: A run that filed and stopped files nothing twice
 

@@ -90,8 +90,8 @@
       the run only answers
 - [ ] 2.3 While `conversation_share` is above 0, count the model call that triages a mention
       that may get work toward its requester's `requester_share` part, and where that part is
-      spent, leave the mention waiting untriaged with `directed-interaction`'s task 5.0a reply, which says
-      the requester's part is spent. At 0, make the call ungated and count it toward the role's
+      spent, leave the mention waiting untriaged with `directed-interaction`'s task 5.0a reply, which says the
+      answer waits until the share allows. At 0, make the call ungated and count it toward the role's
       budget as any candidate's triage counts. Test both
 
 ## 3. The record
@@ -125,12 +125,14 @@
       opened a minute before), and where one links the mention, record its URL and reply instead
       of filing. Take the intent's time from GitHub's clock, the `Date` header of a GitHub API
       response received just before writing the intent record, so the host's clock plays no
-      part; the 150 seconds are a margin against GitHub's own servers' clocks differing, which
-      costs only a few more issues listed. Give `createIssue` a timeout, and list no sooner than
-      60 seconds after the intent plus that timeout, so the wait starts after any call could
+      part; the 150 seconds are a judged margin, not a measured one, against the clock behind a
+      `Date` header and the clock that stamps an issue's update time differing, and cost only a few more issues listed. Give `createIssue` a timeout longer than the 10 seconds after which GitHub ends an API
+      request it is still processing ([GitHub's REST troubleshooting](https://docs.github.com/en/rest/using-the-rest-api/troubleshooting-the-rest-api#timeouts)),
+      and list no sooner than
+      60 seconds after the sum of the intent's time and that timeout, so the wait starts after any call could
       have opened the issue: on 2026-12-13 the listing left out issue 57 of igor-throwaway-tests
       5 seconds after the App opened it and showed it 12 seconds after, a lag measured once, so
-      60 seconds is five times it. Otherwise write the intent record, naming the mention and the repository, call
+      60 seconds is five times it. Otherwise write the intent record, naming the mention, the repository and the title, call
       `createIssue`, and write the issue's URL in a record naming the mention before replying.
       Write the end record after replying, after finding the issue already filed, or after
       failing. Where `createIssue` fails, first list as above, since a call that timed out may still have
@@ -143,10 +145,10 @@
       the title and body with `directed-interaction`'s task 8.1 escaper, which decodes entities
       GitHub reads as `@` first, finds code as GitHub's Markdown does, and writes U+200B after
       every `@` outside code and wherever it cannot tell whether an `@` is in code, as `surface-adapter`'s *A tracker adapter opens an
-      issue* says, a package scope such as `@types/node` outside code included. Add one exception,
-      for issues only, since this change owns the issue path and leaves replies as task 8.1 has them: leave an `@` inside a URL or right after a letter, digit or `_`, as in
-      `git@github.com`, which a reader may copy. On 2026-12-13 GitHub read no mention in an issue
-      the App opened after a letter (issue 55 of igor-throwaway-tests), a digit or `_` (issue
+      issue* says, a package scope such as `@types/node` outside code included. That escaper adds no U+200B after
+      an `@` inside a URL, as GFM's autolink extension finds one, or right after a letter, digit or `_`,
+      as in `git@github.com`, which a reader may copy, and writes U+200B where unsure. On 2026-12-13 GitHub read no mention of an account written right after
+      a letter, in an issue the App opened (issue 55 of igor-throwaway-tests), a digit or `_` (issue
       57), but did mention an account written after `.` or `-` (issue 57), so those get U+200B. Do not wrap copied words in a code span
       instead: a backtick or blank line in them would end the span early and leave the rest able
       to mention. Accept the second issue that a lost state branch can cause, as *A filing run
@@ -214,8 +216,11 @@
 - [ ] 7.2 On archiving, move `model/` to `openspec/specs/directed-interaction/model/mention-work/`,
       point `.github/workflows/tla-mention-work.yml` there, both its path filters and its working
       directory, and repoint every link in `openspec/specs/directed-interaction/decisions.md` and
-      `openspec/specs/work-triage/decisions.md` that names this change's directory, each model link
-      to the moved model and every other link naming this change's directory to the directory `openspec archive` creates for this change
+      `openspec/specs/work-triage/decisions.md` that names this change's directory, : each model link to the moved model, and every other link naming this change's directory
+      to the directory `openspec archive` creates for this change. Repoint also every link there
+      to `../../changes/directed-interaction/specs/directed-interaction/spec.md`, which
+      `directed-interaction`'s archive leaves dangling, to the `spec.md` in the same directory as
+      that decisions.md
 
 ## 8. Asking rather than guessing
 

@@ -50,13 +50,27 @@ confidence score* requires.
   nobody else holds and that has no work in flight
 - **THEN** triage proceeds, naming a pickup of that issue
 
+### Requirement: A mention's candidate left untriaged waits by its id
+
+A mention's candidate that the cap on a cycle's model calls leaves untriaged, or that triage drops
+for sharing its `updatedAt` with a candidate it took, SHALL NOT hold the mentions source's
+watermark back, an exception to *A candidate left untriaged is not a candidate triage decided
+about*. The mention stays waiting, as `directed-interaction`'s *A mention waits until it is
+answered* says, and the next cycle reads it by its id.
+
+#### Scenario: A mention left untriaged by the cap is triaged later
+
+- **WHEN** a cycle's cap on model calls leaves a mention's candidate untriaged
+- **THEN** the mentions source's watermark moves past it, and a later cycle reads the mention by
+  its id and triages it
+
 ### Requirement: An item a mention asks to have worked is the mention's alone
 
-Where a discovery source and the mentions source return one item in a cycle and the mention asks
-for work, triage SHALL consider the item once, as the mention's candidate, an exception to *The
-mentions source is considered first*, under which such an item is triaged twice, as the mention's
-and as discovery's. Discovery's copy of the item SHALL count as decided by that triage, so
-discovery's watermark may pass it, as it may not pass a candidate left untriaged.
+Where a discovery source and the mentions source return the same item in a cycle and the mention
+may get work, triage SHALL consider the item once, as the mention's candidate, an exception to *The
+mentions source is considered first*, which would triage it twice. Discovery's copy SHALL count as
+decided by that triage, so discovery's watermark may pass it, save after a filing verdict, which
+works no part of the item, when discovery's copy is triaged on its own.
 
 #### Scenario: An item both sources return is the mention's
 
