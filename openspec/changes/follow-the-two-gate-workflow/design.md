@@ -42,8 +42,9 @@ to publish signed text, #153 has to provide these:
   outside the signed part of the body, that include the text of task 14.9, a read's findings, the three
   other texts *Text a run wrote is shown in a body as text* names (a worker's reason for
   leaving a change open, an unfiled follow-up entry's title, and a discarded archive's task
-  text), and #140's replies that tell a mention its answer waits, for one of its two shares
-  (`conversation_share` or `requester_share`) or for a seat;
+  text), #140's replies that tell a mention its answer waits, for one of #140's two shares
+  (`conversation_share` or `requester_share`) or for a seat, and the title and body the loop
+  writes for a phase two killed after its push;
 - the stuck-condition keys under which its check cannot run, and a stuck condition of
   #153's own that stops the role where #153's step cannot be run for a cause that needs
   a person, since otherwise each further item costs a worker's whole run before it is
@@ -136,7 +137,7 @@ This change may cite #242's rule because #242 archives before it in issue #204's
 
 **What a run holds.** A run keeps the texts #216 withholds from a flagged run in its held store,
 the memory of its own process, written to no file (*The held store lives only in the run's
-process*). Under `igor run` as under `igor serve`, no worker can read it. The run publishes
+process*). Under `igor serve` each worker runs as a user of its own (#175), so no worker can read it. Under `igor run` a worker runs as the Igor's own user and may read the process's memory, for example through `/proc`; this is a known limit of `igor run`, of the same kind as one #216's design accepts for its lore checkout, where such a worker can read entries outside its role's scope. The run publishes
 what it holds only as it ends, under #216's rules where a step was flagged.
 
 **The push comes after the read** (*The worker's work is pushed after its read*). The run commits
@@ -155,18 +156,15 @@ since that run leaves the specification marker on the title and no linkage: it c
 and, running no worker, rewrites the title, the body and the linkage from text the loop writes
 (*A phase two killed after its push has its title, body and linkage rewritten*).
 
-A run writes its cost and outcome once, as it ends, whether or not it published (*A two-phase
-run writes its cost and outcome once, as it ends*).
-
 **A refused step waits in its process for up to an hour** (*A step refused for a seat waits in
 its process up to an hour*). A fix round, the read after it and a step's call are admitted on
 the seat of the call before them where only a reserve or `budget_share` refuses it, so the
 refusals left for them are a seat that #242 passes over because a worker running now spends
-from it, #140's two bounds on a mention's run, a seat at 100% of a window, a seat with no usage figures, and a
-removed seat file. The first read goes to the gate as a new run, so spent headroom or a spent
-`budget_share` can refuse it as well. Each of these but a removed seat file ends without a
-person; a removed seat file ends without one only where another seat the role draws on is
-left. A run that waits holds a worker slot and its tree, and the slot does nothing else
+from it, a seat at 100% of a window, a seat with no usage figures, and a removed seat file.
+The first read goes to the gate as a new run, so a reserve reached, a spent `budget_share` and,
+for a mention's run, #140's two bounds can refuse it as well. Each of these refusals clears
+without a person acting, except a removed seat file, which clears so only where another seat
+the role draws on is left. A run that waits holds a worker slot and its tree, and the slot does nothing else
 meanwhile. A session window is five hours, so a seat refused at an unknown point of its window
 comes back within the next five hours; an hour waits out the resets that fall in its first
 fifth, while it keeps the slot's idle time well under the six-hour `ABSOLUTE_CEILING_MS` of

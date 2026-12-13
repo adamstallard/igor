@@ -150,7 +150,7 @@ Code is cited by file and name; line numbers drift.
       this filter. Entries `changes()` marks unreadable pass through the filter to #120's
       `publishing` step, save on a commit made after a lost claim (13.2's, or a phase-one run's), where #120's lost-claim rules handle them. Test
       each scenario of those requirements, of *Phase one names each change it does not carry*,
-      and of *Catching up a spec carries the base's own changes*
+      and of the scenario *Catching up a spec carries the base's own changes*
 - [ ] 6.3 Nothing left after the filter is a handoff naming what was dropped, and not
       `nothing-to-do`
 - [ ] 6.4 A non-closing reference on `Tracker` beside `linkage` (`src/adapter.ts`). GitHub's
@@ -397,7 +397,9 @@ Code is cited by file and name; line numbers drift.
       release with no handoff as the exception to §6.4's rule that exhaustion produces a posted
       state-of-work. In §5.0.2, which says correctness never depends on state, add that a
       two-phase run takes every step in the process that started it, keeps what it withholds in
-      that process's memory, and leaves nothing for a later cycle to finish
+      that process's memory, and leaves nothing for a later cycle to finish; a late request, a read-due resume and the
+      rewrite of a killed phase two's title, body and linkage are acts of their own that take up
+      no run
 - [ ] 12.6 *The first refused draft opens the drafts condition* (`stuck-conditions`): in
       `igor.config.example.yaml`'s comment on the condition settings and the comment on
       `thresholdFor` in `src/conditions.ts`, whichever text is on `main` (#224's rewrite where #224 is on `main`), name `role:<role>:drafts` (13.39) beside the App credential's key, as the other key that opens on its first occurrence whatever `threshold` says
@@ -523,8 +525,7 @@ Code is cited by file and name; line numbers drift.
       reports findings, on whichever of the role's seats the gate admits, records the read
       (13.10), pushes, and requests review as 13.35 has it
 
-- [ ] 13.16 *The worker's work is pushed after its read*, *A two-phase run holds what a
-      flagged run would withhold until it ends* and *Review is requested only from those whose
+- [ ] 13.16 *The worker's work is pushed after its read*, *A two-phase run holds back, until its last model step, what a flagged run would withhold* and *Review is requested only from those whose
       review counts*: for a two-phase role only, `src/execute.ts` pushes the run's branch once,
       after its last read that is due is recorded, carrying the worker's, the read's and any
       archive commit, and calls `codeHost.produce`, which opens the pull request, as that push
@@ -538,7 +539,7 @@ Code is cited by file and name; line numbers drift.
       run that loses its claim offers its work as a draft*: only an unflagged first run or build
       whose pull request is not yet open opens that draft pull request, with a body built from
       the held store; tests for its scenarios. *A flagged run that loses its claim opens
-      nothing*: a flagged one pushes nothing, opens nothing and makes no held write; a test for
+      nothing*: a flagged one pushes nothing, opens nothing and makes only the writes #216 has a flagged run make; a test for
       its scenario. *A lost claim's draft carries only text that passed its steps*: the code
       writes that body as any body is built, taking the worker's words only from the passed
       texts the held store keeps where the role has a step, and from the transcript where it has
@@ -755,8 +756,7 @@ Code is cited by file and name; line numbers drift.
       be published*, *A read that a seat admits is admitted with its fix round*, *A read that a
       mention's bounds admit is admitted with its fix round*, *A run whose text its step refuses
       has failed before it published*, *The steps that follow a mention's run are answering
-      too*, *Text that must pass a step is passed before the push and stored*, *A two-phase run
-      holds what a flagged run would withhold until it ends* and *A review that a run's own
+      too*, *Text that must pass a step is passed before the push and stored*, *A two-phase run holds back, until its last model step, what a flagged run would withhold* and *A review that a run's own
       commit ended is requested again*.
       **The run's order.** `runItem` runs the worker, commits in the run's tree (where #153 is on
       `main`, each commit is signed as it is made), then runs each read due with its fix round and, at phase two,
@@ -933,7 +933,7 @@ Code is cited by file and name; line numbers drift.
       13.59 has it, and, where the run then ends without publishing, lets #171's code post its
       handoff before 13.19 releases the claim. The archive step is such a model step too. Where a seat's file was removed or no longer lists the role,
       `budgetGate` refuses there the calls that *A call admitted with the run before it may
-      spend into the reserve* would otherwise admit on the seat of the call before them. Build this after #171's code is on `main`. Tests for its scenario,
+      spend into the reserve* would otherwise admit on the seat of the call before them. Build this after #171's code is on `main`. Tests for its two scenarios,
       for such a seat refusing a fix round, and for a seat whose file no longer lists the role
       refusing one; where #171's code ends a step after the worker, #171's handoff, as this
       change requires of it, carries the sentence that the item will be tried again and writes
@@ -989,8 +989,9 @@ Code is cited by file and name; line numbers drift.
 - [ ] 13.60 *A two-phase run ends in the process that started it*: no path of `planCycle`
       resumes or finishes a run that an earlier cycle or another process started. No act
       between runs takes up an earlier run's steps: 13.15's read-due resume is a run of its own,
-      with a fix round but no worker, started only where nobody holds the item's claim, and 13.25's late request,
-      13.33's reply and the other claimless acts `work-claiming` lists take up no run. A test for its scenario
+      with a fix round but no worker, started only where nobody holds the item's claim; 13.25's
+      late request, 13.65's rewrite, 13.33's reply and the claimless acts `work-claiming`
+      lists take up no run either. Tests for each of its scenarios
 - [ ] 13.61 *An item whose first run ended without publishing holds its watermark back*: where
       a first run or a build ends without publishing, its `ItemRun` carries a field of its own,
       `holdsMark: true`, which `passesMark` (`src/loop.ts`) reads so that the cycle does not
@@ -1010,19 +1011,20 @@ Code is cited by file and name; line numbers drift.
       worker's transcript, the paths left out of the commit, each read's report, the passed
       texts of 13.38, the run's flag and both privacy marks #216 names (an answer more private
       than the item's repository, and one more private than the lore repository); it writes no
-      file. As the run ends, `runItem` writes what it holds through the code that writes a
-      transcript where the run is unflagged, and as #216's flagged-run code has it where it is
+      file. After the run's last model step and before its push (13.16), or at an end before
+      that, `runItem` writes what it holds where the run is unflagged, the transcript
+      through the code that writes one and the rest beside it, and as #216's flagged-run code has it where it is
       flagged. Tests for both scenarios
-- [ ] 13.64 *A two-phase run writes its cost and outcome once, as it ends*: `runItem` keeps
-      each model step's reported cost in memory and makes the one ledger write, with the
-      outcome, as the run ends, published or not, through the code that `main`'s
-      `recordExecution` uses. A test for its scenario
 - [ ] 13.65 *A phase two killed after its push has its title, body and linkage rewritten*:
-      `planCycle` offers an own two-phase artifact whose head holds a commit carrying 13.32's
-      phase-two trailer and whose title still carries the specification marker, where nobody
-      holds the claim and the item passes the stop and deferral gates that 13.15 checks; the cycle claims it, rewrites the
-      title and body through `prBody` (8.3, 9.5) and the item's linkage (6.4), starts no
-      worker, and releases the claim. The in-flight skip lets it through (5.2). Tests for both
+      `planCycle` offers an own open two-phase artifact whose title still carries the
+      specification marker, where the head is a commit carrying 13.32's phase-two trailer and the
+      head's read is recorded, and where the item passes the gates 13.15 checks: the stop gate,
+      the deferral gate, and no claim, a person's label naming this role not counting as one.
+      The cycle claims it, rewrites the title, and the body
+      through `prBody` (9.5) with 9.5's closing `linkage` but none of the texts the killed run
+      held (no transcript excerpt, worker's reason, read findings or 14.9 lines), starts no
+      worker, then makes the late request itself, and releases the claim. 13.25's per-cycle pass
+      of late requests skips an artifact this task applies to. The in-flight skip lets it through (5.2). Tests for both
       scenarios
 - [ ] 13.66 *A late request asks only for the head its entry names*: 13.25's late request
       compares the artifact's head with the entry's commit and asks nobody where they differ;
@@ -1205,7 +1207,7 @@ when phase two starts.
       refusing a read, and the code host's branches, pull request, review requests and
       execution-log entries as the state the processes share. Each rule of this change that the
       model checks is one of its constants, and under that constant's negative configuration TLC
-      must find an invariant violated, and each invariant's comment names the requirement it checks. The
+      must find an invariant or property violated, and each invariant's comment names the requirement it checks. The
       task is to build 13.16, 13.25, 13.32, 13.59 and 13.60 so that each constant's rule holds
       in the code: `PushAfterRead`, no push before the run's last read is recorded;
       `EntryFirst`, 13.25's entry before the push; `LateRequest`, a late request after a kill

@@ -1588,11 +1588,11 @@ mention's run, which requests no other review, SHALL make this request after its
 - **WHEN** a person whose review counts submits a review while a mention's run is under way
 - **THEN** the run requests review from that person and from nobody else
 
-### Requirement: A two-phase run holds what a flagged run would withhold until it ends
+### Requirement: A two-phase run holds back, until its last model step, what a flagged run would withhold
 
 A two-phase run SHALL keep in its held store the text of every write #216 withholds from a
-flagged run, and SHALL make those writes only once its last model step has ended, or at a lost
-claim, a handoff that ends it, a stop or an end without publishing, each of which makes them. Where a step was flagged,
+flagged run, and SHALL make those writes to the state branch only after its last model step and before its push,
+or at a lost claim, a handoff that ends it, a stop or an end without publishing. Where a step was flagged,
 #216's rules SHALL then decide each write and whether anything is published.
 
 #### Scenario: A flag in the fix round keeps the first worker's transcript unwritten
@@ -1604,34 +1604,25 @@ claim, a handoff that ends it, a stop or an end without publishing, each of whic
 - **AND** the pull request opens only as the run ends, with a body that holds no excerpt of
   either worker's result
 
-#### Scenario: An unflagged run writes what it held as it ends
+#### Scenario: An unflagged run makes its held writes before its push
 
-- **WHEN** a revision's run ends with no step flagged
-- **THEN** the run writes its worker's transcript and its read's report to the state branch,
-  and names in its reply each path it left out, as it ends
-
-### Requirement: A two-phase run writes its cost and outcome once, as it ends
-
-A two-phase run SHALL write its cost, a figure for each model step, and its outcome once, as it
-ends, whether or not it published, under `task-execution`'s *Transcripts and outcomes are
-captured to the state branch*. A process killed before the run ends writes neither.
-
-#### Scenario: A run that ends without publishing still records its cost
-
-- **WHEN** a first run's read is refused for the whole hour, and the run ends without publishing
-- **THEN** the run writes its outcome and the cost of its worker and of each other model step
-  once, as it ends
+- **WHEN** a revision's last model step ends with no step flagged
+- **THEN** the run writes its worker's transcript and its read's report to the state branch
+  before its push, and names in its reply each path it left out
 
 ### Requirement: The held store lives only in the run's process
 
 A run's held store SHALL be the memory of the process running it, written to no file, so that
-no worker can read it, under `igor run` as under `igor serve`. It SHALL end with the run, and
+under `igor serve`, where each worker runs as a user of its own, no worker can read it. Under `igor run` a worker runs as the Igor's own user
+and may read that memory, a known limit of `igor run`. The store SHALL end with the run, and
 with the process where the process dies first.
 
 #### Scenario: A worker cannot read another run's held transcript
 
-- **WHEN** a worker runs while another run of the same process holds a transcript
-- **THEN** the worker cannot read that transcript, as no file holds it
+- **WHEN** under `igor serve` a worker runs while another run of the same process holds a
+  transcript
+- **THEN** the worker cannot read that transcript, as no file holds it and the worker runs as
+  another user
 
 #### Scenario: A killed process leaves nothing held
 
@@ -1641,11 +1632,12 @@ with the process where the process dies first.
 
 ### Requirement: A two-phase run ends in the process that started it
 
-Every step of a two-phase run, from its worker to its review request or its reply, SHALL run in
-the process that claimed the item, and no later cycle SHALL resume or finish the run. Where a
+Every step of a two-phase run, from its worker to its review request or reply, SHALL run in the
+process that claimed the item, and no later cycle SHALL resume or finish it. Where a
 step cannot be taken in that process, the run SHALL end without publishing (*A run that ends
-without publishing is started over*). A read made due on an open artifact with no run under
-way, and a late request for review, are acts of their own and not part of an earlier run.
+without publishing is started over*). Resuming an artifact for a read due with no run under way,
+a late request for review, and the rewrite of a killed phase two's title, body and linkage take
+up no earlier run's steps.
 
 #### Scenario: A killed process leaves no run for a later cycle
 
@@ -1657,8 +1649,9 @@ way, and a late request for review, are acts of their own and not part of an ear
 
 - **WHEN** phase two's run pushed, and its process was killed before it rewrote the title and
   body
-- **THEN** no later cycle rewrites them or posts a reply for that run, and a later cycle
-  requests review from the people the run's entry names
+- **THEN** a later cycle rewrites them, as *A phase two killed after its push has its title,
+  body and linkage rewritten* has it, then requests review from the people the run's entry
+  names; no cycle posts a reply for that run
 
 ### Requirement: A step refused for a seat waits in its process up to an hour
 
@@ -2058,7 +2051,7 @@ file always takes effect*. Where that rule ends a step after the worker, the loo
 step's changes and the run SHALL wait as a step refused for a seat does. Where no other seat is
 left, or the run then ends without publishing, the Igor SHALL post #171's handoff, adding that
 the item will be tried again, then release the claim, deferring nothing whatever `work-triage`
-says.
+or #171 says.
 
 #### Scenario: A read whose seat file is removed runs on another seat
 
@@ -2092,8 +2085,8 @@ exception to the opening rule of *The worker's work is pushed after its read*.
 ### Requirement: A flagged run that loses its claim opens nothing
 
 A run #216 flagged that loses its claim SHALL push nothing, open no pull request and make only
-the held writes #216 has a flagged run make, an exception to *A two-phase run holds what a flagged run would withhold until it ends*
-and to *An unflagged run that loses its claim offers its work as a draft*.
+the held writes #216 has a flagged run make, an exception to *An unflagged run that loses its
+claim offers its work as a draft*.
 
 #### Scenario: A flagged first run that loses its claim opens nothing
 
@@ -2441,11 +2434,12 @@ refused read waits in silence only where the wait ends by itself* has one posted
 
 ### Requirement: A pull request waiting for its read is resumed for the read
 
-Each cycle, the loop SHALL resume its own open two-phase artifact where a read is due and no
-run holds the claim, whatever the in-flight skip says, unless the item is deferred. It SHALL ask
-the gate before it claims, and where the gate refuses SHALL claim nothing and post nothing. Otherwise it SHALL claim the item and act as a run does from its read on, with no fix
-round where the change is archived, and request review as *A read that no run caused is
-followed by a new review request* says.
+Each cycle, the loop SHALL resume its own open two-phase artifact where a read is due, through
+the gates of *A resume for a read and a late request for review pass the item's gates*. It
+SHALL ask the budget gate first, and where refused SHALL claim and post nothing. Otherwise it
+SHALL claim the item, act as a run does from its read on, with no fix round once the change is
+archived, and request review as *A read that no run caused is followed by a new review
+request* says.
 
 #### Scenario: The read runs when the budget returns
 
@@ -2529,9 +2523,9 @@ step goes on unarchived.
 
 ### Requirement: The loop's own checks run nothing from the worker's tree
 
-For its own read, archive and trailer checks on a tree a worker wrote, the loop SHALL run the
-spec-check script and `openspec validate` installed with the Igor, never a copy in that tree. Under `igor run` the worker
-can edit the installed script (#174's same-user mode), so there this keeps out only a planted copy, not an edit. On such a tree, git runs under `task-execution`'s *Nothing the worker writes is executed by the Igor*, through a git
+For its read, archive and trailer checks on a tree a worker wrote, the loop SHALL run the
+spec-check script and `openspec validate` installed with the Igor, never the tree's copy. Under `igor run` the worker
+can edit the installed script (#174's same-user mode), so under `igor run` this keeps out only a planted copy, not an edit. On such a tree, git runs under #175's *Nothing the worker writes is executed by the Igor*, through a git
 directory the loop SHALL keep outside the tree.
 
 #### Scenario: A script and a hook planted in the tree do not run

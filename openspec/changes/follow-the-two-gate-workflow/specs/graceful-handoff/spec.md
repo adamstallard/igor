@@ -21,8 +21,7 @@ Where a two-phase run ends without publishing (*A run that ends without publishi
 over*), the Igor SHALL release its claim and post no handoff, overriding *An Igor never goes
 silent on a claimed item* and `seat-budget`'s refused-run handoff. For a read, fix round or
 step's call refused for a cause needing a person, or whose run failed on its seat, it SHALL post
-what `seat-budget` or `stuck-conditions` requires (*A refused read waits in silence only where
-the wait ends by itself*).
+what `seat-budget` or `stuck-conditions` requires, and for a removed seat file #171's handoff.
 
 #### Scenario: A read refused by the budget ends the run without a handoff
 

@@ -71,7 +71,7 @@
   archive, on a branch that edits a decision record, would fail that check without a second
   read.
   Evidence: the same run on 2026-12-05 as in the entry above: after a recorded read and then `openspec archive`, the script's value named `openspec/specs/two-phase-workflow/decisions.md` as still to be read, [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150)
-- **Rationale: A two-phase run holds what a flagged run would withhold until it ends.**
+- **Rationale: A two-phase run holds back, until its last model step, what a flagged run would withhold.**
   A two-phase run goes on past its first worker to a read, a fix round and, at phase two, an
   archive step, and any of them can flag the run: #216 flags a run whose worker met a sensitive question, and a flagged run withholds its transcript and any excerpt of its work. #216's rules for a flagged run cover the
   whole execution, so a flag in the fix round must still keep the first worker's transcript,
@@ -114,7 +114,7 @@
   A run ends in the process that started it, so nothing needs its work on the code host before
   the run is done. It pushes once, after its last read, with the read's and the archive's commits,
   and opens its pull request as that push lands, since the opening is one of the writes a flagged
-  run withholds (*A two-phase run holds what a flagged run would withhold until it ends*). A run
+  run withholds (*A two-phase run holds back, until its last model step, what a flagged run would withhold*). A run
   that ends without publishing then leaves nothing on the code host.
   Rejected: pushing before the read, which leaves a branch that a run ending without publishing
   abandons and that its start-over must step around.
@@ -255,10 +255,9 @@
 - **Rationale: A step refused for a seat waits in its process up to an hour.**
   After a run's worker, the gate refuses its fix round, the read after it or a step's call only
   for a seat at 100% of a window, a seat with no usage figures, a removed seat file, or a seat
-  #242 passes over because a worker running now spends from it, and for a mention's
-  run the two bounds of #140 as well, since
+  #242 passes over because another of the role's workers is running on it, since
   for any other cause those calls are admitted on the seat of the call before them; its first read it may refuse for a
-  reserve or the role's `budget_share` too, which end as usage windows roll. A wait holds a
+  reserve, the role's `budget_share` or, for a mention's run, #140's two bounds too, all of which end as usage windows roll. A wait holds a
   worker slot and the run's tree. A session window is five hours, so a seat refused at an
   unknown point of its window comes back within five hours; an hour waits out the resets in the
   first fifth of that, while keeping the slot's idle time well under the six hours a worker may
@@ -308,11 +307,3 @@
   Rejected: accepting the stale title, which leaves the item open after the merge; and a new
   phase-two worker run, whose worker would find the implementation already there.
   Evidence: the consistency read, split among several readers, of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at d67454be found that no rule rewrote the title after such a kill.
-- **Rationale: A two-phase run writes its cost and outcome once, as it ends.**
-  A run's cost and outcome are written once, whether or not it published, so a run that ends
-  without publishing still shows what it spent. A process killed first writes neither, the same
-  loss as for its held texts.
-  Rejected: writing each step's cost as the step ends, which writes the run's ledger in pieces
-  that a kill leaves with no outcome.
-  Evidence: the consistency read, split among several readers, of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at d67454be found that `main`'s `recordExecution` writes the ledger row, transcript and outcome together at
-  the end of a run.

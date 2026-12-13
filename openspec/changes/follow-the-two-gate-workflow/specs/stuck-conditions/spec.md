@@ -44,7 +44,9 @@ script. Nor SHALL the script's running end another key's count.
 ### Requirement: An open spec-check condition clears on a passing check at a cycle's start
 
 The spec-check condition SHALL clear only where a cycle of its instance starts by finding
-spec-check's script and an `openspec` new enough for it; the condition takes no probe (*The
+spec-check's script and an `openspec` new enough for it; that cycle SHALL append a `check` row
+with `met: false`, which clears the condition and ends the count under the key. The condition
+takes no probe (*The
 spec-check and drafts conditions take no probe, held mention or cooldown*).
 
 #### Scenario: Installing spec-check clears the condition at the next cycle
@@ -212,9 +214,9 @@ now reads a role's file only at its start.
 
 While the spec-check condition stops an instance, each mention on an item where work may start
 SHALL go to triage, as under `directed-interaction`'s *Under a refused-command condition a
-mention is held only once triage gives it work*. Only a mention given work other than filing
-an issue (a filing mention) SHALL be held, with the pause reply. Holding no other, there or
-elsewhere, is an exception to *A mention waiting while its role is paused is told so*.
+mention is held only once triage gives it work*. Only a mention that triage gives work beyond an answer or the
+filing of an issue (a filing mention) SHALL be held, with the pause reply. Holding no other
+mention, on any item, is an exception to *A mention waiting while its role is paused is told so*.
 
 #### Scenario: A question asked on a host without spec-check is answered
 

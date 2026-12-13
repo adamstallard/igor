@@ -70,10 +70,15 @@ measured yet, each with a fallback.
   commits and requests review only once every read the change is due has been recorded by such a commit.
 - **A run finishes in the process that started it, or starts over.** Every step of a run, from
   its worker to its review request or reply, runs in the process that claimed the item. A step the
-  budget gate refuses because of a seat's state waits in that process for up to an hour. Where a step cannot be taken, the run ends
+  budget gate refuses for a cause that clears without a person (a seat at 100% of a window, a
+  reserve, a share or a mention bound) waits in that process for up to an hour. Where a step is
+  refused for a cause that needs a person, or is still refused after the hour, the run ends
   without publishing: it pushes nothing, releases its claim in silence save for a handoff
   `seat-budget`, `stuck-conditions` or #171 requires for its cause, and any Igor serving
-  the role may take the item for a new run. No later cycle resumes or finishes a run.
+  the role may take the item for a new run. No later cycle takes up a run's steps. A later cycle may only ask the reviewers a killed run
+  did not ask (a late review request), run a consistency read that a change such as a base
+  merge made due on an open artifact, or rewrite the title, body and linkage of a phase two
+  killed after its push.
 - **Until a run ends, it publishes none of the texts #216 would withhold were the run later
   flagged.** #216 flags a run that met a sensitive question, and a flagged run withholds its
   transcript and any excerpt of its work. A two-phase run keeps those texts in the memory of
@@ -158,7 +163,8 @@ must fail.
 - `graceful-handoff`: where a revision or phase two has nothing to publish, the Igor's reply on
   its pull request is its handoff, and it posts none on the item. A run that ends without
   publishing, because its consistency read (spec-check's read of the change against the other
-  specs) waited past its hour for budget or could not be made, ends with no handoff.
+  specs) waited past its hour for budget or could not be made, ends with no handoff, save one
+  `seat-budget` or `stuck-conditions` requires, or, for a seat file a person removed, #171.
 - `seat-budget`: a consistency read's fix round and the read after it, and a model call of
   a publishing step that follows a worker, may spend into a seat's reserve and past a
   role's `budget_share`, so that work already done is not discarded.
