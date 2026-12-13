@@ -127,10 +127,12 @@ step of it counts as any does.
 
 ### Requirement: A probe row holds back no run its condition lets start
 
-#228's *What ends a probe row* also sets up a probe row's hold on its scope, yet a probe row SHALL hold back no resume that finishes a run cut short (save while the App
-credential's condition is open) and, while the drafts condition is open, no resume of an artifact
-already open, no mention answered as usual and no build after a merged specification: `stuck-conditions`' own rules let these runs start while the condition stops the
-scope, so its probe row SHALL stop them no more.
+Though #228's *A held scope stops only claims and bids* has a probe row stop an Igor taking a new
+item in the probe row's scope, a probe row SHALL hold back no resume that finishes a run cut short
+(the App credential's condition aside, under which no finish is tried) and, while the drafts
+condition is open, no resume of an artifact already open and no build after a merged
+specification, though each takes its item: `stuck-conditions`' own rules let these start while
+the condition stops the scope.
 
 #### Scenario: A finish runs while a probe row holds the role
 
@@ -139,11 +141,11 @@ scope, so its probe row SHALL stop them no more.
   after its push
 - **THEN** a cycle finishes that run while the probe runs
 
-#### Scenario: A mention is answered while the drafts probe runs
+#### Scenario: A build runs while the drafts probe runs
 
-- **WHEN** the drafts condition is open, its probe row holds the role's scope, and someone with write access mentions
-  the Igor on a pull request the role opened
-- **THEN** the mention is answered as usual while the probe runs
+- **WHEN** the drafts condition is open, its probe row holds the role's scope, and a
+  specification of the role's was merged after an approving review
+- **THEN** phase two's build of that specification starts as usual while the probe runs
 
 #### Scenario: A revision runs while the drafts probe runs
 
@@ -332,21 +334,28 @@ under which a voided probe item settles nothing; a taken item used up the probe 
 - **THEN** no further cooldown starts from that void row, as the last sentence of *A taken drafts probe's void row starts a further cooldown* has it, and the
   next probe may be taken at once
 
-### Requirement: A further drafts cooldown starts only where no meeting row started one
+### Requirement: One row starts the cooldown after a drafts probe's run
 
-Where a row meeting the drafts condition counts in the cooldown a drafts probe's probe row names,
-and is stored ahead of the end row or void row that would start that probe's further cooldown,
-that end or void row SHALL start none, as an exception to *A drafts probe that settles nothing is
-followed by a cooldown* and *A taken drafts probe's void row starts a further cooldown*: the
-meeting row starts the next one, and under #228 a cooldown has one occurrence row.
+Of a drafts probe's end or void row that would start a further cooldown and the other rows
+meeting the condition in the cooldown the probe followed, that cooldown's occurrence row aside,
+the first in storage order SHALL start the next cooldown and the rest none: an exception to the
+two further-cooldown requirements above and to #228's *An occurrence row carries an identifier,
+and a cooldown has one occurrence row*, which lets only a meeting row win.
 
 #### Scenario: A build's refused draft while the probe runs leaves the probe's end row starting nothing
 
 - **WHEN** a build's draft is refused while the drafts probe runs, its row is stored ahead of the
   probe's end row, and the probe's run opens no pull request
-- **THEN** the build's row, the first row meeting the condition in the cooldown the probe row
-  names, starts the next cooldown, since under #228 a cooldown takes in meeting rows until a
-  new occurrence row starts the next, even after its wait has passed and its probe is running, as #228's *A row that starts a cooldown is its occurrence
-  row* has it, and the probe's end row starts none
+- **THEN** the build's row, which counts in the cooldown the probe followed, as *A build the drafts
+  condition lets start counts its refused draft* has it, is stored first and starts the next cooldown, and
+  the probe's end row starts none
 - **AND** where the probe was voided with its item taken instead, its void row starts none
   either
+
+#### Scenario: A probe's end row stored ahead of a later refused draft starts the next cooldown
+
+- **WHEN** two Igors each took a drafts probe item after the same cooldown, as #228's take rule
+  allows at midnight, the first's run opens no pull request and its end row is stored, and the
+  second's draft is then refused
+- **THEN** the first's end row starts the next cooldown, and the second's refused-draft row,
+  though it meets the condition in the cooldown both probes followed, starts none
