@@ -146,7 +146,7 @@ which is then its occurrence row too.
 #### Scenario: The row that opens a condition is its first cooldown's occurrence row
 
 - **WHEN** a run row reaches the condition's recurrence threshold, the count of recurrences that
-  opens it, so the condition opens and stops work in its scope
+  opens it, so the condition opens and stops its scope taking new items
 - **THEN** that row is the first cooldown's occurrence row, and each probe row of that cooldown
   names its identifier
 
@@ -156,7 +156,7 @@ A probe row SHALL end with any of: a run row naming it filed after it; any void 
 lapse; a 14-minute gap between consecutive stamps of it, its keepalives and its run or void row;
 its cooldown's judgement row omitting it, since that judgement was made without it; and its
 condition clearing other than by a probe run. Until an Igor reads its end, a probe row SHALL hold
-its key's scope for that Igor, stopping other work and bids there.
+its key's scope for that Igor.
 
 #### Scenario: A probe row of an earlier cooldown holds the scope after a later occurrence
 
@@ -197,6 +197,21 @@ its key's scope for that Igor, stopping other work and bids there.
 - **THEN** the probe row holds the scope until it lapses, no cooldown starts from that probe, and
   once the row lapses the probe is due again, the cooldown before it having passed
 
+### Requirement: A held scope stops only claims and bids
+
+While a probe row holds its key's scope for an Igor, that Igor SHALL NOT take a new item there, in
+the sense of *A condition that recurs stops the affected scope from taking new work*, nor bid there
+for a probe. The Igor whose bid wrote the row is excepted for its probe item and for that bid's
+rows for its item's further keys. The hold SHALL stop nothing else: whether work already under way,
+or an action that needs no claim and is no bid, goes on is for the open condition's rules.
+
+#### Scenario: A held scope stops claims and bids, nothing else
+
+- **WHEN** a probe row holds a key's scope, and in that scope one run is already under way and the
+  loop has an action to take that needs no claim, both of which the open condition's rules let go on
+- **THEN** no Igor takes a new item there, save the bidding Igor its probe item, and none bids for
+  a probe there, while the hold stops neither the run nor the action
+
 ### Requirement: A clear another way ends only its condition's probe rows
 
 Where a condition clears other than by a probe run, as by a new discriminator, each of its probe
@@ -210,7 +225,7 @@ another key whose condition is open, and the run row SHALL still end it and coun
 - **WHEN** a condition with a discriminator has a probe item running, and its scope yields a new
   discriminator, clearing the condition while the probe row is unended
 - **THEN** for every Igor that reads the condition cleared, the probe row has ended and holds
-  nothing, work in the scope goes on, and every row the probe item's run writes, the run row that
+  nothing, this condition no longer stops the scope taking new items, and every row the probe item's run writes, the run row that
   names the probe row included, counts as any run's row for that condition
 - **AND** where the item probes other keys too, whose conditions have not cleared, its run row
   still ends their probe rows and counts in their cooldowns

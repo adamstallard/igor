@@ -7,7 +7,8 @@
       item. Tests: *A void row after a probe item is taken records it taken* and *A
       void row after a lost claim records it never taken*
 - [ ] 1.2 Make `probeRunning`, which answers for one condition key, return the probe row that
-      holds the condition's scope, which stops work in that scope while the probe runs. That row
+      holds the condition's scope. That row's hold stops new claims in the scope, save its own
+      probe item, and new bids there, and nothing else, until the row ends (test: *A held scope stops claims and bids, nothing else*). That row
       is the first unended probe row, in storage order, of an earlier cooldown, where such an
       unended row exists (task 1.4a); otherwise it is found among the probe rows of the current
       cooldown, those whose named occurrence row (task 2.13) is the current cooldown's
@@ -298,6 +299,11 @@
         carry the probe rows they follow* cites the second and names the field `followsProbe`,
         and its *A voided probe run's later rows end none of its probe rows* says no later row
         SHALL name them as ending them
+      - #150 (`follow-the-two-gate-workflow`): its *A probe row holds back no run its condition lets
+        start* cites *What ends a probe row* for the hold. It must cite *A held scope stops only
+        claims and bids* instead, which says what a hold stops, and keep only what it adds beyond
+        that requirement: that a resume, a run #150 starts again on an item already worked, is no new item the hold
+        stops, though it takes a claim
       - #150 (`follow-the-two-gate-workflow`), needs apart from its keys: its two-phase probe run
         writes its run row at the observing step, before the consistency read, fix round, second
         read and archive step that follow its worker's push, and keeps its keepalive going until

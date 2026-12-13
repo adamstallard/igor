@@ -5,22 +5,28 @@
 # cooldown are judged once no bid is still in flight, and how that judgement is
 # recorded in a row of the log.
 #
-# Two probe items of one cooldown can run at once in two ways. At midnight, a
-# probe row that lands late goes into the earlier day's file, ahead of a row
-# another Igor already read as deciding; whether such a late filing can happen is unproven, as
-# openspec/specs/stuck-conditions/decisions.md says. And a probe row whose
-# keepalives all fail lapses while its item still runs. ProbeClaimMember and
-# ProbeClaimJudge allow for both, and the configurations named *Lapse* let a
-# row lapse while its item runs. Items of two cooldowns can also run at once
+# Two probe items of one cooldown may run at once in two ways. At midnight, a
+# probe row that lands late may go into the earlier day's file, ahead of a row
+# another Igor already read as deciding; whether such a landing ever lets a
+# second item be taken is unproven, as
+# openspec/specs/stuck-conditions/decisions.md says, so the models allow for
+# it. And a probe row whose keepalives all fail lapses while its item still
+# runs. ProbeClaimMember and ProbeClaimJudge allow for both; the second only in
+# their configurations named *Lapse* (ProbeClaimJudgeLapse.cfg and
+# ProbeClaimMemberLapse.cfg), and ProbeClaim's ProbeClaimLiveLapse.cfg and
+# ProbeClaimLivenessLiveLapse.cfg let a row lapse while its item runs too. Items of two cooldowns can also run at once
 # after the condition clears another way than by a probe's run, as by a new
 # discriminator, and reopens; the configurations of
-# ProbeClaimMember named *Clear* check that case.
+# ProbeClaimMember named *Clear* check that case, and ProbeClaimKeysClear.cfg
+# checks that such a clear of one condition leaves an item's probe row for
+# another condition holding.
 #
 # - "TLC <config>": each configuration the matrix below lists must pass, so a
 #   failure is a regression in the spec or the model. Most have every rule on;
 #   ProbeClaimJudgeNoWait.cfg and ProbeClaimJudgeNoTake.cfg each turn one off,
-#   to show that the property they check holds without it, so that rule is kept
-#   for another property. A configuration added to model/ runs only once it is listed.
+#   to show that the property they check holds without it. The change keeps
+#   both rules, the wait before judging and the take rule, as a guard against
+#   a fault in either, as the decision record says. A configuration added to model/ runs only once it is listed.
 # - "TLC negative configurations": each rule the change adopts is switched on by
 #   a constant in a model, and the job runs every file in model/negative/. Each
 #   sets one of those constants to off, except NoKeepalive.cfg, which lets a
@@ -79,6 +85,7 @@ jobs:
           - ProbeClaimLivenessRounds.cfg
           - ProbeClaimKeys.cfg
           - ProbeClaimKeysWide.cfg
+          - ProbeClaimKeysClear.cfg
           - ProbeClaimJudge.cfg
           - ProbeClaimJudgeNoWait.cfg
           - ProbeClaimJudgeNoTake.cfg
