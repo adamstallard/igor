@@ -2861,6 +2861,20 @@ SHALL start no second fix round.
 - **WHEN** the first read reports no finding
 - **THEN** the loop starts no fix round and no second read
 
+### Requirement: A fix round or archive step for a mention gets a more private issue only as a link
+
+Where a fix round or archive step follows a mention's run, it SHALL get any issue it draws on whose
+repository is more private than the pull request only as a link, never its text or comments, as #140's *A
+run whose reply is more public than an issue it draws on gets only a link to it* has the
+mention's run.
+
+#### Scenario: A fix round after a mention on a public pull request sees its private issue as a link
+
+- **WHEN** someone mentions the Igor on its pull request in a public repository, the pull
+  request is for an issue in a private repository, and the read after the mention's run
+  reports a finding
+- **THEN** the fix round gets that issue only as a link, and none of its text or comments
+
 ### Requirement: A read the budget does not admit waits, with nothing posted
 
 Where the budget gate refuses a read or the fix round, or a seat's limit cuts either off, the
@@ -3044,7 +3058,7 @@ drafts key *A drafts probe that settles nothing is followed by a cooldown* appli
 
 ### Requirement: A two-phase probe run whose step row fails voids its probe rows
 
-Where a probe run's step row failed after its last try or was refused outright, and a fresh read of the execution log does not show it, the run SHALL void its probe rows and go on, each void row recording, as #228's *A void row records whether its item was taken* has it, that its item was taken. A probe row whose void row fails lapses, unless its step row lands less than 14 minutes after the probe row's newest stamp and so ends it.
+Where a probe run's step row failed after its last try or was refused outright, and a fresh read of the execution log does not show it, the run SHALL void its probe rows and go on to its next step, each void row recording, as #228's *A void row records whether its item was taken* has it, that its item was taken. A probe row whose void row fails lapses, unless its step row lands and ends it, late or not: #228's 14-minute gap is measured to its stamp, taken at its step.
 
 #### Scenario: A drafts probe whose pull request opened but whose row failed is voided
 
@@ -3078,10 +3092,10 @@ under which the probe item's run row would name them.
 
 ### Requirement: A step row that lands beside its void rows counts as no run
 
-Where a probe run's given-up step row, or end row in its place, lands anyway, and void rows of the same run name each probe row it names,
-that row SHALL settle nothing and count as no run, and each void row SHALL stay the row ending its
-probe row, as exceptions to #228's *A row that names probe rows as ending them is their run row*,
-*A row that starts a cooldown is its occurrence row* and *An occurrence row carries an identifier, and a cooldown has one occurrence row*, which would make it one.
+Where a probe run's step row, or end row in its place, it gave up on lands beside void rows of
+the same run naming its probe rows, the row SHALL settle nothing and, unless it is that end row,
+the run's only one, count as no run, and each void row SHALL end its probe row, as exceptions to #228's *A row that names probe rows as ending them is their run row*,
+*A row that starts a cooldown is its occurrence row* and *An occurrence row carries an identifier, and a cooldown has one occurrence row*.
 
 #### Scenario: A step row that lands after its void rows settles nothing
 
@@ -3097,8 +3111,10 @@ probe row, as exceptions to #228's *A row that names probe rows as ending them i
 
 - **WHEN** a drafts probe's run opens no pull request, its end row naming the probe row fails
   after its last try, the run voids the probe row, and the end row then lands
-- **THEN** that end row counts as no run and starts no further cooldown, and the void row ends
+- **THEN** that end row settles nothing and starts no further cooldown, and the void row ends
   the probe row
+- **AND** the end row still counts as the run, as the run's only end row: run counting counts
+  it, and #216's rules for the row that ends a run apply to it
 - **AND** the void row, recording the item taken, starts the further cooldown
 
 #### Scenario: A step row stored before its void row still counts as no run
