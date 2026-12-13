@@ -28,8 +28,10 @@
   run can change: the role's `allow`, the repository's visibility, or the plan its owner pays
   for. The cure is always a person's action, and the person can tell the Igor by editing the
   role's file, which the Igor already reads from its local copy of the repository holding its roles (on `main`, only at each start, so the person updates that copy and restarts the Igor, and the condition's report and the paused reply to a mention say so; #208's task 6 removes the restart wording from the report and the paused reply once the Igor rereads role files each cycle). Carrying a hash of the role's file and of the `allow` value it inherits as the condition's
-  discriminator lets `main`'s rule that a changed discriminator clears a condition do the rest,
-  with no new action on the code host and no new kind of row.
+  discriminator lets the first cycle that reads a changed hash clear the condition with a
+  `check` row with `met: false`, with no new action on the code host and no new kind of row. The
+  row puts the clear in the execution log, which `igor conditions` reads, so the command does
+  not show a cured condition as open.
   Rejected: a drafts probe run, which spent a worker's whole run to see what an edit shows and
   needed exceptions to #228's probe rules in over ten places; a draft opened and closed in each
   refusing repository at every start, which notifies the repository's watchers and needed rules of its own: #153 would have to exempt its empty commit from signing, #190 to give its body an evidence section, and #242 to run it only in the serving process; a read of each repository's visibility every cycle,

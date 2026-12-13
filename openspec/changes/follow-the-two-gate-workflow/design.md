@@ -147,8 +147,16 @@ that ends without publishing: a lost claim pushes the work and leaves a message 
 and an error the read found in the change, a refused draft and a refused follow-up file each
 push and hand off. A process killed between its push and its review request leaves the push; the entry the
 run wrote before the push lets a later cycle ask its reviewers (*A request for review that could
-not be made is made on a later cycle*). The pull request's body and the run's reply are not
-written then, since no later cycle finishes the run.
+not be made is made on a later cycle*), where the head is still the commit the entry names. Where a base merge moved the head, no
+late request is made; the head waits, unasked, until a run next works on the artifact, which may
+need a person to start it. No later cycle finishes a run, so the killed run's reply is never
+written. A later cycle does rewrite the title and body of a phase two killed after its push,
+since that run leaves the specification marker on the title and no linkage: it claims the item
+and, running no worker, rewrites the title, the body and the linkage from text the loop writes
+(*A phase two killed after its push has its title, body and linkage rewritten*).
+
+A run writes its cost and outcome once, as it ends, whether or not it published (*A two-phase
+run writes its cost and outcome once, as it ends*).
 
 **A refused step waits in its process for up to an hour** (*A step refused for a seat waits in
 its process up to an hour*). A fix round, the read after it and a step's call are admitted on

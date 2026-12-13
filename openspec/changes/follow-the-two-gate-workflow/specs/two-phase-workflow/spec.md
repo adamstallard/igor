@@ -925,6 +925,20 @@ no review, and whom the entry does not list as refused.
   commit, and has since removed that request
 - **THEN** a later cycle makes no further request of that reviewer
 
+### Requirement: A late request asks only for the head its entry names
+
+The loop SHALL make a late request for review only where the artifact's head is the commit its
+entry names. Where the head has moved past that commit, a base merge included, no late request
+SHALL be made; the head stays unasked until the next run on the artifact, whatever starts it,
+requests review for the head that run pushes.
+
+#### Scenario: A head a base merge moved is asked for by the next run
+
+- **WHEN** a run was killed after its push and before its review request, and a person then
+  merged the base into the branch
+- **THEN** no later cycle makes a late request for the run's commit
+- **AND** the next run on the artifact requests review for the head it pushes
+
 ### Requirement: A person the code host refuses to ask is listed as refused
 
 Where the code host answers a request for a person's review with a refusal, the loop SHALL
@@ -963,6 +977,27 @@ the item.
 - **WHEN** the item was edited after the spec was approved
 - **THEN** phase two proceeds
 - **AND** the body says the item changed after the approval, and links it
+
+### Requirement: A phase two killed after its push has its title, body and linkage rewritten
+
+Where an own open two-phase artifact's head is a phase-two commit whose read is recorded and
+its title still carries the specification marker, the loop SHALL, through the gates of *A
+resume for a read and a late request for review pass the item's gates*, claim the item and,
+running no worker, rewrite the title, body and linkage from text the loop writes, then make the
+late request and release the claim, an exception to *A two-phase run ends in the process that
+started it*.
+
+#### Scenario: A phase two killed before its title was rewritten gets it rewritten
+
+- **WHEN** phase two pushed, and its process was killed before it rewrote the title
+- **THEN** a later cycle claims the item, rewrites the title without the specification marker
+  and the body with the item's linkage, starts no worker, and releases the claim
+
+#### Scenario: A merge before the rewrite stands
+
+- **WHEN** phase two pushed and was killed, and a person merged the pull request before any
+  cycle rewrote its title
+- **THEN** no cycle reopens or rewrites the merged pull request
 
 ### Requirement: A phase two that implements nothing hands off
 
@@ -1575,6 +1610,18 @@ claim, a handoff that ends it, a stop or an end without publishing, each of whic
 - **THEN** the run writes its worker's transcript and its read's report to the state branch,
   and names in its reply each path it left out, as it ends
 
+### Requirement: A two-phase run writes its cost and outcome once, as it ends
+
+A two-phase run SHALL write its cost, a figure for each model step, and its outcome once, as it
+ends, whether or not it published, under `task-execution`'s *Transcripts and outcomes are
+captured to the state branch*. A process killed before the run ends writes neither.
+
+#### Scenario: A run that ends without publishing still records its cost
+
+- **WHEN** a first run's read is refused for the whole hour, and the run ends without publishing
+- **THEN** the run writes its outcome and the cost of its worker and of each other model step
+  once, as it ends
+
 ### Requirement: The held store lives only in the run's process
 
 A run's held store SHALL be the memory of the process running it, written to no file, so that
@@ -1634,6 +1681,12 @@ without publishing.
 - **WHEN** the gate refuses the read because the role's one seat is at 100% of its weekly
   window, which resets in three days
 - **THEN** the run ends without publishing, with no wait
+
+#### Scenario: A waiting run reserves no seat
+
+- **WHEN** a run waits after the gate refused its read
+- **THEN** no seat is held for it, and each time it asks the gate again the gate chooses a seat
+  under the same admission rules as for that call's first ask
 
 ### Requirement: A model step is any model run the loop makes for a run
 
@@ -2000,19 +2053,27 @@ it, with the commits made before that step.
 
 ### Requirement: A step ended by a removed seat file waits for a seat
 
-Each model step SHALL count as a worker for #171's *A removed seat file always takes effect*.
-Where that rule ends one after the worker, the loop SHALL discard its changes as a stop does,
-and the Igor SHALL post #171's handoff, saying the item will be tried again, and, whatever
-`work-triage` says of an item handed back, defer nothing. The run SHALL then wait for a seat as
-*A step refused for a seat waits in its process up to an hour* has it.
+Each model step, the archive step included, SHALL count as a worker for #171's *A removed seat
+file always takes effect*. Where that rule ends a step after the worker, the loop SHALL discard the
+step's changes and the run SHALL wait as a step refused for a seat does. Where no other seat is
+left, or the run then ends without publishing, the Igor SHALL post #171's handoff, adding that
+the item will be tried again, then release the claim, deferring nothing whatever `work-triage`
+says.
 
 #### Scenario: A read whose seat file is removed runs on another seat
 
 - **WHEN** a revision's read runs on a seat, and that seat's file is removed
-- **THEN** the read is ended with its changes discarded, and the Igor posts #171's handoff
+- **THEN** the read is ended with its changes discarded, and no handoff is posted while the run
+  waits
 - **AND** #216 flags the run, as the read ended before its completed report
-- **AND** the item is not deferred, and the run reads again on another seat the role draws on
-  within the hour, or ends without publishing
+- **AND** within the hour's wait the run reads again on another seat the role draws on, or else
+  ends without publishing, posts #171's handoff, releases its claim and defers nothing
+
+#### Scenario: An archive step whose seat file is removed waits like any step
+
+- **WHEN** phase two's archive step runs on a seat, and that seat's file is removed
+- **THEN** the step's changes are discarded and the run waits for another seat, as for a read,
+  rather than requesting review with the OpenSpec change left unarchived
 
 ### Requirement: An unflagged run that loses its claim offers its work as a draft
 
@@ -2055,7 +2116,8 @@ is passed before the push and stored*, or, for a role with no such step, the wor
 
 Only where the item passes the stop gate and the deferral gate, and nobody holds a claim on
 it, this Igor included, SHALL the loop resume an artifact for its read or request review on a
-later cycle. The role's lane, its filter on which items it takes, SHALL NOT apply to either,
+later cycle; a label a person added naming this Igor's role is no claim here (`work-claiming`'s
+*A label a person added is not a competing claim*). The role's lane SHALL NOT apply to either,
 and neither SHALL make a triage call or hold back a watermark, whatever `work-discovery` says.
 
 #### Scenario: A stopped item's read waits

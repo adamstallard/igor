@@ -228,10 +228,18 @@
 - **Rationale: A step ended by a removed seat file waits for a seat.**
   A removed seat file ends the step running on it, as #171's *A removed seat file always takes
   effect* requires of every worker, while the Igor itself keeps running; each model step counts
-  as a worker there. This change has #171's handoff for the ended step defer nothing: a seat the role still draws
-  on, not a person's answer, ends the wait, so the run waits in its process for another seat as a
-  refused step does. #216 flags the run, since its step ended before its completed report.
-  Rejected: counting it as a kill, which posts nothing, and leaves #171's handoff unposted.
+  as a worker there, the archive step included. The wait ends when the gate finds another seat the role draws on, with no person
+  needed, so the run waits in its process for another seat as a refused step does,
+  posting nothing meanwhile. Only where the run then ends without publishing does the Igor post
+  #171's handoff, before it releases the claim, and that handoff defers nothing. Posted at once,
+  the handoff would say the item will be tried again while the same run might still find a seat
+  and publish, leaving a handoff beside published work. #216 flags the run, since #216 flags any run a step of which ended before it sent its
+  completed report, and a model step's report is what #216 judges.
+  Where no other seat is left, nothing ends the wait but a person, so the run ends at once.
+  Rejected: counting it as a kill, which posts nothing, and leaves #171's handoff unposted; and
+  letting an archive step a removed seat file ended go on unarchived, as a refused archive
+  does, since the seat's loss says nothing about the budget and another seat usually runs the
+  step within the hour.
   Evidence: [#171's seat-budget spec at commit 5b83ea47](https://github.com/adamstallard/igor/blob/5b83ea47/openspec/changes/seat-files/specs/seat-budget/spec.md) ends every worker using a removed seat and hands off its item.
 - **Rationale: A two-phase run ends in the process that started it.**
   A start-over costs one worker run; cross-cycle finishing required a lifecycle across processes
@@ -256,8 +264,11 @@
   first fifth of that, while keeping the slot's idle time well under the six hours a worker may
   run. A weekly limit that resets past the hour, or any reset named past it, ends the run at
   once, and its start-over costs one worker run.
+  The waiting run holds no seat: each time it retries during the wait it asks the gate, and the gate chooses a seat
+  under the same admission rules as at the first ask, so the run keeps no seat from the role's other workers.
   Rejected: waiting for any reset, which can hold a slot for days; and not waiting, which
-  restarts a run whose seat returns minutes later.
+  restarts a run whose seat returns minutes later; and reserving the refused seat for the waiting run, which under #242's worker
+  slots holds a seat idle that another slot could spend.
   Evidence: `main`'s worker ceiling is six hours, [src/execute.ts](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/execute.ts#L636), and `seat-budget` says the session window runs five hours, [openspec/specs/seat-budget/spec.md](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/openspec/specs/seat-budget/spec.md#L394)
 - **Rationale: A two-phase run keeps its tree from the sweep.**
   The sweep deletes a tree whose root is older than one worker's longest life plus an hour,
@@ -278,3 +289,30 @@
   Rejected: opening a flagged run's draft with no quotation from the worker's output in its body,
   which still opens a pull request for the item before that release.
   Evidence: `main`'s `task-execution` requirement *Work finished before a claim is lost is offered, not discarded*, [openspec/specs/task-execution/spec.md](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/openspec/specs/task-execution/spec.md)
+- **Rationale: A late request asks only for the head its entry names.**
+  A review request asks for a review of the head as it stands, and an entry names the commit the
+  run pushed. Where a base merge moved the head, the commit the entry names is no longer what a
+  reviewer would see, so no late request is made, and the next run on the artifact asks for the
+  head it pushes.
+  Rejected: accepting a head whose commits since the entry's are all merges of the base, which
+  asks for review of commits no read covered.
+  Evidence: the consistency read, split among several readers, of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at d67454be found that a base merge after a kill left the head unasked. The head now waits for the next
+  run on the artifact, which may need a person to start it; that cost was accepted over asking
+  for commits no read covered.
+- **Rationale: A phase two killed after its push has its title, body and linkage rewritten.**
+  A phase two killed between its push and its title rewrite leaves the specification marker and no
+  linkage, so a merge would not close the item, and *An item whose implementation merged starts
+  again only on a new hand-over* would then refuse to start the item again. The read ran before the push, so nothing
+  remains but the title, the body and the linkage, which the loop can write without a worker.
+  A person's merge before then is that person's action, and stands.
+  Rejected: accepting the stale title, which leaves the item open after the merge; and a new
+  phase-two worker run, whose worker would find the implementation already there.
+  Evidence: the consistency read, split among several readers, of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at d67454be found that no rule rewrote the title after such a kill.
+- **Rationale: A two-phase run writes its cost and outcome once, as it ends.**
+  A run's cost and outcome are written once, whether or not it published, so a run that ends
+  without publishing still shows what it spent. A process killed first writes neither, the same
+  loss as for its held texts.
+  Rejected: writing each step's cost as the step ends, which writes the run's ledger in pieces
+  that a kill leaves with no outcome.
+  Evidence: the consistency read, split among several readers, of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at d67454be found that `main`'s `recordExecution` writes the ledger row, transcript and outcome together at
+  the end of a run.

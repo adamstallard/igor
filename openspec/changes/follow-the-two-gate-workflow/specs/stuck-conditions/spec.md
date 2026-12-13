@@ -279,17 +279,19 @@ made in.
 ### Requirement: The drafts condition clears when the role's file changes
 
 The drafts condition's entries SHALL carry as their discriminator a hash of the role's file and
-of the `allow` value it inherits, so
-that *A condition clears by not recurring, and a probe is what observes that* clears it the
-moment the role that the process holds in force has a hash other than the open condition's discriminator. Carrying a
-discriminator though the key alone names what is stuck is an exception to *A discriminator
-qualifies an occurrence, never its scope*.
+of the `allow` value the role inherits. The first cycle that reads the role the Igor applies with another
+hash SHALL append under `role:<role>:drafts` a `check` row with `met: false` and the new hash,
+which clears the condition. Carrying a discriminator though the key alone names what is stuck
+is an exception to *A discriminator qualifies an occurrence, never its scope*.
 
 #### Scenario: Adding `pr` to the role clears the condition
 
 - **WHEN** the drafts condition is open, and a person adds `pr` to the role's `allow`
 - **THEN** the condition clears once the Igor reads the changed file, at its next start where it
   reads the file only then, and the role takes items again
+- **AND** the first cycle that reads the changed file appends a `check` row with `met: false`
+  under the drafts key, so
+  `igor conditions` shows the condition clear
 
 #### Scenario: Editing the role file after making drafts available clears the condition
 

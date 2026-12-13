@@ -868,7 +868,7 @@ Code is cited by file and name; line numbers drift.
       run row observe the drafts key, so that no run clears it (main's `observes` counts any run row of
       a role toward that role's conditions), with a test for the run in the scenario *No run
       clears the condition, and no item probes it*;
-      `carriesDiscriminator` holds for the drafts key too, `discriminatorOf` reads the hash from the drafts `check` row, and the `current` callback, which `conditionsFrom` takes and passes on to `conditionOf`, gives the hash of the role in force: what `loadRole` last read, or, once #208 is on `main`, the role of the lore commit last applied, never a role file from a lore commit that #208 fetched and refused for a failing read (on `main`, `serve` calls `loadRole` only at start, so there the condition closes only after a restart). A changed hash closes the condition with no row, as `main`'s rule that a changed discriminator closes a condition does. While the condition is open, `planCycle` holds first runs in every repository, and holds builds only in a
+      `carriesDiscriminator` returns true for the drafts key, as it does for the keys that carry a discriminator on `main`, `discriminatorOf` reads the hash from the drafts `check` row, and the `current` callback, which `conditionsFrom` takes and passes on to `conditionOf`, gives the hash of the role in force: what `loadRole` last read, or, once #208 is on `main`, the role from the last commit of the roles repository that #208 pulled in and applied, never a role file from a commit #208 fetched and refused for a failing read (on `main`, `serve` calls `loadRole` only at start, so there the condition closes only after a restart). The `current` callback only detects a changed hash; what closes the condition is the `check` row with `met: false` that 13.67 appends. While the condition is open, `planCycle` holds first runs in every repository, and holds builds only in a
       recorded repository; `describeCondition` prints 14.16's cure lines. Where #217 redacts
       the repository's name, the match against a candidate's repository uses the redacted form.
       Correct each comment and text these requirements make false, in the version on `main`
@@ -929,10 +929,11 @@ Code is cited by file and name; line numbers drift.
       as its probe (neither the spec-check nor the drafts condition takes one), with a test for the scenario
 - [ ] 13.49 *A step ended by a removed seat file waits for a seat*: where #171's code ends a model
       step after the worker because its seat file was removed, `runItem` ends the step as a stop
-      does, discarding its changes, leaves the handoff to #171's code, and then waits for a seat
-      the role draws on as 13.59 has it. `budgetGate` refuses the calls of *A call admitted with
-      the run before it may spend into the reserve* on a seat whose file was removed or no
-      longer lists the role. Build this after #171's code is on `main`. Tests for its scenario,
+      does, discarding its changes, posts nothing while it waits for a seat the role draws on as
+      13.59 has it, and, where the run then ends without publishing, lets #171's code post its
+      handoff before 13.19 releases the claim. The archive step is such a model step too. Where a seat's file was removed or no longer lists the role,
+      `budgetGate` refuses there the calls that *A call admitted with the run before it may
+      spend into the reserve* would otherwise admit on the seat of the call before them. Build this after #171's code is on `main`. Tests for its scenario,
       for such a seat refusing a fix round, and for a seat whose file no longer lists the role
       refusing one; where #171's code ends a step after the worker, #171's handoff, as this
       change requires of it, carries the sentence that the item will be tried again and writes
@@ -959,8 +960,8 @@ Code is cited by file and name; line numbers drift.
       mention rule, which 13.42 builds, uses the same triage verdict. Build this after #257's
       code is on `main`
 - [ ] 13.56 *igor run neither opens nor clears the drafts condition*: under `igor run`, the
-      loop appends no `check` row with the drafts handoff, and a changed hash read under
-      `igor run` closes no drafts condition; a test for its scenario
+      loop posts the drafts handoff but appends no `check` row beside it, and a changed hash read under
+      `igor run` appends no clearing row and closes no drafts condition; a test for its scenario
 - [ ] 13.58 *A check row of the spec-check or drafts condition counts and starts no
       cooldown*: in `src/conditions.ts`, `conditionOf` counts a `check` row with `met: true`
       under the spec-check or drafts key as one occurrence and starts no cooldown from it,
@@ -1012,6 +1013,31 @@ Code is cited by file and name; line numbers drift.
       file. As the run ends, `runItem` writes what it holds through the code that writes a
       transcript where the run is unflagged, and as #216's flagged-run code has it where it is
       flagged. Tests for both scenarios
+- [ ] 13.64 *A two-phase run writes its cost and outcome once, as it ends*: `runItem` keeps
+      each model step's reported cost in memory and makes the one ledger write, with the
+      outcome, as the run ends, published or not, through the code that `main`'s
+      `recordExecution` uses. A test for its scenario
+- [ ] 13.65 *A phase two killed after its push has its title, body and linkage rewritten*:
+      `planCycle` offers an own two-phase artifact whose head holds a commit carrying 13.32's
+      phase-two trailer and whose title still carries the specification marker, where nobody
+      holds the claim and the item passes the stop and deferral gates that 13.15 checks; the cycle claims it, rewrites the
+      title and body through `prBody` (8.3, 9.5) and the item's linkage (6.4), starts no
+      worker, and releases the claim. The in-flight skip lets it through (5.2). Tests for both
+      scenarios
+- [ ] 13.66 *A late request asks only for the head its entry names*: 13.25's late request
+      compares the artifact's head with the entry's commit and asks nobody where they differ;
+      the next run's own entry and request (13.25) then cover its head. *A resume for a read
+      and a late request for review pass the item's gates*: a label naming this Igor's role whose `labeled`
+      event names a person, as `main`'s adapter reads for *A label a person added is not a competing
+      claim*, counts as no claim. Tests for their scenarios
+- [ ] 13.67 *The drafts condition clears when the role's file changes*: the first cycle that
+      reads a role whose hash differs from the open drafts condition's discriminator appends a
+      `check` row with `met: false` and the new hash under the drafts key, which `conditionOf`
+      reads as the clear and `igor conditions` shows. Under `igor run` no such row is
+      appended (13.56). A test for the new last line of the scenario *Adding `pr` to the role clears the condition*
+- [ ] 13.68 *A step refused for a seat waits in its process up to an hour*: a waiting run
+      holds no seat; each ask of 13.59 goes to `budgetGate` as a new call. A test for the
+      scenario *A waiting run reserves no seat*
 
 ## 14. The texts people read
 
