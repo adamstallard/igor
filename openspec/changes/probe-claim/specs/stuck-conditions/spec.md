@@ -594,11 +594,12 @@ cooldown longer than the judged one; where none clears or meets it, a later prob
 
 ### Requirement: Only a probe run clears, and a meeting row naming no probe row is a recurrence
 
-For a condition that probes clear, only a probe item's run row SHALL count as clearing, save where
-another change's requirement makes a `check` row a probe of the condition. A run whose rows name no
-probe row is called a run already under way, whenever it began. Its row, and a `check` row no such
-requirement makes a probe, SHALL enter no judgement's verdict; one meeting the condition SHALL count
-as a recurrence in the cooldown whose occurrence row is the latest before it in storage order.
+For a condition cleared by probes, only a probe item's run row SHALL count as clearing, save a
+`check` row another change makes a probe. Each row of a run naming no probe row, a run already under
+way whenever it began, and a `check` row that is no probe, SHALL enter no verdict. Such a row
+meeting the condition SHALL be a recurrence in the cooldown of the latest occurrence row before it
+in storage order, or, where a read shows that cooldown judged clearing, count toward the recurrence
+threshold.
 
 #### Scenario: A clearing run already under way settles nothing
 
