@@ -34,7 +34,8 @@ a skip.
 Where a discovery source and the mentions source return one item in a cycle and the mention asks
 for work, triage SHALL consider the item once, as the mention's candidate, an exception to *The
 mentions source is considered first*, under which such an item is triaged twice, as the mention's
-and as discovery's.
+and as discovery's. Discovery's copy of the item SHALL count as decided by that triage, so
+discovery's watermark may pass it, as it may not pass a candidate left untriaged.
 
 #### Scenario: An item both sources return is the mention's
 
@@ -55,10 +56,3 @@ dropped, an exception to *A candidate left untriaged is not a candidate triage d
 - **THEN** the candidate is not dropped, and the mentions source keeps its watermark below the
   mention, as `directed-interaction` requires for every mention it handed on or held back that
   the role would handle, until that mention is answered or marked unanswerable
-
-#### Scenario: Two mentions posted in the same second are both answered
-
-- **WHEN** two people with write access mention the Igor on two items in the same second, and
-  triage takes only one of them that cycle
-- **THEN** the other is not dropped for its tie on `updatedAt`, the watermark stays below it, and
-  a later cycle answers it

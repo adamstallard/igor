@@ -221,9 +221,9 @@
   U+200B, a zero-width space, rather than the copied words being wrapped in a code span, which a
   backtick or blank line in them would end early.
   Evidence: a private repository's issues are visible only to people given access to it, [GitHub's repository visibility docs](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility); write access includes opening issues, [GitHub's repository roles](https://docs.github.com/en/organizations/managing-user-access-to-your-organizations-repositories/managing-repository-roles/repository-roles-for-an-organization)
-    Evidence: `@` followed by U+200B in a comment the App posted notified nobody, issue 28 in the
-  entry *A requester's words are ingested content*. An issue body renders the same Markdown as a
-  comment, which that entry's other measurements, on comments and a pull request body, show.
+  Evidence: `@` followed by U+200B in a comment the App posted notified nobody, the evidence
+  for issue 28 that the entry *A requester's words are ingested content* cites. The same form in an issue body the App opens
+  was not measured; `mention-work`'s design.md lists it as waiting to be measured.
 - **Rationale: A run doing work gets the issue it works in full.**
   A run acting on an option chosen on the Igor's pull request does the work of the issue that
   pull request is for, and a mention's pickup does its issue's work, each as any pickup of that
@@ -234,10 +234,12 @@
   covers answer-only runs alone.
   Evidence: GitHub lets a pull request be linked to, and close, an issue in another repository, with nothing tying the two repositories' visibility, [GitHub docs on linking a pull request to an issue](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue)
 - **Rationale: Under a refused-command condition a mention is held only once triage gives it work.**
-    A mention held under a condition about a refused command is one that triage gives work other
+  A mention held under a condition about a refused command is one that triage gives work other
   than filing an issue. The run doing that work runs the role's commands, so it can be the
   condition's probe. A filing run runs no command, so it cannot test the fault; a mention asking
-  for one is not held, and its issue is filed and the mention answered. Whether a mention gets
+  for one is not held, and its issue is filed and the mention answered. Its row settles nothing
+  for the condition, as an answer-only run's does, since a run that never met the command would
+  otherwise clear the condition uncured. Whether a mention gets
   work is triage's verdict, so triage judges it before anything holds it.
   Evidence: `exercisedNothing` treats a run as testing nothing only where it started no worker or its credential was refused, [src/conditions.ts](../../../src/conditions.ts)
 - **Rationale: A filed issue is found by its record, not by search.**
@@ -248,9 +250,8 @@
   second issue, accepted as a lost state branch's second reply is: one duplicate, visible on the
   tracker, is cheaper than a record that survives the loss of the state branch, which nothing here
   can keep. The chat path, which files an issue from a chat message, still finds an earlier issue by
-  search, so it keeps the duplicate risk this entry avoids. Issue
-  [#258](https://github.com/adamstallard/igor/issues/258) is to move that check to a record of
-  the same kind.
+  search; issue [#258](https://github.com/adamstallard/igor/issues/258) is to move the chat path's check
+  to an execution-log record of the same kind.
   Evidence: the execution log is written to the state branch for every run, [task-execution spec](../task-execution/spec.md)
 - **Rationale: Only a role that claims on GitHub handles mentions.**
   This change has a mention's work claimed first, and a

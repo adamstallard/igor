@@ -30,7 +30,10 @@
       mentions source skip a mention whose run row marks it so
 - [ ] 1.6 While a condition about a refused command stops the role, hand a mention on an item in
       the role's lane to triage before holding it, and hold it, with the pause reply, only where
-      triage gives it work other than filing an issue. A mention that task 1.1 allows only an answer needs no triage to decide whether it is held, and is
+      triage gives it work other than filing an issue. Mark a filing run's row so it neither counts
+      toward the condition nor clears it, as `directed-interaction`'s task 1.2h does for answer-only runs. A mention that task 1.1 allows only an answer needs no triage to decide whether it is held (*Under a refused-command
+      condition a mention is held only once triage gives it work* sends only a mention that may get
+      work to triage), and is
       answered, as `directed-interaction`'s task 1.2h says. Keep a held mention's verdict in the
       execution log, as 2.2 does, so a cycle that hands it on again makes no second model call
 - [ ] 1.7 A go-ahead from someone with write access that lifts a stop and names a recorded option also chooses it; a stop naming
@@ -74,8 +77,10 @@
 ## 4. Filing an issue
 
 - [ ] 4.1 A new role action, `issue`, for opening an issue, added to `ACTIONS` in `src/role.ts`
-      and granted nowhere by default. Do not gate the chat path in `src/chat.ts` on `issue`: `issue`
-      governs only filing for a mention, and the chat path files under `work-claiming`'s own rule
+      and granted nowhere by default. Do not gate the chat path in `src/chat.ts`, which files an issue from a chat message, on
+      `issue`: that path is governed by `work-claiming`'s *Before making an issue from chat, an Igor
+      looks for one that links the message*, and gating it would stop a role that never asked for
+      mention filing from filing from chat
 - [ ] 4.2 Asked by someone with write access to file an issue, where a mention may get work
       done, claim the item the work is for (for the Igor's pull request, the issue it is for).
       Then look in the execution log for a record of an issue filed for the mention, and file one
@@ -136,6 +141,6 @@
 - [ ] 7.1 `lore-from-corrections`, an open change, adds `propose-lore` to `role-config`'s *A role's
       `allow` names only actions from a closed vocabulary*. This change adds `issue` to that same
       requirement. `lore-from-corrections` archives after this change in #204's order, and a
-      `MODIFIED` copy replaces the whole requirement, so its copy must carry `issue`. Before
+      `MODIFIED` copy replaces the whole requirement, so its copy must carry `issue` and the scenario *Opening an issue is an action a role may list*. Before
       `lore-from-corrections` archives, check that it does; if not, its author adds `issue` to its
       copy, as #204's line for it says

@@ -79,12 +79,6 @@ mention SHALL get only a reply.
 - **WHEN** someone with write access asks for work on an issue the Igor filed
 - **THEN** the mention gets work as on any open issue, under *A mention narrows what an Igor may do*
 
-#### Scenario: Acting on an option claims the artifact's issue
-
-- **WHEN** someone with write access chooses an option on a pull request the Igor opened for an
-  issue
-- **THEN** the Igor claims that issue before it pushes to the pull request
-
 #### Scenario: An artifact for no item gets a reply
 
 - **WHEN** someone with write access chooses an option on a pull request the Igor authored that
@@ -136,10 +130,11 @@ mention starts, acting on a chosen option or filing an issue included, is answer
 
 ### Requirement: A mention's pickup that waits keeps the watermark below it
 
-A mention held back for a seat or a pause whose run would be a mention's pickup SHALL keep the
-mentions source's watermark below that mention until the pickup starts. This holds even with
-`conversation_share` at 0, an exception to *A conversation share of 0 turns answering off*, though
-no reply then says the mention waits.
+The mentions source SHALL keep its watermark below a mention held back for a seat or a pause, even
+with `conversation_share` at 0, until triage has judged it; where triage makes its run a pickup,
+until the pickup starts; and where triage makes it answering with the share at 0, no longer. Only
+triage tells a pickup from an answer. This is an exception to *A conversation share of 0 turns
+answering off*. With the share at 0, no reply says the mention waits.
 
 #### Scenario: A pickup held for a seat with answering off is not lost
 
@@ -150,10 +145,10 @@ no reply then says the mention waits.
 
 ### Requirement: A run doing work gets the issue it works in full
 
-A run a mention starts that does work, acting on a chosen option or as a mention's pickup, SHALL
-get the issue it works in full, as a pickup of that issue would, and SHALL post only where an
-ordinary pickup of that issue would. *A run whose reply is more public than an issue it draws on
-gets only a link to it* covers answer-only runs alone.
+A pickup, or a run acting on a chosen option or doing other work on the Igor's own artifact, that a
+mention starts SHALL get the issue it works in full, as a pickup of that issue would, and SHALL
+post only where an ordinary pickup of that issue would. *A run whose reply is more public than an
+issue it draws on gets only a link to it* covers answer-only runs alone.
 
 #### Scenario: A run acting on a chosen option gets the private issue in full
 
@@ -223,7 +218,8 @@ A claim left by a process that no longer serves the role SHALL hold nothing back
 
 Where the execution log records an issue filed for a mention, no reply answers the mention, and no
 run the mention started is under way, the process serving the role in the cycle that finds this
-SHALL post a fixed reply with the issue's link, starting no run and spending no share.
+SHALL post a fixed reply with the issue's link, starting no run and spending no share. Where that
+reply fails, at its first attempt, the process SHALL mark the mention unanswerable.
 
 #### Scenario: Filed, but the reply was never posted
 
@@ -235,10 +231,10 @@ SHALL post a fixed reply with the issue's link, starting no run and spending no 
 ### Requirement: A mention waiting for the share keeps its triage verdict
 
 A mention waiting for the share SHALL keep its triage verdict across cycles, recorded in the
-execution log, and its model stage SHALL NOT run again. Where that verdict gave it work, as one
-asking to act on a chosen option or to file an issue can, both being answering, and by the time its
-run starts the item is held by another party or closed, or the Igor's artifact the work is on is
-closed, that run SHALL only answer.
+execution log, and its model stage SHALL NOT run again. Where that verdict gave it work other than
+a pickup (a pickup never waits for the share), and by the time its run starts the item is held by
+another party or closed, or the Igor's artifact the work is on is closed, that run SHALL only
+answer.
 
 #### Scenario: A waiting mention whose item changed gets only an answer
 
@@ -255,11 +251,11 @@ closed, that run SHALL only answer.
 - **THEN** it keeps its earlier triage verdict, recorded in the execution log so that a restart
   keeps it too, and no model call triages it again
 
-#### Scenario: A waiting mention whose issue someone else took gets only an answer
+#### Scenario: A waiting option choice whose pull request's issue someone else took gets only an answer
 
-- **WHEN** a mention asking for work on an open issue waits for the share, and another party
-  claims the issue before the share has room again
-- **THEN** once the share has room, the Igor answers the mention and does no work on the issue
+- **WHEN** a mention choosing an option on the Igor's pull request waits for the share, and
+  another party claims the issue the pull request is for before the share has room again
+- **THEN** once the share has room, the Igor answers the mention and pushes nothing
 
 ### Requirement: A go-ahead that names an option chooses it
 
@@ -291,21 +287,30 @@ stop. The choice, unlike the go-ahead, SHALL wait for a seat.
 
 ### Requirement: Under a refused-command condition a mention is held only once triage gives it work
 
-While a condition about a refused command stops the role, every mention SHALL go to triage. Only
-one that triage gives work other than filing an issue, which runs no command, SHALL be held back,
-with the pause reply: an exception to *A mention waiting while its role is paused is told so*,
-which holds mentions back before triage. A held mention SHALL keep its verdict, as one waiting for
-the share does. A filing request is filed and answered without being held.
+While a condition about a refused command stops the role, every mention that may get work SHALL go
+to triage. Only one that triage gives work other than filing an issue SHALL be held back with the
+pause reply; any other is neither held nor told, an exception to *A mention waiting while its role
+is paused is told so*. A held mention SHALL keep its verdict in the execution log. A filing request
+SHALL be filed and answered, and its run's row SHALL neither count toward the condition nor clear
+it.
 
 #### Scenario: Under a refused-command condition a mention is held only after triage gives it work
 
 - **WHEN** a condition about a refused command stops the role, and someone with write access
   mentions the Igor on an open issue in the role's lane that nobody else holds and that has no work
   in flight, so that triage's verdict decides whether the mention gets work
-- **THEN** the mentions source hands the mention on, and triage, which still runs while the role
-  is stopped, judges it before anything holds it
+- **THEN** the mentions source hands the mention on, and triage, which this requirement runs for
+  the mention even though the role is stopped, judges it before anything holds it
 - **AND** only where triage gives the mention work is it held back, and the pause reply posted;
   otherwise it is answered
+
+#### Scenario: A filing request under a refused-command condition is filed
+
+- **WHEN** a condition about a refused command stops the role, and someone with write access asks
+  the Igor to file an issue, on an item where a mention may get work
+- **THEN** the issue is filed and the mention answered, with no pause reply
+- **AND** the filing run's row neither counts toward the condition nor clears it
+
 
 ### Requirement: A requested item records who asked and what they said
 
