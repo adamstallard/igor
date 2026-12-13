@@ -1158,8 +1158,8 @@ a holder and reopens nothing closed, as the `directed-interaction` spec sets out
   wherever it can: when none of the role's seats, the model subscriptions the role pays
   with, has headroom left, the role's process posts a fixed reply with the earliest hour a seat is back, and a
   role that is paused, or has spent its `conversation_share`, the share it may spend answering,
-  posts a fixed reply saying so, one for each. Silence is the worst available response, yet four cases stay
-  silent, listed next. One is a role that has spent its overall `budget_share`, as opposed to a role whose
+  posts a fixed reply saying which of the two holds. Silence is the worst available response, yet some cases stay
+  silent; four are listed next, and `directed-interaction` gives the rest. One is a role that has spent its overall `budget_share`, as opposed to a role whose
   seats have no headroom: igor's budget code computes no hour for it, and the role's process, under
   `directed-interaction`, posts no seat reply that cannot name an hour. Another is a role configured with `conversation_share: 0`,
   which has turned answering off, unlike a role that has spent a nonzero share. A mention whose

@@ -177,8 +177,8 @@
       command and was refused: write on that row a field naming the condition it settles nothing for, so that `observes` in
       `src/conditions.ts`, which reads a run row that did not meet a condition as clearing it, and
       the condition's rebuild, which counts a row that met its fault toward it, both skip the row, per
-      `stuck-conditions`' *An answer-only run under a refused-command condition settles nothing*. Such a run might answer without running any command, so it cannot
-      test the fault, and as it is not the condition's probe its row is not that test. On a
+      `stuck-conditions`' *An answer-only run under a refused-command condition settles nothing* and *A refused-command condition does not stop an answer-only run*. Such a run may answer without running the command, so its row is no even
+      test of the fault, and as it is not the condition's probe, its row is not the probe's test. On a
       fork's pull request (2.0a), a run answering a mention runs none of the role's commands at
       all, nor on a pull request holding a commit by a bot other than the role's own App. Where no held mention could probe the condition, the condition waits for a discovered item to probe it.
 - [ ] 1.3 Requests are their own source and are considered first
