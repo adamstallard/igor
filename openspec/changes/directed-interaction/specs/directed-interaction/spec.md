@@ -38,11 +38,11 @@ SHALL read the changes listed since 150 seconds below its own watermark.
 
 ### Requirement: A mention waits until it is answered
 
-The mentions source SHALL keep waiting, until answered or marked unanswerable, each mention the
-role would handle that it handed on or held back, or could not check because a read of its author's
-write access or its repository's visibility failed. No waiting mention holds back its watermark,
-which moves to each cycle's read. Such a mention names the Igor's account, whose role's `allow` has
-`comment`, and is by a non-bot author who has write access or whose write access could not be read.
+Each mention the role would handle SHALL stay waiting until answered or released, where the
+mentions source handed it on, held it back, or failed to read its author's write access or its
+repository's visibility. No waiting mention holds back its watermark, which moves to each cycle's
+read. Such a mention names the Igor's account, whose role's `allow` has `comment`, and is by a
+non-bot author who has write access or whose write access could not be read.
 
 #### Scenario: A mention held back waits
 
@@ -781,6 +781,13 @@ count as not public.
 - **WHEN** someone with write access mentions the Igor on its pull request in private repository
   A, and the pull request is for an issue in public repository B
 - **THEN** the run answering the mention is given that issue's text and comments
+
+#### Scenario: An issue whose repository's visibility cannot be read is given only as a link
+
+- **WHEN** someone with write access mentions the Igor on its pull request, which is for an issue
+  in another repository, and the read of that repository's visibility fails
+- **THEN** the run answering the mention is given a link to that issue and none of its text or
+  comments
 
 ### Requirement: A requester's words are ingested content
 

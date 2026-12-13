@@ -34,6 +34,11 @@ comment or body holding it last changed or, for a review, was submitted, even if
 - **WHEN** a comment mentioning the Igor last changed at 10:00, and its item last changed at 10:05
 - **THEN** the mention's candidate has 10:00 as its `updatedAt`
 
+#### Scenario: A review's mention carries its submission time
+
+- **WHEN** a review mentioning the Igor was submitted at 10:00 and its body edited at 10:20
+- **THEN** the mention's candidate has 10:00 as its `updatedAt`
+
 #### Scenario: Two mentions on one item in one read
 
 - **WHEN** two people mention the Igor on one issue between two reads
