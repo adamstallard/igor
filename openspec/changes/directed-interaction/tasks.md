@@ -61,7 +61,9 @@
       an edit removed it from a comment, a review or an item's body. Where the role's lore store
       is public and a waiting mention's repository is private or internal, as when the store was
       made public while the mention waited, drop the mention from the waiting set with no
-      execution-log record: the execution log lives on the state branch, now public, and
+      execution-log record; with the store public, treat as private a mention whose repository's
+      visibility cannot be read, dropping it from the waiting set or, if new, neither handing it on
+      nor keeping it waiting: the execution log lives on the state branch, which is public, and
       `visibility-guard` writes nothing there about such a repository except the `stuck-conditions`
       condition on its visibility. Name the mention in the cycle report instead, which is written
       to the host's output, not the state branch
@@ -78,8 +80,7 @@
       waiting mention on an item closed meanwhile is not found, since the listing reads open
       items only; that loss is accepted rather than also reading closed items' history, and
       the person can mention the Igor again. Never GitHub
-      search, as in 1.1. Accept the one duplicate reply a run in flight when its records were lost
-      can cause; do not guard it
+      search, as in 1.1.
 - [ ] 1.2 Carry provenance on a candidate: requested by whom, and their words, cut to their first 1,000
       characters with a link to the whole comment. Keep the words in memory, to give to the run's worker; triage's
       record names the requester and links the mention, and carries none of the words, so a
@@ -254,13 +255,14 @@
       the role in place of one that no longer does, adds no second reply: the displaced process,
       unable to rewrite its serving record, stops its workers before any of them claims, publishes
       or posts, under #242's *A serving process that cannot rewrite its record stops its workers*;
-      and a reply a worker posted before that is one 1.2c counts, so 1.2c skips the mention. The
-      only duplicate accepted is the one a lost start record allows: with the state branch lost
-      while a run is going, the mentions source in another process finds no start record for 1.2c
-      to skip on, and hands the mention on again. Before starting a run, check the process's own runs in memory and start none for a
-      mention one of them is answering, so the process running a mention's run never starts a
-      second run for that mention. A lost start record costs at most one duplicate reply, since 1.2c's
-      skip of a mention with a reply that counts stops a third reply. Give both records a kind, so that
+      and a reply a worker posted before that is one 1.2c counts, so 1.2c skips the mention. Before starting a run, check the process's own runs in memory, those going and those ended
+      since the cycle read the mention, and start none for a mention one of them answered or is
+      answering, so that when a state branch lost while a run is going removes
+      that run's start record, no later cycle starts a second run for that mention
+      (`model/negative/NoInMemoryCheck.cfg`). Have the run take a free worker slot and a seat as any
+      worker run does under #242's `role-process`, and leave the mention waiting, with no reply,
+      where no free slot or no seat is available for its run; never pass the mention over because a worker of the process is
+      working its item. Give the start and end records a kind, so that
       readers counting runs, such as spend attribution, skip them. As 1.1 says, the mention
       waits until it is answered
 - [ ] 3.3e Where a run answering a mention would draw on an issue in a repository other than the
@@ -387,7 +389,8 @@
       igor-throwaway-tests, 2026-12-13), and a reader may copy it. Where unsure whether an `@` is
       in a URL, write U+200B. Find code spans by GFM's
       rules, as for the fences below (a run of backticks closed by a run of the same length,
-      possibly across a line break); wherever the implementation cannot tell whether an `@` is
+      possibly across a line break). A run that no such run closes is literal backticks, as GFM's
+      section 6.1, Code spans, says (https://github.github.com/gfm/#code-spans). Wherever the implementation cannot tell whether an `@` is
       inside a span, write U+200B after it. Find the fences by GitHub's own GFM rules, including
       `~~~` fences and fences inside blockquotes and list items; a fence line inside an HTML
       block, such as one `<details>` opens, is raw HTML and no fence, so U+200B goes after an `@`
