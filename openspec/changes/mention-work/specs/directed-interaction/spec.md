@@ -310,20 +310,12 @@ the share does. A filing request is filed and answered without being held.
 ### Requirement: A requested item records who asked and what they said
 
 Where work is done because somebody asked, the run's entry in the execution log on the state branch
-SHALL name the requester and carry their words, except that words from a private or internal
-repository SHALL NOT be written to that entry where the state branch's repository is public; a link
-to the mention stands in for them.
+SHALL name the requester and carry their words.
 
 #### Scenario: A request is traceable to its requester
 
 - **WHEN** an Igor acts because it was asked
 - **THEN** the record names who asked and what they wrote
-
-#### Scenario: A private repository's words stay off a public state branch
-
-- **WHEN** work is done because someone asked on a private repository, and the state branch is
-  in a public repository
-- **THEN** the run's entry names the requester and links the mention, without their words
 
 #### Scenario: Discovered work is unchanged
 

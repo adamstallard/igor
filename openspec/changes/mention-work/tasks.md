@@ -66,9 +66,9 @@
       requested item. Write the words only as an item's own content may reach the state branch:
       redacted as #217 redacts every state-branch write, which removes secrets such as
       tokens. #217 archives and is built before this change in the archive order issue #204 sets,
-      so its redaction exists when this is built. For a mention from a repository that is not public (a private or internal one),
-      write a link to the mention instead of the words where the state branch's repository is
-      public
+      so its redaction exists when this is built. Write them with no check of
+      visibility: #220's *Nothing from a private repository is written to a public state branch*,
+      built before this change, keeps a private repository's words off a public state branch
 - [ ] 3.2 Test that discovered items are unchanged
 
 ## 4. Filing an issue
@@ -117,8 +117,8 @@
 
 - [ ] 5.1 Where an Igor posts numbered questions with lettered options, write the questions and
       options to the execution log on the state branch when it posts them, with each
-      question's and option's text, a private repository's included until #220 archives (the
-      design's known limit). Put them in a record with a kind, so that readers counting runs, such as spend attribution, skip it
+      question's and option's text. Give the record a `kind`, the execution-log field that marks a row as other than a run row, such
+      as `question`, so that code counting runs from the log, such as spend attribution, skips it
 - [ ] 5.2 Act on a reply that mentions the asking Igor and names a recorded option, such as
       `2b`, matched against that record and never against the artifact alone
 - [ ] 5.3 A reply naming a question or option that was not recorded, including one edited into
@@ -133,16 +133,9 @@
 
 ## 7. Archiving
 
-- [ ] 7.1 #220 archives after this change in
-      [#204](https://github.com/adamstallard/igor/issues/204)'s order, and its *Nothing from a
-      private repository is written to a public state branch* replaces this change's rule, in
-      *A requested item records who asked and what they said*, that a link to the mention stands
-      in for a private repository's words on a public state branch. Keep that rule and task
-      3.1's link until then. #220 carries no `directed-interaction` delta today, so it owes a
-      `MODIFIED` copy of *A requested item records who asked and what they said* that removes
-      the link rule and its scenario *A private repository's words stay off a public state
-      branch*
-- [ ] 7.2 `lore-from-corrections`, an open change, adds `propose-lore` to `role-config`'s *A role's
-      `allow` names only actions from a closed vocabulary*, which this change adds `issue` to. It
-      archives after this change in #204's order, and a `MODIFIED` copy replaces the whole
-      requirement, so its copy must carry `issue`. Check before archiving that it does
+- [ ] 7.1 `lore-from-corrections`, an open change, adds `propose-lore` to `role-config`'s *A role's
+      `allow` names only actions from a closed vocabulary*. This change adds `issue` to that same
+      requirement. `lore-from-corrections` archives after this change in #204's order, and a
+      `MODIFIED` copy replaces the whole requirement, so its copy must carry `issue`. Before
+      `lore-from-corrections` archives, check that it does; if not, its author adds `issue` to its
+      copy, as #204's line for it says

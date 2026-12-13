@@ -247,7 +247,10 @@
   never a second issue. Only a lost state branch, between the filing and the reply, can cost a
   second issue, accepted as a lost state branch's second reply is: one duplicate, visible on the
   tracker, is cheaper than a record that survives the loss of the state branch, which nothing here
-  can keep.
+  can keep. The chat path, which files an issue from a chat message, still finds an earlier issue by
+  search, so it keeps the duplicate risk this entry avoids. Issue
+  [#258](https://github.com/adamstallard/igor/issues/258) is to move that check to a record of
+  the same kind.
   Evidence: the execution log is written to the state branch for every run, [task-execution spec](../task-execution/spec.md)
 - **Rationale: Only a role that claims on GitHub handles mentions.**
   This change has a mention's work claimed first, and a

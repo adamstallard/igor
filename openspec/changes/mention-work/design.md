@@ -11,16 +11,12 @@ Each entry names the requirements whose GitHub behaviour it measured.
 No other requirement in this change rests on GitHub behaviour that a measurement must settle:
 the rest are rules about what an Igor does with a mention `directed-interaction` already found.
 
-## Known Limits
+## Built after #220
 
-### A private repository's words reach the state branch in two more records
-
-On a public state branch, two records of this change carry a private repository's words, beside
-the answering run's transcript that `directed-interaction` names. A question record holds each
-question's and option's text. And a mention waiting for the conversation share keeps its triage
-verdict in the execution log, and that verdict may quote the mention; task 2.2 keeps that
-verdict only for such a mention, so that handing it on again needs no second model call. The
-link rule of *A requested item records who asked and what they said* covers neither: it puts a
-link in place of the words only in the requested item's own record in the execution log. This
-closes when #220 archives, after this change in #204's order: its *Nothing from a private repository is written to a
-public state branch* covers both.
+Three records this change adds can carry a mention's words to the state branch: the requested
+item's entry, a question record with each question's and option's text, and the triage verdict
+kept for a mention waiting for the conversation share, which may quote the mention. #220 archives
+before this change in the archive order issue #204 sets, and code is built in that same order, so
+this change is built after #220's code. #220's *Nothing from a private repository is written to a public state branch* then
+withholds a private repository's words from a public state branch, in all three records, so this
+change keeps no rule of its own for them.
