@@ -554,13 +554,13 @@ OneArchive == archives <= 1
 
 \* *A resume for a read and a late request for review pass the item's gates*
 \* ("nobody holds a claim on it, this Igor included"), and the words "SHALL
-\* claim the item as a worker's run does" in *A run that ended between its
+\* claim the item as any run does" in *A run that ended between its
 \* read and its review request is finished later*: no two processes work one
 \* artifact.
 OneWorker == Cardinality({p \in Procs : pc[p] # "idle"}) <= 1
 
 \* *A run records what it still owes when it pushes its work*, and the words
-\* "names a commit on its branch" in *A run that ended between its read and
+\* "names a pushed commit" in *A run that ended between its read and
 \* its review request is finished later*: nothing is posted or requested for
 \* work that never landed.
 OnlyForPushedWork ==

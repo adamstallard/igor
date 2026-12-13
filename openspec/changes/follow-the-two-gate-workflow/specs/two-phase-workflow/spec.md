@@ -55,7 +55,7 @@ body.
 ### Requirement: Phase one keeps worker-user's stops on a path it drops
 
 Each path on which #175 (`worker-user`) stops a run SHALL stop a phase-one run too, though phase one would otherwise drop it: a path beneath a link or with two or more hard links (*The Igor reads no
-file on the worker's behalf through a link*), an unreadable file while the run holds its claim (*A file the worker made unreadable is not dropped*, which stops the run rather than drop the file), and a nested repository with working content (*Nothing the worker writes is executed by the Igor*).
+file on the worker's behalf through a link*), a file the worker made unreadable while the run holds its claim (#175's scenario *A file the worker made unreadable is not dropped*), and a nested repository with working content (*Nothing the worker writes is executed by the Igor*).
 
 #### Scenario: A hard-linked file outside the specification path stops a phase-one run
 
@@ -135,7 +135,7 @@ other paths, and whether phase two implemented anything. No other path under
 ### Requirement: A mention on a phase-one artifact gets work that changes only the specification
 
 Where a mention by a person with write access starts a worker run on the Igor's own two-phase
-artifact at phase one, which `mention-work` lets a mention do, the loop SHALL publish from that run
+artifact at phase one, which #257 lets a mention do, the loop SHALL publish from that run
 only what phase one may publish, and SHALL NOT start phase two. A consistency read SHALL follow
 the run as one follows a revision. Once any read that is due is recorded, the Igor SHALL reply
 to the mention. The loop SHALL request no review from the role's reviewers for that run.
@@ -208,10 +208,11 @@ steps.
 ### Requirement: Only a handoff that defers the item answers a mention whose read is due
 
 While the read of a run that a mention started is still due, a handoff on the mention's item
-SHALL link the mention only where `work-triage` defers the item for it until a person
-answers. Such a handoff is the reply to the mention, and no reply follows the read, whatever *A
-mention's run whose read waits ends before its reply* says. No other handoff
-SHALL link it while the read is due, an exception to `mention-work`'s *A mention whose work is under way or done counts as answered*.
+SHALL link the mention's comment only where `work-triage` defers the item until a person answers, an
+exception to `directed-interaction`'s *A mention whose work is under way or done counts as
+answered*, under which any linking handoff would answer it. Such a handoff is the reply to the
+mention, and no reply follows the read, whatever *A mention's run whose read waits ends before
+its reply* says.
 
 #### Scenario: A handoff from such a run does not answer the mention
 
@@ -547,7 +548,7 @@ it is.
 ### Requirement: A rewritten body keeps the questions the Igor has open
 
 Wherever a revision or phase two replaces an artifact's body, the new body SHALL keep each
-numbered question the Igor asked in that body, as `mention-work`'s *An answer to a question the Igor asked may be acted on* lets it ask, unless a person with
+numbered question the Igor asked in the body it replaces, as `directed-interaction`'s *An answer to a question the Igor asked may be acted on* lets the Igor ask it, unless a person with
 write access has replied to that question by its number.
 
 #### Scenario: A question in the description survives a revision
@@ -1758,15 +1759,13 @@ the term, that the loop makes for the run: the worker, the consistency read, the
 archive step, and each model step another change in force adds before a push, such as #153's
 prose pass.
 
-#### Scenario: A read killed before its report is a model step cut short
+#### Scenario: A fix round is one of the run's model steps
 
-- **WHEN** a run's consistency read is running and the process is killed before the read's
-  completed report
-- **THEN** the run counts as flagged, as for any model step ended before its completed report
+- **WHEN** a run's fix round runs on a seat, and that seat's file is removed
+- **THEN** #171 ends the fix round as it ends a worker on that seat, and the run waits under *A
+  step ended by a removed seat file waits for a seat*
 
 ### Requirement: The held store keeps texts redacted, with the run's flag
-
-
 
 A run SHALL redact each text before it puts it in the held store, as a transcript on its way to
 the state branch is redacted. With the run's writes the store SHALL keep
@@ -1780,6 +1779,12 @@ while a model step runs, before that step's completed report, SHALL count as fla
   run's review request
 - **THEN** the later cycle that finishes it writes no transcript of it, and the pull request
   body holds no excerpt of its work
+
+#### Scenario: A read killed before its report flags the run
+
+- **WHEN** a run's consistency read is running and the process is killed before the read's
+  completed report
+- **THEN** the run counts as flagged, as for any model step ended before its completed report
 
 ### Requirement: Under igor run a flagged run's entry may be deleted from the held store
 
@@ -1892,8 +1897,8 @@ setup. Without a posted handoff the item SHALL stay a candidate.
 ### Requirement: A transcript the held store refuses, or a record write that failed after its last try, defers nothing
 
 Where a run's transcript could not be put in the held store, or its record's write failed only after its last try, the Igor
-SHALL post the handoff it posts where the item will be tried again. The Igor SHALL NOT defer the item, whatever `work-triage` says of an item handed
-back. For a mention's run, that handoff SHALL link no mention, so a later cycle still answers it, an exception to `mention-work`'s *A mention whose work is under way or done counts as answered*.
+SHALL post the handoff saying the item will be tried again, and SHALL NOT defer the item, whatever `work-triage` says of an item handed
+back. For a mention's run, that handoff SHALL link no mention, an exception to `directed-interaction`'s *A mention whose work is under way or done counts as answered*, under which a linking handoff would answer it.
 
 #### Scenario: A transcript the held store refuses costs the run and not the item
 
@@ -2160,8 +2165,8 @@ the body which reads it could not show.
 
 ### Requirement: The steps that follow a mention's run are answering too
 
-Every model call the loop makes for a mention's run, where `mention-work` counts that
-run as answering, from its consistency read until the entry that closes its record, SHALL count as
+Where #257 counts a mention's run as answering, every model call the loop makes for that run,
+from its consistency read until the entry that closes the run's record, SHALL count as
 answering that mention for
 `directed-interaction`'s two bounds on what answering mentions may spend,
 `conversation_share` and `requester_share`.
@@ -2174,7 +2179,7 @@ answering that mention for
 
 #### Scenario: A pickup's read is not bounded by the shares
 
-- **WHEN** a mention asks the Igor to work an open issue that has no work in flight (a pickup, which `mention-work` does not count as
+- **WHEN** a mention asks the Igor to work an open issue that has no work in flight (a pickup, which #257 does not count as
   answering), and answering for that requester has spent what `requester_share` allows
 - **THEN** the read after that run's push is put to the budget gate as any run's read, and
   neither share refuses it
@@ -2491,8 +2496,8 @@ write the body again.
 
 ### Requirement: A run that ended between its read and its review request is finished later
 
-Before acting on an artifact's reviews, the loop SHALL resume its own two-phase artifact, an
-unopened run's branch included, with no read due, the newest record of *A run records what
+Before acting on an artifact's reviews, the loop SHALL resume its own two-phase artifact, a
+branch with no pull request too, where no read is due, the newest record of *A run records what
 it still owes when it pushes its work* is open and names a pushed commit, and the held store
 keeps the run's entry. It SHALL claim the item as any run does, redo no worker's work
 and take each step of a run of the record's kind not shown done, finding by the record's
@@ -2649,17 +2654,16 @@ on the item that `task-execution` has a lost claim leave, naming that commit.
 
 Each model step SHALL count as a worker for #171's *A removed seat file always takes effect*.
 Where that rule ends one after the push, the loop SHALL discard its changes as a stop does, and the
-Igor SHALL post #171's handoff saying the item will be tried again, deferring nothing. The run
-SHALL keep its record and held entry, and a later cycle SHALL resume it on a seat the role
-draws on. That is no kill of the run's process; #216 flags the run, its step having ended before
-its completed report.
+Igor SHALL post #171's handoff, with the sentence that the item will be tried again, and, whatever `work-triage`
+says of an item handed back, defer nothing. The run SHALL keep its record and held entry, and a
+later cycle SHALL resume it on a seat the role draws on. No process of the run is killed.
 
 #### Scenario: A read whose seat file is removed resumes on another seat
 
-- **WHEN** a revision's read runs on a seat, and a pull of the lore checkout removes that
-  seat's file
+- **WHEN** a revision's read runs on a seat, and that seat's file is removed
 - **THEN** the read is ended with its changes discarded, the Igor posts #171's handoff, and the
   run's record stays open
+- **AND** #216 flags the run, as the read ended before its completed report
 - **AND** the item is not deferred, and a later cycle runs the read on a seat the role draws on
   and finishes the run
 
@@ -2722,8 +2726,8 @@ and to *An unflagged run that loses its claim offers its work as a draft*.
 ### Requirement: A lost claim's draft carries only text that passed its steps
 
 The body of the draft *An unflagged run that loses its claim offers its work as a draft* opens
-SHALL be one the loop's code writes from what the held store keeps, holding only the texts that passed every step they must pass under *Text that must pass a step
-is passed before the push and stored*, or, for a role with no step, the worker's words from the transcript.
+SHALL be one the loop's code writes from what the held store keeps. Of the worker's words it SHALL hold only the texts that passed every step they must pass under *Text that must pass a step
+is passed before the push and stored*, or, for a role with no such step, the worker's words from the transcript.
 
 #### Scenario: A lost claim's draft carries the passed description, not the transcript
 
@@ -3166,10 +3170,10 @@ require for a worker's run so refused or failed, and no more.
 
 ### Requirement: The loop's own checks run nothing from the worker's tree
 
-Where the loop runs spec-check's script or `openspec validate` on a tree a worker wrote, it
-SHALL run the copy installed with the Igor, never one in that tree. Under `igor run` the worker
-can edit the installed script (#174's same-user mode), so there only a planted copy is kept out. Where the loop runs git on such a tree, `task-execution`'s *Nothing the worker writes is executed by the Igor* holds, and the git
-directory the loop commits through SHALL be one it keeps outside the tree.
+For its own read, archive and trailer checks on a tree a worker wrote, the loop SHALL run the
+spec-check script and `openspec validate` installed with the Igor, never a copy in that tree. Under `igor run` the worker
+can edit the installed script (#174's same-user mode), so there this keeps out only a planted copy, not an edit. On such a tree, git runs under `task-execution`'s *Nothing the worker writes is executed by the Igor*, through a git
+directory the loop SHALL keep outside the tree.
 
 #### Scenario: A script and a hook planted in the tree do not run
 

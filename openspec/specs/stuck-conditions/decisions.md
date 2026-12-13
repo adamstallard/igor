@@ -28,9 +28,10 @@
   item's probe row, then rows for its read, its push and its review request. Under #228's rework
   a probe row ends once, at the first row written by the run that took the probe, and that row
   decides the probe's outcome, and the later rows are ordinary rows. A finish of a killed run
-  writes only later rows of a run already begun, so it ends no condition's count of recurrences,
-  save the spec-check key's when the finish itself calls the script, since that call is what
-  the key counts, and clears nothing; a start-over is a new run and writes a first row of its own.
+  writes only later rows of a run already begun, so it clears no condition and ends no
+  condition's count of recurrences, with two exceptions. It ends the spec-check key's count
+  when the finish itself calls the script and finds it, and the state-directory key's when its
+  writes to the held store land, since each of those is what ends that key's count; a start-over is a new run and writes a first row of its own.
   Rejected: a continuation field on those later rows, which #228's rework makes unneeded.
   Evidence: [#228's *A run already under way counts in the cooldown it lands in* at commit 79fe944b](https://github.com/adamstallard/igor/blob/79fe944ba55325ea57e6abe775c55c0ab9f35fc8/openspec/changes/probe-claim/specs/stuck-conditions/spec.md); at that commit such later rows still count as runs already under way unless they carry #228's continuation field (*A row that continues a probe item's run is no run already under way*), so this entry rests on #228's rework, which #228's author is asked to confirm.
 - **Rationale: The drafts condition clears when the role's file changes.**

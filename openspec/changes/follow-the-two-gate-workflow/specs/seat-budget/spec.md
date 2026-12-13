@@ -43,6 +43,6 @@ and where #171 has removed its file or its file no longer lists the role.
 
 #### Scenario: A fix round does not run on a seat whose file was removed
 
-- **WHEN** the gate admitted a consistency read on a seat, the read reports findings, and a pull
-  of the lore checkout then removes that seat's file
+- **WHEN** the gate admitted a consistency read on a seat, the read reports findings, and that
+  seat's file is then removed (#171's *A removed seat file always takes effect*)
 - **THEN** the gate refuses the fix round on that seat

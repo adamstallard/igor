@@ -104,8 +104,11 @@
   The record is what lets a later cycle finish a killed run or start it over, so pushed work
   without one can be left with no reply and no review request. The transcript is put in
   the held store first, and a later cycle needs both it and the record to finish the run, so a
-  run whose transcript cannot be stored pushes nothing either. In either case the run has
-  failed before it published, so the Igor posts the handoff of such a run. A held-store write is
+  run whose transcript cannot be stored pushes nothing either. Where the record's write was
+  refused outright, the run has failed before it published, so the Igor posts the handoff of
+  such a run; after the other two failures, a transcript the held store refuses and a record
+  write that fails after its last try, it posts the handoff saying the item will be tried
+  again, and defers nothing. A held-store write is
   made once and defers nothing; its failure is an occurrence of the state-directory condition
   (`stuck-conditions`' *A failed write to the held store is an occurrence on its instance*);
   a state-branch write that lost a race or met no answer is made again before it counts as failed.

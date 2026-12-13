@@ -24,12 +24,16 @@
 (* does; and the test write that closes a record under the stop on        *)
 (* refused state-branch writes.                                           *)
 (*                                                                         *)
-(* A run's pull request is open when it starts (pr) or not: a first run   *)
-(* or a build on a fresh branch has none until it ends. #173's breaker is *)
-(* modelled with a threshold of one: a failure it counts sets the item    *)
-(* down at once. Three things are left out: #216's rules for a flagged    *)
-(* run, save at a lost claim; the reads; and the texts. TwoPhaseFinish.tla *)
-(* checks the steps between the push and the closing entry.               *)
+(* A run's pull request is either open when it starts (pr) or opened only *)
+(* as it ends, as for a first run or a build on a fresh branch. A         *)
+(* deferral holds the item back for the rest of a behaviour, since        *)
+(* nothing in the model answers it. FollowUpHandoff stands for the drafts *)
+(* handoff as well. Also left out: #216's rules for a flagged run, save   *)
+(* at a lost claim; the reads; the texts a run publishes, its             *)
+(* description, reply and body among them; and, before the push, a lost   *)
+(* claim, a removed seat file and the action log's failed write.          *)
+(* TwoPhaseFinish.tla checks the steps between the push and the closing   *)
+(* entry.                                                                 *)
 (*                                                                         *)
 (* Each rule is a constant, TRUE in the change as specified. Each         *)
 (* configuration under negative/lifecycle/ sets one FALSE, and TLC must   *)
@@ -44,8 +48,10 @@ CONSTANTS
     MaxKills,             \* kills, stops, removed seat files and lost claims together
     MaxFaults,            \* failed writes and lost held entries together
     OccurrenceNotBreaker, \* a failed held-store write is an occurrence of the
-                          \* state-directory condition, not a failed run for
-                          \* #173's breaker
+                          \* state-directory condition, not a failure
+                          \* #173's pre-worker breaker counts, and defers
+                          \* nothing; FALSE has it defer the item, as that
+                          \* breaker would
     KeepOpenWithPR,       \* a follow-up file's handoff with a pull request open
                           \* leaves the record open, and the run goes on
     FreshBranch,          \* a first run, or a start-over with no pull request
@@ -140,15 +146,19 @@ NewRun(n, p, isPr, old) ==
     /\ oldOf' = [oldOf EXCEPT ![n] = old]
     /\ claim' = p
 
-(* Triage takes the item for a new run. A run in flight blocks it: an     *)
-(* open pull request always, an unopened branch only where                *)
-(* UnopenedInFlight holds.                                                *)
+(* A pull request is open on the run's branch now: from its start, or     *)
+(* opened since.                                                          *)
+PrNow(n) == pr[n] \/ (prOpen /\ prBr = br[n])
+
+(* Triage takes the item for a new run. A run whose record is open blocks *)
+(* it: always where a pull request is open on its branch now, and with    *)
+(* its branch unopened only where UnopenedInFlight holds.                 *)
 Start(p) ==
     /\ runs < MaxRuns
     /\ claim = None
     /\ ~deferred
     /\ \A n \in Runs : st[n] \notin Active
-    /\ \A n \in Runs : st[n] \in Open => (~pr[n] /\ ~UnopenedInFlight)
+    /\ \A n \in Runs : st[n] \in Open => (~PrNow(n) /\ ~UnopenedInFlight)
     /\ NewRun(runs + 1, p, prOpen, 0)
     /\ UNCHANGED <<prOpen, prBr, held, writes, reviewed, lost, handed, dead,
                    onDead, retry, deferred, count, kills, faults>>
@@ -193,10 +203,6 @@ Push(n) ==
     /\ UNCHANGED <<claim, runs, pr, br, branches, prOpen, prBr, lastBr, oldOf,
                    writes, reviewed, lost, handed, dead, retry, deferred, count,
                    kills, faults>>
-
-(* A pull request is open on the run's branch now: from its start, or     *)
-(* opened since.                                                          *)
-PrNow(n) == pr[n] \/ (prOpen /\ prBr = br[n])
 
 (* Closing a run's record, and every record it was started over for: each *)
 (* entry leaves the held store, and a branch left with no pull request    *)

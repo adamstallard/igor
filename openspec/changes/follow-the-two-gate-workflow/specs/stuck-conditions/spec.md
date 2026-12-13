@@ -252,22 +252,35 @@ now reads a role's file only at its start.
 
 ### Requirement: No answer-only mention is held for the spec-check or state-directory condition
 
-While the spec-check or the state-directory condition stops the role's instance, a mention whose
-run would only answer it SHALL be neither held back for that condition nor sent its pause reply,
-an exception to `directed-interaction`'s *A mention waiting while its role is paused is told so*.
-Such a run uses neither spec-check's script nor the held store, so it cannot show whether either
-fault is cured, and its row SHALL neither count toward either condition nor clear it.
+While the spec-check or the state-directory condition stops an instance, each mention that triage could
+give work SHALL go to triage, as under `directed-interaction`'s *Under a refused-command condition
+a mention is held only once triage gives it work*. Only a mention to which triage gives work SHALL
+be held, with the pause reply. One to which triage gives only an answer SHALL be neither held nor
+sent that reply, an exception to *A mention waiting while its role is paused is told so*.
 
 #### Scenario: A question asked on a host without spec-check is answered
 
 - **WHEN** the spec-check condition stops the role's instance on a host, and someone with write
   access mentions the Igor, on an item that instance watches, asking a question
-- **THEN** the mention is not held, gets no pause reply, and is answered
-- **AND** the answering run's row neither counts toward the condition nor clears it
+- **THEN** triage gives it only an answer, and it is not held, gets no pause reply, and is answered
+
+### Requirement: An answer-only run under the spec-check or state-directory condition settles nothing
+
+As an exception to *A condition that recurs stops the affected scope from taking new work*,
+neither the spec-check nor the state-directory condition SHALL stop the run of a mention to which
+triage gives only an answer, and such a run's row SHALL neither count toward either condition nor clear
+it: the run needs neither spec-check's script nor the held store.
+
+#### Scenario: An answer given while the state directory is read-only counts nothing
+
+- **WHEN** the state-directory condition stops an instance, and triage gives a mention there only
+  an answer
+- **THEN** the answering run starts and replies
+- **AND** its row neither counts toward the condition nor clears it
 
 ### Requirement: The drafts condition holds back only a mention whose run would open a pull request
 
-Of mentions, pickups included, the drafts condition SHALL hold back only those whose run would be a first run (`two-phase-workflow`'s *An item's first run is one with no artifact of the Igor's open or merged*) or a build in a recorded repository. Holding only these is an exception to *A mention waiting while its role is paused is told so*, whose reply each held one SHALL get.
+Of mentions, pickups included, the drafts condition SHALL hold back, with the pause reply, only one to which triage gives a first run (`two-phase-workflow`'s *An item's first run is one with no artifact of the Igor's open or merged*) or a build in a recorded repository, and SHALL stop no other mention's run, exceptions to *A mention waiting while its role is paused is told so* and *A condition that recurs stops the affected scope from taking new work*.
 
 #### Scenario: A mention is answered while the drafts condition is open
 
@@ -279,16 +292,15 @@ Of mentions, pickups included, the drafts condition SHALL hold back only those w
 
 - **WHEN** that condition is open, and someone with write access mentions the Igor on an
   issue on which the Igor has opened no two-phase artifact that is open or merged
-- **THEN** the mention is held back as a first run is, gets the paused reply, and is not the condition's probe
-- **AND** where it asks the Igor to work that issue, a pickup, it is held and replied to all the
-  same: the drafts condition holds a mention that would start a first run, whether it asks for
-  an answer or is `mention-work`'s pickup
+- **THEN** where triage gives it work, a first run, it is held back with the pause reply
+- **AND** where triage gives it only an answer, it is answered as usual
 
 ### Requirement: The drafts condition's paused reply names no repository
 
 The paused reply a mention gets while the drafts condition holds it SHALL give the drafts
-condition as its cause, naming its cure key and the `allow` setting one of its cures changes, and
-SHALL name none of the repositories recorded under the key, though the condition's report names
+condition as its cause, naming the `allow` setting, which one of its cures changes, but not the condition's cure key,
+as `directed-interaction`'s *A fixed-text reply names no cure key* requires, and SHALL name none
+of the repositories recorded under the key, though the condition's report names
 them: a repository that refused a draft may be more private than the repository the mention was
 made in.
 
@@ -296,15 +308,15 @@ made in.
 
 - **WHEN** the drafts condition is open on a private repository's refusal, and someone mentions
   the Igor on a fresh issue in a public repository
-- **THEN** the paused reply gives the drafts condition as its cause, naming the key and `allow`,
-  and names no repository
+- **THEN** the paused reply gives the drafts condition as its cause, naming `allow`, and names no
+  repository and no cure key
 
 ### Requirement: The drafts condition clears when the role's file changes
 
 The drafts condition's entries SHALL carry as their discriminator a hash of the role's file and
 of the `allow` value it inherits, so
 that *A condition clears by not recurring, and a probe is what observes that* clears it the
-moment the process reads a role whose hash differs from the open condition's. Carrying a
+moment the role that the process holds in force has a hash other than the open condition's discriminator. Carrying a
 discriminator though the key alone names what is stuck is an exception to *A discriminator
 qualifies an occurrence, never its scope*.
 
@@ -391,11 +403,11 @@ test file to the held store and deleting it, and takes no probe (*The spec-check
 ### Requirement: An open condition never ends a running service
 
 `igor serve` SHALL NOT exit because a condition is open. It SHALL go on polling, and state in each
-cycle's report (its logged summary) which scopes are stopped, on which cure keys,
-and what would cure each. Each condition SHALL clear as its kind's requirement says. A fix the
-process does not reread SHALL take effect at the first start whose environment holds it, and a fix to a lore
-file read only at start takes effect at the first start after a person has updated the server's
-lore checkout.
+cycle's report (its logged summary) which scopes are stopped, on which cure keys, and what
+would cure each. Each condition SHALL clear as its kind's requirement says. A fix to something the
+process does not reread SHALL take effect at the first start whose environment holds it, and one
+to a lore file read only at start SHALL take effect at the first start after a person updates
+the lore checkout.
 
 #### Scenario: A condition on the Igor's own credential leaves the service running
 

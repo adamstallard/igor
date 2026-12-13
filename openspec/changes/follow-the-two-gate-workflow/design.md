@@ -97,12 +97,18 @@ the function.
 
 A run's *completed report*, under #216's *A run is flagged when it met a category or lacks its
 completed report*, is the whole report a worker writes to its outbox, marked as whole, holding
-its flag. A run whose model step ends before the Igor has that report is flagged under #216. A
-change that adds a model step before a push, as #153 adds the prose pass, has to specify that
-the step sends such a report; until a change does, every two-phase run of a role with such a
-step is flagged, and so, as for any flagged run, its held writes are withheld and a lost claim
-opens nothing. #153 asks which change specifies
-that report (its proposal's question 4 at 140c50b8).
+its flag. A run whose model step ends before the Igor has its step's report is flagged under
+#216. #216's *Every model step of an execution counts as a worker run* (at daf99e66) has each
+model step send such a report, save a step that runs a prompt fixed in Igor's code and is given
+no text of the item. #150's read, fix round and archive step are each given the change, which
+is text of the item, so each sends one, as does a step another change adds before a push, such
+as #153's prose pass. #216's rule thus answers #153's question of which change specifies the
+report of every model step after the worker (its proposal's question 4 at 140c50b8). The
+read's prompt holds the read's brief and nothing else (*The read's run is a worker's run whose
+prompt is the read's brief alone*), so no instruction of the role can ask the read for its
+report. A change may cite only what is in force when it archives, and #216 archives after
+#150, so #150 cannot name #216's rule as an exception to its own; #216 has to say how the
+read's prompt asks for the report.
 
 ## A run's lifecycle
 
@@ -132,10 +138,10 @@ change in force adds before a push (#153's prose pass is one).
 |---|---|---|---|
 | last step done | closed, by the review-request entry | writes made, then the entry deleted | the review request, or a mention's reply |
 | the closing entry's write fails | waiting | writes already made, never made again | nothing more |
-| a write into the held store fails, such as a read's report | unchanged; the read's commit is still made | that text is missing, and whichever cycle writes the body puts a line in its place | an occurrence under `instance:<role>@<host>:state-dir` |
+| a write into the held store fails, such as a read's report | unchanged; the run goes on, and a read whose report was not stored still makes its commit | that text is missing from the store; the run's own process keeps it in memory and uses it in the body it writes, and a later cycle that writes the body puts a line in its place | an occurrence under `instance:<role>@<host>:state-dir` |
 | kill | waiting | kept | nothing |
 | a person's stop | waiting, until the stop gate lets the item through | kept | nothing |
-| seat file removed | waiting, until the item passes its gates and a seat the role draws on admits the step the removed file ended | kept | #171's handoff, which defers nothing |
+| seat file removed | waiting, until the item passes the resume's gates and the budget gate admits, on a seat the role draws on, the step that #171 ended for the removed file | kept | #171's handoff, which defers nothing, whatever `work-triage` says of an item handed back |
 | the drafts or follow-up file's handoff, no pull request open | closed, by the handoff's entry | writes made, then the entry deleted | the handoff, naming the pushed branch |
 | the follow-up file's handoff, a pull request open | unchanged; the run goes on unarchived | kept until closed | the handoff |
 | any other handoff while a read is due | waiting | kept | the handoff |
@@ -149,7 +155,7 @@ state the run moves to:
 
 | The later cycle finds | Next state |
 |---|---|
-| the held store keeps the run's entry | finishing, where the item passes the resume's gates (*A resume for a read and a late request for review pass the item's gates*); else still waiting |
+| the held store keeps the run's entry | finishing, where the item passes the resume's gates (*A resume for a read and a late request for review pass the item's gates*), a deferral that a follow-up file's handoff wrote not counting against the deferral gate (*A follow-up file's deferral holds back no step of the run*); else still waiting |
 | the run owes only its closing entry, and the later cycle's own process is stopped for refused state-branch writes | closed, by that process's test write (*The stop's test write is a write the process owes*) |
 | the held store keeps nothing, or cannot be read | still waiting while a start-over runs: a new run of the record's kind, which passes every gate a new run passes, triage included; the entry that closes the start-over's record, however written, closes the old record and each record the old run was itself started over for |
 
@@ -162,14 +168,16 @@ state the run moves to:
 | the record's write is refused outright, with no retry | nothing is pushed; the handoff for a run that failed before it published | deferred where its handoff was posted, and the process's new runs stop until a test write lands |
 | the record's write fails after its last try | nothing is pushed; a handoff saying the item will be tried again | not deferred |
 | a kill after the record and before the push | nothing is pushed or posted; the next cycle that finds the record naming a commit not on the branch closes it, and makes the run's held writes as a failed run's and deletes its entry (*A record whose commit was never pushed is closed by the next cycle*) | taken again as a candidate |
-| the claim is found lost | the worker's change is offered as a draft with no record, as `task-execution`'s *Work finished before a claim is lost is offered, not discarded* has it | as after any lost claim |
+| the claim is found lost | no record is written and the run's own push is not made; the worker's change is committed and pushed onto an open artifact's branch for a revision or phase two (`task-execution`'s *A claim lost during a revision or phase two commits onto the open artifact*), and is otherwise offered as a draft, as *Work finished before a claim is lost is offered, not discarded* has it | held by whoever took the claim, as after any lost claim |
 | seat file removed | nothing is pushed; #171's handoff | as #171 has it, which this change does not settle |
 
-In each, the run writes out what the held store keeps of it, as a failed run does, and deletes
-its entry where it has one.
+Where nothing is pushed and the run ends in its own process, that process writes what the held
+store keeps of the run to the state branch, as a failed run's transcript goes there, under
+#216's rules where the run is flagged, and deletes the run's entry where it has one. After a
+kill between the record and the push, the next cycle does this, as that row of this table says.
 
 **After closed.** Where the record closed with the item's branch pushed and no pull request
-open, the item's next first run starts a fresh branch from the base.
+open, the item's next run that is a first run or a build starts a fresh branch from the base.
 
 ## Measured
 
