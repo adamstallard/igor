@@ -2475,7 +2475,7 @@ pushed branch. The loop SHALL record the handoff under the cure key `role:<role>
 - **AND** the handoff is recorded under the cure key that names the role, together with the
   repository's name
 
-### Requirement: A stop or a lost claim after the worker's push ends the run where it stands
+### Requirement: A stop or a lost claim after the worker's push ends the step under way
 
 Where a stop is said, or the claim is lost, after the loop pushed a worker's work and before
 the review request, the loop SHALL end the read, the fix round or the archive step then running,
@@ -2492,17 +2492,10 @@ on the item that `task-execution` has a lost claim leave, naming that commit.
 
 ### Requirement: A run makes its held writes when it ends, not while its read waits
 
-A two-phase run SHALL make the writes *A two-phase run holds what a flagged run would withhold
-until it ends* holds back at its review-request entry, at a lost claim or at a failure after its
-push, not while its read waits or a stop holds it, since a later cycle finishes it. After a lost claim, a first run
-whose pull request is not yet open SHALL open it as `task-execution`'s *Work finished before a
-claim is lost is offered, not discarded* has a loss publish its work: as a draft, asking no one.
-
-#### Scenario: A first run that loses its claim during its read still offers its work
-
-- **WHEN** a first run pushed its branch, and its claim is found lost while its read runs
-- **THEN** the run ends, makes its held writes as #216's rules for its flag have them, and opens
-  its pull request as a draft with no reviewers, and its message on the item names it
+A two-phase run SHALL make its held writes (*A two-phase run holds what a flagged run would
+withhold until it ends*) when it reaches its review request, loses its claim or fails after its
+push. A run whose read waits, or whose step a stop ended, has not ended its run and SHALL keep them
+held until a later cycle resumes or finishes it, since a flag can still come in that cycle's fix round.
 
 #### Scenario: A run whose read waits for budget writes nothing yet
 
@@ -2510,6 +2503,24 @@ claim is lost is offered, not discarded* has a loss publish its work: as a draft
   wait
 - **THEN** its transcript, paths and report stay in the held store until a later cycle ends the
   run
+
+### Requirement: An unflagged first run that loses its claim offers its work as a draft
+
+After a lost claim, an unflagged first run whose pull request is not yet open SHALL open it the
+way `task-execution`'s *Work finished before a claim is lost is offered, not discarded* publishes
+a lost claim's work: as a draft that requests no review. A run #216 flagged, one that met a
+sensitive question, SHALL open none and make none of its held writes.
+
+#### Scenario: A first run that loses its claim during its read still offers its work
+
+- **WHEN** a first run pushed its branch, and its claim is found lost while its read runs
+- **THEN** the run ends, makes its held writes, and opens its pull request as a draft with no
+  reviewers, and the run's message on the item names that pull request
+
+#### Scenario: A flagged first run that loses its claim opens nothing
+
+- **WHEN** a first run's fix round met a sensitive question, and its claim is then found lost
+- **THEN** the run opens no pull request and writes no transcript, path or report it held
 
 ### Requirement: A resume for a read and a late request for review pass the item's gates
 

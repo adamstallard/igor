@@ -323,3 +323,30 @@
   Evidence: [#175's *The Igor reads no file on the worker's behalf through a link*](https://github.com/adamstallard/igor/blob/99ba4cf662f95efe49755544337acc25cbbb2e94/openspec/changes/worker-user/specs/task-execution/spec.md#L209-L271) at commit 99ba4cf6 says "A changed path beneath a link, or with more than one hard link, SHALL stop the run", and its scenario *A file the worker made unreadable is not dropped* stops the run on a file the Igor cannot read
   Evidence: [#175's *Nothing the worker writes is executed by the Igor*](https://github.com/adamstallard/igor/blob/99ba4cf662f95efe49755544337acc25cbbb2e94/openspec/changes/worker-user/specs/task-execution/spec.md#L160-L208) at commit 99ba4cf6 says "A changed nested repository with working content SHALL stop the run, naming it"
   Evidence: [#120's *A path execution cannot read is never silently omitted*](https://github.com/adamstallard/igor/blob/e76bfbeb6c85472f228f954bdc7f8f35bb273cd3/openspec/changes/rename-arrives-whole/specs/task-execution/spec.md#L3-L9) at commit e76bfbeb says a run with an unreadable path "SHALL publish nothing for that run ... and SHALL hand the item off naming the path. Where the claim was lost, the loss rules SHALL govern, their message naming the path"
+- **Rationale: A run cut short starts over.**
+  A run is cut short where the held store, the Igor's own store outside the state branch and the
+  code host, keeps nothing for it. A run's transcript, left-out paths and reports sit in the held store until the run ends, so a
+  later cycle can finish a killed run only from that store. Where the store keeps everything,
+  the finish publishes what the unbroken run would have, under #216's rules for a flagged run
+  where a step was flagged. Where the store keeps nothing, or only part of the run, nothing
+  published can stand in for what was lost, so the run starts over. A run killed before a step's
+  completed report counts as flagged, since that step's flag is unknown, so its finish withholds
+  what #216 withholds from a flagged run.
+  Rejected: starting over every killed run, which repeats a worker's whole run even where the
+  store holds everything the finish needs; and finishing from the state branch, which holds
+  nothing of the run until it ends.
+  Evidence: [#216's design at commit 833203e8](https://github.com/adamstallard/igor/blob/833203e8c3672266becb68b59b0f484495bed4a6/openspec/changes/lore-search/design.md) shows the need: when a run's writes went straight to the state branch, a run flagged in its fix round had already published them.
+- **Rationale: An unflagged first run that loses its claim offers its work as a draft.**
+  After a lost claim the run ends, and `main`'s rule for a lost claim offers the work as a draft
+  so it is not lost. A flagged run's work may not be offered that way, since its body would
+  carry what #216 withholds, so only an unflagged run opens one.
+  Rejected: opening a flagged run's draft with no quotation from the worker's output in its body,
+  which still publishes its paths and commit before a person has released the item #216 holds.
+  Evidence: `main`'s `task-execution` requirement *Work finished before a claim is lost is offered, not discarded*, [openspec/specs/task-execution/spec.md](https://github.com/adamstallard/igor/blob/main/openspec/specs/task-execution/spec.md)
+- **Rationale: A run makes its held writes when it ends, not while its read waits.**
+  A run whose read waits for budget, or whose step a stop ended, is not over: a later cycle
+  resumes it for its read, or finishes it once the stop is lifted, and that cycle's read can
+  lead to a fix round that a flag can still come in. Its writes therefore stay held.
+  Rejected: writing at a stop, which publishes a transcript that a flag in a later fix round
+  would have withheld.
+  Evidence: [#216's design at commit 833203e8](https://github.com/adamstallard/igor/blob/833203e8c3672266becb68b59b0f484495bed4a6/openspec/changes/lore-search/design.md) lists the fix round's flag as the case that a run's earlier writes cannot meet.

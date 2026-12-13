@@ -526,8 +526,8 @@ Code is cited by file and name; line numbers drift.
       tasks 4.0 to 4.3 accept.
       *A run makes its held writes when it ends, not while its read waits*: `runItem` makes them
       at the review-request entry, a lost claim (opening a first run's pull request as
-      `main`'s loss publish does) or a failure after the push, and leaves them unmade in the held
-      store while 13.15's wait or a stop lasts; tests for its scenarios. Phase two's request (9.5) goes to the same people
+      `main`'s lost-claim rule publishes work) or a failure after the push, and leaves them unmade in the held
+      store while 13.15's wait or a stop lasts. *An unflagged first run that loses its claim offers its work as a draft*: only an unflagged run opens that draft pull request, and a flagged one makes no held write; tests for its scenarios. Phase two's review request (9.5) goes to those people too
 - [ ] 13.17 *A review is not acted on while a read is due*: `planCycle` puts the read-due
       resume of 13.15 ahead of `actionableReview` (5.1), so that no revision and no phase two
       starts on an artifact while a read is due on it
@@ -596,7 +596,7 @@ Code is cited by file and name; line numbers drift.
       requirements make false, in the version on `main` when this is built. Tests for every
       scenario of those seven requirements and of `graceful-handoff`'s *A run that ends before
       its consistency read is recorded posts no handoff*
-- [ ] 13.27 *A stop or a lost claim after the worker's push ends the run where it stands*:
+- [ ] 13.27 *A stop or a lost claim after the worker's push ends the step under way*:
       the read's run, the fix round and the archive step each check the claim and the stop as
       `runItem` does between steps (`src/loop.ts`); on either, the loop ends the step, resets
       the tree to the pushed head, commits nothing more and requests no review. *A resume for
