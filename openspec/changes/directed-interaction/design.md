@@ -28,9 +28,11 @@ built.
   of the issue at its old address answered `301` with its new address. The issue's id and node id
   changed, and so did the comment's: its id went from 7665082775 to 7665084159 and its URL to the
   new repository, and the old comment id answered `404` in REST and resolved to nothing in
-  GraphQL. The comment kept its author, body and `created_at`. Because the transfer kept those two fields, the source finds a transferred mention again by
-  author and `created_at`, as *A mention whose item was transferred is answered where it went*
-  requires.
+  GraphQL. The comment kept its author, body and `created_at`. Answering in the repository the issue moved to would mean following the redirect and finding the
+  mention again by author and `created_at`, since its id does not survive, and reading its author's write access in a repository where that access can differ and where the
+  App may not be installed. Rather than build that path, *A waiting mention no run can answer is released* releases a mention whose item was transferred, where that mention holds the watermark and no run is answering it, as it does a mention whose item was deleted. The mention's author is not told: a reply would have to be posted on the item in its new
+  repository, which needs the same redirect-following path. Where the role reads the new repository, the author can mention the Igor again there, though nothing prompts them to; where it does not, the request is lost. The untold author and the lost request are accepted
+  rather than build the path.
 - **An `@` inside code on GitHub.** A comment on PR 51 in igor-throwaway-tests naming an
   account only in an inline code span and in a fenced block left the pull request out of
   `issues?mentioned=` for that account, which lists every item where GitHub found a mention of it.

@@ -760,24 +760,43 @@ never clears still costs its few requests every run and holds one of a hundred s
 the same standing condition at a constant price rather than at the price of the bound.
 
 **The mentions source holds a floor behind unfinished work, and is the one exception to that
-rejection.** Its watermark stays below each mention it handed on or held back that the role would
-handle, by answering it or picking up its item, until that mention is answered or marked unanswerable; a role that may not comment does
-nothing for a mention, neither answering it nor picking up its item, so the source holds its
-watermark below none of that role's mentions. Without the hold, a cycle moves the watermark past
-a mention whose run is still going, and the mention can be lost two ways. When that run crashes or
-fails on a spent seat, the next read starts only a margin below the watermark, so it no longer
-lists the mention. And separately, `work-triage` drops an untriaged candidate whose `updatedAt`
-ties with one triaged that cycle, and the watermark passes it. The model of `directed-interaction`
-checks the first: with the hold off, TLC finds `MovesBackOnlyWithinMargin` violated
-(`negative/NoHoldUnanswered.cfg`), the property that a cycle moves the watermark back only within
-its read's margin: bringing the mention back would take a move further than that, so the violation
-is the lost mention. The floor is bounded where the floor `pending` replaced was not. A mention
-whose run is going is answered when the run ends, or handed on again if the run crashed; a mention
-left untriaged on a tie is triaged in a later cycle; a mention held back waits only until its cause
-ends, as a seat resets, a pause lifts or the conversation share frees; and a mention that can no
-longer be answered is marked unanswerable and released, by its run's end record or, where no run
-is answering it, by the source once the mention or its item is gone or every read of its author's
-write access has failed for 24 hours.
+rejection.** A mention is held back while it waits for a seat, for a pause to lift or for the
+conversation share. Where the role would handle a mention, by answering it or picking up its item,
+the source keeps its watermark below that mention from the moment it hands the mention on to triage
+or holds it back, until the mention is answered or marked unanswerable. It also keeps the watermark
+below a mention whose author's write access it could not read, since the role might handle that
+mention once the read succeeds. Every run a mention starts ends with a reply, which is a comment. A
+role that may not comment could finish none, so it starts none and does nothing for a mention, and
+the source keeps its watermark below none of that role's mentions. Each read starts a margin, 150
+seconds, below the watermark, to cover GitHub listing a change late, stamped with its earlier time.
+Without the hold, a cycle moves the watermark past mentions still waiting, and one can be lost two
+ways. When the run answering a passed mention crashes or fails on a spent seat after the watermark
+has moved more than the margin past the mention, the next read, which starts only the margin below
+the watermark, no longer lists it. And `work-triage` holds a source's mark, its watermark, below a
+candidate it left untriaged. Its tie rule is the exception: where that candidate shares its
+`updatedAt` with one from the same source that triage triaged that cycle, no instant separates the
+two, so the mark moves past both, and the untriaged one is given up on rather than triaged. The
+model of `directed-interaction` includes both ways; what follows is how it shows the first. In the
+model, each cycle that hands a mention on moves the model's watermark back below it. The model has
+no read start apart from its watermark, so this move stands for a real read starting the margin
+below the watermark. `MovesBackOnlyWithinMargin` says no cycle moves the model's watermark back by
+more than the margin. With the hold off, the watermark can pass a mention by more than the margin,
+and handing that mention on again would take a larger move than the property allows, so with
+`negative/NoHoldUnanswered.cfg` TLC reports the first way as a violation of that property. Each
+hold ends when its cause does, unlike the rejected floor behind the oldest unfinished pull request,
+which lost its bound once one condition never cleared. A mention whose run is going stops holding
+the watermark when the run answers it or marks it unanswerable, and is handed on again if the run
+crashed or failed on a spent seat; a mention left untriaged on a tie is triaged in a later cycle; a
+mention held back waits until a seat resets, a pause lifts or the conversation share frees; and a
+mention that can no longer be answered is marked unanswerable and released, by its run's end record
+or, where no run is answering it, by the source once the mention or its item is deleted or
+transferred, its repository archived or gone from the App's installation, or every read of its
+author's write access has failed for 24 hours. A seat and the conversation share free on their own
+when the budget window they are counted in resets, but a pause nobody cures can last a long time,
+and the hold lasts as long, with every read covering the changes since the oldest held mention.
+That cost is accepted because the alternative, releasing the mention, would drop a request nobody
+had answered, while the pause reply, which the Igor posts on a mention held for a pause, has told
+its author why the answer waits and curing the pause ends the hold.
 
 **Offset paging is safe over a set that only grows, and `state=closed` is not one.** The old
 `state=all` sweep could not skip a row: a reopened pull request stays in `state=all`. Filtering to

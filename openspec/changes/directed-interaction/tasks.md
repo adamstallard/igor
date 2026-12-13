@@ -47,19 +47,13 @@
       name the mention in the cycle report. Do the same for a mention whose author's write access
       every read has failed to read for 24 hours, counted from the first failed read, whose time
       the execution log records; the 24 hours are a judgment, one day of failed reads, not a
-      measured figure. A transfer gives the item and each of its comments a new id and URL, so the read of a
-      mention's old id answers 404: before taking a 404 on a mention as its deletion, read its item at
-      its old address (repository and number), and where that answers with a redirect (a 301 to
-      the item's new address), the item was transferred. Follow the redirect and find the mention
-      again in the moved item, its body or a comment, by its author and `created_at`, which the
-      transfer keeps; where nothing matches, treat the mention as deleted. Otherwise, from then on, treat the matching body or comment as
-      the same mention: move its entry in the set of mentions the watermark is held below,
-      and any start record, to its new id (a mention in the item's body takes the item's new id), and answer it
-      there. Where the role's App cannot read that repository, mark the mention
-      unanswerable and name it in the cycle report. Detect that the App can no longer read the mention's repository, or the one its item moved
-      to, from the installation's repository list, which does not name that repository. Do not take an error
-      on the read by id as that signal, since a passing outage errors the same way. A read by id
-      that errors for any other reason changes nothing; the next cycle reads again
+      measured figure. A transfer gives the item and each of its comments a new id and URL, so the read of a mention's old id answers 404, as a deletion's does. Where the read by id answers 404 and the installation's repository list still names the
+      repository (a repository it no longer names is handled below), read the item at its old address (repository and number), without following redirects: a redirect means the item was transferred, and the
+      mention is released as a deleted one is, the
+      cycle report saying it was transferred; a 404 there means the item was deleted, and a success there means the mention alone was deleted;
+      each of these three outcomes releases the mention, and an error on that read changes nothing. A mention in an item's body has no id of its own and is read at its item's address, so that one read settles it: a redirect releases it as transferred and a 404 as deleted, and a success means the item is still there, so the source then checks its body: the watermark
+      stays held below the mention while the body names the Igor, and once it no longer does, the
+      mention is released as a deleted one. Detect that the App can no longer read the mention's repository from the installation's repository list, once that list no longer names the repository. Do not take an error on the read by id as the sign that the App lost the repository, since a passing outage errors the same way. A read by id that errors with anything but a 404 changes nothing; the next cycle reads again
 - [ ] 1.1a When the mentions source has no watermark, on a role's first start or after the state
       branch is lost, alongside `work-discovery`'s look-back read, list the open issues and pull
       requests updated in the last 30 days in each repository it reads (1.2e), read each one's
@@ -85,11 +79,12 @@
       replies do not count as that reply: one giving only the hour seats return (1.2g), one saying
       only that the role is paused (1.2h), one saying only that the answer waits for the share
       (5.0a), and a handoff posted because a seat's
-      budget ran out. Skip a mention that has a reply that counts, a held claim for its answer, a run answering it, or a run a
-      stop ended. For a mention whose item was transferred, a reply counts where it
-      links the mention at its old URL, as one posted before the transfer does, or at the new
-      URL of the comment 1.1b found again. Where
-      only an issue links it, post the reply with the issue's link
+      budget ran out. The mentions source skips a mention that has any of the following: an end record or run row
+      marking it unanswerable, a reply that counts, a claim held on its item by a run the mention
+      started, a run answering it, or a run that a stop ended (a stop from anyone, as `work-claiming` reads one, ended the work the mention asked for). Where
+      only an issue the Igor filed for the mention links it, and no reply does, the serving process posts a fixed-text reply with the issue's link in the cycle that finds this,
+      starting no run and spending no share, and the source does
+      not skip the mention until that reply exists
 - [ ] 1.2d Read a comment that is a stop under `work-claiming` as a stop, never as a request, and
       a go-ahead that lifts a stop in force as a go-ahead, never as a request. A go-ahead naming a
       recorded option also chooses it; a stop naming one does not. A go-ahead where no stop is in
@@ -208,7 +203,12 @@
       and the item unaffected either way. A stranger's comment, mention or not, still lifts a
       hand-back (an item deferred until someone answers) under `work-triage`, until #141's *Only a
       writer answers a deferral* archives, right after this change in #204's order; this change
-      leaves that gap as it is
+      leaves that gap as it is. Until #141 archives, one Igor's reply lifts a hand-back another Igor set, since `work-triage`
+      lets anyone other than the Igor that set it lift one. #141's rule limits lifting to writers, and
+      a permission read shows an App's bot account without write access, so that rule closes the
+      gap. This change has Igors post more often on items they do not hold: answers, and the fixed-text
+      replies about seats, pauses and the share. A hand-back is a deferral, and this is the same
+      gap as a stranger's comment lifting one, left unfixed the same way
 - [ ] 2.4 Treat a failed permission read as granting nothing: act on nothing for that mention and
       post nothing. Unlike a stranger's mention, which 1.1 never holds the watermark for, hold
       the mentions source's watermark below it, as `work-discovery` leaves an
@@ -277,12 +277,11 @@
       ```
       I could not answer this. Once the problem is fixed, mention me again and I will try once more.
       ```
-- [ ] 3.3c Where a run's re-read of the item before it posts (3.3a) gets a redirect from the
-      item's old address, the item was transferred: find the mention again as 1.1b does and post the reply on the item in its new repository, linking the comment's new
-      URL. When a run's reply fails because the mention's item was
-      deleted, its repository archived, or the role's App can no longer post there, each told
-      from a passing failure as 1.1b tells it, write the end record marked
-      unanswerable, or, for a run doing work, which has no start or end record, mark it on that
+- [ ] 3.3c When a run's reply fails because the mention or its item was
+      deleted, the item transferred, its repository archived, or the repository gone from the role's
+      App's installation, each told apart from a passing failure by 1.1b's checks (a read by id, a read of the item at its old
+      address and its redirect, the repository's `archived` flag, and the installation's repository list), write the end record marked
+      unanswerable, or, for a run doing work, which has no start or end record, mark the mention unanswerable on that
       run's row. 1.2c skips such a mention, 1.1 stops holding the watermark below it, and the
       cycle's report names it
 - [ ] 3.3d `igor run` takes, triages and replies to no mention; under `--plan` it lists the

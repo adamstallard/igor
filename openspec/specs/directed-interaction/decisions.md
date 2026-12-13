@@ -59,25 +59,34 @@
   anyway. Without the hold, a cycle moves the watermark past a mention whose run is still going.
   When that run crashes or fails on a spent seat once the watermark is over 150 seconds past the mention, the next read, which starts only 150 seconds below the watermark, no longer lists it. Separately, `work-triage` drops a candidate left
   untriaged that shares its `updatedAt` with one triaged that cycle, and the watermark then passes
-  it. The hold is bounded. A mention whose run is going is answered when the run ends, or handed on
-  again if the run crashed; a mention left untriaged on a tie is triaged in a later cycle; a
+  it. Each hold ends when its cause does. A mention whose run is going holds the watermark until the run answers it or marks it unanswerable,
+  and is handed on again if the run crashed or failed on a spent seat; a mention left untriaged on a tie keeps the watermark below it until a later cycle triages it, and
+  from then on holds it as any handed-on mention does; a
   mention held back waits only until its cause ends, as a seat resets, a pause lifts or the
   conversation share frees; and a mention that can no longer be answered is marked unanswerable and
   released, by its run's end record or, where no run is answering it, by the source once the
   mention or its item is gone or every read of its author's write access has failed for 24 hours.
   The 24 hours are a judgment, one day of failed reads, not a measured figure. A mention whose
-  item was transferred is not gone: GitHub keeps the item in its new repository, so the source
-  follows it and answers there, finding the mention again by author and creation time, since a
-  transfer keeps those but gives the comment a new id and URL. The source releases it only where
-  the App cannot read that repository or nothing there matches. The
+  item was transferred is released as a deleted one is: the transfer gives the comment or item holding the mention a new id,
+  so answering in the repository the item moved to would mean finding the mention again by author and creation time, and reading
+  its author's write access in a repository where it can differ and where the App may not be
+  installed. That path is not built, so the mention is released whether or not the role reads the new
+  repository. The mention's author is not told: a reply would have to be posted on the item in its
+  new repository, which needs the same path. Where the role reads the new repository, the author can mention the Igor again there, though
+  nothing prompts them to; where it does not, the request is lost, and only the cycle report
+  names it, as it does any released mention. The
   source keeps reading a repository while it holds its watermark below a mention there, because it
   hands a held mention on again only by listing its repository, so a mention would otherwise be
   lost when its repository leaves the read set. It keeps the held set on the state branch, so a restart
   loses none; after a lost state branch, the 30-day listing for a source with no watermark
-  rebuilds what of it that listing can find, losing what it accepts losing.
+  rebuilds what of it that listing can find, losing any held mention older than the listing's 30 days or on an item closed since the mention was posted. A pause from a
+  condition nobody cures can last a long time, and the hold lasts as long, with every read
+  covering the changes since the oldest held mention. That cost is accepted because releasing the
+  mention would drop a request nobody had answered, while the pause reply has told its author why
+  the answer waits, and curing the pause ends the hold.
   Evidence: on 2026-12-05 a review's new `updated_at` showed 10 to 12 seconds late, stamped with the review's earlier time, so a read can pass a mention it never listed, [PR 35 in igor-throwaway-tests](https://github.com/adamstallard/igor-throwaway-tests/pull/35)
   Evidence: a candidate left untriaged on an `updatedAt` tie is dropped that cycle, [work-triage spec](../work-triage/spec.md)
-  Evidence: on 2026-12-13 a REST read of a transferred issue at its old address answered `301` with its new one, and its comment got a new id and URL but kept its author and `created_at`, [directed-interaction design](../../changes/directed-interaction/design.md)
+  Evidence: on 2026-12-13 a REST read of a transferred issue at its old address answered `301` with its new one, and its comment got a new id and URL, [directed-interaction design](../../changes/directed-interaction/design.md)
   Evidence: with the hold off, TLC finds a violation of the model of this change, `model/negative/NoHoldUnanswered.cfg` against `model/Mentions.tla`, [directed-interaction model](../../changes/directed-interaction/model/Mentions.tla)
 - **Rationale: A waiting mention no run can answer is released.**
   A mention held back, such as for a seat, starts no run until its cause ends. If the mention or
@@ -195,10 +204,15 @@
   Evidence: #251 holds this change's rules for a role that claims on Linear, [#251](https://github.com/adamstallard/igor/issues/251)
 - **Rationale: A run whose reply is more public than an issue it draws on gets only a link to it.**
   A mention on the Igor's pull request is worked from the issue the pull request is for, which can
-  be in a more private repository, so a public reply could repeat that issue's words. What a run
+  be in a more private repository, so a public reply could repeat that issue's words. What an answer-only run
   may see is bounded by where its output is published: limiting what the run is given, rather than
-  filtering what it writes, keeps the issue's words out of the reply. So nothing waits on the line
-  check #216 adds, an output filter whose change archives after this one.
+  filtering what it writes, keeps the issue's words out of the reply. So this rule does not depend on #216's line check, an output filter that stops a reply repeating a private issue's lines; #216's
+  change archives after this one, so its filter is not there for this rule to rely on. A run acting on an option chosen on the Igor's pull request does the work of the issue that
+  pull request is for, and a mention's pickup does its issue's work, each as any pickup of that
+  issue does, publishing where any such run publishes. A pickup of an issue in a private repository, whose pull request is in a public one, also works on that pull request and
+  posts there, so a run doing work exposes nothing a pickup does not. No rule in this change guards
+  what such a run posts; that exposure is the one every pickup already has, and this rule covers
+  answer-only runs alone.
   Evidence: GitHub lets a pull request be linked to, and close, an issue in another repository, with nothing tying the two repositories' visibility, so the issue's repository can be more private than the pull request's, [GitHub docs on linking a pull request to an issue](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue)
 - **Rationale: A person with write access can have an Igor file an issue.**
   The issue goes in the repository of the item the work is for, where that work is tracked: for a mention on the Igor's pull request, the repository of the issue the pull request is for. Filing grants nothing, since a person with write access to the repository it lands in could

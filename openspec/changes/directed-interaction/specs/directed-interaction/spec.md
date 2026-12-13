@@ -40,17 +40,17 @@ for its answer holds the mentions source's watermark* keeps below each waiting m
 
 ### Requirement: Only a role that claims on GitHub handles mentions
 
-A role handles a mention by answering it, as *Conversation is bounded by budget, not by a count of
-exchanges* defines answering, or by a pickup, also defined there. A role whose claiming tracker is
-not GitHub, such as Linear, SHALL handle no mention, since work a mention gets is claimed on
-GitHub: it SHALL read no mentions source and answer or act on no mention, save a stop, read as
-`work-claiming` says. The role's process SHALL log once, at load, that the role handles no
-mentions.
+A role handles a mention by answering it or picking up its item (a mention's pickup), both defined
+in *Conversation is bounded by budget, not by a count of exchanges*. A role whose claiming tracker
+is not GitHub, such as Linear, SHALL handle no mention, answers included: it SHALL read no mentions
+source and answer or act on no mention; a stop posted on an item the role holds still takes effect,
+through `work-claiming`'s own read. Its process SHALL log once, at load, that it handles none.
 
 #### Scenario: A role that claims on Linear handles no mention
 
 - **WHEN** a role whose claiming tracker is Linear is mentioned on GitHub
-- **THEN** its Igor posts nothing and acts on nothing
+- **THEN** its Igor posts nothing and acts on nothing for the mention, though a stop that
+  `work-claiming` reads on an item the role holds still takes effect
 - **AND** the role's process logged once, at load, that the role handles no mentions
 
 ### Requirement: A mention waiting for its answer holds the mentions source's watermark
@@ -89,15 +89,23 @@ it.
 
 ### Requirement: A waiting mention no run can answer is released
 
-Where a mention that holds the mentions source's watermark down is deleted, or its item is deleted,
-or its repository archived or no longer readable by the role's App, and no run is answering it, the
-source SHALL mark it unanswerable, so it no longer holds the watermark, and the cycle report SHALL
-name it. The source SHALL do the same for a mention whose author's write access no read has managed
-to read in the 24 hours since the first failed read.
+Where a mention that holds the mentions source's watermark down is deleted, or its item is deleted
+or transferred, or its repository archived or gone from the role's App's installation, and no run
+is answering it, the source SHALL mark it unanswerable, so it no longer holds the watermark, and
+the cycle report SHALL name it. The source SHALL do the same for a mention for which every read of
+its author's write access has failed for 24 hours since the first failed read, none succeeding
+between.
 
 #### Scenario: A held mention whose item is deleted is released
 
 - **WHEN** a mention is held back for a seat, and its item is deleted before any run starts for it
+- **THEN** the mentions source marks the mention unanswerable and no longer holds its watermark
+  below it, and the cycle's report names it
+
+#### Scenario: A held mention whose issue was transferred is released
+
+- **WHEN** a mention is held back for a seat, and its issue is then transferred to another
+  repository
 - **THEN** the mentions source marks the mention unanswerable and no longer holds its watermark
   below it, and the cycle's report names it
 
@@ -110,32 +118,7 @@ to read in the 24 hours since the first failed read.
 #### Scenario: A mention the App can no longer read is released
 
 - **WHEN** the role's App is removed from the repository of a mention the source holds its
-  watermark below, so reading that repository is refused
-- **THEN** the source marks the mention unanswerable and no longer holds its watermark below it
-- **AND** the cycle's report names it
-
-### Requirement: A mention whose item was transferred is answered where it went
-
-Where the item of a mention holding the mentions source's watermark down is transferred, the source
-SHALL follow the item's redirect, find the mention again in the moved item by its author and
-creation time, and treat it, under its new id, as the same mention: a reply linking it at its old
-or new URL answers it, and with none it SHALL be answered there. Where the App cannot read the new
-repository, or nothing matches, the source SHALL mark it unanswerable, and the cycle report SHALL
-name it.
-
-#### Scenario: A held mention whose issue was transferred is answered in its new repository
-
-- **WHEN** a mention is held back for a seat, and its issue is then transferred to another
-  repository the role's App can read
-- **THEN** the source finds the mention again in the moved issue, by its author and creation time,
-  under the new id of the comment that holds it
-- **AND** once a seat is back, the mention is answered there, with a reply linking the comment's
-  new URL
-
-#### Scenario: A mention whose issue went where the App cannot read is released
-
-- **WHEN** the issue of a mention the source holds its watermark below is transferred to a
-  repository the role's App cannot read
+  watermark below, so the installation's repository list no longer names that repository
 - **THEN** the source marks the mention unanswerable and no longer holds its watermark below it
 - **AND** the cycle's report names it
 
@@ -273,8 +256,11 @@ was spent.
 
 #### Scenario: A mention that can no longer take a reply releases the watermark
 
-- **WHEN** a run's reply fails, and a check other than that failure shows the mention's item was
-  deleted, its repository archived, or the role's App can no longer post there
+- **WHEN** a run's reply fails, and the run's own reads after that failure show one of these: the mention's repository gone from the
+  role's App's installation, by the installation's list; that repository archived, by the
+  `archived` flag; or, while the list still names it, a read of the item's original address that
+  answers 404 (the item deleted) or redirects (the item transferred), or that succeeds after the
+  mention's own id answered 404 (a mention in a comment, deleted alone)
 - **THEN** the run marks the mention unanswerable in the execution log, the mentions source skips the
   mention and no longer holds the source's watermark below it, and the next cycle's report names it
 
@@ -852,10 +838,12 @@ and otherwise only answer. The Igor SHALL ignore any other mention, and any from
 
 ### Requirement: A run whose reply is more public than an issue it draws on gets only a link to it
 
-Where a run answering a mention would draw on an issue in a repository that some readers of its
-reply cannot read, such as the private issue of the Igor's pull request in a public repository, the
-run SHALL get that issue only as a link, never its text or comments. An issue in another private
-repository counts as one, since each private repository has its own readers.
+Where an answer-only run would draw on an issue in a repository that some readers of its reply
+cannot read, such as the private issue of the Igor's public pull request, the run SHALL get that
+issue only as a link. Any issue in a private repository the reply is not in is such an issue, since
+the Igor cannot tell that both have the same readers. A run doing work, on a chosen option or as a
+mention's pickup, SHALL get that issue in full, and post only where an ordinary pickup of that
+issue would.
 
 #### Scenario: A run on a public pull request sees the private issue it is for only as a link
 
@@ -898,9 +886,9 @@ a reply to a mention SHALL notify anybody, so injected words cannot make the Igo
 
 Answering runs SHALL spend at most `conversation_share`, a role-file fraction of the role's budget:
 what `budget_share` lets it spend from each seat in each window, or, unset, what its seats allow.
-Answering is every run a mention starts except a pickup, one that claims an open issue with no work
-in flight and works that issue. The execution log SHALL mark each answering run. A mention that
-arrives once the share is spent SHALL wait, and SHALL be answered once the share allows.
+Answering is every run a mention starts except a mention's pickup: a `work-claiming` pickup a
+mention starts that does the work of an open issue. The execution log SHALL mark answering runs. A
+mention whose run would be answering SHALL, once the share is spent, wait for room.
 
 #### Scenario: Talking cannot starve work
 
@@ -940,8 +928,8 @@ arrives once the share is spent SHALL wait, and SHALL be answered once the share
 A `conversation_share` of 0 SHALL turn answering off, overriding every rule for a waiting mention:
 the role SHALL start no answering run and post no reply that a mention waits, whether for the
 share, a seat or a pause, and the mentions source SHALL NOT hold its watermark below a mention to
-answer it. A mention MAY still start a pickup of an open issue. Igor SHALL log once, at load, that
-answering is off.
+answer it. A mention's pickup SHALL still start wherever it would with answering on. Igor SHALL log
+once, at load, that answering is off.
 
 #### Scenario: A conversation share of 0 turns answering off
 
@@ -951,7 +939,7 @@ answering is off.
 - **AND** the question gets no answering run and no reply that it waits
 - **AND** the mentions source does not hold its watermark below the question
 
-#### Scenario: A pickup still runs with answering off
+#### Scenario: A mention's pickup still runs with answering off
 
 - **WHEN** a role sets `conversation_share: 0`, and someone with write access asks its Igor to fix
   an open issue in the role's lane that nobody holds
@@ -971,17 +959,18 @@ every requester's mentions waiting for good while the share it divides still all
 
 ### Requirement: A mention waiting for the conversation share is told so
 
-The share SHALL be checked after triage judges a mention, so a pickup of an open issue never waits
-for it. Where answering has spent the role's `conversation_share`, the Igor SHALL reply once, where
-the role may comment, to each mention left waiting, linking it and saying it waits for the share,
-unless an earlier such reply links it. That reply is not an answering run. A waiting mention SHALL
-keep its triage verdict but face `work-triage`'s held, closed and in-flight skips again before its
-run.
+The share SHALL be checked after triage tells answering apart from a mention's pickup. Where
+answering has spent `conversation_share`, the Igor SHALL reply once to each waiting mention,
+linking it and saying it waits; that reply spends no share. A mention waiting for the share SHALL
+keep its triage verdict across cycles. Where that verdict gave work, as one on a chosen option can,
+and `work-triage` would by then skip its item as held, closed or in flight, the mention's run SHALL
+only answer.
 
 #### Scenario: A waiting mention whose item changed gets only an answer
 
 - **WHEN** someone with write access answers a question the Igor asked on a pull request it
-  authored by choosing one of its options, a mention that is answering and not a pickup, while
+  authored by choosing one of its options, in a comment that mentions the Igor and would start an
+  answering run, while
   answering has spent the conversation share, and the pull request is closed before the share has
   room again
 - **THEN** once the share has room, the Igor answers the mention and pushes nothing
