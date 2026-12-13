@@ -68,24 +68,24 @@
       search, as in 1.1. Accept the one duplicate reply a run in flight when its records were lost
       can cause; do not guard it
 - [ ] 1.2 Carry provenance on a candidate: requested by whom, and their words, cut to their first 1,000
-      characters with a link to the whole comment
+      characters with a link to the whole comment. Keep the words in memory, to give to the run's worker; triage's
+      record names the requester and links the mention, and carries none of the words, so a
+      private repository's words do not reach the state branch through it
 - [ ] 1.2a Fetch the mentioning comment for each mention. `dropStopped` fetches only comments
       within the stop window, and stops once it has kept enough candidates, so the comments a
       cycle already holds may not include the mentioning comment; reuse them only where they do
 - [ ] 1.2b Check the mention's author's write access in the mentions source, before it hands
       the item on, so a stranger's mention never brings an item to triage
-- [ ] 1.2c Every answer ends with a reply from the role's bot account linking the mention. Four
-      replies do not count as that reply: one giving only the hour seats return (1.2g), one saying
-      only that the role is paused (1.2h), one saying only that the answer waits for the share
-      (5.0a), and a handoff posted because a seat's
-      budget ran out. The mentions source skips a mention that has any of the following: an end record or run row
+- [ ] 1.2c Every answer ends with a reply from the role's bot account linking the mention. Three
+      replies do not count as that reply: one giving only the hour a seat returns, from 1.2g or
+      from another change's rule, such as the one #150 posts when a mention's run has pushed an
+      edit and no seat can run the consistency read of it; one saying only that the role is
+      paused (1.2h); and one saying only that the answer waits for the share (5.0a). The mentions source skips a mention that has any of the following: an end record or run row
       marking it unanswerable, a reply that counts, a run answering it, or a run that a stop ended (a stop from anyone, as `work-claiming` reads one, ended the run)
 - [ ] 1.2d Read a comment that is a stop under `work-claiming` as a stop, never as a request, and
       a go-ahead that lifts a stop in force as a go-ahead, never as a request. A go-ahead where no
       stop is in force is an ordinary mention
-- [ ] 1.2e Give a role whose claiming tracker is not GitHub no mentions source, and log that
-      once at load. For any other role, read only GitHub, and there only the repositories the role's `sources` name and those
-      holding an open pull request or issue it opened, found by searching GitHub rather than read from the state branch, so that a lost state branch
+- [ ] 1.2e Read only GitHub, and there only the repositories the role's `sources` name and those holding an open pull request or issue the role's App opened (and, as 1.1 says, any repository still holding a waiting mention), found by searching GitHub rather than read from the state branch, so that a lost state branch
       does not lose which repositories to read. To find them, list open pull requests and issues by
       the App's bot account with GitHub search's `author:app/<slug>`. Unlike a search for mentions,
       which 1.1 rules out, a search by an App's author works: on 2026-12-05,
@@ -146,10 +146,7 @@
       `stuck-conditions`' *An answer-only run under a refused-command condition settles nothing*. Such a run might answer without running any command, so it cannot
       test the fault, and as it is not the condition's probe its row is not that test. On a
       fork's pull request (2.0a), a run answering a mention runs none of the role's commands at
-      all. Where no held mention could probe the condition, it waits for a discovered item to
-      probe it. Count a waiting resume, such as the resume, in #150 (`follow-the-two-gate-workflow`), of
-      its own pull request for the consistency read that pull request still owes, as a discovered item: a held mention that could probe goes
-      ahead of it
+      all. Where no held mention could probe the condition, the condition waits for a discovered item to probe it.
 - [ ] 1.3 Requests are their own source and are considered first
 - [ ] 1.4 Tests: mentioned outside the query reaches triage; a stranger's mention outside it
       does not; a mention is answered without the lane or the model stage; an answered mention is not
@@ -221,10 +218,8 @@
 
 ## 3. What a mention may get
 
-- [ ] 3.1 A mention gets an answer only. A role without `comment` neither answers nor acts, as *A role that may not comment
-      does nothing for a mention* says. A role that claims on another tracker, such as Linear,
-      is left to [#251](https://github.com/adamstallard/igor/issues/251), with the rules and
-      tasks for such a role
+- [ ] 3.1 A mention gets an answer only. A role without `comment` answers nothing, as *A role that may not comment
+      does nothing for a mention* says
 - [ ] 3.2 An answer-only mention from someone with write access gets past triage's held,
       in-flight and closed skips, bypasses the lane and the model stage, and is recorded as a
       skip, with why
@@ -313,6 +308,9 @@
       still answered; their waiting mention gets 5.0a's reply, holds the watermark as 5.0
       says, and is answered once their part allows
 - [ ] 5.3 Test that a fourth question on one item is answered, budget permitting
+- [ ] 5.4 Hold the mentions source's 150-second margin, its 24-hour release and its 30-day
+      look-back as constants in code, with no role-file key for any of them, as `role-config`'s
+      *No role sets the mentions source's timing* requires
 
 ## 7. Documentation
 
@@ -379,10 +377,8 @@
         characters, and as an override setting in *Merge semantics differ by field kind*;
       - from #171, its wording of `work-triage`'s *A candidate left untriaged is not a candidate
         triage decided about* (held seats, not a held pool), into this change's copy of that
-        requirement, keeping both of this change's exceptions: the reset-time and pause replies in its
-        scenario *Nothing is posted to an item nobody claimed*, and the sentence that keeps a
-        mention's candidate when it ties on `updatedAt`, dropping only other candidates, with
-        its scenario *A mention's tie is not conceded*;
+        requirement, keeping this change's exception in that requirement's scenario *Nothing is posted to an item
+        nobody claimed*: the fixed replies `directed-interaction` posts;
       - from #171 too, its wording of `stuck-conditions`' *A condition that recurs stops the
         affected scope from taking new work*, into this change's copy: #171's read-cleared
         condition, an exception the requirement gains, which becomes active after as many

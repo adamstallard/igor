@@ -2,9 +2,11 @@
 
 ### Requirement: A mention's candidate is answered without the lane or model stage
 
-A candidate from `directed-interaction`'s mentions source SHALL get past the held, closed and
-in-flight skips and bypass the lane and model stage, and SHALL be recorded as a skip, a decision to
-do no work, with why, and answered.
+A candidate from `directed-interaction`'s mentions source SHALL bypass the lane and the model stage
+and get past the held, closed and in-flight skips, as *An item held by another party is never a
+candidate*, *Items with work already in flight are skipped* and *A closed item is never a
+candidate* say. Triage SHALL record it as a skip, meaning it gets no work, with why, and the
+mention SHALL be answered.
 
 #### Scenario: A question outside the lane is answered
 
@@ -142,9 +144,10 @@ forgetting to write it would produce work on a settled item — visible on a sur
 
 Where no model call is made about a candidate that reached the model stage, it SHALL be recorded as
 untriaged, with the reason, and SHALL hold its source's watermark back. It MUST NOT be recorded as
-a skip or suppressed on any ground. Where a cycle's cap on model calls is the cause, the candidates
-left over SHALL be the newest. A candidate that is not a mention and ties on `updatedAt` with one
-its source triaged that cycle SHALL be dropped: the mark passes it until its item changes.
+a skip, or suppressed on any ground but the tie below. Where a cycle's cap on model calls is the
+cause, the candidates left over SHALL be the newest. A candidate sharing its `updatedAt` with one
+its own source triaged that cycle SHALL be dropped: the mark passes it, and it returns only if it
+changes.
 
 #### Scenario: Untriaged is not decided
 
@@ -182,7 +185,7 @@ its source triaged that cycle SHALL be dropped: the mark passes it until its ite
 
 #### Scenario: A tie inside one source is conceded rather than looped on
 
-- **WHEN** a candidate that is not a mention is left untriaged and shares its `updatedAt` with a candidate the same source triaged in that cycle
+- **WHEN** a candidate is left untriaged and shares its `updatedAt` with a candidate the same source triaged in that cycle
 - **THEN** the mark is not held below it, since no instant separates the two
 - **AND** that source's decided candidates are not triaged a second time
 
@@ -193,18 +196,9 @@ its source triaged that cycle SHALL be dropped: the mark passes it until its ite
 - **THEN** its own source's mark is held below it
 - **AND** the next cycle considers it again rather than having dropped it
 
-#### Scenario: A mention's tie is not conceded
-
-- **WHEN** a mention's candidate is left untriaged and shares its `updatedAt` with one the
-  mentions source triaged in that cycle
-- **THEN** the candidate is not dropped, and the mentions source keeps its watermark below the
-  mention, as `directed-interaction` requires for every mention it handed on or held back that
-  the role would handle, until that mention is answered or marked unanswerable
-
 #### Scenario: Nothing is posted to an item nobody claimed
 
 - **WHEN** the model stage is skipped for want of a seat
 - **THEN** no comment is posted to any candidate, except the fixed replies `directed-interaction` posts to a mention, such as one giving
-  the hour a seat returns or one saying the role is paused. The reply that a mention waits for the share
-  comes only after the model stage, so it is not among them
+  the hour a seat returns or one saying the role is paused. A mention waiting for a seat is held back before triage, so the reply that it waits for `conversation_share`, posted after triage, is not among them
 - **AND** the cycle's own report is where the Igor says what happened
