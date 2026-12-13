@@ -253,8 +253,8 @@
   open the issue themselves. For a mention on a repository that is not public, an issue filed anywhere but the mention's own repository carries only a link and the
   requester's name, as the rationale entry
   *An issue filed elsewhere for a mention in a private or internal repository copies none of the mention's words* explains. No `@` in the issue notifies anybody, which keeps the people a request names from being
-  pinged by an issue they did not ask for; the `surface-adapter` entry *A tracker adapter opens an
-  issue* says how.
+  pinged by an issue they did not ask for; the `surface-adapter` entry *A reply or issue a tracker adapter
+  posts notifies nobody* says how.
   Evidence: a private repository's issues are visible only to people given access to it, [GitHub's repository visibility docs](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility); write access includes opening issues, [GitHub's repository roles](https://docs.github.com/en/organizations/managing-user-access-to-your-organizations-repositories/managing-repository-roles/repository-roles-for-an-organization)
   Evidence: `@` followed by U+200B in an issue body the App opened notified nobody, while a bare `@` did, [surface-adapter decisions](../surface-adapter/decisions.md)
 - **Rationale: A run doing work gets the issue it works in full.**

@@ -59,16 +59,23 @@ confidence score* requires.
 
 ### Requirement: A mention's candidate left untriaged waits by its id
 
-A mention's candidate left untriaged by the cap on a cycle's model calls SHALL NOT hold the
-mentions source's watermark back, an exception to *A candidate left untriaged is not a candidate
-triage decided about*. The mention stays waiting, as `directed-interaction`'s *A mention waits
-until it is answered* says, and the next cycle reads it by its id.
+A mention's candidate left untriaged, by the cap on a cycle's model calls or any other cause, SHALL
+NOT hold the mentions source's watermark back, an exception to *A candidate left untriaged is not a
+candidate triage decided about*, which has an untriaged candidate hold its source's watermark back.
+The mention stays waiting, as `directed-interaction`'s *A mention waits until it is answered* says,
+and the next cycle reads it by its id.
 
 #### Scenario: A mention left untriaged by the cap is triaged later
 
 - **WHEN** a cycle's cap on model calls leaves a mention's candidate untriaged
 - **THEN** the mentions source's watermark moves past it, and a later cycle reads the mention by
   its id and triages it
+
+#### Scenario: A mention left untriaged for its requester's share holds no watermark back
+
+- **WHEN** a mention waits untriaged because its requester's part of `conversation_share` is
+  spent
+- **THEN** the mentions source's watermark moves past it, and the mention waits
 
 ### Requirement: An item a mention asks to have worked is the mention's alone
 
