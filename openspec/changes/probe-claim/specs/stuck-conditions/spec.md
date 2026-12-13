@@ -138,9 +138,10 @@ starts.
 ### Requirement: A row that starts a cooldown is its occurrence row
 
 Whatever row starts a cooldown, including the row opening a condition, SHALL be that cooldown's
-occurrence row, and the cooldown's probe rows SHALL name its identifier. Within this capability a
-run row or `check` row that opens or meets the condition starts a cooldown; a rule in another
-capability may also start one from a void row, which is then its occurrence row too.
+occurrence row, and the cooldown's probe rows SHALL name its identifier. A run row or `check`
+row that opens or meets the condition starts a cooldown; a requirement added later, such as one
+starting a further cooldown after a probe with no run row, may also start one from a void row,
+which is then its occurrence row too.
 
 #### Scenario: The row that opens a condition is its first cooldown's occurrence row
 
@@ -764,9 +765,10 @@ so every reader counting runs, such as spend attribution, skips them.
 
 - **WHEN** a condition's cooldown has passed and one Igor's probe row decides, under *Exactly one
   Igor takes a due probe, decided by the log after it writes*
-- **THEN** no other Igor takes a probe item for that condition until that probe row has ended, by a
-  run row or void row naming it or by its lapse, save where that requirement allows a second taker
-  at midnight
+- **THEN** no other Igor takes a probe item for that condition until that probe row has ended, in
+  one of the ways *A probe row ends with its run, its own void row or its lapse* lists, save where
+  *Exactly one Igor takes a due probe, decided by the log after it writes* allows a second taker,
+  or a clear another way ended the row and the condition reopened
 
 #### Scenario: The count survives the process
 
@@ -794,8 +796,9 @@ discriminator SHALL also clear the moment its scope yields a new discriminator.
 #### Scenario: One item, not a resumption
 
 - **WHEN** a scope is probing
-- **THEN** it takes one item, or more where the midnight exception or a lapsed live row lets
-  another through, and stops again
+- **THEN** it takes one item, or more where *Exactly one Igor takes a due probe, decided by the log
+  after it writes* lets another through or a clear another way ended its row and the condition
+  reopened, and stops again
   until their outcome is known
 
 #### Scenario: A changed discriminator clears without a probe

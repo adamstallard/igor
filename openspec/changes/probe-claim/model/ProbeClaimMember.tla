@@ -50,7 +50,33 @@
 (* NoOverlapAcrossCooldowns leaves that item out, whatever its            *)
 (* occurrence, and its run settles nothing and starts no occurrence.      *)
 (*                                                                        *)
-(* Beyond these two properties, the model has no judgement rows, and      *)
+(* The condition may also clear another way while occurrence 0 is current *)
+(* (ClearOther, at most MaxClears times), as by a new discriminator,      *)
+(* which writes no row. As the change specifies in "A probe row ends with *)
+(* its run, its own void row or its lapse", that clear ends every unended *)
+(* probe row of occurrence 0 for good, and the rows each such row's run   *)
+(* writes then count as an ordinary run's rows, not a probe's. The        *)
+(* condition may then reopen (Reopen). Under the spec a meeting row of    *)
+(* such a run may itself be what reopens the condition; the model chooses *)
+(* instead to start occurrence 1 from a separate row that is no probe's,  *)
+(* and to let none of those runs' rows start occurrence 1 or settle       *)
+(* occurrence 0, which changes only which row starts occurrence 1, not    *)
+(* when it may start, since Reopen may happen at any point after the      *)
+(* clear. Items whose rows the clear ended are left out of                *)
+(* NoOverlapAcrossCooldowns, the overlap the decision record,             *)
+(* openspec/specs/stuck-conditions/decisions.md, allows, so in            *)
+(* ProbeClaimMemberClear.cfg that invariant holds by construction once a  *)
+(* clear happens. The evidence that such a row must stay ended after a    *)
+(* reopen is ReopenedProbed: the reopened condition's probe is taken      *)
+(* although those items may run on without end. With ClearStaysEnded      *)
+(* FALSE, as in NoClearStaysEndedMember.cfg, a row the clear ended holds  *)
+(* the scope again once the condition reopens, and ReopenedProbed fails.  *)
+(* Probe rows land only as their bid takes an item, so the model leaves   *)
+(* out a probe row whose append was under way at the clear and lands      *)
+(* after it, which takes no item and holds the scope until its void row   *)
+(* lands.                                                                 *)
+(*                                                                        *)
+(* Beyond these properties, the model has no judgement rows, and          *)
 (* leaves out which probe row decides. Two meeting run rows of occurrence *)
 (* 0 can both land, but a probe row's occ is the number 0 or 1, not the   *)
 (* id of a row. So the model cannot express a probe row naming one        *)
@@ -64,7 +90,9 @@ CONSTANTS
     Late,     \* the bids that read occurrence 1; the rest read occurrence 0
     ByName,   \* a probe row's cooldown is the occurrence it names
     KeyWide,  \* an unended probe row of an earlier cooldown holds the scope
-    MaxLapses \* rows that lapse while their item still runs
+    MaxLapses, \* rows that lapse while their item still runs
+    MaxClears, \* clears another way, each writing no row
+    ClearStaysEnded \* a row a clear ended stays ended though the condition reopens
 
 ASSUME Late \subseteq Probes
 
@@ -73,11 +101,14 @@ Outs == {"met", "clear", "nothing", "void"}
 Occ(p) == IF p \in Late THEN 1 ELSE 0
 
 VARIABLES
-    log,   \* rows in storage order
-    pc,    \* each bid: "idle" (not begun), "bidding", "taken", "ended" or "none"
-    lapsed \* bids whose row lapsed while their item still ran
+    log,      \* rows in storage order
+    pc,       \* each bid: "idle" (not begun), "bidding", "taken", "ended" or "none" (given up)
+    lapsed,   \* bids whose row lapsed while their item still ran
+    cleared,  \* bids whose row a clear another way ended
+    clears,   \* clears another way so far
+    reopened  \* whether the condition reopened after such a clear
 
-vars == <<log, pc, lapsed>>
+vars == <<log, pc, lapsed, cleared, clears, reopened>>
 
 Row(t, id, out, occ) == [t |-> t, id |-> id, out |-> out, occ |-> occ]
 Insert(lg, k, r) == SubSeq(lg, 1, k-1) \o <<r>> \o SubSeq(lg, k, Len(lg))
@@ -91,8 +122,10 @@ ProbeAt(lg, p) == CHOOSE k \in Idx(lg, "probe") : lg[k].id = p
 Named(lg, p) == lg[ProbeAt(lg, p)].occ
 \* The meeting run rows of occurrence 0's probe items; the first starts occurrence 1.
 Starts(lg) == {k \in Idx(lg, "run") : lg[k].out = "met" /\ Named(lg, lg[k].id) = 0
-                                     /\ lg[k].id \notin lapsed}
-Started(lg) == Starts(lg) # {}
+                                     /\ lg[k].id \notin lapsed \cup cleared}
+\* The condition has cleared another way and not yet reopened.
+ClearOpen == clears > 0 /\ ~reopened
+Started(lg) == Starts(lg) # {} \/ reopened
 
 \* The cooldown a reader takes a probe row to belong to.
 ReaderOcc(lg, k) ==
@@ -102,9 +135,15 @@ ReaderOcc(lg, k) ==
 Members(lg, o) == {lg[k].id : k \in {j \in Idx(lg, "probe") : ReaderOcc(lg, j) = o}}
 TrueMembers(lg, o) == {lg[k].id : k \in {j \in Idx(lg, "probe") : lg[j].occ = o}}
 
-Ended(lg, p) == p \in lapsed \/ \E k \in 1..Len(lg) : lg[k].t \in {"run", "void"} /\ lg[k].id = p
-\* The run rows that can settle the cooldown S belongs to: no lapsed row's.
-RunsOf(lg, S) == {k \in Idx(lg, "run") : lg[k].id \in S \ lapsed}
+\* A row a clear ended stays ended; with ClearStaysEnded FALSE it ends only until
+\* the condition reopens.
+ClearEnded(p) == p \in cleared /\ (ClearStaysEnded \/ ~reopened)
+Ended(lg, p) == p \in lapsed \/ ClearEnded(p)
+                \/ \E k \in 1..Len(lg) : lg[k].t \in {"run", "void"} /\ lg[k].id = p
+\* The run rows that can settle the cooldown S belongs to: no lapsed row's, and
+\* none of a row a clear ended, since the spec counts its run's rows as an
+\* ordinary run's, which this model leaves out.
+RunsOf(lg, S) == {k \in Idx(lg, "run") : lg[k].id \in S \ (lapsed \cup cleared)}
 Verdict(lg, S) ==
     IF \E k \in RunsOf(lg, S) : lg[k].out = "met" THEN "stop"
     ELSE IF \E k \in RunsOf(lg, S) : lg[k].out = "clear" THEN "clear" ELSE "none"
@@ -119,13 +158,16 @@ Init ==
     /\ log = <<>>
     /\ pc = [p \in Probes |-> IF p \in Late THEN "idle" ELSE "bidding"]
     /\ lapsed = {}
+    /\ cleared = {}
+    /\ clears = 0
+    /\ reopened = FALSE
 
 \* A bid that reads occurrence 1 begins once that occurrence has started.
 Begin(p) ==
     /\ pc[p] = "idle"
     /\ Started(log)
     /\ pc' = [pc EXCEPT ![p] = "bidding"]
-    /\ UNCHANGED <<log, lapsed>>
+    /\ UNCHANGED <<log, lapsed, cleared, clears, reopened>>
 
 \* Whether every landed probe row of a cooldown before occurrence o has ended.
 EarlierEnded(lg, o) == \A k \in Idx(lg, "probe") : lg[k].occ < o => Ended(lg, lg[k].id)
@@ -133,19 +175,21 @@ EarlierEnded(lg, o) == \A k \in Idx(lg, "probe") : lg[k].occ < o => Ended(lg, lg
 \* The bid's probe row lands anywhere in storage order and its Igor takes an
 \* item, provided no run row of its own occurrence has met the condition or
 \* counted as clearing and, with KeyWide, every probe row of an earlier
-\* cooldown has ended.
+\* cooldown has ended. No bid of occurrence 0 takes an item once the condition
+\* has cleared another way, since no probe is then due.
 Take(p) ==
     /\ pc[p] = "bidding"
+    /\ Occ(p) = 0 => clears = 0
     /\ ~\E k \in RunsOf(log, TrueMembers(log, Occ(p))) : log[k].out \in {"met", "clear"}
     /\ KeyWide => EarlierEnded(log, Occ(p))
     /\ \E k \in 1..Len(log)+1 : log' = Insert(log, k, Row("probe", p, "none", Occ(p)))
     /\ pc' = [pc EXCEPT ![p] = "taken"]
-    /\ UNCHANGED lapsed
+    /\ UNCHANGED <<lapsed, cleared, clears, reopened>>
 
 GiveUp(p) ==
     /\ pc[p] = "bidding"
     /\ pc' = [pc EXCEPT ![p] = "none"]
-    /\ UNCHANGED <<log, lapsed>>
+    /\ UNCHANGED <<log, lapsed, cleared, clears, reopened>>
 
 \* A probe item ends with a row anywhere in storage order after its probe row.
 End(p) ==
@@ -154,7 +198,7 @@ End(p) ==
          log' = Insert(log, k, IF out = "void" THEN Row("void", p, "none", Occ(p))
                                               ELSE Row("run", p, out, Occ(p)))
     /\ pc' = [pc EXCEPT ![p] = "ended"]
-    /\ UNCHANGED lapsed
+    /\ UNCHANGED <<lapsed, cleared, clears, reopened>>
 
 \* A taken item's keepalives fail for the lapse bound: its row lapses and the
 \* item goes on.
@@ -162,19 +206,45 @@ Lapse(p) ==
     /\ pc[p] = "taken" /\ p \notin lapsed
     /\ Cardinality(lapsed) < MaxLapses
     /\ lapsed' = lapsed \cup {p}
-    /\ UNCHANGED <<log, pc>>
+    /\ UNCHANGED <<log, pc, cleared, clears, reopened>>
+
+\* The condition clears another way while occurrence 0 is current and open,
+\* writing no row, and ends every unended probe row of occurrence 0.
+ClearOther ==
+    /\ clears < MaxClears
+    /\ ~Started(log)
+    /\ ~\E k \in RunsOf(log, TrueMembers(log, 0)) : log[k].out \in {"met", "clear"}
+    /\ clears' = clears + 1
+    /\ cleared' = cleared \cup {p \in Probes : pc[p] = "taken" /\ ~Ended(log, p)}
+    /\ UNCHANGED <<log, pc, lapsed, reopened>>
+
+\* The condition reopens after a clear another way: occurrence 1 starts, from
+\* a row that is no probe's, anywhere in storage order.
+Reopen ==
+    /\ ClearOpen
+    /\ reopened' = TRUE
+    /\ \E k \in 1..Len(log)+1 : log' = Insert(log, k, Row("open", "none", "none", 1))
+    /\ UNCHANGED <<pc, lapsed, cleared, clears>>
 
 Done ==
     /\ \A p \in Probes : pc[p] \in {"ended", "none", "idle"}
     /\ UNCHANGED vars
 
-Next == Done \/ \E p \in Probes : Begin(p) \/ Take(p) \/ GiveUp(p) \/ End(p) \/ Lapse(p)
+Next == Done \/ ClearOther \/ Reopen
+        \/ \E p \in Probes : Begin(p) \/ Take(p) \/ GiveUp(p) \/ End(p) \/ Lapse(p)
 
 Spec == Init /\ [][Next]_vars
 
+\* For ReopenedProbed: a bid of occurrence 1 begins and takes its item once it
+\* can. Nothing else is fair, so an item whose row the clear ended may run on
+\* without end.
+LiveSpec == Spec /\ \A p \in Late : WF_vars(Begin(p)) /\ WF_vars(Take(p))
+
 (* ---- Properties ------------------------------------------------------- *)
 
-TypeOK == pc \in [Probes -> {"idle", "bidding", "taken", "ended", "none"}]
+TypeOK ==
+    /\ pc \in [Probes -> {"idle", "bidding", "taken", "ended", "none"}]
+    /\ cleared \subseteq Probes /\ clears \in 0..MaxClears /\ reopened \in BOOLEAN
 
 \* Requirement "A probe row names its bid, and a void row the probe row it
 \* ends", with its scenario "A probe row filed after a new occurrence stays in
@@ -194,9 +264,20 @@ JudgedWithOwnCooldown ==
 \* change allows when a probe row accepted late at midnight lets a second item
 \* be taken, and one's meeting run row then starts occurrence 1 while the other
 \* still runs. No probe item of occurrence 1 runs at the same time as one of
-\* occurrence 0, leaving out any item whose row lapsed, of either occurrence.
-\* NoKeyWideMember.cfg shows that
-\* without the hold one does.
+\* occurrence 0, leaving out any item whose row lapsed or a clear another way
+\* ended, of either occurrence: the overlaps the decision record allows.
+\* NoKeyWideMember.cfg shows that without the hold an item of occurrence 1 does
+\* run beside one of occurrence 0.
 NoOverlapAcrossCooldowns ==
-    \A p, q \in Probes \ lapsed : pc[p] = "taken" /\ pc[q] = "taken" => Occ(p) = Occ(q)
+    \A p, q \in Probes \ (lapsed \cup cleared) :
+        pc[p] = "taken" /\ pc[q] = "taken" => Occ(p) = Occ(q)
+
+\* Requirement *A probe row ends with its run, its own void row or its lapse*,
+\* its scenario "A probe row ended by a clear stays ended when its condition
+\* reopens": once the condition reopens after a clear another way, the
+\* reopened condition's probe is taken (or its bid given up), however long an
+\* item whose row the clear ended runs on. NoClearStaysEndedMember.cfg, where
+\* such a row holds again on reopen, fails it.
+ReopenedProbed ==
+    reopened ~> \A p \in Late : pc[p] \in {"taken", "ended", "none"}
 ==============================================================================

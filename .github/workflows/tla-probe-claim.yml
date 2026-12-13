@@ -7,16 +7,20 @@
 #
 # Two probe items of one cooldown can run at once in two ways. At midnight, a
 # probe row that lands late goes into the earlier day's file, ahead of a row
-# another Igor already read as deciding; whether that can happen is unproven, as
+# another Igor already read as deciding; whether such a late filing can happen is unproven, as
 # openspec/specs/stuck-conditions/decisions.md says. And a probe row whose
 # keepalives all fail lapses while its item still runs. ProbeClaimMember and
 # ProbeClaimJudge allow for both, and the configurations named *Lapse* let a
-# row lapse while its item runs.
+# row lapse while its item runs. Items of two cooldowns can also run at once
+# after the condition clears another way than by a probe's run, as by a new
+# discriminator, and reopens; the configurations of
+# ProbeClaimMember named *Clear* check that case.
 #
 # - "TLC <config>": each configuration the matrix below lists must pass, so a
 #   failure is a regression in the spec or the model. Most have every rule on;
-#   a few turn one off to show the rule is not needed for the property they
-#   check. A configuration added to model/ runs only once it is listed.
+#   ProbeClaimJudgeNoWait.cfg and ProbeClaimJudgeNoTake.cfg each turn one off,
+#   to show that the property they check holds without it, so that rule is kept
+#   for another property. A configuration added to model/ runs only once it is listed.
 # - "TLC negative configurations": each rule the change adopts is switched on by
 #   a constant in a model, and the job runs every file in model/negative/. Each
 #   sets one of those constants to off, except NoKeepalive.cfg, which lets a
@@ -83,6 +87,8 @@ jobs:
           - ProbeClaimLivenessLiveLapse.cfg
           - ProbeClaimJudgeLapse.cfg
           - ProbeClaimMemberLapse.cfg
+          - ProbeClaimMemberClear.cfg
+          - ProbeClaimMemberLivenessClear.cfg
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
