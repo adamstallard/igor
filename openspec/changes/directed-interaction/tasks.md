@@ -29,8 +29,8 @@
       pull request one GitHub App opened, a second App's approval showed in `issues?since=` 14
       seconds late, and that second App's line comment 13 seconds late, so the margin is 150
       seconds, ten times the longest lag, rounded up; each was measured once, accurate to about 1.5
-      seconds. A comment edit was not measured: measure it once before building, and if it lags
-      more than 15 seconds, raise the margin to ten times its lag (design.md). The source matches
+      seconds. A comment edit showed in `issues?since=` 4 seconds late, stamped with the edit's
+      own time, so it needs no more margin. The source matches
       `@<account>`, the account's `[bot]` suffix dropped, ignoring case, with no letter, digit or
       hyphen just before the `@` or just after the account name, and not in a quoted line or in
       code. Never GitHub search: it finds no mention of an App's account
@@ -321,8 +321,8 @@
       whom. So that the issue notifies nobody, write U+200B (zero-width space)
       right after every `@` in it, copied or not, including any inside code, so that one rule
       covers all of it. In every reply to a mention, do the same outside fenced code blocks and
-      inline code spans, which GitHub never turns into mentions, so a change the reply carries still works when
-      copied. Find code spans by GFM's rules, as for the fences below (a run of backticks closed by a run
+      inline code spans, which GitHub does not turn into mentions (measured on PR 51, design.md), so code the reply carries, such as a suggested
+      patch, still works when copied, which an invisible U+200B inside it would break. Find code spans by GFM's rules, as for the fences below (a run of backticks closed by a run
       of the same length, possibly across a line break); wherever the implementation cannot
       tell whether an `@` is inside a span, write U+200B after it. Find the fences by GitHub's own GFM rules, including `~~~` fences and fences inside
       blockquotes and list items; a fence line inside an HTML block, such as one `<details>`
@@ -402,7 +402,14 @@
         requirement, keeping both of this change's exceptions: the reset-time and pause replies in its
         scenario *Nothing is posted to an item nobody claimed*, and the sentence that keeps a
         mention's candidate when it ties on `updatedAt`, dropping only other candidates, with
-        its scenario *A mention's tie is not conceded*.
+        its scenario *A mention's tie is not conceded*;
+      - from #171 too, its wording of `stuck-conditions`' *A condition that recurs stops the
+        affected scope from taking new work*, into this change's copy: #171's read-cleared
+        condition, an exception the requirement gains, which becomes active after as many
+        failing reads in a row as its rule sets, stops no scope and clears on a good read; and
+        #171's four scenarios, *A seat file that fails to decrypt opens at once*, *A
+        malformed seat file opens at once*, *A good read clears the decryption condition* and *A
+        seat under a read-cleared condition is observed only by reading*.
 
       #216 adds a `work-triage` requirement, *No run works a flagged-held item until it is
       released*: an item held for a question that #216 flags gets no run, this change's answer

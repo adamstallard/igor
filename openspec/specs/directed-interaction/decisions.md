@@ -14,7 +14,7 @@
   App can no longer post there can never take a reply. Without an end record marking it
   unanswerable, it would hold the mentions source's watermark for good, and every later read
   would cover everything since; the cycle's report names it so a person learns of it.
-  Evidence: a source keeps a watermark so seen items are not reconsidered forever, [work-discovery spec](../work-discovery/spec.md)
+  Evidence: a cycle moves its source's watermark past skipped items, save that the mentions source holds its own below a mention, [work-discovery spec](../work-discovery/spec.md)
 - **Rationale: An Igor learns it was addressed by being mentioned.**
   The mentions source reads from 150 seconds before its watermark, because GitHub lists a pull
   request's new update time some seconds after a review or line comment, stamped with that
@@ -25,6 +25,7 @@
   answered.
   Evidence: on 2026-12-05 a comment-only review moved its pull request's `updated_at` in REST, GraphQL and search, but the new value showed 10 to 12 seconds after the review, stamped with the review's `submitted_at`, and `issues?since=` still left the pull request out 4 seconds after, [PR 35 in igor-throwaway-tests](https://github.com/adamstallard/igor-throwaway-tests/pull/35)
   Evidence: on 2026-12-12, on a draft pull request opened by one GitHub App, another App's approval showed in the pull request's `updated_at` 12 seconds late and in `issues?since=` 14 seconds late, and its line comment showed in `updated_at` 11 seconds late and in `issues?since=` 13 seconds late, though `pulls/comments?since=` listed that comment after 3 seconds, [PR 51 in igor-throwaway-tests](https://github.com/adamstallard/igor-throwaway-tests/pull/51)
+  Evidence: on 2026-12-12 an edit to a comment on that pull request moved the pull request's `updated_at` to the edit's own time, and `issues?since=` listed the pull request 4 seconds after the edit, [PR 51 in igor-throwaway-tests](https://github.com/adamstallard/igor-throwaway-tests/pull/51)
 - **Rationale: A mention waiting for a seat is told when one returns.**
   The reply giving the hour a seat is back is posted even on an item a discovery query returns,
   as an exception to `work-triage`'s ban on commenting on a candidate while no seat has headroom.
@@ -37,6 +38,7 @@
   role can spend. While every seat of the role is at or past its line, a mention waits as for a
   spent seat, with the same reply, since answering would spend the share the owners keep back.
   The line rises through the window, so the hour in that reply can come before the seat's reset.
+  The requirement *A mention waiting for a seat is told when one returns* gains this rule from #143's text when this change archives, by task 9.1.
   Evidence: a candidate left untriaged holds its source's watermark back, [work-triage spec](../work-triage/spec.md); a seat at or past its line is not one the role can spend, and the line rises through the window, [#143](https://github.com/adamstallard/igor/pull/143)
 - **Rationale: A mention being answered counts as being acted on.**
   A failed run's reply counts as the mention's answer, so the mention stops being acted on once
@@ -86,11 +88,12 @@
   second mention, so the drop is the cheaper mistake.
   Evidence: a source with no watermark must not triage a repository's entire open history, [work-discovery spec](../work-discovery/spec.md)
 - **Rationale: A run whose records were lost may reply twice.**
-  `work-discovery` says losing discovery state costs only redundant API calls and triage. A run in
+  `work-discovery` lets losing discovery state cost little beyond redundant API calls and triage. A run in
   flight when the state branch is lost can still post its reply after a later cycle has answered
   the mention again, and preventing that would need a record that survives the loss of the records.
-  One duplicate reply, visible on the item, is the accepted cost.
-  Evidence: losing discovery state must cost only redundant API calls and triage, [work-discovery spec](../work-discovery/spec.md)
+  One duplicate reply, visible on the item, is the accepted cost, and `work-discovery` lists it
+  among the losses lost state may cause.
+  Evidence: a run's start record is on the state branch and is lost with it, [directed-interaction spec](spec.md)
 - **Rationale: `igor run` answers no mention.**
   `igor run` is a dev tool. Letting it answer mentions would mean coordinating it with a served
   role: a start record naming the host `igor run` runs on, an `igor serve` process on another host

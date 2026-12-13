@@ -134,9 +134,8 @@ reading a repository's entire open history, as `work-discovery` forbids.
 
 Where the state branch, with a run's start record, is lost before that run writes its end record, a
 cycle in a process that did not start the run SHALL treat its mention as unanswered unless a reply
-answering it links it. The run may still post its own reply, so the mention may get two, an
-exception to `work-discovery`'s rule that losing discovery state costs only redundant API calls and
-triage: guarding against the second reply would need state that survives the loss.
+answering it links it. The original run may still post its own reply, so the mention may get two, a
+loss `work-discovery`'s *State is a cache and correctness never depends on it* accepts.
 
 #### Scenario: A run whose records were lost may reply twice
 
@@ -813,11 +812,12 @@ SHALL mark each answering run. A mention waiting for the share SHALL be answered
 
 ### Requirement: A mention waiting for the conversation share is told so
 
-The share SHALL be checked after triage judges a mention, so a pickup of an open issue never waits
-for it. Where answering has spent the role's `conversation_share`, the Igor SHALL reply once, where
-the role may comment, to each mention left waiting, linking it and saying it waits for the share,
-unless such a reply links it. Posting that reply is not an answering run. A mention waiting for the
-share SHALL keep its triage verdict, with no new model call.
+The share SHALL be checked after triage judges a mention, so a mention sent to work never waits for
+it. Where answering has spent the role's `conversation_share`, the Igor SHALL reply once, where the
+role may comment, to each mention left waiting, linking it and saying it waits for the share,
+unless an earlier such reply links it. That reply is not an answering run. A waiting mention SHALL
+keep its triage verdict but face `work-triage`'s held, closed and in-flight skips again before its
+run.
 
 #### Scenario: The wait for the share is told
 
@@ -856,11 +856,12 @@ share SHALL keep its triage verdict, with no new model call.
 
 ### Requirement: One requester's answers are bounded by spend
 
-Answering runs, as *Conversation is bounded by budget* defines them, for mentions from one person
-SHALL spend at most the role-file fraction `requester_share` of what `conversation_share` allows,
-counted as `conversation_share` is. Unset, only `conversation_share` bounds them. A mention left
-unanswered because its requester's part is spent SHALL be answered later, and SHALL get the reply,
-under the same conditions, that *A mention waiting for the conversation share is told so* gives.
+Answering runs for mentions from one person SHALL spend at most the role-file fraction
+`requester_share` of what `conversation_share` allows, counted over the same spend and window as
+`conversation_share`. With `requester_share` unset, only `conversation_share` bounds them. A
+mention left unanswered because its requester's part is spent SHALL be answered later, and SHALL
+get the reply, under the same conditions, that *A mention waiting for the conversation share is
+told so* gives.
 
 #### Scenario: One person cannot use the whole share
 

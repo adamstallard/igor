@@ -1,14 +1,5 @@
 ## Open Questions
 
-### Whether GitHub lists a comment edit's update late
-
-The mentions source reads from 150 seconds before its watermark: ten times the longest delay
-measured, 14 seconds for an approval to reach `issues?since=`, rounded up. A factor of ten leaves
-room for delays longer than the few seen, at the cost of re-reading that much more. A comment
-edit's delay was not measured. If it is over 15 seconds, a tenth of the margin, the margin would
-need to be ten times that delay. *Recommended:* build task 1.1 with 150 seconds and measure an
-edit's delay within that task, raising the margin only if the edit is slower.
-
 ### Whether an installation token reads write access for every collaborator
 
 The mentions source reads a mention's author's write access from `user.permissions.push` with
@@ -23,12 +14,19 @@ built.
 ## What measurement showed
 
 - **The margin.** The design assumed GitHub lists every update kind within 12 seconds, as a
-  comment-only review by the pull request's author was. On 2026-12-12, on a pull request one GitHub App opened, a second App's approval showed in `issues?since=` 14 seconds late, so the margin rose from 120 to 150 seconds. Each
-  update kind was measured once, accurate to about 1.5 seconds either way.
+  comment-only review by the pull request's author was. On 2026-12-12, on a pull request one GitHub App opened, a second App's approval showed in `issues?since=` 14 seconds late, so the margin, ten times the longest lag rounded up, rose from 120 to 150 seconds. A comment
+  edit reached `issues?since=` 4 seconds after the edit, stamped with the edit's own time, well
+  inside 150 seconds. Each update kind
+  was measured once, accurate to about 1.5 seconds either way.
 - **A copied `@` on Linear.** Linear turned a plain `@` and an account name in an issue's
   description, written through its API, into a user mention. U+200B after the `@` kept it plain
   text, so task 8.2's rule of writing U+200B after every `@` in a filed issue holds on Linear too.
 - **Finding a filed issue on Linear.** Linear's `searchIssues`, and a filter on the description containing the link, found an issue by the GitHub comment link in its description, as a filed issue carries the link to its mention. Each found it on the first search, made 11 seconds after the issue was made; a sooner search was not tried. The Igor searches only when a later cycle reads the mention again, long after any filing.
+- **An `@` inside code on GitHub.** A comment on PR 51 in igor-throwaway-tests naming an
+  account only in an inline code span and in a fenced block left the pull request out of
+  `issues?mentioned=` for that account, which lists every item where GitHub found a mention of it.
+  So GitHub did not read either as a mention, and task 8.2's rule leaving an `@` in a reply's code
+  as written holds.
 
 ## Known Limits
 
