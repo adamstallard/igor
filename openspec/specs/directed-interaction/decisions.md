@@ -73,12 +73,9 @@
   `docs/architecture.md` rejects a floor held behind unfinished work, because a floor held behind
   something that never clears re-reads everything newer every run. The mentions source holds one
   anyway. Without the hold, a cycle moves the watermark past a mention whose run is still going.
-  When that run crashes or fails on a spent seat once the watermark is over 150 seconds past the mention, the next read, which starts only 150 seconds below the watermark, no longer lists it. Separately, for a mention's candidate that reaches the model stage, which happens only under `mention-work`, a change building on this one that lets a mention get work, `work-triage` drops a candidate left
-  untriaged that shares its `updatedAt` with one triaged that cycle, and the watermark then passes
-  it. Each hold ends when its cause does. A mention whose run is going holds the watermark until the run answers it or marks it unanswerable,
-  and is handed on again if the run crashed or failed on a spent seat; a mention left untriaged on a tie keeps the watermark below it until a later cycle triages it, and
-  from then on holds it as any handed-on mention does; a
-  mention held back waits only until its cause ends, as a seat resets, a pause lifts or the
+  When that run crashes or fails on a spent seat once the watermark is over 150 seconds past the time the mention is stamped with, the next read, which starts only 150 seconds below the watermark, no longer lists it. The hold has three causes, and each hold ends when its cause does. A mention whose run is going holds the watermark until the run answers it or marks it unanswerable,
+  and is handed on to a new run in a later cycle if the run crashed, or once the seat resets if it failed on a spent seat; a
+  mention held back from starting a run, which holds the watermark while it waits, waits only until its cause ends, as a seat resets, a pause lifts or the
   conversation share frees; and a mention that can no longer be answered is marked unanswerable and
   released, by its run's end record or, where no run is answering it, by the source once, for
   24 hours, either every read of the mention or every read of its author's write access has failed. The 24 hours

@@ -11,7 +11,7 @@ mention SHALL be answered, within the limits `directed-interaction` sets.
 #### Scenario: A question outside the lane is answered
 
 - **WHEN** someone with write access mentions the Igor with a question on a pull request the Igor
-  did not author, where a mention may only be answered, and the role's lane excludes it
+  did not author, and the role's lane excludes that pull request
 - **THEN** the Igor answers, and no model call triages the pull request
 
 ### Requirement: The mentions source is considered first
@@ -28,8 +28,9 @@ discovery's. Triage SHALL record which candidates came from a mention.
 #### Scenario: A question does not hide an issue discovery would work
 
 - **WHEN** discovery returns an open issue in the role's lane, and in the same cycle someone with
-  write access mentions the Igor on it only to ask a question
-- **THEN** the mention is recorded as a skip, with the reason that it asks for no work
+  write access mentions the Igor on it to ask a question
+- **THEN** the mention's candidate is recorded as a skip, with the reason that a mention's
+  candidate gets only an answer, and the question is answered
 - **AND** the issue is also triaged as discovery's candidate, so discovery's watermark does not
   pass it untriaged
 
