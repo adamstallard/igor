@@ -2,8 +2,8 @@
 
 ### Requirement: A two-phase run with nothing to publish hands off on its pull request
 
-Where a revision or phase two of the two-phase workflow (`two-phase-workflow`) leaves nothing to
-publish, the reply that `two-phase-workflow` has the Igor post on its pull request SHALL be
+Where a revision or phase two of the two-phase workflow (`two-phase-workflow`) on an open pull
+request leaves nothing to publish, the reply that `two-phase-workflow` has the Igor post on its pull request SHALL be
 its handoff, posted before it releases the claim, and it SHALL post no handoff on the item,
 whatever *An Igor never goes silent on a claimed item* says of where a handoff goes.
 
@@ -17,12 +17,12 @@ whatever *An Igor never goes silent on a claimed item* says of where a handoff g
 
 ### Requirement: A run that ends without publishing posts no handoff
 
-Where a two-phase run ends without publishing (`two-phase-workflow`'s *A run that ends without
-publishing is started over*), the Igor SHALL release its claim and post no handoff, overriding
-*An Igor never goes silent on a claimed item* and the handoff `seat-budget` has a refused run
-post. The exception is a refused read whose wait needs a person (*A refused read waits in
-silence only where the wait ends by itself*): for it the Igor posts the handoff `seat-budget`
-or `stuck-conditions` requires.
+Where a two-phase run ends without publishing (*A run that ends without publishing is started
+over*), the Igor SHALL release its claim and post no handoff, overriding *An Igor never goes
+silent on a claimed item* and `seat-budget`'s refused-run handoff. For a read, fix round or
+step's call refused for a cause needing a person, or whose run failed on its seat, it SHALL post
+what `seat-budget` or `stuck-conditions` requires (*A refused read waits in silence only where
+the wait ends by itself*).
 
 #### Scenario: A read refused by the budget ends the run without a handoff
 
@@ -56,7 +56,7 @@ or `stuck-conditions` requires.
 ### Requirement: A refused step before the push ends the run as a refused read does
 
 Where the budget gate refuses, or a seat's limit cuts off, the call of a step that a change in
-force puts before a two-phase run's push, and no seat admits it within the run's wait, the Igor
+force puts before a two-phase run's push, and no seat admits it before the run's wait ends, or its cause needs a person, the Igor
 SHALL end the run as *A run that ends without publishing posts no handoff* has it end for a
 refused read.
 

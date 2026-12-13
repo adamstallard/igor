@@ -1556,8 +1556,8 @@ mention's run, which requests no other review, SHALL make this request after its
 ### Requirement: A two-phase run holds what a flagged run would withhold until it ends
 
 A two-phase run SHALL keep in its held store the text of every write #216 withholds from a
-flagged run, and SHALL make those writes only as the run ends: at its last step, at a lost
-claim, at a handoff that ends it, or as it ends without publishing. Where a step was flagged,
+flagged run, and SHALL make those writes only once its last model step has ended, or at a lost
+claim, a handoff that ends it, a stop or an end without publishing, each of which makes them. Where a step was flagged,
 #216's rules SHALL then decide each write and whether anything is published.
 
 #### Scenario: A flag in the fix round keeps the first worker's transcript unwritten
@@ -1616,10 +1616,11 @@ way, and a late request for review, are acts of their own and not part of an ear
 ### Requirement: A step refused for a seat waits in its process up to an hour
 
 Where the gate refuses a read, a fix round or a step's call after a run's worker, or a seat's
-limit cuts one off, for a cause that ends without a person (*A refused read waits in silence
-only where the wait ends by itself*), the run SHALL keep its claim and tree and ask the gate
-again for at most 60 minutes from the first refusal. Where that time passes, or every seat the
-role draws on names a reset after those 60 minutes, the run SHALL end without publishing.
+limit cuts one off, for a cause that ends without a person (a window, reserve, share or mention
+bound), the run SHALL keep its claim and tree and ask the gate again, checking each time for a
+stop and its claim, at most 60 minutes in all from the run's first refusal. Where that time
+passes, or every seat the role draws on names a reset after those 60 minutes, the run SHALL end
+without publishing.
 
 #### Scenario: A seat that resets within the hour runs the read
 
@@ -1652,8 +1653,8 @@ prose pass.
 A two-phase run that ends without publishing SHALL push nothing, defer nothing, post only a
 handoff `seat-budget`, `stuck-conditions` or #171 requires for its cause, and release its claim.
 Any Igor serving the role MAY then take the item for a new run, which, where no pull request is
-open, starts on a fresh branch. A process that dies holding the claim leaves it to
-`role-process`'s *A process that takes over adopts or gives back every claim of its role*.
+open, starts on a fresh branch. A process that dies holding the claim leaves it to #242's
+`role-process` rule *A process that takes over adopts or gives back every claim of its role*.
 
 #### Scenario: A first run whose read waited past the hour is started over
 
@@ -1749,7 +1750,9 @@ answering that mention for
 
 - **WHEN** a mention's run committed its edit, and answering for that requester has spent what
   `requester_share` allows before the read's run starts
-- **THEN** the read's run is not started in that cycle
+- **THEN** the read waits in the run's process without a reply, as a read refused for a seat
+  does, since the bound is a cause that ends without a person; where the bound is still
+  spent after the hour the run ends without publishing
 
 #### Scenario: A pickup's read is not bounded by the shares
 
@@ -1899,8 +1902,9 @@ read's run, a fix round and an archive step count as workers here.
 
 ### Requirement: A step the gate still refuses costs the run and not the item
 
-Where the budget gate still refuses a step's call between a worker's end and the run's push
-once the run's wait has passed, or a seat's limit cuts the call off, the step SHALL count
+Where the budget gate still refuses a step's call between a worker's end and the run's push, or
+a seat's limit cuts the call off, once the run's wait has ended or for a cause that needs a
+person, the step SHALL count
 neither as refusing a text nor as one that cannot be run. Where an earlier work of the run
 passed its step, the run SHALL push that work alone and post no handoff. Otherwise it SHALL end
 without publishing (*A run that ends without publishing is started over*).
@@ -1945,7 +1949,8 @@ run, and the run SHALL go on as the rule for that stop or that lost claim has it
 The loop SHALL commit the worker's work in the run's tree and SHALL push it only once the run's
 last read that is due is recorded, with the read's commit and any archive commit, in one push.
 A run that opens a pull request SHALL open it as that push lands: ready where the role's
-`allow` lists `pr`, and else as a draft. Review SHALL then be requested (*Review is requested
+`allow` lists `pr` and no other rule in force, such as the lost-claim draft, makes it a draft,
+and else as a draft. Review SHALL then be requested (*Review is requested
 only from those whose review counts*).
 
 #### Scenario: The pull request opens only once its read is recorded
@@ -1984,7 +1989,7 @@ a `check` row with `met: true` that names the repository.
 
 Where a stop is said, or the claim is lost, after the worker's commit and before the run's
 push, the loop SHALL end the read, the fix round or the archive step then running and discard
-that step's changes. After a stop the run SHALL push nothing, as a stop publishes nothing; after
+that step's changes. After a stop the run SHALL push nothing, as a stop publishes nothing, and make its held writes; after
 a lost claim it SHALL go on as the lost-claim rules of this capability and `task-execution` have
 it, with the commits made before that step.
 
@@ -2025,8 +2030,8 @@ exception to the opening rule of *The worker's work is pushed after its read*.
 
 ### Requirement: A flagged run that loses its claim opens nothing
 
-A run #216 flagged that loses its claim SHALL open no pull request and make none of its held
-writes, an exception to *A two-phase run holds what a flagged run would withhold until it ends*
+A run #216 flagged that loses its claim SHALL push nothing, open no pull request and make only
+the held writes #216 has a flagged run make, an exception to *A two-phase run holds what a flagged run would withhold until it ends*
 and to *An unflagged run that loses its claim offers its work as a draft*.
 
 #### Scenario: A flagged first run that loses its claim opens nothing
@@ -2374,11 +2379,11 @@ refused read waits in silence only where the wait ends by itself* has one posted
 
 ### Requirement: A pull request waiting for its read is resumed for the read
 
-On each cycle, the loop SHALL resume its own open two-phase artifact on which a read is due and
-no run is under way, whatever the in-flight skip says, unless the item is deferred. It SHALL ask
-the budget gate before it claims, and where the gate refuses SHALL claim nothing and post no
-handoff. Otherwise it SHALL claim the item, run the read with its fix round, push their commits,
-and request review as *A read that no run caused is followed by a new review request* has it.
+Each cycle, the loop SHALL resume its own open two-phase artifact where a read is due and no
+run holds the claim, whatever the in-flight skip says, unless the item is deferred. It SHALL ask
+the gate before it claims, and where the gate refuses SHALL claim nothing and post nothing. Otherwise it SHALL claim the item and act as a run does from its read on, with no fix
+round where the change is archived, and request review as *A read that no run caused is
+followed by a new review request* says.
 
 #### Scenario: The read runs when the budget returns
 

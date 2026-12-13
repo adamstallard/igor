@@ -21,7 +21,7 @@
 #
 # To move to another tla2tools.jar release, change TLA_TOOLS_VERSION and
 # TLA_TOOLS_SHA256 together: the checksum step rejects any other file.
-name: TLA+ two-phase finish
+name: TLA+ two-phase lifecycle
 
 on:
   push:
@@ -29,12 +29,12 @@ on:
     paths:
       - 'openspec/changes/follow-the-two-gate-workflow/**'
       - 'openspec/changes/archive/*-follow-the-two-gate-workflow/**'
-      - '.github/workflows/tla-two-phase-finish.yml'
+      - '.github/workflows/tla-two-phase-lifecycle.yml'
   pull_request:
     paths:
       - 'openspec/changes/follow-the-two-gate-workflow/**'
       - 'openspec/changes/archive/*-follow-the-two-gate-workflow/**'
-      - '.github/workflows/tla-two-phase-finish.yml'
+      - '.github/workflows/tla-two-phase-lifecycle.yml'
 
 permissions:
   contents: read

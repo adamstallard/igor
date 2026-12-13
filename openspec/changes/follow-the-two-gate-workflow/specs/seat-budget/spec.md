@@ -2,11 +2,11 @@
 
 ### Requirement: A call admitted with the run before it may spend into the reserve
 
-Where the gate chooses no seat for a read's fix round, the read after the fix round, or a call
+Where the gate picks no seat for a read's fix round, the read after the fix round, or a call
 of a step a change in force adds before a push, it SHALL admit the fix round and the read after
 it on the seat of the read before the fix round, and the step's call on the seat of the latest
-read, fix round or worker's run before it, wherever only a reserve or `budget_share` refuses that seat, whatever
-*The reserve is untouchable* and *`budget_share` is a ceiling, not a reservation* say.
+read, fix round, archive step or worker's run before it, where only a reserve or
+`budget_share` refuses that seat, whatever *The reserve is untouchable* and *`budget_share` is a ceiling, not a reservation* say.
 
 #### Scenario: A fix round spends into the reserve
 
@@ -32,7 +32,8 @@ read, fix round or worker's run before it, wherever only a reserve or `budget_sh
 
 A seat SHALL still refuse the calls of *A call admitted with the run before it may spend into
 the reserve*, whatever that requirement says, where it is at 100% of a window, where it is passed over for want of usage figures,
-and where #171 has removed its file or its file no longer lists the role.
+where #171 has removed its file or its file no longer lists the role, and where it is passed over
+because a worker running now spends from it.
 
 #### Scenario: A fix round does not run on a seat with no reading of a window
 

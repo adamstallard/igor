@@ -111,8 +111,9 @@ is one).
 process that started it*). Where a step cannot be taken there, the run ends without publishing:
 it pushes nothing, defers nothing and releases its claim in silence, posting only a handoff
 that `seat-budget`, `stuck-conditions` or #171 requires for the cause it ended on. Any Igor serving the role may then take the item for
-a new run, which passes every gate a new run passes and starts on a fresh branch where no pull
-request is open (*A run that ends without publishing is started over*). Where a first run, or
+a new run, which passes the gates of its kind (a new run's for a first run or a build, a resumed
+item's for a revision or phase two) and starts on the open pull request's head, or on a fresh
+branch where none is open (*A run that ends without publishing is started over*). Where a first run, or
 a build (phase two on a fresh `-build` branch), ends so, the watermark of the item's source
 stays below the item, so a later cycle finds it again.
 
@@ -125,10 +126,13 @@ written, and rules for each step a later cycle could take or skip. Each review r
 rules found new cases where two of them disagreed.
 
 **A process that dies holding a claim.** Its run ends with the process. Nothing of the run is
-on the code host unless the process died between its push and its review request. The claim
+on the code host unless the process died after its push, in one of two places: before the pull
+request opened, which leaves a branch the next first run leaves alone and does not build on; or
+after it opened and before its review request. The claim
 stays on the item until `role-process`'s *A process that takes over adopts or gives back every
-claim of its role* (#242) adopts it. `main` has no rule that frees a dead process's claim, so
-until #242 is in force such an item stays claimed until a person removes the claim.
+claim of its role* (#242) adopts it: the adopting process catches up an item whose pull request
+is open and gives the claim back, and triages any other item again, so the run is started over.
+This change may cite #242's rule because #242 archives before it in issue #204's order.
 
 **What a run holds.** A run keeps the texts #216 withholds from a flagged run in its held store,
 the memory of its own process, written to no file (*The held store lives only in the run's
@@ -149,7 +153,8 @@ written then, since no later cycle finishes the run.
 **A refused step waits in its process for up to an hour** (*A step refused for a seat waits in
 its process up to an hour*). A fix round, the read after it and a step's call are admitted on
 the seat of the call before them where only a reserve or `budget_share` refuses it, so the
-refusals left for them are a seat at 100% of a window, a seat with no usage figures, and a
+refusals left for them are a seat that #242 passes over because a worker running now spends
+from it, #140's two bounds on a mention's run, a seat at 100% of a window, a seat with no usage figures, and a
 removed seat file. The first read goes to the gate as a new run, so spent headroom or a spent
 `budget_share` can refuse it as well. Each of these but a removed seat file ends without a
 person; a removed seat file ends without one only where another seat the role draws on is

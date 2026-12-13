@@ -11,8 +11,8 @@ unlike those on other hosts.
 
 #### Scenario: A missing spec-check becomes a condition with no handoff posted
 
-- **WHEN** spec-check's script could not run on as many cycles as handoffs with one cure key
-  open a condition, and no handoff was posted for it
+- **WHEN** spec-check's script could not run as many times as the count of handoffs that
+  opens a condition under one cure key, and no handoff was posted for it
 - **THEN** the condition for that key opens, and the role's processes on the host that lacks
   the script take no new item
 - **AND** the stop names as its cure installing spec-check and an `openspec` no older than
@@ -27,7 +27,11 @@ unlike those on other hosts.
 
 ### Requirement: A cycle on which the script runs ends the spec-check key's count
 
-While no condition is open under the spec-check cure key, a cycle on which an instance calls spec-check's script and the script runs SHALL end that instance's count under the key. No other event SHALL end it, not even the clean run that ends an instance's count under *A failed worker spawn is a condition on its instance*. Likewise the script's running SHALL end no other key's count.
+While no condition is open under the spec-check cure key, a cycle on which an instance calls
+spec-check's script and it runs SHALL end that instance's count under the key, by a
+`check` row with `met: false` that the loop appends under the key. No other event SHALL end that count, not even the clean run that ends an instance's count under
+*A failed worker spawn is a condition on its instance*, since a clean run need not call the
+script. Nor SHALL the script's running end another key's count.
 
 #### Scenario: A cycle on which the script runs ends the count
 
@@ -99,7 +103,7 @@ While an open condition stops a role or its instance from taking items, a resume
 role's artifacts for a read, a revision or phase two SHALL count as taking an item, which a
 stopped role does only as its probe; a held mention waiting SHALL get the probe first. The condition
 of *A draft-only role on a repository without drafts is a condition on the role* holds back no
-resume.
+resume, nor any build but one in a repository its rows name.
 
 #### Scenario: Waiting reads are not all tried while the condition is open
 

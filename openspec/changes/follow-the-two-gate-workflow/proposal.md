@@ -67,23 +67,28 @@ measured yet, each with a fallback.
   open change and open pull request. A commit
   carrying the read's `Spec-check:` trailer records that the read covered the change. The
   loop starts that reader as a separate run, after the worker's run, and pushes the item's run's
-  commits and requests review only once such a commit is made.
+  commits and requests review only once every read the change is due has been recorded by such a commit.
 - **A run finishes in the process that started it, or starts over.** Every step of a run, from
   its worker to its review request or reply, runs in the process that claimed the item. A step the
   budget gate refuses because of a seat's state waits in that process for up to an hour. Where a step cannot be taken, the run ends
-  without publishing: it pushes nothing, releases its claim in silence, and any Igor serving
+  without publishing: it pushes nothing, releases its claim in silence save for a handoff
+  `seat-budget`, `stuck-conditions` or #171 requires for its cause, and any Igor serving
   the role may take the item for a new run. No later cycle resumes or finishes a run.
 - **Until a run ends, it publishes none of the texts #216 would withhold were the run later
   flagged.** #216 flags a run that met a sensitive question, and a flagged run withholds its
   transcript and any excerpt of its work. A two-phase run keeps those texts in the memory of
   its own process and publishes them only as it ends; #216's rules decide what a flagged run
   writes.
-- **The in-flight skip gains a second exception.** An Igor's own phase-one artifact carrying a
+- **The in-flight skip gains exceptions for two-phase artifacts.** An Igor's own phase-one artifact carrying a
   current approval or change request is resumed rather than skipped, as an artifact of its own
-  that stopped merging already is. So is one past phase one that carries a change request.
+  that can no longer merge already is. So is one past phase one that carries a change request, and
+  any own two-phase artifact on which a consistency read is due.
 
 This change is stacked on seven open changes, as this proposal's `Builds on:` lines say: #175,
-#228, #82, #100, #140, #257 and #141. It needs nothing of #100's own; #140 builds on it.
+#228, #82, #100, #140, #257 and #141. It needs nothing of #100's own: #100 is listed only because
+#140 builds on it. It also cites #242's `role-process` for the adoption of a dead process's
+claims, without building on #242, since it modifies nothing of #242's and #242 archives before
+it in issue #204's order.
 
 One of #175's rules reaches a file this change adds. Phase two's worker, before the archive step of the change it builds, lists in one file the issues to open for unfinished tasks, and the loop reads that file.
 #175's `worker-user` has the Igor refuse any file from a worker that is a link, so that a
@@ -140,7 +145,8 @@ must fail.
 
 - `work-triage`: the in-flight skip admits an Igor's own two-phase artifact carrying a review
   the Igor acts on, alongside its own artifact that cannot merge. At phase one that review is an
-  approval or a change request; past phase one, a change request. The rule for when a
+  approval or a change request; past phase one, a change request. The Igor's own two-phase
+  artifact on which a read is due is resumed for the read. The rule for when a
   handed-back item may be worked again gains three two-phase exceptions.
 - `task-execution`: an artifact carries every change the worker made, except where phase one
   confines it to the specification path. Where the Igor loses its claim on the item during a
@@ -174,8 +180,11 @@ must fail.
 - The GitHub adapter reads reviews and the head commit of an artifact in the discovery request
   it already makes. It also makes one permission read per reviewer, cached for the cycle. That
   read is shared with `directed-interaction`, which needs it and has not built it.
-- A two-phase item costs two worker runs instead of one, plus one for each round of changes. Each
-  goes through the budget gate as a separate spend.
+- A two-phase item costs two worker runs instead of one, plus one for each round of changes,
+  and each of those runs adds its consistency read, with its fix round where the read finds
+  something, and at phase two the archive step. The budget gate admits each run on
+  its own, except that a fix round, and a step's call before the push, may be admitted on the
+  seat of the run before it.
 - An Igor that serves a two-phase role needs `openspec` and the spec-check skill on the
   machine it runs on. This change's tasks install both in the Igor's Docker image and
   describe both in `docs/deployment.md`.

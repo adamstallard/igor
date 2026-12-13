@@ -80,7 +80,7 @@
   keeps them in a store no reader of the code host or the state branch sees, writes them only
   as it ends unflagged, and opens its pull request only then. The store is its process's memory,
   so a run whose process dies has published nothing and is started over.
-  #188's action log is held with them. #188 writes a log
+  #188's action log is held with them, since #216 reduces that log for a flagged run. #188 writes a log
   for every run that started the worker, and a log written before the run ends would therefore
   publish the first worker's commands and output before a fix round could flag the run.
   ([#188's rule at commit f521f166](https://github.com/adamstallard/igor/blob/f521f166311d3f9f2264343e4a33330816f90814/openspec/changes/keep-action-log/specs/task-execution/spec.md#L3-L8)).
@@ -185,8 +185,7 @@
   run and defer nothing.
   Rejected: letting the gate refuse the step as it refuses any call, for the repeated
   worker runs described. Also rejected, for a seat that still refuses: handing the item back and
-  deferring it until a person answers, though no person is needed; and, for the item's
-  worker, pushing nothing with no handoff, which `graceful-handoff` forbids for a claimed item.
+  deferring it until a person answers, though no person is needed.
   Evidence: at commit [9594a11b](https://github.com/adamstallard/igor/pull/150/commits/9594a11b) of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150), the change's requirement *A run whose text its step refuses has failed before it published* has a run whose step "cannot be run" push nothing and its item deferred, and a step the gate refuses was such a step.
 - **Rationale: Phase one keeps worker-user's stops on a path it drops.**
   Phase one sets aside the rules that would refuse a run over a path it does not carry, since
@@ -229,8 +228,8 @@
 - **Rationale: A step ended by a removed seat file waits for a seat.**
   A removed seat file ends the step running on it, as #171's *A removed seat file always takes
   effect* requires of every worker, while the Igor itself keeps running; each model step counts
-  as a worker there. #171's handoff for it defers nothing, since a seat the role still draws on,
-  not a person's answer, ends the wait, so the run waits in its process for another seat as a
+  as a worker there. This change has #171's handoff for the ended step defer nothing: a seat the role still draws
+  on, not a person's answer, ends the wait, so the run waits in its process for another seat as a
   refused step does. #216 flags the run, since its step ended before its completed report.
   Rejected: counting it as a kill, which posts nothing, and leaves #171's handoff unposted.
   Evidence: [#171's seat-budget spec at commit 5b83ea47](https://github.com/adamstallard/igor/blob/5b83ea47/openspec/changes/seat-files/specs/seat-budget/spec.md) ends every worker using a removed seat and hands off its item.
@@ -247,8 +246,10 @@
   Evidence: the split reads of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) from commit d153540c to 377d5ed8 each found new contradictions in that lifecycle, among them a holder rule too narrow after a takeover and too wide for two checkouts on a host, and an end row written while waiting that conflicts with #188's and #189's rows.
 - **Rationale: A step refused for a seat waits in its process up to an hour.**
   After a run's worker, the gate refuses its fix round, the read after it or a step's call only
-  for a seat at 100% of a window, a seat with no usage figures, or a removed seat file, since
-  those are admitted with the call before them otherwise; its first read it may refuse for a
+  for a seat at 100% of a window, a seat with no usage figures, a removed seat file, or a seat
+  #242 passes over because a worker running now spends from it, and for a mention's
+  run the two bounds of #140 as well, since
+  for any other cause those calls are admitted on the seat of the call before them; its first read it may refuse for a
   reserve or the role's `budget_share` too, which end as usage windows roll. A wait holds a
   worker slot and the run's tree. A session window is five hours, so a seat refused at an
   unknown point of its window comes back within five hours; an hour waits out the resets in the
@@ -262,7 +263,10 @@
   The sweep deletes a tree whose root is older than one worker's longest life plus an hour,
   measuring the newest of the root's birth, modification and change times. A two-phase run's
   tree serves its worker, its reads, its fix round, its archive step and any wait, which can
-  together outlast that, so the run renews the root's modification time as it goes.
+  together outlast that, so the run renews the root's modification time as it goes. #242
+  has a serving process sweep only trees no worker slot names, but `igor run` and other
+  checkouts still sweep by age alone, so the renewal is still needed; and under #242 that age is
+  no longer an upper bound on how long a tree is in use.
   Rejected: raising the sweep's threshold, which leaves a dead process's tree on disk longer for
   every role.
   Evidence: [src/sweep.ts](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/sweep.ts#L25) sets the threshold to the ceiling plus an hour, and [line 96](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/sweep.ts#L96) takes the newest of the three times.

@@ -46,8 +46,9 @@ comment about the hand-over.
 
 Where `two-phase-workflow` has a run end without publishing (*A run that ends without
 publishing is started over*), the Igor SHALL release its claim and SHALL NOT say so on the item,
-whatever *A claim that cannot be kept is given back, out loud* says. This silence withholds no
-handoff that `two-phase-workflow` has such a run post.
+whatever *A claim that cannot be kept is given back, out loud* says, save that a release that
+fails is still said as that requirement has it. This silence withholds no handoff a rule in
+force has such a run post.
 
 #### Scenario: A read the budget refused ends the run with a silent release
 
