@@ -187,9 +187,21 @@ no second condition and clears nothing.
   approval
 - **THEN** the build starts as usual, and is not the condition's probe
 - **AND** where its repository offers no drafts, the code host refuses the build's draft, which
-  meets the condition again and so starts a new cooldown: though the build began after the stop,
-  its row counts in the cooldown it lands in, as a run begun before the stop counts under #228's
-  *A run already under way counts in the cooldown it lands in*
+  meets the condition again, as *A build the drafts condition lets start counts its refused
+  draft* has it
+
+### Requirement: A build the drafts condition lets start counts its refused draft
+
+While the drafts condition stops the role, a build that the condition lets start and whose draft
+is refused SHALL meet the condition in the cooldown its row lands in, as #228's *A run already
+under way counts in the cooldown it lands in* counts a run begun before the condition stopped
+the role, though the build began after.
+
+#### Scenario: A build's refused draft meets the condition
+
+- **WHEN** the drafts condition is open, and a build after a merged specification, in a
+  repository that offers no drafts, has its draft refused
+- **THEN** its row meets the condition in the cooldown it lands in, and is not the probe
 
 ### Requirement: The drafts condition holds back only a mention that would start a first run
 
@@ -209,7 +221,8 @@ with no artifact of the Igor's open or merged* decides, and SHALL take none as i
   issue on which the Igor has opened no two-phase artifact that is open or merged
 - **THEN** the mention is held back as a first run is, gets the paused reply, and is not the condition's probe
 - **AND** where it asks the Igor to work that issue, a pickup, it is held and replied to all the
-  same, though `directed-interaction`'s pause rule holds only mentions it counts as answering
+  same, since `directed-interaction`'s pause rule holds pickups as it holds answering mentions;
+  of either kind, the drafts condition holds only those that would start a first run
 
 ### Requirement: The drafts condition's probe is a new issue, from a refusing repository first
 
@@ -242,7 +255,7 @@ The probe under `role:<role>:drafts` SHALL be a first run on an issue, perhaps t
 
 ### Requirement: A drafts probe that settles nothing is followed by a cooldown
 
-Where the drafts probe's run opens no pull request and has no draft refused, the condition SHALL stay open and the next probe SHALL wait a cooldown, not probe at once, as exceptions to *A condition clears by not recurring, and a probe is what observes that* and *Which probe runs settle a condition*. The cooldown SHALL last as long as the one before this probe, from the probe's run row (its end row), which becomes its occurrence row under *A row that starts a cooldown is its occurrence row*.
+Where the drafts probe's run opens no pull request and has no draft refused, the condition SHALL stay open and the next probe SHALL wait a cooldown, as exceptions to *A condition clears by not recurring, and a probe is what observes that*, *Which probe runs settle a condition* and *A row that starts a cooldown is its occurrence row*. The cooldown SHALL last as long as the one before this probe, from the probe's run row, which is the new cooldown's occurrence row.
 
 #### Scenario: A probe that opens no pull request settles nothing
 
@@ -252,11 +265,19 @@ Where the drafts probe's run opens no pull request and has no draft refused, the
   open, and the next issue chosen as the requirement above chooses is the probe only after a
   cooldown of the same length, not at once: each probe costs a worker's whole run
 
+#### Scenario: A run row landing after its probe row ended for good starts no cooldown
+
+- **WHEN** a drafts probe's run opens no pull request, and its end row lands after #228's
+  14-minute gap has already ended its probe row for good
+- **THEN** no further cooldown starts from that row, as #228's *A lapsed probe row stays ended*
+  has it, and the probe is due
+
 ### Requirement: A taken drafts probe's void row starts a further cooldown
 
 Where a void row recording its item taken ends a drafts probe row, the condition SHALL stay open,
-and that void row SHALL start a further cooldown, as long as the cooldown before that probe, and be the new cooldown's occurrence row, since the taken item cost a worker's run, as an exception to #228's *Which probe runs settle a condition*, under which a
-voided probe item settles nothing. A void row recording its item never taken SHALL start no
+and that void row SHALL start a further cooldown, as long as the cooldown before that probe, and
+be its occurrence row. This is an exception to #228's *Which probe runs settle a condition*,
+under which a voided probe item settles nothing; a taken item spent the probe as a run would. A void row recording its item never taken SHALL start no
 cooldown, and the next probe may be taken at once.
 
 #### Scenario: A taken drafts probe voided after its pull request opened waits a cooldown

@@ -341,8 +341,8 @@
   security stops, which keep the Igor from reading through, or running, what the worker
   controls. The fourth, the unreadable file, is kept with them so that a phase-one run stops
   wherever any other run stops on a path the worker left: #175 applies all four to every
-  changed path, the unreadable-file stop only while the run holds its claim, and a phase-one run that holds its claim is stopped by them wherever a run of any other kind that holds its claim is. It never commits a
-  path phase one drops. After a lost claim an unreadable file stops no run, phase-one or other: under #120's rules for a lost claim, the run leaves it out and names it in the message it posts on finding its claim lost, because #175's unreadable-file stop defers to #120, which refuses an unreadable path only for a run that holds its claim.
+  changed path, and a phase-one run that holds its claim is stopped by the four wherever a run of any other kind that holds its claim is. A phase-one run never commits a
+  path phase one drops. After a lost claim an unreadable file stops no run, phase-one or other: under #120's rules for a lost claim, the run leaves it out and names it in the message it posts on finding its claim lost, because #120 refuses an unreadable path only for a run that holds its claim; this is an exception to #175's scenario *A file the worker made unreadable is not dropped*, whose line that no artifact is published without the file assumes a held claim.
   Rejected: dropping the path and publishing, which reads nothing from it but would make a
   phase-one run the one kind of run that publishes past those stops.
   Evidence: [#175's *The Igor reads no file on the worker's behalf through a link*](https://github.com/adamstallard/igor/blob/99ba4cf662f95efe49755544337acc25cbbb2e94/openspec/changes/worker-user/specs/task-execution/spec.md#L209-L271) at commit 99ba4cf6 says "A changed path beneath a link, or with more than one hard link, SHALL stop the run", and its scenario *A file the worker made unreadable is not dropped* stops the run on a file the Igor cannot read

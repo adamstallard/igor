@@ -83,10 +83,10 @@ file on the worker's behalf through a link*), an unreadable file while the run h
   holds its claim
 - **THEN** the run stops, naming the nested repository, and nothing is published
 
-### Requirement: A phase-one run that lost its claim stops as any run does
+### Requirement: A phase-one run that lost its claim stops as any run does, save on an unreadable file
 
 After a lost claim, a phase-one run SHALL stop on #175's link, hard-link and nested-repository
-stops as any run does. An unreadable file SHALL NOT stop it, as an unreadable file stops no run that lost its claim: #175's scenario *A file the worker made unreadable is not dropped* defers to #120, and under #120's rules for a lost claim the run leaves the file out and names it in the message it posts on finding its claim lost. The run
+stops as any run does. An unreadable file SHALL NOT stop it, as for any run that lost its claim, an exception to #175's scenario *A file the worker made unreadable is not dropped*: under #120's rules for a lost claim the run leaves the file out and names it in the message it posts on finding its claim lost. The run
 SHALL commit nothing outside the specification path.
 
 #### Scenario: A phase-one run that lost its claim still stops on a hard-linked file
@@ -2987,7 +2987,7 @@ require for a worker's run so refused or failed, and no more.
 
 ### Requirement: A two-phase probe run writes its run row at the step that observes its key
 
-A drafts or spec-check probe run SHALL write, at the step observing its key (the later step where it probes both), one row that ends all its probe rows (one per key it probes), as *A row that names probe rows as ending them is their run row* has it; no later row of the run SHALL name a probe row as ending it. The drafts key's step SHALL be the pull request opening or its draft refused; *The spec-check key's step is the script's call, or a read's first model
+A two-phase probe run SHALL write, at the step observing its key (where it probes both keys, the later step), one row ending all its probe rows (one per key), as *A row that names probe rows as ending them is their run row* has it; no later row SHALL name any probe row as one it ends. The drafts key's step SHALL be the pull request opening, or the draft's refusal where `allow` lacks `pr`; *The spec-check key's step is the script's call, or a read's first model
 call* gives the spec-check key's.
 
 #### Scenario: A drafts probe's run row lands when its pull request opens
@@ -3044,8 +3044,7 @@ drafts key *A drafts probe that settles nothing is followed by a cooldown* appli
 
 ### Requirement: A two-phase probe run whose step row fails voids its probe rows
 
-Where a two-phase probe run's step row failed after its last try or was refused outright, (a refusal that may also stop the role), and a fresh read does not show it, the run SHALL void its probe rows, each recording its item taken, and go on.
-No later row of the run SHALL name the voided rows as ending them, as an exception to #228's *A probe row names its bid, and a void row the probe row it ends*, which would have a later run row name them. A probe row whose void row fails lapses.
+Where a two-phase probe run's step row failed after its last try or was refused outright, and a fresh read of the execution log does not show it, the run SHALL void its probe rows and go on, each void row recording its item taken, as #228's *A void row records whether its item was taken* has it for an item taken and ended with no run row. No later row of the run SHALL name the voided rows as ending them. A probe row whose void row fails lapses.
 
 #### Scenario: A drafts probe whose pull request opened but whose row failed is voided
 
@@ -3064,14 +3063,14 @@ No later row of the run SHALL name the voided rows as ending them, as an excepti
   after its last try
 - **THEN** the run appends a void row naming the probe row, and the condition stays open
 - **AND** the handoff's entry is written on its own, carrying `role:<role>:drafts` and the
-  repository, as an ordinary run's row
+  repository, as a row continuing the probe item's run
 
 ### Requirement: A step row that lands beside its void rows counts as no run
 
 Where a probe run's step row, given up on after its last try, lands anyway, and a void row of the same run names the same probe rows, in either storage order,
 that row SHALL settle nothing and count as no run, and each void row SHALL stay the row ending its
 probe row, as exceptions to #228's *A row that names probe rows as ending them is their run row*
-and *An occurrence row carries an identifier, and a cooldown has one occurrence row*.
+and *A row that starts a cooldown is its occurrence row*.
 
 #### Scenario: A step row that lands after its void rows settles nothing
 
@@ -3082,6 +3081,14 @@ and *An occurrence row carries an identifier, and a cooldown has one occurrence 
 - **AND** the void row stays the row that ends the probe row
 - **AND** the late row is no occurrence row, though as a run row meeting the condition it would
   be one
+
+#### Scenario: A step row stored before its void row still counts as no run
+
+- **WHEN** a spec-check probe's step row got no answer on its last try, a fresh read did not
+  show it, and the row then lands between that read and the void row the run appends, so it is
+  stored first
+- **THEN** a reader of the log, such as `conditionOf`, counts the step row as no run, since the
+  void row of the same run names the same probe row, and the void row ends the probe row
 
 ### Requirement: A probe run's later rows carry the probe rows they follow
 
@@ -3100,11 +3107,10 @@ row, or after it gave up on voiding them, SHALL name those probe rows in the ded
 
 ### Requirement: A probe run's rows after its void count as continuing its run
 
-The rows a two-phase probe run writes after it voided its probe rows, or after it gave up on voiding them, SHALL count not as the probe's
-rows but as #228's *A row that continues a probe item's run is no run already under way*
-counts a row continuing a probe item's run, even where they carry the cure key of a probe row it voided; where
-the void row failed and the run gave up on voiding, the probe rows' lapse stands in for the
-row ending them, the later rows counting from it as from a void row.
+The rows a two-phase probe run writes after it voided its probe rows, or after it gave up on voiding them, SHALL count as #228's *A row that continues a probe item's run is no run already under way*
+counts a row continuing a probe item's run, even carrying a voided probe row's cure key; where
+the run gave up on voiding them, its rows SHALL count as continuing rows before the probe rows lapse as well as
+after, extending #228's rule past rows written once probe rows have ended.
 
 #### Scenario: A voided spec-check probe that meets the fault later settles nothing
 
