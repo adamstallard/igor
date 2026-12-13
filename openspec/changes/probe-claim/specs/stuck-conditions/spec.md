@@ -594,12 +594,11 @@ cooldown longer than the judged one; where none clears or meets it, a later prob
 
 ### Requirement: Only a probe run clears, and a meeting row naming no probe row is a recurrence
 
-For a condition cleared by probes, only a probe item's run row SHALL count as clearing, save a
-`check` row another change makes a probe. Each row of a run naming no probe row, a run already under
-way whenever it began, and a `check` row that is no probe, SHALL enter no verdict. Such a row
-meeting the condition SHALL be a recurrence in the cooldown of the latest occurrence row before it
-in storage order, or, where a read shows that cooldown judged clearing, count toward the recurrence
-threshold.
+For a condition cleared by probes, only a probe run row SHALL count as clearing, save a `check` row
+another change makes a probe of it. For such a condition, a row of a run naming no probe row (a run
+already under way, whenever begun) and a `check` row that is no probe SHALL enter no verdict, and
+one meeting the condition SHALL be a recurrence in the cooldown of the latest occurrence row before
+it in storage order. After any clear, that cooldown's first meeting row SHALL start the next one.
 
 #### Scenario: A clearing run already under way settles nothing
 
@@ -616,12 +615,12 @@ threshold.
 - **THEN** the first row is the occurrence row starting the next cooldown, the probe item's row
   counts as no further recurrence, and the probe is due again only once the new cooldown passes
 
-#### Scenario: A meeting row landing after a clearing judgement counts toward reopening the condition
+#### Scenario: A meeting row landing after a clearing judgement starts the next cooldown
 
 - **WHEN** a cooldown is judged clearing, and a run already under way then lands a row that meets
-  the condition, filed in that cooldown before the judgement row
-- **THEN** the judgement stands, since that row enters no verdict, and the row counts as one
-  recurrence toward the recurrence threshold that reopens the condition
+  the condition, landing after the judgement but filed in that cooldown ahead of the judgement row
+- **THEN** the judgement row's verdict is not changed, since that row enters no verdict, and the
+  row is the occurrence row starting the next cooldown, so the scope stops again
 
 #### Scenario: A meeting check row is a recurrence
 

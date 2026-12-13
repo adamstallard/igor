@@ -166,14 +166,15 @@
       enter no judgement's verdict, whenever they land: a run row that names no probe row, whether
       its run began before its condition stopped the scope or since, such as a catch-up run, and a
       `check` row that is no probe. One that meets the condition counts only as a recurrence, in
-      the cooldown whose occurrence row is the latest before it in storage order. Where a read of
-      the log shows that cooldown judged as clearing, wherever the judgement row is filed, the row
-      starts no cooldown and counts instead toward the recurrence threshold, as `conditionOf` on
-      main counts meeting rows after a clean row. One
+      the cooldown whose occurrence row is the latest before it in storage order. A clear, judged
+      or another way, does not change which cooldown the row counts in, nor which row starts the
+      next: the cooldown's first meeting row of any kind in storage order starts it. Unlike main,
+      where meeting rows after a clear count toward a recurrence threshold, no threshold applies
+      here. One
       that does not meet the condition settles nothing. A seat probe's `check` row, which #143's requirement makes a probe of the seat's credential
       condition, clears that condition as #143 says. Tests: *A
       clearing run already under way settles nothing*, *A meeting run already under way starts a
-      new cooldown*, *A meeting row landing after a clearing judgement counts toward reopening the condition*, *A meeting check row is a recurrence* and *A check row that is no probe and
+      new cooldown*, *A meeting row landing after a clearing judgement starts the next cooldown*, *A meeting check row is a recurrence* and *A check row that is no probe and
       finds no recurrence settles nothing*
 
 ## 3. Tests

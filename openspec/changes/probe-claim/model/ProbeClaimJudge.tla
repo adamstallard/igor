@@ -70,21 +70,22 @@
 (* names no probe row ("Only a probe run clears, and a meeting row naming *)
 (* no probe row is a recurrence"), at any time, even after the judgement. *)
 (* A clearing one settles nothing. A meeting one is a recurrence, counted *)
-(* in the cooldown whose occurrence row is the latest before it. With     *)
-(* ClearEndsCooldown TRUE, as specified, where the log shows that         *)
-(* cooldown judged as clearing, the meeting row starts no cooldown; the   *)
-(* spec has it count toward the recurrence threshold, which the model     *)
-(* does not represent. With UnderInVerdict FALSE, as specified, neither   *)
-(* kind of row enters a judgement's verdict, so JudgedTogether,           *)
-(* JudgementsAgree and NeverReopened hold by construction for these rows. *)
-(* Those rows can change only the walk's cooldown numbering, and          *)
-(* OneOccurrencePerRun counts only rows whose id is a probe's, so it      *)
-(* reads them only through that numbering; with LaterRowsName FALSE a     *)
-(* probe run's later row is such a row, and that is where                 *)
-(* OneOccurrencePerRun can fail. With UnderInVerdict TRUE a meeting one   *)
-(* enters the verdict and counts as settling, and TLC finds a clearing    *)
-(* judgement contradicted by such a row landing after it, in              *)
-(* negative/NoRecurrenceOnlyJudge.cfg.                                    *)
+(* in the cooldown whose occurrence row is the latest before it, and      *)
+(* where it is that cooldown's first counted meeting row it starts the    *)
+(* next cooldown. That holds too where cooldown 0 was judged as clearing, *)
+(* the only clear this model has; the spec says the same of a clear       *)
+(* another way. With UnderInVerdict FALSE, as specified, neither kind of  *)
+(* row enters a judgement's verdict, so these rows can never be what      *)
+(* makes JudgedTogether, JudgementsAgree or NeverReopened fail. They can  *)
+(* change only the cooldown numbering of Walk, defined below, and they    *)
+(* never start a cooldown in place of a probe run's row, since a probe    *)
+(* run row's cooldown is 0 whatever precedes it. OneOccurrencePerRun      *)
+(* counts only rows whose id is a probe's. With LaterRowsName FALSE a     *)
+(* probe run's later row is an "under" row that keeps its probe's id, so  *)
+(* OneOccurrencePerRun counts it, and that is where the property can      *)
+(* fail. With UnderInVerdict TRUE a meeting one enters the verdict and    *)
+(* counts as settling, and TLC finds a clearing judgement contradicted by *)
+(* such a row landing after it, in negative/NoRecurrenceOnlyJudge.cfg.    *)
 (*                                                                        *)
 (* LaterRow(p), at most MaxLater times, lets a probe item's run write one *)
 (* more row after its own run row, as a run of several steps does. With   *)
@@ -142,11 +143,8 @@ CONSTANTS
     UnderRuns,       \* runs that name no probe row, each landing one row
     MaxLater,        \* the most probe runs that write a row after their run row
     LaterRowsName,   \* every row a probe run writes names its probe rows
-    UnderInVerdict,  \* a meeting row of a run naming no probe row enters the
+    UnderInVerdict   \* a meeting row of a run naming no probe row enters the
                      \* judgement's verdict and counts as settling
-    ClearEndsCooldown  \* where the log shows a cooldown judged as clearing, a
-                       \* meeting row of that cooldown, wherever filed, starts
-                       \* no cooldown
 
 Outs == {"met", "clear", "nothing", "void"}
 
@@ -451,15 +449,11 @@ NeverReopened ==
 \* naming no probe row to the cooldown whose occurrence row is the latest before
 \* it, numbered by how many occurrence rows precede it. A counted meeting row
 \* starts the next cooldown where no earlier counted meeting row belongs to the
-\* same cooldown. With ClearEndsCooldown TRUE, as specified, where the log
-\* shows cooldown 0 judged as clearing, a meeting row of cooldown 0 stays in
-\* it but starts no cooldown; the spec has it count toward the recurrence
-\* threshold, which the model does not represent. This reads the whole log, so
-\* a judgement row filed after the meeting row, or landing after it, still
-\* stops it starting a cooldown: a row that started cooldown 1 stops doing so
-\* once a clearing judgement row lands. With ClearEndsCooldown FALSE such a row
-\* starts the next cooldown. Each entry of the walk is
-\* <<position, cooldown, starts>>.
+\* same cooldown. That holds whether or not the log shows cooldown 0 judged
+\* as clearing, the model's only clear: after it, the cooldown's first counted
+\* meeting row still starts the cooldown after the one it belongs to. Each entry
+\* of the walk is <<position, cooldown, starts>>, where starts is TRUE where the
+\* row starts a cooldown.
 \*
 \* UnderWay and LaterRow only append at the end, so no row is filed late ahead
 \* of rows already landed. A late filing would move rows between cooldowns.
@@ -475,9 +469,7 @@ Walk(lg) ==
           ELSE IF ~Counts(i) THEN f[i-1]
           ELSE LET c == IF lg[i].t = "run" THEN 0
                         ELSE Cardinality({x \in f[i-1] : x[3]})
-                   starts == /\ ~\E x \in f[i-1] : x[2] = c
-                             /\ ~(ClearEndsCooldown /\ Cleared(lg) /\ c = 0)
-               IN f[i-1] \cup {<<i, c, starts>>}
+               IN f[i-1] \cup {<<i, c, ~\E x \in f[i-1] : x[2] = c>>}
     IN f[Len(lg)]
 OccurrenceRows(lg) == {x[1] : x \in {y \in Walk(lg) : y[3]}}
 
@@ -490,16 +482,4 @@ OccurrenceRows(lg) == {x[1] : x \in {y \in Walk(lg) : y[3]}}
 \* a run whose run row and later row both meet the condition starting two.
 OneOccurrencePerRun ==
     \A p \in Probes : Cardinality({k \in OccurrenceRows(log) : log[k].id = p}) <= 1
-
-\* Requirement "Only a probe run clears, and a meeting row naming no probe row
-\* is a recurrence", for the part of its scenario "A meeting row landing after a
-\* clearing judgement counts toward reopening the condition" that the model can
-\* state: where the log shows the cooldown judged as clearing, no row starts a
-\* cooldown. The count toward the recurrence threshold is not modelled. The
-\* property reads Walk, which ClearEndsCooldown changes, so its holding in
-\* ProbeClaimJudgeUnderWay.cfg restates the rule. NoRestopAfterClearJudge.cfg,
-\* with the rule off, fails it, which shows only that a meeting row of a run
-\* naming no probe row and a clearing judgement of its cooldown can both be in
-\* the log.
-NoRestopAfterClear == Cleared(log) => OccurrenceRows(log) = {}
 ==============================================================================
