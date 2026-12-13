@@ -4,10 +4,10 @@
 
 The tracker SHALL be the source of truth for what is claimed. Losing discovery state, which
 includes the mentions waiting for an answer, MUST NOT produce a duplicate claim, nor a second
-answer to a mention. Beyond repeated API calls and triage, it MAY cost only two losses that
-`directed-interaction` requirements accept: waiting mentions that *A mentions source with no
-watermark finds what still waits* loses, and the duplicate issue of *A filing run records its
-intent before it files*.
+answer to a mention. Beyond repeated API calls and triage, it MAY cost only losses
+`directed-interaction` accepts: waiting mentions the mentions source's watermark-less read misses,
+the duplicate issue of *A filing run records its intent before it files*, and question records,
+whose options the Igor then refuses.
 
 #### Scenario: State lost entirely
 

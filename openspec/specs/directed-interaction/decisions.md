@@ -253,7 +253,7 @@
   a filing verdict that waits keeps its title in memory. Keeping only the verdict's kind
   would leave the filing run with no title, and asking triage again on every cycle would spend a
   model call each time; triaging again only after a restart spends one call, and only then.
-  Evidence: the kept triage verdict holds only its kind and any chosen option, [directed-interaction spec](spec.md)
+  Evidence: `visibility-guard` keeps a private repository's text off a public state branch, writing a run's records without their content where it cannot rule that out, [#220](https://github.com/adamstallard/igor/pull/220)
 - **Rationale: An issue filed elsewhere for a mention in a private or internal repository copies none of the mention's words.**
   Readers of another repository may have no access
   to a repository that is not public (a private or internal one), so copying the mention's words

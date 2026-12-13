@@ -56,10 +56,11 @@ Where a claim this requires cannot be taken, the mention SHALL get only an answe
 ### Requirement: Work on an Igor's own artifact claims the item the artifact is for
 
 Work a mention gets on an open artifact the Igor authored, a push to that artifact included, SHALL
-first take a claim on the item the artifact is for and triage SHALL judge that item, not the
-artifact. The artifact SHALL hold no claim. An issue the Igor filed counts as an open issue, not as
-its artifact. Where the artifact is for no item, that claim cannot be taken, or the item's
-repository is not public while the role's lore store is, the mention SHALL get only an answer.
+first take a claim on the item the artifact is for, and triage SHALL judge that item, not the
+artifact, which holds no claim. An issue the Igor filed counts as an open issue, not as its
+artifact. Where the artifact is for no item, or the item's repository is not public while the
+role's lore store is, the mention SHALL get only an answer, without triage; where that claim then
+fails, only an answer.
 
 #### Scenario: Triage judges the issue, not the pull request
 
@@ -147,8 +148,8 @@ A mention that may get work, handed on to triage or held back, SHALL wait until 
 as `directed-interaction`'s *A mention waits until it is answered* says, even with
 `conversation_share` at 0, an exception to *A conversation share of 0 turns answering off*. Where
 triage's verdict names a pickup or a filing, it SHALL wait until that run starts. Where it names
-any other run, which counts as answering, and the share is 0, it SHALL stop waiting, unanswered,
-with nothing posted.
+neither and the share is 0, it SHALL stop waiting, unanswered, posting nothing; otherwise it is
+answered.
 
 #### Scenario: A pickup held for a seat with answering off is not lost
 
@@ -305,18 +306,17 @@ mention waiting* says.
 ### Requirement: A run that ends to be started over leaves its mention waiting
 
 A run doing work that a mention started SHALL post no reply, neither an answer nor the failure
-reply, where it ends without publishing because a step could not be taken in the `igor serve`
-process running it, leaving its item for a later run to start over, an exception to
-`directed-interaction`'s *A run a mention starts ends with a reply* and *A mention being answered
-counts as being acted on*. Its end record SHALL say it was left to be started over, and answers
-nothing, so the mention waits.
+reply, where it ends without publishing, leaving its item for a later run to start over, because a
+step another requirement names could not be taken in its `igor serve` process, or because a stop
+under `stuck-conditions`' *A stop ends the runs under way in its scope, unpublished, and they start
+over* ended it. Its end record SHALL say so; that record answers nothing, so the mention waits.
 
 #### Scenario: A run left to be started over posts nothing
 
 - **WHEN** a run a mention started cannot take a step in the `igor serve` process running it,
   ends without publishing, and leaves its item to be started over
 - **THEN** it posts no reply, its end record says it was left to be started over, the mention
-  waits again, and the later run that takes the item answers it
+  waits again, is handed on again, and is answered as any waiting mention is
 
 ### Requirement: A started-over run's handoff answers nothing
 
@@ -449,9 +449,9 @@ go-ahead that lifts a stop.
 While only conditions about a refused command stop the role, every mention that may get work SHALL
 go to triage. Only one that triage gives work other than filing SHALL be held back, with its
 verdict and the pause reply, an exception to *A mention waiting while its role is paused is told
-so*, which holds every mention. With `conversation_share` at 0, only a pickup is held, with no
-reply; other work stops waiting, as *A mention that may get work waits for triage even with
-answering off* says.
+so*. With `conversation_share` at 0, a pickup is held with no reply, and a mention given other work
+but filing stops waiting, as *A mention that may get work waits for triage even with answering off*
+says.
 
 #### Scenario: Under a refused-command condition a mention is held only after triage gives it work
 
@@ -485,8 +485,8 @@ answering off* says.
 ### Requirement: A filing request is filed under a refused-command condition
 
 While only conditions about a refused command stop the role, a mention that triage gives a filing
-SHALL be filed, and answered by its filing run's reply: `stuck-conditions`' *A filing run under a
-refused-command condition settles nothing* says such a condition does not stop a filing run.
+SHALL be filed, and answered by its filing run's reply: `stuck-conditions`' *A refused-command
+condition does not stop a filing run* lets the run go on.
 
 #### Scenario: A filing request under a refused-command condition is filed
 
@@ -649,6 +649,18 @@ concerns, only links. After triage, the run SHALL spend no seat or share, so wai
   mention's words and links to the pull request and that issue, and none of either's text or
   comments
 
+### Requirement: A mention with a filing verdict is not held for a seat
+
+A mention whose triage verdict names a filing SHALL NOT be held back for want of a seat, an
+exception to `directed-interaction`'s *A mention waiting for a seat is told when one returns*, since
+its filing run spends no seat.
+
+#### Scenario: A filing waits for no seat
+
+- **WHEN** a mention's triage verdict names a filing, and then no seat of the role has headroom
+- **THEN** the filing run starts, files the issue and replies, and no reply gives the hour a seat
+  is back
+
 ### Requirement: A filing run takes no claim and is recorded as it starts and ends
 
 A filing run SHALL take no claim. It SHALL write the start and end records that
@@ -681,6 +693,19 @@ crashed run filed, rather than a new model call giving the mention other work.
 - **WHEN** a filing run crashes after `createIssue` opened the issue and before the URL record
 - **THEN** the next cycle starts a filing run for the mention without triage, and that run finds
   the issue and replies with its link
+
+### Requirement: A filing intent with no title is triaged again
+
+Where a mention's filing intent record keeps no title, as where `visibility-guard` wrote it without
+its content for want of a visibility read, and the filing run's listing finds no issue linking the
+mention, the mention SHALL be triaged again for the title, an exception to *A mention with an
+unfinished filing goes back to its filing run*.
+
+#### Scenario: An intent written without its content gets a title from triage
+
+- **WHEN** a filing run's intent record was written without its content, the run stopped before
+  recording the issue's URL, and the listing finds no issue linking the mention
+- **THEN** the mention is triaged again, and a filing run files with the title triage gives
 
 ### Requirement: A filing run passes the deferral gate, and a stop stops it
 
@@ -769,9 +794,9 @@ where one links the mention, record its URL and reply with it. It SHALL never se
 
 Where the execution log records an issue filed for a mention, no reply answers the mention, the
 mention is not marked unanswerable, and no run the mention started is under way, the process
-serving the role in the cycle that finds this SHALL post a fixed reply with the issue's link,
-starting no run and spending no share. Where that reply fails, the process SHALL mark the mention
-unanswerable, with no retry.
+serving the role SHALL post a fixed reply with the issue's link, starting no run and spending no
+share. While a condition other than a refused-command one stops the role, whose posts it forbids,
+the process SHALL wait to post it. Where the reply fails, it SHALL mark the mention unanswerable.
 
 #### Scenario: Filed, but the reply was never posted
 

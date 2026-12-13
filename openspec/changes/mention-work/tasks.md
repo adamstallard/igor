@@ -112,6 +112,14 @@
       none is free, so the answer is not lost
 - [ ] 1.11 Add to `work-discovery`'s *State is a cache and correctness never depends on it* the
       second issue a lost state branch may cost despite 4.2's intent record, as the spec delta says
+- [ ] 1.12 Hold no mention whose triage verdict names a filing for want of a seat. Where a filing
+      intent record keeps no title, as where `visibility-guard` wrote it without its content, and
+      the filing run's listing finds no issue linking the mention, triage the mention again for a title. Post
+      no fixed reply for a filed issue while a condition other than a refused-command one stops
+      the role, and post it once the condition clears. Treat a run that
+      a `stuck-conditions` stop ends, under `stuck-conditions`' *A stop ends the runs under way
+      in its scope, unpublished, and they start over*, which probe-claim (#228) adds, as left to be started over (1.5), and let neither
+      that stop nor a refused-command condition end a filing run
 
 ## 2. Budget
 
