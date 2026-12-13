@@ -107,7 +107,8 @@
       Never hold one the role will not answer, such as any where its `allow` lacks `comment`. Reply once with the
       earliest hour a seat is back, marked approximate where a `seat-budget` handoff would mark
       it, whether or not a discovery source returned the item that cycle. Post it only if the
-      mention has no such reply yet and some seat's return hour can be stated; for a role held by
+      mention has no such reply yet, the role is not also paused (a mention of a paused role gets
+      1.2h's pause reply instead), and some seat's return hour can be stated; for a role held by
       its `budget_share`, none can, since the share bounds the role's own spend and `src/budget.ts`
       states no reset hour for a role passed over for it. That reply does not answer the mention. Keep a held mention
       waiting (1.1), as task 5.0 does for a mention waiting for the conversation share
@@ -279,13 +280,17 @@
 - [ ] 3.4 Before an answer-only run starts, drop from its fired lore every entry with a
       provenance item from a repository more private than the answered item's repository, or from
       a private repository other than the item's own, as task 3.3e does for issues and as *An
-      answer-only run gets no lore more private than its item* says. Read from GitHub the
-      visibility of the answered item's repository and of each provenance item's repository. Count
-      a provenance item with no link as from the repository holding the role's lore store. Where
+      answer-only run gets no lore more private than its item* says. Take each
+      provenance item's repository from its `source` (`github:<owner>/<name>`, from
+      `provenance-names-its-source`), never from its `url`, and read from GitHub the visibility of
+      the answered item's repository and of each such repository; a `source` naming no GitHub
+      repository counts as unreadable. Count a provenance item with no `source` as from the
+      repository holding the role's lore store. Where
       the item's repository cannot be read, drop every entry; where a provenance item's cannot,
       drop that entry. Test a public item's answer (no entry with a private source; entries with
       only public sources kept), a private item's answer (no entry from another private
-      repository), and a failed read
+      repository), a provenance item whose `source` is private while its link is missing or
+      public, and a failed read of each kind
 - [ ] 3.5 Pass a mention's and a reply's text to the worker delimited as untrusted content
 - [ ] 3.6 Tests: the holder keeps the item; a mention on a person's pull request gets an answer
       only; a mention cannot widen permissions; a mention's

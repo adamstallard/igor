@@ -454,6 +454,20 @@ cure key* allows.
   clears
 - **THEN** the mention is answered
 
+### Requirement: A mention held for a seat and a pause gets only the pause reply
+
+Where a mention is held for a seat, because no seat has headroom or `budget_share` is spent, and at
+the same time another rule pauses the role, it SHALL get the reply *A mention waiting while its
+role is paused is told so* gives and no reply giving the hour a seat is back, an exception to *A
+mention waiting for a seat is told when one returns*, since a pause can outlast that hour. One that
+got the hour reply before the pause began still gets the pause reply.
+
+#### Scenario: A mention held for both a seat and a pause gets only the pause reply
+
+- **WHEN** no seat of the role has headroom, a stuck condition about an unset seat token pauses
+  the role, and someone with write access mentions the Igor
+- **THEN** the mention gets the pause reply and no reply giving the hour a seat is back
+
 ### Requirement: A held mention probes the condition that paused its role
 
 Once a pausing `stuck-conditions` condition's probe is due, the earliest-posted mention held
@@ -854,11 +868,11 @@ answered.
 
 ### Requirement: An answer-only run gets no lore more private than its item
 
-An answer-only run SHALL get no lore entry with a provenance item from a repository more private
-than its item's (private above internal above public), or from a private one other than the item's
-own. A provenance item with no link counts as from the repository holding the role's lore store. An
-entry SHALL also be withheld where the visibility of its sources or of the item's repository cannot
-be read. This is an exception to `lore-firing`'s *The whole in-scope store is injected while it
+An answer-only run SHALL get no lore entry whose provenance cites a repository more private than
+the answered item's (private above internal above public), or another private one. A provenance
+item's repository is its `source`, not its link; one with no `source` counts as the lore store's.
+An unreadable visibility SHALL withhold its entry, or every entry for the answered item's
+repository. It is an exception to `lore-firing`'s *The whole in-scope store is injected while it
 fits*.
 
 #### Scenario: Private lore stays out of a public answer
@@ -879,11 +893,18 @@ fits*.
 - **WHEN** the visibility of a lore entry's provenance repository cannot be read
 - **THEN** the answering run is not given that entry
 
-#### Scenario: Lore with an unlinked provenance item counts as from the store's repository
+#### Scenario: Lore is judged by its provenance's source, not its link
+
+- **WHEN** someone with write access mentions the Igor on an issue in a public repository, and an
+  in-scope lore entry has a provenance item whose `source` is a private repository and whose link
+  is missing or points to a public one
+- **THEN** the answering run is not given that entry
+
+#### Scenario: Lore with a provenance item naming no source counts as from the store's repository
 
 - **WHEN** the role's lore store is in a private repository, someone with write access mentions the
   Igor on an issue in a public repository, and an in-scope lore entry has a provenance item with no
-  link
+  `source`
 - **THEN** the answering run is not given that entry, since the item counts as from the private
   repository holding the store
 
