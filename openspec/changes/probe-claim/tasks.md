@@ -63,6 +63,10 @@
       and counts in their cooldowns.
       Test: *A row of another kind ends the probe
       rows it names*
+- [ ] 1.3b In `conditionOf`, a run row later in storage order than a void row its own Igor
+      appended for the same probe row settles nothing for that row's condition and is no occurrence
+      row. Test: *A run row after its own void row
+      settles nothing*
 - [ ] 1.4 Expose, beside `conditionOf`, which probe row holds the scope, so the caller can tell
       whether it is its own
 - [ ] 1.4a An unended probe row of an earlier cooldown holds the scope for its key until it ends by any of the ends *What ends a probe row* lists, even after a later occurrence lands: task 1.2 finds it as
@@ -107,10 +111,13 @@
       and cycle paths in `src/cli.ts`
 - [ ] 2.7 In `src/state.ts`, keep the `Date` header of the latest GitHub response and the Igor's
       clock reading when it arrived, and compare the two before each bid in `probe` in
-      `src/wiring.ts`, before each keepalive in task 1.2c's keepalive, and before each judging
-      read in task 2.9's judgement.
+      `src/wiring.ts`, before each keepalive in task 1.2c's keepalive, before each run or void row naming a probe
+      row, and before each judging read in task 2.9's judgement.
       Beyond 2.5 minutes apart, bid for no probe, append no keepalive and judge no cooldown, and
-      write to the process's output, not the execution log, how far off the clock is. Tests: *An
+      write to the process's output, not the execution log, how far off the clock is; mark a run or
+      void row written then with a field saying it was written off the clock, and in
+      `probeRunning` and `conditionOf` read such a row as ending its probe rows for good and
+      settling nothing. Tests: *A run row written off the clock settles nothing*, *An
       Igor whose clock is 3 minutes off bids for no probe*, *An Igor whose clock is 3 minutes
       ahead judges no cooldown*, *An Igor whose clock steps back during a probe run stops its
       keepalives* and *An Igor whose clock is 1 minute off bids as usual*
@@ -160,13 +167,20 @@
       cooldown, including a `check` row or the run row that opened the condition, not only a
       later meeting run row. Test: *The row that opens a
       condition is its first cooldown's occurrence row*
-- [ ] 2.15 Count a run row from a run begun before its condition stopped the scope, which names no
-      probe row, in the cooldown whose occurrence row is the latest before it in storage order, as
-      a run row of that cooldown. A meeting one is one of its meeting run rows, the first of which
+- [ ] 2.15 Count, in the cooldown whose occurrence row is the latest before it in storage order and
+      as a run row of that cooldown, every run row that names no probe row, whether its run began
+      before its condition stopped the scope or since, such as a catch-up run, #140's answer-only
+      run, or #150's resume or build. A meeting one is one of the cooldown's meeting run rows, the first of which
       in storage order starts the next cooldown. A clearing one counts as clearing in that
       cooldown's judgement. Neither ends a probe row. Tests: *A clearing run already under way is judged with the probe
       items*, *A clearing run already under way with no probe row clears the condition* and *A
-      meeting run already under way starts a new cooldown*. Treat a row that names, in `followsProbe`, the probe rows of the probe item whose run it
+      meeting run already under way starts a new cooldown*. Count a `check` row that names no probe row, for a condition that probes clear, in the cooldown
+      the same way: a meeting one is one of the cooldown's meeting rows. One that observes the scope without
+      the condition recurring settles nothing, unless a requirement of another change makes that
+      `check` a probe of the condition; it then clears the condition as that requirement says,
+      which for #143's seat probe is at once, with no judgement of the cooldown, since #143 takes no
+      probe item for a seat's credential condition, so there are no probe items to judge it with. Tests: *A meeting check row is a recurrence* and *A
+      check row that is no probe and finds no recurrence settles nothing*. Treat a row that names, in `followsProbe`, the probe rows of the probe item whose run it
       continues as no run already under way; `followsProbe` is a field of `SpendRecord`
       (`src/budget.ts`), named as #150 names it. Such a row ends no probe row, and settles nothing for each named probe row's condition while that condition stops the scope and has not cleared since that probe row's cooldown began. Tests: *A row continuing a probe run after its run row is no run already under
       way*, *A row continuing a probe run that meets the condition starts no cooldown*, *A row
@@ -216,21 +230,6 @@
         on the values as the log holds them, as it does for deferrals and watermarks: an Igor
         finds its own probe row by its identifier and item, and matches by identifier a void row
         or a keepalive row to the probe row it names and a probe row to the occurrence row it names
-      - #150 (`follow-the-two-gate-workflow`): its text states, as a named exception to this
-        change's *Which probe runs settle a condition*, that when #150's probe for the drafts
-        condition opens no pull request, a full fresh cooldown passes before the next probe. This
-        change's requirement stays general and does not change for #150: a probe run that neither
-        meets nor clears the condition, such as a run that observes nothing, settles nothing, and
-        the next item may probe at once, as that requirement's scenario *A probe run that observes
-        nothing settles nothing* shows. #150 at 98256eda meets this need in its *A taken
-        drafts probe's void row starts a further cooldown*: the further cooldown starts from the
-        row ending the drafts probe, from a void row only where it records the item taken, and
-        that row is its occurrence row. Where the run row and void row both fail to land and the
-        probe row lapses, #150 starts no cooldown and the probe is due again, which this change allows: #150 starts a further cooldown only from a void row recording the item taken, and a lapse is no row and records nothing. #150's
-        scenario *A void row recording its item never taken starts no further
-        cooldown* cites #150's own exception for why no cooldown starts from that void row, not
-        this change's *Which probe runs settle a condition*, which defines no further cooldown.
-        Nothing of this need is still open
       - #140 (`directed-interaction`): #140 defers a mention while a condition stops work in the
         scope, and makes the earliest held mention whose run could hit the condition's fault the condition's probe
         item. The Igor taking that mention bids with a probe row and waits for the reread like
@@ -278,6 +277,11 @@
         inside a probe item's life between its probe row and its run row. #189's text must keep
         its probe run's keepalive going through them, as the Constraint in
         `openspec/specs/task-execution/decisions.md` on a probe item's life requires
+      - #150 (`follow-the-two-gate-workflow`): its *A late step row, or end row in its place,
+        settles nothing* must cite this change's *A run row after its own void row settles
+        nothing* for a step row or end row, the rows of #150's own kinds that stand in for a run row, landing
+        after its run's void rows, in place of stating
+        that exception itself, and keep only what it adds beyond that requirement
       - #82 (`stopped-scope-visible`): its listing shows "when its probe is due" as an instant.
         Under this change's *A probe is due once its cooldown has passed and no probe row holds
         the scope*, a probe is due only once no probe row holds the scope as well. #82's text must
@@ -292,10 +296,15 @@
         carry the probe rows they follow* cites the second and names the field `followsProbe`,
         and its *A voided probe run's later rows end none of its probe rows* says no later row
         SHALL name them as ending them
-      - #150 (`follow-the-two-gate-workflow`): its *A probe row holds back no run its condition lets
-        start* must cite *A held scope stops only claims and bids*, which says what a hold stops,
-        and keep only what it adds beyond that requirement: the runs a probe row does not hold back even though each takes its item, which the hold would otherwise stop as taking a new item. #150 at 960fe4e5 meets this need: it cites that requirement,
-        and names three such runs, a resume that finishes a run cut short, a resume, while the drafts condition is open, of an artifact already open, and a build after a merged specification
+      - #150 (`follow-the-two-gate-workflow`): its drafts condition clears on visible signals with
+        no probe, so its text must drop three things that assumed a drafts probe, all still in #150 at 9be5a113:
+        *A taken drafts probe's void row starts a further cooldown*, the further cooldown in the
+        scenarios of *A late step row, or end row in its place, settles nothing*, and the
+        exemptions from the drafts probe row's hold in *A probe row holds back no run its condition
+        lets start*. That hold stops taking a new item, under this change's *A held scope stops
+        only claims and bids*. So where a run that takes an item must still go on under its
+        spec-check probe row's hold, #150's text must cite that requirement and name only such
+        runs as its exceptions
       - #150 (`follow-the-two-gate-workflow`): where its text says a cooldown takes in meeting rows
         until a new occurrence row starts the next, it must cite this change's *A run already
         under way counts in the cooldown it lands in* and *An occurrence row carries an
@@ -317,10 +326,9 @@
         earlier cooldown can hold the probe past that, and only the Igor whose row decides takes
         the item, so their text must say the service probes once the probe is due
       - #150 and #173: each adds conditions a probe item can probe, #150's
-        `role:<role>:drafts` and `instance:<role>@<host>:spec-check` and #173's role key for a
+        `instance:<role>@<host>:spec-check` and #173's role key for a
         missing App permission. Neither needs to add its steps to a lapse bound: a probe row lapses 20
-        minutes after its newest stamp, however many keys an item bids on, so each keeps its probe runs'
-        keepalives going, as the Constraint in `openspec/specs/task-execution/decisions.md` on a
+        minutes after its newest stamp, however many keys an item bids on. Each must still keep its probe runs' keepalives going, as the Constraint in `openspec/specs/task-execution/decisions.md` on a
         probe item's life requires
       - #173 (`pre-worker-breaker`): it keeps its workerless and cure-key run rows so that they end
         a probe, by item, as the probe code from #101, the change that added probes, reads them.

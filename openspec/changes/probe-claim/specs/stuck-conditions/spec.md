@@ -45,8 +45,8 @@ An Igor bids with one probe row per key its item probes. The row SHALL name that
 cooldown's occurrence row as its bid read it, the item and a unique identifier, and SHALL count in
 that cooldown whatever its storage order. A void row SHALL name the identifier of the probe row it
 ends. A probe item's run row SHALL name, and so end, each probe row of its bid, and SHALL count in
-the cooldown of each one not ended for good by a 14-minute gap in its stamps or a clear another
-way.
+the cooldown of each one, save as the lapse, off-clock, void-then-run and clear-another-way rules
+say.
 
 #### Scenario: A void row names the probe row it ends
 
@@ -138,10 +138,10 @@ one SHALL count as no further recurrence, and a probe row naming it counts in th
 ### Requirement: A row that starts a cooldown is its occurrence row
 
 Whatever row starts a cooldown, including the row opening a condition, SHALL be that cooldown's
-occurrence row, and the cooldown's probe rows SHALL name its identifier. A run row or `check`
-row that opens or meets the condition starts a cooldown; a requirement added later, such as one
-starting a further cooldown after a probe with no run row, may also start one from a void row,
-which is then its occurrence row too.
+occurrence row, and the cooldown's probe rows SHALL name its identifier. A run row or `check` row
+that opens or meets the condition starts a cooldown; no requirement here starts one from a void
+row, but another change may add one that does, such as a rule starting a further cooldown after a
+probe with no run row, and that void row is then its occurrence row too.
 
 #### Scenario: The row that opens a condition is its first cooldown's occurrence row
 
@@ -389,6 +389,20 @@ announcement fails, its worker cannot start, or a stop arrives before the worker
 - **WHEN** an Igor's probe row decided and it took the item, and the item's worker cannot start
 - **THEN** it appends a void row naming its probe row, and the row no longer holds the scope
 
+### Requirement: A run row after its own void row settles nothing
+
+A run row that is later in storage order than a void row for the same probe row, both written by
+the same Igor, SHALL settle nothing for that row's condition, neither clearing nor meeting it nor
+being an occurrence row.
+
+#### Scenario: A run row after its own void row settles nothing
+
+- **WHEN** an Igor voids its probe row as a stop arrives before its worker runs, and the worker
+  runs anyway and its run row, naming that probe row, lands after the void row, meeting the
+  condition
+- **THEN** the run neither stops the scope again nor starts a cooldown, and the cooldown is judged
+  from its other probe items
+
 ### Requirement: An Igor keeps its probe row alive until the row ends
 
 From starting its probe row's append until its run or void row lands or it gives up appending that
@@ -458,6 +472,22 @@ before it.
   condition, or counting as clearing
 - **THEN** the run neither stops the scope again nor clears the condition, starts no cooldown, and
   the cooldown is judged from its other probe items
+
+### Requirement: A run or void row written off the clock settles nothing
+
+Before writing a run or void row that names a probe row, an Igor SHALL compare its clock with
+GitHub's as *An Igor whose clock is more than 2.5 minutes off bids for no probe* says, and where
+they are more than 2.5 minutes apart SHALL mark the row as written off the clock. Such a row SHALL
+end the probe rows it names for good and settle nothing, neither clearing nor meeting the condition
+nor being an occurrence row, since readers may have read the probe row as lapsed and judged without
+it.
+
+#### Scenario: A run row written off the clock settles nothing
+
+- **WHEN** an Igor's clock is 3 minutes ahead of GitHub's as its probe item's run row is written,
+  and the run met the condition
+- **THEN** the row is marked as written off the clock, ends its probe row for good, starts no
+  cooldown, and the cooldown is judged from its other probe items
 
 ### Requirement: Every Igor in a scope judges a probe row's lapse alike, from the log
 
@@ -559,9 +589,9 @@ clearing settle it.
 
 For a condition cleared by a probe, a cooldown's probe items SHALL be judged together once every
 probe row of the cooldown in the log has ended, even where a meeting run's row lands first: the
-others stay its probe items. Counting runs already under way, the condition SHALL clear where
-at least one run counting in the cooldown counts as clearing and none meets it; where one meets it,
-the scope SHALL stop for a cooldown longer than the one just judged.
+others stay its probe items. Counting runs already under way and `check` rows another change makes
+probes, the condition SHALL clear where a row counting in the cooldown counts as clearing and none
+meets it; where one meets it, the scope SHALL stop for a cooldown longer than the one just judged.
 
 #### Scenario: A meeting probe run outweighs a clearing one
 
@@ -584,18 +614,17 @@ the scope SHALL stop for a cooldown longer than the one just judged.
 
 ### Requirement: A run already under way counts in the cooldown it lands in
 
-A run row that names no probe row, from a run begun before its condition stopped the scope, SHALL
-count in the cooldown whose occurrence row is the latest before it in storage order, as a run row of
-that cooldown: a meeting one is the occurrence row starting the next cooldown where it is the
-cooldown's first meeting run row, and one that
-observes the scope without the condition recurring counts as clearing, judged with that
-cooldown's probe items. It
-SHALL end no probe row.
+A run row naming no probe row in any field, whether its run began before its condition stopped the
+scope or since, as the condition let it, is a run already under way and SHALL count in the cooldown
+whose occurrence row is the latest before it in storage order. A meeting one is a recurrence, the
+occurrence row starting the next cooldown where it is the first meeting row; one observing the
+scope without the condition recurring counts as clearing, judged with that cooldown's probe items.
 
 #### Scenario: A clearing run already under way is judged with the probe items
 
-- **WHEN** a run begun before the condition stopped its scope lands a row that observes the scope
-  without the condition recurring, while a probe row of the cooldown is unended
+- **WHEN** a run the condition let begin after it stopped the scope names no probe row and lands a
+  row that observes the scope without the condition recurring, while a probe row of the cooldown
+  is unended
 - **THEN** the condition does not clear until that probe row ends, and then clears unless a probe
   run met it
 
@@ -614,6 +643,28 @@ SHALL end no probe row.
   that row landed lands, also meeting the condition
 - **THEN** the first row is the occurrence row starting the next cooldown, the probe item's row
   counts as no further recurrence, and the probe is due again only once the new cooldown passes
+
+### Requirement: A `check` row counts in the cooldown it lands in
+
+A `check` row naming no probe row, for a condition that probes clear, SHALL count in the cooldown
+whose occurrence row is the latest before it in storage order. A meeting one is a recurrence, the
+occurrence row starting the next cooldown where it is the cooldown's first meeting row. One that
+observes the scope without the condition recurring SHALL clear the condition only where, and as, a
+requirement of another change makes that `check` a probe of it, and otherwise SHALL settle nothing.
+
+#### Scenario: A meeting check row is a recurrence
+
+- **WHEN** a `check` row meets the condition during a cooldown, ahead of any other meeting row of
+  that cooldown
+- **THEN** it is the occurrence row starting the next cooldown, and the probe is due again only
+  once the new cooldown passes
+
+#### Scenario: A check row that is no probe and finds no recurrence settles nothing
+
+- **WHEN** a `check` row observes the scope without the condition recurring, and no requirement
+  makes that `check` a probe of the condition
+- **THEN** the condition does not clear, and the cooldown is judged from its probe items as though
+  the row had not landed
 
 ### Requirement: A row that continues a probe item's run is no run already under way
 
@@ -772,9 +823,11 @@ Igors each within 2.5 minutes of GitHub are within the 5 minutes of skew the rul
 
 #### Scenario: An Igor whose clock steps back during a probe run stops its keepalives
 
-- **WHEN** an Igor's clock falls 10 minutes behind GitHub's while its probe item runs
-- **THEN** it appends no keepalive while its clock stays that far off, so its probe row lapses
-  for every reader and stays ended, and its run goes on, its run row settling nothing
+- **WHEN** an Igor's clock falls 10 minutes behind GitHub's while its probe item runs, and stays
+  that far off until its run row is written
+- **THEN** it appends no keepalive meanwhile and its run goes on, and its run row, marked as
+    written off the clock, ends its probe row for good and settles nothing, however far apart its
+  probe row's stamps are
 
 #### Scenario: An Igor whose clock is 1 minute off bids as usual
 

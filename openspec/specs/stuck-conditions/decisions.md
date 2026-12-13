@@ -60,6 +60,12 @@
   already does in each of these cases, so that a rewrite of the probe keeps it.
   Evidence: TLC finds a violation of `HeldOnlyByItsProbe` in the change's model with this rule turned off, in `NoVoidAbandoned.cfg`, and none with it on in `ProbeClaim.cfg` and `ProbeClaimRounds.cfg`, each of which lets one probe item end with no run row. `ProbeClaimLiveness.cfg` and `ProbeClaimLivenessLosses.cfg` also let one end so, with the rule on, and check only `DueProbed`, so their passes show the void keeps the probe from stalling. [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs them all
   Evidence: the probe row is voided where a probe item ends with no worker execution, [`serve.ts` on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/serve.ts#L183)
+- **Rationale: A run row after its own void row settles nothing.**
+  An Igor voids its probe row when it ends its item with no run row, as when a stop arrives before
+  its worker runs. If the worker runs anyway, its run row lands after the void row, and the
+  cooldown may already have been judged without it, since the void row ended the probe row.
+  Weighing that run would make the verdict depend on when each reader read. #150's two-phase probe run writes such a row where its step row, the row of its own kind that stands in for a run row, lands after the run voided its probe rows.
+  Evidence: in `ProbeClaimJudge.tla`, TLC finds a violation of `JudgedTogether` where that run row is weighed, in `negative/NoVoidApartJudge.cfg`: the cooldown is judged as clearing once the void row ended the probe row, and the run row then lands meeting the condition. With the rule, `JudgedTogether` holds in `ProbeClaimJudgeLapse.cfg`, which lets one item void its row and then run. [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs both, and requires the negative one to fail
 - **Rationale: A probe row names its bid, and a void row the probe row it ends.**
   A run row that met the condition is a new occurrence, and starts a new cooldown. At midnight a
   meeting run row can be accepted late into the earlier day's file, ahead in storage order of a
@@ -86,7 +92,7 @@
   probe rows of the condition that cleared (*A clear another way ends only its condition's probe
   rows*): an item probing several keys still probes the others, whose scopes stay stopped, so
   its rows go on holding those scopes, and its run row goes on settling those keys: under *A
-  probe row names its bid, and a void row the probe row it ends*, a run row counts in the cooldown of each of its probe rows not ended for good by a 14-minute gap in its stamps or a clear another way. If those rows stopped holding,
+  probe row names its bid, and a void row the probe row it ends*, a run row counts in the cooldown of each of its probe rows, save where a requirement says otherwise for that probe row, as a clear another way does for its own condition's probe rows. If those rows stopped holding,
   another Igor's probe of an open key would run beside the item; the evidence for that is the
   `ProbeClaimKeys.tla` Evidence line below. A probe row the clear ended stays ended if the
   condition reopens, so the reopened condition's probe is not held back by a run that no longer
@@ -112,7 +118,9 @@
   Evidence: TLC finds a violation of `JudgedTogether` in the change's model of the probe items of one cooldown, `ProbeClaimJudge.tla`, with the newest row deciding, in `NoJudgeTogetherJudge.cfg`, which [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs and requires to fail. `JudgedTogether` has two clauses; its first says the condition is never cleared while a probe row the judgement counts is open or once a run met it, and its second is described under *A cooldown's probe items are judged once no probe row can still land*. With the probe items judged together, a judgement is made only once every probe row it counts has ended, so the first clause's part on open rows holds by definition, and `ProbeClaimJudge.cfg` passing is no evidence for that part; its part on a run that met the condition can fail, if a meeting run row lands after a clearing judgement, and passing shows it does not
   Evidence: `conditionOf` on main walks back from the newest row, skipping rows that do not observe the scope, counting each observing row that meets the condition and stopping at the first that does not, so the newest observing rows decide, [`conditionOf` in src/conditions.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/conditions.ts#L199-L202)
 - **Rationale: A run already under way counts in the cooldown it lands in.**
-  A run begun before its condition stopped the scope can land its row during the cooldown. On main
+  A run begun before its condition stopped the scope can land its row during the cooldown, and so
+  can a run the condition lets begin after the stop, such as a catch-up run, #140's answer-only
+  run, #150's resume of a run cut short, or #150's build after a merged specification. On main
   any row observing the scope settles the condition. Counting such a row in the cooldown it lands
   in keeps a meeting one an occurrence, as on main, since the condition did recur. A clearing one
   is judged with the cooldown's probe items rather than clearing the condition at once, so the
@@ -120,6 +128,16 @@
   of the change's models starts with a run under way, so none covers these runs; the tests
   `probe-claim`'s task 2.15 adds check the rule.
   Evidence: the walk from the newest row counts each row observing the scope that meets the condition and stops at the first that does not, [`conditionOf` in src/conditions.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/conditions.ts#L199-L202)
+- **Rationale: A `check` row counts in the cooldown it lands in.**
+  A `check` row records an observation that spent no item, and a meeting one shows the condition
+  recurring as surely as a run row does, so it is a recurrence. For a condition cleared by a
+  probe, a `check` row that finds no recurrence is no probe item's run, so it clears only where,
+  and as, a requirement makes it a probe; were it to clear one elsewhere, it would clear a condition that no probe item
+  was taken to observe. A condition cleared another way, such as the Igor's own App-credential
+  condition, which `serve`'s check clears and which has no cooldown, is outside this rule. No model covers
+  `check` rows; the tests `probe-claim`'s task 2.15 adds check the rule.
+    Evidence: on main the only `check` rows are `serve`'s App-credential check, for a condition with no cooldown, which this rule leaves alone, [`appCredential` in src/wiring.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/wiring.ts#L184-L204)
+  Evidence: #143 makes a seat probe's `check` row a probe of a seat's credential condition, clearing it at once, so a requirement of another change is where a `check` becomes a probe, [#143's *A seat probe counts toward its seat's credential condition, and clears it when it gets an event* at d9a1c01b](https://github.com/adamstallard/igor/blob/d9a1c01be772cf0b8e6019e0aa6d47e53d638119/openspec/changes/read-seat-windows-from-the-stream/specs/stuck-conditions/spec.md#L3-L10)
 - **Rationale: A row that continues a probe item's run is no run already under way.**
   A probe run can write rows after the row ending its probe rows, as #150's two-phase probe does
   after its step row, the row of #150's own kind that ends the probe rows at the step observing
@@ -222,14 +240,11 @@
 - **Rationale: A void row records whether its item was taken.**
   A void row ends a probe row whether or not its Igor took the item, and judging needs nothing
   more, since a void row settles nothing whichever it records. Whether the item was taken is
-  still a fact about the probe that only the void row can carry, and a rule that starts a further
-  cooldown after a probe with no run row needs that fact. #150 adds such a rule to this capability: a
-  full drafts cooldown after a drafts probe that opened no pull request, which includes a taken
-  item that ended with no run row, its probe row ended by a void row recording it taken. A void row recording the item never taken ends a bid that ran no
-  probe, since another Igor took the item or none did, so a cooldown from it would stop the scope
-  on a bid alone. A taken item that ends with no run row was the probe, even where its worker never
-  started. Nothing else in the log tells the two apart, so the void row records it.
-  Evidence: #150's further drafts cooldown after a probe that opened no pull request, [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150)
+  still a fact about the probe that only the void row can carry: a taken item that ends with no
+  run row was the probe, even where its worker never started, while a void row recording the item
+  never taken ends a bid that ran no probe, since another Igor took the item or none did. No requirement here treats a probe with no run row as a probe that ran, but another change could add a rule that does, such as one starting a further cooldown after such a probe. That rule needs to tell the two apart, since a cooldown from a never-taken void row would stop the
+  scope on a bid alone. Nothing else in the log tells them apart, so the void row records it.
+  Evidence: on main a void row carries only `void: true` beside the keys and item, so a reader cannot tell a taken item's void row from a losing bid's, [`probe` in src/wiring.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/wiring.ts#L170-L182)
 - **Rationale: An Igor keeps its probe row alive until the row ends.**
   A probe row nobody ends must stop holding the scope, and one whose Igor still works it must not.
   A fixed age cannot do both: it must outlast the longest a probe item can live, which grows with
@@ -266,6 +281,13 @@
   recurrence it saw going unrecorded until the next probe sees it.
   Evidence: in `ProbeClaim.tla`, TLC finds a violation of `ExactlyOneProbe` where a keepalive landing after the lapse revives the row, in `negative/NoStaysEnded.cfg`: a row lapses while its Igor rereads, a second Igor's row decides and it takes the item, the first row is revived, and the first Igor's reread then shows its row deciding, so both take an item. In `ProbeClaimJudge.tla`, TLC finds a violation of `JudgedTogether` where a lapsed row's run is weighed, in `negative/NoLapsedApartJudge.cfg`: the cooldown is judged as clearing once the row has lapsed, and the row's run then lands meeting the condition. With the rule, both properties hold, in `ProbeClaimLiveLapse.cfg` and `ProbeClaimJudgeLapse.cfg`. [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs all four, and requires the negative ones to fail
   Evidence: on main the lapse is the row's own stamp compared with the reader's clock, which a later row cannot change, [`probeRunning` in src/conditions.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/conditions.ts#L248-L257)
+- **Rationale: A run or void row written off the clock settles nothing.**
+  The 14-minute gap is read alike only where every stamp was written by a clock within the skew the lapse bound allows. An Igor whose clock steps back 10 minutes during a probe run appends no keepalive, so
+  readers read its row as lapsed, yet its clock, now 10 minutes behind, stamps its run row 10 minutes early, so within 14 minutes of its last
+  keepalive, and the gap rule would then let that row settle a cooldown judged without it. The
+  Igor knows its clock is off when it writes the row, so it marks the row, and every reader reads
+  the mark alike, as it reads a gap.
+  Evidence: in `ProbeClaimJudge.tla`, TLC finds `JudgedTogether` violated where a lapsed row's run is weighed after the cooldown was judged without it, in `negative/NoLapsedApartJudge.cfg`; a run row marked as written off the clock is such a run. No model separates the mark from the gap, so the tests for task 2.7 check the mark, [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml)
 - **Rationale: An Igor's reread after its probe row lands is fresh, in storage order.**
   Every Igor appends through GitHub's contents API and reads the log's partitions back through it,
   listing them from the tree of the commit that an uncached read of the branch's ref names. A read that
