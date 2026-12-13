@@ -490,13 +490,13 @@ rule's cause if any.
   clears
 - **THEN** the mention is answered
 
-### Requirement: A pause reply in a public repository quotes no refused command
+### Requirement: A pause reply quotes no setup detail
 
-In a public or internal repository, the reply that a role is paused SHALL NOT quote, from the
-cause, a refused command, a file path, or the command a seat runs to get its token, since anyone,
-or any member of the organization, can read it. Where the cause has a cure key, that reply SHALL
-name the key and the configuration setting that applying its cure changes, in the role's or the
-organization's configuration. In a private repository the reply gives the cause in full.
+In any repository, the reply that a role is paused SHALL give its cause without quoting a refused
+command, a file path on the Igor's host, or the command a seat runs to get its token. Where the
+cause has a cure key, the reply SHALL name that key and the setting the cure changes, in the role's
+or the organization's configuration; where it has none, the reply SHALL say in its own words what
+stops the role. The execution log, which the role's operators read, keeps the full cause.
 
 #### Scenario: A public repository's pause reply leaves out the refused command
 
@@ -505,11 +505,12 @@ organization's configuration. In a private repository the reply gives the cause 
 - **THEN** the reply names the condition's cure key and the setting to change
 - **AND** it does not quote the refused command
 
-#### Scenario: A private repository's pause reply gives the cause in full
+#### Scenario: A private repository's pause reply leaves out the refused command too
 
 - **WHEN** a condition on a refused command stops the role, and someone with write access mentions
   the Igor in a private repository
-- **THEN** the reply gives the cause in full, the refused command included
+- **THEN** the reply names the condition's cure key and the setting to change
+- **AND** it does not quote the refused command, which stays in the execution log
 
 #### Scenario: A seat's token path stays out of an internal repository's pause reply
 

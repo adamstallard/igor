@@ -101,14 +101,18 @@
   records before every run starts. Those cost rules, and state in the TLA+ model, for no user,
   since the mentions of a role `igor serve` runs are already answered by that process.
   Evidence: #242's decision 3, which archives before this change, makes `igor run` a dev tool, has the docs say not to point it at a served role, and adds no other coordination between `igor run` and a serving process, [#242](https://github.com/adamstallard/igor/pull/242)
-- **Rationale: A pause reply in a public repository quotes no refused command.**
-  In a public repository anyone can read the thread, and in an internal one every member of the
-  organization can, most of whom do not run the role. So there the reply names the cure key and
-  the setting to change, in the role's or the organization's configuration, but quotes from the cause no
-  refused command, file path, or command a seat runs to get its token, any of which can show a
-  private setup. The key and setting are
-  enough for a person who can change that configuration to find the fix.
+- **Rationale: A pause reply quotes no setup detail.**
+  A refused command, a file path or a seat's token command can show a private setup, and the
+  people who read a pause reply are mostly not the role's operators: anyone in a public
+  repository, every member of the organization in an internal one, and outside collaborators in
+  a private one. So in every repository the reply names the cure key and the setting to change,
+  in the role's or the organization's configuration, and quotes no refused command, file path or
+  token command. One rule for every repository is also simpler than one per visibility. The key
+  and setting tell a person who can change that configuration where the fix goes, and the
+  details, such as the refused command itself, are in the execution log, which that person can
+  read.
   Evidence: a public repository is visible to everyone on the internet, [GitHub docs](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility)
+  Evidence: an outside collaborator added to a private repository can read it without being a member of the organization, [GitHub docs](https://docs.github.com/en/organizations/managing-user-access-to-your-organizations-repositories/managing-outside-collaborators/adding-outside-collaborators-to-repositories-in-your-organization)
 - **Rationale: A conversation share of 0 turns answering off.**
   A `conversation_share` of 0 turns answering off because a role that
   comments as part of its work needs an off switch: leaving `comment` out of `allow` would stop

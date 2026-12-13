@@ -101,10 +101,12 @@
       every seat it could answer on, hold back each mention the role would answer, with 1.2g's
       exceptions for a stop and for a go-ahead lifting a stop, and keep the watermark below it
       (1.1). Reply once, linking the mention, that the role is paused, with the cause where the
-      rule gives one, such as what a condition's cure key says would cure it. In a public or
-      internal repository, name the cure key and the setting to change, in the role's or the
-      organization's configuration, and never quote from the cause a refused command, a file path,
-      or the command a seat runs to get its token.
+      rule gives one, such as the cure a condition records under its cure key. In any
+      repository, name the cure key and the setting that cure changes, in the role's or the
+      organization's configuration, or, where the rule has no cure key, say in the reply's own
+      words what stops the role. Never quote a refused command, a file path on the Igor's host,
+      or the command a seat runs to get its token. Write nothing more to the execution log for
+      this: the failing run's row there already holds the full cause.
       Never post a second such reply to that mention. Where the rule is a stuck condition, once its probe is due,
       answer the held mention posted earliest whose run could hit the condition's fault, such as an
       unset seat token, as the condition's probe item: bid for it with a probe row naming the
