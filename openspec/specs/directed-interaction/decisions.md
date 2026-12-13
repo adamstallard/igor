@@ -1,6 +1,19 @@
 # directed-interaction: constraints, rejected alternatives and rationale
 
 ## Rationale
+- **Rationale: An answer-only run gets no lore more private than its item.**
+  A reply can repeat any lore its run was given, and it reaches every reader of the answered
+  item at once and cannot be taken back. A reply on a public repository reaches everyone; one on
+  an internal repository reaches the whole organization; one in a private repository reaches
+  people who may not read a second private repository. `lore-firing` in force filters lore by
+  the roles an entry applies to, not by where its sources came from. #216's *No entry reaches a
+  run more visible than its sources* withholds lore from any run whose output is seen more widely
+  than the lore's sources, but #216 is built well after this change, so until then answering
+  would repeat such lore. The cost is that an answer-only run lacks that lore even where it would
+  only have used it, not repeated it; an answer can still say less than it could. Task 3.3e draws
+  the same line for issues. A provenance item without a link is one a person wrote by hand in the
+  repository holding the role's lore store, so it is as private as that repository.
+  Evidence: a directly authored entry records provenance with no `url`, [lore-store spec](../lore-store/spec.md)
 - **Rationale: Authority to instruct is write access on the artifact.**
   A bot account's mention is ignored by the account's type, not by its permission read. The
   collaborator record reports an installed App's bot account as having no write access, yet the

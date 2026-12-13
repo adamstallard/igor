@@ -268,6 +268,16 @@
       go-ahead reading, which looks at a comment's opening and at "stop" beside an Igor's name; if
       either matches, reword the reply until neither does, for instance by putting "Answer:"
       before an opening "stop"
+- [ ] 3.4 Before an answer-only run starts, drop from its fired lore every entry with a
+      provenance item from a repository more private than the answered item's repository, or from
+      a private repository other than the item's own, as task 3.3e does for issues and as *An
+      answer-only run gets no lore more private than its item* says. Read from GitHub the
+      visibility of the answered item's repository and of each provenance item's repository. Count
+      a provenance item with no link as from the repository holding the role's lore store. Where
+      the item's repository cannot be read, drop every entry; where a provenance item's cannot,
+      drop that entry. Test a public item's answer (no entry with a private source; entries with
+      only public sources kept), a private item's answer (no entry from another private
+      repository), and a failed read
 - [ ] 3.5 Pass a mention's and a reply's text to the worker delimited as untrusted content
 - [ ] 3.6 Tests: the holder keeps the item; a mention on a person's pull request gets an answer
       only; a mention cannot widen permissions; a mention's
