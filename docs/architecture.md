@@ -759,17 +759,12 @@ the rest of time and the bound is gone. Unfinished pull requests are carried by 
 never clears still costs its few requests every run and holds one of a hundred slots, which is
 the same standing condition at a constant price rather than at the price of the bound.
 
-**The mentions source holds a floor behind unfinished work, and is the one exception to that
-rejection.** Where the role would answer a mention, the source keeps its watermark below that
-mention from the moment it hands the mention on, or holds the mention back to wait for a seat with
-budget left, for a pause to lift, or for room in `conversation_share`, the part of the role's budget
-answering may spend. The hold lasts until the mention is answered or marked unanswerable. Each read
-starts 150 seconds below the watermark, to cover GitHub listing a change late, stamped with its
-earlier time. Without the hold, a mention whose run crashed, or whose run's seat ran out of budget,
-after the watermark moved more than that margin past it, would be listed by no later read. Unlike
-the rejected floor behind the oldest unfinished pull request, each hold ends when what it waits for
-does: the mention's answer, or its release as unanswerable. `directed-interaction`'s decision record gives the reasoning, what the hold costs while a
-pause lasts, and how its TLA+ model shows the loss.
+**The mentions source holds no floor either.** It keeps the mentions waiting for an answer as a
+set on the state branch and reads each by id every cycle, so a mention whose run crashed, or whose
+run's seat ran out of budget, is handed on again however far the watermark has moved. Each read
+still starts 150 seconds below the watermark, to cover GitHub listing a change late, stamped with
+its earlier time. `directed-interaction`'s decision record gives the reasoning and how its TLA+
+model shows no mention lost beyond what a lost state branch costs.
 
 **Offset paging is safe over a set that only grows, and `state=closed` is not one.** The old
 `state=all` sweep could not skip a row: a reopened pull request stays in `state=all`. Filtering to

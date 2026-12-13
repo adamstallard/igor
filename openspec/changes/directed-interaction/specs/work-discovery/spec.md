@@ -1,48 +1,5 @@
 ## MODIFIED Requirements
 
-### Requirement: Watermarks reduce reconsideration without governing it
-
-Discovery SHALL keep a watermark per source, for efficiency only. A cycle that acted on nothing,
-such as a preview, SHALL NOT advance it. One that acted SHALL move it past skipped items
-(`directed-interaction`'s mentions source holds its own below each mention still waiting) but SHALL
-NOT pass an item triage chose to work and the cycle did not take: budget ran out, a condition
-stopped its scope, or its claim got no answer. A claim the tracker refused SHALL count as taken.
-
-#### Scenario: Seen items not re-triaged
-
-- **WHEN** discovery runs twice with no intervening tracker activity
-- **THEN** the second run performs no triage calls
-
-#### Scenario: New items picked up
-
-- **WHEN** an item is created after the last watermark
-- **THEN** it appears in the next discovery run
-
-#### Scenario: A preview leaves the mark where it found it
-
-- **WHEN** a cycle runs to show what it would claim, and claims nothing
-- **THEN** the stored watermark is unchanged
-- **AND** a later cycle that acts still finds every item the preview examined
-
-#### Scenario: An item chosen and never taken is seen again
-
-- **WHEN** a cycle decides to work two items and stops after the first, because its budget ran
-  out or a condition stopped its scope
-- **THEN** the next cycle reconsiders the second
-
-#### Scenario: An item whose claim got no answer is seen again
-
-- **WHEN** a cycle decides to work an item and its claim fails because the tracker gave no answer,
-  such as a server error or a request that never arrived, so nothing is posted on the item
-- **THEN** the next cycle reconsiders that item
-
-#### Scenario: An item whose claim the tracker refused is passed
-
-- **WHEN** a cycle decides to work an item and the tracker answers its claim with a refusal: it
-  rejects the request, or accepts it and the claim is not on the item when read back
-- **THEN** the watermark advances past that item as past one the cycle took, since a retry would be
-  refused the same way until the item or the Igor's permission changed
-
 ### Requirement: State is a cache and correctness never depends on it
 
 The tracker SHALL be the source of truth for what is claimed. Losing discovery state MUST NOT

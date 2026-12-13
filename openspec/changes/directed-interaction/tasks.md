@@ -12,17 +12,18 @@
       mention on one; the review bodies of each pull request `issues` returns; and
       `pulls/comments`), and skips by id each
       comment, review or body it already handed on whose mention is answered (1.2c), even if it was
-      edited since: an edit is not a new request. The source holds its watermark below every
-      mention it handed on or held back that the role would handle, until that mention is answered:
-      one held back (1.2g, 1.2h, 5.0), or being answered
-      by a run that may still fail or crash (3.3). Once nothing is answering a mention still
-      waiting for its answer, the next cycle's read of it by id (1.1b) hands it on again. Keep the set of mentions the
-      watermark is held below on the state branch, so a restart keeps it; after a lost state
-      branch, 1.1a's listing rebuilds what of it that listing can find, losing a mention on an
-      item closed meanwhile or older than 30 days. The source stops holding its
-      watermark for a mention whose end record marks the mention unanswerable (3.3c), and it never
-      holds its watermark for a mention it will never answer, such as one from someone without
-      write access, or any mention where the role's `allow` lacks `comment`. The 150-second margin
+      edited since: an edit is not a new request. The source keeps as waiting every mention
+      it handed on or held back that the role would handle, until that mention is answered. That
+      covers a mention held back (1.2g, 1.2h, 5.0), one being answered by a run that may still
+      fail or crash (3.3), and one whose author's write access could not be read (2.4).
+      Once nothing is answering a waiting mention, the next cycle's read of it by id (1.1b) hands
+      it on again. Its watermark moves to each cycle's read, as `work-discovery`'s does, held below
+      no waiting mention. Keep the set of waiting mentions on the state branch, so a restart keeps
+      it; after a lost state branch, 1.1a's listing rebuilds what of it that listing can find,
+      losing a mention on an item closed meanwhile or older than 30 days. A mention stops waiting
+      once its end record marks it unanswerable (3.3c), and a mention the role will never answer,
+      such as one from someone without write access, or any mention where the role's `allow` lacks
+      `comment`, never waits. The 150-second margin
       is there because a review in the comment state, by the pull request's own author, moved its
       pull request's `updated_at`, but the new value showed 10 to 12 seconds after the review,
       stamped with the review's earlier `submitted_at`; 4 seconds after the review, `issues?since=`
@@ -39,8 +40,7 @@
       `@<account>`, the account's `[bot]` suffix dropped, ignoring case, with no letter, digit or
       hyphen just before the `@` or just after the account name, and not in a quoted line or in
       code. Never use GitHub search to find mentions: a search for mentions of an App's bot account finds none
-- [ ] 1.1b Each cycle, read by id each mention the source holds its watermark below that no run is
-      answering, and hand it on from that read, whether or not its repository is still one 1.2e
+- [ ] 1.1b Each cycle, read by id each waiting mention that no run is answering, and hand it on from that read, whether or not its repository is still one 1.2e
       reads, handing it on a single time even where a listing also returns it; read a mention in an item's body, which has no id of its own, at its item's
       address. Do not follow redirects, and count a redirect as a failed read: a transferred issue
       answers its old address with `301`, and its comments' old ids answer `404` (design.md). Where
@@ -50,9 +50,9 @@
       form 3.3c gives a run's, though no run is behind it, and name the mention in the cycle
       report. The 24 hours are a judgment, one day of failed reads, not a measured figure. Do not
       tell why a read fails: a deleted mention or item, a transfer and the role's App leaving the
-      repository are each released the same way, after the same 24 hours. Also release, the same way, a held mention
+      repository are each released the same way, after the same 24 hours. Also release, the same way, a waiting mention
       whose author, when the author's write access is read again, has none, with no 24-hour wait. Also release, the same way and with no wait,
-      a held mention whose text, read by id, no longer mentions the Igor (1.1's matching), whether
+      a waiting mention whose text, read by id, no longer mentions the Igor (1.1's matching), whether
       an edit removed it from a comment, a review or an item's body
 - [ ] 1.1a When the mentions source has no watermark, on a role's first start or after the state
       branch is lost, alongside `work-discovery`'s look-back read, list the open issues and pull
@@ -105,12 +105,12 @@
       it, whether or not a discovery source returned the item that cycle. Post it only if the
       mention has no such reply yet and some seat's return hour can be stated; for a role held by
       its `budget_share`, none can, since the share bounds the role's own spend and `src/budget.ts`
-      states no reset hour for a role passed over for it. That reply does not answer the mention. Hold the source's watermark
-      below a held mention, as task 5.0 does for a mention waiting for the conversation share
+      states no reset hour for a role passed over for it. That reply does not answer the mention. Keep a held mention
+      waiting (1.1), as task 5.0 does for a mention waiting for the conversation share
 - [ ] 1.2h In the mentions source, while a rule in force other than a spent seat or `budget_share`
       (1.2g) stops the role's new runs, such as a `stuck-conditions` condition on the role or on
       every seat it could answer on, hold back each mention the role would handle, with 1.2g's
-      exceptions for a stop and for a go-ahead lifting a stop, and keep the watermark below it
+      exceptions for a stop and for a go-ahead lifting a stop, and keep it waiting
       (1.1). Reply once, linking the mention, that the role is paused, with the cause where the
       rule gives one. In any repository, name what is stuck only by its kind, such as a seat's
       token, and whose configuration the cure changes, the role's or the organization's, never a
@@ -200,11 +200,10 @@
       replies about seats, pauses and the share. A hand-back is a deferral, and this is the same
       gap as a stranger's comment lifting one, left unfixed the same way
 - [ ] 2.4 Treat a failed permission read as granting nothing: act on nothing for that mention and
-      post nothing. Unlike a stranger's mention, which 1.1 never holds the watermark for, hold
-      the mentions source's watermark below it, as `work-discovery` leaves an
-      erroring source's watermark unchanged, so the next read checks it again. A read the
+      post nothing. Unlike a stranger's mention, which never waits (1.1), it waits, as 1.1 says,
+      so the next cycle's read by id (1.1b) checks it again. A read the
       tracker answers by saying the author does not exist, however the tracker came to answer so, is
-      not a failed read but one that found no write access, so it never holds the watermark
+      not a failed read but one that found no write access, so it never waits
 - [ ] 2.5 Tests for each, including that an item a stranger mentioned is still eligible on its
       own merits, that an organization member without write access is a stranger, and that a
       failed read grants nothing
@@ -241,8 +240,8 @@
       only duplicate accepted is the one a lost start record allows: with the state branch lost
       while a run is going, 1.2c finds no start record and hands the mention on again. A lost start record costs at most one duplicate reply, since 1.2c's
       skip of a mention with a reply that counts stops a third reply. Give both records a kind, so that
-      readers counting runs, such as spend attribution, skip them. As 1.1 says, the source's
-      watermark stays below the mention until it is answered
+      readers counting runs, such as spend attribution, skip them. As 1.1 says, the mention
+      waits until it is answered
 - [ ] 3.3e Where a run answering a mention would draw on an issue in a repository that some
       readers of its reply cannot read, including any other private repository, such as the private issue an Igor's pull request in
       a public repository is for, give the run a link to that issue and none of its text or
@@ -261,7 +260,7 @@
       I could not answer this (cause: <what is stuck, by its kind>). Once the problem is fixed, mention me again for a new answer.
       ```
 - [ ] 3.3c When a run's reply fails, for any reason, write the end record marked
-      unanswerable. 1.2c skips such a mention, 1.1 stops holding the watermark below it, and the
+      unanswerable. 1.2c skips such a mention, it stops waiting (1.1), and the
       cycle's report names it
 - [ ] 3.3d `igor run` takes, triages and replies to no mention; under `--plan` it lists the
       mentions the source would hand on or hold back, with each holding reply `igor serve` would post for
@@ -296,8 +295,7 @@
 ## 5. Budget
 
 - [ ] 5.0 Mark each run that answered a mention in the execution log (every run a mention
-      starts), and hold the mentions
-      source's watermark below a mention left unanswered because the share, or its requester's part
+      starts), and keep waiting (1.1) a mention left unanswered because the share, or its requester's part
       of it, was spent
 - [ ] 5.0a Reply once to each mention from someone with write access left
       waiting because the share, or its requester's part of it, is spent, linking it and saying the answer waits until the share
@@ -306,8 +304,8 @@
 - [ ] 5.1 A `conversation_share` key in the role file, merged monotonically: a role
       file that sets it above the value it inherits from the organization or a base role is
       refused at load, as for any widened permission. Where it is 0, answering is off: the role starts no answering run,
-      posts no reply that a mention waits, whether for the share, a seat or a pause, and never
-      holds its watermark below a mention to answer it. Igor logs once at load that answering is off. A role that comments as part of
+      posts no reply that a mention waits, whether for the share, a seat or a pause, and keeps no
+      mention waiting to answer it. Igor logs once at load that answering is off. A role that comments as part of
       its work needs this switch, since leaving `comment` out of `allow` would stop that work
       too. Measure answering runs' spend with `seat-budget`'s own count, not a separate one. The key is the fraction of
       the role's budget that answering mentions may spend, where the budget is what its
@@ -317,10 +315,10 @@
 - [ ] 5.1a A `requester_share` key in the role file, merged monotonically: the fraction of
       `conversation_share` that answering one person's mentions may spend in the same window.
       Refuse it at load where it is 0, since every requester's mentions that would be
-      answered would then wait for good and hold the watermark; a role that should answer no one sets `conversation_share: 0` (5.1)
+      answered would then wait for good; a role that should answer no one sets `conversation_share: 0` (5.1)
 - [ ] 5.2 Conversation stops before work does when the fraction is spent
 - [ ] 5.2a Answering one person stops when their `requester_share` is spent, while others are
-      still answered; their waiting mention gets 5.0a's reply, holds the watermark as 5.0
+      still answered; their waiting mention gets 5.0a's reply, waits as 5.0
       says, and is answered once their part allows
 - [ ] 5.3 Test that a fourth question on one item is answered, budget permitting
 - [ ] 5.4 Hold the mentions source's 150-second margin, its 24-hour release and its 30-day
@@ -385,9 +383,6 @@
         window the line shut states its crossing, marked approximate* does;
       - from #242, its wording of the scenario *An item the Igor itself holds is still a
         candidate*, into `work-triage`'s *An item held by another party is never a candidate*;
-      - from #242 too, its wording of `work-discovery`'s *Watermarks reduce reconsideration
-        without governing it*, into this change's copy, keeping its clause on the mentions
-        source's own watermark;
       - from #242 too, its role-file key `workers`, unless #242 by then modifies the two
         requirements named next itself: list it as a key in *A role declares its sources, lane,
         behaviour, permissions, and reviewers*, rewording that requirement to stay within 500
