@@ -2,7 +2,8 @@
 
 - [ ] 1.1 A mention gets work done only where triage would work the item and nobody else holds or
       is assigned it: an open artifact the Igor authored, or an open issue with no work in
-      flight. Claim the work first, on the item the work is for. Elsewhere it gets
+      flight. Claim the work first, on the item the work is for, except filing an issue (4.2), which
+      needs the same conditions but takes no claim. Elsewhere, and where the claim fails, it gets
       `directed-interaction`'s answer
 - [ ] 1.2 A mention that may get work goes through the lane and the model stage like any
       candidate, and keeps triage's held and closed skips. It gets past only the in-flight skip,
@@ -12,8 +13,8 @@
 - [ ] 1.3 A mention on the Igor's own pull request enters triage as the item the pull request is
       for. Triage's skip of items with work in flight lets a writer's mention through (1.2)
       whether or not the adapter reports the Igor's own pull request as in flight
-- [ ] 1.4 Work a mention gets, opening an issue and acting on a chosen option included, takes a
-      claim on the item first. Where the issue or the work lands in another repository than the
+- [ ] 1.4 Work a mention gets, acting on a chosen option included, takes a claim on the item
+      first; filing an issue takes none (4.2). Where the filed issue, or the item the work is for, lands in another repository than the
       mention's, such as the repository of the issue the Igor's pull request is for, read the
       requester's write access there too, and where they lack it, only answer: do no work there
       and file no issue. On an artifact the Igor authored, the item is the one the artifact is
@@ -28,9 +29,11 @@
       record (`directed-interaction`'s task 3.3), so where its reply fails, mark the mention
       unanswerable on the run's own row in the execution log, as `directed-interaction`'s task 3.3c does on an answer-only run's end record, and have the
       mentions source skip a mention whose run row marks it so
-- [ ] 1.6 While a condition about a refused command stops the role, hand a mention on an item in
-      the role's lane to triage before holding it, and hold it, with the pause reply, only where
-      triage gives it work other than filing an issue. Mark a filing run's row so it neither counts
+- [ ] 1.6 While a condition about a refused command (one `stuck-conditions` opens when a command a
+      role ran was refused) stops the role, hand every mention that may get work (1.1) to triage
+      first. After triage, hold it, with the pause reply, only where triage gives it work other
+      than filing an issue. A filing request runs at once, since a filing run runs no command and
+      so cannot test the fault. Mark a filing run's row so it neither counts
       toward the condition nor clears it, as `directed-interaction`'s task 1.2h does for answer-only runs. A mention that task 1.1 allows only an answer needs no triage to decide whether it is held (*Under a refused-command
       condition a mention is held only once triage gives it work* sends only a mention that may get
       work to triage), and is

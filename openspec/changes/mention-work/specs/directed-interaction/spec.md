@@ -9,12 +9,6 @@ claimed first* says. Every other mention from someone with write access, includi
 item that asks for no work, SHALL get no work, only `directed-interaction`'s answer, which claims
 nothing.
 
-#### Scenario: A mention triage would not work is answered
-
-- **WHEN** someone with write access asks the Igor to fix an open, unheld issue that the role's
-  lane excludes
-- **THEN** the Igor answers, and does not work the issue
-
 #### Scenario: Asked for help on an item somebody holds
 
 - **WHEN** the person an item is assigned to, who has write access, mentions the Igor on it
@@ -40,10 +34,12 @@ nothing.
 
 ### Requirement: Work a mention gets is claimed first
 
-Work a mention gets, including acting on an option the Igor offered in its own question, SHALL be
-claimed first, on the item the work is for, which, for work on an artifact the Igor authored, is
-the item the artifact is for, as *Work on an Igor's own artifact claims the item the artifact is
-for* says. Where the claim cannot be taken, the mention SHALL get only an answer.
+Work a mention gets, acting on an option the Igor offered included, SHALL be claimed first, on the
+item the work is for, which for an artifact the Igor authored is the item it is for, as *Work on an
+Igor's own artifact claims the item the artifact is for* says. Filing an issue, work a mention may
+get on the same items, claims nothing: see *A filing run takes no claim and is recorded as it
+starts and ends*. Where a claim this requires cannot be taken, the mention SHALL get only an
+answer.
 
 #### Scenario: An answer that acts takes a claim first
 
@@ -463,10 +459,7 @@ answer or act on no mention; a stop posted on an item the role holds still takes
 
 A run that files an issue for a mention SHALL take no claim. It SHALL write the start and end
 records that `directed-interaction`'s *An answer-only run is recorded where it starts and ends*
-gives an answer-only run. Its start record keeps the mentions source from handing the mention on
-again while it is under way, and its end record tells a later cycle it finished. Only one process
-serves a role, so no other process can start a second run for the mention before reading that start
-record.
+specifies for an answer-only run.
 
 #### Scenario: A filing run claims nothing
 
