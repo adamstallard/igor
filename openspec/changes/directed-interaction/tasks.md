@@ -107,7 +107,8 @@
       Never hold one the role will not answer, such as any where its `allow` lacks `comment`. Reply once with the
       earliest hour a seat is back, marked approximate where a `seat-budget` handoff would mark
       it, whether or not a discovery source returned the item that cycle. Post it only if the
-      mention has no such reply yet and some seat's return hour can be stated; for a role held by
+      mention has no such reply yet, the role is not also paused (a mention of a paused role gets
+      1.2h's pause reply instead), and some seat's return hour can be stated; for a role held by
       its `budget_share`, none can, since the share bounds the role's own spend and `src/budget.ts`
       states no reset hour for a role passed over for it. That reply does not answer the mention. Keep a held mention
       waiting (1.1), as task 5.0 does for a mention waiting for the conversation share

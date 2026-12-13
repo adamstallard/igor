@@ -454,6 +454,20 @@ cure key* allows.
   clears
 - **THEN** the mention is answered
 
+### Requirement: A mention held for a seat and a pause gets only the pause reply
+
+Where a mention is held for a seat, because no seat has headroom or `budget_share` is spent, and at
+the same time another rule pauses the role, it SHALL get the reply *A mention waiting while its
+role is paused is told so* gives and no reply giving the hour a seat is back, an exception to *A
+mention waiting for a seat is told when one returns*, since a pause can outlast that hour. One that
+got the hour reply before the pause began still gets the pause reply.
+
+#### Scenario: A mention held for both a seat and a pause gets only the pause reply
+
+- **WHEN** no seat of the role has headroom, a stuck condition about an unset seat token pauses
+  the role, and someone with write access mentions the Igor
+- **THEN** the mention gets the pause reply and no reply giving the hour a seat is back
+
 ### Requirement: A held mention probes the condition that paused its role
 
 Once a pausing `stuck-conditions` condition's probe is due, the earliest-posted mention held

@@ -57,6 +57,11 @@
   The line rises through the window, so the hour in that reply can come before the seat's reset.
   The requirement *A mention waiting for a seat is told when one returns* gains this rule from #143's text when this change archives, by task 9.1.
   Evidence: a candidate left untriaged holds its source's watermark back, [work-triage spec](../work-triage/spec.md); a seat at or past its line is not one the role can spend, and the line rises through the window, [#143](https://github.com/adamstallard/igor/pull/143)
+- **Rationale: A mention held for a seat and a pause gets only the pause reply.**
+  A pause has no known end, so the hour a seat is back would promise an answer the pause may
+  still hold up past that hour; the pause reply says why the answer waits and gives no time. One
+  reply, not both, keeps the mention from getting two fixed replies that disagree.
+  Evidence: a condition clears only when its probe finds the fault cured, at no time known in advance, [stuck-conditions spec](../stuck-conditions/spec.md)
 - **Rationale: A mention being answered counts as being acted on.**
   A failed run's reply counts as the mention's answer, so the mention stops being acted on once
   it is posted. A run that fails for any reason but a spent seat budget, such as an unset seat
