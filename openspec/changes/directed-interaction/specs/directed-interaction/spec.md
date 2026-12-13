@@ -830,3 +830,30 @@ succeeding.
   private repository
 - **THEN** the mention is not handed on or held back, and the source's watermark moves past it
 - **AND** nothing is posted on it and no execution-log record names it
+
+### Requirement: An answer-only run gets no lore more private than its item
+
+An answer-only run SHALL get no lore entry with a provenance item from a repository more private
+than its item's (private above internal above public), or from a private one other than the item's
+own. A provenance item with no link counts as from the repository holding the role's lore store. An
+entry SHALL also be withheld where the visibility of its sources or of the item's repository cannot
+be read. This is an exception to `lore-firing`'s *The whole in-scope store is injected while it
+fits*.
+
+#### Scenario: Private lore stays out of a public answer
+
+- **WHEN** someone with write access mentions the Igor on an issue in a public repository, and an
+  in-scope lore entry has a provenance item from a pull request in a private repository
+- **THEN** the answering run is not given that entry
+- **AND** it is given the in-scope entries whose provenance is all from public repositories
+
+#### Scenario: Lore from another private repository stays out of a private answer
+
+- **WHEN** someone with write access mentions the Igor on an issue in private repository A, and an
+  in-scope lore entry has a provenance item from private repository B
+- **THEN** the answering run is not given that entry
+
+#### Scenario: Lore whose source cannot be read is withheld
+
+- **WHEN** the visibility of a lore entry's provenance repository cannot be read
+- **THEN** the answering run is not given that entry

@@ -13,15 +13,6 @@ each of their mentions is held and then released unanswered after 24 hours, name
 report. Either way the fallback is to read the collaborator list instead.
 *Recommended:* measure before task 2.1 is built.
 
-### Whether an answer-only run gets lore more private than its item before #216's filter
-
-*Lore more private than the item can reach a public reply*, under *Known Limits*, lasts until
-#216's code is built. Code is built in archive order, and #216 archives well after this change,
-so the window is long. The options are to accept that
-window, or to give an answer-only run no lore whose source repository is more private than the
-item it answers until #216's filter exists. *Recommended:* give it no such lore, since a reply on
-a public repository is public at once and cannot be taken back.
-
 ## What measurement showed
 
 Each entry names the requirements whose GitHub behaviour it measured. A requirement that rests on
@@ -82,13 +73,3 @@ public one. #220 archives before this change in the archive order issue #204 set
 also built in, so this change is built after #220's code. #220's *Nothing from a private
 repository is written to a public state branch* then withholds a private repository's words from
 a public state branch.
-
-## Known Limits
-
-### Lore more private than the item can reach a public reply
-
-A reply on a public repository can repeat lore the worker was given, and `lore-firing` in force
-filters lore by scope alone, the roles an entry applies to, with no check of how private the
-entry's source is. This closes when #216's implementation merges: its *No entry reaches a run more visible than
-its sources* withholds every lore entry, of any scope, from a run whose item's repository is
-more visible than even one of the entry's sources.
