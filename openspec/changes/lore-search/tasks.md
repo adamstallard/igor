@@ -242,6 +242,11 @@
       any run's row does, and the limits of *A flagged run's ledger row keeps only names and fixed words* bind the row that
       ends the run and every row written after the flag. Tests for *A two-phase run's flagged
       limits bind its ending row and every row after the flag*
+- [ ] 5.8 Each function that reads a run's counts, execution id, `reason` or flagged mark from
+      the ledger takes them from the row that records the run's end, the handoff's entry where a
+      refused draft's step row failed to write. It takes none of them from that step row if it
+      lands later, though the row still keeps the run's denials (5.7). Tests for *A run's ledger
+      row is the row that records its end*
 
 ## 6. Identity
 

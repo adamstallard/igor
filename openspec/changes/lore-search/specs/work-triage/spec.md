@@ -117,8 +117,10 @@ Igor claims the item once that release completes.
 
 ### Requirement: Only a flagged run's row carries the flagged mark
 
-A flagged run's ledger row SHALL carry `flagged: true`, which no other row SHALL carry, and a row
-without it SHALL start no flagged hold, whatever its `reason` says.
+A flagged run's ledger row, the row that records its end, SHALL carry `flagged: true`, which no
+unflagged run's row SHALL carry. A row without it SHALL start no flagged hold, whatever its
+`reason` says; one with it starts a hold only as *A flagged run that stops on a question puts a
+flagged hold on its item* says.
 
 #### Scenario: An unflagged row reading needs a person starts no hold
 

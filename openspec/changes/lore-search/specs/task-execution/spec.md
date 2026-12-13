@@ -382,6 +382,22 @@ comment or a label.
 - **THEN** `secret` appears in the question's file on the Igor's host, with its mark
 - **AND** it appears in no ledger row, nothing on the state branch, no comment and no label
 
+### Requirement: A run's ledger row is the row that records its end
+
+Where a requirement names a run's ledger row, it SHALL mean the row that records the run's end:
+a run's one run row, or the row #150 counts as a two-phase run, which for a refused draft whose
+step row failed to write is the handoff's entry. Code reading the ledger SHALL take a run's counts,
+execution id, `reason` and flagged mark from that row only, and none from a step row that #150's
+*A late step row is no run though it carries no kind* reads as no run.
+
+#### Scenario: A refused draft's late step row is not read as the run's ledger row
+
+- **WHEN** a refused draft's step row gets no answer on its last try, so the run voids its probe
+  row and writes the handoff's entry, and the step row, which the code host had stored after all,
+  then appears in the ledger with the run's counts, execution id, `reason` and flagged mark
+- **THEN** code reading the ledger takes those from the handoff's entry, and reads the step row
+  as no run
+
 ### Requirement: A two-phase run's flagged limits bind its ending row and every row after the flag
 
 Where #150's *A two-phase probe run writes its run row at the step that observes its key* has a
