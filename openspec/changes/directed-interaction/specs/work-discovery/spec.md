@@ -2,12 +2,11 @@
 
 ### Requirement: Watermarks reduce reconsideration without governing it
 
-Discovery SHALL keep a watermark per source, for efficiency only. A cycle that decided nothing
-SHALL NOT advance it. One that decided something SHALL move it past skipped items, save that
-`directed-interaction`'s mentions source holds its own below a mention, but SHALL NOT pass an item
-triage chose to work and the cycle did not take: budget ran out, a condition stopped the item's
-scope, or the item's claim got no answer. A claim the tracker refused SHALL count as taken; a retry
-would fail alike.
+Discovery SHALL keep a watermark per source, for efficiency only. A cycle that acted on nothing,
+such as a preview, SHALL NOT advance it. One that acted SHALL move it past skipped items
+(`directed-interaction`'s mentions source holds its own below each mention still waiting) but SHALL
+NOT pass an item triage chose to work and the cycle did not take: budget ran out, a condition
+stopped its scope, or its claim got no answer. A claim the tracker refused SHALL count as taken.
 
 #### Scenario: Seen items not re-triaged
 

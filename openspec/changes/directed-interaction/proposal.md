@@ -96,15 +96,6 @@ to reply to.
 - **Out-of-lane requests are declined with a route**, not a bare refusal — "not my lane,
   `igor-backend` covers it" — is not in this change:
   [#162](https://github.com/adamstallard/igor/issues/162) builds it, and answering lore questions.
-- **Ambiguity is asked about rather than guessed at, and nothing counts the questions.** A
-  question costs a comment; acting on a bad guess costs a wrong pull request and somebody's
-  time reading it. The bias belongs on the side of asking, and budget bounds it as it bounds
-  everything else.
-
-  This is the existing hand-back phrased as a question rather than a new path: an item the
-  worker cannot act on already produces a message carrying its own account of why. The
-  deferral record already supplies the waiting: a handed-back item stays quiet until what
-  `work-triage` says lifts the hold, such as a reply or an edit.
 - **Conversation is bounded by budget, not by a count of exchanges.** A role file declares
   `conversation_share`, the fraction of the role's budget that answering may spend, so talking
   cannot starve work, and `requester_share`, the part of `conversation_share` that answering one

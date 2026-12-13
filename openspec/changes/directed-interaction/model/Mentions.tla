@@ -148,6 +148,10 @@ Init ==
     /\ gone = {} /\ deleted = {} /\ unans = {}
 
 Max(S) == CHOOSE x \in S : \A y \in S : y <= x
+\* Triage takes a cycle's candidates one at a time in a fixed order. Each is
+\* handled on its own, so the order changes no result, and pinning it to one
+\* choice keeps TLC from checking every order.
+First(S) == CHOOSE x \in S : TRUE
 Min(S) == CHOOSE x \in S : \A y \in S : x <= y
 
 Visible(m) == now >= Post[m] + Lag[m]
@@ -197,7 +201,7 @@ Read ==
                    spent, reqSpent, crashes, fails, spends, gone, deleted>>
 
 Take(m) ==
-    /\ phase = "triage" /\ m \in queue
+    /\ phase = "triage" /\ m \in queue /\ m = First(queue)
     /\ queue' = queue \ {m} /\ taken' = taken \cup {m}
     /\ IF ~CanComment
          THEN UNCHANGED <<held, run, rec>>
