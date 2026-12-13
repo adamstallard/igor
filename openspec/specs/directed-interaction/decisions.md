@@ -11,9 +11,12 @@
   than the lore's sources, but #216 is built well after this change, so until then answering
   would repeat such lore. The cost is that an answer-only run lacks that lore even where it would
   only have used it, not repeated it; an answer can still say less than it could. Task 3.3e draws
-  the same line for issues. A provenance item without a link is one a person wrote by hand in the
-  repository holding the role's lore store, so it is as private as that repository.
-  Evidence: a directly authored entry records provenance with no `url`, [lore-store spec](../lore-store/spec.md)
+  the same line for issues. Each provenance item's repository is read from its `source`, which the
+  miner recorded, as #216 reads it; a link can be missing or point elsewhere, so reading it would
+  let a private source through. #100 rejects an item with a `url` and no `source`, so an item
+  with no `source` is an authorship item, written by hand in the repository holding the role's
+  lore store, and as private as that repository.
+  Evidence: a directly authored entry records provenance with no `url` and no `source`, and `source` names where a mined item came from and is never rebuilt from its `url`, [#100](https://github.com/adamstallard/igor/pull/100)
 - **Rationale: Authority to instruct is write access on the artifact.**
   A bot account's mention is ignored by the account's type, not by its permission read. The
   collaborator record reports an installed App's bot account as having no write access, yet the
