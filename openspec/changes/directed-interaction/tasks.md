@@ -7,7 +7,9 @@
 
 - [ ] 1.1 A mentions source, so a mention reaches triage through the existing discovery sources and
       triage. It lists what changed on each repository it reads (1.2e) since 150 seconds before its
-      watermark (on GitHub, `issues/comments`, `issues` and `pulls/comments`, each with `since`,
+      watermark (on GitHub, `issues/comments`, `issues` with `state=all`, so that a mention on a closed or merged item, which
+      *A mention narrows what an Igor may do* still answers, is listed too, its body by `issues`
+      and its reviews by the review-body read below, and `pulls/comments`, each with `since`,
       and the review bodies of each pull request that `issues` returns), and skips by id each
       comment, review or body it already handed on whose mention is answered (1.2c), even if it was
       edited since: an edit is not a new request. The source holds its watermark below every
@@ -136,11 +138,17 @@
       kind that every reader counting runs, that rebuild included, skips. That way the fault counts
       as recurring and the condition stays. A probe run that fails on its own condition's fault
       posts no reply that it could not answer, and its mention stays held, to be answered once the
-      condition clears. While a condition about a refused command stops the role, hold no mention
-      whose run would be answer-only, one that 3.1 allows only an answer or that triage gives no
+      condition clears. As an exception to holding back each mention the role would answer: while a
+      condition about a refused command stops the role, hand a mention on an item in the role's
+      lane to triage before holding it, and hold it, with the pause reply, only where triage gives
+      it work; a mention that 3.1 allows only an answer needs no triage for this. Hold no mention whose run
+      would be answer-only, one that 3.1 allows only an answer or that triage gives no
       work: answer it, with no pause reply, and leave its run row settling nothing for that
       condition, neither counting toward it nor clearing it, even where the run tried the refused
-      command and was refused. Such a run might answer without running any command, so it cannot
+      command and was refused: write on that row a field naming the condition it settles nothing for, so that `observes` in
+      `src/conditions.ts`, which reads a run row that did not meet a condition as clearing it, and
+      the condition's rebuild, which counts a row that met its fault toward it, both skip the row, per
+      `stuck-conditions`' *An answer-only run under a refused-command condition settles nothing*. Such a run might answer without running any command, so it cannot
       test the fault, and as it is not the condition's probe its row is not that test. On a
       fork's pull request (2.0a), a run answering a mention runs none of the role's commands at
       all. Where no held mention could probe the condition, it waits for a discovered item to
@@ -196,7 +204,7 @@
       post nothing. Unlike a stranger's mention, which 1.1 never holds the watermark for, hold
       the mentions source's watermark below it, as `work-discovery` leaves an
       erroring source's watermark unchanged, so the next read checks it again. A read the
-      tracker answers by saying the author does not exist, such as for a deleted account, is
+      tracker answers by saying the author does not exist, however the tracker came to answer so, is
       not a failed read but one that found no write access, so it never holds the watermark
 - [ ] 2.5 Tests for each, including that an item a stranger mentioned is still eligible on its
       own merits, that an organization member without write access is a stranger, and that a

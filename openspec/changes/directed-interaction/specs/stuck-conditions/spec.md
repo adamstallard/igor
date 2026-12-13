@@ -24,6 +24,27 @@ so that its Igor takes the item on that requirement's checks of the log alone.
   probe rows, a void row naming and ending only that row, as *A probe row names its bid, and a
   void row the probe row it ends* defines a void row
 
+### Requirement: An answer-only run under a refused-command condition settles nothing
+
+Where `directed-interaction`'s *No answer-only mention is held for a refused-command condition*
+lets an answer-only run go on while a condition about a refused command stops the role, that run
+SHALL NOT break the stop on taking new items, and its row SHALL settle nothing for that condition,
+whether or not the run met the refused command: the row SHALL neither count toward the condition
+nor clear it.
+
+#### Scenario: An answer given under a refused-command condition leaves it open
+
+- **WHEN** a condition about a refused command stops a role, and an answer-only run answers a
+  mention on that role and ends without meeting the refused command
+- **THEN** the condition stays open, and the run's row is not read as a run that did not meet the
+  condition
+
+#### Scenario: An answer refused the command under its condition does not count toward it
+
+- **WHEN** a condition about a refused command stops a role, and an answer-only run on that role
+  tries the refused command and is refused
+- **THEN** the run's row does not count toward the condition's recurrences
+
 ## MODIFIED Requirements
 
 ### Requirement: A condition that recurs stops the affected scope from taking new work

@@ -183,6 +183,7 @@
   claiming and filing on Linear. Their text waits in #251 for whoever adds that adapter. Until
   then such a role handles no mention at all, answers included, and its load log says so: a role
   that could answer but never act would reply to requests for work it cannot take.
+  Evidence: `src/` on `main` holds `github-adapter.ts` and no Linear adapter, [src](../../../src)
   Evidence: #251 holds this change's rules for a role that claims on Linear, [#251](https://github.com/adamstallard/igor/issues/251)
 - **Rationale: A person with write access can have an Igor file an issue.**
   The issue goes in the repository of the item the work is for, where that work is tracked: for a mention on the Igor's pull request, the repository of the issue the pull request is for. Filing grants nothing, since a person with write access to the repository it lands in could

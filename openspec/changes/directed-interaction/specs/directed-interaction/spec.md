@@ -570,6 +570,16 @@ condition: it neither counts toward the condition nor clears it.
 - **AND** the answering run's row neither counts toward the condition nor clears it, even where
   the run tried the refused command and was refused
 
+#### Scenario: Under a refused-command condition a mention is held only after triage gives it work
+
+- **WHEN** a condition about a refused command stops the role, and someone with write access
+  mentions the Igor on an open issue in the role's lane that nobody else holds and that has no work
+  in flight, so that triage's verdict decides whether the mention gets work
+- **THEN** the mentions source hands the mention on, and triage, which still runs while the role
+  is stopped, judges it before anything holds it
+- **AND** only where triage gives the mention work is it held back, and the pause reply posted;
+  otherwise it is answered
+
 ### Requirement: A pause reply quotes no setup detail
 
 In any repository, the reply that a role is paused SHALL give its cause without quoting a refused

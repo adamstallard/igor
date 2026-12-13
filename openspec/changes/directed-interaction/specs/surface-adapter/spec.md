@@ -87,10 +87,11 @@ read the surface answers by saying the party's account does not exist SHALL repo
 - **WHEN** the endpoint reports `permission: admin` and `user.permissions.push: true` for an admin
 - **THEN** the adapter reports write access, though the `permission` string is not `write`
 
-#### Scenario: A deleted account has no write access
+#### Scenario: An account that does not exist has no write access
 
 - **WHEN** the permission endpoint answers that the party's account does not exist, as for a
-  deleted account
+  login that names no account, however the
+  surface came to answer so
 - **THEN** the adapter reports no write access, not a failed read
 
 #### Scenario: A failed read is reported as a failed read
