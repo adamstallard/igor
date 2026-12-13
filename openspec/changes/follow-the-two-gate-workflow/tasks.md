@@ -414,8 +414,8 @@ Code is cited by file and name; line numbers drift.
 - [ ] 12.6 `igor.config.example.yaml`, the comment on the condition settings, and the comment
       on `thresholdFor` in `src/conditions.ts`, where either names the App credential's key as
       the only one that ignores `threshold` (edit whichever text is on `main`, #224's rewrite where #224 is): add the drafts key
-      `role:<role>:drafts`, which opens on its first refusal and whose cooldown after a probe
-      that settles nothing keeps the length of the one before it rather than doubling
+      `role:<role>:drafts`, which opens on its first refusal, takes no probe or cooldown, and
+      clears only on what a person does (13.39)
 
 ## 13. Hand-over, lost claims and review requests
 
@@ -429,12 +429,12 @@ Code is cited by file and name; line numbers drift.
 - [ ] 13.2 A claim lost before a revision or phase two publishes commits what exists onto the
       branch, requests no review, leaves a message on the item naming what exists, and leaves the
       title, body and draft state alone. The commit leaves out every entry `changes()` marks
-      unreadable, at either phase and under any path, and the message names each, as #120's loss
-      rules require after a lost claim. Leaving the entry out is an exception to #175's *A file
-      the worker made unreadable is not dropped*. *A phase-one run that lost its claim stops as
-      any run does, save on an unreadable file* states it for any run that lost its claim, though
-      its name speaks of phase one. It holds since this commit runs no `publishing` step, #120's step that
-      would otherwise refuse such an entry; test both the leaving out and the naming. *The message a lost claim leaves on a two-phase item
+      unreadable, at either phase and under any path, and the message names each, as *A phase-one run
+      that lost its claim stops as any run does, save on an unreadable file* requires at phase
+      one and *A lost claim's commit onto an open artifact leaves out what cannot be read* on a
+      revision or at phase two (test the latter's scenario). Both state this as an exception to #175's *A
+      file the worker made unreadable is not dropped*, and take the rule from #120. The entry is left out rather than refused because this commit runs no `publishing` step, the step that would
+      otherwise refuse such an entry; test both the leaving out and the naming. *The message a lost claim leaves on a two-phase item
       defers it*: the loop makes for that message the deferral record it makes for a handoff
       on an item (10.6). Where phase two runs on a fresh `-build` branch with no pull request
       open, there is no branch to commit onto, so the whole of this task gives way to the one-phase
@@ -622,19 +622,17 @@ Code is cited by file and name; line numbers drift.
       in `src/conditions.ts`) and as having observed the spec-check key, so that it clears or
       meets that key alone and settles nothing for the other keys its Igor bid for. Any probe run other than a resume for a read, whether a first run, a revision or phase two, writes the row at its
       first call of the script after the claim is verified, a call that comes after its
-      worker; where the run also probes the drafts key, it writes the row at 13.39's step
-      instead. The probe-ending row names the identifier of each probe row it ends, so that #228's
+      worker. The probe-ending row names the identifier of each probe row it ends, so that #228's
       *A row that names probe rows as ending them is their run row* reads it as their run row, and the run's
-      later rows end no probe row. Give the probe-ending row, unless it also ends the run (below), a kind of its own, which run counting skips, so that run-counting code (`runsOf` in `src/budget.ts`, which `loadSpend`, the budget gate and `igor budget` all use) never counts the probe-ending row and the run's own end row as two runs; give it also an identifier, as #228 gives every run row one; #173's walk over the execution log (the *Counting* section of its design), which counts no runs, skips every kind but its own `pre-worker` and `outage` rows, so #173's code needs no change for the new kind. 13.38 has `runsOf` skip a late step row that lands beside its void rows, since such a step row may be kindless (a refused draft's). A probe-ending row written before the run ends carries in `cures` the cure keys of the denials the run has met by then, in its worker's
+      later rows end no probe row. Give the probe-ending row, unless it also ends the run (below), a kind of its own, which run counting skips, so that run-counting code (`runsOf` in `src/budget.ts`, which `loadSpend`, the budget gate and `igor budget` all use) never counts the probe-ending row and the run's own end row as two runs; give it also an identifier, as #228 gives every run row one. #173's code needs no change for the new kind: #173's walk over the execution log (the *Counting* section of its design) counts no runs and skips every kind but #173's own `pre-worker` and `outage` rows. A probe-ending row written before the run ends carries in `cures` the cure keys of the denials the run has met by then, in its worker's
       run or a read's (a denial is a refusal #216 records), and holds no denied command (#216's denial entry) and no changed path (#216 strips both from an early row, since a run flagged after that row must not have published them), as #216's *A two-phase run's
       flagged limits bind its ending row and every row after the flag* requires; `keysOf` in
       `src/conditions.ts` reads them from `cures`. The `cures` of the run's result in memory, which `shouldDefer` in `src/deferred.ts` reads,
       is not filled from the probe-ending row: `shouldDefer` defers an item only for a run with no `cures`, so filling it would leave undeferred an item whose later publish threw an error and was handed off. Where the probe-ending row is
-      also the row that ends the run (a refused draft's row, which is the handoff's entry, or
-      the end row of *A two-phase probe run with no row at its step names its probe rows as it
-      ends*), it is the run's ordinary run row: it carries no kind of its own, and #216's rules
-      for the row that ends a run apply to it, so it keeps the run's denials as any run row does. The exception is a run #216 gives a flagged run's ledger row, which keeps each denied command only by its name. #216 gives one to a run it flags (one that met a category or lacks its completed report) and to a run given an answer more private than the lore repository (an answer `file-answer` gave from a repository more private than the lore repository, whose words must not reach a less private record). #228's code (its task 1.3a, under its *A row that names probe rows as ending them is their run row*) already reads any row that names probe rows as ending them as those rows' run row; rely on it.
-      Extend `conditionOf`'s outcome walk and `observes` in `src/conditions.ts`, and #228's probe code, wherever they read only kindless rows as run rows, to read the probe-ending row's own kind as a run row, ending the probe rows it names and counting as a run in the cooldowns of the conditions whose probe rows it ends (unlike budget run counting, which skips it). Correct each comment in `src/conditions.ts`, and the `SpendRecord` and `runsOf` comments in `src/budget.ts` (they must come to say: a kindless row can count as no run, a kinded row can be a run's probe-ending step row, and the budget gate and `igor budget` call `runsOf` directly), that this task or 13.38 makes false, in the file as it stands when this task is built: whichever version of the comments is on `main` then (#224's rewrite once #224 has merged, or #228's where it has replaced them). The comments to correct include: any saying the next item may probe once a probe ends (a drafts probe that settles nothing, or one voided with its item taken, is followed by a further cooldown, 13.39 and 13.44); one saying a probe ends only with a kindless run row (correct it to name this kind as well), the one on `observes` saying every run that did not meet a condition clears it (the spec-check and drafts keys clear only through their probes), the one saying a void row marks a probe that ended with no run (a void row also comes from a run that goes on after its step row failed), the one on the `probing` state saying the scope takes no other item while a probe item's outcome is not in (a finish, and under the drafts condition a resume or a build, may start), and the one on `probeRunning` saying any other item's run in a probe's scope began before the probe row (a resume, and while the drafts condition is open a build after a merged specification, may start in that scope while the probe runs). The run's own end row names no probe row that the step row or a void row ended (*A two-phase probe run writes its run row at the step that observes its key*, *A two-phase probe run whose step row fails voids its probe rows*), and where #228's *A run already under way counts in the cooldown it lands in* is on `main`, the code that implements that requirement does not count the run's own end row, or any later row of a probe run, as a run begun before the condition stopped the scope, and lets no run under way clear the spec-check or drafts key, which clear only through their probes (*An open spec-check condition clears only through its probe*; 13.39).
+      also the row that ends the run (the end row of *A two-phase probe run with no row at its
+      step names its probe rows as it ends*), it is the run's ordinary run row: it carries no kind of its own, and #216's rules
+      for the row that ends a run apply to it, so it keeps the run's denials as any run row does. The exception is a run to which #216 gives a flagged run's ledger row: there the row keeps each denied command only by its name. #216 gives one to a run it flags (one that met a category or lacks its completed report) and to a run given an answer more private than the lore repository (an answer `file-answer` gave from a repository more private than the lore repository, whose words must not reach a less private record). #228's code (its task 1.3a, under its *A row that names probe rows as ending them is their run row*) already reads any row that names probe rows as ending them as those rows' run row; rely on it.
+      Extend `conditionOf`'s outcome walk and `observes` in `src/conditions.ts`, and #228's probe code, wherever they read only kindless rows as run rows, to read the probe-ending row's own kind as a run row, ending the probe rows it names and counting as a run in the cooldowns of the conditions whose probe rows it ends (unlike budget run counting, which skips it). Correct each comment in `src/conditions.ts`, and the `SpendRecord` and `runsOf` comments in `src/budget.ts`, that this task or 13.38 makes false (the `src/budget.ts` comments must come to say: a kindless row can count as no run, a kinded row can be a run's probe-ending step row, and the budget gate and `igor budget` call `runsOf` directly), in the file as it stands when this task is built: whichever version of the comments is on `main` then (#224's rewrite once #224 has merged, or #228's where it has replaced them). The comments to correct include: one saying a probe ends only with a kindless run row (correct it to name this kind as well), the one on `observes` saying every run that did not meet a condition clears it (the spec-check key clears only through its probe, and the drafts key only as 13.39 has it), the one saying a void row marks a probe that ended with no run (a void row also comes from a run that goes on after its step row failed), the one on the `probing` state saying the scope takes no other item while a probe item's outcome is not in (a finish may start), and the one on `probeRunning` saying any other item's run in a probe's scope began before the probe row (a finish may start in that scope while the probe runs). The run's own end row names no probe row that the step row or a void row ended (*A two-phase probe run writes its run row at the step that observes its key*, *A two-phase probe run whose step row fails voids its probe rows*), and where #228's *A run already under way counts in the cooldown it lands in* is on `main`, the code that implements that requirement does not count the run's own end row, or any later row of a probe run, as a run begun before the condition stopped the scope, and lets no run under way clear the spec-check key, which clears only through its probe (*An open spec-check condition clears only through its probe*).
       Test every scenario of *A two-phase probe run writes its run row at the step that observes
       its key*, *The spec-check key's step is the script's call, or a read's first model call*,
       *A spec-check probe row that precedes every worker observes that key alone*, *A two-phase probe run with no row at its step names its probe rows as it ends*, *An end row in place of a probe's step row counts an unreached key as unobserved*, *A two-phase probe run whose step row fails voids its probe rows*, *A voided probe run's later rows end none of its probe rows*, *A late step row, or end row in its place, settles nothing*, *A probe run's later rows carry the probe rows they follow* and *A probe run's rows after its void count as continuing its run*, and #228's scenario *A row of another kind ends the probe rows it names* with the step row given the kind 13.26 gives the probe-ending row. *A probe run's later rows carry the probe rows they follow*: each row a probe run writes after its probe rows ended, or after it gave up on voiding them, rows of a run that voided its probe rows included, carries their identifiers in a field of its own (`followsProbe`), a field that ends no probe row, which `conditionOf` and #228's code for *A run already under way counts in the cooldown it lands in* read to count no such row as a run begun before the stop. `conditionOf` counts the later rows of a run that voided its probe rows as #228's continuation rule counts them: settling nothing while the voided probe rows' condition stops the scope, and as any run's rows once that condition has cleared.
@@ -709,7 +707,7 @@ Code is cited by file and name; line numbers drift.
       `-3` and so on added. 3.7's pattern compares nothing after the hyphen that follows the item's number, so
       it matches a numbered name as it stands. *Each worker's commit under `openspec/` carries a `Spec-check:` trailer*: where
       the script cannot run at the worker's commit, the loop writes 13.11's execution-log
-      entry then, without waiting for the read's first model call, and starts no read; where the run is the spec-check probe, that entry is the probe's run row (13.26), and so, for a probe of the spec-check key alone, its step row. A run that also probes the drafts key carries the cure key instead on 13.39's row, or on the run's end row where the run ends before its pull request opens, not on a row at the script's call. Where such a run's 13.39 row, or a spec-check-only probe's step row, fails and the run voids its probe rows instead (*A two-phase probe run whose step row fails voids its probe rows*), the loop writes 13.11's entry again, as a row that ends no probe row, as it appends the void rows, so the script's failure to run is recorded, though that entry settles nothing while the condition is open (*A probe run's rows after its void count as continuing its run*). *A path a run changed is shown as code*: 13.7's
+      entry then, without waiting for the read's first model call, and starts no read; where the run is the spec-check probe, that entry is the probe's run row (13.26), and so its step row. Where that step row fails and the run voids its probe rows instead (*A two-phase probe run whose step row fails voids its probe rows*), the loop, when it appends the void rows, writes 13.11's entry as a separate row that ends no probe row, so the script's failure to run is recorded, though that entry settles nothing while the condition is open (*A probe run's rows after its void count as continuing its run*). *A path a run changed is shown as code*: 13.7's
       code span is used for each path a run changed, wherever a body, a reply or a handoff
       names one, with a test for its scenario. `prBody` counts the pull requests 13.13 left
       out of the read, and how many of them for an unread permission.
@@ -873,13 +871,13 @@ Code is cited by file and name; line numbers drift.
       each such person. Where 14.8's line is present, the order is 14.8's line, then
       14.9's lines, then the rest of the body; otherwise 14.9's lines come directly beneath
       the first text of 14.2 at phase one, and first among the body's visible lines past phase one.
-      **Further rules.** The retry rule below covers every write to the state branch that this task, 13.11, 13.25, 13.26, 13.29, 13.35 and 13.39 make for `two-phase-workflow`, the probe-ending run rows of 13.26 and 13.39 included. Each such write
+      **Further rules.** The retry rule below covers every write to the state branch that this task, 13.11, 13.25, 13.26, 13.29, 13.35 and 13.39 make for `two-phase-workflow` and `stuck-conditions`, the probe-ending run rows of 13.26 and the clear rows of 13.39 included. Each such write
       that is refused because the branch or the file changed since it was read (a moved
       ref or a `sha` mismatch; both are tried again), or that the code host leaves
       unanswered (no status, a 5xx, a 408, a 429 or a rate-limit 403), is tried again: four tries in all, the first included. Each further try first reads the branch's head, counts the write as landed where the head already holds it (an unanswered write can have landed), and otherwise writes on that head; a try after a rate-limit answer waits the time that answer names; where that is over a minute no further try is made, and the write has failed as after its last try. The test for a landed write looks for the row or entry the write would add, and for the file it would write, each compared in the form the write would store, redacted or withheld as it would be. Where pull request #207's `noteHandoff` and `writeStateOver` are on `main` when this is built, they take this rule for `deferred.json`: four tries, the unanswered answers retried, and also a 409, and a 422 only for a write naming no `sha`, and the head read before each further try. A write refused for any other reason has failed at once. Where the write of the transcript or of
       the row still fails, or fails for another reason, `runItem` pushes nothing. A probe-ending row whose write fails after its last try, or is refused outright, is not
-      treated as a failed record write: the run goes on (an outright refusal still sets the
-      stop). Once a read of the branch shows the probe-ending row did not land, the run appends #228's void row for each of its probe rows before it goes on to its next step, and its later rows end none of them; a late step row that lands, before or after those void rows in storage order, counts as no run and no occurrence (a late end row is covered below). Make #228's code skip such a step row, where it would otherwise read it as its probe rows' run row. Run counting skips a late step row too (*A late step row is no run though it carries no kind*, with a test for its scenario): it sees only the run's end row that landed (for a refused draft, the handoff's entry written on its own). #216's rules decide what that late step row holds, including its rule that a flagged run's rows keep only names and fixed words. A late end row written in place of a step row is the run's only end row: run counting counts it and #216's ending-row rule applies to it, though it settles nothing for its probe rows. Build `runsOf` in `src/budget.ts`, not `loadSpend` alone, since the budget gate and `igor budget` call `runsOf` directly, to skip a kindless row that names, as rows it ends, probe rows that a void row of the same run also names, but only where another row of that run ends the run and carries `followsProbe` for those probe rows (for a refused draft, the handoff's entry written on its own), so a refused draft's late-landing step row, which has no kind, counts as no run, while a late end row written in place of a step row, the run's only end row, still counts. #216's early-row rule (an early probe-ending row holds no denied command and no changed path) does not apply to a refused draft's step row that lands late, and need not: #216 strips an early row only because the run may be flagged after it, and a refused draft ends the run, so no flag can follow (*A two-phase probe run whose step row fails voids its probe rows*, *A late step row, or end row in its place, settles nothing*). Where a void row fails too, that probe row ends by #228's lapse, 20 minutes after its newest stamp, unless its step row lands first, which, with no void row landed, ends it: #228's 14-minute gap counts the step row's stamp, taken at its step, not when the row lands, so a step row landing late but before the lapse still ends it. Where the transcript's or the record's write failed only after its last try,
+      treated as a failed record write: the run goes on (an outright refusal still sets the role's
+      stop, as any write refused at once does below). Once a read of the branch shows the probe-ending row did not land, the run appends #228's void row for each of its probe rows before it goes on to its next step, and its later rows end none of them; a late step row that lands, before or after those void rows in storage order, counts as no run and no occurrence (a late end row is covered below). Make #228's code skip such a step row, where it would otherwise read it as its probe rows' run row. Run counting skips a late step row too, by the kind 13.26 gives it, and sees only the run's end row that landed. #216's rules decide what that late step row holds, including its rule that a flagged run's rows keep only names and fixed words. A late end row written in place of a step row is the run's only end row: run counting counts it and #216's ending-row rule applies to it, though it settles nothing for its probe rows. Where a void row fails too, the probe row ends when its late step row lands, if that comes first, or else by #228's lapse, 20 minutes after its newest stamp. #228's 14-minute gap, which ends a probe row for good, counts the step row's stamp, taken at its step, not when the row lands, so a step row landing late but before the 20-minute lapse still ends it. Where the transcript's or the record's write failed only after its last try,
       `runItem` posts the handoff of a run that fails before it publishes with `next: 'retry'`, the value `src/handoff.ts` takes for a run that will be tried again, so that the handoff closes with that file's existing sentence for a retry and no new sentence is written; for a mention's run that handoff links no mention; nothing is deferred and the item stays a
       candidate. Where the post of the handoff failed, after either kind of failed write (after its last try, or at once, the case described next), the cycle does not move the source's watermark past the item; such a run's `ItemRun` carries a field of its own, `holdsMark: true`, which `passesMark` (`src/loop.ts`) reads to hold the mark, for a resumed item as for any
       other (*A resumed item whose handoff could not be posted holds its watermark back too*,
@@ -946,42 +944,45 @@ Code is cited by file and name; line numbers drift.
       `role:<role>:drafts`; the execution-log entry also holds the repository's name, which
       is no discriminator and makes no scope of its own. Where the writing code redacts the name (#217), the code that matches a
       candidate's repository against it redacts the candidate's the same way first. *The first refused draft
-      opens the drafts condition*, *A draft-only role on a repository without drafts is a
-      condition on the role*, *The drafts condition's probe is a new issue, from a refusing
-      repository first* and *A drafts probe that settles nothing is followed by a
-      cooldown* (`stuck-conditions`): in `src/conditions.ts`, `scopeOf`
+      opens the drafts condition* and *A draft-only role on a repository without drafts is a
+      condition on the role* (`stuck-conditions`): in `src/conditions.ts`, `scopeOf`
       gives that key the role's scope as it does any `role:` key, so it stops the role in
       every repository, and `thresholdFor` returns 1 for it, as it does for the App
       credential's key, whatever the configured threshold. While the condition is open,
-      `planCycle` still offers every resume and every build after a merged specification,
-      and takes as its probe only the first run on an issue: the next candidate from a
-      repository the entries name, or, where no such repository has a candidate, the next candidate of any
-      repository. Only that run's opened pull request, with its step row landed, clears it. The probe's run row is
-      written as the pull request opens or, where `allow` lacks `pr`, as its draft is refused, right after the push, also
-      where the run probes the spec-check key, and the run's later rows end no probe row
-      (`two-phase-workflow`'s *A two-phase probe run writes its run row at the step that
-      observes its key*, with a test for its two scenarios); a refused draft's row carries
-      `role:<role>:drafts` and the repository, and is the handoff's entry, so no separate entry
-      is written (*A refused draft's probe row carries the drafts key*, with a test for its
-      scenario); where the probe's run opens no pull request and has no draft refused, because, say, the run has nothing to publish, its push fails or 13.38's write of the run's record failed after its last try (the record is written separately from the end row, so the end row can still land), the run's end row names the probe row; where that end row fails after its last try, the run voids the probe row as a run that writes no run row does (*A two-phase probe run with no row at its step names its probe rows as it ends*, with a test for its scenario); where the step's row failed, the run voids the probe row (*A two-phase probe run whose step row fails voids its probe rows*), and the condition stays open even where the pull request opened. Where that failed step row was a refused draft's, the loop then writes the handoff's entry on its own, carrying `role:<role>:drafts` and the repository, as a row continuing the probe item's run (the scenario *A refused draft whose step row failed is voided*, and *A probe run's rows after its void count as continuing its run*). Wherever the probe's run opens no pull request and has no draft refused (a refused draft meets the condition, and #228 starts the next cooldown from it), and wherever a void row recording the item taken ends the probe row, `conditionOf` reports a cooldown of the same length as the one that preceded this probe (save in the cases the next sentence and *One row starts the cooldown after a drafts probe's run* below give), from the row that ended the probe, #228's void row recording its item taken included (13.44), so that `planCycle` takes no probe until that cooldown ends. Where a void row that follows a failed end row or step row fails too and the probe row lapses, no cooldown starts, even for a taken item, and the probe is due again, as #228 has it; likewise no cooldown starts from a run row that lands after the probe row ended for good, since a gap of 14 minutes or more between two of the probe row's stamps ends that row for good, even before the 20-minute lapse would (*A row landing after its drafts probe row ended for good starts no cooldown*, with a test for each of its two scenarios). The condition's report
-      names each repository those entries name and the two cures the requirement gives: adding `pr` to the role's `allow`, or
-      enabling drafts on the repository. Build *One row starts the cooldown after a drafts probe's run*: of the probe's end row or void row that would start a further cooldown and the rows meeting the condition that count in the cooldown the probe followed (that cooldown's occurrence row aside), `conditionOf` starts the next cooldown from the first in storage order and from no other, longer than the one before where a meeting row is among them, with a test for each of its two scenarios. Build the drafts half of *A probe row holds back no run its condition lets start* (13.26 builds its finishing half): while the drafts condition is open, `planCycle` lets a resume of an open artifact or a build after a merged specification start while the drafts condition's probe row holds the role's scope, with a test for each of its two drafts scenarios. Build *A build the drafts condition lets start counts its refused draft*: the code for #228's *A run already under way counts in the cooldown it lands in* counts such a build's refused-draft row as meeting the condition in the cooldown it lands in (the cooldown the probe followed, which takes in meeting rows until a new occurrence row starts the next, as #228's *A run already under way counts in the cooldown it lands in* and *An occurrence row carries an identifier, and a cooldown has one occurrence row* have it; a probe item's own row is instead judged with the cooldown its probe followed wherever it is stored, as #228's *A condition's probe items are judged together* has it), though the build began after the drafts condition stopped the role (#228's rule speaks of runs begun before the stop; this extends it to such a build). Beside the tests of the two requirements built just above, test every scenario of the seven
-      requirements this task builds: the two of `two-phase-workflow` named at its start (*Where the code host offers no draft…* and *A role that may open only drafts…*), the four of
-      `stuck-conditions` named after them, and *A build the drafts condition lets start counts its refused draft*. Where 1.4 finds that the draft-creation error it records cannot be told from other refusals, build
-      and test none of this task, and take those seven requirements out of the change, with 13.42's *The drafts condition holds back only a mention that would start a first run*, before the change is archived, together with
-      each of these, which name them (search the change for others before cutting): the last sentence of *While a condition stops the role, a
-      resume is tried only as its probe*, the scenario line "it carries no line of *Where
-      the code host offers no draft*", the words "where the code host offers one" in
-      `two-phase-workflow` and in `task-execution`'s delta, the sentence on a draft-only
-      role in `proposal.md`'s `stuck-conditions` line, task 14.7, the references to 13.39 and 14.7 in tasks 13.16, 13.26 and 13.38, 13.32's sentence beginning "A run that also probes the drafts key", including that sentence's clause on the run's end row, 12.6's addition of the drafts key, *A refused draft's probe row carries the drafts key*, *A taken drafts probe's void row starts a further cooldown*, *A row landing after its drafts probe row ended for good starts no cooldown*, *One row starts the cooldown after a drafts probe's run*, the drafts clause and drafts scenarios of *A probe row holds back no run its condition lets start*, the scenario *A given-up end row that lands after its void row settles nothing*, the last THEN clause of `two-phase-workflow`'s scenario *A voided spec-check probe that meets the fault later settles nothing*, which says the further cooldown after a void is the drafts key's alone, the requirement *A late step row is no run though it carries no kind*, 13.38's sentence on `runsOf` skipping a refused draft's late step row, and 13.44 (13.41's edits, already done, to *A drafts probe that settles nothing is followed by a cooldown*, one of the seven, are cut with that requirement; task 13.41 stays ticked). From
-      these requirements cut the drafts parts: from *A two-phase probe run writes its run row at
-      the step that observes its key*, its drafts clauses and two drafts scenarios, folding what
-      is left into *The spec-check key's step is the script's call, or a read's first model
-      call*; from *An end row in place of a probe's step row counts an unreached key as unobserved*, its drafts clause; from *A two-phase probe run with no row at its step names its probe rows as it ends* and *A two-phase probe run whose step row fails voids its probe rows*, their drafts scenarios, each replaced by a spec-check scenario. Also cut the drafts
-      parts of the Rationale entries for those requirements in
+      `planCycle` still offers every resume and every build after a merged specification, and
+      starts no first run. The condition's report names each repository the handoff entries under the key name and
+      the three cures the requirement gives: adding `pr` to the role's `allow`, making the
+      repository public, or enabling drafts on it and restarting the Igor.
+      *The drafts condition clears on what a person does, with no probe*: the key takes no
+      probe row, no bid and no cooldown, and `planCycle` takes no item as its probe. While the
+      condition is open, each cycle reads the role's `allow` from its configuration and,
+      with one read per repository, the visibility of each repository those entries name; it clears the condition where `allow`
+      lists `pr` or where every such repository reads as public. A visibility read that fails
+      clears nothing. *A process start tries a draft where the drafts condition is open*: before
+      its first cycle, a process of the role finds the condition open and, in each repository
+      the entries name, pushes a branch of its own holding one empty commit on the default
+      branch's head, opens a draft pull request from it, closes the pull request at once where it
+      opened, and deletes the branch either way. Where a draft opened in every such repository,
+      the condition clears. A refused trial posts no handoff and writes no entry under the key.
+      *A clear of the drafts condition is a row in the execution log*: each clear appends a row
+      of a kind of its own, naming the key and the signal seen (`allow`, visibility or the start
+      trial), and `conditionOf` reads the condition as cleared from that row; a run's refused draft after
+      it opens the condition again. Test every scenario of the seven requirements this task builds:
+      the two of `two-phase-workflow` named at its start (*Where the code host offers no draft…*
+      and *A role that may open only drafts…*) and the five of `stuck-conditions` named after
+      them. Where 1.4 finds that the draft-creation error it records cannot be told from other
+      refusals, build and test none of this task, and take those seven requirements, *The drafts condition's paused reply names no repository* and 13.42's *The drafts condition holds back only a mention that would start a first
+      run* out of the change before it is archived. Also cut these passages, which name them (search
+      the change for others before cutting): the last sentence of *While a condition stops the
+      role, a resume is tried only as its probe*, the scenario line "it carries no line of
+      *Where the code host offers no draft*", the words "where the code host offers one" in
+      `two-phase-workflow` and in `task-execution`'s delta, the sentence on a draft-only role in
+      `proposal.md`'s `stuck-conditions` line, task 14.7, the references to 13.39 and 14.7 in
+      tasks 13.16, 13.26 and 13.38, 12.6's addition of the drafts key, the drafts parts of the
+      Rationale entries for those requirements in
       `openspec/specs/two-phase-workflow/decisions.md`, 13.42's clause building the drafts
-      condition's hold on mentions, and the sentences on the drafts
-      condition in the model's opening comment: a refused draft then fails as any failed publish does (`design.md`)
+      condition's hold on mentions, and the drafts condition's clause in the model's
+      opening comment: a refused draft then fails as any failed publish does (`design.md`)
 - [ ] 13.40 *A script that lacks the `openspec` it needs counts as a script that cannot run*:
       before it calls spec-check's script the loop runs `openspec --version` and compares
       the result with the minimum version that 15.1 holds as a constant. Where there is
@@ -1022,7 +1023,8 @@ Code is cited by file and name; line numbers drift.
       scenario of the requirements this task names that no earlier task tests
 - [x] 13.41 *A drafts probe that settles nothing is followed by a cooldown* names #228's
       *Which probe runs settle a condition* beside *A condition clears by not recurring, and a
-      probe is what observes that*, and makes the further cooldown start from the probe's run row; *A taken drafts probe's void row starts a further cooldown* starts it from a void row recording its item taken (13.44): #204 places #228 before this change, so *Which probe runs settle a condition*, which #228 adds, and *A condition clears by not recurring, and a probe is what observes that*, in the text #228 gives it, are in force when this change archives
+      probe is what observes that*, and makes the further cooldown start from the probe's run row; *A taken drafts probe's void row starts a further cooldown* starts it from a void row recording its item taken (13.44): #204 places #228 before this change, so *Which probe runs settle a condition*, which #228 adds, and *A condition clears by not recurring, and a probe is what observes that*, in the text #228 gives it, are in force when this change archives. Both drafts-probe requirements this task edited,
+      and the drafts probe they governed, were cut on 2026-12-13 (13.39), so these edits are moot
 - [ ] 13.42 Build *The stop's test write is a write the process owes* with 13.38's **Further
       rules**, which choose the test write, and `graceful-handoff`'s *A refused step before a
       read's commit ends the run as a refused read does* with 13.38's step admission. Where
@@ -1036,7 +1038,7 @@ Code is cited by file and name; line numbers drift.
       records; a later cycle whose owed reply fails, where a check other than that failure shows the mention's item can take no reply (deleted, its repository archived, or the App no longer able to post there, as #140's *A run a mention starts ends with a reply* has it), writes #140's unanswerable mark in the execution log, for the next cycle's report to name; a transferred item is not marked but followed, under #140's *A mention whose item was transferred is answered where it went*; and the code that holds #140's paused
       mentions holds for the drafts condition only a mention on an item whose next run is a first run by
       *An item's first run is one with no artifact of the Igor's open or merged*, which 13.5 tests, judged from the item's artifacts before triage,
-      and gives a held pickup the paused reply, as #140's code does under every pausing rule. `planCycle` offers no held mention as the drafts condition's probe, nor as the spec-check condition's probe (*The spec-check condition takes no held mention as its probe*, with a test for its scenario), though #140's *A held mention probes the condition that paused its role* would offer one. Tests for each scenario of those requirements
+      and gives a held pickup the paused reply, as #140's code does under every pausing rule; that reply names no repository (*The drafts condition's paused reply names no repository*). The drafts condition takes no probe (13.39), and `planCycle` offers no held mention as the spec-check condition's probe (*The spec-check condition takes no held mention as its probe*, with a test for its scenario), though #140's *A held mention probes the condition that paused its role* would offer one. Tests for each scenario of every requirement this task names
 
 - [ ] 13.43 #228's *An Igor keeps its probe row alive until the row ends*: a probe run of this
       change appends #228's keepalive row from its probe row's append until one of these lands:
@@ -1049,21 +1051,11 @@ Code is cited by file and name; line numbers drift.
       appends no keepalive after it; and that one whose step row and void row both fail
       appends no keepalive after giving up on the void row
 
-- [ ] 13.44 Build `conditionOf` to read the taken or never-taken record of #228's *A void row
-      records whether its item was taken* (729ca5bf). Under *A taken drafts probe's void row
-      starts a further cooldown*, a void row recording its item taken
-      starts the further drafts cooldown and is its occurrence row, as an exception to #228's
-      *Which probe runs settle a condition*; a void row recording it never taken starts nothing,
-      so the probe stays due. #228's *A row that starts a cooldown is its occurrence row*
-      lets a requirement added later start a cooldown from a void row, which is then that
-      cooldown's occurrence row; this change's *A taken drafts probe's void row starts a
-      further cooldown* is such a requirement. It departs from #228's *Which probe runs settle a
-      condition*, under which a voided item settles nothing. Where the void row is stored before a
-      meeting row of the cooldown the probe followed, *One row starts the cooldown after a drafts
-      probe's run* has the void row start the next cooldown and the meeting row none, a
-      departure from #228's *An occurrence row carries an identifier, and a cooldown has one
-      occurrence row*, which lets only a meeting row start one. Test for each scenario of *A taken drafts
-      probe's void row starts a further cooldown*
+- [x] 13.44 #228's *A void row records whether its item was taken* (729ca5bf): no void row of
+      this change's probe runs starts a cooldown, so a voided spec-check probe item settles
+      nothing, taken or not, as #228's *Which probe runs settle a condition* has it, and
+      `conditionOf` needs nothing of this change to read a void row's record of whether its item was taken. The drafts probe, whose
+      taken void row started a further cooldown, was cut on 2026-12-13 (13.39)
 - [x] 13.45 #228 added a general rule that a row a probe run writes after its probe rows
       ended names them in a field of its own, so no reader counts it as a run already under
       way. Once it is on #228's branch, cite it in *A probe run's later rows carry the probe rows they follow*, keeping only what this change adds, and make the code that writes `followsProbe` (13.26) write #228's field in place of its own. Done at #228's 577459f5: the requirement cites #228's *A row that continues a probe item's run is no run already under way*, and #228's task uses this change's name, `followsProbe`, for its field
@@ -1071,15 +1063,11 @@ Code is cited by file and name; line numbers drift.
       mention probes ahead of a waiting resume*), as #140's scenario *A held mention probes ahead
       of a run waiting to resume* (97b07ae1) has it; this change's scenario cites #140's. Build `planCycle` to offer a held
       mention as the probe before any waiting resume, for a condition that takes a held mention
-      as its probe (not the spec-check or drafts condition), with a test for the scenario
+      as its probe (not the spec-check condition; the drafts condition takes no probe), with a test for the scenario
 - [x] 13.47 Cite #228's *A held scope stops only claims and bids* in *A probe row holds back no
-      run its condition lets start*, which stays an exception for a finish, a resume of an open
-      artifact and a build, since each takes its item. Done against #228's branch at c40f219c: the requirement
-      cites it, and its clause and scenario on a mention answered as usual are gone: a mention
-      that only answers takes no claim, so the hold does not reach it, and one that gets work on
-      the role's open pull request is a revision, a resume of an artifact already open that the
-      requirement lets start past the drafts condition's probe row (another condition's probe row
-      holds it back)
+      run its condition lets start*, which stays an exception for a finish, since it takes its
+      item. Done against #228's branch at c40f219c: the requirement cites it. With the drafts
+      probe cut on 2026-12-13 (13.39), the requirement covers a finish alone
 
 ## 14. The texts people read
 

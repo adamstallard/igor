@@ -80,6 +80,20 @@ message on the item naming what was committed.
 - **THEN** what exists is published as a draft with no reviewers, as *Work finished before a
   claim is lost is offered, not discarded* has it
 
+### Requirement: A lost claim's commit onto an open artifact leaves out what cannot be read
+
+The commit of *A claim lost during a revision or phase two commits onto the open artifact* SHALL
+leave out every file the run cannot read and name each in the message it leaves on the item, as
+for any run that lost its claim (a rule taken from #120), an exception to #175's scenario *A file
+the worker made unreadable is not dropped*.
+
+#### Scenario: A file the worker made unreadable is left out of a lost claim's commit
+
+- **WHEN** a phase-two run loses its claim after its worker finished, and the worker left a file
+  the Igor cannot read
+- **THEN** the commit onto the open artifact leaves that file out, and the Igor's message on the
+  item names it
+
 ### Requirement: The message a lost claim leaves on a two-phase item defers it
 
 Wherever a requirement has the loop leave a message on the item because a two-phase run lost

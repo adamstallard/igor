@@ -128,10 +128,9 @@ step of it counts as any does.
 ### Requirement: A probe row holds back no run its condition lets start
 
 Though #228's *A held scope stops only claims and bids* has a probe row stop new items in its
-scope, a probe row SHALL hold back no resume that finishes a run cut short (save the App
-credential's, under which no finish is tried). The drafts condition's probe row SHALL hold back no
-resume of an artifact already open, a revision included, and no build after a merged
-specification. Each of these takes its item, but the condition itself lets it start.
+scope, a probe row SHALL hold back no resume that finishes a run cut short (save under the App
+credential's condition, under which no finish is tried): the finish claims its item, which the
+hold would otherwise stop, but the condition itself lets a finish start.
 
 #### Scenario: A finish runs while a probe row holds the role
 
@@ -139,18 +138,6 @@ specification. Each of these takes its item, but the condition itself lets it st
   role's scope, and a run of the role was cut short
   after its push
 - **THEN** a cycle finishes that run while the probe runs
-
-#### Scenario: A build runs while the drafts probe runs
-
-- **WHEN** the drafts condition is open, its probe row holds the role's scope, and a
-  specification of the role's was merged after an approving review
-- **THEN** phase two's build of that specification starts as usual while the probe runs
-
-#### Scenario: A revision runs while the drafts probe runs
-
-- **WHEN** the drafts condition is open, its probe runs, and a reviewer requests changes on a
-  pull request the role opened
-- **THEN** the revision runs as usual while the probe runs
 
 ### Requirement: The first refused draft opens the drafts condition
 
@@ -168,39 +155,37 @@ in any repository.
 - **THEN** the condition opens
 - **AND** because the key names the role, and a role's key stops the role, the role takes no
   new item anywhere, also in repositories that offer drafts
-- **AND** where the stopped role says what would cure it, it names the repository and two
-  cures, either of which is enough: adding `pr` to the role's `allow`, or enabling drafts on
-  the repository
+- **AND** the condition's report names the repository that refused the draft and the
+  three cures of *A draft-only role on a repository without drafts is a condition on the role*
 
 #### Scenario: A refusal after the condition cleared opens it again
 
 - **WHEN** the condition has cleared, and a later run of the role is refused a draft
 - **THEN** that one handoff opens the condition again
 
-#### Scenario: The issue that met the refusal is run again only as the probe
+#### Scenario: The issue that met the refusal waits for the condition to clear
 
 - **WHEN** the handoff is posted on an issue, and `work-triage`'s *An item handed back is not
   re-worked until something answers* leaves that issue a candidate, as it does for a cause
   that is a fact about the Igor
-- **THEN** no run starts on that issue while the condition is open, unless it is the
-  condition's probe
-- **AND** while the condition is open the role starts no first run on any issue but the
-  condition's probe, so no other issue costs a worker's run to be refused a draft
+- **THEN** no run starts on that issue while the condition is open
+- **AND** while the condition is open the role starts no first run on any issue, so no first run
+  costs a worker's run to be refused a draft
 
 ### Requirement: A draft-only role on a repository without drafts is a condition on the role
 
 The condition that the cure key `role:<role>:drafts` opens SHALL hold back no resume of an
-artifact already open and no build that follows a merged specification. Where the stopped
-role says what would cure it, it SHALL name every repository recorded with a handoff under
-the key since the condition opened, and two cures: adding `pr` to the role's `allow`, or
-enabling drafts. One condition covers every repository: a refusal in another repository opens
-no second condition and clears nothing.
+artifact already open and no build that follows a merged specification. The condition's report
+SHALL name every repository recorded under the key since the condition opened, and three cures:
+adding `pr` to the role's `allow`, making the repository public, or enabling drafts on it and
+restarting the Igor. One condition covers every repository: a refusal in another repository opens
+no second one.
 
 #### Scenario: A second repository's refusal is named too
 
-- **WHEN** the condition's probe is refused a draft in another repository than the first
-- **THEN** the condition stays open as for any refused probe, and the stopped role names both
-  repositories
+- **WHEN** a build the condition lets start is refused a draft in another repository than the
+  one whose refusal opened the condition
+- **THEN** the condition stays open, and the stopped role names both repositories
 
 #### Scenario: Open pull requests are still resumed
 
@@ -213,26 +198,13 @@ no second condition and clears nothing.
 - **WHEN** that condition is open, and a specification of the role's was merged with its
   approval
 - **THEN** the build starts as usual, and is not the condition's probe
-- **AND** where its repository offers no drafts, the code host refuses the build's draft, which
-  meets the condition again, as *A build the drafts condition lets start counts its refused
-  draft* has it
-
-### Requirement: A build the drafts condition lets start counts its refused draft
-
-While the drafts condition stops the role, a build that the condition lets start and whose draft
-is refused SHALL meet the condition in the cooldown its row lands in, as #228's *A run already
-under way counts in the cooldown it lands in* counts a run begun before the condition stopped
-the role, though the build began after.
-
-#### Scenario: A build's refused draft meets the condition
-
-- **WHEN** the drafts condition is open, and a build after a merged specification, in a
-  repository that offers no drafts, has its draft refused
-- **THEN** its row meets the condition in the cooldown it lands in, and is not the probe
+- **AND** where its repository offers no drafts, the code host refuses the build's draft, and
+  that repository is named among the condition's
+  repositories
 
 ### Requirement: The drafts condition holds back only a mention that would start a first run
 
-Of mentions, the drafts condition SHALL hold back only a mention whose item's next run would be its first run (`two-phase-workflow`'s *An item's first run is one with no artifact of the Igor's open or merged*), a pickup included, each getting the paused reply of *A mention waiting while its role is paused is told so*, and SHALL take none as its probe. These are exceptions to that paused-reply requirement and to *A held mention probes the condition that paused its role*.
+Of mentions, the drafts condition SHALL hold back only one whose item's next run would be its first run (`two-phase-workflow`'s *An item's first run is one with no artifact of the Igor's open or merged*), a pickup included, and SHALL take none as its probe. Each held one SHALL get the reply of *A mention waiting while its role is paused is told so*. Holding only these is an exception to that requirement, and taking no probe one to *A held mention probes the condition that paused its role*.
 
 #### Scenario: A mention is answered while the drafts condition is open
 
@@ -249,116 +221,79 @@ Of mentions, the drafts condition SHALL hold back only a mention whose item's ne
   same, since `directed-interaction`'s pause rule holds pickups as it holds answering mentions;
   of either kind, the drafts condition holds only those that would start a first run
 
-### Requirement: The drafts condition's probe is a new issue, from a refusing repository first
+### Requirement: The drafts condition's paused reply names no repository
 
-The probe under `role:<role>:drafts` SHALL be a first run on an issue, perhaps the one that met the refusal: the next candidate from a repository recorded under the key or, with none there, from any. It SHALL clear only where the probe's pull request opens and its step row lands. These are exceptions to *A condition clears by not recurring, and a probe is what observes that*; no run under way SHALL clear it, though *A run already under way counts in the cooldown it lands in* would.
+The paused reply a mention gets while the drafts condition holds it SHALL give the drafts
+condition as its cause and name none of the repositories recorded under the key, though the
+condition's report names them: a repository that refused a draft may be more private than the
+mention.
 
-#### Scenario: The probe is a first run whose pull request opens
+#### Scenario: A mention in a public repository is not told of a private one
 
-- **WHEN** that condition is open, its cooldown has passed, and the repository that refused
-  the draft has an issue the role would take
-- **THEN** the role takes that issue as its probe, ahead of any issue of another repository
-- **AND** the condition clears if the issue's pull request opens, as a draft or ready (ready where a
-  person added `pr` to the role's `allow`), and the probe run's step row, its run row at that
-  opening, lands
-- **AND** the condition stays open if the draft is refused again
+- **WHEN** the drafts condition is open on a private repository's refusal, and someone mentions
+  the Igor on a fresh issue in a public repository
+- **THEN** the paused reply says the role is paused because a repository offers no draft pull
+  requests, and names no repository
 
-#### Scenario: With no issue left in the refusing repository, the next issue is the probe
+### Requirement: The drafts condition clears on what a person does, with no probe
 
-- **WHEN** the cooldown has passed and the role has no candidate in a repository recorded
-  under the key
-- **THEN** the next issue the role would take is the probe, and the condition clears if its
-  pull request opens and the probe run's step row, its run row at that opening, lands
-- **AND** a later refusal in the first repository opens the condition again at once
+The condition under `role:<role>:drafts` SHALL take no probe and no cooldown, and SHALL clear only
+where the role's configured `allow` lists `pr`; where every repository recorded under the key
+reads as public, each one's visibility read once a cycle while the condition is open; or as *A
+process start tries a draft where the drafts condition is open* has it. No worker's run SHALL clear
+it, an exception to *A condition clears by not recurring, and a probe is what observes that*.
 
-#### Scenario: A pull request opened by a run already under way does not clear the condition
+#### Scenario: Adding `pr` to the role clears the condition
 
-- **WHEN** the drafts condition is open, and a run begun before it opened opens its pull
-  request
-- **THEN** the condition stays open until its probe's pull request opens and the probe's step
-  row lands
+- **WHEN** the drafts condition is open, and a person adds `pr` to the role's `allow`
+- **THEN** the condition clears on the first cycle that reads the new configuration, and the
+  role takes items again
 
-### Requirement: A drafts probe that settles nothing is followed by a cooldown
+#### Scenario: A repository made public clears the condition
 
-Where the drafts probe's run opens no pull request and has no draft refused, the condition SHALL stay open, and the run's end row, unless its write failed and the probe row was voided, SHALL start a further cooldown as long as the one before this probe and be that cooldown's occurrence row, as exceptions to *A condition clears by not recurring, and a probe is what observes that*, *Which probe runs settle a condition* and *A row that starts a cooldown is its occurrence row*.
+- **WHEN** the drafts condition is open with one repository recorded under it, and a person
+  makes that repository public
+- **THEN** the next cycle reads the repository as public, and the condition clears
+- **AND** where two repositories are recorded and only one is made public, the condition stays
+  open
 
-#### Scenario: A probe that opens no pull request settles nothing
+#### Scenario: No run clears the condition, and no item probes it
 
-- **WHEN** the probe's run opens no pull request and has no draft refused: it has nothing
-  to publish, say, or its record's write failed after its last try
-- **THEN** that run counts neither as a recurrence nor as a clearing: the condition stays
-  open, and the next issue chosen as the requirement above chooses is the probe only after a
-  cooldown of the same length, not at once: each probe costs a worker's whole run
+- **WHEN** the drafts condition is open, and a build the condition lets start opens its pull
+  request in a repository that offers drafts
+- **THEN** the condition stays open
+- **AND** however long it stays open, the role takes no item as its probe
 
-### Requirement: A row landing after its drafts probe row ended for good starts no cooldown
+### Requirement: A process start tries a draft where the drafts condition is open
 
-A run row or void row that lands after its drafts probe row ended for good, by 14 minutes or more
-between two consecutive stamps under #228's *A lapsed probe row stays ended*, SHALL start no
-further cooldown, an exception to *A drafts probe that settles nothing is followed by a cooldown*
-and *A taken drafts probe's void row starts a further cooldown*; #228's rule likewise has such a
-late run row settle nothing.
+When a process of the role starts while the drafts condition is open, it SHALL, in each repository
+recorded under the key, push a new branch holding one empty commit on top of the default branch's head and open a
+draft pull request from it, then at once close any that opened and delete each branch. Where a
+draft opened in every such repository, the condition SHALL clear. A refused draft SHALL leave the
+condition open, post no handoff and count as no occurrence.
 
-#### Scenario: A run row landing after its probe row ended for good starts no cooldown
+#### Scenario: A restart after drafts were enabled clears the condition
 
-- **WHEN** a drafts probe's run opens no pull request, and its end row lands after #228's
-  14-minute gap has already ended its probe row for good
-- **THEN** no further cooldown starts from that row, as #228's *A lapsed probe row stays ended*
-  has it, and the probe is due
+- **WHEN** the drafts condition is open with one repository recorded under it, a person enables
+  drafts on that repository and restarts the Igor
+- **THEN** the starting process opens a draft pull request from a branch holding one empty
+  commit, closes it, deletes the branch, and the condition clears
 
-#### Scenario: A void row landing after its probe row ended for good starts no cooldown
+#### Scenario: A restart with nothing changed leaves the condition open
 
-- **WHEN** a drafts probe's step row failed, and the void row recording its item taken is
-  stamped 14 minutes or more after the probe row's previous stamp, a gap that ends the probe
-  row for good
-- **THEN** no further cooldown starts from that void row, and the probe is due
+- **WHEN** the drafts condition is open, and a person restarts the Igor without curing it
+- **THEN** the trial draft is refused, its branch is deleted, no handoff is posted, and the
+  condition stays open
 
-### Requirement: A taken drafts probe's void row starts a further cooldown
+### Requirement: A clear of the drafts condition is a row in the execution log
 
-Where a void row recording its item taken ends a drafts probe row, the condition SHALL stay open,
-and that void row SHALL start a further cooldown, as long as the cooldown before that probe, and
-be its occurrence row. This is an exception to #228's *Which probe runs settle a condition*,
-under which a voided probe item settles nothing; a taken item used up the probe as a run would. A void row recording its item never taken SHALL start no cooldown.
+The loop SHALL record each clear of the drafts condition as a row of the execution log naming the
+key and the signal seen, and every reader SHALL read the condition as cleared from that row, so
+that the condition is rebuilt from the execution log alone, though the signals it clears on
+are outside the log.
 
-#### Scenario: A taken drafts probe voided after its pull request opened waits a cooldown
+#### Scenario: Another Igor reads the clear from the log
 
-- **WHEN** a drafts probe's pull request opened, its step row failed, and the run appended a void
-  row recording its item taken
-- **THEN** the condition stays open, since it clears only where the probe's step row lands, and
-  the next probe waits a cooldown as long as the one before,
-  from that void row
-
-#### Scenario: A void row recording its item never taken starts no further cooldown
-
-- **WHEN** the drafts condition's probe row won its bid, the Igor's claim on the item failed before it took the item, and it appended a void row recording the item never taken
-- **THEN** no further cooldown starts from that void row, as the last sentence of *A taken drafts probe's void row starts a further cooldown* has it, and the
-  next probe may be taken at once
-
-### Requirement: One row starts the cooldown after a drafts probe's run
-
-Of a drafts probe's end or void row that would start a further cooldown, and the rows meeting
-the condition in the cooldown the probe followed (that cooldown's occurrence row aside), only the
-first stored SHALL start the next cooldown, longer where a meeting row is among them (#228's *A
-condition's probe items are judged together*). This is an exception to the further-cooldown rules
-above and #228's *An occurrence row carries an identifier, and a cooldown has one occurrence row*.
-
-#### Scenario: A build's refused draft while the probe runs leaves the probe's end row starting nothing
-
-- **WHEN** a build's draft is refused while the drafts probe runs, its row is stored ahead of the
-  probe's end row, and the probe's run opens no pull request
-- **THEN** the build's row, which counts in the cooldown the probe followed, as *A build the drafts
-  condition lets start counts its refused draft* has it, is stored first and starts the next cooldown, and
-  the probe's end row starts none
-- **AND** where the probe was voided with its item taken instead, its void row starts none
-  either
-
-#### Scenario: A probe's end row stored ahead of a later refused draft starts the next cooldown
-
-- **WHEN** two Igors each took a drafts probe item after the same cooldown, as the midnight
-  exception in #228's *Exactly one Igor takes a due probe, decided by the log after it writes*
-  allows, the first's run opens no pull request and its end row is stored, and the second's
-  draft is then refused
-- **THEN** the first's end row starts the next cooldown, and the second's refused-draft row,
-  though it meets the condition in the cooldown both probes followed, starts none
-- **AND** that cooldown is longer than the one both probes followed: the second's row is a probe
-  item of that earlier cooldown, judged with the first once both probe rows have ended, and it met
-  the condition
+- **WHEN** one Igor of the role reads the one recorded repository as public, and so records the clear
+- **THEN** another Igor of the role reads the condition as cleared from that row, without reading
+  the repository's visibility itself

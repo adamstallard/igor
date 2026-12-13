@@ -147,7 +147,10 @@ under which a finish is held back; the requirements on those are checked by test
 - `stuck-conditions`: each time spec-check's script cannot run, that counts toward a stuck
   condition as a handoff's cause does, though no handoff is posted, so that the Igor stops
   taking items and names the cure. A role that may open only drafts hands off where a
-  repository refuses it a draft, and from the first such handoff takes no new item.
+  repository refuses it a draft, and from the first such handoff takes no new item until it
+  sees a person's cure: `pr` added to the role's `allow`, the repository made public, or
+  drafts enabled and the Igor restarted, after which a trial draft opens. It still revises
+  open pull requests and builds merged specifications. No probe run tests for the cure.
 - `role-config`: a role may declare `workflow: two-phase`, in the key list and as an overriding
   setting.
 - `surface-adapter`: each tracker adapter supplies a non-closing reference beside its linkage.

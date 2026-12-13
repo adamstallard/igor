@@ -105,8 +105,8 @@ such a resume before it is claimed.
 
 - **WHEN** an item's only open artifact is this Igor's own two-phase pull request, no read is
   due on it, and `two-phase-workflow` has a later cycle finish a run that was cut short
-- **THEN** the item is a candidate, only for the steps that run left undone: the archive step
-  and the new title and body at phase two, a reply the run owed, marking the pull request
+- **THEN** the item is a candidate, only for the steps that run left undone: the body (and, at
+  phase two, the archive step and the new title), a reply the run owed, marking the pull request
   ready, and the review request
 
 #### Scenario: An approval after phase two published is still skipped

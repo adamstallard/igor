@@ -313,12 +313,11 @@
   worker's push to the consistency read, a fix round, a second read and, in phase two, the
   archive step, which can take hours. A run row written at the run's end would hold the scope
   through all of them, though the key's fault was already observed, or not, at one step. So the
-  row is written at the step that would see the key's fault, which for the drafts key is the pull
-  request's opening or the refusal of its draft. #228's keepalive keeps the probe row alive
+  row is written at the step that would see the key's fault, which for the spec-check key is the
+  script's call, or a read's first model call. #228's keepalive keeps the probe row alive
   until that step's row, or a void row, lands, so while its keepalives land, the run's steps
   before then do not make the row lapse, however long they take.
-  Rejected: writing the row at the worker's push, which comes before the loop learns whether
-  a draft is refused.
+  Rejected: writing the row at the run's end, which holds the scope through every later step.
   Evidence: [#228's *An Igor keeps its probe row alive until the row ends*](https://github.com/adamstallard/igor/blob/10a9e22ecdc75e5149dea94d55f0a75d798b0f44/openspec/changes/probe-claim/specs/stuck-conditions/spec.md#L324-L348) at commit 10a9e22e says, in its scenario *A probe run longer than the lapse bound keeps its row*, that the "probe row holds the scope until its run row lands"
 - **Rationale: The spec-check key's step is the script's call, or a read's first model call.**
   In a resume for a read, `planCycle` asks spec-check's script whether a read is due before
@@ -348,3 +347,20 @@
   Evidence: [#175's *The Igor reads no file on the worker's behalf through a link*](https://github.com/adamstallard/igor/blob/99ba4cf662f95efe49755544337acc25cbbb2e94/openspec/changes/worker-user/specs/task-execution/spec.md#L209-L271) at commit 99ba4cf6 says "A changed path beneath a link, or with more than one hard link, SHALL stop the run", and its scenario *A file the worker made unreadable is not dropped* stops the run on a file the Igor cannot read
   Evidence: [#175's *Nothing the worker writes is executed by the Igor*](https://github.com/adamstallard/igor/blob/99ba4cf662f95efe49755544337acc25cbbb2e94/openspec/changes/worker-user/specs/task-execution/spec.md#L160-L208) at commit 99ba4cf6 says "A changed nested repository with working content SHALL stop the run, naming it"
   Evidence: [#120's *A path execution cannot read is never silently omitted*](https://github.com/adamstallard/igor/blob/e76bfbeb6c85472f228f954bdc7f8f35bb273cd3/openspec/changes/rename-arrives-whole/specs/task-execution/spec.md#L3-L9) at commit e76bfbeb says a run with an unreadable path "SHALL publish nothing for that run ... and SHALL hand the item off naming the path. Where the claim was lost, the loss rules SHALL govern, their message naming the path"
+- **Rationale: A role that may open only drafts hands off where the host offers none.**
+  The condition this handoff opens, under `role:<role>:drafts`, clears on what a person does, with no probe
+  (`stuck-conditions`' *The drafts condition clears on what a person does, with no probe*).
+  Decided by Adam on 2026-12-13. A role that may open only drafts is refused one because of
+  something no worker's run can change: the role's `allow`, the repository's visibility, or
+  the plan its owner pays for. The cure is always a person's action that the Igor can see
+  directly (the configuration it reads, the visibility it reads) or be told of (a restart,
+  after which the starting process tries one draft from an empty commit). So no worker's run
+  is needed to observe it. A drafts probe spent a worker's whole run to see what one read
+  of the role file or of a repository's visibility shows, and it tied this change to #228's probe rules in over ten places: its step and end
+  rows, a further cooldown, rules for late and void rows, and exceptions to #228's hold.
+  Rejected: a drafts probe run, the earlier design; an operator command that clears a
+  condition, which `main` has none of (its `stuck-conditions` says of the App credential's
+  condition that no command clears it) and which this change would have to cite from a change
+  archiving after it; and clearing on a restart alone, which spends a worker's run on a draft refused
+  again where nothing changed.
+  Evidence: on 2026-12-13, Adam decided in session that the drafts condition clears on signals the Igor can see, with no probe run, [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150)
