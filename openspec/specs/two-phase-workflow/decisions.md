@@ -84,7 +84,7 @@
   #188's action log is held with them wherever it holds more than tool names. #188 writes a log
   for every run that started the worker, and a log written at the push would therefore publish
   the first worker's commands and output before a fix round could flag the run. A log of tool
-  names only, which #188 and #216 write in some cases, carries no text of the run
+  names only, which #216's *A flagged run's action log keeps names only* writes for a flagged run, carries no text of the run
   ([#188's rule at commit f521f166](https://github.com/adamstallard/igor/blob/f521f166311d3f9f2264343e4a33330816f90814/openspec/changes/keep-action-log/specs/task-execution/spec.md#L3-L8)).
   Rejected: judging the flag per phase, which lets a later phase's flag leave the earlier
   phase's transcript published; and recording the gap as a known limit, which leaves a flagged
@@ -250,7 +250,7 @@
   reporting the failure in that summary without stopping, which spends those runs
   all the same.
   Evidence: `stuck-conditions` in force says "A condition SHALL be rebuilt from the execution log on the state branch, with no condition state stored apart from that log" ([`openspec/specs/stuck-conditions/spec.md`](../stuck-conditions/spec.md)).
-- **Rationale: A record write that failed after its last try defers nothing.**
+- **Rationale: A transcript the held store refuses, or a record write that failed after its last try, defers nothing.**
   A lost race, a server error and a rate limit end by themselves, and no answer from a
   person cures any of them. Such a failure costs the run and leaves the item a candidate.
   The handoff is still posted, since `graceful-handoff` lets no claimed item be released
@@ -329,16 +329,16 @@
   Evidence: [#175's *The Igor reads no file on the worker's behalf through a link*](https://github.com/adamstallard/igor/blob/99ba4cf662f95efe49755544337acc25cbbb2e94/openspec/changes/worker-user/specs/task-execution/spec.md#L209-L271) at commit 99ba4cf6 says "A changed path beneath a link, or with more than one hard link, SHALL stop the run", and its scenario *A file the worker made unreadable is not dropped* stops the run on a file the Igor cannot read
   Evidence: [#175's *Nothing the worker writes is executed by the Igor*](https://github.com/adamstallard/igor/blob/99ba4cf662f95efe49755544337acc25cbbb2e94/openspec/changes/worker-user/specs/task-execution/spec.md#L160-L208) at commit 99ba4cf6 says "A changed nested repository with working content SHALL stop the run, naming it"
   Evidence: [#120's *A path execution cannot read is never silently omitted*](https://github.com/adamstallard/igor/blob/e76bfbeb6c85472f228f954bdc7f8f35bb273cd3/openspec/changes/rename-arrives-whole/specs/task-execution/spec.md#L3-L9) at commit e76bfbeb says a run with an unreadable path "SHALL publish nothing for that run ... and SHALL hand the item off naming the path. Where the claim was lost, the loss rules SHALL govern, their message naming the path"
-- **Rationale: A first run after a flagged run's unopened branch starts a fresh branch.**
+- **Rationale: A first run starts a fresh branch where an unopened branch cannot be finished.**
   A flagged run that lost its claim, which closes its record, opens no pull request, but its
   commit is already on the pushed branch. A person's release of the item #216 holds lets work on
   the item go on; it publishes nothing the flagged run made. A first run built on that branch
   would publish the flagged commit in its pull request, so the next first run starts from the
-  base. The old branch is named in the cycle report and kept, since it holds work a person may
-  still want once the item is released.
+  base. Where the held store keeps nothing for a first run, nothing shows that the run was unflagged,
+  so its start-over starts from the base too. The old branch is named in the cycle report and kept, since it holds work a person may still want, once a flagged run's item is released or when reviewing a started-over run.
   Rejected: building on the old branch, which publishes the flagged commit; and deleting it,
   which destroys that work with nobody having seen it.
-  Evidence: the split read of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at commit 5cc97b43 found that such a branch counted as an open artifact for good, so the item never got a first run again. Ending that count while the record is closed lets a first run take the item, which left open which branch it works on.
+  Evidence: in [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at commit 5cc97b43, the spec left a flagged first run that lost its claim with its commit on a pushed branch that no rule would open, finish or delete.
 - **Rationale: A run that spans cycles works under the configuration of the cycle that started it.**
   A two-phase run whose read waits, or that a later cycle finishes, spans cycles, and each
   cycle can read a newer lore commit. The worker's work was made under the starting cycle's
@@ -352,8 +352,8 @@
   later cycle can finish a killed run only from that store. Where the store keeps the run,
   the finish publishes what the unbroken run would have, saying which reads the finish cannot show, under
   #216's rules for a flagged run where a step was flagged. Where the store keeps nothing, nothing
-  published can stand in for what was lost, so the run starts over. A run killed before a step's
-  completed report counts as flagged, since that step's flag is unknown, so its finish withholds
+  published can stand in for what was lost, so the run starts over. A run killed while a model step
+  runs, before that step reported its completion and its flag, counts as flagged, since that step's flag is unknown, so its finish withholds
   what #216 withholds from a flagged run.
   Rejected: starting over every killed run, which repeats a worker's whole run even where the
   store holds everything the finish needs; and finishing from the state branch, which holds

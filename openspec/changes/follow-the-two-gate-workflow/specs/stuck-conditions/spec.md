@@ -107,9 +107,7 @@ resume at all.
 
 - **WHEN** an unset seat token stops the role, a read waits for its resume, and a mention is
   held because the role is stopped
-- **THEN** the held mention is the condition's next probe, ahead of that waiting read,
-  as `directed-interaction`'s scenario *A held mention probes ahead of a run waiting to resume*
-  has it
+- **THEN** the held mention is the condition's next probe, ahead of that waiting read
 
 ### Requirement: A finish leaves out what an open condition says is broken
 
@@ -136,8 +134,10 @@ is open.
 ### Requirement: A finish neither ends a condition's count nor clears it
 
 A finish SHALL write no execution-log entry that ends a condition's count or clears an open
-condition, an exception to #228's *A run already under way counts in the cooldown it lands in*,
-which would have a finish's clean row clear it as a run already under way. A failed step of it SHALL count as any failed step does.
+condition, save that a finish whose call to spec-check's script runs ends the spec-check key's
+count (*A cycle on which the script runs ends the spec-check key's count*). This is an exception
+to #228's *A run already under way counts in the cooldown it lands in* and #175's *A failed
+worker spawn is a condition on its instance*. A failed step of the finish SHALL count as any failed step does.
 
 #### Scenario: A finish under an open condition leaves the condition as it was
 

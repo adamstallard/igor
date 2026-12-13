@@ -527,7 +527,7 @@ Code is cited by file and name; line numbers drift.
       *A run makes its held writes when it ends, not while its read waits*: `runItem` makes them
       at the review-request entry, a lost claim (opening a first run's pull request as
       `main`'s lost-claim rule publishes work) or a handoff after the push with no read still due, and leaves them unmade in the held
-      store while 13.15's wait or a stop lasts. *An unflagged run that loses its claim offers its work as a draft*: only an unflagged run that is a first run or a build opens that draft pull request, with a body built from the held store, and a flagged one makes no held write; tests for its scenarios. Phase two's review request (9.5) goes to those people too
+      store while 13.15's wait or a stop lasts. *An unflagged run that loses its claim offers its work as a draft*: only an unflagged run whose pull request is not yet open, a first run or a build, opens that draft pull request, with a body built from the held store; tests for its scenarios. *A flagged run that loses its claim opens nothing*: a flagged one opens nothing and makes no held write; a test for its scenario. *A lost claim's draft carries only text that passed its steps*: the code writes that body from the passed texts the held store keeps, never from the transcript; a test for its scenario. Phase two's review request (9.5) goes to the people tasks 4.0 to 4.3 accept too
 - [ ] 13.17 *A review is not acted on while a read is due*: `planCycle` puts the read-due
       resume of 13.15 ahead of `actionableReview` (5.1), so that no revision and no phase two
       starts on an artifact while a read is due on it
@@ -629,8 +629,8 @@ Code is cited by file and name; line numbers drift.
       scenario *After the archive, review is requested at once where the script names
       nothing*
 - [ ] 13.29 *A mention on a phase-one artifact gets work that changes only the
-      specification*: where #140's code starts a run from a mention on the Igor's own
-      two-phase pull request at phase one (no commit on its branch carries 13.32's trailer), `runItem` publishes it through the phase-one path filter of
+      specification*: where #257's code starts a run from a mention on the Igor's own
+      two-phase pull request at phase one (no commit on its branch carries 13.32's trailer), `runItem` publishes the run's work through the phase-one path filter of
       6.2, runs the read of 13.10, then posts the reply to the mention, which names each
       dropped path. It requests no review and never starts phase two. *A mention whose run
       waits for its read counts as being acted on*: the run writes an execution-log record
@@ -642,8 +642,8 @@ Code is cited by file and name; line numbers drift.
       to a later cycle as #140 does for a run cut off before its reply. A reply that says only that the answer waits is not an answering reply. Once the answering reply or the stop exists, #140's own rule that a mention is answered applies. Until then, the record holds the mention back, so 13.38's finishing cycle posts the reply
       left owing, and #140's code starts no second run for it. *A mention whose records were
       lost may be worked again* needs no code of its own: where the record is gone, #140's
-      listing hands the mention on. Build this after #140's code is on `main`. Tests for the
-      scenarios of both requirements
+      listing offers the mention again as unanswered. Build this after #257's code is on `main`. Tests for the
+      scenarios of the requirements this task names
 - [ ] 13.32 *The worker's answer is recorded on its commit, and the fix round answers again*:
       the loop parses the answer line of task 14.5 from the worker's final message and writes
       it as the trailer `Requirements-met: yes` or `Requirements-met: no` on the worker's
@@ -701,7 +701,7 @@ Code is cited by file and name; line numbers drift.
       13.25's execution-log entry naming them, and has `prBody` add one sentence saying
       what made the read due and, where such a review ended, that the read's commit ended it. Tests for each scenario of the three requirements
 - [ ] 13.36 *A mention on an artifact past phase one is handled as a revision of it*:
-      where #140's code starts a run from a mention on an own artifact whose commits carry
+      where #257's code starts a run from a mention on an own artifact at least one of whose commits carries
       13.32's trailer, `runItem` runs it as the revision 11.2 performs, with the reply going to the
       mention and no review requested, and it writes 13.29's record so that, while a read is
       left waiting, no second run starts for the mention. *The read's run is a worker's run whose prompt is the
@@ -732,7 +732,7 @@ Code is cited by file and name; line numbers drift.
       (a read with its fix round, and a step's call with its worker): *An item whose handoff could not be posted holds its watermark back*, *A write is not made twice, and a long rate limit ends its tries*, *A step's calls are admitted with the worker's
       run*, *A step the gate still refuses costs the run and not the item*, *A role stopped by a refused write is paused for its mentions*, *An item the stop kept from starting holds its
       watermark back*, *A step that a stop or a lost claim ends has not refused the text*, *A share that refuses a mention's archive step
-      does not make it wait*, *A record write that failed after its last try defers nothing*, *A refused state-branch write stops the role's new runs*, *A refused text of a worker's second work leaves the first work to be published*, *A read that
+      does not make it wait*, *A transcript the held store refuses, or a record write that failed after its last try, defers nothing*, *A refused state-branch write stops the role's new runs*, *A refused text of a worker's second work leaves the first work to be published*, *A read that
       a seat admits is admitted with its fix round*, *A read that a mention's bounds admit is admitted
       with its fix round*, *An item whose run could not write its record is
       deferred*, *A deferral that cannot be written is kept in memory*, *A state-branch write that lost a race is made again*,
@@ -755,7 +755,7 @@ Code is cited by file and name; line numbers drift.
       *Under igor run a flagged run's entry may be deleted from the held store*: `src/held.ts` exports the deletion #216's rule makes, and a run whose entry is gone is cut short; a test for its scenario.
       Where #188's action log is on `main` when this is built, `runItem` puts the log in the held store with the transcript wherever the log holds more than tool names, and writes it as the run ends.
       *A run that spans cycles works under the configuration of the cycle that started it*: the execution-log row this task appends before the push holds the lore commit the starting cycle read, and a cycle that resumes or finishes the run loads the role and lore from that commit; a test for its scenario.
-      *A first run after a flagged run's unopened branch starts a fresh branch*: `branchFor` takes a suffix, `-2`, `-3` and so on, the first that no branch of the repository carries, and the cycle report names the old branch; the loop deletes no branch; a test for its scenario. `runItem` puts the
+      *A first run starts a fresh branch where an unopened branch cannot be finished*: the new branch is named by 13.32's numbering (*A branch name already taken gets a number*), and this task's start-over of a first run whose pull request is not yet open uses it too, and the cycle report names the old branch; the loop deletes no branch; a test for its scenario. `runItem` puts the
       worker's transcript and the paths it left out in the held store, then appends an
       execution-log row, then makes its last check of the claim (13.2), then pushes. As the run ends, `runItem` writes what the held store
       keeps for it through the code that writes a transcript where the run is unflagged, and
@@ -834,7 +834,7 @@ Code is cited by file and name; line numbers drift.
       row's commit, other than a read it made itself, from that read's report, or puts 14.11's
       line where the held store keeps none.
       Every model call the loop makes for a mention's run from its read onward (the read, the fix round and the archive step among them), where #140 counts that run as answering, is passed to `budgetGate` as answering for that mention's requester. A pickup is not such a run: #257 defines it as a run that claims an open issue with no work in flight and works that issue. The spend of those calls counts against #140's `conversation_share` and `requester_share`, which may refuse them except where this paragraph exempts a call below, and 13.37 sorts a refusal by
-      either bound as one that ends without a person. `budgetGate` ties a read to its fix round and the read after that: it chooses a seat for each of those two as for any call, and where it chooses none, and the read's seat is refused only for a reserve (the seat's, or the role's where a change in force gives a role one) or for the role's `budget_share`, it admits the call on that seat. Where #143 is on `main`, a seat counts as refused for a reserve while #143 holds it back because the line #143 draws for the seat's reserve, which rises through the window, has passed the seat's last reading, until #143 reads the seat again. A seat #143 passes over because it has no reading of some window taken since that window last reset still refuses, since nothing then shows it is under 100% of that window. Neither `conversation_share` nor `requester_share` refuses the fix round or the read after it, nor a step's call before the push of a commit that the read, its fix round or the read after it makes. A seat at 100% of a window still refuses them, and so does an open stuck condition on the seat or any rule other than a reserve or `budget_share` that keeps the gate off a seat. `budgetGate` is still called for them, so that each call is given its seat and its spend is recorded against that seat and both bounds. Where either bound refuses the read, the loop posts #140's
+      either bound as one that ends without a person. `budgetGate` ties a read to its fix round and the read after that: it chooses a seat for each of those two as for any call, and where it chooses none, and the read's seat is refused only for a reserve (the seat's, or the role's where a change in force gives a role one) or for the role's `budget_share`, it admits the call on that seat. Where #143 is on `main`, a seat counts as refused for a reserve while #143 holds it back because the usage line #143 checks the seat's readings against for the role, the larger of the seat's and the role's reserve, which rises through the window, has passed the seat's last reading, until #143 reads the seat again. A seat that #143 passes over, because none of its readings of some window was taken since that window last reset, still refuses, since nothing then shows it is under 100% of that window. Neither `conversation_share` nor `requester_share` refuses the fix round or the read after it, nor the call of a step a text must pass before the push of a commit that the read, its fix round or the read after it makes. A seat at 100% of a window still refuses them, and so does an open stuck condition on the seat or any rule other than a reserve or `budget_share` that keeps the gate off a seat. `budgetGate` is still called for them, so that each call is given its seat and its spend is recorded against that seat and both bounds. Where either bound refuses the read, the loop posts #140's
       reply that tells a mention its answer waits for the share, under #140's
       conditions for that reply, counting as already given only a reply posted since the
       run's push, and a later cycle runs the read. The refusal can fall on 13.15's resume, which holds
@@ -875,7 +875,7 @@ Code is cited by file and name; line numbers drift.
       records for a repository without drafts becomes the handoff, whose execution-log entry
       holds the repository's name and, as its discriminator, a hash of the role's file and of the `allow` it inherits. In
       `src/conditions.ts`: `scopeOf`, `thresholdFor` and `probeAt` for the key;
-      `carriesDiscriminator` holds for the drafts key too, `discriminatorOf` reads the hash from the handoff's row, and the `current` callback, which `conditionOf` takes, gives the hash of what `loadRole` last read (on `main`, `serve` calls `loadRole` only at start), so a changed hash closes the condition with no row, as `main`'s rule does. While the condition is open, `planCycle` holds first runs in every repository, and builds in a
+      `carriesDiscriminator` holds for the drafts key too, `discriminatorOf` reads the hash from the handoff's row, and the `current` callback, which `conditionsFrom` takes and passes on to `conditionOf`, gives the hash of what `loadRole` last read (on `main`, `serve` calls `loadRole` only at start, so there the condition closes only after a restart), so a changed hash closes the condition with no row, as `main`'s rule that a changed discriminator closes a condition does. While the condition is open, `planCycle` holds first runs in every repository, and holds builds only in a
       recorded repository; `describeCondition` prints 14.16's cure lines. Where #217 redacts
       the repository's name, the match against a candidate's repository uses the redacted form.
       Correct each comment and text these requirements make false, in the version on `main`
@@ -896,9 +896,7 @@ Code is cited by file and name; line numbers drift.
       no reply owed*. Tests for the scenarios of these requirements
 - [ ] 13.30 Before archiving this change, edit the two requirements of `role-config` that its
       delta restates in full (the key list and the merge rules) so that they also hold whatever a change archived before this one has added to those
-      requirements on `main` by then; #143's key `reserve` is one such addition. The key `workers` is another: #242 adds it, or
-      #140 adds it for #242, and it is merged wherever `main` holds it in those two
-      requirements by then. Issue #204
+      requirements on `main` by then; #143's key `reserve` is one such addition. The key `workers` is another: #242 adds it, and it is merged into each of those two requirements that `main` holds it in by then. Issue #204
       lists this hand merge; do whatever else it lists for this change
       before the archive too
 - [ ] 13.31 *The consistency read is spec-check's read of
@@ -931,8 +929,7 @@ Code is cited by file and name; line numbers drift.
       condition takes no held mention as its probe* in `planCycle`. Tests for each scenario of
       every requirement this task names
 - [ ] 13.46 A held mention probes a condition ahead of a run waiting to resume (scenario *A held
-      mention probes ahead of a waiting resume*), as #140's scenario *A held mention probes ahead
-      of a run waiting to resume* (97b07ae1) has it; this change's scenario cites #140's. Build `planCycle` to offer a held
+      mention probes ahead of a waiting resume*), an ordering #140 does not state, so this change's scenario states it. Build `planCycle` to offer a held
       mention as the probe before any waiting resume, for a condition that takes a held mention
       as its probe (neither the spec-check nor the drafts condition takes one), with a test for the scenario
 - [x] 13.47 Cite #228's *A held scope stops only claims and bids* in *A probe row holds back no
