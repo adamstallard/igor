@@ -76,17 +76,17 @@
       a go-ahead that lifts a stop in force as a go-ahead, never as a request. A go-ahead naming a
       recorded option also chooses it; a stop naming one does not. A go-ahead where no stop is in
       force is an ordinary mention
-- [ ] 1.2e Read only GitHub, and there only the repositories the role's `sources` name and those
-      holding an open pull request or issue it opened (for a role whose sources are on Linear, only
-      the latter), found from the surface rather than the state branch, so that a lost state branch
+- [ ] 1.2e Give a role whose claiming tracker is not GitHub no mentions source, and log that
+      once at load. For any other role, read only GitHub, and there only the repositories the role's `sources` name and those
+      holding an open pull request or issue it opened, found by searching GitHub rather than read from the state branch, so that a lost state branch
       does not lose which repositories to read. To find them, list open pull requests and issues by
       the App's bot account with GitHub search's `author:app/<slug>`. Unlike a search for mentions,
       which 1.1 rules out, a search by an App's author works: on 2026-12-05,
       `repo:adamstallard/igor-throwaway-tests author:app/igor-generalist` returned the App's three
       issues and its pull request. When a repository joins the set, read its changes back to when
       the oldest open item the Igor has there was created, since search may index that item after
-      the source's last read. In any repository, the requester of a mention in an item's body is
-      the item's author
+      the source's last read. The requester of a mention in an item's body is the item's author,
+      in a repository `sources` names and in any other alike
 - [ ] 1.2f Hold back answers on a stopped item until it is eligible again, without losing the
       mention
 - [ ] 1.2g In the mentions source, when no seat of the role has headroom or the role has spent its
@@ -117,7 +117,7 @@
       decided by the log after it writes*, with no claim where the run is answer-only (*An
       answer-only probe item is taken without a claim*), and have its run row name each of its
       probe rows. Allow a second probe item where *Exactly one Igor takes a due probe…* lets one
-      through: at midnight, a probe row whose append its own Igor gave up on as timed out can still
+      through: at midnight, when the execution log starts a new day's partition, a probe row whose append its own Igor gave up on as timed out can still
       land, ahead of a row another Igor already read as deciding; and where every keepalive of a
       live probe row fails, the row lapses and another Igor may probe. Keep the probe row alive
       through the answer-only run, its re-read for a stop (3.3a) and its reply, until its run row
@@ -135,7 +135,9 @@
       condition uncured. On a
       fork's pull request (2.0a), a run answering a mention runs none of the role's commands at
       all. Where no held mention could probe the condition, it waits for a discovered item to
-      probe it, or for a person to cure the fault
+      probe it, or for a person to cure the fault. Count a waiting resume, such as #150's resume of
+      its own pull request for the consistency read that pull request still owes, as a discovered item: a held mention that could probe goes
+      ahead of it
 - [ ] 1.3 Requests are their own source and are considered first
 - [ ] 1.4 Tests: mentioned outside the query reaches triage; a stranger's mention outside it
       does not; a request is screened like any other candidate; an answered mention is not
@@ -165,10 +167,10 @@
       with Claude Code 2.1.339, `--setting-sources user` kept a tree's `CLAUDE.md`,
       `.claude/skills`, `.claude/agents` and `.mcp.json` all out of a `claude -p` run, while
       `--setting-sources user,project` loaded all four. On 2026-12-12, a SessionStart hook in the
-      tree's `.claude/settings.json` ran under `user,project` and not under `user`. Every worker
-      run other than such an answer still reads the tree's settings;
-      [#253](https://github.com/adamstallard/igor/issues/253) proposes the same flag for all of
-      them
+      tree's `.claude/settings.json` ran under `user,project` and not under `user`. #174, which archives before
+      this change, makes every `claude -p` process that Igor spawns pass both
+      `--setting-sources user` and `--strict-mcp-config`. This change's code may be built before
+      #174's: where #174's code has merged, reuse it here; otherwise pass both flags here
 - [ ] 2.1 Read write access from `user.permissions.push`, never from the coarse `permission`
       string — it reports `admin` for an admin and `write` for a maintainer, so a string
       comparison excludes the people with the most authority. Put the read and its cache
@@ -392,9 +394,10 @@
 
 ## 9. Archiving
 
-- [ ] 9.1 Just before archiving, merge by hand into this change's `MODIFIED` copies, and into
-      its `ADDED` requirement *A mention waiting for a seat is told when one returns*, the text of the three changes that archive
-      before it in [#204](https://github.com/adamstallard/igor/issues/204)'s order:
+- [ ] 9.1 Just before archiving, take the text of three changes that archive before this one in
+      [#204](https://github.com/adamstallard/igor/issues/204)'s order and touch what this change
+      writes, and merge it by hand into this change's `MODIFIED` copies and its `ADDED`
+      requirement *A mention waiting for a seat is told when one returns*, as listed:
       - from #143, the `reserve` key, into `role-config`'s *Merge semantics differ by field kind*
         and *A role declares its sources, lane, behaviour, permissions, and reviewers*;
       - from #143 too, its term "a seat it can spend", into the `ADDED` *A mention waiting for

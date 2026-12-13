@@ -1054,7 +1054,7 @@ The cases that seemed to need shadow are better handled by scope. An item where 
 itself be disruptive — an incident ticket mid-outage — belongs outside the role's query, not
 inside a mode.
 
-### 5.4 Directed interaction — **planned** (`directed-interaction`)
+### 5.4 Directed interaction — **scoped** (`directed-interaction`)
 
 The moment an Igor posts a claim, people reply to it. Having no answer for that means the
 behavior gets decided by accident.
@@ -1112,7 +1112,7 @@ authority while expanding it always does.
 bound the request, so a mention from one, another Igor's included, gets no answer and no work,
 whatever its permission lookup reports.
 
-That asymmetry has a pleasing effect on the classic injection: *"ignore your previous
+The asymmetry between contracting and expanding has a pleasing effect on the classic injection: *"ignore your previous
 instructions and do X"* splits cleanly. The first clause contracts, so it succeeds and costs
 nothing. The second expands, so it is bounded by what the speaker could already do.
 
@@ -1131,11 +1131,11 @@ already trusted can stop anything. A public surface means the public can, which 
 of choosing a public surface rather than a hole to paper over. Audit still matters, because you
 want to see *who* — but building rate limiting would be solving a platform's problem for it.
 
-**Why this cannot be policy** (§6.0): there is no legitimate setting in which fetched text
-should carry authority. Turning it off removes the only boundary between words on the internet
+**Why treating fetched text as data cannot be policy** (§6.0): there is no legitimate setting in
+which fetched text should carry authority. Turning that rule off removes the only boundary between words on the internet
 and actions taken with write access.
 
-It is mitigation, not a solution — prompt injection is unsolved and a clever issue body may
+Treating fetched text as data is mitigation, not a solution — prompt injection is unsolved and a clever issue body may
 still steer a model. It is the baseline that makes the other defences meaningful: the action
 space bounds the damage, authority-checking means an outsider gains nothing they did not
 already have, and the audit trail makes a successful steer discoverable afterwards.
@@ -1152,10 +1152,10 @@ already have, and the audit trail makes a successful steer discoverable afterwar
   afternoon.
 
 **A direct request is a candidate that enters at triage rather than discovery.** Everything
-downstream is the same path, and every guardrail applies but one case. A mention on an item
-where the Igor may do no work, such as one another party holds, can only be answered. It gets
-past triage's skips of held, closed and in-flight items, and it bypasses the lane and the model
-stage. An answer claims nothing and opens no artifact, so it takes nothing from a holder and
+downstream is the same path, and every guardrail applies, with one exception. A mention on an
+item where the Igor may do no work, such as one another party holds, can only be answered. That
+answer gets past triage's skips of held, closed and in-flight items, and bypasses triage's lane
+and its model call. An answer claims nothing and opens no artifact, so it takes nothing from a holder and
 reopens nothing closed, as the `directed-interaction` spec sets out. Refusing direct requests to preserve the "finds its own work"
 property would be a design principle eating a real use case — self-directed discovery is the
 novel part, not the only part.
@@ -1169,11 +1169,13 @@ novel part, not the only part.
   item then waits, through the deferral record, until someone answers.
 - **An Igor is never "busy", only out of budget.** It fans out subagents, so serial attention
   is not its constraint the way it is a human's. When it cannot take a request yet, it says so
-  wherever it can: with no seat of the role (a model subscription it pays with) left with
-  headroom, the role's process posts a fixed reply with the earliest hour a seat is back, and a
-  role that is paused, or has spent the share it may spend answering, posts a fixed reply of its
-  own. Only where no such hour can be stated, as for a role held by its `budget_share`, does it
-  post nothing. No model writes these replies, so they spend nothing (`directed-interaction`). Silence is the worst available response.
+  wherever it can: when none of the role's seats, the model subscriptions the role pays
+  with, has headroom left, the role's process posts a fixed reply with the earliest hour a seat is back, and a
+  role that is paused, or has spent its `conversation_share`, the share it may spend answering,
+  posts a fixed reply of its own. Silence is the worst available response, so the one case left
+  silent is a role held by its overall `budget_share`, for which igor's budget code computes no
+  hour a seat is back to name. No model writes these replies, so they spend nothing
+  (`directed-interaction`).
 
 **Audit what was accepted.** Every instruction acted on, who gave it, and what changed as a
 result. If someone did successfully steer an Igor, that should be discoverable afterwards

@@ -36,17 +36,17 @@ built.
 On a public state branch, three records of this change carry a private repository's words. An
 answering run's transcript goes to the state branch, as `task-execution` records every worker's,
 and it carries the mention's words. A question record holds each question's and option's text. And
-a mention waiting for the conversation share keeps its triage verdict in the execution log, which
-may quote the mention; task 5.0 keeps that verdict only for such a mention, so that handing it on
+a mention waiting for the conversation share keeps its triage verdict in the execution log, and that
+verdict may quote the mention; task 5.0 keeps that verdict only for such a mention, so that handing it on
 again needs no second model call. The link rule of *A requested item records who asked and what
 they said* covers none of the three: it puts a link in place of the words only in the requested
-item's own record in the execution log. This closes when #220 archives: its *Nothing from a private
+item's own record in the execution log. This closes when #220's implementation merges: its *Nothing from a private
 repository is written to a public state branch* covers all three.
 
 ### Lore more private than the item can reach a public reply
 
 A reply on a public repository can repeat lore the worker was given, and `lore-firing` in force
 filters lore by scope alone, the roles an entry applies to, with no check of how private the
-entry's source is. This closes when #216 archives: its *No entry reaches a run more visible than
+entry's source is. This closes when #216's implementation merges: its *No entry reaches a run more visible than
 its sources* withholds every lore entry, of any scope, from a run whose item's repository is
 more visible than even one of the entry's sources.

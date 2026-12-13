@@ -130,7 +130,7 @@
   coming and, where the condition names a cure, what would fix it; a second reply each cycle
   would only add noise, since nobody in the thread can make the condition clear sooner. A condition without a discriminator, such as which credential failed,
   clears only through a probe item after its cooldown; one with a discriminator also clears
-  when its value changes, but the argument below is about the first kind. The source
+  when its value changes, but the argument below is about a condition without one. The source
   holds back every mention the role would answer, so for a role whose only incoming work is
   mentions, nothing but a held mention could ever be the probe; without one, that role's
   condition would never clear. So the earliest held mention is the probe, provided its run could
@@ -138,13 +138,9 @@
   answer, as for "why does this fail?", without running a command, and would then finish without
   testing the fault, clearing the condition uncured. A refused-command condition on a role whose held mentions cannot
   hit it then waits for a discovered item, or for a person to cure the fault, since clearing it
-  uncured would only restart the failures it stopped. #228, which archives before this change,
-  lets a scope take its probe item only where its claim on the item holds, and an answer-only
-  run takes no claim; this change adds *An answer-only probe item is taken without a claim*,
-  which takes such a probe on that rule's two log checks alone, since only this change has such
-  a run. Those two checks, that the earliest probe row, the execution-log row an Igor writes to
-  bid for the probe, is the Igor's own, and that no run settled the condition during the
-  cooldown, still keep a second Igor from probing.
+  uncured would only restart the failures it stopped. #228's take rule lets a scope take its probe item only where its claim on the item holds, and
+  an answer-only run takes no claim, so this change adds *An answer-only probe item is taken
+  without a claim*; its Rationale entry in `stuck-conditions`' decisions.md gives the reasoning.
   Evidence: a condition stops its scope taking new items and says what would cure it, and clears only after a cooldown through one probe item, [stuck-conditions spec](../stuck-conditions/spec.md)
   Evidence: `exercisedNothing` treats a run as testing nothing only where it started no worker or its credential was refused, so a worker run with no commands counts as a probe's test of a refused-command condition and would clear it, [src/conditions.ts](../../../src/conditions.ts)
 - **Rationale: A mention narrows what an Igor may do.**
@@ -169,6 +165,13 @@
   because a person chose one of its options.
   Evidence: GitHub reports who edited a description only through GraphQL's `userContentEdits`, [GitHub's GraphQL reference](https://docs.github.com/en/graphql/reference/interfaces#comment)
   Evidence: #156 settles that on GitHub every Igor is a GitHub App, and rules out one Igor's review acting on another Igor's work, [#156](https://github.com/adamstallard/igor/pull/156)
+- **Rationale: Only a role that claims on GitHub handles mentions.**
+  Work a mention gets is claimed first, and a role whose claiming tracker is Linear would claim
+  there, through a Linear adapter `main` does not have, so no test could check the rules for
+  claiming and filing on Linear. Their text waits in #251 for whoever adds that adapter. Until
+  then such a role handles no mention at all, answers included, and its load log says so: a role
+  that could answer but never act would reply to requests for work it cannot take.
+  Evidence: #251 holds this change's rules for a role that claims on Linear, [#251](https://github.com/adamstallard/igor/issues/251)
 - **Rationale: A person with write access can have an Igor file an issue.**
   The issue goes in the repository of the item the work is for, where that work is tracked: for a mention on the Igor's pull request, the repository of the issue the pull request is for. Filing grants nothing, since a person with write access to the repository it lands in could
   open the issue themselves. For a mention on a repository that is not public, an issue filed anywhere but the mention's own repository carries only a link and the

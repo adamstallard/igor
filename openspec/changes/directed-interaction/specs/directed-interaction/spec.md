@@ -38,6 +38,18 @@ for its answer holds the mentions source's watermark* keeps below each waiting m
   read and that holds no open pull request or issue it opened
 - **THEN** the item does not reach triage
 
+### Requirement: Only a role that claims on GitHub handles mentions
+
+A role whose claiming tracker is not GitHub, such as Linear, SHALL handle no mention: it SHALL
+read no mentions source, answer nothing and act on nothing. Igor SHALL log once, at load, that the
+role handles no mentions.
+
+#### Scenario: A role that claims on Linear handles no mention
+
+- **WHEN** a role whose claiming tracker is Linear is mentioned on GitHub
+- **THEN** its Igor posts nothing and acts on nothing
+- **AND** Igor logged once, at load, that the role handles no mentions
+
 ### Requirement: A mention waiting for its answer holds the mentions source's watermark
 
 Where the role would answer a mention, the mentions source SHALL keep its watermark below it if the
@@ -470,12 +482,11 @@ setup detail*.
 
 ### Requirement: A held mention probes the condition that paused its role
 
-Once a pausing `stuck-conditions` condition's probe is due, the earliest-posted mention held
-because of that condition, whose run could hit the condition's fault, such as reading a seat's
-token, SHALL be the condition's next probe item, ahead of any discovered item. For a condition
-about a refused command, only a mention that triage, run before the Igor takes it, gives work SHALL
-probe: an answer-only run might run no command, finish without meeting the fault, and so clear the
-condition uncured.
+Once a pausing `stuck-conditions` condition's probe is due, the earliest-posted of the mentions
+held because of that condition whose run could hit its fault, such as reading a seat's token, SHALL
+be the condition's next probe item, ahead of any discovered item or run waiting to resume. For a
+condition about a refused command, only a mention that triage gives work, before the Igor takes it,
+SHALL probe: an answer-only run might run no command and so clear the condition uncured.
 
 #### Scenario: A held mention is the condition's probe
 
@@ -490,6 +501,12 @@ condition uncured.
   claim*
 - **AND** where that run fails on the condition's fault, its cure key goes on its run row, as
   *An answer-only run's fault counts toward its condition* says, so the condition stays
+
+#### Scenario: A held mention probes ahead of a run waiting to resume
+
+- **WHEN** a condition pauses the role, its probe is due, and there are both a mention held for it
+  whose run could hit the fault and a run waiting to resume
+- **THEN** the held mention is the probe, and the waiting run resumes later
 
 #### Scenario: A mention that triage gives no work does not probe a refused-command condition
 
@@ -598,8 +615,9 @@ unclaimed reply.
 ### Requirement: Work a mention gets is claimed first
 
 Work a mention gets, including acting on an option the Igor offered in its own question, SHALL be
-claimed first, on the item the work is for: for a mention on the Igor's pull request, the issue
-that pull request is for. Filing an issue at a mention's request SHALL first claim that item too.
+claimed first, on the item the work is for, which, for work on an artifact the Igor authored, is
+the item the artifact is for, as *Work on an Igor's own artifact claims the item the artifact is
+for* says. Filing an issue at a mention's request SHALL first claim the item the work is for, too.
 
 #### Scenario: An answer that acts takes a claim first
 
