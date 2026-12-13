@@ -1,15 +1,26 @@
+## 0. Models
+
+- [x] 0.1 TLA+ models in `model/`: `Filing.tla`, of a filing run, its intent record and the
+      serving process's fixed reply, and `Ties.tla`, of a mention's candidates under the cap on
+      model calls, each with its configuration and negative configurations, run in CI by
+      `.github/workflows/tla-mention-work.yml`. Keep them passing as the rules below change
+
 ## 1. What a mention may get
 
 - [ ] 1.1 A mention gets work done only where triage would work the item and nobody else holds or
       is assigned it: an open artifact the Igor authored, or an open issue with no work in
-      flight. Claim the work first, on the item the work is for, except filing an issue (4.2), which
+      flight, where a branch the Igor pushed for the issue, with no pull request opened yet,
+      counts as work in flight. Claim the work first, on the item the work is for, except filing an issue (4.2), which
       needs the same conditions but takes no claim. Elsewhere, and where the claim fails, it gets
-      `directed-interaction`'s answer
+      `directed-interaction`'s answer. A role whose `allow` lacks `comment` gets no work from a
+      mention, filing included, and posts nothing for it
 - [ ] 1.2 A mention that may get work goes through the lane and the model stage like any
       candidate, and keeps triage's held and closed skips. It gets past only the in-flight skip,
-      and only on the Igor's own open pull request, so it reaches that pull request. Its model
-      stage's verdict also says whether it asks for work; one that asks for none gets an answer
-      only, recorded as a skip, with why
+      and only on the Igor's own open pull request, so it reaches triage as the item that pull request is for. On a proceed,
+      its model stage's verdict also names the work: a pickup of the open issue, acting on a
+      recorded option, or filing an issue, with the issue's title and an account of what was
+      asked. A skip, including one for a mention that asks for no work, gets an answer only,
+      recorded as a skip, with why
 - [ ] 1.3 A mention on the Igor's own pull request enters triage as the item the pull request is
       for. Triage's skip of items with work in flight lets a writer's mention through (1.2)
       whether or not the adapter reports the Igor's own pull request as in flight
@@ -32,9 +43,10 @@
 - [ ] 1.6 While a condition about a refused command (one `stuck-conditions` opens when a command a
       role ran was refused) stops the role, hand every mention that may get work (1.1) to triage
       first. After triage, hold it, with the pause reply, only where triage gives it work other
-      than filing an issue. A filing request runs at once, since a filing run runs no command and
-      so cannot test the fault. Mark a filing run's row so it neither counts
-      toward the condition nor clears it, as `directed-interaction`'s task 1.2h does for answer-only runs. A mention that task 1.1 allows only an answer needs no triage to decide whether it is held (*Under a refused-command
+      than filing an issue. A filing request runs at once rather than being held: a mention is held under such a
+      condition so that a run able to test the fault waits for the condition's probe, and a
+      filing run starts no worker (4.2), runs no command, and so cannot test it; its row meets a condition only where its own GitHub
+      call failed on that condition's key (4.2). A mention that task 1.1 allows only an answer needs no triage to decide whether it is held (*Under a refused-command
       condition a mention is held only once triage gives it work* sends only a mention that may get
       work to triage), and is
       answered, as `directed-interaction`'s task 1.2h says. Keep a held mention's verdict in the
@@ -45,21 +57,25 @@
       first; a claim that fails leaves only an answer; a mention on a held or closed item that
       asks for work gets an answer only; a writer of one repository files nothing in another; a
       mention's candidate that ties on `updatedAt` is not dropped; a claim left by a crashed
-      process holds nothing back
-- [ ] 1.9 Give a role whose claiming tracker is not GitHub no mentions source, and log that once
-      at load. The rules and tasks for such a role wait in
+      process holds nothing back; a role without `comment` starts nothing for a mention; a role
+      claiming on Linear answers a request for work and claims, files and works nothing
+- [ ] 1.9 Give a role whose claiming tracker is not GitHub no work from a mention, filing
+      included: its mentions get only `directed-interaction`'s answer. The rules and tasks for such
+      a role's work wait in
       [#251](https://github.com/adamstallard/igor/issues/251) for whoever adds a Linear adapter
 
 ## 2. Budget
 
 - [ ] 2.1 Leave a mention's pickup, a pickup of an open issue a mention starts, unmarked as
-      answering: it spends as any pickup does. A run that files an issue, and one acting on a chosen
-      option, are answering. Check the share after triage, so a
-      mention that triage hands on as a pickup is never held for the share, while one asking
-      only for an issue to be filed from that open issue is. With `conversation_share` at 0, a
+      answering: it spends as any pickup does. A run acting on a chosen option is answering; a filing
+      run spends nothing (4.2). Check the share after triage, so a
+      mention that triage hands on as a pickup is never held for the share, while one acting
+      on a chosen option is. With `conversation_share` at 0, a
       mention may still start a pickup, and one held back for a seat or a pause still keeps the
       watermark below it, though no reply says it waits
-- [ ] 2.2 Keep the triage verdict of a mention waiting for the share in the execution log, so that
+- [ ] 2.2 Keep the triage verdict of a mention waiting for the share in the execution log, as its
+      kind of work its verdict names (pickup, option or filing) and any chosen option, with none
+      of the mention's words, so that
       the verdict survives a restart, and so that a cycle that hands the mention on again makes no
       second model call for it. Still run triage's held
       and closed skips on it again
@@ -85,20 +101,31 @@
       looks for one that links the message*, and gating it would stop a role that never asked for
       mention filing from filing from chat
 - [ ] 4.2 Asked by someone with write access to file an issue, where a mention may get work
-      done, take no claim. First write the answer-only start record (`directed-interaction`'s task
-      3.3); write its end record after replying, or after finding the issue already filed. Before
-      filing, look in the execution log for a record of an issue filed for the mention, and file one
-      only if no record names the mention: in the repository of the issue the work is for, naming what was
-      asked, where, and by whom. Write the filed issue's URL to the execution log, in a record
-      naming the mention, before posting the reply. In the GitHub adapter's `createIssue`, so that
-      every issue it opens notifies nobody, the chat path's included, write U+200B (zero-width
-      space) right after every `@` in the title and body: copied words or not, inside code or not,
-      as `surface-adapter`'s *A tracker adapter opens an issue* says. Unlike a reply, whose code a
-      reader may copy and so keeps its `@`s, an issue quotes text. Do not wrap copied
-      words in a code span instead: a backtick or blank line in them would end the span early and
-      leave the rest able to mention. Accept the second issue that a lost state branch can cause between filing and replying, as
-      *A filed issue is found by its record, not by search* does. Do not work the
-      issue. Use the adapter's `createIssue`, which the chat path already uses
+      done, take no claim and start no worker: file the title and account of the request that
+      triage's verdict gives (1.2), with the mention's link and who asked, and carry only links to
+      the mention's item and to the issue it concerns. First write the answer-only start record
+      (`directed-interaction`'s task 3.3). Then, where a record of the issue's URL names the
+      mention, file nothing and reply with that issue's link. Where an intent record names it with no URL record, list the issues
+      the App opened in the target repository since the intent
+      (`GET /repos/{owner}/{repo}/issues?creator=<app slug>[bot]&since=<intent time>&state=all`;
+      on 2026-12-13 this listed, with the App's token, the two issues the igor-generalist App had
+      opened a minute before), and where one links the mention, record its URL and reply instead
+      of filing. Otherwise write the intent record, naming the mention and the repository, call
+      `createIssue`, and write the issue's URL in a record naming the mention before replying.
+      Write the end record after replying, after finding the issue already filed, or after
+      failing. Where `createIssue` fails, reply with `directed-interaction`'s failure line (its
+      task 3.3a), with the words "file the issue" in place of "answer"; where a reply fails, mark the mention
+      unanswerable. Give the filing run's run row no seat and no cost, and a cure key only where
+      its own GitHub call failed on one, such as a refused App credential. In the GitHub adapter's
+      `createIssue`, so that every issue it opens notifies nobody, the chat path's included, write
+      U+200B (zero-width space) right after every `@` in the title and body, inside code too, as
+      `surface-adapter`'s *A tracker adapter opens an issue* says, except an `@` inside a URL or
+      right after a letter, digit, `.`, `-` or `_`, as in `git@github.com`, which a reader may
+      copy (design.md lists, as waiting to be measured, whether GitHub reads such an `@` as a
+      mention). Do not wrap copied words in a code span
+      instead: a backtick or blank line in them would end the span early and leave the rest able
+      to mention. Accept the second issue that a lost state branch can cause, as *A filing run
+      records its intent before it files* does. Do not work the issue
 - [ ] 4.3 Where an execution-log record of a filed issue names a mention, and the mention has no reply counting as its answer under `directed-interaction`'s task 1.2c and no run under way (1.5), have the serving process post a fixed-text reply with the issue's link in
       the cycle that finds this, starting no run and spending no share, and have
             `directed-interaction`'s mentions source (its task 1.2c) keep the mention unanswered, holding
@@ -120,7 +147,9 @@
       measured on 2026-12-12; the result moved to
       [#251](https://github.com/adamstallard/igor/issues/251) with the other Linear rules, and
       states it
-- [ ] 4.8 Tests: a second request for the same issue files nothing; a copied `@` in the issue
+- [ ] 4.8 Tests: a second request for the same issue files nothing; a run that stopped after
+      filing and before recording the URL files nothing twice; a failed `createIssue` replies
+      once and files nothing later; `git@github.com` keeps its `@`; a copied `@` in the issue
       notifies nobody (compare code points, since U+200B is invisible);  a run that filed an issue and stopped
       before replying gets its reply from the record
 
@@ -128,7 +157,8 @@
 
 - [ ] 5.1 Where an Igor posts numbered questions with lettered options, write the questions and
       options to the execution log on the state branch when it posts them, with each
-      question's and option's text. Give the record a `kind`, the execution-log field that marks a row as other than a run row, such
+      question's and option's text, with the records of the run that asks, so that #220's guard
+      re-reads that run's repository's visibility before writing it. Give the record a `kind`, the execution-log field that marks a row as other than a run row, such
       as `question`, so that code counting runs from the log, such as spend attribution, skips it
 - [ ] 5.2 Act on a reply that mentions the asking Igor and names a recorded option, such as
       `2b`, matched against that record and never against the artifact alone

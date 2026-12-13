@@ -29,6 +29,27 @@ a skip.
 - **THEN** the issue the pull request is for is not skipped as work in flight, and the Igor acts
   on the option
 
+### Requirement: A proceed on a mention's candidate names the work it gets
+
+Where triage proceeds on a mention's candidate that *A requested candidate enters triage as an
+ordinary candidate* triages, its verdict SHALL also name the work: a pickup of the open issue,
+acting on a recorded option, or filing an issue, the last with the new issue's title and an account
+of what was asked. The outcome stays proceed or skip, as *The triage outcome is binary and carries
+no confidence score* requires.
+
+#### Scenario: A request to file an issue gets a filing verdict
+
+- **WHEN** someone with write access, on an open issue in the role's lane that nobody else holds,
+  asks the Igor to file an issue about a flaky test it mentions
+- **THEN** triage proceeds, naming filing, with a title and an account of what was asked
+- **AND** a filing run files that issue, and nothing works the open issue
+
+#### Scenario: A request to fix an issue gets a pickup verdict
+
+- **WHEN** someone with write access asks the Igor to fix an open issue in the role's lane that
+  nobody else holds and that has no work in flight
+- **THEN** triage proceeds, naming a pickup of that issue
+
 ### Requirement: An item a mention asks to have worked is the mention's alone
 
 Where a discovery source and the mentions source return one item in a cycle and the mention asks

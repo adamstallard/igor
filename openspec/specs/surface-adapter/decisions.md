@@ -13,3 +13,12 @@
   mentions of an App with no user of that name was not measured; reading the repositories
   does not depend on it.
   Evidence: on 2026-10-04 `mentions:dependabot[bot]` and `mentions:github-actions[bot]` returned 0 results, against 3.9 million for `mentions:dependabot`, [bdc3dd4](https://github.com/adamstallard/igor/commit/bdc3dd4); the qualifier is defined for a user, [GitHub's search documentation](https://docs.github.com/en/search-github/searching-on-github/searching-issues-and-pull-requests#search-by-a-user-thats-mentioned-within-an-issue-or-pull-request)
+- **Rationale: A tracker adapter opens an issue.**
+  The adapter writes U+200B after each `@` in an issue it opens, so that a name the issue quotes
+  notifies nobody, and does so inside code too, since a backtick or blank line in quoted words
+  could end a code span early. An `@` inside a URL or right after a letter, digit, `.`, `-` or `_`
+  stays as written, so a reader can copy the URL or an address such as `git@github.com`; whether
+  GitHub reads either as a mention is listed in `mention-work`'s design.md as waiting to be
+  measured. A package scope such as `@types/node` gets U+200B too, since it has the
+  shape of a team mention; `mention-work`'s design.md lists what would let it stay as written.
+  Evidence: on 2026-12-13 in adamstallard/igor-throwaway-tests, the igor-generalist App opened issue 53 with `@`, U+200B and a name in its body, which recorded no `mentioned` event and notified nobody, and issue 54 with the bare name, which recorded a `mentioned` event and notified that account with reason `mention` about 20 seconds later (igor-throwaway-tests is a private repository; its links open only for its collaborators), [issue 53](https://github.com/adamstallard/igor-throwaway-tests/issues/53), [issue 54](https://github.com/adamstallard/igor-throwaway-tests/issues/54)

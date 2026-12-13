@@ -3,10 +3,10 @@
 ### Requirement: A tracker adapter opens an issue
 
 A tracker adapter SHALL open an issue with a given title and body and, on a surface with
-repositories, in a given repository. No `@` in the issue's title or body SHALL notify anybody: on
-GitHub the adapter writes U+200B right after every `@`, including inside code, since an opened
-issue quotes text rather than carrying code to copy. This holds for every issue the adapter opens,
-those the chat path files included.
+repositories, in a given repository. No `@` in the issue SHALL notify anybody: on GitHub the
+adapter writes U+200B right after every `@`, inside code too, except one inside a URL, and one
+right after a letter, digit, `.`, `-` or `_`, as in `git@github.com`. This holds for every issue it
+opens, the chat path's included.
 
 #### Scenario: The issue is opened where it was asked
 
@@ -29,3 +29,9 @@ those the chat path files included.
 - **WHEN** an issue body the adapter opens holds a blank line, then `@alice`, so that a code span
   wrapping the text would end early
 - **THEN** the opened issue still notifies nobody
+
+#### Scenario: An identifier keeps its at sign
+
+- **WHEN** an issue body the adapter opens holds `git@github.com:acme/web.git` and
+  `https://example.com/@alice`
+- **THEN** the `@` in each is written unchanged, so each can be copied as it stands

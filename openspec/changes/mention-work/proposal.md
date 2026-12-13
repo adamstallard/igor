@@ -22,25 +22,27 @@ pull request lives only in a comment thread, where no discovery query finds it a
   triage would work anyway, so a successful injection through a comment gains the attacker
   strictly less than the Igor could already do.
 
-  Work a mention gets, by picking up an issue, opening one or acting on an option the person
-  chose, first claims the item the work is for, as every pickup does: the issue itself, or, on the
+  Work a mention gets, by picking up an issue or acting on an option the person chose, first
+  claims the item the work is for, in the way a pickup does: the issue itself, or, on the
   Igor's pull request, the issue that pull request is for.
 
   Where the person who *holds* the item mentions the Igor, that could be an invitation to open
   a draft pull request on their item, which a mention may not get. This change leaves that out:
   an answer carrying a small change already covers most such requests.
 - **A mention that may get work enters triage as an ordinary candidate.** Same path, same
-  guardrails, held and closed skips included; only provenance differs. It passes the in-flight
-  skip only on the Igor's own pull request, since that pull request is the in-flight work for the mention's item.
-- **Only a role that claims on GitHub handles mentions.** Work a mention gets is claimed first, and
-  a role that claims on Linear would claim there, through an adapter `main` does not have. Such a
-  role handles no mention, answers included, since a role that could answer but never act would
-  reply to requests for work it cannot take. This lasts until the rules for such a role, which
-  issue #251 holds, are built.
+  guardrails, held and closed skips included. It differs in three ways: its provenance; a
+  proceed also names the work, a pickup, acting on an option, or filing an issue; and it passes
+  the in-flight skip on the Igor's own pull request, since that pull request is the in-flight
+  work for the mention's item.
+- **A role that claims elsewhere than GitHub gets only answers.** Work a mention gets is claimed
+  first, and a role that claims on Linear would claim there, and file an issue there, through a
+  Linear adapter the code on the repository's main branch does not have. Such a role's mentions get `directed-interaction`'s answer and no work, until the rules for
+  such a role, which issue #251 holds, are built. A role that may not comment gets nothing for a
+  mention: no answer, as `directed-interaction` says, and no work, since it could not reply.
 - **A mention's pickup is not answering.** A pickup of an open issue that a mention starts
   spends as any pickup does, not from `conversation_share`, and runs even with answering off.
-  Acting on a chosen option and filing an issue are answering, since neither is a pickup of an
-  open issue, the work the role's budget already bounds.
+  Acting on a chosen option is answering, since it is not a pickup of an open issue, which is
+  the work the role's budget already bounds. Filing an issue starts no worker and spends nothing.
 - **A requested item records who asked and what they said.** The decision log already carries
   the item, the stage, the outcome and triage's reason, and the execution record adds the seat,
   the cost, what changed and what was refused. For a discovered item that is complete, because
@@ -52,8 +54,9 @@ pull request lives only in a comment thread, where no discovery query finds it a
   it to" is the first question anybody asks about an Igor that did something odd.
 - **A person with write access can have an Igor file an issue.** Asked to track something on a pull
   request it authored, or on an issue nobody holds, an Igor opens an issue
-  carrying what was asked, where, and by whom, and does not work it. It claims the item the work is for first,
-  checks its own record of an issue filed for the request, and neutralizes each `@` it copies so the
+  carrying what was asked, where, and by whom, and does not work it. It takes no claim and starts no worker,
+  records that it is about to file before it files, so a crash files no second issue, checks its
+  own records of an issue filed for the request, and the adapter that opens the issue neutralizes each `@` that could mention someone, so the
   issue notifies nobody.  Opening an issue is a new role
   action and must be granted like any other, so a mention still cannot widen a role. A mention on an Igor's pull request files its issue in the repository of the issue that pull
   request is for, which may be another repository. When the mention is on a repository that is not
@@ -80,10 +83,13 @@ None.
 ### Modified Capabilities
 
 - `directed-interaction`: a mention narrowing the action space to work it may get; a role that
-  claims on Linear handling no mention; a mention's pickup of an open issue, which is not
+  claims on Linear, or may not comment, getting no work; a mention's pickup of an open issue, which is not
   answering; filing an issue; acting on an option the Igor offered; and recording who asked.
 - `work-triage`: a mention that may get work is triaged as a discovered candidate, keeping the
-  held and closed skips.
+  held and closed skips, and a proceed names the work it gets.
+- `work-claiming`: an issue filed for a mention needs no claim.
+- `stuck-conditions`: a filing run's row counts toward a stuck condition only where its own
+  GitHub call failed with that condition's cure key.
 - `role-config`: `allow` gains `issue`.
 - `surface-adapter`: an adapter opens an issue.
 

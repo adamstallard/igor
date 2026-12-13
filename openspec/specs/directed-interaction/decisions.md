@@ -234,9 +234,7 @@
   U+200B, a zero-width space, rather than the copied words being wrapped in a code span, which a
   backtick or blank line in them would end early.
   Evidence: a private repository's issues are visible only to people given access to it, [GitHub's repository visibility docs](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility); write access includes opening issues, [GitHub's repository roles](https://docs.github.com/en/organizations/managing-user-access-to-your-organizations-repositories/managing-repository-roles/repository-roles-for-an-organization)
-  Evidence: `@` followed by U+200B in a comment the App posted notified nobody, the evidence
-  for issue 28 that the entry *A requester's words are ingested content* cites. The same form in an issue body the App opens
-  was not measured; `mention-work`'s design.md lists it as waiting to be measured.
+  Evidence: `@` followed by U+200B in an issue body the App opened notified nobody, while a bare `@` did, [surface-adapter decisions](../surface-adapter/decisions.md)
 - **Rationale: A run doing work gets the issue it works in full.**
   A run acting on an option chosen on the Igor's pull request does the work of the issue that
   pull request is for, and a mention's pickup does its issue's work, each as any pickup of that
@@ -249,10 +247,9 @@
 - **Rationale: Under a refused-command condition a mention is held only once triage gives it work.**
   A mention held under a condition about a refused command is one that triage gives work other
   than filing an issue. The run doing that work runs the role's commands, so it can be the
-  condition's probe. A filing run runs no command, so it cannot test the fault; a mention asking
-  for one is not held, and its issue is filed and the mention answered. Its row settles nothing
-  for the condition, as an answer-only run's does, since a run that never met the command would
-  otherwise clear the condition uncured. Whether a mention gets
+  condition's probe. A filing run starts no worker and so runs no command, so it cannot test the
+  fault; a mention asking
+  for one is not held, and its issue is filed and the mention answered. Whether a mention gets
   work is triage's verdict, so triage judges it before anything holds it.
   Evidence: `exercisedNothing` treats a run as testing nothing only where it started no worker or its credential was refused, [src/conditions.ts](../../../src/conditions.ts)
 - **Rationale: A filing run takes no claim and is recorded as it starts and ends.**
@@ -265,30 +262,56 @@
   Evidence: one process serves each role, [role-process spec](../role-process/spec.md)
 - **Rationale: A requested item records who asked and what they said.**
   A requester's words go to the state branch with no check of this change's own. #220's guard
-  re-reads the visibility of a run's own repository before writing that run's records, which as
-  it stands misses three cases: a mention on a private pull request for a public issue, whose run
-  works the public issue, and the kept triage verdict and the question record, which are not a
-  run's records. #220 is required to cover those three as well, through its line in the archive
-  order issue #204, so one guard keeps private words off a public state branch, rather than this
-  change also writing a link in place of the words.
+  re-reads the visibility of a run's own repository before writing that run's records. Under a
+  public store, `directed-interaction` hands on no mention from a repository that is not public,
+  so words from one reach a run only where the store is made public after the cycle that handed
+  the mention on. Two records this change adds carry no such words: the kept triage verdict holds
+  only its kind and any chosen option, and the question record is written with the records of the
+  run that asks, which the guard covers. One case remains, arising only where the store, the
+  repository holding the state branch, is made public after the cycle that handed the mention on:
+  a mention on a private pull request for a public issue. Its run works the public issue, so the
+  guard re-reads only the public repository and would write the private words. #220 is required,
+  through its line in the archive order issue #204, to re-read the mention's repository too. One
+  guard then
+  keeps private words off a public state branch, rather than this change also writing a link in
+  place of the words.
   Evidence: #220's guard keys on the run's repository, [visibility-guard spec](https://github.com/adamstallard/igor/pull/220)
-- **Rationale: A filed issue is found by its record, not by search.**
-  The run that files an issue writes its URL before it replies, so a later cycle that finds the
-  record and no reply knows the issue exists without asking search, whose index of a new issue
-  nobody measured. A run that stops between filing and replying then costs one fixed reply,
-  never a second issue. Only a lost state branch, between the filing and the reply, can cost a
-  second issue, accepted as a lost state branch's second reply is: one duplicate, visible on the
-  tracker, is cheaper than a record that survives the loss of the state branch, which nothing here
-  can keep. The chat path, which files an issue from a chat message, still finds an earlier issue by
-  search; issue [#258](https://github.com/adamstallard/igor/issues/258) is to move the chat path's check
-  to an execution-log record of the same kind.
-  Evidence: the execution log is written to the state branch for every run, [task-execution spec](../task-execution/spec.md)
-- **Rationale: Only a role that claims on GitHub handles mentions.**
-  This change has a mention's work claimed first, and a
-  role whose claiming tracker is Linear would claim there, through a Linear adapter `main` does
-  not have, so no test could check the rules for claiming and filing on Linear. Their text waits
-  in #251 for whoever adds that adapter. Until then such a role handles no mention at all,
-  answers included, and its load log says so: a role that could answer but never act would reply
-  to requests for work it cannot take.
+  Evidence: `directed-interaction` hands on no mention from a repository that is not public while the store is public, [directed-interaction spec](../../changes/directed-interaction/specs/directed-interaction/spec.md)
+- **Rationale: A filing run records its intent before it files.**
+  The run records that it is about to file before it calls `createIssue`, and the issue's URL
+  before it replies. A run that stops after filing and before the URL record leaves an intent with
+  no URL; the next filing run lists the issues the App opened in that repository since the intent
+  and finds the one linking the mention, so the stop costs no second issue. Search is not used,
+  since nobody measured how soon it indexes a new issue, while the listing showed the App's new
+  issues at once. Only a lost state branch, which loses the intent too, can cost a second issue,
+  accepted as a lost state branch's second reply is. The chat path still finds an earlier issue
+  by search; issue [#258](https://github.com/adamstallard/igor/issues/258) is to move it to a
+  record of the same kind.
+  Evidence: on 2026-12-13 `issues?creator=igor-generalist[bot]&since=…`, read with the App's token, listed issues 53 and 54 of igor-throwaway-tests, opened by the App a minute before (igor-throwaway-tests is a private repository; its links open only for its collaborators), [issue 53](https://github.com/adamstallard/igor-throwaway-tests/issues/53)
+  Evidence: with the listing off, TLC finds `NoSecondIssue` violated, `model/negative/Filing/NoLookUpIntent.cfg` against `model/Filing.tla`, [mention-work model](../../changes/mention-work/model/Filing.tla)
+- **Rationale: A filed issue with no reply gets one.**
+  The serving process posts the fixed reply only where no run the mention started is under way,
+  so the filing run's own reply and the fixed reply never both answer the mention.
+  Evidence: without that check, TLC finds `NoSecondReply` violated, `model/negative/Filing/NoSkipLiveRun.cfg` against `model/Filing.tla`, [mention-work model](../../changes/mention-work/model/Filing.tla)
+- **Rationale: A filing run starts no worker and spends nothing.**
+  Triage's model call already reads the mention to decide that it asks for an issue, so it also
+  gives the title and the account of what was asked. A worker would add nothing the issue needs,
+  since the issue carries the requester's own words, and it would spend a seat and the share,
+  run commands, and read the item's context, including a private issue the filed issue could
+  leak. With no worker the run spends nothing, waits for no seat or share, and cannot test a
+  refused command's fault.
+  Evidence: triage's model stage reads each candidate that reaches it, [work-triage spec](../work-triage/spec.md)
+- **Rationale: A role that may not comment gets no work from a mention.**
+  `directed-interaction` holds no watermark for a mention on such a role and lets it post nothing
+  for one. Work a mention got there could not wait for a seat, since nothing would bring the
+  mention back, and could not be linked to the mention, though every run a mention starts ends by
+  linking it. Discovery still works the item where its query returns it.
+  Evidence: with the watermark held for every writer's mention, a role without `comment` pins it below a mention it never answers, `model/negative/NoHoldOnlyAnswerable.cfg` against `model/Mentions.tla`, [directed-interaction model](../../changes/directed-interaction/model/Mentions.tla)
+- **Rationale: A role that claims elsewhere than GitHub gets only answers.**
+  This change has a mention's work claimed first, and a role whose claiming tracker is Linear
+  would claim there, through a Linear adapter `main` does not have, so no test could check the
+  rules for claiming and filing on Linear. Their text waits in #251 for whoever adds that adapter.
+  An answer claims nothing, so it needs no such adapter, and such a role answers a request for work
+  as `directed-interaction` answers one on an item somebody else holds: with an answer and no work.
   Evidence: `src/` on `main` holds `github-adapter.ts` and no Linear adapter, [src](../../../src)
   Evidence: #251 holds this change's rules for a role that claims on Linear, [#251](https://github.com/adamstallard/igor/issues/251)
