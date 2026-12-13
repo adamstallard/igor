@@ -83,10 +83,8 @@
 - [ ] 1.2b Check the mention's author's write access in the mentions source, before it hands
       the item on, so a stranger's mention never brings an item to triage
 - [ ] 1.2c Every answer ends with a reply from the role's bot account linking the mention. Three
-      replies do not count as that reply: one giving only the hour a seat returns, from 1.2g or
-      from another change's rule, such as the one #150 posts when a mention's run has pushed an
-      edit and no seat can run the consistency read of it; one saying only that the role is
-      paused (1.2h); and one saying only that the answer waits for the share (5.0a). The mentions source skips a mention that has any of the following: an end record marking it unanswerable, a reply that counts, a run answering it, or a run that a stop ended (a stop from anyone, write access or not, as `work-claiming` reads one, ended the run)
+      replies do not count as that reply: one giving only the hour a seat returns, from 1.2g; one saying only that the role is
+      paused (1.2h); and one saying only that the answer waits for `conversation_share` (5.0a). The mentions source skips a mention that has any of the following: an end record marking it unanswerable, a reply that counts, a run answering it, or a run that a stop ended (a stop from anyone, write access or not, as `work-claiming` reads one, ended the run)
 - [ ] 1.2d Read a comment that is a stop under `work-claiming` as a stop, never as a request, and
       a go-ahead that lifts a stop in force as a go-ahead, never as a request. A go-ahead where no
       stop is in force is an ordinary mention
@@ -186,8 +184,9 @@
       `--setting-sources user,project` loaded all four. On 2026-12-12, a SessionStart hook in the
       tree's `.claude/settings.json` ran under `user,project` and not under `user`. #174, which archives before
       this change, makes every `claude -p` process that Igor spawns pass both
-      `--setting-sources user` and `--strict-mcp-config`. This change's code may be built before
-      #174's: where #174's code has merged, reuse it here; otherwise pass both flags here
+      `--setting-sources user` and `--strict-mcp-config`. #174's code is built before this
+      change's, so reuse #174's passing of both flags here; `--strict-mcp-config` also keeps out an
+      MCP server a user's own settings name, which `--setting-sources user` still loads
 - [ ] 2.1 Read write access from `user.permissions.push`, never from the coarse `permission`
       string — it reports `admin` for an admin and `write` for a maintainer, so a string
       comparison excludes the people with the most authority. Put the read and its cache
@@ -234,8 +233,8 @@
       but its reply, and the loop refuses any push, pull request or post from that run other than
       the reply, as it refuses output outside the action space. The worker is told to make the reply contain a change short enough to read and describes a
       longer one; reply on the item with no claim (no `igor:<role>` label), no claim message and no settle interval. When the run
-      starts, write an execution-log record naming the mention, and another when it ends, as #150's task 13.29 records a
-      mention whose run on a phase-one pull request waits for its consistency read. Have 1.2c
+      starts, write a start record, an execution-log record naming the mention, and when it ends
+      an end record saying how it ended. Have 1.2c
       skip a mention whose start record has no end record, unless the serving record of the
       process that wrote the start record, as #242's `role-process` defines it, shows that process
       no longer serves the role, so that a run that crashed blocks nothing. A takeover, where a new process serves
