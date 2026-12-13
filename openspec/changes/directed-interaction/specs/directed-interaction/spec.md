@@ -38,12 +38,11 @@ SHALL read the changes listed since 150 seconds below its own watermark.
 
 ### Requirement: A mention waits until it is answered
 
-The mentions source SHALL keep waiting, until it is answered or released, each mention the role
-would handle: one naming the Igor's account, whose role's `allow` has `comment`, by a non-bot
-author who has write access or whose write access could not be read. It waits in each of these
-cases: the source handed it on or held it back, or a read of its author's write access or of its
-repository's visibility failed. Only a new mention, never a waiting one, may hold back the source's
-watermark.
+The mentions source SHALL keep each mention the role would handle in the waiting set it keeps until
+the mention is answered or released as unanswerable, whether the source handed it on or held it
+back. Such a mention names the Igor's account, the role's `allow` has `comment`, and its author is
+not a bot and either has write access or is one whose write access could not be read. Read by id, a
+waiting mention needs no listing to be found again, so it SHALL NOT hold back the watermark.
 
 #### Scenario: A mention held back waits
 

@@ -104,8 +104,13 @@
   something that never clears re-reads everything newer every run. The mentions source holds
   none. It keeps the mentions waiting for an answer as a set on the state branch and reads each by
   id every cycle, so its watermark moves as discovery's does. A cycle can move the watermark past a
-  mention whose run is still going; if that run crashes or fails on a spent seat, the mention still waits, and the
-  next cycle reads it by id and hands it on again. A mention held back waits until its cause ends,
+  mention whose run is still going; if that run crashes, fails on a spent seat or is ended by a
+  condition, the mention still waits, and the first cycle after the run ends, as its end record or
+  its process's serving record under #242's `role-process` shows, reads it by id and treats it as any waiting mention, handing it on or
+  holding it back. A run that fails before posting for any other reason posts a failure reply,
+  which answers the mention. A run a stop ended posts nothing, and its end record ends the wait. A
+  probe that meets its condition's fault again posts nothing, and its mention stays held until
+  the condition clears. A mention held back waits until its cause ends,
   as a seat resets, a pause lifts or the conversation share frees. One that can no longer be
   answered is released: by its run's end record; or, where no run is answering it, by the source,
   once any one kind of read, of the mention, of its author's write access or of its repository's
