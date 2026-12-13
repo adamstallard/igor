@@ -67,8 +67,9 @@ not read.
 Once either of these holds for a waiting mention that no run is answering, the source SHALL mark it
 unanswerable, so it no longer waits, and the cycle report SHALL name it: every read of the mention,
 or every read of its author's write access, has failed for 24 hours since that kind of read first
-failed, none succeeding between; or a read of its author's write access shows none. A read
-answering with a redirect SHALL count as failed.
+failed, none of that kind succeeding since; or a read of its author's write access shows none.
+`surface-adapter`'s *A tracker adapter reads a mention by its id* sets what a failed mention read
+is.
 
 #### Scenario: A held mention whose issue was transferred is released
 
@@ -830,11 +831,12 @@ budget, because a count bounds only a proxy for that spend.
 
 ### Requirement: A mention whose repository is kept from a public store is not held
 
-Where the role's lore store is public and a mention's repository is not public, as a private or
-internal one is not, the mentions source SHALL neither hand on nor hold back that mention, SHALL
-not keep it waiting, and SHALL write no execution-log record of it.
-`visibility-guard`'s *A candidate from a private repository is skipped while the store is public*
-skips its candidate before triage, so if held it would never be answered or released.
+Where the role's lore store is public and a mention's repository is not, as a private or internal
+one is not, the source SHALL neither hand on, hold back nor keep waiting that mention, and SHALL
+write no execution-log record of it; one already waiting SHALL be marked unanswerable, posting
+nothing, for the cycle report to name. `visibility-guard`'s *A candidate from a private repository
+is skipped while the store is public* would skip it before triage, so a held one would never be
+answered.
 
 #### Scenario: A private repository's mention with a public store holds nothing
 
@@ -842,6 +844,13 @@ skips its candidate before triage, so if held it would never be answered or rele
   private repository
 - **THEN** the mention is not handed on, held back or kept waiting
 - **AND** nothing is posted on it and no execution-log record names it
+
+#### Scenario: A waiting mention whose store turns public is released
+
+- **WHEN** a mention in a private repository waits for a seat, and the role's lore store is then
+  made public
+- **THEN** the mentions source marks the mention unanswerable, posts nothing, and names it in the
+  cycle's report
 
 ### Requirement: An answer-only run gets no lore more private than its item
 

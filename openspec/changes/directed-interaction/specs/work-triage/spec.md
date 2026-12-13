@@ -3,16 +3,23 @@
 ### Requirement: A mention's candidate is answered without the lane or model stage
 
 A candidate from `directed-interaction`'s mentions source SHALL bypass the lane and the model stage
-and get past the held, closed and in-flight skips, as *An item held by another party is never a
-candidate*, *Items with work already in flight are skipped* and *A closed item is never a
-candidate* say. Triage SHALL record it as a skip, meaning it gets no work, with why, and the
-mention SHALL be answered, within the limits `directed-interaction` sets.
+and get past the held, in-flight and closed skips and the deferral gate, which *An item held by
+another party is never a candidate*, *Items with work already in flight are skipped*, *A closed
+item is never a candidate* and *An item handed back is not re-worked until something answers* set,
+since answering works nothing. Triage SHALL record it as a skip, with why, and the mention SHALL be
+answered.
 
 #### Scenario: A question outside the lane is answered
 
 - **WHEN** someone with write access mentions the Igor with a question on a pull request the Igor
   did not author, and the role's lane excludes that pull request
 - **THEN** the Igor answers, and no model call triages the pull request
+
+#### Scenario: A mention on a handed-back item is answered
+
+- **WHEN** a mention waits for a seat on an item, and the role then hands the item back to a
+  person, who has not yet answered the handback
+- **THEN** the mention is still answered once a seat returns, and the item is not worked
 
 ### Requirement: The mentions source is considered first
 
@@ -145,10 +152,10 @@ forgetting to write it would produce work on a settled item — visible on a sur
 ### Requirement: A candidate left untriaged is not a candidate triage decided about
 
 Where no model call is made about a candidate that reached the model stage, it SHALL be recorded as
-untriaged, with the reason, and SHALL hold its source's watermark back. It MUST NOT be recorded as
-a skip, or suppressed on any ground but the tie below. Where a cycle's cap on model calls is the
-cause, the candidates left over SHALL be the newest. A candidate sharing its `updatedAt` with one
-its own source triaged that cycle SHALL be dropped: the mark passes it, and it returns only if it
+untriaged, with the reason, and hold its source's watermark back. It MUST NOT be recorded as a
+skip, or suppressed except on a tie. Where a cycle's cap on model calls is the cause, those left
+over SHALL be the newest. One sharing its `updatedAt` with a candidate its own source triaged that
+cycle is one change seen: it SHALL be dropped, the mark passing it, and listed again only once it
 changes.
 
 #### Scenario: Untriaged is not decided

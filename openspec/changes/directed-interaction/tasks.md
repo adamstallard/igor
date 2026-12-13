@@ -40,8 +40,9 @@
       seconds. A comment edit showed in `issues?since=` 4 seconds late, stamped with the edit's
       own time, so it needs no more margin. The source matches
       `@<account>`, the account's `[bot]` suffix dropped, ignoring case, with no letter, digit or
-      hyphen just before the `@` or just after the account name, and not in a quoted line or in
-      code. Never use GitHub search to find mentions: a search for mentions of an App's bot account finds none
+      `_` just before the `@` and no letter, digit or hyphen just after the account name, and not in a quoted line or in
+      code. On 2026-12-13 GitHub treated as a mention an account written after `.` or `-`, and
+      not one written after a letter, digit or `_` (issues 55 and 57 of igor-throwaway-tests). Never use GitHub search to find mentions: a search for mentions of an App's bot account finds none
 - [ ] 1.1b Each cycle, read by id each waiting mention that no run is answering, and hand it on from that read, whether or not its repository is still one 1.2e
       reads, handing it on a single time even where a listing also returns it; read a mention in an item's body, which has no id of its own, at its item's
       address. Do not follow redirects, and count a redirect as a failed read: a transferred issue
@@ -59,7 +60,8 @@
 - [ ] 1.1a When the mentions source has no watermark, on a role's first start or after the state
       branch is lost, alongside `work-discovery`'s look-back read, list the open issues and pull
       requests updated in the last 30 days in each repository it reads (1.2e), read each one's
-      body, comments and review bodies for mentions of the Igor (1.1's matching) posted in those 30
+      body, comments, review bodies and pull request line comments (`pulls/comments`, as 1.1
+      reads) for mentions of the Igor (1.1's matching) posted in those 30
       days, and hand on each mention that meets three conditions: it is by someone with write
       access and is not a stop or go-ahead (1.2d); no stop follows it on its item, since the source
       cannot tell whether such a stop ended a run of it; and no reply that counts as its answer
@@ -248,8 +250,9 @@
       readers of its reply cannot read, including any other private repository, such as the private issue an Igor's pull request in
       a public repository is for, give the run a link to that issue and none of its text or
       comments
-- [ ] 3.3a Before an answer-only run posts its reply, read the item for a stop since the run
-      started, as a claim's re-read does; on a stop, post nothing and write the end record marked
+- [ ] 3.3a Before an answer-only run posts its reply, read the item for a stop said since the
+      item was read by the cycle that handed the mention on, as a claim's re-read looks for one
+      said since the item was read by the cycle that chose it; on a stop, post nothing and write the end record marked
       stopped. A run that failed because its seat's budget ran out posts no failure reply; one that
       failed for any other reason, such as an unset seat token, replies with the line below, which
       answers the mention. The line may be reworded, but must keep two things: where the failure has a cure key, what is
