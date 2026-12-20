@@ -311,8 +311,14 @@
 - [ ] 3.3g Once answering runs exist, measure how long answer-only runs last, from their run rows'
       start and end, and record the result in this change's design.md, or in its archived copy.
       Task 3.3a checks for a stop only once, just before posting, on the judgment that such runs
-      are short. If the longest lasts more than the keepalive interval, after which a claimed run
-      rereads the log for a stop, file an issue to have them reread it at that interval too
+      are short. If the longest lasts more than one of `surface-adapter`'s claim checkpoint intervals,
+      at which a claimed run looks for a `work-claiming` stop on its item, file an issue to have
+      answer-only runs look at those checkpoints too
+- [ ] 3.3h Before 2.0a builds *An answer runs no commands on code from a fork or a bot*, read by
+      REST the `author` and `committer` of a commit an Igor's worker pushed, and record them in
+      design.md. If either is not the role's App, answers on the Igor's own pull requests would run
+      no commands; then file an issue to count a commit the role's App pushed as the App's,
+      whatever its author and committer say
 - [ ] 3.4 Before an answer-only run starts, drop from its fired lore every entry any of whose
       sources is neither the answered item's repository nor public, an internal one counting as
       not public, as
@@ -433,14 +439,15 @@
 - [ ] 9.1 This change's `MODIFIED` copies, and its *A held mention is told why it waits, once for
       each cause*, are written against main as it will stand once the changes before this one in
       [#204](https://github.com/adamstallard/igor/issues/204)'s order have archived. Together they
-      carry what those changes add: #143's wording of *Merge semantics differ by field kind* and
-      its *a seat it can spend*; #242's scenario *An item the Igor itself holds is still a
+      carry what those changes add, with one exception given below: #143's *a seat it can spend*; #242's scenario *An item the Igor itself holds is still a
       candidate*; #171's wording, in `work-triage`, for seats a condition holds; and, in *Timing
       values are configurable with stated defaults*, the intervals #228, #143 and #242 fix in code
       and #143's scenarios. Just before archiving, archive those changes in #204's order onto a
       copy of main, which needs #242 to carry #143's scenarios by then (#204 asks it to). Then diff
       each requirement this change modifies against that copy, and carry in any text one of them
-      changed after these copies were written, with one exception. This change's copy of *A role
+      changed after these copies were written. The exception: this change's *Merge semantics differ
+      by field kind* leaves out #143's `reserve`, whose kind #143's *A role's reserve is raised by
+      inheritance and never lowered* states. This change's copy of *A role
       declares its sources, lane, behaviour, permissions, and reviewers* lists only `role-config`'s
       own keys, so where an earlier change's copy adds a key to that list, do not carry the key in.
       #143's `reserve` and #242's `workers` are already declared in requirements of their own, *A

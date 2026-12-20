@@ -39,12 +39,11 @@ author's write access before handing a mention on to triage. It SHALL read the c
 
 ### Requirement: A mention the role would handle
 
-In a role whose `allow` has `comment` and whose `conversation_share` is not 0, a mention the role
-would handle SHALL be one that names the Igor, is neither a `work-claiming` stop nor a go-ahead that
-lifts a stop in force, is on no open seat-file
-pull request in the lore store, and whose author is no bot and has write access or an access read
-that failed; a waiting mention stays one whatever later reads of it show, so the release path can
-reach it. In any other role, no mention SHALL be one.
+In a role whose `allow` has `comment` and `conversation_share` is not 0, a mention the role would
+handle SHALL be one that names the Igor, is neither a `work-claiming` stop nor a go-ahead that
+lifts a stop in force, is on no open seat-file pull request in the lore store, and whose author is
+no bot and has write access or a failed access read; a waiting one stays one whatever later reads
+show, so the release path can reach it. In any other role, no mention SHALL be one.
 
 #### Scenario: A mention on an open seat-file pull request is not handled
 
@@ -54,13 +53,24 @@ reach it. In any other role, no mention SHALL be one.
   `seat-budget`'s *Igor's own seat-file notice comes only after the change lands* lets no Igor
   comment on
 
+### Requirement: A mention the role would not handle is ignored
+
+A mention that is not one the role would handle SHALL take the ignored path: the source posts
+nothing about it and hands nothing on. A waiting mention stops being one only when its role stops
+answering; the source SHALL then drop it from the waiting set, naming it in the cycle report and in
+no execution-log record.
+
+#### Scenario: A stranger's mention is ignored
+
+- **WHEN** someone a read shows has no write access mentions the Igor, and the mention is not
+  waiting
+- **THEN** the source posts nothing about it, hands nothing on, and the mention does not wait
+
 ### Requirement: A mention waits until it is answered
 
-A mention the role would handle SHALL join the waiting set when first read, save on the path that
-keeps it off the state branch, and SHALL wait until a path of *Each cycle takes a mention down one
-path* removes it: the ignored path, once its role stops answering, which drops it from the set and
-names it only in the cycle report; the dropped or released path, as that path's requirement says;
-or the skipped path, once it is answered. On every other path it SHALL keep waiting.
+After each cycle, a mention the role would handle SHALL be in the waiting set unless that cycle
+took it down the dropped or released path, kept it off as a new mention, or found it answered. A
+mention a cycle leaves untouched SHALL stay in or out of the set as it was.
 
 #### Scenario: A mention held back waits
 
@@ -82,12 +92,11 @@ or the skipped path, once it is answered. On every other path it SHALL keep wait
 
 ### Requirement: Each cycle takes a mention down one path
 
-Each cycle, the source SHALL take each mention it reads down the first of these paths that
-applies: no path, where the lore store's visibility read fails; ignored, where the
-role would not handle it; dropped, where the store is public and the mention's repository is not;
-kept off the state branch, where the store is public and a new
-mention's repository's visibility is unknown; then released, skipped, unhanded, held or handed on, under *Where
-the later paths of a mention apply*.
+Each cycle, the source SHALL take each mention it reads down the first of these paths whose
+condition holds, in this order: untouched; ignored; dropped; kept off; released; skipped;
+unhanded; held; handed on. A path's condition and effect SHALL be only what the requirement naming
+it says: *Where the later paths of a mention apply* names the last four, and each other path has a
+requirement of its own.
 
 #### Scenario: A public store's waiting mention of unknown visibility is not released
 
@@ -97,16 +106,23 @@ the later paths of a mention apply*.
 
 ### Requirement: Where the later paths of a mention apply
 
-A mention SHALL be released where *A waiting mention no run can answer is released* says; skipped
-where a run of the process is answering it or a reply has answered it; unhanded, and left waiting,
-where a read of it, of its author's write access or of its repository's visibility fails; held
-where a cause of *A held mention is held for the highest-ranked of its causes* holds it; and
-handed on otherwise.
+A mention SHALL take the skipped path where a run of the process is answering it or it is
+answered, a term *An answered mention is not answered again* defines; the unhanded path, after
+which it waits, where a read of it, of its author's write access or, with the lore store private,
+of its repository's visibility fails; the held path where a cause of *A held mention is held for
+the highest-ranked of its causes* holds it; and otherwise the handed-on path.
 
 #### Scenario: A mention whose read by id fails is left unhanded
 
 - **WHEN** a cycle's read of a waiting mention by its id fails
 - **THEN** the source does not hand it on, posts nothing, and the mention keeps waiting
+
+#### Scenario: A failed visibility read leaves the mention waiting
+
+- **WHEN** the role's lore store is private, and the read of a mention's repository's visibility
+  fails at a cycle
+- **THEN** the source hands nothing on for that mention and posts nothing, its watermark moves
+  past it, and the mention waits, so the next cycle checks it again
 
 #### Scenario: A mention a run is answering is skipped, not held
 
@@ -121,12 +137,12 @@ handed on otherwise.
 
 ### Requirement: A waiting mention no run can answer is released
 
-The source SHALL mark a waiting, unanswered mention that no run of the process is answering
-unanswerable, in the execution log and cycle report, where a read shows its author lacks write
-access, where a read shows its text no longer names the Igor, or where one kind of read has failed
-24 hours straight: of the mention, as `surface-adapter`'s *A tracker adapter reads a mention by its
-id* defines failure; of its author's access; or, with the lore store private, of its repository's
-visibility.
+Where a read shows its author lacks write access or its text no longer names the Igor, or one kind
+of read has failed 24 hours straight, a waiting, unanswered mention no run of the process is
+answering SHALL take the released path, marked unanswerable in the execution log and cycle
+report. Those reads are of the mention, failing as `surface-adapter`'s *A tracker adapter reads a
+mention by its id* defines; of its author's access; and, with a private lore store, of its
+repository's visibility.
 
 #### Scenario: A mention in a renamed repository is released
 
@@ -194,20 +210,11 @@ off the state branch.
 - **THEN** the mentions source's watermark does not move that cycle, and the next cycle lists
   those changes again
 
-### Requirement: A mention whose visibility read fails is not handed on that cycle
+### Requirement: A cycle that cannot read its lore store's visibility leaves every mention untouched
 
-Where the read of the lore store's own visibility fails at a cycle, the mentions source SHALL take
-no mention down a path of *Each cycle takes a mention down one path*: it hands on no mention,
-posts nothing and writes nothing to the state branch, which may be public. With the store
-private, a mention whose repository's visibility read fails SHALL stay unhanded and waiting until
-a later read succeeds or *A waiting mention no run can answer is released* releases it.
-
-#### Scenario: A failed visibility read leaves the mention waiting
-
-- **WHEN** the role's lore store is private, and the read of a mention's repository's visibility
-  fails at a cycle
-- **THEN** the source hands nothing on for that mention and posts nothing, its watermark moves
-  past it, and the mention waits, so the next cycle checks it again
+Where the read of the lore store's own visibility fails at a cycle, every mention SHALL take the
+untouched path: the source hands on no mention, posts nothing and writes nothing to the state
+branch, which may be public.
 
 #### Scenario: A store whose visibility cannot be read answers no mention that cycle
 
@@ -218,11 +225,11 @@ a later read succeeds or *A waiting mention no run can answer is released* relea
 
 ### Requirement: The waiting mentions are kept on the state branch
 
-The mentions source SHALL keep, on the state branch, the set of waiting mentions, so a restart
-keeps it. Where the state branch is lost, the source SHALL rebuild what of that set it can, as *A
-mentions source with no watermark finds what still waits* says, losing each mention that
-requirement accepts losing, such as one on an item closed meanwhile or older than its 30-day
-look-back, and also one in a repository the source no longer reads.
+The source SHALL keep the set of waiting mentions on the state branch, so a restart keeps it.
+Where the branch is lost, the source SHALL rebuild what of the set it can, as *A mentions source
+with no watermark finds what still waits* says, losing what that requirement accepts losing and
+any mention in a repository it no longer reads. A mention whose run row, lost with the branch,
+marked it unanswerable has no reply, so the rebuild starts one more run for it.
 
 #### Scenario: A lost state branch loses a mention in a repository no longer read
 
@@ -457,9 +464,10 @@ run as after a crash.
 ### Requirement: An answered mention is not answered again
 
 A reply from the role's bot account linking a mention answers it, unless all it says is that the
-answer waits: for a seat, giving the hour one returns, under any requirement that posts such a
-reply; for a pause; or for the share *Conversation is bounded by budget, not by a count of
-exchanges* sets, or a requester's part of it. The Igor SHALL NOT answer an answered mention.
+answer waits: for a seat, for a pause, or for the share *Conversation is bounded by budget, not by
+a count of exchanges* sets or a requester's part of it. A mention also counts as answered, though
+no reply was posted, where a stop ended the run it started or that run's row marks it
+unanswerable. The Igor SHALL NOT answer an answered mention.
 
 #### Scenario: A wait reply is not an answer
 
@@ -518,8 +526,8 @@ and its mention SHALL wait and be answered later.
 ### Requirement: A stop is read as a stop, never as a request
 
 A `work-claiming` stop, or a go-ahead lifting one, SHALL NOT be answered or handed on as a
-mention, nor read as a request; `work-claiming` reads it, a stop from anyone. A stop that ends a
-run a mention started SHALL count as that mention's answer. A stop holds
+mention, nor read as a request: `work-claiming` reads a stop from anyone, and a go-ahead as it
+says. A stop holds
 back answers on its item as *A held mention is held for the highest-ranked of its causes* says.
 An answer-only run, which holds no claim, SHALL look for a stop once, just before posting, not at
 `surface-adapter`'s claim checkpoints.
@@ -846,8 +854,8 @@ without write access, and could read the seat's token the run holds.
 ### Requirement: Authority to instruct is write access on the artifact
 
 An Igor SHALL answer a mention only from a party with write access to the repository the mention
-was made in; organization membership does not count. The Igor SHALL ignore any other mention, and
-any from a bot account.
+was made in; organization membership does not count. A mention whose author's access read failed, or
+whose author has since lost access, may wait, but is left unhanded or released, never answered.
 
 #### Scenario: A stranger's mention gets no answer and no work
 
@@ -1078,12 +1086,11 @@ budget, because a count bounds only a proxy for that spend.
 
 ### Requirement: A public store's mention of unknown visibility is kept off the state branch
 
-With the role's lore store public, a new mention whose repository's visibility read fails SHALL
-not join the waiting set, and the source's watermark SHALL stay below that
-mention's time; a mention already in the waiting set SHALL stay there. After 24 hours of failed
-reads, timed in memory so a restart starts the count again, the source SHALL move the watermark
-past the new mention or drop the waiting one, naming that mention in the cycle report and in no
-execution-log record.
+With the lore store public, a mention whose repository's visibility read fails SHALL take the
+kept-off path: a new one SHALL not join the waiting set, and the watermark SHALL stay below its
+time; a waiting one SHALL stay waiting, unhanded. After 24 hours of failed reads, counted in memory
+since a count on the branch would publish the mention, the path SHALL move the watermark past the
+new one or drop the waiting one, naming it only in the cycle report.
 
 #### Scenario: A mention whose visibility cannot be read holds the watermark on a public store
 
@@ -1115,12 +1122,11 @@ execution-log record.
 
 ### Requirement: A mention whose repository is kept from a public store is not held
 
-Where the role's lore store, whose repository holds the state branch, is public and a mention's
-repository is private or internal, the source SHALL neither hand on, hold back nor keep waiting
-that mention, whatever *A mention waits until it is answered* says, SHALL post nothing about it,
-and SHALL write no execution-log record of it, dropping one already waiting from the waiting set.
-The cycle report, which goes to the host's output and not the state branch, SHALL name each such
-mention.
+Where the lore store, whose repository holds the state branch, is public and a mention's
+repository is private or internal, the mention SHALL take the dropped path: the source neither
+hands it on, holds it back nor keeps it waiting, drops it from the waiting set if it waits, posts
+nothing about it and writes no execution-log record of it. The cycle report, which goes to the
+host's output and not the state branch, SHALL name each such mention.
 
 #### Scenario: A private repository's mention with a public store holds nothing
 

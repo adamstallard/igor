@@ -1,3 +1,23 @@
+## ADDED Requirements
+
+### Requirement: Role-config's own keys merge by a stated kind
+
+Of the keys *A role declares its sources, lane, behaviour, permissions, and reviewers* lists,
+`allow`, `commands`, `budget_share` and the repositories and surfaces `sources` reach SHALL merge
+monotonically; `seat`, `sources` within that bound, `reviewers`, `poll_minutes`, `settle_seconds`
+and `cooldown_minutes` by override; and `instructions` and `lane` by append. `extends` names the
+base and SHALL NOT be merged.
+
+#### Scenario: Reviewers are overridden
+
+- **WHEN** the org base sets `reviewers: [alice]` and a role sets `reviewers: [bob]`
+- **THEN** the role's effective reviewers are `[bob]`
+
+#### Scenario: A seat is overridden
+
+- **WHEN** the org base sets `seat: alice` and a role sets `seat: bob`
+- **THEN** the role's effective seat is `bob`
+
 ## MODIFIED Requirements
 
 ### Requirement: Timing values are configurable with stated defaults
@@ -62,17 +82,12 @@ such.
 
 ### Requirement: Merge semantics differ by field kind
 
-Inheritance SHALL merge each field by kind:
+Inheritance SHALL merge each role-file key by the kind the requirement declaring the key names,
+*Role-config's own keys merge by a stated kind* naming it for role-config's own keys:
 
-- **Monotonic** for permission-shaped fields (`allow`, `commands`, `budget_share`, and the
-  repositories and surfaces a role's `sources` reach): a role MAY restrict what it inherits and
-  MUST NOT widen it.
-- **Override** for settings (`seat`, `reviewers`, and the poll, claim settle and item
-  cooldown intervals): the most specific level wins.
-- **Append** for `instructions` and `lane`: levels accumulate, with lane constraints conjoined.
-
-`extends` names the base and is not merged. A key that another requirement declares for role files, here or in another capability, SHALL
-merge by the kind that requirement names.
+- **Monotonic**: a role MAY restrict what it inherits and MUST NOT widen it.
+- **Override**: the most specific level wins.
+- **Append**: levels accumulate, with lane constraints conjoined.
 
 #### Scenario: Role narrows a permission
 
@@ -109,10 +124,10 @@ merge by the kind that requirement names.
 ### Requirement: A role declares its sources, lane, behaviour, permissions, and reviewers
 
 A role file SHALL support `extends`, `seat`, `sources`, `lane`, `instructions`, `allow`,
-`commands`, `budget_share` and `reviewers`, and each key that another requirement declares for role
-files, here or in another capability, with the merge kind it names. Each `sources`
-entry MUST name a `tracker` and carry a query in that tracker's own syntax, passed to it unchanged.
-A role file with a key or entry that fails validation SHALL be refused at load.
+`commands`, `budget_share` and `reviewers`, and each key a requirement of this or another
+capability declares for role files, merged as *Merge semantics differ by field kind* says. Each `sources` entry MUST name a `tracker` and carry
+a query in that tracker's own syntax, passed to it unchanged. A role file with a key or entry that
+fails validation SHALL be refused at load.
 
 `commands` names the shell commands a worker may run, and nothing else lets a worker run a
 command. It is declared only in role files and the bases they extend, never in the repository the

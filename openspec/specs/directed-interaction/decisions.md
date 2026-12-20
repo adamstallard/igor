@@ -25,8 +25,8 @@
   and counts as answered. That is accepted because such a run only reads and writes one reply, so
   it runs on for little time after a stop, and the reply the stop was said against is still never
   posted. How long such runs last was not measured, so that they are short is a judgment. The
-  one stop check stays until task 3.3g measures them, once answering runs exist, and is
-  revisited if any lasts more than the keepalive interval a claimed run rereads the log at.
+  one stop check stays unless task 3.3g, measuring answer-only runs once they exist, finds one
+  longer than a claim checkpoint interval, at which a claimed run looks for a stop on its item.
   Evidence: #242's *An item a worker holds is passed over, and a stop on it reaches that worker* has a running worker answer a stop at its next check for one, not at once, [#242](https://github.com/adamstallard/igor/pull/242)
 - **Rationale: An answer runs no commands on code from a fork or a bot.**
   A run that answers holds the seat's token, so running the role's commands, or loading settings
@@ -110,20 +110,25 @@
   that of the runs under way when it opened, and the run that later answers counts in full.
   Evidence: a condition stops its scope from taking new items, [stuck-conditions spec](../stuck-conditions/spec.md)
 - **Rationale: Each cycle takes a mention down one path.**
-  One ordered list decides what a cycle does with a mention, and the other requirements define
-  their terms and say how long a wait lasts. Separate rules, each stating its own outcome, left cases
-  that fell between them. One list closes those gaps, but each path it picks must still meet the
-  requirement that defines that path, so TLC checks this rather than reading: `model/Mentions.tla`'s PathSpec takes every case a cycle can meet
-  and checks that the path the list picks satisfies each other requirement, stated on its own
-  terms. The order matters where two paths apply at once: a public store's waiting mention of unknown
-  visibility whose author has lost write access must take the unhanded path, which leaves it
-  waiting, since release would write the mention to the execution log, which lives on the public
-  store's state branch. So the public-store paths come before release. The ignored path names a waiting mention it drops
-  in the cycle report but writes no execution-log record: a waiting mention takes that path only once its role stops
-  answering, so the role then answers no one, so a
-  record for each mention would only repeat what its role file says.
-  Evidence: with the kept-off path turned off, TLC finds a public store's new mention of unknown visibility joining the waiting set, on the public state branch, [NoPathKeptOff.cfg](../../changes/directed-interaction/model/negative/NoPathKeptOff.cfg)
+  The path list gives only the order of the paths, and each path's condition and effect are stated
+  once, in the requirement that names the path. When the list restated those conditions in its
+  own words, each restatement drifted from the requirement it copied, and cases fell between
+  them. TLC checks the order, rather than a reviewer reading the requirements: `model/Mentions.tla`'s PathSpec takes every case
+  a cycle can meet and checks that the path the list picks satisfies each requirement, stated on
+  its own terms. The order matters where two paths apply at once: a public store's waiting mention
+  of unknown visibility whose author has lost write access must take the kept-off path, which
+  leaves it waiting, since release would write the mention to the execution log, which lives on
+  the public store's state branch. So the public-store paths come before release.
+  Evidence: with the kept-off path turned off, TLC finds violated UnknownUnderPublicStoreOffBranch, which holds that a public store's mention of unknown visibility, new or waiting, gets no execution-log record and, if new, does not join the waiting set, [NoPathKeptOff.cfg](../../changes/directed-interaction/model/negative/NoPathKeptOff.cfg)
   Evidence: TLC finds no case where the path breaks another requirement, and turning off any one path breaks the invariant its configuration names, [MentionsPaths.cfg](../../changes/directed-interaction/model/MentionsPaths.cfg)
+- **Rationale: A mention the role would not handle is ignored.**
+  The ignored path names a waiting mention it drops in the cycle report but writes no
+  execution-log record. A waiting mention stays a mention the role would handle whatever later
+  reads show, so it takes the ignored path only once its role stops answering, by a
+  `conversation_share` set to 0 or `comment` removed from its `allow`. A record for each such
+  mention would only repeat what the role file says.
+  Evidence: with the ignored path turned off, TLC finds a mention the role would not handle handed on, [NoPathIgnored.cfg](../../changes/directed-interaction/model/negative/NoPathIgnored.cfg)
+  Evidence: a role whose answering is off already says so once, in the host's output at load, under *A conversation share of 0 turns answering off*, [directed-interaction spec](../../changes/directed-interaction/specs/directed-interaction/spec.md)
 - **Rationale: A mention waits until it is answered.**
   `docs/architecture.md` rejects a floor held behind unfinished work, because a floor held behind
   something that never clears re-reads everything newer every run. The mentions source holds
@@ -176,7 +181,7 @@
   branch, since neither has state to read, so the listing runs on both. The listing also drops a
   mention followed by a person's stop on its item, though a source with a watermark would keep such
   a mention waiting and answer it once the stop lifts. A stop after a mention may have ended a run of it,
-  and the listing cannot check, since that run's start record went with the state branch. Rerunning
+  and the listing cannot check, since that run's row, which would say a stop ended it, went with the state branch. Rerunning
   that work would act against a person's explicit stop, while dropping the mention costs only a
   second mention, so the drop is the cheaper mistake.
   Evidence: a source with no watermark must not triage a repository's entire open history, [work-discovery spec](../work-discovery/spec.md)

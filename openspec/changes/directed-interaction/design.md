@@ -91,9 +91,13 @@ reply* assumes that a reply on an archived repository fails, which GitHub docume
 measured. Each of those two rules acts on any failure, whatever error GitHub returns.
 *A stop is read as a stop, never as a request* has an answer-only run look for a stop once, just
 before posting, so a stop said during the run takes effect only at its end, which is acceptable
-only if such runs are short. Task 3.3g measures how long they last once they exist. If they
-outlast the keepalive interval, after which a claimed run rereads the execution log for a stop, an
-issue is filed to have answer-only runs reread it at that interval too.
+only if such runs are short. Task 3.3g measures how long they last once they exist. If the
+longest outlasts `surface-adapter`'s claim checkpoint interval, at which a claimed run looks for a
+`work-claiming` stop on its item, whoever does task 3.3g files an issue to have answer-only runs
+look at those checkpoints too. *An answer runs no commands on code from a fork or a bot* assumes
+that a commit an Igor's worker pushes names the role's App as author and committer; otherwise an
+answer on the Igor's own pull requests would run no commands. Task 3.3h reads such a commit before
+task 2.0a builds that rule.
 
 ## Built after #220
 

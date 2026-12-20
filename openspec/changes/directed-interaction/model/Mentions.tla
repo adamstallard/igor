@@ -181,11 +181,13 @@ First(S) == CHOOSE x \in S : TRUE
 
 Visible(m) == now >= Post[m] + Lag[m]
 Answered(m) == replies[m] >= 1
-\* The role answers a writer's mention only where it may comment: of the
-\* definition of a mention the role would handle in *A mention waits until
-\* it is answered*, the model keeps only these two conditions. The others, a
-\* bot author and a seat-file pull request, leave a mention unhandled as a
-\* non-writer's is, so Writer = FALSE stands for them.
+\* Of the definition in *A mention the role would handle*, Spec keeps two
+\* conditions: Writer, that the author has write access, and CanComment,
+\* that the role's `allow` has `comment` and its `conversation_share` is not
+\* 0. A bot author and a seat-file pull request leave a mention unhandled
+\* as a non-writer's does, so Writer = FALSE stands for them; every mention
+\* in Spec names the Igor and is no stop or go-ahead; and a failed access
+\* read is checked by PathSpec, below, not by Spec.
 WouldAnswer(m) == Writer[m] /\ CanComment
 \* Task 3.3: a run the process holds in memory is answering the mention.
 \* With InMemoryCheck, the source skips such a mention, keeping it waiting.
@@ -527,7 +529,11 @@ PathOf(c) ==
          THEN "dropped"
         \* A public store's mention of unknown visibility: a new one is kept off
     \* the state branch, and a waiting one stays waiting, unhanded, so that
-    \* release, which writes to the execution log, never reaches it.
+    \* release, which writes to the execution log on the public store's
+    \* state branch, never reaches it. Both take the spec's kept-off path;
+    \* PathOf calls the waiting one's outcome "unhanded", since that path
+    \* leaves it waiting and unhanded, and each invariant that tests
+    \* "unhanded" holds of both.
     ELSE IF On("keptOff") /\ c.storePublic /\ c.visRead = "failed"
          THEN IF c.waiting THEN "unhanded" ELSE "keptOff"
     ELSE IF On("released") /\ c.waiting /\ ~c.running /\ ~c.answered
@@ -565,7 +571,7 @@ InState == phase \in {"idle", "triage"}
 \* Every case takes one path.
 OneOutcome == InState /\ \A c \in Cases : PathOf(c) \in Outcomes
 
-\* *A mention whose visibility read fails is not handed on that cycle*, its
+\* *A cycle that cannot read its lore store's visibility leaves every mention untouched*, its
 \* first sentence: a failed read of the lore store's own visibility hands on,
 \* posts and writes nothing.
 StoreFailWritesNothing ==
@@ -614,7 +620,7 @@ WaitingReleased ==
 NoSecondAnswer ==
     InState /\ \A c \in Cases : (c.running \/ c.answered) => PathOf(c) # "handedOn" /\ ~Posts(c)
 
-\* *A mention whose visibility read fails is not handed on that cycle*, and
+\* *A cycle that cannot read its lore store's visibility leaves every mention untouched*, and
 \* the failed permission read and read by id of *A mention waits until it is
 \* answered* and *A waiting mention is read by its id*: no hand-on and no
 \* post on a failed read.
