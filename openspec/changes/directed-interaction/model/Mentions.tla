@@ -109,8 +109,11 @@ CONSTANTS
     OneWrite,       \* the source writes its watermark and its waiting set in one commit at a
                     \* cycle's end; a loss during a cycle then leaves the state a loss just
                     \* after it does, so the model takes losses only between cycles
-    PathRulesOff    \* the paths of *Each cycle takes a mention down one path* turned off,
-                    \* {} in the change as specified; only PathSpec reads it
+        PathRulesOff    \* the rules of *Each cycle takes a mention down one path* turned off:
+                    \* a path's name turns that path off, and "publicPathsFirst" turns
+                    \* off the rule that the dropped and kept-off paths come before
+                    \* release, so release is tried first; {} in the change as
+                    \* specified; only PathSpec reads it
 
 \* Four mentions. m1 and m2 are on one item, by two writers, and m2 is listed
 \* two ticks late. m3 is on another item, posted in the same tick as m2. s1
@@ -518,11 +521,26 @@ Handled(c) ==
 
 On(path) == path \notin PathRulesOff
 
+\* The release path's condition, from *A waiting mention no run can answer
+\* is released*. Visibility reads failed for 24 hours make a mention
+\* releasable only under a store that is not public: under a public one the
+\* requirement leaves such a mention to the dropped path, whichever path
+\* PathOf tries first.
+Releasable(c) ==
+    /\ c.waiting /\ ~c.running /\ ~c.answered
+    /\ (c.access = "none" \/ c.byId = "dropsIgor"
+        \/ c.failed24 \in {"mention", "access"}
+        \/ (c.failed24 = "visibility" /\ ~c.storePublic))
+
 \* *Each cycle takes a mention down one path*, in its order, with the
 \* conditions *Where the later paths of a mention apply* gives.
+\* With "publicPathsFirst" in PathRulesOff, the release path is tried before the
+\* dropped and kept-off paths rather than after them, to show that the order
+\* matters.
 PathOf(c) ==
     IF On("storeFailed") /\ c.storeRead = "failed" THEN "nothing"
     ELSE IF On("ignored") /\ ~Handled(c) THEN "ignored"
+    ELSE IF "publicPathsFirst" \in PathRulesOff /\ Releasable(c) THEN "released"
     ELSE IF On("dropped") /\ c.storePublic
             /\ (c.repoPrivate
                 \/ (c.waiting /\ c.visRead = "failed" /\ c.failed24 = "visibility"))
@@ -536,11 +554,7 @@ PathOf(c) ==
     \* "unhanded" holds of both.
     ELSE IF On("keptOff") /\ c.storePublic /\ c.visRead = "failed"
          THEN IF c.waiting THEN "unhanded" ELSE "keptOff"
-    ELSE IF On("released") /\ c.waiting /\ ~c.running /\ ~c.answered
-            /\ (c.access = "none" \/ c.byId = "dropsIgor"
-                \/ c.failed24 \in {"mention", "access"}
-                \/ (c.failed24 = "visibility" /\ ~c.storePublic))
-         THEN "released"
+    ELSE IF On("released") /\ Releasable(c) THEN "released"
     ELSE IF On("skipped") /\ (c.running \/ c.answered) THEN "skipped"
     ELSE IF On("unhanded")
             /\ (c.access = "failed" \/ c.byId = "failed" \/ c.visRead = "failed")

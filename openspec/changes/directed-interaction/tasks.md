@@ -196,7 +196,8 @@
       tree (`claude -p --setting-sources user`), so a `.claude/settings.json` in the fork's code
       cannot add permissions or hooks that run commands with the seat's token. A person may push
       to a bot's branch; the pull request, still holding the bot's commit, stays untrusted, which
-      costs only an answer that runs no commands. A commit is untrusted where either its REST
+      costs only an answer that runs no commands. A pull request holding more than the 250 commits GitHub's commit listing returns is
+      untrusted, since the commits past them go unread. A commit is untrusted where either its REST
       `author` or its `committer` is neither the role's own App nor an account a permission read
       (2.0) shows to have write access, a failed read counting as no access; Dependabot's
       commits are untrusted, as are those whose `author` is `null` because GitHub links that git
@@ -450,11 +451,12 @@
       each requirement this change modifies against that copy, and carry in any text one of them
       changed after these copies were written. The exception: this change's copy of *A role declares its
       sources, lane, behaviour, permissions, and reviewers* lists only the keys main's role-config
-      lists, and accepts every other key a requirement declares. So where an earlier change's copy
+      requirements declare, the intervals of *Timing values are configurable with stated defaults*
+      being among those keys; role files also accept every key that any capability's requirements
+      declare. Since role files accept such keys without the list naming them, where an earlier change's copy
       adds a key to that list, do not carry the key in: #143's `reserve` and #242's `workers` are
       declared in requirements of their own, *A role's reserve is raised by inheritance and never
-      lowered* and *A role sets how many workers its process runs*, and *Role-config's own keys
-      merge by a stated kind* gives them their kinds. `openspec archive`
+      lowered* and *A role sets how many workers its process runs*, which also give their merge kinds. `openspec archive`
       refuses a copy only for a dropped scenario, so check every sentence and key by eye, and keep
       each requirement within OpenSpec's limit of 500 characters
 - [ ] 9.4 #228 archives before this change in
@@ -464,11 +466,14 @@
       in `stuck-conditions`, *An answer-only probe item is taken without a claim*, with its two
       scenarios, from #228's task 4.4: #228 supplies the words because the requirement sets aside
       a clause of #228's rule, whose wording #228 owns. The requirement and its scenarios are
-      copied verbatim from #228's task 4.4 at commit 37b5fcf7 of #228's branch. Add the
+      #228's task 4.4 text at commit 37b5fcf7 of #228's branch, adapted to this change's terms as
+      that task allows: the second scenario's reread of the log names probe run rows from the
+      condition's current cooldown, while #228's second scenario names run rows of the cooldown. The two
+      say the same, since in a cooldown the condition lets only its probe run start in its scope. Add the
       requirement's Rationale entry, also from #228's task 4.4, to
       `openspec/specs/stuck-conditions/decisions.md`. Just before archiving, check that the added
-      requirement's wording still matches #228's text at that time, including its name for the
-      take rule and for the claim clause it sets aside
+      requirement still says what #228's text says at that time, including the names the added requirement gives #228's *Exactly one Igor takes a due probe,
+      decided by the log after it writes* and the claim clause the added requirement sets aside
 - [ ] 9.2 When archiving, move this change's `model/` directory to
       `openspec/specs/directed-interaction/model/`, where spec-check keeps a capability's models,
       as #228 does for its own. Point `.github/workflows/tla-directed-interaction.yml` there,

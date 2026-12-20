@@ -5,7 +5,8 @@
 Of the keys *A role declares its sources, lane, behaviour, permissions, and reviewers* lists,
 `allow`, `commands`, `budget_share` and the repositories and surfaces `sources` reach SHALL merge
 monotonically; `seat`, `sources` within its base's reach, `reviewers`, `poll_minutes`,
-`settle_seconds` and `cooldown_minutes` by override; `instructions` and `lane` by append; #143's `reserve` monotonically, raised and never lowered; and #242's `workers` by override. `extends` SHALL NOT be merged.
+`settle_seconds` and `cooldown_minutes` by override; and `instructions` and `lane` by append, each kind as *Merge semantics differ by field kind*
+defines it. Other keys merge as the requirement declaring them says.
 
 #### Scenario: Reviewers are overridden
 

@@ -229,9 +229,8 @@ beyond that rule, it writes nothing to the state branch, which may be public.
 
 The source SHALL keep the set of waiting mentions on the state branch, so a restart keeps it.
 Where the branch is lost, the source SHALL rebuild what of the set it can, as *A mentions source
-with no watermark finds what still waits* says, losing what that requirement accepts losing and
-any mention in a repository it no longer reads. A mention whose run row, lost with the branch,
-marked it unanswerable has no reply, so the rebuild starts one more run for it.
+with no watermark finds what still waits* says. It MAY lose any mention that requirement's listing cannot find,
+and any mention in a repository the source no longer reads. 
 
 #### Scenario: A lost state branch loses a mention in a repository no longer read
 
@@ -365,8 +364,8 @@ it posts nothing from its runs, this check alone keeps a mention to one run at a
 ### Requirement: An answer-only run takes a worker slot and a seat
 
 An answer-only run, one that only answers a mention, SHALL take a free worker slot and a seat as
-any worker run does under `role-process`, its mention waiting while either is lacking. An item
-`role-process` adopted SHALL take a freed slot before a mention's run, which counts as new work.
+any worker run does under `role-process`, its mention waiting while either is lacking. An item a
+process adopted on taking over SHALL take a freed slot before the new work of a mention's run.
 Its worker SHALL run as any worker does, in a checkout of the item's repository: at the pull
 request's head where the item is a pull request, and otherwise at the default branch.
 
@@ -376,6 +375,12 @@ request's head where the item is a pull request, and otherwise at the default br
   same repository
 - **THEN** the run answering the pull request's mention works in a checkout of the pull request's
   head commit, and the run answering the issue's mention works in a checkout of the default branch
+
+#### Scenario: An adopted item takes a freed slot before a mention's run
+
+- **WHEN** the role's one worker slot frees while an item the process adopted on taking over and a mention
+  handed on for an answer both wait for it
+- **THEN** the adopted item's run takes the slot, and the mention waits
 
 #### Scenario: A mention that finds no free seat waits
 
@@ -606,16 +611,17 @@ and its mention waits.
 
 ### Requirement: A held mention is held for the highest-ranked of its causes
 
-The source SHALL hold back each mention the role would handle while one of these causes, ranked
-highest first, holds it, the highest deciding its reply, if any: a stop on its item, or a rule holding only that item, neither getting a reply; any other rule that would stop its
-run; no seat the role can spend; a spent `conversation_share` or requester's part; runs filling
-every worker slot or spendable seat, which gets no reply. *How a held mention's causes are read*
+The source SHALL hold back each mention the role would handle while one of these causes holds it,
+ranked highest first: a stop on its item; any other rule that would stop its run; no seat the
+role can spend; a spent `conversation_share` or `requester_share`; runs filling every worker slot
+or spendable seat. The highest cause alone decides the mention's reply, and a stop or full slots or seats get
+none. *How a held mention's causes are read*
 says how each is judged.
 
 #### Scenario: A paused role holds a mention back
 
-- **WHEN** a condition that stops answer-only runs, such as one about an unset seat token, stops
-  the role, and someone with write access mentions the Igor
+- **WHEN** a condition that stops answer-only runs, such as one about an unset token on every seat
+  the role could answer on, pauses the role, and someone with write access mentions the Igor
 - **THEN** the mentions source holds the mention back, and it waits
 
 #### Scenario: A condition on every seat holds a mention for the condition, not the seat
@@ -640,8 +646,9 @@ says how each is judged.
 
 #### Scenario: A second condition still holds an answer-only mention back
 
-- **WHEN** a condition about a refused command and a condition about an unset seat token both
-  stop the role, and someone with write access mentions the Igor asking a question
+- **WHEN** a condition about a refused command stops the role, a condition about an unset token
+  stops every seat the role could answer on, and someone with write access mentions the Igor
+  asking a question, so its run is answer-only
 - **THEN** the mention is held back for the unset seat token, with the pause reply
 
 #### Scenario: A role without `comment` holds no mention
@@ -732,8 +739,8 @@ reply.
 
 #### Scenario: A mention held for both a seat and a pause gets only the pause reply
 
-- **WHEN** the role has no seat it can spend, a stuck condition about an unset seat token pauses
-  the role, and someone with write access mentions the Igor
+- **WHEN** every seat the role has is spent, a condition about an unset token on every seat
+  the role could answer on pauses the role, and someone with write access mentions the Igor
 - **THEN** the mention gets the pause reply and no reply giving the hour a seat is back
 
 #### Scenario: A mention held through a pause gets the seat reply once the pause lifts
@@ -799,8 +806,8 @@ role's operators.
 
 #### Scenario: A seat's details stay out of an internal repository's pause reply
 
-- **WHEN** a condition on an unset seat token stops the role, and someone with write access
-  mentions the Igor in an internal repository
+- **WHEN** one condition, about unset tokens, stops every seat the role could answer on,
+  and someone with write access mentions the Igor in an internal repository
 - **THEN** the reply says that a seat's token is unset
 - **AND** it does not quote the condition's cure key, the seat's id or the name of the variable
   that should hold the token
@@ -860,10 +867,11 @@ since either could act on every Igor on the item.
 ### Requirement: An answer runs no commands on code from a fork or a bot
 
 A run that answers a mention on a pull request SHALL NOT run the role's `commands` on its head
-where the pull request is from a fork, or holds a commit whose author or committer is neither the
-Igor's own App nor an account a read shows to have write access, a failed read counting as none,
-as with Dependabot or an author GitHub links to no account. That code may come from someone
-without write access, and could read the seat's token the run holds.
+where the pull request is from a fork, holds more than the 250 commits GitHub lists, whose rest go unread, or
+holds a commit whose author or committer, such as Dependabot or one GitHub links to no account,
+is neither the Igor's own App nor an account a read shows has write access, a failed read
+counting as no access. That code may come from someone without write access, and could read
+the seat's token.
 
 #### Scenario: A fork's pull request is answered without running its code
 
@@ -994,11 +1002,11 @@ tracker adapter posts notifies nobody* says, so injected words cannot make the I
 
 ### Requirement: Conversation is bounded by budget, not by a count of exchanges
 
-The execution log SHALL mark each run a mention starts as answering, and the spend its answering
-rows record SHALL stay within `conversation_share`, a role-file fraction of the role's budget: what
-`budget_share` lets the role spend from each seat in each window, or, unset, what its seats allow.
-No answering run SHALL start on a seat whose answering spend has reached the share in its window,
-and a mention SHALL wait for room while every seat the role can spend has reached it.
+The execution log SHALL mark each run started to answer a mention as answering. No answering run
+SHALL start on a seat where the role's answering rows' spend in the seat's window has reached
+`conversation_share`, a role-file fraction of the role's budget: what `budget_share` lets the role
+spend from each seat in each window, or, with `budget_share` unset, what the role's seats allow. Runs under way may pass it.
+A mention SHALL wait for room while every seat the role can spend has reached it.
 
 #### Scenario: A run a condition ends counts nothing toward the share
 

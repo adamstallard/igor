@@ -119,7 +119,7 @@
   of unknown visibility whose author has lost write access must take the kept-off path, which
   leaves it waiting, since release would write the mention to the execution log, which lives on
   the public store's state branch. So the public-store paths come before release.
-  Evidence: with the kept-off path turned off, TLC finds violated UnknownUnderPublicStoreOffBranch, which holds that a public store's mention of unknown visibility, new or waiting, gets no execution-log record and, if new, does not join the waiting set, [NoPathKeptOff.cfg](../../changes/directed-interaction/model/negative/NoPathKeptOff.cfg)
+  Evidence: with release tried before the dropped and kept-off paths, TLC finds violated UnknownUnderPublicStoreOffBranch, which holds that a public store's mention of unknown visibility gets no execution-log record: release writes one for a waiting such mention whose author has lost write access, [NoPublicPathsFirst.cfg](../../changes/directed-interaction/model/negative/NoPublicPathsFirst.cfg)
   Evidence: TLC finds no case where the path breaks another requirement, and turning off any one path breaks the invariant its configuration names, [MentionsPaths.cfg](../../changes/directed-interaction/model/MentionsPaths.cfg)
 - **Rationale: A mention the role would not handle is ignored.**
   The ignored path names a waiting mention it drops in the cycle report but writes no
