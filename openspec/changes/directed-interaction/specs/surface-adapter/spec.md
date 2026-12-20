@@ -3,15 +3,27 @@
 ### Requirement: A tracker adapter reads a mention by its id
 
 A tracker adapter for a surface with repositories SHALL read one mention by its id, returning its
-author, whether that author is a bot account, and the mention's text, or that the read failed. On GitHub a read GitHub answers with a redirect, as a transferred issue's old address does,
-SHALL count as failed, and a mention in an item's body, which has no id of its own, SHALL be read
-at its item's address.
+author, whether that author is a bot account, and the mention's text, or that the read failed. A
+mention in an item's body, which has no id of its own, SHALL be read at its item's address.
 
 #### Scenario: A mention read by its id gives its author and text
 
 - **WHEN** the adapter reads a comment mentioning the Igor by the comment's id
 - **THEN** it returns the comment's author, whether that author is a bot account, and the comment's
   text
+
+### Requirement: A read of a mention follows only a renamed repository's redirect
+
+On GitHub, a tracker adapter's read of a mention SHALL follow a redirect, and SHALL keep what it
+reads only where the item it reaches is in the repository the mention was in, by GitHub's
+repository id, which a rename keeps. A read that reaches another repository, as a transferred
+issue's old address does, SHALL count as failed.
+
+#### Scenario: A mention in a renamed repository is still read
+
+- **WHEN** the adapter reads a mention whose repository was renamed since the mention was posted
+- **THEN** the read of the old address answers with a redirect, which the adapter follows to an
+  item in the same repository, by id, and it returns the mention's author and text
 
 #### Scenario: A mention in a transferred issue's body fails its read
 
@@ -24,16 +36,15 @@ at its item's address.
 
 A tracker adapter for a surface with repositories SHALL return the items in given repositories on
 which the Igor's account is mentioned, in a comment, a line comment, a review or the item's body,
-each mention its own candidate. A mention's requester SHALL be the id and link of what holds it,
-the mention's author, that author's numeric id and the mention's text. Its `updatedAt` SHALL be
-when that text last changed: for a review, GraphQL's `lastEditedAt`, or its submission time if
-never edited.
+each mention its own candidate. A mention's requester, the record its candidate carries of what asked,
+SHALL be the id and link of the comment, review or body that holds it, the mention's author, that author's numeric id, whether that author is a bot account, and the
+mention's text.
 
 #### Scenario: A mention arrives with its requester
 
 - **WHEN** a person comments `@acme-backend can you look at this?` on an issue
 - **THEN** the adapter returns the issue, with that comment's id, link, author, author's numeric
-  id and text as its requester
+  id, whether that author is a bot account, and text as its requester
 - **AND** the author's numeric id is what *An Igor knows its own bot account* compares with the
   Igor's own, so the Igor tells a mention its own bot wrote from anyone else's
 
@@ -41,16 +52,6 @@ never edited.
 
 - **WHEN** a person mentions the Igor in a comment on a line of a pull request's diff
 - **THEN** the adapter returns the pull request, with that line comment as the mention
-
-#### Scenario: A mention's candidate carries its own time
-
-- **WHEN** a comment mentioning the Igor last changed at 10:00, and its item last changed at 10:05
-- **THEN** the mention's candidate has 10:00 as its `updatedAt`
-
-#### Scenario: A review's mention carries its last edit time
-
-- **WHEN** a review mentioning the Igor was submitted at 10:00 and its body edited at 10:20
-- **THEN** the mention's candidate has 10:20, the review's `lastEditedAt`, as its `updatedAt`
 
 #### Scenario: Two mentions on one item in one read
 
@@ -69,6 +70,23 @@ never edited.
 - **THEN** the adapter returns the issue, with the issue's id and link, its author and the
   author's numeric id, and its body's text as its requester
 
+
+### Requirement: A mention's `updatedAt` is when its text last changed
+
+A mention's candidate SHALL carry as its `updatedAt` the time its text last changed, not its
+item's, since `work-triage` drops a candidate sharing its `updatedAt` with one its source triaged
+that cycle: for a comment, a line comment or a body, its `updated_at`; for a review, GraphQL's
+`lastEditedAt`, or its submission time if never edited.
+
+#### Scenario: A mention's candidate carries its own time
+
+- **WHEN** a comment mentioning the Igor last changed at 10:00, and its item last changed at 10:05
+- **THEN** the mention's candidate has 10:00 as its `updatedAt`
+
+#### Scenario: A review's mention carries its last edit time
+
+- **WHEN** a review mentioning the Igor was submitted at 10:00 and its body edited at 10:20
+- **THEN** the mention's candidate has 10:20, the review's `lastEditedAt`, as its `updatedAt`
 ### Requirement: A mention is found by reading the repositories, not by search
 
 A tracker adapter for a surface with repositories SHALL find a mention by listing the items, in the

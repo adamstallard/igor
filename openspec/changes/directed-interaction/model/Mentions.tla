@@ -503,7 +503,11 @@ Cases ==
         \* a read failed for 24 hours fails this cycle too
         /\ c.failed24 = "mention" => c.byId = "failed"
         /\ c.failed24 = "access" => c.access = "failed"
-        /\ c.failed24 = "visibility" => c.visRead = "failed"}
+        /\ c.failed24 = "visibility" => c.visRead = "failed"
+        \* only a visibility read that succeeded shows a repository private,
+        \* so where the read failed the model sets repoPrivate FALSE and the
+        \* failed read alone decides the path
+        /\ c.visRead = "failed" => ~c.repoPrivate}
 
 \* *A mention the role would handle*.
 \* An author whose write access read failed counts; one a read shows has no
@@ -544,8 +548,10 @@ PathOf(c) ==
     IF On("storeFailed") /\ c.storeRead = "failed" THEN "nothing"
     ELSE IF On("ignored") /\ ~Handled(c) THEN "ignored"
     ELSE IF "publicPathsFirst" \in PathRulesOff /\ Releasable(c) THEN "released"
+    \* visRead = "ok" restates the spec's "a read shows"; Cases already
+    \* rules out a private repository whose read failed
     ELSE IF On("dropped") /\ c.storePublic
-            /\ (c.repoPrivate
+            /\ ((c.visRead = "ok" /\ c.repoPrivate)
                 \/ (c.waiting /\ c.visRead = "failed" /\ c.failed24 = "visibility"))
          THEN "dropped"
         \* A public store's mention of unknown visibility: a new one is kept off
@@ -603,7 +609,7 @@ OnlyHandledGoOn ==
         (c.kind # "mention" \/ c.bot \/ ~c.comment \/ (c.access = "none" /\ ~c.waiting))
             => PathOf(c) \notin {"handedOn", "held", "skipped", "unhanded"} /\ ~Posts(c)
 
-\* *A mention whose repository is kept from a public store is not held*.
+\* *A mention from a repository a public store must not record is not held*.
 PrivateUnderPublicStoreDropped ==
     InState /\ \A c \in Cases :
         (Handled(c) /\ c.storePublic /\ c.repoPrivate /\ c.storeRead = "ok")

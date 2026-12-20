@@ -9,5 +9,7 @@ differ by field kind* defines.
 
 #### Scenario: A key another capability declares is accepted
 
-- **WHEN** a role file sets `conversation_share: 0.2`, which `directed-interaction` declares
-- **THEN** the role loads, with that share merged as `directed-interaction` says
+- **WHEN** a role file sets a key whose declaring requirement, in another capability, names the
+  key's merge kind
+- **THEN** the role loads, and inheritance merges that key by the kind its declaring requirement
+  names

@@ -18,6 +18,16 @@
   mention an edit added.
   Evidence: on 2026-12-20 an edit to a review's body on PR 11 of igor-throwaway-tests moved the pull request's `updated_at` to the edit's time, and `issues?since=` listed the pull request, [directed-interaction design](../../changes/directed-interaction/design.md)
   Evidence: on 2026-10-04 `mentions:dependabot[bot]` and `mentions:github-actions[bot]` returned 0 results, against 3.9 million for `mentions:dependabot`, [bdc3dd4](https://github.com/adamstallard/igor/commit/bdc3dd4); the qualifier is defined for a user, [GitHub's search documentation](https://docs.github.com/en/search-github/searching-on-github/searching-issues-and-pull-requests#search-by-a-user-thats-mentioned-within-an-issue-or-pull-request)
+- **Rationale: A read of a mention follows only a renamed repository's redirect.**
+  A renamed repository keeps its id and redirects its old address, so a mention there is the same
+  mention at a new path. Following that redirect keeps a waiting mention from failing every read
+  for 24 hours and being released unanswered under `directed-interaction`'s *A waiting mention no
+  run can answer is released*. A transferred issue's old address also redirects, but to another
+  repository, which may have other readers and another role, so the mention is no longer where it
+  waited, whether it sits in the issue's body or in a comment, whose id the transfer changes.
+  Evidence: GitHub redirects all of a renamed repository's existing information, issues included, to its new name, [GitHub docs](https://docs.github.com/en/repositories/creating-and-managing-repositories/renaming-a-repository)
+  Evidence: GitHub's REST API may answer any request with a redirect, a `301` meaning permanent, [GitHub docs](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api#follow-redirects)
+  Evidence: on 2026-12-13 a REST read of a transferred issue at its old address answered `301` with its new one, and its comment got a new id and URL, [directed-interaction design](../../changes/directed-interaction/design.md)
 - **Rationale: A reply or issue a tracker adapter posts notifies nobody.**
   Each `@` in a reply or an opened issue outside code is followed by U+200B, a zero-width space,
   so a mention's words that it repeats cannot make the Igor ping anybody. One rule serves both, so

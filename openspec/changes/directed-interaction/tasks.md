@@ -43,8 +43,11 @@
       URL, a quoted line (one starting `>`), or inline or fenced code. On 2026-12-13 GitHub treated `@<account>` as a mention where `.` or `-` came just
       before the `@`, and not where a letter, digit or `_` did (issues 55 and 57 of igor-throwaway-tests). Never use GitHub search to find mentions: a search for mentions of an App's bot account finds none
 - [ ] 1.1b Each cycle, read by id each waiting mention, and choose its path under *Each cycle takes a mention down one path* from what that read returns, whether or not its repository is still one the source reads (1.2e), handing it on a single time even where a listing also returns it; read a mention in an item's body, which has no id of its own, at its item's
-      address. Do not follow redirects, and count a redirect as a failed read: a transferred issue
-      answers its old address with `301`, and its comments' old ids answer `404` (design.md). Where
+      address. Keep each waiting mention's repository id from the read that found it; follow a
+      redirect, and keep what it reads only where the item reached is in a repository with that
+      id, as after a rename. Count a read that reaches another repository as failed: a
+      transferred issue answers its old address with `301` to its new repository, and its
+      comments' old ids, read directly, fail with `404` (design.md). Where
       every read of the mention, every read of its author's write access, or every read of its
       repository's visibility has failed for 24
       hours, counted for each kind on its own from that kind's first failed read, with no read of that kind succeeding since (keep the time of each kind's

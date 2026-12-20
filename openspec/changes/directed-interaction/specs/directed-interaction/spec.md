@@ -750,12 +750,6 @@ every seat the role could spend were its own runs not on it.
 - **THEN** the mention is held back for the unset-token condition, a rule that would stop its run,
   with the pause reply
 
-#### Scenario: A role without `comment` holds no mention
-
-- **WHEN** every seat of the role is spent, the role's `allow` lacks `comment`, and someone with
-  write access mentions the Igor
-- **THEN** the mention is not held back, since the role never answers it, and nothing is posted
-
 ### Requirement: The highest cause decides a held mention's reply
 
 At each cycle, the mentions source SHALL give a held mention only the reply of the highest-ranked
@@ -1303,13 +1297,14 @@ one, naming it in the cycle report.
 - **THEN** the mention stays in the waiting set and is read by id again next cycle, and nothing is
   posted on it
 
-### Requirement: A mention whose repository is kept from a public store is not held
+### Requirement: A mention from a repository a public store must not record is not held
 
-Where the lore store, and so the state branch, is public, and a mention's repository is
-private or internal, or a waiting mention's repository's visibility read has failed for 24 hours,
-counted in memory, the mention SHALL take the dropped path: the source neither hands it on nor holds it, drops it
-from the waiting set, posts nothing about it, and writes no execution-log record of it. The cycle report, on the
-host's standard output, SHALL name it.
+Where the lore store, and so the state branch, is public, a mention SHALL take the dropped path
+where a read shows its repository private or internal, or where it waits and its repository's
+visibility read has failed for 24 hours, those hours counted in memory. On that path the source
+neither hands it on nor holds it, keeps it out of the waiting set, posts nothing about it, and
+writes no execution-log record of it. The cycle report, on the host's standard output, SHALL name
+it.
 
 #### Scenario: A waiting mention whose repository's visibility stays unreadable for a day is dropped
 
@@ -1332,6 +1327,19 @@ host's standard output, SHALL name it.
 - **THEN** the mentions source stops keeping the mention waiting, posts nothing, writes no
   execution-log record of it, and names it in the cycle's report
 
+
+### Requirement: A dropped mention opens no condition
+
+A mention on the dropped path SHALL open no condition, an exception to `visibility-guard`'s *A
+visibility mismatch at a cycle opens a read-cleared condition*, since the mentions source reads a
+mention's repository's visibility only to choose the mention's path, not to work that repository.
+
+#### Scenario: A private repository's mention under a public store opens no condition
+
+- **WHEN** the role's lore store is public, and someone with write access mentions the Igor in a
+  private repository
+- **THEN** the mention takes the dropped path, and no `repo:<owner>/<name>:visibility` condition
+  opens for that repository
 ### Requirement: An answer-only run gets lore only from its item's repository or a public one
 
 An answer-only run SHALL get no lore entry any of whose sources is neither its item's repository
