@@ -107,7 +107,7 @@
       the item on, so a stranger's mention never brings an item to triage
 - [ ] 1.2c The reply that answers a mention is one from the role's bot account linking it. Three
       replies the mentions source posts while a mention waits do not count as that reply: one giving only the hour a seat returns, one saying only that the role is paused, and
-      one saying only that the answer waits for `conversation_share` or `requester_share`, all from 1.2h. At each cycle the mentions source hands on no mention that *An answered mention is not answered again* counts as answered, and none that a run of the `igor serve` process serving the role is answering (3.3's in-memory check). Being answered ends the mention's wait; a run answering it only keeps it from being handed on. A stop that ended the mention's own run ends the mention's wait, whoever said the stop, so a person without write access can end the wait of a mention by someone with write access. A stop, any stop `work-claiming` defines (a comment, or the removal of the Igor's `igor:<role>` label), only withholds work and so needs no authority. It also tells the Igor to leave that work, so the mention gets nothing more. A run that a condition ended writes no run row, so its mention keeps waiting, and once the condition clears a new run can answer it
+      one saying only that the answer waits for `conversation_share` or `requester_share`, all from 1.2h. At each cycle the mentions source hands on no mention that *An answered mention is not answered again* counts as answered, and none that a run of the `igor serve` process serving the role is answering (3.3's in-memory check). Being answered ends the mention's wait for good; a run under way answering it only keeps it from being handed on a second time. A stop here is a `work-claiming` stop aimed at the Igor: a comment, or the removal of its `igor:<role>` label. A stop that ends the mention's own run ends the mention's wait for good, whoever said it, since the stop tells the Igor to leave the item's work, answering included; a stop said while the mention is held, with no run, holds it until the item is eligible again (1.2f, *A held mention is held for the highest-ranked of its causes*). A stop only withholds work and so needs no authority, so a person without write access can end a writer's mention's wait by stopping a run already answering it, and the writer is not told: an accepted cost. A run that a `stuck-conditions` condition ended writes no run row, so its mention keeps waiting, and once the condition clears a new run can answer it
 - [ ] 1.2d Read a comment that is a stop under `work-claiming` as a stop, never as a request, and
       a go-ahead that lifts a stop in force as a go-ahead, never as a request. A go-ahead where no
       stop is in force is an ordinary mention
@@ -274,11 +274,15 @@
       read from GitHub shows that repository public. A failed read counts as not public. An
       internal repository is not public: only the members of the enterprise that owns it can read
       it, and a private repository's outside collaborators may not be among them
-- [ ] 3.3a Before an answer-only run posts its reply, read the item for a stop said since the
-      item was read by the cycle that handed the mention on, as a claim's re-read looks for one
-      said since the item was read by the cycle that chose it; on a stop, post nothing and have the
-      run's row record the mention answered. A run that failed because its seat's budget ran out,
-      or a condition's probe run that failed on that condition's fault, posts no failure reply,
+- [ ] 3.3a Before an answer-only run posts anything, its reply or a failure reply, read the item
+      for a stop aimed at the Igor, counting only stops said after the handing-on cycle read the
+      item, as a claim's re-read counts only stops said after the cycle that chose the item read
+      it. On such
+      a stop, post nothing and have the run's row record the mention answered, since the stop tells
+      the Igor to leave the item's work, answering included; where that read fails, post nothing
+      and have the row record the mention waiting. A run that failed because its seat's budget ran out,
+      or a run on a condition's probe item (the item a role stopped by a `stuck-conditions`
+      condition takes to test whether the condition's fault is gone) that failed on that fault, posts no failure reply,
       and its row records the mention waiting; one that failed for any other reason, such as an
       unset seat token, replies with the line below, and its row records the mention answered. The line may be reworded, but must keep two things. First, what is
       stuck: where the failure has a cure key, named only by its kind, such as `a seat's token is

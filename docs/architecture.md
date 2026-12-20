@@ -1160,15 +1160,26 @@ a holder and reopens nothing closed, as the `directed-interaction` spec sets out
   wherever it can: when none of the role's seats, the model subscriptions the role pays
   with, has headroom left, the role's process posts a fixed reply with the earliest hour a seat is back, and a
   role that is paused, or has spent its `conversation_share`, the share it may spend answering,
-  posts a fixed reply saying which of the two holds. Silence is the worst available response, yet some cases stay
-  silent; four are listed next, and `directed-interaction` gives the rest. One is a role that has spent its overall `budget_share`, as opposed to a role whose
-  seats have no headroom: igor's budget code computes no hour for it, and the role's process, under
-  `directed-interaction`, posts no seat reply that cannot name an hour. Another is a role configured with `conversation_share: 0`,
-  which has turned answering off, unlike a role that has spent a nonzero share. A mention whose
-  author's write access could not be read waits with no reply, since only a confirmed writer is
-  told anything, and a mention in a private repository gets none while the lore store is public,
-  since `visibility-guard` keeps an Igor whose store is public from working a private
-  repository, so that its words stay off the public state branch. No model writes the fixed replies, so they spend nothing
+  posts a fixed reply saying which of the two holds. Silence is the worst available response, yet
+  these five cases stay silent, among others `directed-interaction` lists:
+  1. A mention to a role that has spent its overall `budget_share`, as opposed to one whose seats
+     have no headroom: igor's budget code does not compute when a spent share returns, and the
+     role's process, under `directed-interaction`, posts the seat reply only where it can state
+     that hour, so it posts none.
+  2. A mention to a role configured with `conversation_share: 0`, which has turned answering off,
+     unlike a role that has spent a nonzero share.
+  3. A mention that waits only because the role's own runs under way fill every worker slot, or
+     every seat the role could otherwise spend: it waits its turn without a reply, since each run
+     frees its slot or seat when it ends, usually within minutes, while a seat out of headroom
+     returns only when its window resets.
+  4. A mention whose author's write access could not be read, since only a confirmed writer is
+     told anything.
+  5. A mention in a private repository while the lore store is public: `visibility-guard` keeps
+     an Igor whose store is public from working a private repository, so that the repository's
+     words stay off the public state branch, and so the role takes no such mention at all and
+     posts nothing on it.
+
+  No model writes the fixed replies, so they spend nothing
   (`directed-interaction`).
 
 **Audit what was accepted.** Every instruction acted on, who gave it, and what changed as a

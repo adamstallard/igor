@@ -72,11 +72,11 @@ never edited.
 ### Requirement: A mention is found by reading the repositories, not by search
 
 A tracker adapter for a surface with repositories SHALL find a mention by reading the comments,
-reviews and item bodies changed on the given repositories since a time its caller gives. It SHALL
-match `@` and the Igor's account name, in any case, less any `[bot]` suffix, with no letter, digit
-or `_` just before the `@`, nor a letter, digit or hyphen just after the name, and not in a quoted
-line or in code. It SHALL NOT rely on the surface's search, which found none for an App's bot
-account.
+reviews and item bodies changed on given repositories since a given time. It SHALL
+match `@` and the Igor's account name, in any case, less any `[bot]` suffix, where no letter,
+digit or `_` is just before the `@` and no letter, digit or hyphen (lengthening the name) just
+after the name, and not in a URL, a quote or code. It SHALL NOT use the surface's search, which
+missed an App's bot account.
 
 #### Scenario: A mention of an App's account is found
 

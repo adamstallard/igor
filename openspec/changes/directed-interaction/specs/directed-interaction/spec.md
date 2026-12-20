@@ -207,12 +207,12 @@ repositories that *An Igor learns it was addressed by being mentioned* names.
 
 ### Requirement: The mentions source keeps a watermark of its own
 
-The mentions source SHALL keep its own watermark, which neither `work-discovery`'s *Watermarks
-reduce reconsideration without governing it* nor `visibility-guard`'s *An unanswered visibility
-read at a cycle leaves its repository unworked* governs. Each cycle SHALL move it to the time its
-listing reads began, held by no waiting mention. It SHALL not move when a listing read or the
-lore store's visibility read fails, nor past a kept-off mention before 24 hours of failed reads
-of its visibility.
+The mentions source SHALL keep its own watermark, which no rule of `work-discovery` or
+`visibility-guard` governs. Each cycle SHALL move it to the time, by GitHub's
+clock, the cycle's listing reads began, past any waiting mention, which the waiting set keeps. It
+SHALL not move when a listing read or the lore store's visibility read fails, nor past a mention
+that *A public store's mention of unknown visibility is kept off the state branch* keeps off,
+until that rule's 24 hours pass.
 
 #### Scenario: A failed listing keeps the watermark where it was
 
@@ -502,10 +502,9 @@ a retry could succeed.
 
 An answer-only run's row SHALL name its mention and record it in one of three states: answered,
 where the run posted its reply or a failure reply, or a `work-claiming` stop told it to leave the
-work; unanswerable, where posting either reply failed; or waiting, where the run failed and, as
-*A failed answer-only run says so* allows, posted nothing. A run that `stuck-conditions` ends, or
-whose read for a stop fails, SHALL write no run row; its mention SHALL stay in the waiting set
-for a new run.
+work; unanswerable, where posting either reply failed; or waiting, where it posted nothing because
+*A failed answer-only run says so* gives its failure no reply, or its read for a stop failed. A
+run that `stuck-conditions` ends SHALL write no run row, and its mention stays in the waiting set.
 
 #### Scenario: An answer-only run's row names its mention
 
@@ -567,10 +566,11 @@ and its mention SHALL wait and be answered later.
   mention the Igor again once the fault is fixed
 - **AND** its run row records the mention answered, and no later cycle runs for the mention again
 
-#### Scenario: A run that failed on the Igor's own limit tries again
+#### Scenario: A mention whose run's seat ran out of budget is answered later
 
 - **WHEN** a run answering a mention fails because its seat's budget ran out
-- **THEN** it posts no failure reply, and the mention is answered on a later cycle
+- **THEN** it posts no failure reply, its run row records the mention waiting, and the mention is
+  answered on a later cycle
 
 #### Scenario: A run that failed on the Igor's setup says so
 
@@ -639,12 +639,12 @@ just before posting* says.
 
 ### Requirement: An answer-only run reads for a stop once, just before posting
 
-An answer-only run SHALL read its item for any stop `work-claiming` defines, said since the cycle
-that handed its mention on read the item, once, just before posting, and not at `surface-adapter`'s
-claim checkpoints, an exception to `work-claiming`'s *Stop is unconditional and open to anyone*.
- On a stop
-the run SHALL post nothing, its row recording the mention answered; where the read fails, it SHALL
-post nothing and write no run row, and its mention waits.
+Once, just before posting, an answer-only run SHALL read its item for any stop `work-claiming`
+aims at its Igor said after the handing-on cycle read the item. Holding no claim, it need not read
+at the claim checkpoints, where a claimed run reads for a stop under
+`work-claiming`'s *Stop is unconditional and open to anyone*, an exception to that rule. On a stop
+it SHALL post nothing, its row recording the mention answered; where the read fails, it SHALL post
+nothing, its row recording it waiting.
 
 #### Scenario: A stop said before the answer is posted
 
@@ -656,16 +656,17 @@ post nothing and write no run row, and its mention waits.
 #### Scenario: A failed read for a stop leaves the mention waiting
 
 - **WHEN** an answer-only run's read of its item for a stop, just before it posts its reply, fails
-- **THEN** the run posts nothing and writes no run row, and the mention waits for a new run
+- **THEN** the run posts nothing and writes a run row recording the mention waiting; the row counts
+  the run's spend, and a new run answers the mention later
 
 ### Requirement: A held mention is held for the highest-ranked of its causes
 
 The source SHALL hold back each mention the role would handle while one of these causes holds it,
-ranked highest first: a stop on its item; any other rule that would stop its run; no seat the
-role can spend; a spent `conversation_share` or `requester_share`; runs filling every worker slot
-or spendable seat. The highest cause decides the mention's reply, as *A held mention is told why it waits, once for
-each cause* says. *How a held mention's causes are read*
-says how each is judged.
+ranked highest first: a stop on its item aimed at its Igor; any other rule that would keep its run
+from starting, such as a condition; no seat the role can spend; a spent
+`conversation_share` or `requester_share`; its own runs filling every worker slot, or every seat it
+could otherwise spend. The highest cause decides its reply, as *A held mention is told why it
+waits, once for each cause* says.
 
 #### Scenario: A condition on every seat holds a mention for the condition, not the seat
 
