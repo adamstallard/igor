@@ -35,15 +35,18 @@
   keeps the lore its provenance sources allow, and a hand-written entry with no `source`. An
   answer on a private item comes only under a private lore repository, since a public lore
   repository's state branch is public and *A mention whose repository is kept from a public store
-  is not held* drops such a mention. Counting the lore repository for those answers would withhold
-  every entry from them, the lore of the private repositories the Igor serves included. The rule accepts that wording a lore-repository writer added may reach a
-  private item's readers who cannot read the lore repository; the leak it closes is the one into
+  is not held* drops such a mention. Counting the lore repository for answers on private items would withhold
+  every entry from them, since a private lore repository is neither their item's repository nor
+  public, and those entries include the lore drawn from private repositories, which lore-review
+  proposes only to a private lore repository. As the cost of not counting it, the rule accepts
+  that wording a lore-repository writer added may reach a private item's readers who cannot read
+  the lore repository; the leak it closes is the one into
   a public reply, which anyone can read.
   Evidence: an outside collaborator added to a private repository can read it without being a member of the organization, [GitHub docs](https://docs.github.com/en/organizations/managing-user-access-to-your-organizations-repositories/managing-outside-collaborators/adding-outside-collaborators-to-repositories-in-your-organization); internal repositories are not visible to people outside the enterprise, including outside collaborators on organization repositories, [GitHub Enterprise Cloud docs](https://docs.github.com/en/enterprise-cloud@latest/repositories/creating-and-managing-repositories/about-repositories#about-internal-repositories)
   Evidence: #216 archives after this change, #140, in the archive order, [#204](https://github.com/adamstallard/igor/issues/204)
   Evidence: `source` names where a mined item came from and is never rebuilt from its `url`, [#100](https://github.com/adamstallard/igor/pull/100)
   Evidence: lore-review in force has a proposal's reviewers edit an entry's file in the lore repository to amend it, [lore-review spec](../lore-review/spec.md)
-  Evidence: the questions log records, on 2026-12-20, the answer that a private lore repository's wording never reaches a public reply and that answers on private items keep the lore their entries' provenance allows, [questions log](https://github.com/adamstallard/igor/blob/questions/questions/2026-12-20-igor-140-every-lore-entry-s-wording-live-f1d99c.md)
+  Evidence: lore-review in force refuses an entry drawn from a private repository into a public lore repository and accepts it into a private one, [lore-review spec](../lore-review/spec.md)
 - **Rationale: An answer-only run reads for a stop once, just before posting.**
   An answer-only run checks for a stop only once, just before it posts its reply (task 3.3a), so
   a stop said while it runs does not halt it at once; the run goes on to its end, posts nothing,
