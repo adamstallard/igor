@@ -28,6 +28,13 @@ GitHub behaviour no entry measured is listed under *Waiting* below.
   no new `mentioned` event, perhaps because the App's bot account had been mentioned on that pull
   request before; either way an added mention can record none, so the source reads no timeline
   events to find mentions.
+- **A commit made in the web interface**, for *An answer runs no commands on code from a fork or
+  a bot*. On 2026-12-19 the REST read of commit 7d969cd6 in adamstallard/igor, the merge of pull
+  request #245 into `main` made in GitHub's web interface, gave committer login `web-flow`, and a
+  permission read of `web-flow` on that repository gave `permission: read` and `push: false`. An
+  "Update branch" merge into a pull request's own branch was not measured, and is taken to name
+  `web-flow` the same way. The rule checks a commit's author and its committer, each of which must
+  be the App or a writer, so a pull request holding such a commit runs no commands when answered.
 - **The permission read**, for *Authority to instruct is write access on the artifact*. The
   igor-generalist App's installation token read an admin on igor-throwaway-tests on 2026-12-05,
   as `permission: admin`; the non-collaborator `octocat` there on 2026-12-13, as `permission:
@@ -82,6 +89,11 @@ measured, since deleting an issue takes an administrator of the repository,
 which the App is not. *A run a mention starts ends with a
 reply* assumes that a reply on an archived repository fails, which GitHub documents and was not
 measured. Each of those two rules acts on any failure, whatever error GitHub returns.
+*A stop is read as a stop, never as a request* has an answer-only run look for a stop once, just
+before posting, so a stop said during the run takes effect only at its end, which is acceptable
+only if such runs are short. Task 3.3g measures how long they last once they exist. If they
+outlast the keepalive interval, after which a claimed run rereads the execution log for a stop, an
+issue is filed to have answer-only runs reread it at that interval too.
 
 ## Built after #220
 

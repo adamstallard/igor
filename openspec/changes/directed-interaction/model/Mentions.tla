@@ -473,6 +473,9 @@ WaitingDrains ==
 (* and names the invariant TLC then finds violated.                        *)
 (***************************************************************************)
 
+\* `kind` "stop" is a `work-claiming` stop, which names the Igor but is no
+\* mention the role answers; "goahead" is a go-ahead lifting a stop in
+\* force; a go-ahead where no stop is in force is kind "mention".
 Cases ==
     {c \in [kind : {"mention", "stop", "goahead"}, bot : BOOLEAN, comment : BOOLEAN,
             access : {"write", "none", "failed"},
@@ -513,7 +516,8 @@ Handled(c) ==
 
 On(path) == path \notin PathRulesOff
 
-\* *Each cycle takes a mention down one path*, in its order.
+\* *Each cycle takes a mention down one path*, in its order, with the
+\* conditions *Where the later paths of a mention apply* gives.
 PathOf(c) ==
     IF On("storeFailed") /\ c.storeRead = "failed" THEN "nothing"
     ELSE IF On("ignored") /\ ~Handled(c) THEN "ignored"

@@ -34,7 +34,13 @@
   the token. A fork's code comes from its author, who may have no write access. A bot's commits,
   such as Dependabot's dependency updates, bring in code no person wrote, and the bot's own
   permission read shows no write access. The Igor's own App's commits are excluded: they come from
-  the role's own runs, whose commands the role already runs.
+  the role's own runs, whose commands the role already runs. A commit made in GitHub's web
+  interface, such as an "Update branch" merge, names GitHub's `web-flow` account as committer,
+  which has no write access, so an answer on such a pull request runs no commands. Running none
+  costs only the answer's quality. A rule judging such a commit by its author alone is left out:
+  how often answers meet such pull requests is not measured, and the rule would add a case to a
+  check that guards the seat's token.
+  Evidence: on 2026-12-19 the REST read of merge commit 7d969cd6, made in GitHub's web interface, gave committer login `web-flow`, and a permission read of `web-flow` on that repository gave `permission: read` and `push: false`, [directed-interaction design](../../changes/directed-interaction/design.md)
   Evidence: #174's *No call loads the worked repository's settings* has every `claude -p` call pass `--setting-sources user` and `--strict-mcp-config`, keeping the worked tree's settings, skills, MCP servers and `CLAUDE.md` out, [#174](https://github.com/adamstallard/igor/pull/174)
   Evidence: GitHub runs a workflow that Dependabot triggers as if its pull request came from a fork, with a read-only token and no Actions secrets, [GitHub docs](https://docs.github.com/en/code-security/dependabot/troubleshooting-dependabot/troubleshooting-dependabot-on-github-actions)
 - **Rationale: Authority to instruct is write access on the artifact.**
@@ -109,12 +115,14 @@
   that fell between them. One list closes those gaps, but each path it picks must still meet the
   requirement that defines that path, so TLC checks this rather than reading: `model/Mentions.tla`'s PathSpec takes every case a cycle can meet
   and checks that the path the list picks satisfies each other requirement, stated on its own
-  terms. The first run found one such case: a public store's waiting mention of unknown
-  visibility, whose author had lost write access, was released, which writes it to the public
-  execution log. A public store's rule now comes before release. The ignored path names a waiting mention it drops
+  terms. The order matters where two paths apply at once: a public store's waiting mention of unknown
+  visibility whose author has lost write access must take the unhanded path, which leaves it
+  waiting, since release would write the mention to the execution log, which lives on the public
+  store's state branch. So the public-store paths come before release. The ignored path names a waiting mention it drops
   in the cycle report but writes no execution-log record: a waiting mention takes that path only once its role stops
   answering, so the role then answers no one, so a
   record for each mention would only repeat what its role file says.
+  Evidence: with the kept-off path turned off, TLC finds a public store's new mention of unknown visibility joining the waiting set, on the public state branch, [NoPathKeptOff.cfg](../../changes/directed-interaction/model/negative/NoPathKeptOff.cfg)
   Evidence: TLC finds no case where the path breaks another requirement, and turning off any one path breaks the invariant its configuration names, [MentionsPaths.cfg](../../changes/directed-interaction/model/MentionsPaths.cfg)
 - **Rationale: A mention waits until it is answered.**
   `docs/architecture.md` rejects a floor held behind unfinished work, because a floor held behind

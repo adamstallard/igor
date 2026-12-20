@@ -40,7 +40,8 @@ author's write access before handing a mention on to triage. It SHALL read the c
 ### Requirement: A mention the role would handle
 
 In a role whose `allow` has `comment` and whose `conversation_share` is not 0, a mention the role
-would handle SHALL be one that names the Igor, is no stop or go-ahead, is on no open seat-file
+would handle SHALL be one that names the Igor, is neither a `work-claiming` stop nor a go-ahead that
+lifts a stop in force, is on no open seat-file
 pull request in the lore store, and whose author is no bot and has write access or an access read
 that failed; a waiting mention stays one whatever later reads of it show, so the release path can
 reach it. In any other role, no mention SHALL be one.
@@ -81,18 +82,26 @@ or the skipped path, once it is answered. On every other path it SHALL keep wait
 
 ### Requirement: Each cycle takes a mention down one path
 
-Each cycle, the mentions source SHALL take each mention it reads down the first path that applies:
-ignored, where the role would not handle it; with the lore store public, dropped where the
-mention's repository is not public, or kept off the state branch where its visibility is unknown;
-released, where no run can answer it; skipped, where a run of the process is answering it or it is
-answered; left unhanded, where a read it needs fails; held, where a ranked cause holds it; or
-handed on.
+Each cycle, the source SHALL take each mention it reads down the first of these paths that
+applies: no path, where the lore store's visibility read fails; ignored, where the
+role would not handle it; dropped, where the store is public and the mention's repository is not;
+kept off the state branch, where the store is public and a new
+mention's repository's visibility is unknown; then released, skipped, unhanded, held or handed on, under *Where
+the later paths of a mention apply*.
 
 #### Scenario: A public store's waiting mention of unknown visibility is not released
 
 - **WHEN** the role's lore store is public, a waiting mention's repository's visibility read fails,
   and a read shows its author has lost write access
 - **THEN** the mention stays waiting, unhanded, and the execution log gets no record of it
+
+### Requirement: Where the later paths of a mention apply
+
+A mention SHALL be released where *A waiting mention no run can answer is released* says; skipped
+where a run of the process is answering it or a reply has answered it; unhanded, and left waiting,
+where a read of it, of its author's write access or of its repository's visibility fails; held
+where a cause of *A held mention is held for the highest-ranked of its causes* holds it; and
+handed on otherwise.
 
 #### Scenario: A mention whose read by id fails is left unhanded
 
@@ -719,12 +728,6 @@ reply.
   fails at a cycle
 - **THEN** nothing is posted on the mention that cycle
 
-#### Scenario: A mention whose author's access could not be read gets no reply
-
-- **WHEN** a condition stops the role, or every seat of the role is spent, or answering has spent
-  the share, and the read of a mention's author's write access fails
-- **THEN** the mention waits, and nothing is posted on it
-
 ### Requirement: A held mention probes the condition that paused its role
 
 Once a pausing `stuck-conditions` condition's probe is due, the earliest-posted mention held only
@@ -944,10 +947,11 @@ tracker adapter posts notifies nobody* says, so injected words cannot make the I
 
 ### Requirement: Conversation is bounded by budget, not by a count of exchanges
 
-Answering runs SHALL spend at most `conversation_share`, a role-file fraction of the role's budget:
-what `budget_share` lets it spend from each seat in each window, or, unset, what its seats allow.
-Answering is every run a mention starts. The execution log SHALL mark answering runs. A mention
-whose run would be answering SHALL, once the share is spent, wait for room.
+The execution log SHALL mark each run a mention starts as answering, and the spend its answering
+rows record SHALL stay within `conversation_share`, a role-file fraction of the role's budget:
+what the role's `budget_share` lets it spend from each seat in each window, or, with `budget_share`
+unset, what its seats allow. Once that spend reaches the share, no answering run SHALL start, and
+a new mention SHALL wait for room.
 
 #### Scenario: A run a condition ends counts nothing toward the share
 
