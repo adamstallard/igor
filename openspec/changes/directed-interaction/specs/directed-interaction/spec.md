@@ -227,11 +227,9 @@ beyond that rule, it writes nothing to the state branch, which may be public.
 
 ### Requirement: The waiting mentions are kept on the state branch
 
-The source SHALL keep the set of waiting mentions on the state branch, so a restart keeps it,
-writing it with the watermark in one commit at the cycle's end.
-Where the branch is lost, the source SHALL rebuild what of the set it can, as *A mentions source
-with no watermark finds what still waits* says. It MAY lose any mention that requirement's listing cannot find,
-and any mention in a repository the source no longer reads. 
+The source SHALL keep the set of waiting mentions on the state branch, writing it with the
+watermark in one commit at each cycle's end. Where the branch is lost, the source SHALL rebuild
+what it can by the listing *A mentions source with no watermark finds what still waits* sets.
 
 #### Scenario: The waiting set and the watermark are written together
 
@@ -239,18 +237,25 @@ and any mention in a repository the source no longer reads.
 - **THEN** the source writes the waiting set and the watermark in one commit, so the branch never
   holds a watermark past a mention its waiting set lacks
 
-#### Scenario: A lost state branch loses a mention in a repository no longer read
-
-- **WHEN** a mention waits in a repository the role's `sources` do not name, every item the Igor's
-  App opened there has closed, and the state branch is then lost
-- **THEN** the rebuild does not find the mention, and it is not answered
-
 #### Scenario: A restart keeps the waiting mentions
 
 - **WHEN** the role's process restarts while a mention waits, and the mention's item is deleted
   after the restart
 - **THEN** the restarted source still has the mention waiting, reads it by id,
   and releases it as *A waiting mention no run can answer is released* says
+
+### Requirement: A lost state branch may cost a waiting mention or one more run
+
+After the state branch is lost, the source SHALL take every mention the rebuild finds down its
+path, and MAY lose only a mention the rebuild's listing misses, or one in a repository it no longer reads; a
+mention whose run row went with the branch MAY get one more run. These are exceptions to `work-discovery`'s *State is a cache and correctness never
+depends on it*.
+
+#### Scenario: A lost state branch loses a mention in a repository no longer read
+
+- **WHEN** a mention waits in a repository the role's `sources` do not name, every item the Igor's
+  App opened there has closed, and the state branch is then lost
+- **THEN** the rebuild does not find the mention, and it is not answered
 
 ### Requirement: A repository joining or leaving the mentions source's reads is read with no gap
 
@@ -723,7 +728,8 @@ free, get none.
 
 #### Scenario: A paused role names the kind of fault
 
-- **WHEN** a condition stops the role, and someone with write access mentions the Igor
+- **WHEN** a condition other than a refused-command one, which stops no answer-only run, pauses
+  the role, and someone with write access mentions the Igor
 - **THEN** the mentions source replies once, linking the mention, that the role is paused and the
   kind of fault that stops it, naming no cure key, as *A fixed-text reply names no cure key* says
 

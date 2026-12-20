@@ -710,7 +710,8 @@ that it is.
 Watermarks and seen-item records are an efficiency measure, not a correctness mechanism. **The
 tracker is the source of truth for what is claimed.** An Igor that loses its state re-examines
 an old item, finds it assigned or closed, and skips — so losing state costs API calls and
-triage tokens, never a duplicate claim.
+triage tokens, and some mentions waiting for an answer, those the `directed-interaction` spec
+names, never a duplicate claim.
 
 **It lives on an orphan branch of the destination**, not on `main` and not on a laptop. The
 generalisation: **machine output goes in a machine venue on every surface** — its own channel

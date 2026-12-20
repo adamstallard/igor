@@ -49,8 +49,7 @@ condition* says how such a run's fault counts toward a condition.
 
 A cure-key fault other than a refused command's that a run claiming no item meets, even before
 its worker starts, SHALL go on its row and count toward its key's condition as a handoff does, an
-exception to *A condition that recurs stops the affected scope from taking new work*, which
-otherwise counts only handoffs.
+exception to *A condition that recurs stops the affected scope from taking new work*, which otherwise counts a run's fault only on a handoff.
 
 #### Scenario: Answers that fail on an unset token open the seat's condition
 
@@ -95,9 +94,3 @@ it.
   that command
 - **THEN** the answer's row does not reset the count, as a run row that does not meet a key
   otherwise would, and the next claimed run that hands its item back naming that key adds to it
-
-#### Scenario: An answer's row while a refused-command condition is open settles nothing
-
-- **WHEN** an answer-only run ends while a refused-command condition stops its role
-- **THEN** its row counts as nothing toward that condition, since *In a stopped scope, only probe
-  runs settle its condition* counts only the condition's probe run's row

@@ -163,15 +163,13 @@ Explicitly out of scope:
 
 - `work-triage`: gains a second entry point. A candidate arrives from a mention rather than from
   discovery, carries its requester, and is ordered ahead of discovered work by being its own
-  source listed first. A mention that gets only an answer bypasses triage's lane (the role's filter on which items it
-  works) and triage's model stage. While every seat serving the role is
-  held, the only comments posted on a candidate are replies to a mention.
+  source listed first. A mention that gets only an answer bypasses the lane (the role's filter on which items it
+  works) and triage's model stage.
 - `role-config`: a role file accepts each key another requirement declares for role files, merged
   by the kind that requirement names, in place of one list of every key. This change declares
   `conversation_share` and `requester_share` in `directed-interaction`.
 
-- `work-discovery`: losing the state branch may lose a waiting mention; `directed-interaction`
-  says which.
+
 - `surface-adapter`: an adapter finds the comments, reviews and item bodies that mention the Igor, with their author as
   the requester; reads whether a party may write to a repository; and posts replies in which no
   `@` notifies anybody, by a rule that also covers the issues `mention-work` has the adapter open.

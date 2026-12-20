@@ -260,8 +260,9 @@
       serves a role under #242, and a displaced process stops its workers before any of them
       posts, so this check alone keeps a mention to one run, even across a lost state branch
       (`model/negative/NoInMemoryCheck.cfg`). Have the run take a free worker slot and a seat as
-      any worker run does under #242's `role-process`, and leave the mention waiting, with no
-      reply, where no free slot or no seat is available for its run; never pass the mention over
+      any worker run does under #242's `role-process`, and leave the mention waiting where no
+      free slot or no seat is available for its run, with the reply 1.2h gives for want of a
+      seat, and none for full slots; never pass the mention over
       because a worker of the process is working its item, and never pass discovery's candidate
       for an item over because an answer-only run is answering a mention on it. As 1.1 says, the
       mention waits until it is answered
@@ -436,9 +437,7 @@
 - [ ] 9.1 This change's `MODIFIED` copies, and its *A held mention is told why it waits, once for
       each cause*, are written against main as it will stand once the changes before this one in
       [#204](https://github.com/adamstallard/igor/issues/204)'s order have archived. Together they
-      carry what those changes add, as follows: #143's *a seat it can spend*;  #171's wording, in `work-triage`, for held seats, two lines of which this change's `work-triage`
-      copy rewords; #171 is asked to replace its own two lines with this change's rewording, so that
-      the text #171 puts in force is the text this change keeps; and, in *Timing
+      carry what those changes add, as follows: #143's phrase *a seat it can spend*, and, in *Timing
       values are configurable with stated defaults*, the intervals #228, #143 and #242 fix in code
       and #143's scenarios. Just before archiving, archive those changes in #204's order onto a
       copy of main, which needs #242 to carry #143's scenarios by then (#204 asks it to). Then diff
