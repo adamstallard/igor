@@ -26,12 +26,12 @@ so that its Igor takes the item on that requirement's checks of the log alone.
 
 ### Requirement: A run that claims nothing is held to every condition but a refused command's
 
-A condition SHALL govern a run that claims no item, such as an answer-only run, like a claimed one,
-save as *A refused-command condition does not govern a run that claims nothing* says: it
-stops such a run starting wherever it stops its scope taking new items, save the condition's own
-probe run, and ends one under way wherever it ends a claimed one. A fault with a cure key that such
-a run fails on, even before starting a worker, SHALL go on its run row and count toward that key's
-condition.
+A condition SHALL govern a run that claims no item, such as an answer-only run, like a claimed
+one, save as *A refused-command condition does not govern a run that claims nothing* says: it
+stops such a run from starting where it stops its scope taking items, save the condition's probe
+run, and ends one running where it ends a claimed one. A cure-key fault other than a refused
+command that such a run meets, even before its worker starts, SHALL go on its row and count toward
+that key's condition.
 
 #### Scenario: A condition on every seat a role answers on stops an answer-only run
 

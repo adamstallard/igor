@@ -40,10 +40,10 @@ author's write access before handing a mention on to triage. It SHALL read the c
 ### Requirement: A mention waits until it is answered
 
 The mentions source SHALL keep each mention the role would handle waiting until it is answered,
-released as unanswerable, or dropped or kept out on the first two paths of *Each cycle takes a
-mention down one path*. A role whose `allow` has `comment` would handle a mention that names the
-Igor's account, whose author is no bot and either has write access or has write access a read
-could not settle, and whose item is no open lore pull request about a seat file.
+released or dropped, as *Each cycle takes a mention down one path* names those paths; one kept off
+the state branch never starts waiting. A role whose `allow` has `comment` would handle a mention
+that names the Igor's account, whose author is no bot and either has write access or has access a
+read could not settle, and whose item is no open lore pull request about a seat file.
 
 #### Scenario: A mention held back waits
 
@@ -73,12 +73,17 @@ could not settle, and whose item is no open lore pull request about a seat file.
 
 ### Requirement: Each cycle takes a mention down one path
 
-Each cycle, the mentions source SHALL take each mention it lists or reads by id down the first of
-these paths that applies: with the lore store public, drop it where its repository is private or
-internal, and keep it off the state branch where that repository's visibility read fails, as the two
-public-store requirements here say; skip it, posting nothing, while a run of the
-process answers it; hold it back, as *A held mention is held for the highest-ranked of its
-causes* says; or hand it on.
+Each cycle, the mentions source SHALL take each mention it lists or reads by id down the first
+path that applies: dropped, or kept off the state branch, as this file's public-store
+rules say; released, as *A waiting mention no run can answer is released* or *A waiting mention is
+read by its id* says; skipped while a run answers it; left unhanded where a read of it
+or its author's access fails; held back for what *A held mention is held for the
+highest-ranked of its causes* ranks; or handed on.
+
+#### Scenario: A mention whose read by id fails is left unhanded
+
+- **WHEN** a cycle's read of a waiting mention by its id fails
+- **THEN** the source does not hand it on, posts nothing, and the mention keeps waiting
 
 #### Scenario: A mention a run is answering is skipped, not held
 
@@ -492,11 +497,7 @@ back answers on its item as *A held mention is held for the highest-ranked of it
 An answer-only run, which holds no claim, SHALL look for a stop once, just before posting, not at
 `surface-adapter`'s claim checkpoints.
 
-#### Scenario: A bot's stop is honoured
 
-- **WHEN** a bot account, without write access, comments "@igor-backend stop" on an item the
-  backend Igor holds
-- **THEN** the Igor stops, as `work-claiming` reads a stop from anyone
 
 #### Scenario: A stop that mentions the Igor
 
@@ -737,6 +738,14 @@ role's operators.
 - **AND** it does not quote the condition's cure key, the seat's id or the name of the variable
   that should hold the token
 
+#### Scenario: A pause reply names no refused command or host path
+
+- **WHEN** a condition about a command the role refuses stops the role's claimed work but not its
+  answers, a second condition, about a credential file missing from the Igor's host, stops the
+  role's answers, and someone with write access mentions the Igor
+- **THEN** the pause reply, given for the second condition, names neither the refused command nor
+  the file's path
+
 #### Scenario: A failure reply names no seat
 
 - **WHEN** an answer-only run fails because its seat's token is unset, and is not a probe run
@@ -810,14 +819,7 @@ and the run holds the seat's token.
 - **THEN** the Igor answers from reading the code, and runs none of the role's `commands` on the
   pull request's head
 
-### Requirement: A role that may not comment answers no mention
 
-An Igor whose role's `allow` lacks `comment` SHALL NOT answer a mention.
-
-#### Scenario: A role that may not comment answers nothing
-
-- **WHEN** an Igor whose role's `allow` lacks `comment` is mentioned with a question
-- **THEN** it posts nothing in answer to the mention
 
 ### Requirement: Authority to instruct is write access on the artifact
 

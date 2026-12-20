@@ -177,8 +177,11 @@ First(S) == CHOOSE x \in S : TRUE
 
 Visible(m) == now >= Post[m] + Lag[m]
 Answered(m) == replies[m] >= 1
-\* The role answers a writer's mention only where it may comment
-\* (*A role that may not comment answers no mention*).
+\* The role answers a writer's mention only where it may comment: of the
+\* definition of a mention the role would handle in *A mention waits until
+\* it is answered*, the model keeps only these two conditions. The others, a
+\* bot author and a seat-file pull request, leave a mention unhandled as a
+\* non-writer's is, so Writer = FALSE stands for them.
 WouldAnswer(m) == Writer[m] /\ CanComment
 \* Task 3.3: a run the process holds in memory is answering the mention.
 \* With InMemoryCheck, the source skips such a mention, keeping it waiting.

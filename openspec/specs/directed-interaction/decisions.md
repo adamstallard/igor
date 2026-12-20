@@ -156,15 +156,15 @@
   so the log cannot tell a later cycle that a run is still answering a mention. The process's
   memory survives that loss, so checking its own runs there, those going and those ended since the
   current cycle read the mention, leaves no case where a mention gets two answers. Checking only the runs going
-  is not enough: TLC found a run that replied and ended after the cycle's read, before the cycle
-  started a run, so the cycle, holding a read made before the reply, started a second. A process that replaces a crashed one starts with no run going, since the
-  crash ended them all. No other process can start a second run: under #242, which archives before this change, one
+  is not enough: a run can reply and end after the cycle's read and before the cycle starts a run,
+  and the cycle, holding a read made before the reply, would start a second. A process that replaces a crashed one starts with no run going, since the crash ended them all, so its empty memory misses no run that could still reply. No other process can start a second run: under #242, which archives before this change, one
   process serves a role, and a displaced process stops its workers before any of them makes a further
   claim, publication or post, and a reply a worker posted before then answers the mention, so the mentions
   source skips it. The TLA+ model, which has one serving process, checks the in-memory check:
   with it off, TLC finds two replies to one mention (`model/negative/NoInMemoryCheck.cfg`).
   Evidence: every run's transcript and outcome, the execution log's records among them, are written to the state branch, [task-execution spec](../task-execution/spec.md)
   Evidence: #242's *A serving process that cannot rewrite its record stops its workers* has a displaced process stop its workers before any claim, publication or post, [#242](https://github.com/adamstallard/igor/pull/242)
+  Evidence: the in-memory check is needed: with it off, TLC finds two replies to one mention, [NoInMemoryCheck.cfg](../../changes/directed-interaction/model/negative/NoInMemoryCheck.cfg)
 - **Rationale: A public store's mention of unknown visibility is kept off the state branch.**
   A visibility read can fail for a moment, as any GitHub read can, and dropping the mention would
   then lose a request from a public repository for good on one bad read. Keeping it in the waiting set would write it to the
