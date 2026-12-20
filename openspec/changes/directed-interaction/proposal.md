@@ -164,6 +164,8 @@ Explicitly out of scope:
   held, the only comments posted on a candidate are replies to a mention.
 - `role-config`: a role file gains `conversation_share` and `requester_share`.
 - `work-claiming`: a reply to a mention is posted without a claim.
+- `work-discovery`: losing the state branch may lose a waiting mention; `directed-interaction`
+  says which.
 - `surface-adapter`: an adapter finds the comments, reviews and item bodies that mention the Igor, with their author as
   the requester; reads whether a party may write to a repository; and posts replies in which no
   `@` notifies anybody, by a rule that also covers the issues `mention-work` has the adapter open.

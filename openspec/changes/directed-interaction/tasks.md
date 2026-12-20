@@ -380,7 +380,9 @@
 
 - [ ] 8.1 Build an escaper in the GitHub adapter that every reply to a mention goes through, as
       `surface-adapter`'s *A reply or issue a tracker adapter posts notifies nobody* says;
-      `mention-work` puts the issues it opens through the same escaper. It first turns every HTML entity GitHub decodes to `@`, such
+      Put the chat workflow's issue body (`chatIssueBody` in `src/chat.ts`), which may quote
+      a person's message, through it too; `mention-work` will put the issues it opens through it.
+      The escaper first turns every HTML entity GitHub decodes to `@`, such
       as `&#64;`, `&#x40;` and `&commat;`, outside code into `@` (`&#64;name` still mentions,
       8.2), then write U+200B (zero-width space) right after every `@`
       outside fenced code blocks and inline code spans, since GitHub does not turn an `@` inside code into a mention

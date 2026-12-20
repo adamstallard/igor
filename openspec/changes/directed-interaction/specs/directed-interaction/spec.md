@@ -128,10 +128,10 @@ unanswerable, posting nothing, and the cycle report SHALL name it.
 
 The mentions source SHALL keep a watermark of its own, which neither `work-discovery`'s
 *Watermarks reduce reconsideration without governing it* nor `visibility-guard`'s *An unanswered
-visibility read at a cycle leaves its repository unworked* governs. Each cycle SHALL move it to
-the time of its listing read, past waiting mentions, read by id, save when a
-listing read or the lore store's visibility read fails. It SHALL stay below a new mention a
-public store keeps off the state branch.
+visibility read at a cycle leaves its repository unworked* governs. Each cycle SHALL move it to its
+listing read, past waiting mentions, which it reads by id. It SHALL stay put when a listing or the
+lore store's visibility read fails, and below a mention the public-store rule on unknown
+visibility holds.
 
 #### Scenario: A failed listing keeps the watermark where it was
 
@@ -177,12 +177,13 @@ look-back, and also one in a repository the source no longer reads.
 - **THEN** the restarted source still has the mention waiting, reads it by id,
   and releases it as *A waiting mention no run can answer is released* says
 
-### Requirement: A repository that joins the mentions source's reads is read back
+### Requirement: A repository joining or leaving the mentions source's reads is read with no gap
 
 When a repository joins those the mentions source reads because the Igor's App holds an open pull
-request or issue there, the source SHALL read that repository's changes back to when the oldest
-open pull request or issue the App holds there was created, but no further back than 30 days, since
-search may list such an item late, so mentions on it can predate the joining.
+request or issue there, the source SHALL read its changes back to when the oldest such item was
+created, but no further back than 30 days, since the search finding the App's open items may list
+one late. A repository SHALL leave those reads only once a cycle begun after its last such item
+closed has listed its changes since the watermark.
 
 #### Scenario: A mention made before the repository joined is found
 
@@ -197,6 +198,14 @@ search may list such an item late, so mentions on it can predate the joining.
 - **WHEN** a repository joins the source's reads, and the oldest open issue the Igor's App holds
   there was created 40 days before
 - **THEN** the source reads that repository's changes back 30 days, not 40
+
+#### Scenario: A mention made just before the Igor's last item there closes is found
+
+- **WHEN** someone with write access mentions the Igor on its pull request in a repository its
+  role's `sources` do not name, and that pull request, its last open item there, merges before
+  the next cycle
+- **THEN** the next cycle still lists the repository's changes since the watermark, finds the
+  mention, and only then stops reading the repository
 
 ### Requirement: A mentions source with no watermark finds what still waits
 
@@ -557,11 +566,11 @@ marked approximate where a `seat-budget` handoff would mark it, or nothing where
 stated; for a spent share or requester's part, that the answer waits for room. Other causes get no
 reply.
 
-#### Scenario: A paused role says what would cure it
+#### Scenario: A paused role names the kind of fault
 
 - **WHEN** a condition stops the role, and someone with write access mentions the Igor
-- **THEN** the mentions source replies, linking the mention, that the role is paused and what would
-  cure it, naming the kind of fault and no cure key
+- **THEN** the mentions source replies once, linking the mention, that the role is paused and the
+  kind of fault that stops it, naming no cure key, as *A fixed-text reply names no cure key* says
 
 #### Scenario: A role stopped by another rule says why
 
@@ -779,8 +788,7 @@ An Igor whose role's `allow` lacks `comment` SHALL NOT answer a mention.
 An Igor SHALL answer a mention only from a party with write access to the repository the mention
 was made in; organization membership does not count. The Igor SHALL ignore any other mention, and
 any from a bot account. A `work-claiming` stop, or a go-ahead lifting one, though it may name the
-Igor, is not read as a mention, and SHALL still be read from anyone, bots included, as
-`work-claiming` reads it.
+Igor, SHALL NOT be read as a mention; `work-claiming` reads it.
 
 #### Scenario: A stranger's mention gets no answer and no work
 

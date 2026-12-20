@@ -2,12 +2,11 @@
 
 ### Requirement: A mention's candidate is answered without the lane or model stage
 
-A candidate from `directed-interaction`'s mentions source SHALL bypass the lane and the model stage
-and get past the held, in-flight and closed skips and the deferral gate, which *An item held by
-another party is never a candidate*, *Items with work already in flight are skipped*, *A closed
-item is never a candidate* and *An item handed back is not re-worked until something answers* set,
-since answering works nothing. Triage SHALL record it as a skip, with why, and the mention SHALL be
-answered.
+A candidate from `directed-interaction`'s mentions source SHALL bypass the lane, the model stage
+and the deferral gate *An item handed back is not re-worked until something answers* sets, since
+answering does no work on the item. Triage SHALL record it as a skip, since it is not worked,
+with why, and leave the mention to
+`directed-interaction`'s rules for answering it.
 
 #### Scenario: A question outside the lane is answered
 
