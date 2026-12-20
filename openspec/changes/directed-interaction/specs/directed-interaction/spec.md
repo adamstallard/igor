@@ -73,12 +73,17 @@ answered, released as unanswerable, or dropped by a public-store rule.
 
 ### Requirement: Each cycle takes a mention down one path
 
-Each cycle, the mentions source SHALL take each mention it lists or reads by id down the first path that
-applies: dropped or kept off the state branch, as the public-store requirements
-say; released as unanswerable, as the release and read-by-id requirements say; skipped while a run
-answers it, still waiting, and for good once answered; left unhanded, still waiting, where a read
+Each cycle, the mentions source SHALL take each mention it lists or reads by id down the first path that applies: ignored, where the role would not handle it; dropped, or kept off the state
+branch and the execution log, as the public-store requirements say; released as unanswerable;
+skipped while a run answers it, and for good once answered; left unhanded, waiting, where a read
 of it, its author's access or its repository's visibility fails; held back for its top-ranked
 cause; or handed on.
+
+#### Scenario: A public store's waiting mention of unknown visibility is not released
+
+- **WHEN** the role's lore store is public, a waiting mention's repository's visibility read fails,
+  and a read shows its author has lost write access
+- **THEN** the mention stays waiting, unhanded, and the execution log gets no record of it
 
 #### Scenario: A mention whose read by id fails is left unhanded
 
@@ -98,12 +103,12 @@ cause; or handed on.
 
 ### Requirement: A waiting mention no run can answer is released
 
-The source SHALL mark unanswerable a waiting mention no run is answering, recording it in the
-execution log, and the cycle report SHALL name it, once a read shows its author lacks write
-access, or once one kind of read has failed for 24 hours with none of that kind succeeding since:
-of the mention, a failed one being as `surface-adapter`'s *A tracker adapter reads a mention by its
-id* defines; of its author's write access; or, with the lore store private, of its repository's
-visibility.
+On the release path of *Each cycle takes a mention down one path*, the source SHALL mark a
+mention unanswerable, in the execution log and cycle report, where no run is answering it and
+either a read shows its author lacks write access or one kind of read has
+failed for 24 hours straight: of the mention, failing as `surface-adapter`'s *A tracker adapter reads a
+mention by its id* defines; of its author's write access; or, with the lore store private, of its
+repository's visibility.
 
 #### Scenario: A held mention whose issue was transferred is released
 
@@ -168,11 +173,11 @@ off the state branch.
 
 ### Requirement: A mention whose visibility read fails is not handed on that cycle
 
-Where the read of the lore store's own visibility fails at a cycle, the mentions source SHALL hand
-on no mention, post nothing and write nothing to the state branch, which may be public. With any
-store, a failed read of a mention's repository's visibility SHALL leave that mention unhanded and
-waiting; a later cycle's read that succeeds hands it on, unless *A waiting mention no run can
-answer is released* releases it first.
+Where the read of the lore store's own visibility fails at a cycle, the mentions source SHALL take
+no mention down a path of *Each cycle takes a mention down one path*: it hands on no mention,
+posts nothing and writes nothing to the state branch, which may be public. With the store
+private, a mention whose repository's visibility read fails SHALL stay unhanded and waiting until
+a later read succeeds or *A waiting mention no run can answer is released* releases it.
 
 #### Scenario: A failed visibility read leaves the mention waiting
 

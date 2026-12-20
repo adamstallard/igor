@@ -24,7 +24,9 @@
   a stop said while it runs does not halt it at once; the run goes on to its end, posts nothing,
   and counts as answered. That is accepted because such a run only reads and writes one reply, so
   it runs on for little time after a stop, and the reply the stop was said against is still never
-  posted. How long such runs last was not measured; this is a judgment.
+  posted. How long such runs last was not measured, so that they are short is a judgment. The
+  one stop check stays until task 3.3g measures them, once answering runs exist, and is
+  revisited if any lasts more than the keepalive interval a claimed run rereads the log at.
   Evidence: #242's *An item a worker holds is passed over, and a stop on it reaches that worker* has a running worker answer a stop at its next check for one, not at once, [#242](https://github.com/adamstallard/igor/pull/242)
 - **Rationale: An answer runs no commands on code from a fork or a bot.**
   A run that answers holds the seat's token, so running the role's commands, or loading settings
@@ -96,6 +98,16 @@
   nothing, and its mention is answered later.
     Evidence: a used-up seat can be spent again once its window resets, [seat-budget spec](../seat-budget/spec.md)
   Evidence: a condition clears when its probe item no longer meets its fault, [stuck-conditions spec](../stuck-conditions/spec.md)
+- **Rationale: Each cycle takes a mention down one path.**
+  One ordered list decides what a cycle does with a mention, and the other requirements define
+  their terms and say how long a wait lasts. Four consistency reads in a row each found a different
+  case that fell between separate rules, each stating its own outcome, so the list's order is checked by
+  TLC rather than by reading: `model/Mentions.tla`'s PathSpec takes every case a cycle can meet
+  and checks that the path the list picks satisfies each other requirement, stated on its own
+  terms. The first run found one such case: a public store's waiting mention of unknown
+  visibility, whose author had lost write access, was released, which writes it to the public
+  execution log. A public store's rule now comes before release.
+  Evidence: TLC finds no case where the path breaks another requirement, and turning off any one path breaks the invariant its configuration names, [MentionsPaths.cfg](../../changes/directed-interaction/model/MentionsPaths.cfg)
 - **Rationale: A mention waits until it is answered.**
   `docs/architecture.md` rejects a floor held behind unfinished work, because a floor held behind
   something that never clears re-reads everything newer every run. The mentions source holds

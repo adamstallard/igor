@@ -305,6 +305,11 @@
       go-ahead reading, which looks at a comment's opening and at "stop" beside an Igor's name; if
       either matches, reword the reply until neither does, for instance by putting "Answer:"
       before an opening "stop"
+- [ ] 3.3g Once answering runs exist, measure how long answer-only runs last, from their run rows'
+      start and end, and record the result in this change's design.md, or in its archived copy.
+      Task 3.3a checks for a stop only once, just before posting, on the judgment that such runs
+      are short. If the longest lasts more than the keepalive interval, after which a claimed run
+      rereads the log for a stop, file an issue to have them reread it at that interval too
 - [ ] 3.4 Before an answer-only run starts, drop from its fired lore every entry any of whose
       sources is neither the answered item's repository nor public, an internal one counting as
       not public, as

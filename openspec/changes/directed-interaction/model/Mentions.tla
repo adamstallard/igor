@@ -105,8 +105,11 @@ CONSTANTS
     MaxCloses,      \* the most items closed
     Window,         \* a source with no watermark lists mentions this many ticks old or newer
     InMemoryCheck,  \* the source skips, and triage starts no run for, a mention one of the process's runs is answering or has answered since the read
-    OneWrite        \* the source writes its watermark and its waiting set in one commit at a
-                    \* cycle's end; in the model, a loss then falls only between cycles
+    OneWrite,       \* the source writes its watermark and its waiting set in one commit at a
+                    \* cycle's end; a loss during a cycle then leaves the state a loss just
+                    \* after it does, so the model takes losses only between cycles
+    PathRulesOff    \* the paths of *Each cycle takes a mention down one path* turned off,
+                    \* {} in the change as specified; only PathSpec reads it
 
 \* Four mentions. m1 and m2 are on one item, by two writers, and m2 is listed
 \* two ticks late. m3 is on another item, posted in the same tick as m2. s1
@@ -443,4 +446,182 @@ EveryWriterAnswered ==
 \* waiting set, read again every cycle, for good.
 WaitingDrains ==
     \A m \in Mentions : <>[](m \notin Waiting)
+
+(* ------------------------- a cycle's paths ------------------------------ *)
+(***************************************************************************)
+(* PathSpec checks what one cycle does with one mention, over every case   *)
+(* a cycle can meet. The rest of this module checks a mention's life over  *)
+(* time for a few fixed mentions; this part checks, in its one initial     *)
+(* state, every combination of what a cycle can read about a mention:      *)
+(* whether it is a plain mention or a `work-claiming` stop or go-ahead      *)
+(* naming the Igor; its author; the role's `allow`; the visibility of the  *)
+(* lore store, whose repository holds the state branch, and its read;      *)
+(* the visibility of the mention's repository and its read; whether the   *)
+(* mention already waits, how its read by id went, and which read, if any, *)
+(* has failed for 24 hours; whether a run of the process is answering it   *)
+(* or a reply has answered it; the highest-ranked cause holding it; and    *)
+(* whether it is taken as a `stuck-conditions` condition's probe item, the *)
+(* item a stopped scope takes to test whether its fault is cured.          *)
+(*                                                                         *)
+(* PathOf is *Each cycle takes a mention down one path*: the first path    *)
+(* that applies, in the requirement's order. Each invariant below states   *)
+(* one other requirement on its own terms, without that order, and TLC     *)
+(* checks that the path PathOf picks satisfies it in every case. So no     *)
+(* case falls between the path list and a requirement that forbids or     *)
+(* demands an outcome. Each file negative/NoPath*.cfg turns one path off   *)
+(* and names the invariant TLC then finds violated.                        *)
+(***************************************************************************)
+
+Cases ==
+    {c \in [kind : {"mention", "stop", "goahead"}, bot : BOOLEAN, comment : BOOLEAN,
+            access : {"write", "none", "failed"},
+            storePublic : BOOLEAN, storeRead : {"ok", "failed"},
+            repoPrivate : BOOLEAN, visRead : {"ok", "failed"},
+            waiting : BOOLEAN, byId : {"ok", "failed", "dropsIgor"},
+            failed24 : {"none", "mention", "access", "visibility"},
+            running : BOOLEAN, answered : BOOLEAN,
+            cause : {"none", "stop", "rule", "seat", "share", "slots"},
+            probe : BOOLEAN] :
+                \* a read by id and a 24-hour failure exist only for a waiting mention,
+        \* and only a mention held by a rule that stops its run, "rule" (a
+        \* condition, say), is taken as a probe item
+        /\ ~c.waiting => c.byId = "ok" /\ c.failed24 = "none"
+        /\ c.probe => c.cause = "rule"
+        \* a read failed for 24 hours fails this cycle too
+        /\ c.failed24 = "mention" => c.byId = "failed"
+        /\ c.failed24 = "access" => c.access = "failed"
+        /\ c.failed24 = "visibility" => c.visRead = "failed"}
+
+\* *A mention waits until it is answered*: a mention the role would handle.
+\* An author whose write access read failed counts; one a read shows has no
+\* write access counts only while the mention already waits, so that the
+\* release path can apply to it. A mention on a seat-file pull request is
+\* left out: like a stranger's, it is never handled, which `bot` covers.
+Handled(c) ==
+    /\ c.kind = "mention" /\ ~c.bot /\ c.comment
+    /\ (c.access # "none" \/ c.waiting)
+
+On(path) == path \notin PathRulesOff
+
+\* *Each cycle takes a mention down one path*, in its order.
+PathOf(c) ==
+    IF On("storeFailed") /\ c.storeRead = "failed" THEN "nothing"
+    ELSE IF On("ignored") /\ ~Handled(c) THEN "ignored"
+    ELSE IF On("dropped") /\ c.storePublic
+            /\ (c.repoPrivate
+                \/ (c.waiting /\ c.visRead = "failed" /\ c.failed24 = "visibility"))
+         THEN "dropped"
+        \* A public store's mention of unknown visibility: a new one is kept off
+    \* the state branch, and a waiting one stays waiting, unhanded, so that
+    \* release, which writes to the execution log, never reaches it.
+    ELSE IF On("keptOff") /\ c.storePublic /\ c.visRead = "failed"
+         THEN IF c.waiting THEN "unhanded" ELSE "keptOff"
+    ELSE IF On("released") /\ c.waiting /\ ~c.running /\ ~c.answered
+            /\ (c.access = "none" \/ c.byId = "dropsIgor"
+                \/ c.failed24 \in {"mention", "access"}
+                \/ (c.failed24 = "visibility" /\ ~c.storePublic))
+         THEN "released"
+    ELSE IF On("skipped") /\ (c.running \/ c.answered) THEN "skipped"
+    ELSE IF On("unhanded")
+            /\ (c.access = "failed" \/ c.byId = "failed" \/ c.visRead = "failed")
+         THEN "unhanded"
+    ELSE IF On("held") /\ c.cause # "none" /\ ~c.probe THEN "held"
+    ELSE "handedOn"
+
+Outcomes == {"nothing", "ignored", "dropped", "keptOff", "released", "skipped",
+             "unhanded", "held", "handedOn"}
+
+\* *A held mention is told why it waits, once for each cause*: the only
+\* posts a cycle makes for a mention it does not hand on. A stop on the item
+\* and full slots get no reply, and only an author a read shows has write
+\* access gets one.
+Posts(c) == PathOf(c) = "held" /\ c.access = "write" /\ c.cause \in {"rule", "seat", "share"}
+\* After the cycle, the mention is in the waiting set.
+WaitsAfter(c) ==
+    /\ PathOf(c) \in {"skipped", "unhanded", "held", "handedOn"}
+    /\ ~c.answered
+\* The cycle writes an execution-log record of the mention.
+Logged(c) == PathOf(c) = "released"
+
+\* InState makes each invariant below a state predicate, which TLC checks
+\* as an invariant, rather than a constant one, which it checks only as an
+\* assumption.
+InState == phase \in {"idle", "triage"}
+
+\* Every case takes one path.
+OneOutcome == InState /\ \A c \in Cases : PathOf(c) \in Outcomes
+
+\* *A mention whose visibility read fails is not handed on that cycle*, its
+\* first sentence: a failed read of the lore store's own visibility hands on,
+\* posts and writes nothing.
+StoreFailWritesNothing ==
+    InState /\ \A c \in Cases : c.storeRead = "failed" => PathOf(c) = "nothing"
+
+\* *Authority to instruct is write access on the artifact* and *A stop is
+\* read as a stop, never as a request*: no answer, hold or post for a
+\* stranger, a bot, a stop or a go-ahead, nor where the role may not
+\* comment.
+OnlyHandledGoOn ==
+    InState /\ \A c \in Cases :
+        (c.kind # "mention" \/ c.bot \/ ~c.comment \/ (c.access = "none" /\ ~c.waiting))
+            => PathOf(c) \notin {"handedOn", "held", "skipped", "unhanded"} /\ ~Posts(c)
+
+\* *A mention whose repository is kept from a public store is not held*.
+PrivateUnderPublicStoreDropped ==
+    InState /\ \A c \in Cases :
+        (Handled(c) /\ c.storePublic /\ c.repoPrivate /\ c.storeRead = "ok")
+            => PathOf(c) = "dropped" /\ ~Logged(c) /\ ~Posts(c)
+
+\* *A public store's mention of unknown visibility is kept off the state
+\* branch*: a new one never waits; a waiting one stays waiting until 24
+\* hours of failed reads, then is dropped; neither gets an execution-log
+\* record or a post. Each conjunct below is an implication of its own.
+UnknownUnderPublicStoreOffBranch ==
+    InState /\ \A c \in Cases :
+        (Handled(c) /\ c.storePublic /\ ~c.repoPrivate /\ c.visRead = "failed"
+            /\ c.storeRead = "ok")
+                        => /\ (~c.waiting => (PathOf(c) = "keptOff" /\ ~WaitsAfter(c)))
+               /\ ((c.waiting /\ ~c.answered /\ c.failed24 # "visibility") => WaitsAfter(c))
+               /\ ((c.waiting /\ c.failed24 = "visibility") => PathOf(c) = "dropped")
+               /\ ~Logged(c) /\ ~Posts(c)
+
+\* *A waiting mention no run can answer is released* and *A waiting mention
+\* is read by its id*.
+WaitingReleased ==
+    InState /\ \A c \in Cases :
+        (Handled(c) /\ c.waiting /\ ~c.running /\ ~c.answered /\ c.storeRead = "ok"
+            /\ ~(c.storePublic /\ (c.repoPrivate \/ c.visRead = "failed"))
+            /\ (c.access = "none" \/ c.byId = "dropsIgor"
+                \/ c.failed24 \in {"mention", "access", "visibility"}))
+            => PathOf(c) = "released" /\ Logged(c) /\ ~Posts(c)
+
+\* *A process checks its own live runs before starting one for a mention*
+\* and *An answered mention is not answered again*.
+NoSecondAnswer ==
+    InState /\ \A c \in Cases : (c.running \/ c.answered) => PathOf(c) # "handedOn" /\ ~Posts(c)
+
+\* *A mention whose visibility read fails is not handed on that cycle*, and
+\* the failed permission read and read by id of *A mention waits until it is
+\* answered* and *A waiting mention is read by its id*: no hand-on and no
+\* post on a failed read.
+FailedReadHandsNothingOn ==
+    InState /\ \A c \in Cases :
+        (c.access = "failed" \/ c.byId = "failed" \/ c.visRead = "failed")
+            => PathOf(c) # "handedOn" /\ ~Posts(c)
+
+\* *A held mention is held for the highest-ranked of its causes*: a mention
+\* a cause holds is not handed on, save a condition's probe item.
+HeldNotHandedOn ==
+    InState /\ \A c \in Cases : (c.cause # "none" /\ ~c.probe) => PathOf(c) # "handedOn"
+
+\* *A mention waits until it is answered*: a mention the role would handle
+\* keeps waiting until answered, released or dropped, and one kept off the
+\* state branch never starts waiting.
+HandledKeepsWaiting ==
+    InState /\ \A c \in Cases :
+        (Handled(c) /\ ~c.answered /\ c.storeRead = "ok"
+            /\ PathOf(c) \notin {"released", "dropped", "keptOff"})
+            => WaitsAfter(c)
+
+PathSpec == Init /\ [][FALSE]_vars
 =============================================================================
