@@ -360,6 +360,13 @@
       `conversation_share` that answering one person's mentions may spend in the same window.
       Refuse it at load where it is 0, since every requester's mentions that would be
       answered would then wait for good; a role that should answer no one sets `conversation_share: 0` (5.1)
+- [ ] 5.1b Build the loader's accepted role-file keys, with each key's merge kind, from
+      `role-config`'s own keys plus a declaration in the module of each capability whose
+      requirements declare a key, as `role-config`'s *A role declares its sources, lane, behaviour,
+      permissions, and reviewers* says. Declare `conversation_share` and `requester_share` in the
+      module that implements `directed-interaction`, not in the single list of accepted keys in
+      `src/role.ts`; a key another change adds, such as #143's `reserve`, moves to its own module
+      in that change
 - [ ] 5.2 Conversation stops before work does when the fraction is spent
 - [ ] 5.2a Answering one person stops when their `requester_share` is spent, while others are
       still answered; their waiting mention gets 1.2h's reply, waits as 5.0
@@ -424,16 +431,21 @@
 ## 9. Archiving
 
 - [ ] 9.1 This change's `MODIFIED` copies, and its *A held mention is told why it waits, once for
-      each cause*, which uses #143's *a seat it can spend*, are written against main with the changes before it in
-      [#204](https://github.com/adamstallard/igor/issues/204)'s order archived: #143's `reserve`,
-      its wording of *A role declares its sources, lane, behaviour, permissions, and reviewers* and
-      *Merge semantics differ by field kind*, and *a seat it can spend*; #242's `workers` and its
-      scenario *An item the Igor itself holds is still a candidate*; #171's held seats; and, in
-      *Timing values are configurable with stated defaults*, the intervals #228, #143 and #242 fix
-      in code and #143's scenarios, all of which this copy carries. Just before archiving, archive
-      those changes in #204's order onto a copy of main, which needs #242 to carry #143's scenarios
-      by then (#204 asks it to), then diff each requirement this change modifies against that copy and
-      carry in any text one of them changed after these copies were written. `openspec archive`
+      each cause*, are written against main as it will stand once the changes before this one in
+      [#204](https://github.com/adamstallard/igor/issues/204)'s order have archived. Together they
+      carry what those changes add: #143's wording of *Merge semantics differ by field kind* and
+      its *a seat it can spend*; #242's scenario *An item the Igor itself holds is still a
+      candidate*; #171's wording, in `work-triage`, for seats a condition holds; and, in *Timing
+      values are configurable with stated defaults*, the intervals #228, #143 and #242 fix in code
+      and #143's scenarios. Just before archiving, archive those changes in #204's order onto a
+      copy of main, which needs #242 to carry #143's scenarios by then (#204 asks it to). Then diff
+      each requirement this change modifies against that copy, and carry in any text one of them
+      changed after these copies were written, with one exception. This change's copy of *A role
+      declares its sources, lane, behaviour, permissions, and reviewers* lists only `role-config`'s
+      own keys, so where an earlier change's copy adds a key to that list, do not carry the key in.
+      #143's `reserve` and #242's `workers` are already declared in requirements of their own, *A
+      role's reserve is raised by inheritance and never lowered* and *A role sets how many workers
+      its process runs*. `openspec archive`
       refuses a copy only for a dropped scenario, so check every sentence and key by eye, and keep
       each requirement within OpenSpec's limit of 500 characters
 - [ ] 9.4 #228 archives before this change in

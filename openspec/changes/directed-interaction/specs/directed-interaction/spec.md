@@ -997,6 +997,34 @@ at load, to the host's output, that answering is off.
 - **THEN** the first cycle after the reload drops the mention from the waiting set, posts nothing about it and
   writes no execution-log record of it, and the cycle's report names it
 
+### Requirement: A role file declares its answering shares
+
+A role file MAY set `conversation_share`, a fraction of at most 1 of the role's budget, and
+`requester_share`, a fraction of at most 1 of `conversation_share`. Each SHALL merge monotonically
+under `role-config`'s *Merge semantics differ by field kind*: a role MAY lower what it inherits and
+MUST NOT raise it, and raising it is refused at load, as is a `requester_share` of 0, which *A
+requester share of 0 is refused* covers.
+
+#### Scenario: A role may declare a conversation share
+
+- **WHEN** a role declares `conversation_share: 0.2` and inherits none
+- **THEN** the role loads, with that share
+
+#### Scenario: A role may declare a requester share
+
+- **WHEN** a role declares `requester_share: 0.25` and inherits none
+- **THEN** the role loads, with that share
+
+#### Scenario: A conversation share cannot exceed what is inherited
+
+- **WHEN** the org base sets `conversation_share: 0.1` and a role sets `conversation_share: 0.3`
+- **THEN** validation fails, as for any widened permission
+
+#### Scenario: A requester share cannot exceed what is inherited
+
+- **WHEN** the org base sets `requester_share: 0.25` and a role sets `requester_share: 0.5`
+- **THEN** validation fails, as for any widened permission
+
 ### Requirement: A requester share of 0 is refused
 
 A `requester_share`, a requester's part of `conversation_share`, of 0 SHALL be refused at load, not

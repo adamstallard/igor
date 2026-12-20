@@ -64,12 +64,15 @@ such.
 
 Inheritance SHALL merge each field by kind:
 
-- **Monotonic** for permission-shaped fields (`allow`, `commands`, `budget_share`, `reserve`,
-  `conversation_share`, `requester_share`, and the repositories and surfaces a role reaches): a
-  role MAY restrict what it inherits (raise `reserve`) and MUST NOT widen it (lower `reserve`).
-- **Override** for settings (`seat`, `workers`, and the poll, claim settle and cooldown
-  intervals): the most specific level wins.
+- **Monotonic** for permission-shaped fields (`allow`, `commands`, `budget_share`, and the
+  repositories and surfaces a role's `sources` reach): a role MAY restrict what it inherits and
+  MUST NOT widen it.
+- **Override** for settings (`seat`, `reviewers`, and the poll, claim settle and item
+  cooldown intervals): the most specific level wins.
 - **Append** for `instructions` and `lane`: levels accumulate, with lane constraints conjoined.
+
+`extends` names the base and is not merged. A key that another requirement declares for role files, here or in another capability, SHALL
+merge by the kind that requirement names.
 
 #### Scenario: Role narrows a permission
 
@@ -103,22 +106,13 @@ Inheritance SHALL merge each field by kind:
 - **THEN** the effective lane still excludes `Human`
 - **AND** no role-level declaration can remove it, because lane constraints are conjoined
 
-#### Scenario: A requester share cannot exceed what is inherited
-
-- **WHEN** the org base sets `requester_share: 0.25` and a role sets `requester_share: 0.5`
-- **THEN** validation fails, as for any widened permission
-
-#### Scenario: A conversation share cannot exceed what is inherited
-
-- **WHEN** the org base sets `conversation_share: 0.1` and a role sets `conversation_share: 0.3`
-- **THEN** validation fails, as for any widened permission
-
 ### Requirement: A role declares its sources, lane, behaviour, permissions, and reviewers
 
-A role file SHALL support: `extends`, `seat`, `workers`, `sources`, `lane`, `instructions`,
-`allow`, `commands`, `budget_share`, `reserve`, `conversation_share`, `requester_share`, and
-`reviewers`. Each `sources` entry MUST name a `tracker` and carry that tracker's own query
-verbatim. Entries failing validation SHALL be rejected.
+A role file SHALL support `extends`, `seat`, `sources`, `lane`, `instructions`, `allow`,
+`commands`, `budget_share` and `reviewers`, and each key that another requirement declares for role
+files, here or in another capability, with the merge kind it names. Each `sources`
+entry MUST name a `tracker` and carry a query in that tracker's own syntax, passed to it unchanged.
+A role file with a key or entry that fails validation SHALL be refused at load.
 
 `commands` names the shell commands a worker may run, and nothing else lets a worker run a
 command. It is declared only in role files and the bases they extend, never in the repository the
@@ -135,17 +129,13 @@ worker is working.
 - **WHEN** a role declares `commands` and an item is executed
 - **THEN** the worker may run those commands and nothing else
 
+#### Scenario: A key another capability declares is accepted
+
+- **WHEN** a role file sets `conversation_share: 0.2`, which `directed-interaction` declares
+- **THEN** the role loads, with that share merged as `directed-interaction` says
+
 #### Scenario: Source without a tracker rejected
 
 - **WHEN** a `sources` entry omits `tracker`
 - **THEN** validation fails, because a query cannot be dispatched without knowing who executes it
 
-#### Scenario: A role may declare a requester share
-
-- **WHEN** a role declares `requester_share: 0.25` and inherits none
-- **THEN** the role loads, with that share
-
-#### Scenario: A role may declare a conversation share
-
-- **WHEN** a role declares `conversation_share: 0.2` and inherits none
-- **THEN** the role loads, with that share
