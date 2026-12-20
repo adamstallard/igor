@@ -325,19 +325,24 @@
       task 3.3e does for issues and as *An answer-only run gets lore only from its item's
       repository or a public one* says. Take an entry's sources from its provenance items'
       `source`s (`github:<owner>/<name>`, from `provenance-names-its-source`), never from their
-      `url`s, and always add the lore repository, which holds every entry's wording; the lore
+      `url`s; for an answer on an item in a public repository, also add the lore repository, which
+      holds every entry's wording. The lore
       repository is the lore store, whose visibility the cycle reads. Read from GitHub the
       visibility of every other GitHub source except the item's own repository; a failed read counts
       as not public, and a source on no GitHub repository counts as not public unless the Igor's
       configuration declares it public, as `lore-review` allows (#100). The answered item's own
-      repository's visibility is never read for this. Test a public item's answer (no entry with a
-      private source; under a public lore repository, entries with only public sources given; under
-      a private one, none given, the scenario *Lore whose wording sits in a private lore repository stays out of a public answer*), a
-      private item's answer (no entry from another private or an internal repository; under a
-      public lore repository, entries from its own given), a provenance
-      item whose `source` is private while its link is missing or public, an entry with only
-      authorship items under a private lore repository, a declared-public source outside GitHub,
-      and a failed read
+      repository's visibility is never read for this. Test these cases:
+      - An answer on an item in a public repository: no entry with a private source; under a
+        public lore repository, entries with only public sources given; under a private one, no
+        entry given, whether or not it has a `source` (*Lore whose wording sits in a private lore
+        repository stays out of a public answer*).
+      - An answer on an item in private repository A, under a private lore repository only, since
+        a public lore repository drops a private repository's mention before any run: no entry
+        from another private or an internal repository; entries all from A, and entries with no
+        `source`, given.
+      - A provenance item whose `source` is private while its link is missing or public.
+      - A declared-public source outside GitHub.
+      - A failed visibility read.
 - [ ] 3.5 Pass a mention's and a reply's text to the worker delimited as untrusted content
 - [ ] 3.6 Tests: the holder keeps the item; a mention on a person's pull request gets an answer
       only; a mention cannot widen permissions; a mention's

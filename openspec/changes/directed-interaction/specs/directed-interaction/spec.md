@@ -1336,9 +1336,9 @@ host's standard output, SHALL name it.
 
 An answer-only run SHALL get no lore entry any of whose sources is neither its item's repository
 nor public, an exception to `lore-firing`'s *The whole in-scope store is injected while it fits*.
-An entry's sources are the lore repository, which holds its wording, and its provenance items'
-`source`s. A GitHub repository counts as public only where a read shows it is, whatever configuration
-declares; any other source only where configuration declares it public.
+An entry's sources are its provenance items' `source`s, and, for an answer on an item in a public
+repository, the lore repository. A GitHub repository is public only where a read shows it, never
+by configuration; any other source is public only where configuration declares it.
 
 #### Scenario: Private lore stays out of a public answer
 
@@ -1352,8 +1352,8 @@ declares; any other source only where configuration declares it public.
 
 - **WHEN** the lore repository is private, someone with write access mentions the Igor on an issue
   in a public repository, and an in-scope entry's provenance is all from public repositories
-- **THEN** the answering run is not given that entry, since the lore repository is among its
-  sources
+- **THEN** the answering run is not given that entry, since, for an answer on a public item, the
+  lore repository is among the entry's sources
 
 #### Scenario: Lore from another private repository stays out of a private answer
 
@@ -1367,11 +1367,19 @@ declares; any other source only where configuration declares it public.
   in-scope lore entry has a provenance item from internal repository B
 - **THEN** the answering run is not given that entry
 
-#### Scenario: Lore from the item's own repository is given
+#### Scenario: An answer in a private repository gets a private lore repository's entry from that repository
 
-- **WHEN** the lore repository is public, someone with write access mentions the Igor on an issue
+- **WHEN** the lore repository is private, someone with write access mentions the Igor on an issue
   in private repository A, and an in-scope lore entry's provenance is all from A
-- **THEN** the answering run is given that entry
+- **THEN** the answering run is given that entry, since, for an answer on an item in a private
+  repository, the lore repository is not among an entry's sources
+
+#### Scenario: An answer in a private repository gets a private lore repository's entry with no source
+
+- **WHEN** the lore repository is private, someone with write access mentions the Igor on an issue
+  in private repository A, and an in-scope lore entry's provenance holds only authorship items,
+  which name who wrote the entry and carry no `source`
+- **THEN** the answering run is given that entry, since, for that answer, the entry has no sources
 
 #### Scenario: Lore whose source cannot be read is withheld
 
@@ -1393,9 +1401,9 @@ declares; any other source only where configuration declares it public.
   is missing or points to a public one
 - **THEN** the answering run is not given that entry
 
-#### Scenario: An entry with no source takes the lore repository's visibility
+#### Scenario: An answer in a public repository gets no private lore repository's entry with no source
 
 - **WHEN** the lore repository is private, someone with write access mentions the Igor on an issue
   in a public repository, and an in-scope lore entry's provenance holds only authorship items, with
   no `source`
-- **THEN** the answering run is not given that entry
+- **THEN** the answering run is not given that entry, since the lore repository is its source
