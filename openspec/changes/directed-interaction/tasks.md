@@ -39,9 +39,9 @@
       watermark misses changes GitHub lists late in the same way, with no such margin, which [#252](https://github.com/adamstallard/igor/issues/252)
       fixes separately; this task does not. The source matches
       `@<account>`, the account's `[bot]` suffix dropped, ignoring case, with no letter, digit or
-      `_` just before the `@` and no letter, digit or hyphen just after the account name, and not in a quoted line or in
-      code. On 2026-12-13 GitHub treated as a mention an account written after `.` or `-`, and
-      not one written after a letter, digit or `_` (issues 55 and 57 of igor-throwaway-tests). Never use GitHub search to find mentions: a search for mentions of an App's bot account finds none
+      `_` just before the `@` and no letter, digit or hyphen just after the account name, which would continue a longer account name, and not in a
+      URL, a quoted line (one starting `>`), or inline or fenced code. On 2026-12-13 GitHub treated `@<account>` as a mention where `.` or `-` came just
+      before the `@`, and not where a letter, digit or `_` did (issues 55 and 57 of igor-throwaway-tests). Never use GitHub search to find mentions: a search for mentions of an App's bot account finds none
 - [ ] 1.1b Each cycle, read by id each waiting mention, and choose its path under *Each cycle takes a mention down one path* from what that read returns, whether or not its repository is still one the source reads (1.2e), handing it on a single time even where a listing also returns it; read a mention in an item's body, which has no id of its own, at its item's
       address. Do not follow redirects, and count a redirect as a failed read: a transferred issue
       answers its old address with `301`, and its comments' old ids answer `404` (design.md). Where
@@ -62,8 +62,9 @@
       is public and a waiting mention's repository is private or internal, as when the store was
       made public while the mention waited, drop the mention from the waiting set with no
       execution-log record: the execution log lives on the state branch, which is then public, and
-      `visibility-guard` writes nothing there about such a repository but its runs' structured
-      rows, and a dropped mention has no run behind it, so it gets no record there. Name the mention in the cycle report instead, which is written
+      `visibility-guard` writes there about such a repository only the repository's visibility
+      condition and the structured rows of runs on it. The mentions source keeps to that limit, and
+      a dropped mention opens no condition and has no run behind it, so it gets no record there. Name the mention in the cycle report instead, which is written
       to the host's output, not the state branch. Its earlier records stay in the branch's
       history; dropping it stops any further one. With the store public, a mention whose
       repository's visibility cannot be read is neither dropped nor kept waiting: hold the mentions

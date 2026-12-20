@@ -27,6 +27,12 @@ author's write access before handing a mention on to triage. It SHALL read the c
   on, and the App's installation no longer covers that repository
 - **THEN** the mentions source does not read that repository for mentions
 
+#### Scenario: A repository on an account no source is on is not read
+
+- **WHEN** the Igor's App opened an issue, still open, in a repository owned by an account that
+  owns none of the repositories the Igor's role's `sources` name
+- **THEN** the mentions source does not read that repository for mentions
+
 #### Scenario: Mentioned on an item discovery would not return
 
 - **WHEN** a person with write access mentions the Igor on an item outside its query
@@ -207,12 +213,25 @@ repositories that *An Igor learns it was addressed by being mentioned* names.
 
 ### Requirement: The mentions source keeps a watermark of its own
 
-The mentions source SHALL keep its own watermark, which no rule of `work-discovery` or
-`visibility-guard` governs. Each cycle SHALL move it to the time, by GitHub's
-clock, the cycle's listing reads began, past any waiting mention, which the waiting set keeps. It
-SHALL not move when a listing read or the lore store's visibility read fails, nor past a mention
-that *A public store's mention of unknown visibility is kept off the state branch* keeps off,
-until that rule's 24 hours pass.
+Each cycle SHALL move the mentions source's own watermark to the GitHub time its listing reads
+began. It SHALL pass a waiting mention, since the waiting set keeps it, even one whose visibility
+read failed, an exception to `visibility-guard`'s *An unanswered visibility read at a cycle leaves
+its repository unworked*. It SHALL not move when a listing read or the lore store's visibility
+read fails, nor pass a mention kept off a public store's state branch before 24 hours of failed
+reads.
+
+#### Scenario: A failed read of the store's visibility keeps the watermark where it was
+
+- **WHEN** a cycle's read of the lore store's visibility fails
+- **THEN** the watermark does not move that cycle, since without that read the source cannot tell
+  which mentions it may record on the state branch, as *A cycle that cannot read its lore store's
+  visibility leaves every mention untouched* says
+
+#### Scenario: A kept-off mention holds the watermark for 24 hours
+
+- **WHEN** the lore store is public and a new mention's repository's visibility read keeps failing
+- **THEN** the watermark stays below the mention, as *A public store's mention of unknown
+  visibility is kept off the state branch* says, until 24 hours of failed reads pass
 
 #### Scenario: A failed listing keeps the watermark where it was
 
