@@ -504,6 +504,12 @@ unanswerable, or where the source released it. The Igor SHALL NOT answer it agai
 - **THEN** the Igor does not answer it again, and a new comment mentioning the Igor is how to
   ask again
 
+#### Scenario: A run row saying it replied answers the mention before the reply is seen
+
+- **WHEN** the row of the run a mention started says the run replied, and no read yet shows the
+  reply
+- **THEN** the mention is answered, and no second run starts for it
+
 #### Scenario: A reply makes the mention answered
 
 - **WHEN** the Igor replied to a mention, linking it, and the item comes back through the
@@ -918,8 +924,9 @@ the seat's token.
 
 ### Requirement: Authority to instruct is write access on the artifact
 
-An Igor SHALL answer a mention only from a party with write access to the repository the mention
-was made in; organization membership does not count. 
+A mention's author SHALL have the write access that *A mention the role would handle* requires on
+the repository the mention was made in, which is the artifact this requirement's title means, and
+organization membership SHALL NOT stand in for it.
 
 #### Scenario: Authority is read per repository
 
@@ -1030,6 +1037,20 @@ A mention SHALL wait for room while every seat the role can spend has reached it
 - **WHEN** answering runs have spent the role's `conversation_share` of its budget
 - **THEN** the Igor stops answering and work continues
 - **AND** the mention is not passed over, and is answered once the share allows
+
+#### Scenario: A seat with room takes the answer when another is at its share
+
+- **WHEN** answering spend on one of the role's seats has reached the `conversation_share` fraction
+  of what the role may spend from that seat in the seat's window, and another seat the role can
+  spend is still below it
+- **THEN** the mention's run starts on the seat with room
+
+#### Scenario: A run under way may pass the share
+
+- **WHEN** an answering run starts on a seat whose answering spend is just below its share, and the
+  run's row records spend that takes the seat past it
+- **THEN** all of that spend counts toward the seat's answering spend, none of it dropped for
+  passing the share, and no further answering run starts on that seat in that window
 
 #### Scenario: An unset share leaves only the budget
 

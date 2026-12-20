@@ -1,5 +1,17 @@
 # directed-interaction: constraints, rejected alternatives and rationale
 
+## Constraints
+- **Constraint: The waiting-set rules (*Each cycle takes a mention down one path*, *Where the later paths of a mention apply*, *A mention waits until it is answered*, *An answered mention is not answered again*, *The waiting mentions are kept on the state branch*, *A mentions source with no watermark finds what still waits*, and `work-discovery`'s *State is a cache and correctness never depends on it*) stay spread across those requirements, one requirement per path with the path list giving only the order, though they draw findings asking to gather each path's effect on the waiting set, or what a lost state branch costs, into one requirement.**
+  Because: each shape drifted, the conditions split across requirements drifting from each other and the path list's copies of them drifting from the requirements defining them, while TLC, the TLA+ model checker, checks through the PathSpec property of the change's `model/Mentions.tla` how the paths combine, whichever requirement states each.
+  Evidence: the round-8 consistency read found a path's condition split across requirements drifting, so each condition was copied into the path list, [commit 1d8ece09](https://github.com/adamstallard/igor/commit/1d8ece09d0e76eb0f36baaf048dd55a2455080cc); the round-10 read found those copies drifting from the requirements defining them, so the list was cut back to the order, [commit f5aab1f4](https://github.com/adamstallard/igor/commit/f5aab1f41c854dd688fdb951073d45326a2882ec)
+  Holds while: no read finds a new kind of finding in it, the set of rules the title names, a new kind being one the title does not list.
+  Paths: openspec/specs/directed-interaction/spec.md, openspec/specs/work-discovery/spec.md
+- **Constraint: The exceptions to other capabilities' rules (*An answer-only run reads for a stop once, just before posting*, *An answer-only run gets lore only from its item's repository or a public one*, *A mention's candidate is not passed over for a worker on its item*) stay stated in those requirements, not in `MODIFIED` copies of the rules they except, though they draw findings that an excepted rule still reads as unconditional in its own spec.**
+  Because: a whole copy of another capability's requirement is overwritten by any change archived later that carries its own copy, so the exception would be lost, while the excepting requirement's reference to the excepted rule would not.
+  Evidence: two open changes ordered after `directed-interaction` carry whole copies of role-config's key list that leave out keys other changes add, [lore-search's copy](https://github.com/adamstallard/igor/blob/a9a4644c586cd66fc48ccd0a5822ac1ca6849251/openspec/changes/lore-search/specs/role-config/spec.md#L5), [signed-publishing's copy](https://github.com/adamstallard/igor/blob/140c50b88199beb3b7b1e88b7942f60e779c29ce/openspec/changes/signed-publishing/specs/role-config/spec.md#L83)
+  Holds while: no read finds a new kind of finding in it, the set of exceptions the title names, a new kind being one the title does not list.
+  Paths: openspec/specs/directed-interaction/spec.md
+
 ## Rationale
 - **Rationale: An answer-only run gets lore only from its item's repository or a public one.**
   A reply can repeat any lore its run was given, and it reaches every reader of the answered
@@ -121,14 +133,6 @@
   the public store's state branch. So the public-store paths come before release.
   Evidence: with release tried before the dropped and kept-off paths, TLC finds violated UnknownUnderPublicStoreOffBranch, which holds that a public store's mention of unknown visibility gets no execution-log record: release writes one for a waiting such mention whose author has lost write access, [NoPublicPathsFirst.cfg](../../changes/directed-interaction/model/negative/NoPublicPathsFirst.cfg)
   Evidence: TLC finds no case where the path breaks another requirement, and turning off any one path breaks the invariant its configuration names, [MentionsPaths.cfg](../../changes/directed-interaction/model/MentionsPaths.cfg)
-- **Rationale: A mention the role would not handle is ignored.**
-  The ignored path names a waiting mention it drops in the cycle report but writes no
-  execution-log record. A waiting mention stays a mention the role would handle whatever later
-  reads show, so it takes the ignored path only once its role stops answering, by a
-  `conversation_share` set to 0 or `comment` removed from its `allow`. A record for each such
-  mention would only repeat what the role file says.
-  Evidence: with the ignored path turned off, TLC finds a mention the role would not handle handed on, [NoPathIgnored.cfg](../../changes/directed-interaction/model/negative/NoPathIgnored.cfg)
-  Evidence: a role whose answering is off already says so once, in the host's output at load, under *A conversation share of 0 turns answering off*, [directed-interaction spec](../../changes/directed-interaction/specs/directed-interaction/spec.md)
 - **Rationale: A mention waits until it is answered.**
   `docs/architecture.md` rejects a floor held behind unfinished work, because a floor held behind
   something that never clears re-reads everything newer every run. The mentions source holds
