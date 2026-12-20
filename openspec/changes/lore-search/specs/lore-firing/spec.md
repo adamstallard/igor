@@ -96,12 +96,12 @@ repository and as public for the item's.
 
 ### Requirement: No entry reaches a run more visible than its sources
 
-No lore entry of any scope SHALL fire into, or be returned by `igor lore-search` to, a run whose
-item's repository, or for a Linear item its work repository, is more visible than one of the
-entry's sources. Those are the repositories its provenance items' `source`s name, or the lore
-repository where no item has a `source`. A source SHALL count as private where its visibility
-cannot be read, or where it is no GitHub repository and the Igor's configuration does not declare
-it public.
+No lore entry SHALL fire into, or be returned by `igor lore-search` to, a run whose item's
+repository, or for a Linear item its work repository, is more visible than one of the
+entry's sources (its provenance's `source`s, else the lore repository), as `directed-interaction`'s
+*An answer-only run gets lore only from its item's repository or a public one* defines them. A
+source that rule does not count as public has the visibility a read shows, and SHALL count as
+private where none does.
 
 #### Scenario: A global entry from a private repository is withheld from a public item's run
 
@@ -142,8 +142,9 @@ it public.
 - **THEN** this requirement does not withhold the entry, so it fires into the run unless another
   rule withholds it
 - **AND** where the run only answers a mention, `directed-interaction`'s *An answer-only run gets
-  no lore more private than its item* withholds it, since that rule also withholds lore from a
-  private repository other than the item's own
+  lore only from its item's repository or a public one* withholds it, since that rule withholds
+  lore whose source is neither the item's own repository nor public, so an internal repository's
+  lore is withheld too
 
 ### Requirement: A run's ledger row counts the entries kept from it for visibility
 

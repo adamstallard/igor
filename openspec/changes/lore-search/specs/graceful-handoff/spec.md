@@ -188,11 +188,12 @@ private repository it concerns (`lore-firing`) and it is not about a way of work
 
 ### Requirement: A question kept out of the handoff stays out whatever asks for it
 
-A question that *A question whose context some readers cannot see is held back* keeps out of the
-handoff, or that `lore-firing` asks on a more private repository's questions branch, SHALL not be
-stated in the handoff even where another rule, such as `directed-interaction`'s *Ambiguity is
-asked about rather than guessed at*, would have the handoff state it; the handoff still says that
-a question waits or stops the work.
+The handoff SHALL NOT state a question that *A question whose context some readers cannot see is
+held back* keeps out of it, or one the Igor asks under `lore-firing` on a more private
+repository's questions branch, even where another rule would have it stated, such as
+`directed-interaction`'s *Ambiguity is asked about rather than guessed at*, which pull request #257
+adds. The handoff still says that a question waits for an answer, or that one stops the work,
+whichever applies.
 
 #### Scenario: An ambiguity whose context is hidden is not stated
 
