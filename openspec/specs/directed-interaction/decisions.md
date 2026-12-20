@@ -34,9 +34,10 @@
   the token. A fork's code comes from its author, who may have no write access. A bot's commits,
   such as Dependabot's dependency updates, bring in code no person wrote, and the bot's own
   permission read shows no write access. The Igor's own App's commits are excluded: they come from
-  the role's own runs, whose commands the role already runs. A commit made in GitHub's web
-  interface, such as an "Update branch" merge, names GitHub's `web-flow` account as committer,
-  which has no write access, so an answer on such a pull request runs no commands. Running none
+  the role's own runs, whose commands the role already runs. A merge into `main` made in GitHub's
+  web interface named GitHub's `web-flow` account as committer when measured, and other commits
+  the web interface makes, such as an "Update branch" merge or an edit, are assumed, unmeasured,
+  to do the same. `web-flow` has no write access, so an answer on such a pull request runs no commands. Running none
   costs only the answer's quality. A rule judging such a commit by its author alone is left out:
   how often answers meet such pull requests is not measured, and the rule would add a case to a
   check that guards the seat's token.
@@ -190,9 +191,9 @@
   memory survives that loss, so checking its own runs there, those going and those ended since the
   current cycle read the mention, leaves no case where a mention gets two answers. Checking only the runs going
   is not enough: a run can reply and end after the cycle's read and before the cycle starts a run,
-  and the cycle, holding a read made before the reply, would start a second. A process that replaces a crashed one starts with no run going, since the crash ended them all, so its empty memory misses no run that could still reply. No other process can start a second run: under #242, which archives before this change, one
+  and the cycle, holding a read made before the reply, would start a second. A process that replaces a crashed one has no run in its memory, yet no run of its predecessor can still reply: a worker never posts, since the loop posts each reply (task 3.3) and the crashed process's loop is gone, and #242's *A process that takes over ends its predecessor's surviving workers* ends any worker a killed predecessor left running before the new process starts a run. No other process can start a second run: under #242, which archives before this change, one
   process serves a role, and a displaced process stops its workers before any of them makes a further
-  claim, publication or post, and a reply a worker posted before then answers the mention, so the mentions
+  claim, publication or post, and a reply the displaced process's loop posted before then answers the mention, so the mentions
   source skips it. The TLA+ model, which has one serving process, checks the in-memory check:
   with it off, TLC finds two replies to one mention (`model/negative/NoInMemoryCheck.cfg`).
   Evidence: every run's transcript and outcome, the execution log's records among them, are written to the state branch, [task-execution spec](../task-execution/spec.md)

@@ -113,7 +113,7 @@
       the item on, so a stranger's mention never brings an item to triage
 - [ ] 1.2c The reply that answers a mention is one from the role's bot account linking it. Three
       replies the mentions source posts while a mention waits do not count as that reply: one giving only the hour a seat returns, one saying only that the role is paused, and
-      one saying only that the answer waits for `conversation_share`, all from 1.2h. At each cycle the mentions source hands on no mention that has any of the following: a row marking it unanswerable (3.3c, 1.1b), a reply that answers it as defined above, a run of the process answering it (3.3's in-memory check), or a run that a stop ended (a run row marked stopped). An unanswerable row, an answering reply and a run a stop ended each end the mention's wait; a run answering it only keeps it from being handed on. A stop is any comment `work-claiming` reads as one, whoever posted it, write access or not: a stop only withholds work, so it needs no authority, and a stop that ended the mention's own run tells the Igor to leave that work, so the mention gets nothing more. So a stop from someone without write access, ending a run of a mention by someone with write access, ends that mention's wait. A run that a condition ended writes no run row, so its mention keeps waiting, and once the condition clears a new run can answer it
+      one saying only that the answer waits for `conversation_share`, all from 1.2h. At each cycle the mentions source hands on no mention that has any of the following: a row marking it unanswerable (3.3c, 1.1b), a reply that answers it as defined above, a run of the `igor serve` process serving the role answering it (3.3's in-memory check), or a run that a stop ended (a run row marked stopped). An unanswerable row, an answering reply and a run a stop ended each end the mention's wait; a run answering it only keeps it from being handed on. A stop is any stop `work-claiming` defines, a comment or the removal of the Igor's label, whoever made it, write access or not: a stop only withholds work, so it needs no authority, and a stop that ended the mention's own run tells the Igor to leave that work, so the mention gets nothing more. So a stop from someone without write access, ending a run of a mention by someone with write access, ends that mention's wait. A run that a condition ended writes no run row, so its mention keeps waiting, and once the condition clears a new run can answer it
 - [ ] 1.2d Read a comment that is a stop under `work-claiming` as a stop, never as a request, and
       a go-ahead that lifts a stop in force as a go-ahead, never as a request. A go-ahead where no
       stop is in force is an ordinary mention
@@ -284,7 +284,8 @@
       failed for any other reason, such as an unset seat token, replies with the line below, which
       answers the mention. The line may be reworded, but must keep two things. First, what is
       stuck: where the failure has a cure key, named only by its kind, such as `a seat's token is
-      unset`, as *A fixed-text reply names no cure key* says, and otherwise said in plain words.
+      unset`, as *A fixed-text reply names no cure key* says, and otherwise only as `a run failed`. In neither case quote the failure's own words,
+      which can carry a cure key, a refused command or a host path.
       Second, the invitation to mention the Igor again:
 
       ```
