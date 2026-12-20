@@ -69,7 +69,7 @@ no execution-log record.
 ### Requirement: A mention waits until it is answered
 
 After each cycle, a mention the role would handle SHALL be in the waiting set unless that cycle
-took it down the dropped or released path, took it down the kept-off path as a new mention, or
+left it untouched, took it down the dropped or released path, took it down the kept-off path when it was not yet waiting, or
 found it answered; a mention the skipped path takes while a run answers it stays in the set. A
 mention a cycle leaves untouched SHALL stay in or out of the set as it was.
 
@@ -227,10 +227,17 @@ beyond that rule, it writes nothing to the state branch, which may be public.
 
 ### Requirement: The waiting mentions are kept on the state branch
 
-The source SHALL keep the set of waiting mentions on the state branch, so a restart keeps it.
+The source SHALL keep the set of waiting mentions on the state branch, so a restart keeps it,
+writing it with the watermark in one commit at the cycle's end.
 Where the branch is lost, the source SHALL rebuild what of the set it can, as *A mentions source
 with no watermark finds what still waits* says. It MAY lose any mention that requirement's listing cannot find,
 and any mention in a repository the source no longer reads. 
+
+#### Scenario: The waiting set and the watermark are written together
+
+- **WHEN** a cycle ends having moved the watermark past a mention that now waits
+- **THEN** the source writes the waiting set and the watermark in one commit, so the branch never
+  holds a watermark past a mention its waiting set lacks
 
 #### Scenario: A lost state branch loses a mention in a repository no longer read
 
@@ -364,9 +371,9 @@ it posts nothing from its runs, this check alone keeps a mention to one run at a
 ### Requirement: An answer-only run takes a worker slot and a seat
 
 An answer-only run, one that only answers a mention, SHALL take a free worker slot and a seat as
-any worker run does under `role-process`, its mention waiting while either is lacking. An item a
-process adopted on taking over SHALL take a freed slot before the new work of a mention's run.
-Its worker SHALL run as any worker does, in a checkout of the item's repository: at the pull
+any worker run does under `role-process`, its mention waiting while either is lacking. A mention's run is
+new work, which `role-process` starts only after any item a process taking over from a predecessor
+adopted, keeping its claim. Its worker SHALL run in a checkout of the item's repository: at the pull
 request's head where the item is a pull request, and otherwise at the default branch.
 
 #### Scenario: An answer on a pull request reads its head
@@ -480,10 +487,10 @@ run, as a mention whose run crashed does. A run whose read for a stop fails writ
 ### Requirement: An answered mention is not answered again
 
 A reply from the role's bot account linking a mention answers it, unless all it says is that the
-answer waits, for a seat, a pause, or the share *Conversation is bounded by budget, not by a count
-of exchanges* sets or a requester's part of it. A mention also counts as answered, meaning not to
-be answered again, where a stop ended the run it started, or where that run's row says it replied,
-even before a read shows the reply, or marks it unanswerable. The Igor SHALL NOT answer it again.
+answer waits, for a seat, a pause, or a spent `conversation_share` or
+`requester_share`. A mention also counts as answered where a stop ended the run the mention started, where that
+run's row says it replied, even before a read shows the reply, where that row marks the mention
+unanswerable, or where the source released it. The Igor SHALL NOT answer it again.
 
 #### Scenario: A wait reply is not an answer
 
@@ -614,8 +621,8 @@ and its mention waits.
 The source SHALL hold back each mention the role would handle while one of these causes holds it,
 ranked highest first: a stop on its item; any other rule that would stop its run; no seat the
 role can spend; a spent `conversation_share` or `requester_share`; runs filling every worker slot
-or spendable seat. The highest cause alone decides the mention's reply, and a stop or full slots or seats get
-none. *How a held mention's causes are read*
+or spendable seat. The highest cause decides the mention's reply, as *A held mention is told why it waits, once for
+each cause* says. *How a held mention's causes are read*
 says how each is judged.
 
 #### Scenario: A paused role holds a mention back
@@ -898,17 +905,21 @@ the seat's token.
 
 #### Scenario: A commit made in the web interface runs no commands
 
-- **WHEN** a run answers a mention on a pull request holding a commit authored by someone with write access and
-  GitHub's `web-flow` account committed, as an edit in GitHub's web interface makes
+- **WHEN** a run answers a mention on a pull request holding a commit authored by someone with
+  write access and committed by GitHub's `web-flow` account, as a merge made in GitHub's web
+  interface is
 - **THEN** the run executes none of the role's `commands`, since the committer has no write access
+
+#### Scenario: A pull request with more commits than GitHub lists runs no commands
+
+- **WHEN** a run answers a mention on a pull request that is not from a fork and holds 300 commits
+- **THEN** the run executes none of the role's `commands`, since the commits past the 250 GitHub
+  lists go unchecked
 
 ### Requirement: Authority to instruct is write access on the artifact
 
 An Igor SHALL answer a mention only from a party with write access to the repository the mention
-was made in; organization membership does not count. While no read has shown a mention's author
-to have write access, the mention SHALL NOT be answered: *Where the later paths of a mention
-apply* leaves it unhanded while the read fails, and *A waiting mention no run can answer is
-released* releases it once a read shows none.
+was made in; organization membership does not count. 
 
 #### Scenario: Authority is read per repository
 

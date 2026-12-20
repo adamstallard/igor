@@ -19,7 +19,7 @@
   Evidence: an outside collaborator added to a private repository can read it without being a member of the organization, [GitHub docs](https://docs.github.com/en/organizations/managing-user-access-to-your-organizations-repositories/managing-outside-collaborators/adding-outside-collaborators-to-repositories-in-your-organization); internal repositories are not visible to people outside the enterprise, including outside collaborators on organization repositories, [GitHub Enterprise Cloud docs](https://docs.github.com/en/enterprise-cloud@latest/repositories/creating-and-managing-repositories/about-repositories#about-internal-repositories)
   Evidence: #216 archives after this change, #140, in the archive order, [#204](https://github.com/adamstallard/igor/issues/204)
   Evidence: `source` names where a mined item came from and is never rebuilt from its `url`, [#100](https://github.com/adamstallard/igor/pull/100)
-- **Rationale: A stop is read as a stop, never as a request.**
+- **Rationale: An answer-only run reads for a stop once, just before posting.**
   An answer-only run checks for a stop only once, just before it posts its reply (task 3.3a), so
   a stop said while it runs does not halt it at once; the run goes on to its end, posts nothing,
   and counts as answered. That is accepted because such a run only reads and writes one reply, so
@@ -245,8 +245,7 @@
   leave a mention held for two causes at once. A condition without a discriminator, such as which credential failed,
   clears only through a probe item after its cooldown; one with a discriminator also clears
   when its value changes, but the probe argument at the end of this entry is about a condition
-  without one. The source holds back every mention the role would handle, save the exceptions that
-  requirement names, such as a stop. A mention whose run the condition would not stop, as a
+  without one.  A mention whose run the condition would not stop, as a
   refused-command condition does not stop an answer-only run, is not held, since no rule then stops
   its run. A probe item is an item the stopped scope would take, and while the role takes nothing
   else, a role whose only incoming work is mentions has nothing but a held mention to probe with;

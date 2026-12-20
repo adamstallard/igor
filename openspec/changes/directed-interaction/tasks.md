@@ -371,8 +371,8 @@
       answered would then wait for good; a role that should answer no one sets `conversation_share: 0` (5.1)
 - [ ] 5.1b Build the loader's accepted role-file keys, with each key's merge kind, from
       `role-config`'s own keys plus a declaration in the module of each capability whose
-      requirements declare a key, as `role-config`'s *A role declares its sources, lane, behaviour,
-      permissions, and reviewers* says. Declare `conversation_share` and `requester_share` in the
+      requirements declare a key, as `role-config`'s *A role file accepts each key a capability
+      declares* says. Declare `conversation_share` and `requester_share` in the
       module that implements `directed-interaction`, not in the single list of accepted keys in
       `src/role.ts`; the keys main's role-config lists stay in that list, and #143's `reserve` and
       #242's `workers` stay wherever those changes put them
@@ -442,21 +442,14 @@
 - [ ] 9.1 This change's `MODIFIED` copies, and its *A held mention is told why it waits, once for
       each cause*, are written against main as it will stand once the changes before this one in
       [#204](https://github.com/adamstallard/igor/issues/204)'s order have archived. Together they
-      carry what those changes add, with one exception given below: #143's *a seat it can spend*; #242's scenario *An item the Igor itself holds is still a
+      carry what those changes add, as follows: #143's *a seat it can spend*; #242's scenario *An item the Igor itself holds is still a
       candidate*; #171's wording, in `work-triage`, for held seats, which this change's `work-triage` copy
       rewords in two lines that #171 is to adopt; and, in *Timing
       values are configurable with stated defaults*, the intervals #228, #143 and #242 fix in code
       and #143's scenarios. Just before archiving, archive those changes in #204's order onto a
       copy of main, which needs #242 to carry #143's scenarios by then (#204 asks it to). Then diff
-      each requirement this change modifies against that copy, and carry in any text one of them
-      changed after these copies were written. The exception: this change's copy of *A role declares its
-      sources, lane, behaviour, permissions, and reviewers* lists only the keys main's role-config
-      requirements declare, the intervals of *Timing values are configurable with stated defaults*
-      being among those keys; role files also accept every key that any capability's requirements
-      declare. Since role files accept such keys without the list naming them, where an earlier change's copy
-      adds a key to that list, do not carry the key in: #143's `reserve` and #242's `workers` are
-      declared in requirements of their own, *A role's reserve is raised by inheritance and never
-      lowered* and *A role sets how many workers its process runs*, which also give their merge kinds. `openspec archive`
+      each requirement this change modifies against that copy, and carry in any text that one of those changes
+      altered after these copies were written. `openspec archive`
       refuses a copy only for a dropped scenario, so check every sentence and key by eye, and keep
       each requirement within OpenSpec's limit of 500 characters
 - [ ] 9.4 #228 archives before this change in

@@ -89,8 +89,7 @@ measured, since deleting an issue takes an administrator of the repository,
 which the App is not. *A run a mention starts ends with a
 reply* assumes that a reply on an archived repository fails, which GitHub documents and was not
 measured. Each of those two rules acts on any failure, whatever error GitHub returns.
-*A stop is read as a stop, never as a request* has an answer-only run look for a stop once, just
-before posting, so a stop said during the run takes effect only at its end, which is acceptable
+Under *An answer-only run reads for a stop once, just before posting*, a stop said during the run takes effect only at its end, which is acceptable
 only if such runs are short. Task 3.3g measures how long they last once they exist. If the
 longest outlasts `surface-adapter`'s claim checkpoint interval, at which a claimed run looks for a
 `work-claiming` stop on its item, whoever does task 3.3g files an issue to have answer-only runs
