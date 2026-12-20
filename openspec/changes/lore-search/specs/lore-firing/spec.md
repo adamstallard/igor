@@ -98,10 +98,10 @@ repository and as public for the item's.
 
 No lore entry SHALL fire into, or be returned by `igor lore-search` to, a run whose item's
 repository, or for a Linear item its work repository, is more visible than one of the
-entry's sources: its provenance's `source`s, or, with none, the lore repository. A source is
-public where `directed-interaction`'s *An answer-only run gets lore only from its item's repository
-or a public one* counts it so; any other has the visibility its GitHub read shows, or else SHALL
-count as private.
+entry's sources: its provenance's `source`s, plus the lore repository where the item's
+repository is public. A source is public as `directed-interaction`'s *An answer-only run gets lore
+only from its item's repository or a public one* says; any other has the visibility a GitHub read
+shows, or else SHALL count as private.
 
 #### Scenario: A global entry from a private repository is withheld from a public item's run
 
@@ -110,9 +110,23 @@ count as private.
 - **THEN** the entry does not fire into the run and does not count toward the firing budget
 - **AND** `igor lore-search` neither returns it to that run nor counts or mentions it
 
-#### Scenario: An entry with no source takes the lore repository's visibility
+#### Scenario: A public item's run gets no entry from a private lore repository
 
-- **WHEN** an `active` `role:` entry's provenance holds only authorship items, each written by a
+- **WHEN** a run works an item in the public `o/web`, the lore repository is private, and an
+  `active` entry's provenance `source` is `github:o/docs`, a public repository
+- **THEN** the entry does not fire into the run, since the lore repository, which holds the
+  entry's wording, is among its sources
+
+#### Scenario: A private item's run gets a private lore repository's entry from that item's repository
+
+- **WHEN** a run works an item in the private `o/api`, the lore repository is private, and an
+  `active` entry's provenance `source` is `github:o/api`
+- **THEN** the entry fires into the run, since for a run on a private item the lore repository is
+  not among an entry's sources
+
+#### Scenario: A public item's run gets no sourceless entry from a private lore repository
+
+- **WHEN** an `active` entry of any scope, such as `role:`, has a provenance of only authorship items, each written by a
   person and carrying no `url` and no `source`, the lore repository is private, and a run works an
   item in the public `o/web`
 - **THEN** the entry does not fire into the run

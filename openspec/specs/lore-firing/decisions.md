@@ -63,14 +63,21 @@
   private repository must not reach a run whose work repository is public, whatever the entry's
   scope. Scope says which roles an entry is for, not who may read where it came from. The
   repositories an entry was drawn from are those its provenance items' `source`s name; whatever
-  mined an item recorded its `source`, and no `url` is parsed for one. An entry with no `source`
-  takes the lore repository as its source, which is safe however it got there. Either a person wrote it there,
-  and its words are already open to that repository's readers, whatever the person drew on. Or a
-  run proposed it there, which happens only where the lore repository is at least as private as
-  the run's sources.
+  mined a provenance item recorded its `source`, and no `url` is parsed for one. For a run on an item in a
+  public repository, the lore repository is among every entry's sources too: an entry's claim and
+  body live as a file there, and whoever can push to it, or review a proposal there, can reword the
+  entry, so wording written in a private lore repository by people who read private matter could
+  reach a public reply. For a run on an item that is not public it is not counted, as
+  `directed-interaction` rules for an answer, since that rule decides which sources are public.
+  This comparison is by visibility level, so counting it on a private item's run would change
+  nothing, while on an internal item's run it would withhold every entry under a private lore
+  repository. Not counting it means a run on an internal or private item may be given wording its
+  item's readers cannot trace; the leak this closes is the one into a public reply, which anyone
+  can read.
   Evidence: [lore-review's *A public destination refuses privately-sourced entries*](../lore-review/spec.md), the same bound applied where an entry is proposed
   Evidence: [lore-review's *The Igor proposes a run's lore entries as provisional*](../lore-review/spec.md), which proposes no run entry to a lore repository more visible than its sources
   Evidence: [#100](https://github.com/adamstallard/igor/pull/100), whose `lore-store` delta adds the `source` field and forbids reconstructing it from the `url`
+  Evidence: [lore-review's spec](../lore-review/spec.md), whose reviewers amend an entry by editing its file in the lore repository
 - **Rationale: A branch search that fails is named as not searched.**
   The Igor itself starts the inquisitor skill's Python script `branch-search`, with its own
   credentials, rather than the worker. A host may lack Python, though the deployment guide's

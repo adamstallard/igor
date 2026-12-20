@@ -14,8 +14,9 @@
       *A project entry does not fire into a more visible item's run*
 - [ ] 1.5 Firing and `igor lore-search` drop any entry with even one source more private than the
       item's repository, in the same function as 1.4. An entry's sources are the repositories its
-      provenance items' `source`s name, the field #100 adds, or the lore repository where no item
-      has a `source`; no `url` is parsed. The run's ledger row counts the entries 1.4 and 1.5 keep
+      provenance items' `source`s name, the field #100 adds, plus, where the item's repository is
+      public, the lore repository, which holds every entry's wording. No source is ever parsed from
+      a provenance item's `url`. The run's ledger row counts the entries 1.4 and 1.5 keep
       from firing, as a number alone. Tests for each scenario of *No entry reaches a run more
       visible than its sources* and *A run's ledger row counts the entries kept from it for
       visibility*
