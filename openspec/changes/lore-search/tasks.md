@@ -43,8 +43,8 @@
       in design.md the place chosen and how the command finds it. A worker off the Igor's host,
       which #242 allows, gets no channel from this change; a change that runs a worker on another host
       gives it a channel only that worker and the Igor can reach. Role validation accepts a role whose own `commands` lists `igor lore-search` though the
-      role it inherits from does not, since a role written before every worker was offered the
-      command may list it; this is an exception to role-config's rule that a role never widens the `commands` it inherits. Tests for each scenario of *An Igor runs its worker's lore
+      `commands` it inherits do not, and every worker gets the command whatever its role lists, as
+      `role-config`'s *Any worker may run the lore search* requires. Tests for each scenario of *An Igor runs its worker's lore
       searches*, *A run's search channel is kept to its worker*, `surface-adapter`'s *A command that takes no role is a person's*, *Search results never arrive as
       injected lore*, and `role-config`'s scenarios naming the command
 - [ ] 2.4 The lore search: whole-word, case-ignored matching of the question's terms against
@@ -354,13 +354,6 @@
         flagged-held item.
       - #150's `work-triage` requirement *An actionable review answers a handoff*: a MODIFIED
         delta adding that it answers no flagged-held item.
-      - `role-config`'s *A role declares its sources, lane, behaviour, permissions, and reviewers*
-        and *Merge semantics differ by field kind*: #143's `reserve` field and merge rule, #140's
-        `conversation_share`, `issue`, and `requester_share` with its scenarios *A role may declare a
-        requester share* and *A requester share cannot exceed what is inherited*, #150's
-        `workflow`, and #242's `workers`, in the first requirement's list of keys and in the second's override
-        settings. Carry nothing from #173 or
-        #153: they archive after this change and carry this change's text themselves (#204).
       - `task-execution`'s *The worker is given an explicit environment holding no credential but
         its seat's*: #175's environment, keeping `IGOR_RUN`. If #171 archives first and renames
         that requirement, modify #171's requirement instead.
