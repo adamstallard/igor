@@ -82,9 +82,10 @@
 (* file in negative/ turns off one rule, or sets Margin to 0, and TLC run  *)
 (* on it finds the violation that the file's comment names.                *)
 (*                                                                         *)
-(* HoldOnlyAnswerable switches on the words "that the role would handle"  *)
-(* in *A mention waits until it is answered*. Without it, a role whose     *)
-(* `allow` lacks `comment` keeps every writer's mention waiting for good,  *)
+(* HoldOnlyAnswerable switches on the rule that only a mention fitting     *)
+(* *A mention the role would handle* waits, from *A mention waits until it *)
+(* is answered*. Without it, the source keeps every writer's mention in a  *)
+(* role whose `allow` lacks `comment` waiting for good,                    *)
 (* read again every cycle (negative/NoHoldOnlyAnswerable.cfg, where TLC    *)
 (* finds WaitingDrains violated).                                          *)
 (***************************************************************************)
@@ -496,7 +497,7 @@ Cases ==
         /\ c.failed24 = "access" => c.access = "failed"
         /\ c.failed24 = "visibility" => c.visRead = "failed"}
 
-\* *A mention waits until it is answered*: a mention the role would handle.
+\* *A mention the role would handle*.
 \* An author whose write access read failed counts; one a read shows has no
 \* write access counts only while the mention already waits, as does a
 \* waiting mention whose text no longer names the Igor (`byId` =
@@ -628,9 +629,11 @@ HeldNotHandedOn ==
     InState /\ \A c \in Cases :
         (c.cause # "none" /\ (~c.probe \/ c.lower)) => PathOf(c) # "handedOn"
 
-\* *A mention waits until it is answered*: a mention the role would handle
-\* keeps waiting until answered, released or dropped, and one kept off the
-\* state branch never starts waiting.
+\* *A mention waits until it is answered*: where the store read succeeds, an
+\* unanswered mention the role would handle keeps waiting unless it is
+\* released, dropped or kept off the state branch; a mention the role
+\* would handle never takes the ignored path. UnknownUnderPublicStoreOffBranch
+\* checks that a mention kept off the state branch never starts waiting.
 HandledKeepsWaiting ==
     InState /\ \A c \in Cases :
         (Handled(c) /\ ~c.answered /\ c.storeRead = "ok"

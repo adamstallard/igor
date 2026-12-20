@@ -61,9 +61,9 @@
       run is behind it, and name the mention in the cycle
       report. The 24 hours are a judgment, one day of failed reads, not a measured figure. Do not
       tell why a read fails: a deleted mention or item, a transfer and the role's App leaving the
-      repository are each released the same way, after the same 24 hours. Also release, the same way, a waiting mention
-      whose author, when the author's write access is read again, has none, with no 24-hour wait. Also release, the same way and with no wait,
-      a waiting mention whose text, read by id, no longer mentions the Igor (1.1's matching), whether
+      repository are each released the same way, after the same 24 hours. Also release the same way, marking it unanswerable in
+      the execution log and cycle report but with no 24-hour wait, a waiting mention no run is
+      answering whose author, on a read after it began waiting, has no write access, or whose text, read by id, no longer mentions the Igor (1.1's matching), whether
       an edit removed it from a comment, a review or an item's body. Where the role's lore store
       is public and a waiting mention's repository is private or internal, as when the store was
       made public while the mention waited, drop the mention from the waiting set with no
@@ -246,7 +246,7 @@
 ## 3. What a mention may get
 
 - [ ] 3.1 A mention gets a reply only, never a claim, a push or a pull request. A role without
-      `comment` in its `allow` answers no mention, since *A mention waits until it is answered*
+      `comment` in its `allow` answers no mention, since *A mention the role would handle*
       counts no mention as one such a role would handle
 - [ ] 3.2 An answer-only mention from someone with write access gets past triage's held,
       in-flight and closed skips, bypasses the lane and the model stage, and is recorded as a
@@ -348,8 +348,8 @@
 - [ ] 5.1 A `conversation_share` key in the role file, merged monotonically: a role
       file that sets it above the value it inherits from the organization or a base role is
       refused at load, as for any widened permission. Where it is 0, answering is off: the role starts no answering run,
-      posts no reply that a mention waits, whether for the share, a seat or a pause, and keeps no
-      mention waiting to answer it. Igor logs once at load that answering is off. A role that comments as part of
+      posts no reply that a mention waits, whether for the share, a seat or a pause, and drops any
+      mention already waiting from the waiting set, naming it only in the cycle report. Igor logs once at load, to the host's output, that answering is off. A role that comments as part of
       its work needs this switch, since leaving `comment` out of `allow` would stop that work
       too. Measure answering runs' spend with `seat-budget`'s own count, not a separate one. The key is the fraction of
       the role's budget that answering mentions may spend, where the budget is what its

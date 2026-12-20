@@ -165,8 +165,8 @@ An untriaged candidate tied on `updatedAt` with one its own source triaged SHALL
 
 - **WHEN** a cycle triages nothing because every seat serving the role is held
 - **THEN** the source's mark does not advance past the oldest candidate left untriaged
-- **AND** the next cycle with capacity considers that candidate again, without the item needing
-  an edit
+- **AND** the next cycle with capacity considers that candidate again, with no edit to the item
+  needed
 
 #### Scenario: An untriaged item is not suppressed
 

@@ -111,7 +111,10 @@
   and checks that the path the list picks satisfies each other requirement, stated on its own
   terms. The first run found one such case: a public store's waiting mention of unknown
   visibility, whose author had lost write access, was released, which writes it to the public
-  execution log. A public store's rule now comes before release.
+  execution log. A public store's rule now comes before release. The ignored path names a waiting mention it drops
+  in the cycle report but writes no execution-log record: a waiting mention takes that path only once its role stops
+  answering, so the role then answers no one, so a
+  record for each mention would only repeat what its role file says.
   Evidence: TLC finds no case where the path breaks another requirement, and turning off any one path breaks the invariant its configuration names, [MentionsPaths.cfg](../../changes/directed-interaction/model/MentionsPaths.cfg)
 - **Rationale: A mention waits until it is answered.**
   `docs/architecture.md` rejects a floor held behind unfinished work, because a floor held behind

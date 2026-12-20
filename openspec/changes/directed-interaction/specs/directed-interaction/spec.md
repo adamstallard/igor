@@ -37,20 +37,13 @@ author's write access before handing a mention on to triage. It SHALL read the c
   read and that holds no open pull request or issue it opened
 - **THEN** the item does not reach triage
 
-### Requirement: A mention waits until it is answered
+### Requirement: A mention the role would handle
 
-A mention the role would handle names the Igor, is no stop or go-ahead, is on no open
-seat-file pull request in the lore store, and its author is no bot and has write access or
-a failed access read, in a role whose `allow` has `comment` and `conversation_share` is not 0. A
-waiting one stays one, even if its author loses access or it stops naming the Igor, until it
-stops waiting. The source SHALL keep each waiting until answered, released or dropped,
-unless a public store keeps it off.
-
-#### Scenario: A mention held back waits
-
-- **WHEN** the mentions source holds a mention back, because the role has no seat it can spend
-  or the item is stopped
-- **THEN** the mention waits, and the source's watermark moves past it
+In a role whose `allow` has `comment` and whose `conversation_share` is not 0, a mention the role
+would handle SHALL be one that names the Igor, is no stop or go-ahead, is on no open seat-file
+pull request in the lore store, and whose author is no bot and has write access or an access read
+that failed; a waiting mention stays one whatever later reads of it show, so the release path can
+reach it. In any other role, no mention SHALL be one.
 
 #### Scenario: A mention on an open seat-file pull request is not handled
 
@@ -59,6 +52,20 @@ unless a public store keeps it off.
 - **THEN** the mention does not wait, and nothing is posted on the pull request, which
   `seat-budget`'s *Igor's own seat-file notice comes only after the change lands* lets no Igor
   comment on
+
+### Requirement: A mention waits until it is answered
+
+A mention the role would handle SHALL join the waiting set when first read, save on the path that
+keeps it off the state branch, and SHALL wait until a path of *Each cycle takes a mention down one
+path* removes it: the ignored path, once its role stops answering, which drops it from the set and
+names it only in the cycle report; the dropped or released path, as that path's requirement says;
+or the skipped path, once it is answered. On every other path it SHALL keep waiting.
+
+#### Scenario: A mention held back waits
+
+- **WHEN** the mentions source holds a mention back, because the role has no seat it can spend
+  or the item is stopped
+- **THEN** the mention waits, and the source's watermark moves past it
 
 #### Scenario: A failed permission read leaves the mention waiting
 
@@ -74,11 +81,12 @@ unless a public store keeps it off.
 
 ### Requirement: Each cycle takes a mention down one path
 
-Each cycle, the mentions source SHALL take each mention it lists or reads by id down the first path that applies: ignored, where the role would not handle it; dropped, or kept off the state
-branch and the execution log, as the public-store requirements say; released as unanswerable;
-skipped while a run answers it, and for good once answered; left unhanded, waiting, where a read
-of it, its author's access or its repository's visibility fails; held back for its top-ranked
-cause; or handed on.
+Each cycle, the mentions source SHALL take each mention it reads down the first path that applies:
+ignored, where the role would not handle it; with the lore store public, dropped where the
+mention's repository is not public, or kept off the state branch where its visibility is unknown;
+released, where no run can answer it; skipped, where a run of the process is answering it or it is
+answered; left unhanded, where a read it needs fails; held, where a ranked cause holds it; or
+handed on.
 
 #### Scenario: A public store's waiting mention of unknown visibility is not released
 
@@ -104,12 +112,12 @@ cause; or handed on.
 
 ### Requirement: A waiting mention no run can answer is released
 
-On the release path of *Each cycle takes a mention down one path*, the source SHALL mark a
-mention unanswerable, in the execution log and cycle report, where no run is answering it and
-either a read shows its author lacks write access or one kind of read has
-failed for 24 hours straight: of the mention, failing as `surface-adapter`'s *A tracker adapter reads a
-mention by its id* defines; of its author's write access; or, with the lore store private, of its
-repository's visibility.
+The source SHALL mark a waiting, unanswered mention that no run of the process is answering
+unanswerable, in the execution log and cycle report, where a read shows its author lacks write
+access, where a read shows its text no longer names the Igor, or where one kind of read has failed
+24 hours straight: of the mention, as `surface-adapter`'s *A tracker adapter reads a mention by its
+id* defines failure; of its author's access; or, with the lore store private, of its repository's
+visibility.
 
 #### Scenario: A mention in a renamed repository is released
 
@@ -131,7 +139,8 @@ repository's visibility.
 
 #### Scenario: A visibility read that keeps failing is released
 
-- **WHEN** every read of a waiting mention's repository's visibility has failed for 24 hours
+- **WHEN** the role's lore store is private, and every read of a waiting mention's repository's
+  visibility has failed for 24 hours
 - **THEN** the mentions source marks the mention unanswerable, posts nothing, and no longer reads
   it, and the cycle's report names it
 
@@ -145,9 +154,7 @@ repository's visibility.
 
 Each cycle, the mentions source SHALL read by id each waiting mention, and choose its path under
 *Each cycle takes a mention down one path* from what that read returns, even where its repository is no longer one of the
-repositories that *An Igor learns it was addressed by being mentioned* names. Where that read shows
-that the mention's text no longer mentions the Igor, the source SHALL mark the mention
-unanswerable, posting nothing, and the cycle report SHALL name it.
+repositories that *An Igor learns it was addressed by being mentioned* names.
 
 #### Scenario: A mention on the Igor's last pull request in a repository is still answered
 
@@ -720,10 +727,11 @@ reply.
 
 ### Requirement: A held mention probes the condition that paused its role
 
-Once a pausing `stuck-conditions` condition's probe is due, the earliest-posted mention held
-because of that condition, among those whose own run could meet the condition's fault, such as by
-reading a seat's token, SHALL be the condition's next probe item, ahead of any discovered item,
-taken as `stuck-conditions` takes a probe item.
+Once a pausing `stuck-conditions` condition's probe is due, the earliest-posted mention held only
+by that condition and the lack of seat it makes, and whose own run could meet the condition's
+fault, SHALL be the condition's next probe item, ahead of any discovered item, taken as
+`stuck-conditions` takes a probe item. A run that reads a seat's token, for one, can meet a token
+fault.
 
 #### Scenario: A held mention is the condition's probe
 
@@ -965,10 +973,10 @@ whose run would be answering SHALL, once the share is spent, wait for room.
 
 ### Requirement: A conversation share of 0 turns answering off
 
-A `conversation_share` of 0 SHALL turn answering off: no mention is then one the role would
-handle, as *A mention waits until it is answered* defines it, so the role starts no answering run,
-posts no reply that a mention waits, whether for the share, a seat or a pause, and drops any
-mention already waiting. Igor SHALL log once, at load, that answering is off.
+A `conversation_share` of 0 SHALL turn answering off: no mention, even one already waiting, is
+then one the role would handle, as *A mention the role would handle* defines it, so the role starts no answering run
+and posts no reply that a mention waits, whether for the share, a seat or a pause. Igor SHALL log once,
+at load, to the host's output, that answering is off.
 
 #### Scenario: A conversation share of 0 turns answering off
 
@@ -977,6 +985,13 @@ mention already waiting. Igor SHALL log once, at load, that answering is off.
 - **THEN** Igor loads the role and logs once, at load, that answering is off
 - **AND** the question gets no answering run and no reply that it waits
 - **AND** the question does not wait
+
+#### Scenario: A mention waiting when the share becomes 0 takes the ignored path
+
+- **WHEN** a mention waits for a seat, and the role file is then edited to set
+  `conversation_share: 0` and the role reloaded
+- **THEN** the first cycle after the reload drops the mention from the waiting set, posts nothing about it and
+  writes no execution-log record of it, and the cycle's report names it
 
 ### Requirement: A requester share of 0 is refused
 

@@ -10,7 +10,8 @@ Builds on: visibility-guard (adamstallard/igor#220)
 Builds on: provenance-names-its-source (adamstallard/igor#100)
 
 Every change listed archives before this one, in the order #204 sets. The list follows that order
-save for #242 and #143, which it gives in the order their texts apply. #242's copy of *Timing values
+save for #242: #204 places it after #143, #113 and #171, and the list places it before all three,
+because #242's texts apply only before #143's, and #113's and #171's build on #143's. #242's copy of *Timing values
 are configurable with stated defaults* lacks #143's scenarios, and `openspec archive` refuses a copy
 that drops a scenario already in force, so #242 applies only before #143. #204 asks #242 to carry
 those scenarios; once it does, the list gives the two in #204's order.
