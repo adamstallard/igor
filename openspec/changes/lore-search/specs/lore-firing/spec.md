@@ -98,10 +98,10 @@ repository and as public for the item's.
 
 No lore entry SHALL fire into, or be returned by `igor lore-search` to, a run whose item's
 repository, or for a Linear item its work repository, is more visible than one of the
-entry's sources (its provenance's `source`s, else the lore repository), as `directed-interaction`'s
-*An answer-only run gets lore only from its item's repository or a public one* defines them. A
-source that rule does not count as public has the visibility a read shows, and SHALL count as
-private where none does.
+entry's sources: its provenance's `source`s, or, with none, the lore repository. A source is
+public where `directed-interaction`'s *An answer-only run gets lore only from its item's repository
+or a public one* counts it so; any other has the visibility its GitHub read shows, or else SHALL
+count as private.
 
 #### Scenario: A global entry from a private repository is withheld from a public item's run
 
