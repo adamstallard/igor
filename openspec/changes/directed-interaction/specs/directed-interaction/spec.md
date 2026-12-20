@@ -21,15 +21,16 @@ author's write access before handing a mention on to triage. It SHALL read the c
 - **THEN** the source's next read, which starts 150 seconds before its watermark, returns the
   pull request as a candidate whose requester is that review, with its id, link, author and text
 
+#### Scenario: A repository the App cannot act in is not read
+
+- **WHEN** the Igor's App opened an issue, still open, in a repository on an account a source is
+  on, and the App's installation no longer covers that repository
+- **THEN** the mentions source does not read that repository for mentions
+
 #### Scenario: Mentioned on an item discovery would not return
 
 - **WHEN** a person with write access mentions the Igor on an item outside its query
 - **THEN** the item reaches triage
-
-#### Scenario: A stranger cannot bring an item to triage
-
-- **WHEN** someone without write access mentions the Igor on an item outside its query
-- **THEN** the mentions source does not hand the item on, and it does not reach triage
 
 #### Scenario: A mention on a repository the role does not work in
 
@@ -146,11 +147,11 @@ the highest-ranked of its causes* holds it; and otherwise the handed-on path.
 
 ### Requirement: A waiting mention no run can answer is released
 
-Where a read shows its author lacks write access or its text no longer names the Igor, or one kind
-of read has failed 24 hours straight, a waiting, unanswered mention no run of the process is
-answering SHALL take the released path, marked unanswerable in the execution log and cycle
-report. Those reads are of the mention, failing as `surface-adapter`'s *A tracker adapter reads a
-mention by its id* defines; of its author's access; and, with a private lore store, of its
+Unless an earlier path takes it, a waiting, unanswered mention no run is answering SHALL take the
+released path, marked unanswerable in execution log and cycle report, once a read shows its
+author lacks write access, or that the mention no longer names the Igor, is a stop or go-ahead, or
+is on an open seat-file pull request, or once one read has failed 24 hours straight: of the
+mention by id (a redirect fails); of its author's access; or, with a private store, of its
 repository's visibility.
 
 #### Scenario: A held mention whose issue was transferred is released
@@ -178,6 +179,13 @@ repository's visibility.
   none
 - **THEN** the mentions source marks the mention unanswerable, posts nothing, and no longer reads it, and the cycle's report names it
 
+#### Scenario: A waiting mention edited into a stop is released
+
+- **WHEN** a mention waits for a seat, and its author edits it into a `work-claiming` stop
+- **THEN** the mentions source marks the mention unanswerable, posts nothing, hands nothing on,
+  and no longer reads it, and the cycle's report names it
+- **AND** whether the edit also stops work on the item is for `work-claiming` to say
+
 ### Requirement: A waiting mention is read by its id
 
 Each cycle, the mentions source SHALL read by id each waiting mention, and choose its path under
@@ -202,8 +210,9 @@ repositories that *An Igor learns it was addressed by being mentioned* names.
 The mentions source SHALL keep its own watermark, which neither `work-discovery`'s *Watermarks
 reduce reconsideration without governing it* nor `visibility-guard`'s *An unanswered visibility
 read at a cycle leaves its repository unworked* governs. Each cycle SHALL move it to the time its
-listing reads began; a waiting mention does not hold it. It SHALL not move when a listing read or
-the store's visibility read fails, nor past a mention taking the kept-off path.
+listing reads began, held by no waiting mention. It SHALL not move when a listing read or the
+lore store's visibility read fails, nor past a kept-off mention before 24 hours of failed reads
+of its visibility.
 
 #### Scenario: A failed listing keeps the watermark where it was
 
@@ -403,13 +412,6 @@ request's head where the item is a pull request, and otherwise at the default br
 - **THEN** no run starts for the mention, and the mention waits for a later cycle, with only the
   reply, if any, that *A held mention is told why it waits, once for each cause* gives
 
-#### Scenario: A mention that finds no free slot waits
-
-- **WHEN** every worker slot of the role's process is running, and someone with write access
-  mentions the Igor
-- **THEN** no run starts for the mention, nothing is posted, and the mention waits for a later
-  cycle
-
 ### Requirement: A mention's item is answered where it would be skipped for work
 
 A mention's candidate SHALL get past `work-triage`'s *An item held by another party is never a
@@ -501,8 +503,9 @@ a retry could succeed.
 An answer-only run's row SHALL name its mention and record it in one of three states: answered,
 where the run posted its reply or a failure reply, or a `work-claiming` stop told it to leave the
 work; unanswerable, where posting either reply failed; or waiting, where the run failed and, as
-*A failed answer-only run says so* allows, posted nothing. A run `stuck-conditions` ends, or whose
-read for a stop fails, SHALL write no row, and its mention SHALL wait for a new run.
+*A failed answer-only run says so* allows, posted nothing. A run that `stuck-conditions` ends, or
+whose read for a stop fails, SHALL write no run row; its mention SHALL stay in the waiting set
+for a new run.
 
 #### Scenario: An answer-only run's row names its mention
 
@@ -563,11 +566,6 @@ and its mention SHALL wait and be answered later.
 - **THEN** it replies, linking the mention, that it could not answer and that the person may
   mention the Igor again once the fault is fixed
 - **AND** its run row records the mention answered, and no later cycle runs for the mention again
-
-#### Scenario: A run that fails and posts nothing leaves its mention waiting
-
-- **WHEN** an answer-only run on a condition's probe item fails on that condition's fault
-- **THEN** it posts nothing, and its row records the mention waiting
 
 #### Scenario: A run that failed on the Igor's own limit tries again
 
@@ -646,7 +644,7 @@ that handed its mention on read the item, once, just before posting, and not at 
 claim checkpoints, an exception to `work-claiming`'s *Stop is unconditional and open to anyone*.
  On a stop
 the run SHALL post nothing, its row recording the mention answered; where the read fails, it SHALL
-post nothing and write no row, and its mention waits.
+post nothing and write no run row, and its mention waits.
 
 #### Scenario: A stop said before the answer is posted
 
@@ -668,12 +666,6 @@ role can spend; a spent `conversation_share` or `requester_share`; runs filling 
 or spendable seat. The highest cause decides the mention's reply, as *A held mention is told why it waits, once for
 each cause* says. *How a held mention's causes are read*
 says how each is judged.
-
-#### Scenario: A paused role holds a mention back
-
-- **WHEN** a condition that stops answer-only runs, such as one about an unset token on every seat
-  the role could answer on, pauses the role, and someone with write access mentions the Igor
-- **THEN** the mentions source holds the mention back, and it waits
 
 #### Scenario: A condition on every seat holds a mention for the condition, not the seat
 
@@ -834,9 +826,9 @@ would mark it, or nothing where none can be stated; for a spent share, that it w
 
 ### Requirement: Some held causes get no reply
 
-A held mention SHALL get no reply for a rule on its item alone, such as a stop, since naming that
-rule on a public item could tell anyone why the item is held, nor for runs filling every worker
-slot or spendable seat, which soon free.
+A held mention SHALL get no reply for a rule that holds only its item, such as a stop on it, since
+some such rules hold an item for a reason its readers must not see and one reply for all would
+name them; nor for runs filling every worker slot or spendable seat, which soon free.
 
 #### Scenario: Full slots get no reply
 
@@ -1073,9 +1065,9 @@ tracker adapter posts notifies nobody* says, so injected words cannot make the I
 ### Requirement: Conversation is bounded by budget, not by a count of exchanges
 
 Each answer-only run's execution-log row SHALL mark it as answering. No answer-only run
-SHALL start on a seat where the role's answering rows' spend in the seat's window has reached
-`conversation_share`, a role-file fraction of the role's budget: what `budget_share` lets the role
-spend from each seat in each window, or, with `budget_share` unset, what the role's seats allow. Runs under way may pass the share.
+SHALL start on a seat where answering runs have used, in the seat's window, the role-file fraction
+`conversation_share` of what `budget_share` lets the role use of that seat, or of the whole seat
+with `budget_share` unset, use measured as `seat-budget` measures a role's. Runs under way may pass the share.
 A mention SHALL wait for room while every seat the role can spend has reached it.
 
 #### Scenario: A run a condition ends counts nothing toward the share

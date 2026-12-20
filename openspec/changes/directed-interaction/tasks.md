@@ -56,12 +56,14 @@
       repository are each released the same way, after the same 24 hours. Also release the same way, marking it unanswerable in
       the execution log and cycle report but with no 24-hour wait, a waiting mention no run is
       answering whose author, on a read after it began waiting, has no write access, or whose text, read by id, no longer mentions the Igor (1.1's matching), whether
-      an edit removed it from a comment, a review or an item's body. Where the role's lore store
+      an edit removed it from a comment, a review or an item's body; or whose text has become a
+      stop or a go-ahead; or whose pull request has become an open seat-file pull request in the
+      lore store. Where the role's lore store
       is public and a waiting mention's repository is private or internal, as when the store was
       made public while the mention waited, drop the mention from the waiting set with no
       execution-log record: the execution log lives on the state branch, which is then public, and
-      `visibility-guard` writes nothing there about such a repository except the `stuck-conditions`
-      condition on its visibility. Name the mention in the cycle report instead, which is written
+      `visibility-guard` writes nothing there about such a repository but its runs' structured
+      rows, and a dropped mention has no run behind it, so it gets no record there. Name the mention in the cycle report instead, which is written
       to the host's output, not the state branch. Its earlier records stay in the branch's
       history; dropping it stops any further one. With the store public, a mention whose
       repository's visibility cannot be read is neither dropped nor kept waiting: hold the mentions

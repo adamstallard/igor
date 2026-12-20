@@ -8,7 +8,6 @@
   An App's installation token reads that field as `true` for a collaborator with write access
   only and `false` for a non-collaborator.
   Evidence: measured against the live collaborator permission endpoint, [c8a9ac8](https://github.com/adamstallard/igor/commit/c8a9ac8)
-  Evidence: on 2026-12-05 an App installation token read `permission: admin` from that endpoint for an admin, which shows an installation token can call the endpoint; `user.permissions.push` was not recorded then, [igor-throwaway-tests#29](https://github.com/adamstallard/igor-throwaway-tests/issues/29) (igor-throwaway-tests is a private repository; its links open only for its collaborators)
   Evidence: on 2026-12-19 the igor-generalist App's installation token read a collaborator on adamstallard/shared-skills with only write access as `permission: write`, `role_name: write` and `user.permissions.push: true`, and on 2026-12-13 read the non-collaborator `octocat` on igor-throwaway-tests with every entry of `user.permissions` false, from the collaborator permission endpoint, [directed-interaction design](../../changes/directed-interaction/design.md)
 - **Rationale: A mention is found by reading the repositories, not by search.**
   GitHub's `mentions:` search qualifier takes a user, and an App's bot account is not one: a

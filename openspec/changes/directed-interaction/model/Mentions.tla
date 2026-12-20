@@ -508,12 +508,15 @@ Cases ==
 \* *A mention the role would handle*.
 \* An author whose write access read failed counts; one a read shows has no
 \* write access counts only while the mention already waits, as does a
-\* waiting mention whose text no longer names the Igor (`byId` =
-\* "dropsIgor", which Cases allows only for a waiting one): the
+\* waiting mention a read by id shows would not be handled were it new:
+\* it no longer names the Igor, has become a stop or go-ahead, or
+\* its pull request has become a seat-file pull request. `byId` =
+\* "dropsIgor" stands for each of these, and Cases allows it only for a
+\* waiting one. The
 \* requirement keeps a waiting mention one the role would handle until it
 \* leaves the waiting set, so that the release path can reach it. `comment`
 \* stands for a role whose `allow` has `comment` and whose
-\* `conversation_share` is not 0. A mention on a seat-file pull request is
+\* `conversation_share` is not 0. A new mention on a seat-file pull request is
 \* left out: like a bot's, it is never handled, so `bot` stands for it too.
 Handled(c) ==
     /\ c.kind = "mention" /\ ~c.bot /\ c.comment
