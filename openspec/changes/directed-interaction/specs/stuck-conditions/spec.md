@@ -26,12 +26,12 @@ so that its Igor takes the item on that requirement's checks of the log alone.
 
 ### Requirement: A run that claims nothing is held to every condition but a refused command's
 
-Save as *A refused-command condition does not govern a run that claims nothing* says, every
-condition SHALL govern a run that claims no item, such as an answer-only run, as it does one that
-holds a claim: it stops such a run starting in its scope, save where the run is that condition's probe run, and
-ends one under way.
-A fault with a cure key that such a run fails on, even before starting a worker, SHALL go on its
-run row and count toward that key's condition.
+A condition SHALL govern a run that claims no item, such as an answer-only run, like a claimed one,
+save as *A refused-command condition does not govern a run that claims nothing* says: it
+stops such a run starting wherever it stops its scope taking new items, save the condition's own
+probe run, and ends one under way wherever it ends a claimed one. A fault with a cure key that such
+a run fails on, even before starting a worker, SHALL go on its run row and count toward that key's
+condition.
 
 #### Scenario: A condition on every seat a role answers on stops an answer-only run
 
@@ -55,10 +55,11 @@ run row and count toward that key's condition.
 ### Requirement: A refused-command condition does not govern a run that claims nothing
 
 A refused-command condition SHALL neither stop a run that claims no item from starting nor end one
-under way, an exception to *A stop ends the runs under way in its scope, unpublished, and they start
-over*, *A run under way rereads the log once per keepalive interval* and *A run rechecks the stop
-just before each write outside the execution log*. Such a run's row SHALL neither count toward that
-condition nor reset its count, since such a run need not run the role's commands.
+under way, an exception to this capability's *A stop ends the runs under way in its scope, unpublished,
+and they start over*, *A run under way rereads the log once per keepalive interval* and *A run
+rechecks the stop just before each write outside the execution log*. Such a run's row filed before
+the condition opens SHALL neither count toward it nor reset its count, so answers alone never open
+it.
 
 #### Scenario: An answer under way when a refused-command condition opens is posted
 
@@ -87,3 +88,9 @@ condition nor reset its count, since such a run need not run the role's commands
   that command
 - **THEN** the answer's row does not reset the count, as a run row that does not meet a key
   otherwise would, and the next claimed run that hands its item back naming that key adds to it
+
+#### Scenario: An answer's row while a refused-command condition is open settles nothing
+
+- **WHEN** an answer-only run ends while a refused-command condition stops its role
+- **THEN** its row counts as nothing toward that condition, since *In a stopped scope, only probe
+  runs settle its condition* counts only the condition's probe run's row

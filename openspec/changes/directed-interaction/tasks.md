@@ -17,14 +17,14 @@
       comment, review or body it already handed on whose mention is answered (1.2c), even if it was
       edited since: an edit is not a new request. The source keeps as waiting every mention
       it handed on or held back that the role would handle, until that mention is answered. That
-      covers a mention held back (1.2g, 1.2h, 5.0), one being answered by a run that may still
+      covers a mention held back (1.2g), one being answered by a run that may still
       fail or crash (3.3), one whose author's write access could not be read (2.4), and, with the role's lore store
       private, one whose repository's visibility read failed that cycle.
       Once nothing is answering a waiting mention, the next cycle's read of it by id (1.1b) hands
       it on again. Its watermark is its own, not governed by `work-discovery`'s or
       `visibility-guard`'s watermark rules: it moves to each cycle's read, held below no waiting
-      mention, save that it stays put in a cycle whose read of the lore store's own visibility
-      fails, and stays below a public store's mention of unknown visibility. Keep the set of waiting mentions on the state branch, so a restart keeps
+      mention, save that it stays put in a cycle where any read listing a repository's changes,
+      or the read of the lore store's own visibility, fails, and stays below a public store's mention of unknown visibility. Keep the set of waiting mentions on the state branch, so a restart keeps
       it, writing it with the watermark in one commit at the cycle's end, the whole set as the cycle
       holds it in memory: written apart, a state branch lost between the two writes leaves a watermark past
       mentions the lost set held (`model/negative/NoOneWrite.cfg`); after a lost state branch, 1.1a's listing rebuilds what of it that listing can find,
@@ -112,8 +112,8 @@
 - [ ] 1.2b Check the mention's author's write access in the mentions source, before it hands
       the item on, so a stranger's mention never brings an item to triage
 - [ ] 1.2c The reply that answers a mention is one from the role's bot account linking it. Three
-      replies the mentions source posts while a mention waits do not count as that reply: one giving only the hour a seat returns, from 1.2g; one saying only that the role is
-      paused (1.2h); and one saying only that the answer waits for `conversation_share` (5.0a). At each cycle the mentions source hands on no mention that has any of the following: a row marking it unanswerable (3.3c, 1.1b), a reply that answers it as defined above, a run of the process answering it (3.3's in-memory check), or a run that a stop ended (a run row marked stopped). An unanswerable row, an answering reply and a run a stop ended each end the mention's wait; a run answering it only keeps it from being handed on. A stop is any comment `work-claiming` reads as one, whoever posted it, write access or not: a stop only withholds work, so it needs no authority, and a stop that ended the mention's own run tells the Igor to leave that work, so the mention gets nothing more. So a stop from someone without write access, ending a run of a mention by someone with write access, ends that mention's wait. A run that a condition ended writes no run row, so its mention keeps waiting, and once the condition clears a new run can answer it
+      replies the mentions source posts while a mention waits do not count as that reply: one giving only the hour a seat returns, one saying only that the role is paused, and
+      one saying only that the answer waits for `conversation_share`, all from 1.2h. At each cycle the mentions source hands on no mention that has any of the following: a row marking it unanswerable (3.3c, 1.1b), a reply that answers it as defined above, a run of the process answering it (3.3's in-memory check), or a run that a stop ended (a run row marked stopped). An unanswerable row, an answering reply and a run a stop ended each end the mention's wait; a run answering it only keeps it from being handed on. A stop is any comment `work-claiming` reads as one, whoever posted it, write access or not: a stop only withholds work, so it needs no authority, and a stop that ended the mention's own run tells the Igor to leave that work, so the mention gets nothing more. So a stop from someone without write access, ending a run of a mention by someone with write access, ends that mention's wait. A run that a condition ended writes no run row, so its mention keeps waiting, and once the condition clears a new run can answer it
 - [ ] 1.2d Read a comment that is a stop under `work-claiming` as a stop, never as a request, and
       a go-ahead that lifts a stop in force as a go-ahead, never as a request. A go-ahead where no
       stop is in force is an ordinary mention
@@ -133,34 +133,35 @@
       can predate the repository's joining
 - [ ] 1.2f Hold back answers on a stopped item until it is eligible again, without losing the
       mention
-- [ ] 1.2g In the mentions source, when the role has no seat it can spend (`seat-budget`), which
-      covers a role at its `budget_share` on every seat, hold back each mention the role would
-      handle, except a stop and a go-ahead's lifting of a stop (1.2d).
-      Never hold one the role will not answer, such as any where its `allow` lacks `comment`. Reply once,
-      only to a mention whose author a read showed to have write access (one waiting because that
-      read failed gets nothing, 2.4), with the earliest hour the role will have a seat it can spend, marked approximate where a
-      `seat-budget` handoff would mark it, whether or not a discovery source returned the item that cycle. Post it only if the
-      mention has no such reply yet, the mention is not also held back for a pause (such a mention gets
-      1.2h's pause reply instead), and some seat's return hour can be stated. That reply does not
-      answer the mention. Keep a held mention
-      waiting (1.1), as task 5.0 does for a mention waiting for the conversation share
-- [ ] 1.2h In the mentions source, while a rule in force would stop a mention's run from starting,
-      other than the role having no seat it can spend (1.2g) or no free worker slot or seat for the
-      run (3.3), such as a `stuck-conditions` condition on the role or on every seat it could
-      answer on, hold that mention back, with 1.2g's exceptions for a stop and for a go-ahead
-      lifting a stop, and keep it waiting (1.1). A refused-command condition stops no answer-only
-      run (`stuck-conditions`' *A refused-command condition does not govern a run that claims
-      nothing*), so it holds back no mention. Reply once, linking the mention, that the role is
-      paused, with the cause where the rule gives one; post it only where a read showed the
-      mention's author to have write access (2.4), and never a second time. Word it as *A
-      fixed-text reply names no cure key* says; where the rule has no cure key, say in plain words
-      what stops the role. Write nothing more to the execution log for this: where the rule is a
-      condition, the run rows that opened it already hold the full cause. Where the rule is a stuck condition, once its probe is
+- [ ] 1.2g In the mentions source, hold back each mention the role would handle, except a stop, a
+      go-ahead lifting a stop (1.2d) and a mention taken as a condition's probe item, while
+      any cause of *A held mention is held for the highest-ranked of its causes* holds it, and keep it
+      waiting (1.1). Write the causes as one ranked list in code, in the requirement's order: a
+      failed visibility read that cycle; a stop on its item (1.2f); any other rule that would stop
+      its run from starting, such as a `stuck-conditions` condition on the role or on every seat
+      it could answer on; no seat the role can spend (`seat-budget`, which covers a role at its
+      `budget_share` on every seat); a spent `conversation_share`, or its requester's spent part
+      (5.0); every worker slot, or every seat the role can spend, taken by runs under way (3.3). A refused-command condition stops no
+      answer-only run (`stuck-conditions`' *A refused-command condition does not govern a run that
+      claims nothing*), so it is no cause for such a mention. Never hold one the role will not
+      answer, such as any where its `allow` lacks `comment`
+- [ ] 1.2h Reply to a held mention as *A held mention is told why it waits, once for each cause* says: only where
+      a read showed its author to have write access (2.4), linking it, with the reply of the first
+      cause holding it, unless that reply already links it. For a condition, say the role is
+      paused and name the kind of fault, never its cure key, as *A fixed-text reply names no cure
+      key* says; for any other rule, which has no cure key, say in plain words what stops the role. For no
+      seat, give the earliest hour the role will have a seat it can spend, marked approximate
+      where a `seat-budget` handoff would mark it, whether or not a discovery source returned the
+      item that cycle, and post nothing where no hour can be stated. For a spent share, say the
+      answer waits until the share has room again; posting it is not an answering run. The other
+      causes get no reply. None of these replies answers the mention. Write nothing more to the
+      execution log for this: the cycle report names the cause, and where the rule is a condition,
+      the run rows that opened it already hold it in full.
+- [ ] 1.2i Where a stuck condition holds a mention, once the condition's probe is
       due, make the held mention posted earliest whose run could hit the condition's fault, such as
       an unset seat token, the condition's probe item, taken under `stuck-conditions`' rules for a
       probe item as they stand, with no claim where its run is answer-only (*An answer-only probe
-      item is taken without a claim*). Do not write the code as if a condition had only one probe
-      item. Where no held mention could probe the condition, the condition waits for a discovered
+      item is taken without a claim*). Where no held mention could probe the condition, the condition waits for a discovered
       item to probe it. Have `observes` and `conditionOf` in `src/conditions.ts` skip, for every
       refused-command key, the run row of a run that claims no item, whether or not a condition on
       that key is open: a run row that does not meet a key ends that key's count in `conditionOf`,
@@ -337,12 +338,6 @@
 - [ ] 5.0 Mark each run that answered a mention in the execution log (every run a mention
       starts), and keep waiting (1.1) a mention left unanswered because the share, or its requester's part
       of it, was spent
-- [ ] 5.0a Reply once to each mention from someone a read showed to have write access (not one
-      whose read failed, 2.4) left
-      waiting because the share, or its requester's part of it, is spent, linking it and saying the answer waits until the share
-      has room again, only if no such reply links it yet, the mention is not held back for a pause (1.2h's reply goes
-      instead), and the role's `allow` has `comment`; that reply
-      does not answer the mention, and posting it is not an answering run
 - [ ] 5.1 A `conversation_share` key in the role file, merged monotonically: a role
       file that sets it above the value it inherits from the organization or a base role is
       refused at load, as for any widened permission. Where it is 0, answering is off: the role starts no answering run,
@@ -360,7 +355,7 @@
       answered would then wait for good; a role that should answer no one sets `conversation_share: 0` (5.1)
 - [ ] 5.2 Conversation stops before work does when the fraction is spent
 - [ ] 5.2a Answering one person stops when their `requester_share` is spent, while others are
-      still answered; their waiting mention gets 5.0a's reply, waits as 5.0
+      still answered; their waiting mention gets 1.2h's reply, waits as 5.0
       says, and is answered once their part allows
 - [ ] 5.3 Test that a fourth question on one item is answered, budget permitting
 - [ ] 5.4 Hold the mentions source's 150-second margin, its 24-hour release and its 30-day

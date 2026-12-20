@@ -16,7 +16,7 @@
   not repeated it. Task 3.3e draws the same line for issues. Each provenance item's repository is
   read from its `source`, which the miner recorded; a link can be missing or point elsewhere, so
   reading it would let a private source through.
-  Evidence: an outside collaborator added to a private repository can read it without being a member of the organization, [GitHub docs](https://docs.github.com/en/organizations/managing-user-access-to-your-organizations-repositories/managing-outside-collaborators/adding-outside-collaborators-to-repositories-in-your-organization); an internal repository is readable by the enterprise's members, [GitHub docs](https://docs.github.com/en/repositories/creating-and-managing-repositories/about-repositories#about-internal-repositories)
+  Evidence: an outside collaborator added to a private repository can read it without being a member of the organization, [GitHub docs](https://docs.github.com/en/organizations/managing-user-access-to-your-organizations-repositories/managing-outside-collaborators/adding-outside-collaborators-to-repositories-in-your-organization); internal repositories are not visible to people outside the enterprise, including outside collaborators on organization repositories, [GitHub Enterprise Cloud docs](https://docs.github.com/en/enterprise-cloud@latest/repositories/creating-and-managing-repositories/about-repositories#about-internal-repositories)
   Evidence: #216 archives after this change, #140, in the archive order, [#204](https://github.com/adamstallard/igor/issues/204)
   Evidence: `source` names where a mined item came from and is never rebuilt from its `url`, [#100](https://github.com/adamstallard/igor/pull/100)
 - **Rationale: A stop is read as a stop, never as a request.**
@@ -64,7 +64,7 @@
   Evidence: on 2026-12-05 a comment-only review moved its pull request's `updated_at` in REST, GraphQL and search, but the new value showed 10 to 12 seconds after the review, stamped with the review's `submitted_at`, and `issues?since=` still left the pull request out 4 seconds after, [PR 35 in igor-throwaway-tests](https://github.com/adamstallard/igor-throwaway-tests/pull/35) (igor-throwaway-tests is a private repository; its links open only for its collaborators)
   Evidence: on 2026-12-12, on a draft pull request opened by one GitHub App, another App's approval showed in the pull request's `updated_at` 12 seconds late and in `issues?since=` 14 seconds late, and its line comment showed in `updated_at` 11 seconds late and in `issues?since=` 13 seconds late, though `pulls/comments?since=` listed that comment after 3 seconds, [PR 51 in igor-throwaway-tests](https://github.com/adamstallard/igor-throwaway-tests/pull/51) (igor-throwaway-tests is a private repository; its links open only for its collaborators)
   Evidence: on 2026-12-12 an edit to a comment on that pull request moved the pull request's `updated_at` to the edit's own time, and `issues?since=` listed the pull request 4 seconds after the edit, [PR 51 in igor-throwaway-tests](https://github.com/adamstallard/igor-throwaway-tests/pull/51) (igor-throwaway-tests is a private repository; its links open only for its collaborators)
-- **Rationale: A mention waiting for a seat is told when one returns.**
+- **Rationale: A held mention is told why it waits, once for each cause.**
   The reply giving the hour a seat is back is posted even on an item a discovery query returns,
   as an exception to `work-triage`'s ban on commenting on a candidate while every seat serving the
   role is held.
@@ -78,11 +78,11 @@
   or past its line, a mention waits as for a spent seat, with the same reply, since answering
   would spend the share the owners keep back. The line rises through the seat's usage window, so a
   seat can be spent again before its reset, and the hour in that reply can come before it.
+  A pause ranks above a seat and the share because it has no known end: the hour a seat is back
+  would promise an answer the pause may still hold up, and a reply saying the answer waits for the
+  share would name the wrong cause. Only the reply of the cause a mention is held for is posted at
+  a time, so a mention never gets, at once, two fixed replies that disagree about why it waits.
   Evidence: a candidate left untriaged holds its source's watermark back, [work-triage spec](../work-triage/spec.md); a seat at or past its line is not one the role can spend, and the line rises through the window, [#143](https://github.com/adamstallard/igor/pull/143)
-- **Rationale: A paused role's held mention gets only the pause reply.**
-  A pause has no known end, so the hour a seat is back would promise an answer the pause may
-  still hold up, and a reply saying the answer waits for the share would name the wrong cause; the pause reply says why the answer waits and gives no time. One
-  reply, not both, keeps the mention from getting two fixed replies that disagree.
   Evidence: a condition clears when its probe finds the fault cured or its discriminator changes, at no time known in advance, [stuck-conditions spec](../stuck-conditions/spec.md)
 - **Rationale: A failed answer-only run says so.**
   A failed run's reply counts as the mention's answer, so the mention stops being acted on once
@@ -201,18 +201,20 @@
   its work's own comments too. With answering off, no mention waits for an answer. Igor logs once at load that answering is
   off, so a person who sees mentions go unanswered can find why.
   Evidence: a role's default actions are draft pull requests and comments, [task-execution spec](../task-execution/spec.md)
-- **Rationale: A mention waiting while its role is paused is told so.**
+- **Rationale: A held mention is held for the highest-ranked of its causes.**
   An answering run is a new run, so a rule that stops the role's new runs stops it too, and the
   mention waits. A condition, for one, stops a role because its fault would repeat on every
   item, and an answering run would repeat it. The requirement names any such rule rather than
   conditions alone, so another change's rule that stops new runs can rely on it rather than add
-  its own hold. The one reply tells the person why nothing is
-  coming and, where the condition names a cure, what would fix it; a second reply each cycle
-  would only add noise. A condition without a discriminator, such as which credential failed,
+  its own hold. Ranking every cause in one list gives each held mention one cause at a time, so
+  overlapping causes, such as a condition on every seat, which also leaves no seat to spend, never
+  leave a mention held for two causes at once. A condition without a discriminator, such as which credential failed,
   clears only through a probe item after its cooldown; one with a discriminator also clears
-  when its value changes, but the argument below is about a condition without one. The source holds back every mention the role would handle, but for the exceptions *A mention
-  waiting while its role is paused is told so* names, such as a stop, and a mention whose run the
-  condition would not stop, as a refused-command condition does not stop an answer-only run. A probe item is an item the stopped scope would take, and while the role takes nothing
+  when its value changes, but the probe argument at the end of this entry is about a condition
+  without one. The source holds back every mention the role would handle, save the exceptions that
+  requirement names, such as a stop. A mention whose run the condition would not stop, as a
+  refused-command condition does not stop an answer-only run, is not held, since no rule then stops
+  its run. A probe item is an item the stopped scope would take, and while the role takes nothing
   else, a role whose only incoming work is mentions has nothing but a held mention to probe with;
   without one, its condition would never clear. So the earliest held mention is the probe,
   provided its run could hit the condition's fault. #228 (`probe-claim`), which archives before this change, has a scope take its

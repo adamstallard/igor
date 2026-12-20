@@ -1,4 +1,5 @@
 Builds on: probe-claim (adamstallard/igor#228)
+Builds on: worker-user (adamstallard/igor#175)
 Builds on: pinned-skills (adamstallard/igor#174)
 Builds on: one-process-per-role (adamstallard/igor#242)
 Builds on: read-seat-windows-from-the-stream (adamstallard/igor#143)
@@ -15,7 +16,8 @@ that drops a scenario already in force, so #242 applies only before #143. #204 a
 those scenarios; once it does, the list gives the two in #204's order.
 
 #228, #174, #242, #143, #171, #220 and #100 add or rewrite requirements, terms or fields this change
-cites or copies. #113 is listed because #171 builds on it, and #82 because #220 does.
+cites or copies. #175 is listed because #242 extends its requirements, #113 because #171 builds on
+it, and #82 because #220 does.
 
 ## Why
 
