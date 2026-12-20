@@ -75,10 +75,11 @@ no execution-log record.
 
 ### Requirement: A mention waits until it is answered
 
-After each cycle, a mention the role would handle SHALL be in the waiting set unless that cycle
-left it untouched, took it down the dropped or released path, took it down the kept-off path when it was not yet waiting, or
-found it answered; a mention the skipped path takes while a run answers it stays in the set. A
-mention a cycle leaves untouched SHALL stay in or out of the set as it was.
+After each cycle, each mention the role would handle that the cycle read SHALL be in the waiting
+set, save where the cycle left it untouched, which keeps it in or out of the set as it was; took it
+down the dropped or released path; took it down the kept-off path while it was not yet waiting; or
+found it answered, as *An answered mention is not answered again* defines. A mention the skipped
+path takes because a run of the process is answering it SHALL be in the set.
 
 #### Scenario: A mention held back waits
 
@@ -152,12 +153,6 @@ report. Those reads are of the mention, failing as `surface-adapter`'s *A tracke
 mention by its id* defines; of its author's access; and, with a private lore store, of its
 repository's visibility.
 
-#### Scenario: A mention in a renamed repository is released
-
-- **WHEN** a mention waits in a repository that is then renamed, so each read of the mention at
-  its old address answers with a redirect, which counts as failed, for 24 hours
-- **THEN** the mentions source marks the mention unanswerable, and the cycle's report names it
-
 #### Scenario: A held mention whose issue was transferred is released
 
 - **WHEN** a mention is held back for a seat, and its issue is then transferred to another
@@ -206,10 +201,9 @@ repositories that *An Igor learns it was addressed by being mentioned* names.
 
 The mentions source SHALL keep its own watermark, which neither `work-discovery`'s *Watermarks
 reduce reconsideration without governing it* nor `visibility-guard`'s *An unanswered visibility
-read at a cycle leaves its repository unworked* governs. Each cycle SHALL move it to its listing read's
-time; a waiting mention, read by id, does not hold it back. It SHALL not move when any
-listing read or the lore store's visibility read fails, nor past a mention a public store keeps
-off the state branch.
+read at a cycle leaves its repository unworked* governs. Each cycle SHALL move it to the time its
+listing reads began; a waiting mention does not hold it. It SHALL stay when a listing read or the
+lore store's visibility read fails, and wherever the kept-off path holds it.
 
 #### Scenario: A failed listing keeps the watermark where it was
 
@@ -254,8 +248,8 @@ what it can by the listing *A mentions source with no watermark finds what still
 ### Requirement: A lost state branch may cost a waiting mention or one more run
 
 After the state branch is lost, the source SHALL take every mention the rebuild finds down the
-path *Each cycle takes a mention down one path* picks for it, and MAY lose only a mention the
-rebuild's listing misses, or one in a repository it no longer reads; a mention whose run row, or
+path *Each cycle takes a mention down one path* picks for it, and MAY lose a mention outside
+the rebuild's listing or one it excludes as stopped, or one in a repository no longer read; a mention whose run row, or
 whose release record in the execution log, went with the branch MAY get one more run. These are
 exceptions to `work-discovery`'s *State is a cache and correctness never depends on it*.
 
@@ -701,12 +695,12 @@ says how each is judged.
 - **THEN** the mention is not held, gets no pause reply, and is answered, since that condition
   does not stop an answer-only run from starting
 
-#### Scenario: A second condition still holds an answer-only mention back
+#### Scenario: A second condition still holds a mention back
 
 - **WHEN** a condition about a refused command stops the role, a condition about an unset token
   stops every seat the role could answer on, and someone with write access mentions the Igor
-  asking a question, so its run is answer-only
-- **THEN** the mention is held back for the unset seat token, with the pause reply
+- **THEN** the mention is held back for the unset-token condition, a rule that would stop its run,
+  with the pause reply
 
 #### Scenario: A role without `comment` holds no mention
 
@@ -822,7 +816,8 @@ free, get none.
 #### Scenario: A question under a refused-command condition still gets the seat reply
 
 - **WHEN** a condition about a refused command stops the role, the role has no seat it can spend,
-  and someone with write access mentions the Igor with a question, so its run is answer-only
+  and someone with write access mentions the Igor
+
 - **THEN** the mention is not held for that condition, and gets the reply giving the hour a seat
   is back
 
@@ -1066,10 +1061,10 @@ tracker adapter posts notifies nobody* says, so injected words cannot make the I
 
 ### Requirement: Conversation is bounded by budget, not by a count of exchanges
 
-The execution log SHALL mark each run started to answer a mention as answering. No answering run
+Each answer-only run's execution-log row SHALL mark it as answering. No answer-only run
 SHALL start on a seat where the role's answering rows' spend in the seat's window has reached
 `conversation_share`, a role-file fraction of the role's budget: what `budget_share` lets the role
-spend from each seat in each window, or, with `budget_share` unset, what the role's seats allow. Runs under way may pass it.
+spend from each seat in each window, or, with `budget_share` unset, what the role's seats allow. Runs under way may pass the share.
 A mention SHALL wait for room while every seat the role can spend has reached it.
 
 #### Scenario: A run a condition ends counts nothing toward the share
@@ -1080,7 +1075,8 @@ A mention SHALL wait for room while every seat the role can spend has reached it
 
 #### Scenario: Talking cannot starve work
 
-- **WHEN** answering runs have spent the role's `conversation_share` of its budget
+- **WHEN** answering runs have spent the role's `conversation_share` on every seat the role can
+  spend
 - **THEN** the Igor stops answering and work continues
 - **AND** the mention is not passed over, and is answered once the share allows
 
@@ -1100,7 +1096,7 @@ A mention SHALL wait for room while every seat the role can spend has reached it
 
 #### Scenario: An unset share leaves only the budget
 
-- **WHEN** no role level sets `conversation_share`
+- **WHEN** neither the role file nor any base it extends sets `conversation_share`
 - **THEN** answering is bounded only by the role's budget
 
 #### Scenario: An answering run is marked
@@ -1197,7 +1193,7 @@ held mention is held for the highest-ranked of its causes* holds it.
 
 #### Scenario: An unset requester share leaves only the conversation share
 
-- **WHEN** no role level sets `requester_share`
+- **WHEN** neither the role file nor any base it extends sets `requester_share`
 - **THEN** one person's answers are bounded only by `conversation_share`
 
 ### Requirement: Nothing limits the number of answers
@@ -1245,10 +1241,9 @@ one, naming it in the cycle report.
 
 Where the lore store, and so the state branch, is public, and a mention's repository is
 private or internal, or a waiting mention's repository's visibility read has failed for 24 hours,
-the mention SHALL take the dropped path: the source neither hands it on nor holds it, drops it
-from the waiting set, posts nothing about it, and writes no execution-log record of it beyond
-the repository condition `visibility-guard` opens for such a mismatch. The cycle report, on the
-host's output, SHALL name it.
+counted in memory, the mention SHALL take the dropped path: the source neither hands it on nor holds it, drops it
+from the waiting set, posts nothing about it, and writes no execution-log record of it. The cycle report, on the
+host's standard output, SHALL name it.
 
 #### Scenario: A waiting mention whose repository's visibility stays unreadable for a day is dropped
 

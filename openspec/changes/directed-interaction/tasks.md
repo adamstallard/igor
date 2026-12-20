@@ -9,26 +9,25 @@
       and its `updated_at`. Done on 2026-12-20: the edit moved the pull request's `updated_at` to
       its own time and `issues?since=` listed it (design.md, *A review edit*)
 
-- [ ] 1.1 A mentions source, so a mention reaches triage through the existing discovery sources and
-      triage. It lists what changed on each repository it reads (1.2e) since 150 seconds before its
-      watermark (on GitHub, four reads, each with `since`: `issues/comments`; `issues` with `state=all`,
+- [ ] 1.1 A mentions source, a source of its own that triage considers before the discovery sources. It lists what changed on each repository it reads (1.2e) since 150 seconds before its
+      watermark (on GitHub, three reads with `since`: `issues/comments`; `issues` with `state=all`,
       which also lists a closed or merged item and its body, since the Igor still answers a
-      mention on one; the review bodies of each pull request `issues` returns; and
-      `pulls/comments`), and skips by id each
+      mention on one; and `pulls/comments`; and, for each pull request `issues` returns, a read
+      of its review bodies), and skips by id each
       comment, review or body it already handed on whose mention is answered (1.2c), even if it was
       edited since: an edit is not a new request. The source keeps as waiting every mention
-      it handed on or held back that the role would handle, until that mention is answered. That
+      it handed on or held back that the role would handle, until a path *A mention waits until it is answered* names takes it out of the set. That
       covers a mention held back (1.2g), one being answered by a run that may still
       fail or crash (3.3), one whose author's write access could not be read (2.4), and, with the role's lore store
       private, one whose repository's visibility read failed that cycle.
       Once nothing is answering a waiting mention, the next cycle's read of it by id (1.1b) hands
       it on again. Its watermark is its own, not governed by `work-discovery`'s or
-      `visibility-guard`'s watermark rules: it moves to each cycle's read, held below no waiting
+      `visibility-guard`'s watermark rules: it moves to the time each cycle's listing reads began, held below no waiting
       mention, save that it stays put in a cycle where any read listing a repository's changes,
       or the read of the lore store's own visibility, fails, and stays below a public store's mention of unknown visibility. Keep the set of waiting mentions on the state branch, so a restart keeps
       it, writing it with the watermark in one commit at the cycle's end, the whole set as the cycle
-      holds it in memory: written apart, a state branch lost between the two writes leaves a watermark past
-      mentions the lost set held (`model/negative/NoOneWrite.cfg`); after a lost state branch, 1.1a's listing rebuilds what of it that listing can find,
+      holds it in memory: written apart, a crash or loss between the two writes can leave the branch
+      holding a watermark past mentions its set lacks (`model/negative/NoOneWrite.cfg`); after a lost state branch, 1.1a's listing rebuilds what of it that listing can find,
       losing a mention on an item closed meanwhile or older than 30 days. A mention stops waiting
       once a row marks it unanswerable (3.3c, 1.1b), and a mention the role will never answer
       never waits: one from someone without write access, any mention where the role's `allow`
@@ -174,8 +173,8 @@
       the igor-generalist App's installation token called
       `GET /repos/adamstallard/igor-throwaway-tests/collaborators/adamstallard/permission` and got
       `permission: admin`. Only an admin was read; a collaborator with write access only and a
-      non-collaborator were not, and whether `user.permissions.push` came back was not recorded,
-      so 2.0c is open. On 2026-12-07, read with a person's token instead, the endpoint on
+      non-collaborator were not, and whether `user.permissions.push` came back was not recorded;
+      2.0c read a collaborator with write access only. On 2026-12-07, read with a person's token instead, the endpoint on
       igor-throwaway-tests returned `permission: none` and `push: false` for `octocat`, a
       non-collaborator, and HTTP 404 with "is not a user" for a login that does not exist
 - [x] 2.0c Read the endpoint once with the installation token for a collaborator with write
@@ -242,9 +241,9 @@
 - [ ] 3.1 A mention gets a reply only, never a claim, a push or a pull request. A role without
       `comment` in its `allow` answers no mention, since *A mention the role would handle*
       counts no mention as one such a role would handle
-- [ ] 3.2 An answer-only mention from someone with write access gets past triage's held,
-      in-flight and closed skips, bypasses the lane and the model stage, and is recorded as a
-      skip, with why
+- [ ] 3.2 A mention from someone with write access gets past triage's skips of held,
+      in-flight and closed items, bypasses the lane and the model stage, and is recorded as a
+      skip of work, with why
 - [ ] 3.3 For an answer only, the worker is told it may not push, open a pull request or post
       anything, and hands its reply to the loop, which posts it through the adapter (8.1); the loop
       refuses any push, pull request or post from that run, as it refuses output outside the action
@@ -428,6 +427,13 @@
 
 ## 9. Archiving
 
+- [ ] 9.0 At each review round, list every bullet of #228's task 4.4 addressed to this change
+      and every clause this change copies from #143, #228 or #242, and check each against the current head of the change it
+      comes from, so a duty one of #143, #228 and #242 states, or a correction one asks of another,
+      reaches these copies before archiving. #228 asks #143 to drop its clause that
+      `stuck-conditions` caps the claim settle interval, and the scenario *The claim settle interval
+      is capped*; drop both from this change's copy of *Timing values are configurable with stated
+      defaults* once #143 does
 - [ ] 9.1 This change's `MODIFIED` copies, and its *A held mention is told why it waits, once for
       each cause*, are written against main as it will stand once the changes before this one in
       [#204](https://github.com/adamstallard/igor/issues/204)'s order have archived. Together they
@@ -447,9 +453,10 @@
       scenarios, from #228's task 4.4: #228 supplies the words because the requirement sets aside
       a clause of #228's rule, whose wording #228 owns. The requirement and its scenarios are
       #228's task 4.4 text at commit 37b5fcf7 of #228's branch, adapted to this change's terms as
-      that task allows: the second scenario's reread of the log names probe run rows from the
-      condition's current cooldown, while #228's second scenario names run rows of the cooldown. The two
-      say the same, since in a cooldown the condition lets only its probe run start in its scope. Add the
+      that task allows: the reread of the log in the first scenario of *An answer-only probe item is taken without a
+      claim* names probe run rows from the
+      condition's current cooldown, while #228's first scenario names run rows of the cooldown. The adaptation narrows #228's wording to probe
+      run rows; before archiving, confirm that #228 still allows it. Add the
       requirement's Rationale entry, also from #228's task 4.4, to
       `openspec/specs/stuck-conditions/decisions.md`. Just before archiving, check that the added
       requirement still says what #228's text says at that time, including the names the added requirement gives #228's *Exactly one Igor takes a due probe,

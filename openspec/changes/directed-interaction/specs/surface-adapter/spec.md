@@ -3,16 +3,15 @@
 ### Requirement: A tracker adapter reads a mention by its id
 
 A tracker adapter for a surface with repositories SHALL read one mention by its id, returning its
-author, whether the author is a bot account, its text, and its item's state, or that the read
-failed. On GitHub a read answering with a redirect, as a transferred issue's old address does,
+author, whether that author is a bot account, and the mention's text, or that the read failed. On GitHub a read GitHub answers with a redirect, as a transferred issue's old address does,
 SHALL count as failed, and a mention in an item's body, which has no id of its own, SHALL be read
 at its item's address.
 
-#### Scenario: A mention read by its id gives its author, text and item state
+#### Scenario: A mention read by its id gives its author and text
 
 - **WHEN** the adapter reads a comment mentioning the Igor by the comment's id
-- **THEN** it returns the comment's author, whether that author is a bot account, the comment's
-  text, and whether its item is open
+- **THEN** it returns the comment's author, whether that author is a bot account, and the comment's
+  text
 
 #### Scenario: A mention in a transferred issue's body fails its read
 

@@ -2,11 +2,11 @@
 
 ### Requirement: A mention's candidate is answered without the lane or model stage
 
-A candidate from `directed-interaction`'s mentions source SHALL bypass the lane, the model stage
-and the deferral gate *An item handed back is not re-worked until something answers* sets, since
-answering does no work on the item. Triage SHALL record it as a skip, since it is not worked,
-with why, and leave the mention to
-`directed-interaction`'s rules for answering it.
+A candidate from `directed-interaction`'s mentions source SHALL bypass the lane and the model
+stage, which choose the items a role works, and the deferral gate *An item handed back is not
+re-worked until something answers* sets, since answering does no work on the item. Triage SHALL
+record it as a skip of work, with why, and leave the mention to `directed-interaction`'s rules for
+answering it.
 
 #### Scenario: A question outside the lane is answered
 

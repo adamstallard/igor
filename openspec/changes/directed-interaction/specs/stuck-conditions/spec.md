@@ -63,9 +63,8 @@ exception to *A condition that recurs stops the affected scope from taking new w
 A refused-command condition SHALL neither stop a run that claims no item from starting nor end one
 under way, an exception to this capability's *A stop ends the runs under way in its scope, unpublished,
 and they start over*, *A run under way rereads the log once per keepalive interval* and *A run
-rechecks the stop just before each write outside the execution log*. Such a run's row filed before
-the condition opens SHALL neither count toward it nor reset its count, so answers alone never open
-it.
+rechecks the stop just before each write outside the execution log*: such a run still rereads and
+rechecks, but a refused-command condition it finds neither stops nor ends it.
 
 #### Scenario: An answer under way when a refused-command condition opens is posted
 
@@ -80,6 +79,14 @@ it.
   token then stops the seat it runs on
 - **THEN** the run's reread of the execution log or its check before posting shows the seat's
   condition, and it ends without posting, and its mention waits
+
+### Requirement: A claimless run's row does not open a refused-command condition
+
+The row of a run that claims no item, filed before a refused-command condition opens, SHALL
+neither count toward that command's condition nor reset its count, so answers alone never open
+it. One filed while the
+condition stops the scope counts as *In a stopped scope, only probe runs settle its condition*
+says, which counts only a probe run's row.
 
 #### Scenario: An answer refused a command does not count toward opening its condition
 
