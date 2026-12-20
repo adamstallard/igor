@@ -39,11 +39,12 @@ author's write access before handing a mention on to triage. It SHALL read the c
 
 ### Requirement: A mention waits until it is answered
 
-A mention the role would handle is one, in a role whose `allow` has `comment`, that names the
-Igor's account, is no `work-claiming` stop or go-ahead, has an author who is no bot and either has
-write access or whose write access read failed, and is on no open pull request in the lore store
-changing a seat file. The mentions source SHALL keep each such mention waiting until it is
-answered, released as unanswerable, or dropped by a public-store rule.
+A mention the role would handle names the Igor, is no stop or go-ahead, is on no open
+seat-file pull request in the lore store, and its author is no bot and has write access or
+a failed access read, in a role whose `allow` has `comment` and `conversation_share` is not 0. A
+waiting one stays one, even if its author loses access or it stops naming the Igor, until it
+stops waiting. The source SHALL keep each waiting until answered, released or dropped,
+unless a public store keeps it off.
 
 #### Scenario: A mention held back waits
 
@@ -109,6 +110,12 @@ either a read shows its author lacks write access or one kind of read has
 failed for 24 hours straight: of the mention, failing as `surface-adapter`'s *A tracker adapter reads a
 mention by its id* defines; of its author's write access; or, with the lore store private, of its
 repository's visibility.
+
+#### Scenario: A mention in a renamed repository is released
+
+- **WHEN** a mention waits in a repository that is then renamed, so each read of the mention at
+  its old address answers with a redirect, which counts as failed, for 24 hours
+- **THEN** the mentions source marks the mention unanswerable, and the cycle's report names it
 
 #### Scenario: A held mention whose issue was transferred is released
 
@@ -247,10 +254,10 @@ closed has listed its changes since the watermark.
 ### Requirement: A mentions source with no watermark finds what still waits
 
 A mentions source with no watermark, as at first start or after a lost state branch, SHALL list the
-open items updated in the last 30 days in the repositories it reads, and hand on each mention of
-the Igor posted there in that time by someone with write access, except a stop or a go-ahead
-lifting one, a mention followed by a stop on its item, and a mention linked by a reply answering
-it. Its 30-day look-back is apart from discovery's and bounded, as `work-discovery` requires.
+open items updated in the last 30 days in the repositories it reads, and take each mention of the
+Igor posted there in that time down its path under *Each cycle takes a mention down one path*,
+except a mention followed by a stop on its item and a mention linked by a reply answering it. Its
+30-day look-back is separate from discovery's and bounded, as `work-discovery` requires.
 
 #### Scenario: A mention that waited is found after the state branch is lost
 
@@ -394,12 +401,10 @@ reply `igor serve` would post, posting nothing and writing no record.
 
 ### Requirement: A run a mention starts ends with a reply
 
-A run a mention starts SHALL end with the role's bot account replying, linking the mention,
-except where a `work-claiming` stop ends it, its process dies or loses its role to another process
-first, or *A failed answer-only run says so* and *An answer-only run's run row says how it ended*
-leave it unreplied: on a spent budget, a condition's failed probe, or a condition ending it. Where
-posting the reply fails, the run's row SHALL mark the mention unanswerable, even for a failure
-that may pass.
+A run a mention starts SHALL end with the role's bot account replying, linking the mention, save where it ends unreplied: a `work-claiming` stop ends it; its process dies or another takes its
+role; `stuck-conditions` ends it, or its stop check before posting fails; or, as *A failed
+answer-only run says so* has it, its seat's budget runs out or, as a probe, it meets its condition's fault. Where posting the reply fails, its row SHALL mark the mention
+unanswerable, even for a failure that may pass.
 
 #### Scenario: A finished run replies
 
@@ -415,10 +420,10 @@ that may pass.
 ### Requirement: An answer-only run's run row says how it ended
 
 An answer-only run's run row SHALL name its mention and say whether the run replied, was stopped
-by a `work-claiming` stop, failed or found the mention unanswerable. A run that a `stuck-conditions`
-condition ends writes no run row, since *A run that claims nothing is held to every condition but
-a refused command's* ends it as it ends a claimed run, and its mention SHALL wait for a new run,
-which starts once that condition no longer stops the role or seat the run was on.
+by a `work-claiming` stop, failed or found the mention unanswerable. A run that `stuck-conditions`
+ends, as *A run that claims nothing is held to every condition but a refused command's* has it, or
+whose stop check before posting fails, writes no run row, so its mention SHALL wait for a new
+run as after a crash.
 
 #### Scenario: An answer-only run's row names its mention
 
@@ -555,12 +560,12 @@ An answer-only run, which holds no claim, SHALL look for a stop once, just befor
 
 ### Requirement: A held mention is held for the highest-ranked of its causes
 
-The mentions source SHALL hold back each mention the role would handle, save a held mention taken
-as a condition's probe item to test whether its fault is cured, while one of these causes holds
-it, and the cause ranked highest in this list decides its reply, if any: a stop on its item; any
-other rule that would stop its run; no seat the role can spend; a spent `conversation_share` or
-requester's part; runs under way filling every worker slot or spendable seat, which gets no
-reply.
+The mentions source SHALL hold back each mention the role would handle while one of these causes,
+ranked highest first, holds it, the highest deciding its reply, if any: a stop on its item, which
+gets none; any other rule that would stop its run; no seat the role can spend; a spent
+`conversation_share` or requester's part; runs under way filling every worker slot or spendable
+seat, which get none. A condition's probe item is not held for that condition, nor for the lack of
+a seat it causes.
 
 #### Scenario: A paused role holds a mention back
 
@@ -936,6 +941,12 @@ what `budget_share` lets it spend from each seat in each window, or, unset, what
 Answering is every run a mention starts. The execution log SHALL mark answering runs. A mention
 whose run would be answering SHALL, once the share is spent, wait for room.
 
+#### Scenario: A run a condition ends counts nothing toward the share
+
+- **WHEN** a condition ends an answering run before it writes a run row
+- **THEN** that run's spend counts toward neither `conversation_share` nor `requester_share`, and
+  the run that answers the mention later counts in full
+
 #### Scenario: Talking cannot starve work
 
 - **WHEN** answering runs have spent the role's `conversation_share` of its budget
@@ -954,10 +965,10 @@ whose run would be answering SHALL, once the share is spent, wait for room.
 
 ### Requirement: A conversation share of 0 turns answering off
 
-A `conversation_share` of 0 SHALL turn answering off, overriding every rule for a waiting mention:
-the role SHALL start no answering run and post no reply that a mention waits, whether for the
-share, a seat or a pause, and the mentions source SHALL NOT keep a mention waiting to answer
-it. Igor SHALL log once, at load, that answering is off.
+A `conversation_share` of 0 SHALL turn answering off: no mention is then one the role would
+handle, as *A mention waits until it is answered* defines it, so the role starts no answering run,
+posts no reply that a mention waits, whether for the share, a seat or a pause, and drops any
+mention already waiting. Igor SHALL log once, at load, that answering is off.
 
 #### Scenario: A conversation share of 0 turns answering off
 
@@ -983,15 +994,14 @@ mentions waiting for good.
 ### Requirement: One requester's answers are bounded by spend
 
 Answering runs for mentions from one person SHALL spend at most the role-file fraction
-`requester_share` of what `conversation_share` allows, counted over the same spend and window as
-`conversation_share`. With `requester_share` unset, only `conversation_share` bounds them. A
+`requester_share` of what `conversation_share` allows, counted per seat and window as `conversation_share` is. With `requester_share` unset, only `conversation_share` bounds them. A
 mention left unanswered because its requester's part is spent SHALL be answered later, held as *A
 held mention is held for the highest-ranked of its causes* holds it.
 
 #### Scenario: A requester's part frees when the share's window resets
 
-- **WHEN** one person's mentions have spent their part of the role's `requester_share`, a later mention of theirs
-  waits, and `conversation_share`'s window then resets
+- **WHEN** one person's mentions have spent their `requester_share` of a seat's window, a later
+  mention of theirs waits, and that seat's window then resets
 - **THEN** their waiting mention is answered, and their spend before the reset no longer counts
 
 #### Scenario: One person cannot use the whole share

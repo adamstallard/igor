@@ -481,12 +481,16 @@ Cases ==
             failed24 : {"none", "mention", "access", "visibility"},
             running : BOOLEAN, answered : BOOLEAN,
             cause : {"none", "stop", "rule", "seat", "share", "slots"},
-            probe : BOOLEAN] :
-                \* a read by id and a 24-hour failure exist only for a waiting mention,
-        \* and only a mention held by a rule that stops its run, "rule" (a
-        \* condition, say), is taken as a probe item
+            lower : BOOLEAN, probe : BOOLEAN] :
+                \* a mention not yet waiting has had no read by id and no 24-hour
+        \* failure, which byId = "ok" and failed24 = "none" stand for;
+        \* `lower` says a cause ranked below the top cause also holds the
+        \* mention, not counting a lack of seat the top cause itself makes; and only a mention held by a
+        \* rule that stops its run, "rule" (a condition, say), is taken as a
+        \* probe item
         /\ ~c.waiting => c.byId = "ok" /\ c.failed24 = "none"
         /\ c.probe => c.cause = "rule"
+        /\ c.cause = "none" => ~c.lower
         \* a read failed for 24 hours fails this cycle too
         /\ c.failed24 = "mention" => c.byId = "failed"
         /\ c.failed24 = "access" => c.access = "failed"
@@ -494,9 +498,14 @@ Cases ==
 
 \* *A mention waits until it is answered*: a mention the role would handle.
 \* An author whose write access read failed counts; one a read shows has no
-\* write access counts only while the mention already waits, so that the
-\* release path can apply to it. A mention on a seat-file pull request is
-\* left out: like a stranger's, it is never handled, which `bot` covers.
+\* write access counts only while the mention already waits, as does a
+\* waiting mention whose text no longer names the Igor (`byId` =
+\* "dropsIgor", which Cases allows only for a waiting one): the
+\* requirement keeps a waiting mention one the role would handle until it
+\* leaves the waiting set, so that the release path can reach it. `comment`
+\* stands for a role whose `allow` has `comment` and whose
+\* `conversation_share` is not 0. A mention on a seat-file pull request is
+\* left out: like a bot's, it is never handled, so `bot` stands for it too.
 Handled(c) ==
     /\ c.kind = "mention" /\ ~c.bot /\ c.comment
     /\ (c.access # "none" \/ c.waiting)
@@ -525,7 +534,7 @@ PathOf(c) ==
     ELSE IF On("unhanded")
             /\ (c.access = "failed" \/ c.byId = "failed" \/ c.visRead = "failed")
          THEN "unhanded"
-    ELSE IF On("held") /\ c.cause # "none" /\ ~c.probe THEN "held"
+    ELSE IF On("held") /\ c.cause # "none" /\ (~c.probe \/ c.lower) THEN "held"
     ELSE "handedOn"
 
 Outcomes == {"nothing", "ignored", "dropped", "keptOff", "released", "skipped",
@@ -610,9 +619,14 @@ FailedReadHandsNothingOn ==
             => PathOf(c) # "handedOn" /\ ~Posts(c)
 
 \* *A held mention is held for the highest-ranked of its causes*: a mention
-\* a cause holds is not handed on, save a condition's probe item.
+\* a cause holds is not handed on; a condition's probe item is exempt only
+\* from that condition and the lack of seat it makes, so any other lower
+\* cause still holds it. PathOf's held line tests the same thing, so this
+\* fails where a path before that line hands such a mention on, or where the
+\* line is gone, as NoPathHeld.cfg shows.
 HeldNotHandedOn ==
-    InState /\ \A c \in Cases : (c.cause # "none" /\ ~c.probe) => PathOf(c) # "handedOn"
+    InState /\ \A c \in Cases :
+        (c.cause # "none" /\ (~c.probe \/ c.lower)) => PathOf(c) # "handedOn"
 
 \* *A mention waits until it is answered*: a mention the role would handle
 \* keeps waiting until answered, released or dropped, and one kept off the

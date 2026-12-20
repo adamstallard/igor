@@ -101,6 +101,12 @@ account.
   `` `@acme-backend` `` while explaining how to ask it
 - **THEN** the adapter does not return the item for that comment
 
+#### Scenario: A mention added by editing a review is found
+
+- **WHEN** a person edits the body of a review submitted earlier, adding `@acme-backend` to it
+- **THEN** the adapter returns the pull request, with that review as its requester, since the edit
+  moved the pull request's `updated_at` to the edit's time
+
 #### Scenario: A longer name is not a mention
 
 - **WHEN** a person comments `@acme-backend-2 fix this` and the Igor's account is

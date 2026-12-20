@@ -1,15 +1,3 @@
-## Open Questions
-
-### Whether editing a review's body lists its pull request in `issues?since=`
-
-The mentions source finds a mention added by an edit through `issues?since=`, which a comment edit
-was measured to reach. REST gives a review only `submitted_at`, so a review edit carries no time of
-its own, and whether it moves its pull request's `updated_at` is unmeasured; task 1.0a measures it.
-If it does, the source finds the mention, since it reads every review body on a pull request it
-lists, whatever the review's own time. If it does not, no workaround is built: a mention added by
-editing a review is missed until the person mentions the Igor again, and nothing reports the miss,
-since the source never sees the mention.
-
 ## What measurement showed
 
 Each entry names the requirements whose GitHub behaviour it measured. A requirement that rests on
@@ -27,11 +15,24 @@ GitHub behaviour no entry measured is listed under *Waiting* below.
   decisions.md). On 2026-12-05 `repo:adamstallard/igor-throwaway-tests author:app/igor-generalist`
   returned the App's three issues and its pull request, so the repositories holding what the
   Igor opened are found by search (task 1.2e).
+- **A review edit**, for *A mention is found by reading the repositories, not by search* and *An
+  Igor learns it was addressed by being mentioned*. REST gives a review only `submitted_at`, so a
+  review edit carries no time of its own. On 2026-12-20 a person with admin access edited, in
+  GitHub's web interface, the body of review 6427796525, which the igor-generalist App had posted on PR 11 of
+  igor-throwaway-tests at 02:30:17Z, to add an `@` mention. A read at 03:33:51Z showed
+  the review's `lastEditedAt` at 03:33:19Z, where it had been null; the pull request's `updated_at`
+  at 03:33:19Z in REST and GraphQL, where an earlier edit of its description had left 03:19:27Z;
+  and `issues?state=all&since=2026-12-20T03:20:00Z` listing the pull request at 03:33:19Z. So a
+  review edit moves its pull request's `updated_at` to the edit's time, and the source, which reads
+  every review body on a pull request it lists, finds a mention the edit added. The edit recorded
+  no new `mentioned` event, perhaps because the App's bot account had been mentioned on that pull
+  request before; either way an added mention can record none, so the source reads no timeline
+  events to find mentions.
 - **The permission read**, for *Authority to instruct is write access on the artifact*. The
   igor-generalist App's installation token read an admin on igor-throwaway-tests on 2026-12-05,
   as `permission: admin`; the non-collaborator `octocat` there on 2026-12-13, as `permission:
   none` with every entry of `user.permissions`, `push` included, `false`; and a collaborator with
-  write access only on adamstallard/shared-skills on 2026-12-19, as `permission: write` and
+  write access only on adamstallard/shared-skills on 2026-12-19, as `permission: write`, `role_name: write` and
   `user.permissions.push: true`. So the token reads `push` as `true` for write access and `false`
   without it; the admin read recorded only `permission`.
 - **A transferred issue**, for *A waiting mention no run can answer is released*. On 2026-12-13,

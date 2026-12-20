@@ -14,7 +14,10 @@
   GitHub's `mentions:` search qualifier takes a user, and an App's bot account is not one: a
   search for `mentions:<slug>[bot]` finds nothing. Whether `mentions:<slug>` finds people's
   mentions of an App with no user of that name was not measured; reading the repositories
-  does not depend on it.
+  does not depend on it. A review edit has no time of its own, but it moves its pull request's
+  `updated_at`, so reading every review body on a pull request listed since the source's watermark finds a
+  mention an edit added.
+  Evidence: on 2026-12-20 an edit to a review's body on PR 11 of igor-throwaway-tests moved the pull request's `updated_at` to the edit's time, and `issues?since=` listed the pull request, [directed-interaction design](../../changes/directed-interaction/design.md)
   Evidence: on 2026-10-04 `mentions:dependabot[bot]` and `mentions:github-actions[bot]` returned 0 results, against 3.9 million for `mentions:dependabot`, [bdc3dd4](https://github.com/adamstallard/igor/commit/bdc3dd4); the qualifier is defined for a user, [GitHub's search documentation](https://docs.github.com/en/search-github/searching-on-github/searching-issues-and-pull-requests#search-by-a-user-thats-mentioned-within-an-issue-or-pull-request)
 - **Rationale: A reply or issue a tracker adapter posts notifies nobody.**
   Each `@` in a reply or an opened issue outside code is followed by U+200B, a zero-width space,

@@ -4,9 +4,10 @@
       mentions, in `model/Mentions.tla`, with its configurations and negative configurations,
       run in CI by `.github/workflows/tla-directed-interaction.yml`. Keep it passing as the
       rules below change
-- [ ] 1.0a Before building 1.1, edit the body of a review that mentions no one, adding a mention,
-      and, 30 seconds after the edit, twice the longest lag measured, read `issues?since=` from
-      just before the edit, as design.md's open question on review edits asks; record whether the pull request is listed and its `updated_at`
+- [x] 1.0a Before building 1.1, edit the body of a review that mentions no one, adding a mention,
+      and read `issues?since=` from just before the edit; record whether the pull request is listed
+      and its `updated_at`. Done on 2026-12-20: the edit moved the pull request's `updated_at` to
+      its own time and `issues?since=` listed it (design.md, *A review edit*)
 
 - [ ] 1.1 A mentions source, so a mention reaches triage through the existing discovery sources and
       triage. It lists what changed on each repository it reads (1.2e) since 150 seconds before its
@@ -135,7 +136,7 @@
       go-ahead lifting a stop (1.2d) and a mention taken as a condition's probe item, while
       any cause of *A held mention is held for the highest-ranked of its causes* holds it, and keep it
       waiting (1.1). Write the causes as one ranked list in code, in the requirement's order: a
-      failed visibility read that cycle; a stop on its item (1.2f); any other rule that would stop
+      stop on its item (1.2f); any other rule that would stop
       its run from starting, such as a `stuck-conditions` condition on the role or on every seat
       it could answer on; no seat the role can spend (`seat-budget`, which covers a role at its
       `budget_share` on every seat); a spent `conversation_share`, or its requester's spent part
@@ -189,14 +190,16 @@
       (design.md). The non-collaborator was read on 2026-12-13: the token got `push: false`
 - [ ] 2.0b Have the cycle report count mentions held because the permission read failed, and
       name each released after 24 hours of failed reads (1.1b)
-- [ ] 2.0a Where a run answers a mention on a pull request that is from a fork, or that holds a
-      commit whose REST `author` or `committer` is a user of `type` `Bot` other than the role's own
-      App, such as Dependabot's, or is `null` because GitHub links that git identity to no account,
-      have the run execute none of the role's `commands` on its head, and start its worker with no settings read from the checked-out
+- [ ] 2.0a Where a run answers a mention on a pull request that is from a fork, or that holds an
+      untrusted commit, have the run execute none of the role's `commands` on its head, and start its worker with no settings read from the checked-out
       tree (`claude -p --setting-sources user`), so a `.claude/settings.json` in the fork's code
       cannot add permissions or hooks that run commands with the seat's token. A person may push
       to a bot's branch; the pull request, still holding the bot's commit, stays untrusted, which
-      costs only an answer that runs no commands. On 2026-12-07,
+      costs only an answer that runs no commands. A commit is untrusted where either its REST
+      `author` or its `committer` is neither the role's own App nor an account a permission read
+      (2.0) shows to have write access, a failed read counting as no access; Dependabot's
+      commits are untrusted, as are those whose `author` is `null` because GitHub links that git
+      identity to no account. On 2026-12-07,
       with Claude Code 2.1.339, `--setting-sources user` kept a tree's `CLAUDE.md`,
       `.claude/skills`, `.claude/agents` and `.mcp.json` all out of a `claude -p` run, while
       `--setting-sources user,project` loaded all four. On 2026-12-12, a SessionStart hook in the

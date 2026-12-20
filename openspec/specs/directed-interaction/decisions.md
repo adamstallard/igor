@@ -98,11 +98,16 @@
   nothing, and its mention is answered later.
     Evidence: a used-up seat can be spent again once its window resets, [seat-budget spec](../seat-budget/spec.md)
   Evidence: a condition clears when its probe item no longer meets its fault, [stuck-conditions spec](../stuck-conditions/spec.md)
+- **Rationale: Conversation is bounded by budget, not by a count of exchanges.**
+  The shares are counted from the execution log's run rows, and a run a condition ends writes none, so its spend counts toward neither share. That is
+  accepted: the condition then stops new runs in its scope, so the uncounted spend is at most
+  that of the runs under way when it opened, and the run that later answers counts in full.
+  Evidence: a condition stops its scope from taking new items, [stuck-conditions spec](../stuck-conditions/spec.md)
 - **Rationale: Each cycle takes a mention down one path.**
   One ordered list decides what a cycle does with a mention, and the other requirements define
-  their terms and say how long a wait lasts. Four consistency reads in a row each found a different
-  case that fell between separate rules, each stating its own outcome, so the list's order is checked by
-  TLC rather than by reading: `model/Mentions.tla`'s PathSpec takes every case a cycle can meet
+  their terms and say how long a wait lasts. Separate rules, each stating its own outcome, left cases
+  that fell between them. One list closes those gaps, but each path it picks must still meet the
+  requirement that defines that path, so TLC checks this rather than reading: `model/Mentions.tla`'s PathSpec takes every case a cycle can meet
   and checks that the path the list picks satisfies each other requirement, stated on its own
   terms. The first run found one such case: a public store's waiting mention of unknown
   visibility, whose author had lost write access, was released, which writes it to the public
@@ -135,7 +140,7 @@
   long, each read once a cycle. That cost is accepted because releasing a mention would drop a
   request nobody had answered, while the pause reply has told its author why the answer waits.
   Evidence: a watermark held below unfinished work, a floor, is rejected, since work that never clears would make every run re-read everything newer, [architecture](../../../docs/architecture.md)
-  Evidence: with the watermark moved to each cycle's read and held below nothing (the model has no public-store hold), TLC finds every mention by someone with write access answered or released, except one deleted before any read handed it on or one the 30-day listing misses. The model leaves out visibility, so it does not show the two releases with no answer that a public store adds, a private repository's mention and one whose visibility stays unreadable for 24 hours. It checks this through crashes and runs failing on a spent seat in `model/Mentions.cfg`, and through crashes and a state branch lost once in `model/MentionsLost.cfg`, both against `model/Mentions.tla`, [directed-interaction model](../../changes/directed-interaction/model/Mentions.tla)
+  Evidence: with the watermark moved to each cycle's read and held below nothing (the model has no public-store hold), TLC finds every mention by someone with write access answered or released, except one deleted before any read handed it on or one the 30-day listing misses. Spec, the model's run-over-time specification, leaves out visibility, so it does not show the two mentions a public store drops with no record: a private repository's mention and one whose visibility stays unreadable for 24 hours. PathSpec, a second specification in the same module, checks which path each takes in one cycle. TLC checks Spec through crashes and runs failing on a spent seat in `model/Mentions.cfg`, and through crashes and a state branch lost once in `model/MentionsLost.cfg`, both against `model/Mentions.tla`, [directed-interaction model](../../changes/directed-interaction/model/Mentions.tla)
   Evidence: on 2026-12-13 a REST read of a transferred issue at its old address answered `301` with its new one, and its comment got a new id and URL, [directed-interaction design](../../changes/directed-interaction/design.md)
 - **Rationale: A waiting mention no run can answer is released.**
   A mention held back, such as for a seat, starts no run until its cause ends. If the mention or

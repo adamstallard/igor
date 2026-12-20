@@ -766,10 +766,11 @@ still starts 150 seconds below the watermark, to cover GitHub listing a change l
 its earlier time. It has one bounded exception: while the lore store is public, a new mention
 whose repository's visibility cannot be read holds the watermark below it, because putting it in
 the waiting set would write it to the public state branch before anyone knows whether its
-repository is public. After 24 hours of failed reads the source moves past it, writing no record. `directed-interaction`'s decision record gives the reasoning and how its TLA+
-model shows no mention lost beyond what a lost state branch costs. The model leaves out visibility, so
-it does not cover the two public-store releases: a private repository's mention, and one whose
-visibility stays unreadable for 24 hours.
+repository is public. After 24 hours of failed reads the source moves past it, writing no record, and it
+drops a mention in a private repository the same way at once. `directed-interaction`'s decision record gives the reasoning and how its TLA+
+model shows no mention lost beyond what a lost state branch costs. The model's run-over-time
+specification, `Spec`, leaves out visibility; a second specification in the same module,
+`PathSpec`, checks what one cycle does with each of those two mentions.
 
 **Offset paging is safe over a set that only grows, and `state=closed` is not one.** The old
 `state=all` sweep could not skip a row: a reopened pull request stays in `state=all`. Filtering to
