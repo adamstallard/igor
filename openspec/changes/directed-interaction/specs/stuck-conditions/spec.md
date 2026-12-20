@@ -29,9 +29,9 @@ so that its Igor takes the item on that requirement's checks of the log alone.
 
 A condition SHALL govern a run that claims no item, such as an answer-only run, as it does a
 claimed one, save as *A refused-command condition does not govern a run that claims nothing*
-says: the condition stops such a run starting where it stops its scope taking items, though not
-its own probe run, and ends such a run under way. *A claimless run's fault counts toward its
-condition* says what such a run's row counts.
+says: the condition stops such a run starting where it stops its scope taking items, save the
+condition's own probe run, which it lets start, and ends such a run under way where it would end a claimed one. *A claimless run's fault counts toward its
+condition* says how such a run's fault counts toward a condition.
 
 #### Scenario: A condition on every seat a role answers on stops an answer-only run
 

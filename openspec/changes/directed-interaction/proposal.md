@@ -155,19 +155,21 @@ Explicitly out of scope:
 
 - `directed-interaction`: learning it was addressed through a mentions source; replying to
   people with write access on the artifact and to no one else; treating everything ingested as
-  data; bounding conversation by budget rather than by a count; and asking rather than guessing.
+  data; bounding conversation by budget rather than by a count; asking the mention's author rather
+  than guessing at an unclear request; and answering, with no claim, on items that triage would
+  not take on as work.
 
 ### Modified Capabilities
 
 - `work-triage`: gains a second entry point. A candidate arrives from a mention rather than from
   discovery, carries its requester, and is ordered ahead of discovered work by being its own
-  source listed first. A mention that gets only an answer gets past the skips of held, closed and
-  in-flight items, and bypasses the lane and the model stage. While every seat serving the role is
+  source listed first. A mention that gets only an answer bypasses triage's lane (the role's filter on which items it
+  works) and triage's model stage. While every seat serving the role is
   held, the only comments posted on a candidate are replies to a mention.
 - `role-config`: a role file accepts each key another requirement declares for role files, merged
   by the kind that requirement names, in place of one list of every key. This change declares
   `conversation_share` and `requester_share` in `directed-interaction`.
-- `work-claiming`: a reply to a mention is posted without a claim.
+
 - `work-discovery`: losing the state branch may lose a waiting mention; `directed-interaction`
   says which.
 - `surface-adapter`: an adapter finds the comments, reviews and item bodies that mention the Igor, with their author as

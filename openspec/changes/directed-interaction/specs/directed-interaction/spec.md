@@ -403,6 +403,32 @@ request's head where the item is a pull request, and otherwise at the default br
 - **THEN** no run starts for the mention, nothing is posted, and the mention waits for a later
   cycle
 
+### Requirement: A mention's item is answered where it would be skipped for work
+
+A mention's candidate SHALL get past `work-triage`'s *An item held by another party is never a
+candidate*, *Items with work already in flight are skipped* and *A closed item is never a
+candidate*, to be answered, and its reply SHALL need no claim, an exception to `work-claiming`'s
+*An Igor claims before it starts*: a claim keeps two workers off one item's work, and a reply is
+no work on the item. The Igor neither claims nor works the item.
+
+#### Scenario: A mention on a held item is answered
+
+- **WHEN** someone with write access mentions the Igor on an item another party holds
+- **THEN** the Igor answers the mention
+- **AND** it neither claims nor works the item
+
+#### Scenario: A mention on an item with an open pull request is answered
+
+- **WHEN** someone with write access asks the Igor "can you look at this?" on an issue that has
+  an open pull request
+- **THEN** the Igor answers the mention
+- **AND** it neither claims nor works the item
+
+#### Scenario: A mention on a closed item is answered
+
+- **WHEN** someone with write access mentions the Igor on a closed issue to ask why it was closed
+- **THEN** the Igor answers the mention, and does not reopen or work the item
+
 ### Requirement: A mention's candidate is not passed over for a worker on its item
 
 A mention's candidate SHALL NOT be passed over because a worker of the process is working its
@@ -465,16 +491,16 @@ a retry could succeed.
 
 ### Requirement: An answer-only run's run row says how it ended
 
-An answer-only run's run row SHALL name its mention and say whether the run replied, was stopped
-by a `work-claiming` stop, failed or found the mention unanswerable. A run that `stuck-conditions`
-ends, as *A run that claims nothing is held to every condition but a refused command's* has it, SHALL
-write no run row, since it cannot say how it would have ended; its mention SHALL wait for a new
-run, as a mention whose run crashed does. A run whose read for a stop fails writes none either.
+An answer-only run's row SHALL name its mention and record it in one of three states: answered,
+where the run posted its reply or a failure reply, or a `work-claiming` stop told it to leave the
+work; unanswerable, where posting either reply failed; or waiting, where the run failed and, as
+*A failed answer-only run says so* allows, posted nothing. A run `stuck-conditions` ends, or whose
+read for a stop fails, SHALL write no row, and its mention SHALL wait for a new run.
 
 #### Scenario: An answer-only run's row names its mention
 
 - **WHEN** an answer-only run starts for a mention and later replies
-- **THEN** the run's row names the mention and says it replied
+- **THEN** the run's row names the mention and records the mention answered
 - **AND** spend attribution counts the run once, from that row
 
 #### Scenario: An answer under way when a seat condition opens is answered later
@@ -487,10 +513,10 @@ run, as a mention whose run crashed does. A run whose read for a stop fails writ
 ### Requirement: An answered mention is not answered again
 
 A reply from the role's bot account linking a mention answers it, unless all it says is that the
-answer waits, for a seat, a pause, or a spent `conversation_share` or
-`requester_share`. A mention also counts as answered where a stop ended the run the mention started, where that
-run's row says it replied, even before a read shows the reply, where that row marks the mention
-unanswerable, or where the source released it. The Igor SHALL NOT answer it again.
+answer waits, for a seat, a pause, or a spent `conversation_share` or `requester_share`. A mention
+also counts as answered, so that no run starts for it again, where the row of the run it started
+records it answered or unanswerable, even before a read shows any reply, and where *A waiting
+mention no run can answer is released* released it. The Igor SHALL NOT answer it again.
 
 #### Scenario: A wait reply is not an answer
 
@@ -506,7 +532,7 @@ unanswerable, or where the source released it. The Igor SHALL NOT answer it agai
 
 #### Scenario: A run row saying it replied answers the mention before the reply is seen
 
-- **WHEN** the row of the run a mention started says the run replied, and no read yet shows the
+- **WHEN** the row of the run a mention started records it answered, and no read yet shows the
   reply
 - **THEN** the mention is answered, and no second run starts for it
 
@@ -529,7 +555,7 @@ and its mention SHALL wait and be answered later.
   probe item of a condition on its fault
 - **THEN** it replies, linking the mention, that it could not answer and that the person may
   mention the Igor again once the fault is fixed
-- **AND** its run row is marked failed, and no later cycle runs for the mention again
+- **AND** its run row records the mention answered, and no later cycle runs for the mention again
 
 #### Scenario: A run that failed on the Igor's own limit tries again
 
@@ -603,19 +629,19 @@ just before posting* says.
 
 ### Requirement: An answer-only run reads for a stop once, just before posting
 
-An answer-only run SHALL read its item for any stop `work-claiming` defines, a comment or the
-removal of the Igor's `igor:<role>` label from an item it claimed, once, just before posting, and
-not at `surface-adapter`'s claim checkpoints, an exception to `work-claiming`'s *Stop is
-unconditional and open to anyone*, which has a stop act at once. On a stop the run SHALL post
-nothing and mark its row stopped; where the read fails, it SHALL post nothing and write no row,
-and its mention waits.
+An answer-only run SHALL read its item for any stop `work-claiming` defines, said since the cycle
+that handed its mention on read the item, once, just before posting, and not at `surface-adapter`'s
+claim checkpoints, an exception to `work-claiming`'s *Stop is unconditional and open to anyone*.
+ On a stop
+the run SHALL post nothing, its row recording the mention answered; where the read fails, it SHALL
+post nothing and write no row, and its mention waits.
 
-#### Scenario: A stop said while an answer is written
+#### Scenario: A stop said before the answer is posted
 
 - **WHEN** someone stops the Igor on an item while a run answering a mention there has not yet
   posted its reply
 - **THEN** the run posts nothing, and the mention counts as answered
-- **AND** the run's row is marked stopped
+- **AND** the run's row records the mention answered
 
 #### Scenario: A failed read for a stop leaves the mention waiting
 
@@ -688,12 +714,12 @@ causes.
 
 ### Requirement: A held mention is told why it waits, once for each cause
 
-Where a held mention's author has write access, the source SHALL reply once, linking it, with the
-reply of the cause it is held for: for a rule that would stop its run, that the role is paused,
-with the kind of fault or other cause that stops it; for no seat, the hour one returns, that hour
-marked approximate where a `seat-budget` handoff would mark it, or nothing where no hour can be
-stated; for a spent share or requester's part, that the answer waits for room. Other causes get no
-reply.
+Where a held mention's author has write access, the source SHALL reply once, linking it, with its
+cause's: for a condition or other rule, save a stop on its item, that would stop its run,
+that the role is paused, naming the condition's fault kind or the rule; for no seat, the hour one
+returns, approximate as a `seat-budget` handoff marks it, or nothing where no hour can be stated;
+for a spent share, that the answer waits. A stop, asking for nothing more, and full slots, soon
+free, get none.
 
 #### Scenario: A paused role names the kind of fault
 
@@ -1107,6 +1133,11 @@ semantics differ by field kind*: a role MAY lower what it inherits and MUST NOT 
 - **WHEN** a role file, or a base it extends, sets `requester_share`, the part of
   `conversation_share` that one requester's mentions may spend, to 0
 - **THEN** Igor refuses the role at load
+
+#### Scenario: A requester share above 1 is refused
+
+- **WHEN** a role sets `requester_share: 2`
+- **THEN** the role is refused at load, naming the value
 
 #### Scenario: A share above 1 is refused
 

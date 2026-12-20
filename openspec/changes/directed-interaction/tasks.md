@@ -30,22 +30,15 @@
       holds it in memory: written apart, a state branch lost between the two writes leaves a watermark past
       mentions the lost set held (`model/negative/NoOneWrite.cfg`); after a lost state branch, 1.1a's listing rebuilds what of it that listing can find,
       losing a mention on an item closed meanwhile or older than 30 days. A mention stops waiting
-      once a row marks it unanswerable (3.3c, 1.1b), and a mention the role will never answer,
-      such as one from someone without write access, any mention where the role's `allow` lacks
-      `comment`, or one on an open lore pull request about a seat file, never waits. The 150-second margin
-      is there because a review in the comment state, by the pull request's own author, moved its
-      pull request's `updated_at`, but the new value showed 10 to 12 seconds after the review,
-      stamped with the review's earlier `submitted_at`; 4 seconds after the review, `issues?since=`
-      still left the pull request out. By the time the value shows, the watermark may already be
-      past that stamp ([PR 35](https://github.com/adamstallard/igor-throwaway-tests/pull/35),
-      2026-12-05). Discovery's own watermark has the same gap, which
-      [#252](https://github.com/adamstallard/igor/issues/252) fixes separately; this task does not.
-      On 2026-12-12, on [PR 51](https://github.com/adamstallard/igor-throwaway-tests/pull/51), on a
-      pull request one GitHub App opened, a second App's approval showed in `issues?since=` 14
-      seconds late, and that second App's line comment 13 seconds late, so the margin is 150
-      seconds, ten times the longest lag, rounded up; each was measured once, accurate to about 1.5
-      seconds. A comment edit showed in `issues?since=` 4 seconds late, stamped with the edit's
-      own time, so it needs no more margin. The source matches
+      once a row marks it unanswerable (3.3c, 1.1b), and a mention the role will never answer
+      never waits: one from someone without write access, any mention where the role's `allow`
+      lacks `comment`, and one on an open lore pull request about a seat file, on which
+      `seat-budget` lets no Igor comment. The 150-second margin the source reads below its
+      watermark is there because GitHub lists some changes late,
+      for the reasons and measurements in the Rationale entry *An Igor learns it was addressed by
+      being mentioned* of `openspec/specs/directed-interaction/decisions.md`. Discovery's own
+      watermark misses changes GitHub lists late in the same way, with no such margin, which [#252](https://github.com/adamstallard/igor/issues/252)
+      fixes separately; this task does not. The source matches
       `@<account>`, the account's `[bot]` suffix dropped, ignoring case, with no letter, digit or
       `_` just before the `@` and no letter, digit or hyphen just after the account name, and not in a quoted line or in
       code. On 2026-12-13 GitHub treated as a mention an account written after `.` or `-`, and
@@ -113,7 +106,7 @@
       the item on, so a stranger's mention never brings an item to triage
 - [ ] 1.2c The reply that answers a mention is one from the role's bot account linking it. Three
       replies the mentions source posts while a mention waits do not count as that reply: one giving only the hour a seat returns, one saying only that the role is paused, and
-      one saying only that the answer waits for `conversation_share`, all from 1.2h. At each cycle the mentions source hands on no mention that has any of the following: a row marking it unanswerable (3.3c, 1.1b), a reply that answers it as defined above, a run of the `igor serve` process serving the role answering it (3.3's in-memory check), or a run that a stop ended (a run row marked stopped). An unanswerable row, an answering reply and a run a stop ended each end the mention's wait; a run answering it only keeps it from being handed on. A stop is any stop `work-claiming` defines, a comment or the removal of the Igor's label, whoever made it, write access or not: a stop only withholds work, so it needs no authority, and a stop that ended the mention's own run tells the Igor to leave that work, so the mention gets nothing more. So a stop from someone without write access, ending a run of a mention by someone with write access, ends that mention's wait. A run that a condition ended writes no run row, so its mention keeps waiting, and once the condition clears a new run can answer it
+      one saying only that the answer waits for `conversation_share` or `requester_share`, all from 1.2h. At each cycle the mentions source hands on no mention that *An answered mention is not answered again* counts as answered, and none that a run of the `igor serve` process serving the role is answering (3.3's in-memory check). Being answered ends the mention's wait; a run answering it only keeps it from being handed on. A stop that ended the mention's own run ends the mention's wait, whoever said the stop, so a person without write access can end the wait of a mention by someone with write access. A stop, any stop `work-claiming` defines (a comment, or the removal of the Igor's `igor:<role>` label), only withholds work and so needs no authority. It also tells the Igor to leave that work, so the mention gets nothing more. A run that a condition ended writes no run row, so its mention keeps waiting, and once the condition clears a new run can answer it
 - [ ] 1.2d Read a comment that is a stop under `work-claiming` as a stop, never as a request, and
       a go-ahead that lifts a stop in force as a go-ahead, never as a request. A go-ahead where no
       stop is in force is an ordinary mention
@@ -260,8 +253,8 @@
       describe a longer one; reply on the item with no claim (no `igor:<role>` label), no claim
       message and no claim settle interval. Run the worker in a checkout of the item's repository,
       at a pull request's head or else at the default branch, set up as any worker run's is. The
-      run's row names the mention and says how the run ended: replied, stopped, failed or
-      unanswerable. A run that `stuck-conditions` ends writes none. Before starting a run, check
+      run's row names the mention and records it answered, unanswerable or waiting, as *An
+      answer-only run's run row says how it ended* says. A run that `stuck-conditions` ends writes none. Before starting a run, check
       the process's own runs in memory, those going and those ended since the cycle read the
       mention, and start none for a mention one of them answered or is answering; one process
       serves a role under #242, and a displaced process stops its workers before any of them
@@ -280,10 +273,11 @@
       it, and a private repository's outside collaborators may not be among them
 - [ ] 3.3a Before an answer-only run posts its reply, read the item for a stop said since the
       item was read by the cycle that handed the mention on, as a claim's re-read looks for one
-      said since the item was read by the cycle that chose it; on a stop, post nothing and mark the
-      run's row stopped. A run that failed because its seat's budget ran out posts no failure reply; one that
-      failed for any other reason, such as an unset seat token, replies with the line below, which
-      answers the mention. The line may be reworded, but must keep two things. First, what is
+      said since the item was read by the cycle that chose it; on a stop, post nothing and have the
+      run's row record the mention answered. A run that failed because its seat's budget ran out,
+      or a condition's probe run that failed on that condition's fault, posts no failure reply,
+      and its row records the mention waiting; one that failed for any other reason, such as an
+      unset seat token, replies with the line below, and its row records the mention answered. The line may be reworded, but must keep two things. First, what is
       stuck: where the failure has a cure key, named only by its kind, such as `a seat's token is
       unset`, as *A fixed-text reply names no cure key* says, and otherwise only as `a run failed`. In neither case quote the failure's own words,
       which can carry a cure key, a refused command or a host path.
@@ -442,9 +436,9 @@
 - [ ] 9.1 This change's `MODIFIED` copies, and its *A held mention is told why it waits, once for
       each cause*, are written against main as it will stand once the changes before this one in
       [#204](https://github.com/adamstallard/igor/issues/204)'s order have archived. Together they
-      carry what those changes add, as follows: #143's *a seat it can spend*; #242's scenario *An item the Igor itself holds is still a
-      candidate*; #171's wording, in `work-triage`, for held seats, which this change's `work-triage` copy
-      rewords in two lines that #171 is to adopt; and, in *Timing
+      carry what those changes add, as follows: #143's *a seat it can spend*;  #171's wording, in `work-triage`, for held seats, two lines of which this change's `work-triage`
+      copy rewords; #171 is asked to replace its own two lines with this change's rewording, so that
+      the text #171 puts in force is the text this change keeps; and, in *Timing
       values are configurable with stated defaults*, the intervals #228, #143 and #242 fix in code
       and #143's scenarios. Just before archiving, archive those changes in #204's order onto a
       copy of main, which needs #242 to carry #143's scenarios by then (#204 asks it to). Then diff
