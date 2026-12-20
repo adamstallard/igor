@@ -47,8 +47,8 @@
       answers its old address with `301`, and its comments' old ids answer `404` (design.md). Where
       every read of the mention, every read of its author's write access, or every read of its
       repository's visibility has failed for 24
-      hours, counted for each kind on its own from that kind's first failed read, whose time the
-      execution log records, with no read of that kind succeeding since, write to the execution log a
+      hours, counted for each kind on its own from that kind's first failed read, with no read of that kind succeeding since (keep the time of each kind's
+      first failed read beside the mention in the waiting set), write to the execution log a
       record marking the mention unanswerable, of a kind that readers counting runs skip, since no
       run is behind it, and name the mention in the cycle
       report. The 24 hours are a judgment, one day of failed reads, not a measured figure. Do not
@@ -73,7 +73,7 @@
       repository's visibility read fails while the store is public stays in the waiting set, read
       by id each cycle: its id is already in the branch's history, so rewriting it reveals only
       that it still waits, and dropping it would lose it. Unlike the general 24-hour release earlier in this task,
-      which writes a record timed from the log, time its 24 hours in memory as for a new
+      which writes an execution-log record and times its 24 hours from the waiting set, time its 24 hours in memory as for a new
       mention, then drop it from the waiting set with no execution-log record, naming it in the
       cycle report. Where the
       read of the store's own visibility fails at a cycle, hand on no mention, leave the watermark
@@ -191,7 +191,9 @@
       costs only an answer that runs no commands. A pull request holding more than the 250 commits GitHub's commit listing returns is
       untrusted, since the commits past them go unread. A commit is untrusted where either its REST
       `author` or its `committer` is neither the role's own App nor an account a permission read
-      (2.0) shows to have write access, a failed read counting as no access; Dependabot's
+      (2.0) shows to have write access, a failed read counting as no access, save a commit
+      the role's App authored and `web-flow` committed, which would otherwise fail this test, as every commit the App makes through the
+      Git Data API is; Dependabot's
       commits are untrusted, as are those whose `author` is `null` because GitHub links that git
       identity to no account. On 2026-12-07,
       with Claude Code 2.1.339, `--setting-sources user` kept a tree's `CLAUDE.md`,
@@ -466,7 +468,8 @@
       as #228 does for its own. Point `.github/workflows/tla-directed-interaction.yml` there,
       both its path filters and its working directory, so the workflow does not fail on the push
       that moves the change, and repoint every link in
-      `openspec/specs/directed-interaction/decisions.md` that names this change's directory, each
+      `openspec/specs/directed-interaction/decisions.md` and `openspec/specs/surface-adapter/decisions.md`
+      that names this change's directory, each
       model link to the moved `model/`, each link to this change's `specs/directed-interaction/spec.md` to
       `openspec/specs/directed-interaction/spec.md`, and each design.md link to the design.md
       inside the directory `openspec archive` creates for this change

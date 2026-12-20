@@ -202,8 +202,8 @@ repositories that *An Igor learns it was addressed by being mentioned* names.
 The mentions source SHALL keep its own watermark, which neither `work-discovery`'s *Watermarks
 reduce reconsideration without governing it* nor `visibility-guard`'s *An unanswered visibility
 read at a cycle leaves its repository unworked* governs. Each cycle SHALL move it to the time its
-listing reads began; a waiting mention does not hold it. It SHALL stay when a listing read or the
-lore store's visibility read fails, and wherever the kept-off path holds it.
+listing reads began; a waiting mention does not hold it. It SHALL not move when a listing read or
+the store's visibility read fails, nor past a mention taking the kept-off path.
 
 #### Scenario: A failed listing keeps the watermark where it was
 
@@ -710,11 +710,11 @@ says how each is judged.
 
 ### Requirement: How a held mention's causes are read
 
-For a held mention's causes, a seat the budget gate would choose but for a running worker of the
-process using it SHALL count as one the role can spend, so a role whose seats are all busy holds
-the mention for the last-ranked cause, full slots or seats, not for want of a seat. A held
-mention may be a condition's probe item, as *A held mention probes the condition that paused its
-role* says; it SHALL not be held for that condition, nor for the lack of a seat the condition
+For a held mention's causes, a seat the budget gate would choose, were no running worker of the
+process on it, SHALL count as one the role can spend, an exception to `seat-budget`'s meaning of
+*a seat it can spend*. So a role whose seats are busy only with its own workers holds a mention
+for the last cause, runs filling every worker slot or spendable seat. A mention taken as a
+condition's probe item SHALL not be held for that condition, nor for the lack of a seat it
 causes.
 
 #### Scenario: Busy seats are not a missing seat
@@ -726,12 +726,11 @@ causes.
 
 ### Requirement: A held mention is told why it waits, once for each cause
 
-Where a held mention's author has write access, the source SHALL reply once, linking it, with its
-cause's: for a condition or other rule, save a stop on its item, that would stop its run,
-that the role is paused, naming the condition's fault kind or the rule; for no seat, the hour one
-returns, approximate as a `seat-budget` handoff marks it, or nothing where no hour can be stated;
-for a spent share, that the answer waits. A stop, asking for nothing more, and full slots, soon
-free, get none.
+Where a held mention's author has write access, the source SHALL reply once for each cause it is
+held for, linking it, with that cause's reply: for a rule stopping the role or every seat it could
+answer on, that the role is paused, naming the condition's fault kind, or the rule where it is no
+condition; for no seat, the hour one returns, marked approximate where a `seat-budget` handoff
+would mark it, or nothing where none can be stated; for a spent share, that it waits.
 
 #### Scenario: A paused role names the kind of fault
 
@@ -832,6 +831,18 @@ free, get none.
 - **WHEN** every seat of the role is spent, and the read of a mention's repository's visibility
   fails at a cycle
 - **THEN** nothing is posted on the mention that cycle
+
+### Requirement: Some held causes get no reply
+
+A held mention SHALL get no reply for a rule on its item alone, such as a stop, since naming that
+rule on a public item could tell anyone why the item is held, nor for runs filling every worker
+slot or spendable seat, which soon free.
+
+#### Scenario: Full slots get no reply
+
+- **WHEN** someone with write access mentions the Igor while runs under way fill every worker slot
+  of the role's process
+- **THEN** the mention waits, and nothing is posted on it
 
 ### Requirement: A held mention probes the condition that paused its role
 
