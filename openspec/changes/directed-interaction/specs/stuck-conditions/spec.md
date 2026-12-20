@@ -11,8 +11,9 @@ so that its Igor takes the item on that requirement's checks of the log alone.
 #### Scenario: An answer-only probe item whose row decides is taken
 
 - **WHEN** the item an answer-only run answers is a condition's probe item, and its Igor's
-  reread of the log after its probe row lands shows that row deciding, and shows no run row
-  of the cooldown that met the condition or counts as clearing it
+  reread of the log after its probe row lands shows its row deciding for each key, and shows
+  no probe run row from the condition's current cooldown that met the condition again or counted
+  as clearing it
 - **THEN** its Igor takes the item and posts the answer, with no claim, and its run row
   names each of its probe rows, one for each condition key it bid on
 
@@ -26,12 +27,11 @@ so that its Igor takes the item on that requirement's checks of the log alone.
 
 ### Requirement: A run that claims nothing is held to every condition but a refused command's
 
-A condition SHALL govern a run that claims no item, such as an answer-only run, like a claimed
-one, save as *A refused-command condition does not govern a run that claims nothing* says: it
-stops such a run from starting where it stops its scope taking items, save the condition's probe
-run, and ends one running where it ends a claimed one. A cure-key fault other than a refused
-command that such a run meets, even before its worker starts, SHALL go on its row and count toward
-that key's condition.
+A condition SHALL govern a run that claims no item, such as an answer-only run, as it does a
+claimed one, save as *A refused-command condition does not govern a run that claims nothing*
+says: the condition stops such a run starting where it stops its scope taking items, though not
+its own probe run, and ends such a run under way. *A claimless run's fault counts toward its
+condition* says what such a run's row counts.
 
 #### Scenario: A condition on every seat a role answers on stops an answer-only run
 
@@ -44,6 +44,13 @@ that key's condition.
 - **WHEN** the Igor's App credential is refused, opening the Igor-scoped condition, and someone
   with write access mentions the Igor
 - **THEN** no answer-only run starts for the mention while the condition is open
+
+### Requirement: A claimless run's fault counts toward its condition
+
+A cure-key fault other than a refused command's that a run claiming no item meets, even before
+its worker starts, SHALL go on its row and count toward its key's condition as a handoff does, an
+exception to *A condition that recurs stops the affected scope from taking new work*, which
+otherwise counts only handoffs.
 
 #### Scenario: Answers that fail on an unset token open the seat's condition
 

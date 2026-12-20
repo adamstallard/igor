@@ -69,7 +69,8 @@ no execution-log record.
 ### Requirement: A mention waits until it is answered
 
 After each cycle, a mention the role would handle SHALL be in the waiting set unless that cycle
-took it down the dropped or released path, kept it off as a new mention, or found it answered. A
+took it down the dropped or released path, took it down the kept-off path as a new mention, or
+found it answered; a mention the skipped path takes while a run answers it stays in the set. A
 mention a cycle leaves untouched SHALL stay in or out of the set as it was.
 
 #### Scenario: A mention held back waits
@@ -213,8 +214,9 @@ off the state branch.
 ### Requirement: A cycle that cannot read its lore store's visibility leaves every mention untouched
 
 Where the read of the lore store's own visibility fails at a cycle, every mention SHALL take the
-untouched path: the source hands on no mention, posts nothing and writes nothing to the state
-branch, which may be public.
+untouched path: the source hands on no mention and posts nothing, as `visibility-guard` already
+has every repository left unworked while the store's visibility read goes unanswered, and,
+beyond that rule, it writes nothing to the state branch, which may be public.
 
 #### Scenario: A store whose visibility cannot be read answers no mention that cycle
 
@@ -362,11 +364,11 @@ it posts nothing from its runs, this check alone keeps a mention to one run at a
 
 ### Requirement: An answer-only run takes a worker slot and a seat
 
-An answer-only run, a run that only answers a mention, SHALL take a free worker slot and a seat as
-any worker run does under `role-process`'s *A role's workers run at once, each in a slot of its
-own* and *Running workers do not share a seat*, its mention waiting while either is lacking. Its
-worker SHALL run as any worker does, in a checkout of the item's repository: at the pull request's
-head where the item is a pull request, and otherwise at the default branch.
+An answer-only run, one that only answers a mention, SHALL take a free worker slot and a seat as
+any worker run does under `role-process`, its mention waiting while either is lacking. An item
+`role-process` adopted SHALL take a freed slot before a mention's run, which counts as new work.
+Its worker SHALL run as any worker does, in a checkout of the item's repository: at the pull
+request's head where the item is a pull request, and otherwise at the default branch.
 
 #### Scenario: An answer on a pull request reads its head
 
@@ -604,12 +606,11 @@ and its mention waits.
 
 ### Requirement: A held mention is held for the highest-ranked of its causes
 
-The mentions source SHALL hold back each mention the role would handle while one of these causes,
-ranked highest first, holds it, the highest deciding its reply, if any: a stop on its item, which
-gets none; any other rule that would stop its run; no seat the role can spend; a spent
-`conversation_share` or requester's part; runs under way filling every worker slot or spendable
-seat, which get none. A condition's probe item is not held for that condition, nor for the lack of
-a seat it causes.
+The source SHALL hold back each mention the role would handle while one of these causes, ranked
+highest first, holds it, the highest deciding its reply, if any: a stop on its item, or a rule holding only that item, neither getting a reply; any other rule that would stop its
+run; no seat the role can spend; a spent `conversation_share` or requester's part; runs filling
+every worker slot or spendable seat, which gets no reply. *How a held mention's causes are read*
+says how each is judged.
 
 #### Scenario: A paused role holds a mention back
 
@@ -648,6 +649,22 @@ a seat it causes.
 - **WHEN** every seat of the role is spent, the role's `allow` lacks `comment`, and someone with
   write access mentions the Igor
 - **THEN** the mention is not held back, since the role never answers it, and nothing is posted
+
+### Requirement: How a held mention's causes are read
+
+For a held mention's causes, a seat the budget gate would choose but for a running worker of the
+process using it SHALL count as one the role can spend, so a role whose seats are all busy holds
+the mention for the last-ranked cause, full slots or seats, not for want of a seat. A held
+mention may be a condition's probe item, as *A held mention probes the condition that paused its
+role* says; it SHALL not be held for that condition, nor for the lack of a seat the condition
+causes.
+
+#### Scenario: Busy seats are not a missing seat
+
+- **WHEN** every seat of the role is spendable but each is in use by a running worker of the
+  process, and someone with write access mentions the Igor
+- **THEN** the mention is held for runs filling every spendable seat, and gets no reply giving
+  the hour a seat returns
 
 ### Requirement: A held mention is told why it waits, once for each cause
 
@@ -885,12 +902,6 @@ to have write access, the mention SHALL NOT be answered: *Where the later paths 
 apply* leaves it unhanded while the read fails, and *A waiting mention no run can answer is
 released* releases it once a read shows none.
 
-#### Scenario: A stranger's mention gets no answer and no work
-
-- **WHEN** someone without write access mentions the Igor
-- **THEN** no reply is composed and no work is done on account of the mention
-- **AND** the item is still eligible on its own merits
-
 #### Scenario: Authority is read per repository
 
 - **WHEN** a party has write access to one repository and not another
@@ -1036,11 +1047,10 @@ at load, to the host's output, that answering is off.
 ### Requirement: A role file declares its answering shares
 
 A role file MAY set `conversation_share`, a fraction from 0 to 1 of the role's budget, and
-`requester_share`, a fraction above 0 and up to 1 of `conversation_share`; any other value SHALL be refused
-at load, naming it. Each SHALL merge monotonically
-under `role-config`'s *Merge semantics differ by field kind*: a role MAY lower what it inherits and
-MUST NOT raise it, and raising it is refused at load, as is a `requester_share` of 0, which *A
-requester share of 0 is refused* covers.
+`requester_share`, a fraction of `conversation_share` above 0 and up to 1; a `requester_share` of
+0 is refused, since it would leave every requester's mentions waiting for good. Any other value
+SHALL be refused at load, naming it. Each SHALL merge monotonically under `role-config`'s *Merge
+semantics differ by field kind*: a role MAY lower what it inherits and MUST NOT raise it.
 
 #### Scenario: A role may declare a conversation share
 
@@ -1051,6 +1061,12 @@ requester share of 0 is refused* covers.
 
 - **WHEN** a role declares `requester_share: 0.25` and inherits none
 - **THEN** the role loads, with that share
+
+#### Scenario: A requester share of 0 is refused
+
+- **WHEN** a role file, or a base it extends, sets `requester_share`, the part of
+  `conversation_share` that one requester's mentions may spend, to 0
+- **THEN** Igor refuses the role at load
 
 #### Scenario: A share above 1 is refused
 
@@ -1066,19 +1082,6 @@ requester share of 0 is refused* covers.
 
 - **WHEN** the org base sets `requester_share: 0.25` and a role sets `requester_share: 0.5`
 - **THEN** validation fails, as for any widened permission
-
-### Requirement: A requester share of 0 is refused
-
-A `requester_share`, a requester's part of `conversation_share`, of 0 SHALL be refused at load, not
-read as answering off, an exception to `role-config`'s monotonic merge, under which a role may
-lower an inherited share. The refusal holds because a share of 0 would leave every requester's
-mentions waiting for good.
-
-#### Scenario: A requester share of 0 is refused
-
-- **WHEN** a role file, or a base it extends, sets `requester_share`, the part of
-  `conversation_share` that one requester's mentions may spend, to 0
-- **THEN** Igor refuses the role at load
 
 ### Requirement: One requester's answers are bounded by spend
 
@@ -1120,12 +1123,11 @@ budget, because a count bounds only a proxy for that spend.
 
 ### Requirement: A public store's mention of unknown visibility is kept off the state branch
 
-With the lore store public, and so the state branch in its repository, a mention whose
-repository's visibility read fails SHALL take the kept-off path, unless the next requirement's
-dropped path applies: a new one SHALL not join the waiting set, and the watermark SHALL stay below
-its time; a waiting one SHALL stay waiting, unhanded. After 24 hours of failed reads, counted in
-memory since a count on the branch would publish it, the source SHALL move the watermark past the
-new one for good.
+With the lore store, and so the state branch, public, a mention whose repository's
+visibility read fails SHALL take the kept-off path: a new one SHALL not join the waiting set, and
+the watermark SHALL stay below its time; a waiting one SHALL stay waiting, unhanded, until the dropped path takes it. After 24 hours of failed reads, counted in memory since
+a count on the branch would publish the mention, the source SHALL move the watermark past a new
+one, naming it in the cycle report.
 
 #### Scenario: A mention whose visibility cannot be read holds the watermark on a public store
 
@@ -1150,12 +1152,12 @@ new one for good.
 
 ### Requirement: A mention whose repository is kept from a public store is not held
 
-Where the lore store is public, and so the state branch in its repository, and a mention's
-repository is private or internal, or a waiting mention's repository's visibility read has failed
-for 24 hours, the mention SHALL take the dropped path: the source neither hands it on, holds it
-back nor keeps it waiting, drops it from the waiting set if it waits, posts nothing about it and
-writes no execution-log record of it. The cycle report, which goes to the host's output, SHALL
-name each such mention.
+Where the lore store, and so the state branch, is public, and a mention's repository is
+private or internal, or a waiting mention's repository's visibility read has failed for 24 hours,
+the mention SHALL take the dropped path: the source neither hands it on nor holds it, drops it
+from the waiting set, posts nothing about it, and writes no execution-log record of it beyond
+the repository condition `visibility-guard` opens for such a mismatch. The cycle report, on the
+host's output, SHALL name it.
 
 #### Scenario: A waiting mention whose repository's visibility stays unreadable for a day is dropped
 
@@ -1182,9 +1184,9 @@ name each such mention.
 
 An answer-only run SHALL get no lore entry any of whose sources is neither its item's repository
 nor public, an exception to `lore-firing`'s *The whole in-scope store is injected while it fits*.
-An entry's sources are its provenance items' `source`s, or the lore repository where none has one.
-A source counts as not public where its visibility cannot be read, or where it is no GitHub
-repository and the Igor's configuration does not declare it public.
+An entry's sources are its provenance items' `source`s, or else the lore repository. A GitHub
+repository counts as public only where a read shows it is, whatever configuration declares, where
+`lore-review` trusts a declaration; any other source only where configuration declares it public.
 
 #### Scenario: Private lore stays out of a public answer
 

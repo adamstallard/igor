@@ -373,8 +373,8 @@
       requirements declare a key, as `role-config`'s *A role declares its sources, lane, behaviour,
       permissions, and reviewers* says. Declare `conversation_share` and `requester_share` in the
       module that implements `directed-interaction`, not in the single list of accepted keys in
-      `src/role.ts`; a key another change adds, such as #143's `reserve`, moves to its own module
-      in that change
+      `src/role.ts`; the keys main's role-config lists stay in that list, and #143's `reserve` and
+      #242's `workers` stay wherever those changes put them
 - [ ] 5.2 Conversation stops before work does when the fraction is spent
 - [ ] 5.2a Answering one person stops when their `requester_share` is spent, while others are
       still answered; their waiting mention gets 1.2h's reply, waits as 5.0
@@ -442,19 +442,19 @@
       each cause*, are written against main as it will stand once the changes before this one in
       [#204](https://github.com/adamstallard/igor/issues/204)'s order have archived. Together they
       carry what those changes add, with one exception given below: #143's *a seat it can spend*; #242's scenario *An item the Igor itself holds is still a
-      candidate*; #171's wording, in `work-triage`, for seats a condition holds; and, in *Timing
+      candidate*; #171's wording, in `work-triage`, for held seats, which this change's `work-triage` copy
+      rewords in two lines that #171 is to adopt; and, in *Timing
       values are configurable with stated defaults*, the intervals #228, #143 and #242 fix in code
       and #143's scenarios. Just before archiving, archive those changes in #204's order onto a
       copy of main, which needs #242 to carry #143's scenarios by then (#204 asks it to). Then diff
       each requirement this change modifies against that copy, and carry in any text one of them
-      changed after these copies were written. The exception: this change's *Merge semantics differ
-      by field kind* leaves out #143's `reserve`, whose kind #143's *A role's reserve is raised by
-      inheritance and never lowered* states. This change's copy of *A role
-      declares its sources, lane, behaviour, permissions, and reviewers* lists only `role-config`'s
-      own keys, so where an earlier change's copy adds a key to that list, do not carry the key in.
-      #143's `reserve` and #242's `workers` are already declared in requirements of their own, *A
-      role's reserve is raised by inheritance and never lowered* and *A role sets how many workers
-      its process runs*. `openspec archive`
+      changed after these copies were written. The exception: this change's copy of *A role declares its
+      sources, lane, behaviour, permissions, and reviewers* lists only the keys main's role-config
+      lists, and accepts every other key a requirement declares. So where an earlier change's copy
+      adds a key to that list, do not carry the key in: #143's `reserve` and #242's `workers` are
+      declared in requirements of their own, *A role's reserve is raised by inheritance and never
+      lowered* and *A role sets how many workers its process runs*, and *Role-config's own keys
+      merge by a stated kind* gives them their kinds. `openspec archive`
       refuses a copy only for a dropped scenario, so check every sentence and key by eye, and keep
       each requirement within OpenSpec's limit of 500 characters
 - [ ] 9.4 #228 archives before this change in

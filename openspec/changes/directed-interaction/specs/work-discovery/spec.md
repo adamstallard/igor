@@ -11,7 +11,8 @@ mentions are kept on the state branch* lists.
 
 - **WHEN** all discovery state is deleted and the loop runs
 - **THEN** previously handled items are re-examined
-- **AND** each is found assigned, closed, or already worked and is skipped
+- **AND** each is found assigned to another, closed, or already worked and is skipped, save one
+  the Igor itself holds a claim on, which is still a candidate
 - **AND** no duplicate claim is made
 
 #### Scenario: Correctness not delegated to the cache

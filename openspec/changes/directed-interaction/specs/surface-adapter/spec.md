@@ -23,12 +23,12 @@ at its item's address.
 
 ### Requirement: A tracker adapter finds the comments that mention the Igor
 
-A tracker adapter for a surface with repositories SHALL return the items in given repositories
-on which the Igor's account is mentioned, in a comment, a line comment, a review or the item's body.
-Each mention SHALL be its own candidate, even several on one item. Its requester SHALL be
-the id and link of what holds it, its author, the author's numeric id and its text. Its
-`updatedAt` SHALL be when the comment or body holding it last changed or, for a review, was
-submitted, even if edited later.
+A tracker adapter for a surface with repositories SHALL return the items in given repositories on
+which the Igor's account is mentioned, in a comment, a line comment, a review or the item's body,
+each mention its own candidate. A mention's requester SHALL be the id and link of what holds it,
+the mention's author, that author's numeric id and the mention's text. Its `updatedAt` SHALL be
+when that text last changed: for a review, GraphQL's `lastEditedAt`, or its submission time if
+never edited.
 
 #### Scenario: A mention arrives with its requester
 
@@ -48,10 +48,10 @@ submitted, even if edited later.
 - **WHEN** a comment mentioning the Igor last changed at 10:00, and its item last changed at 10:05
 - **THEN** the mention's candidate has 10:00 as its `updatedAt`
 
-#### Scenario: A review's mention carries its submission time
+#### Scenario: A review's mention carries its last edit time
 
 - **WHEN** a review mentioning the Igor was submitted at 10:00 and its body edited at 10:20
-- **THEN** the mention's candidate has 10:00 as its `updatedAt`
+- **THEN** the mention's candidate has 10:20, the review's `lastEditedAt`, as its `updatedAt`
 
 #### Scenario: Two mentions on one item in one read
 
