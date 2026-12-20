@@ -242,8 +242,9 @@
 
 ## 3. What a mention may get
 
-- [ ] 3.1 A mention gets an answer only. A role without `comment` answers nothing, as *A role that may not comment
-      answers no mention* says
+- [ ] 3.1 A mention gets a reply only, never a claim, a push or a pull request. A role without
+      `comment` in its `allow` answers no mention, since *A mention waits until it is answered*
+      counts no mention as one such a role would handle
 - [ ] 3.2 An answer-only mention from someone with write access gets past triage's held,
       in-flight and closed skips, bypasses the lane and the model stage, and is recorded as a
       skip, with why
@@ -370,7 +371,9 @@
       answered rather than declined
 - [ ] 7.2 Record in `docs/architecture.md` that GitHub's moderation cannot restrain an Igor,
       which holds write access, so locking a conversation does not reach it, and that on GitHub
-      nothing but `conversation_share` and a stop limits how many comments an exchange posts,
+      only two things limit how many comments an exchange, a back-and-forth on one item between
+      people and an Igor, has the Igor post: a stop, and the Igor's spend, which
+      `requester_share`, `conversation_share` and the role's budget bound,
       linking [#254](https://github.com/adamstallard/igor/issues/254), which leaves open whether
       anything should
 

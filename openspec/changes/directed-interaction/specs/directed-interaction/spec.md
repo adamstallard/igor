@@ -39,11 +39,11 @@ author's write access before handing a mention on to triage. It SHALL read the c
 
 ### Requirement: A mention waits until it is answered
 
-The mentions source SHALL keep each mention the role would handle waiting until it is answered,
-released or dropped, as *Each cycle takes a mention down one path* names those paths; one kept off
-the state branch never starts waiting. A role whose `allow` has `comment` would handle a mention
-that names the Igor's account, whose author is no bot and either has write access or has access a
-read could not settle, and whose item is no open lore pull request about a seat file.
+A mention the role would handle is one, in a role whose `allow` has `comment`, that names the
+Igor's account, is no `work-claiming` stop or go-ahead, has an author who is no bot and either has
+write access or whose write access read failed, and is on no open pull request in the lore store
+changing a seat file. The mentions source SHALL keep each such mention waiting until it is
+answered, released as unanswerable, or dropped by a public-store rule.
 
 #### Scenario: A mention held back waits
 
@@ -73,12 +73,12 @@ read could not settle, and whose item is no open lore pull request about a seat 
 
 ### Requirement: Each cycle takes a mention down one path
 
-Each cycle, the mentions source SHALL take each mention it lists or reads by id down the first
-path that applies: dropped, or kept off the state branch, as this file's public-store
-rules say; released, as *A waiting mention no run can answer is released* or *A waiting mention is
-read by its id* says; skipped while a run answers it; left unhanded where a read of it
-or its author's access fails; held back for what *A held mention is held for the
-highest-ranked of its causes* ranks; or handed on.
+Each cycle, the mentions source SHALL take each mention it lists or reads by id down the first path that
+applies: dropped or kept off the state branch, as the public-store requirements
+say; released as unanswerable, as the release and read-by-id requirements say; skipped while a run
+answers it, still waiting, and for good once answered; left unhanded, still waiting, where a read
+of it, its author's access or its repository's visibility fails; held back for its top-ranked
+cause; or handed on.
 
 #### Scenario: A mention whose read by id fails is left unhanded
 
@@ -168,11 +168,11 @@ off the state branch.
 
 ### Requirement: A mention whose visibility read fails is not handed on that cycle
 
-Where the read of a mention's repository's visibility fails at a cycle, the mentions source SHALL
-hand that mention on to nothing that cycle and post nothing about it; where the lore store's own
-read fails, it SHALL do so for every mention and write nothing to the state branch. With the store
-private, a mention whose repository's read failed SHALL keep waiting until it is answered or *A
-waiting mention no run can answer is released* releases it.
+Where the read of the lore store's own visibility fails at a cycle, the mentions source SHALL hand
+on no mention, post nothing and write nothing to the state branch, which may be public. With any
+store, a failed read of a mention's repository's visibility SHALL leave that mention unhanded and
+waiting; a later cycle's read that succeeds hands it on, unless *A waiting mention no run can
+answer is released* releases it first.
 
 #### Scenario: A failed visibility read leaves the mention waiting
 
@@ -410,9 +410,10 @@ that may pass.
 ### Requirement: An answer-only run's run row says how it ended
 
 An answer-only run's run row SHALL name its mention and say whether the run replied, was stopped
-by a `work-claiming` stop, failed or found the mention unanswerable. A run that `stuck-conditions`
-ends writes no run row, so its mention SHALL wait for a new run, which starts once that condition no
-longer stops the run's scope.
+by a `work-claiming` stop, failed or found the mention unanswerable. A run that a `stuck-conditions`
+condition ends writes no run row, since *A run that claims nothing is held to every condition but
+a refused command's* ends it as it ends a claimed run, and its mention SHALL wait for a new run,
+which starts once that condition no longer stops the role or seat the run was on.
 
 #### Scenario: An answer-only run's row names its mention
 
@@ -549,12 +550,12 @@ An answer-only run, which holds no claim, SHALL look for a stop once, just befor
 
 ### Requirement: A held mention is held for the highest-ranked of its causes
 
-The mentions source SHALL hold back each mention the role would handle, save a stop, a go-ahead
-lifting one and a condition's probe item, while one of these causes holds it, and the first that
-does decides its reply: with the lore store private, a failed read of its repository's visibility
-that cycle; a stop on its item; any other rule that would stop its run; no seat the role can
-spend; a spent `conversation_share` or requester's part; runs under way filling every worker
-slot or spendable seat.
+The mentions source SHALL hold back each mention the role would handle, save a held mention taken
+as a condition's probe item to test whether its fault is cured, while one of these causes holds
+it, and the cause ranked highest in this list decides its reply, if any: a stop on its item; any
+other rule that would stop its run; no seat the role can spend; a spent `conversation_share` or
+requester's part; runs under way filling every worker slot or spendable seat, which gets no
+reply.
 
 #### Scenario: A paused role holds a mention back
 
@@ -792,11 +793,11 @@ since either could act on every Igor on the item.
 
 ### Requirement: An answer runs no commands on code from a fork or a bot
 
-A run that answers a mention on a pull request from a fork, or holding a commit that a bot account
-other than the Igor's own wrote or committed, such as Dependabot, or a commit whose author or
-committer GitHub links to no account, SHALL NOT run the role's
-`commands` on the pull request's head, because that code may come from someone without write access
-and the run holds the seat's token.
+A run that answers a mention on a pull request SHALL NOT run the role's `commands` on its head
+where the pull request is from a fork, or holds a commit whose author or committer is neither the
+Igor's own App nor an account a read shows to have write access, a failed read counting as none,
+as with Dependabot or an author GitHub links to no account. That code may come from someone
+without write access, and could read the seat's token the run holds.
 
 #### Scenario: A fork's pull request is answered without running its code
 

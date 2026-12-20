@@ -94,7 +94,7 @@
   ends at the seat's reset, and a condition's probe finds when the condition's fault is cured. So
   a run that failed on a spent seat, or a probe run that met its condition's fault again, posts
   nothing, and its mention is answered later.
-  Evidence: a used-up seat's window resets so it can be spent again, [seat-budget spec](../seat-budget/spec.md)
+    Evidence: a used-up seat can be spent again once its window resets, [seat-budget spec](../seat-budget/spec.md)
   Evidence: a condition clears when its probe item no longer meets its fault, [stuck-conditions spec](../stuck-conditions/spec.md)
 - **Rationale: A mention waits until it is answered.**
   `docs/architecture.md` rejects a floor held behind unfinished work, because a floor held behind
@@ -122,6 +122,7 @@
   posted. A pause from a condition nobody cures can last a long time, and its mentions wait as
   long, each read once a cycle. That cost is accepted because releasing a mention would drop a
   request nobody had answered, while the pause reply has told its author why the answer waits.
+  Evidence: a watermark held below unfinished work, a floor, is rejected, since work that never clears would make every run re-read everything newer, [architecture](../../../docs/architecture.md)
   Evidence: with the watermark moved to each cycle's read and held below nothing (the model has no public-store hold), TLC finds every mention by someone with write access answered or released, except one deleted before any read handed it on or one the 30-day listing misses. The model leaves out visibility, so it does not show the two releases with no answer that a public store adds, a private repository's mention and one whose visibility stays unreadable for 24 hours. It checks this through crashes and runs failing on a spent seat in `model/Mentions.cfg`, and through crashes and a state branch lost once in `model/MentionsLost.cfg`, both against `model/Mentions.tla`, [directed-interaction model](../../changes/directed-interaction/model/Mentions.tla)
   Evidence: on 2026-12-13 a REST read of a transferred issue at its old address answered `301` with its new one, and its comment got a new id and URL, [directed-interaction design](../../changes/directed-interaction/design.md)
 - **Rationale: A waiting mention no run can answer is released.**
