@@ -71,17 +71,30 @@ never edited.
 
 ### Requirement: A mention is found by reading the repositories, not by search
 
-A tracker adapter for a surface with repositories SHALL find a mention by reading the comments,
-reviews and item bodies changed on given repositories since a given time. It SHALL
-match `@` and the Igor's account name, in any case, less any `[bot]` suffix, where no letter,
-digit or `_` is just before the `@` and no letter, digit or hyphen (lengthening the name) just
-after the name, and not in a URL, a quote or code. It SHALL NOT use the surface's search, which
-missed an App's bot account.
+A tracker adapter for a surface with repositories SHALL find a mention by listing the items, in the
+repositories its caller gives, last updated after the time its caller gives, and reading
+their changed comments, reviews and bodies, matching each as *What counts as a mention of the
+Igor* says. It SHALL NOT use the surface's search, which, when measured, returned none of the
+comments mentioning an App's bot account.
 
 #### Scenario: A mention of an App's account is found
 
 - **WHEN** the Igor's account is `acme-backend[bot]` and a person comments `@acme-backend fix this`
 - **THEN** the adapter returns the item, with that comment as its requester
+
+#### Scenario: A mention added by editing a review is found
+
+- **WHEN** a person edits the body of a review submitted earlier, adding `@acme-backend` to it
+- **THEN** the adapter returns the pull request, with that review as its requester, since the edit
+  moved the pull request's `updated_at` to the edit's time
+
+### Requirement: What counts as a mention of the Igor
+
+A text SHALL mention the Igor where it holds `@` and the Igor's account name, in any letter case,
+less any `[bot]` suffix. No letter, digit or `_` may come just before the `@`, which would make the
+`@` part of a word. No letter, digit or hyphen may come just after the name, which would make a
+longer account name. An `@` inside a URL, a quoted line (one starting `>`), or inline or fenced code
+SHALL NOT count.
 
 #### Scenario: A mention in other letter case is found
 
@@ -100,18 +113,11 @@ missed an App's bot account.
   `` `@acme-backend` `` while explaining how to ask it
 - **THEN** the adapter does not return the item for that comment
 
-#### Scenario: A mention added by editing a review is found
-
-- **WHEN** a person edits the body of a review submitted earlier, adding `@acme-backend` to it
-- **THEN** the adapter returns the pull request, with that review as its requester, since the edit
-  moved the pull request's `updated_at` to the edit's time
-
 #### Scenario: A longer name is not a mention
 
 - **WHEN** a person comments `@acme-backend-2 fix this` and the Igor's account is
   `acme-backend[bot]`
 - **THEN** the adapter does not return the item for that comment
-
 ### Requirement: A tracker adapter reads whether a party may write to a repository
 
 A tracker adapter for a surface with repositories SHALL report whether a party has write access to

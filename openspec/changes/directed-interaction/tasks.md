@@ -325,13 +325,16 @@
       task 3.3e does for issues and as *An answer-only run gets lore only from its item's
       repository or a public one* says. Take an entry's sources from its provenance items'
       `source`s (`github:<owner>/<name>`, from `provenance-names-its-source`), never from their
-      `url`s, or, where no item has a `source`, the lore repository. Read from GitHub the
-      visibility of each GitHub source other than the item's own repository; a failed read counts
+      `url`s, and always add the lore repository, which holds every entry's wording; the lore
+      repository is the lore store, whose visibility the cycle reads. Read from GitHub the
+      visibility of every other GitHub source except the item's own repository; a failed read counts
       as not public, and a source on no GitHub repository counts as not public unless the Igor's
       configuration declares it public, as `lore-review` allows (#100). The answered item's own
       repository's visibility is never read for this. Test a public item's answer (no entry with a
-      private source; entries with only public sources kept), a private item's answer (no entry
-      from another private or an internal repository; entries from its own kept), a provenance
+      private source; under a public lore repository, entries with only public sources given; under
+      a private one, none given, the scenario *Lore whose wording sits in a private lore repository stays out of a public answer*), a
+      private item's answer (no entry from another private or an internal repository; under a
+      public lore repository, entries from its own given), a provenance
       item whose `source` is private while its link is missing or public, an entry with only
       authorship items under a private lore repository, a declared-public source outside GitHub,
       and a failed read
@@ -379,8 +382,8 @@
       says, and is answered once their part allows
 - [ ] 5.3 Test that a fourth question on one item is answered, budget permitting
 - [ ] 5.4 Hold the mentions source's 150-second margin, its 24-hour release and its 30-day
-      look-back as constants in code, with no role-file key for any of them, as `role-config`'s
-      *Timing values are configurable with stated defaults* requires
+      look-back as constants in code, with no role-file key, environment variable or other
+      configuration for any of them, as *The mentions source's timings are fixed in code* requires
 
 ## 7. Documentation
 
@@ -436,24 +439,19 @@
 
 ## 9. Archiving
 
-- [ ] 9.0 At each review round, list every bullet of #228's task 4.4 addressed to this change
-      and every clause this change copies from #143, #228 or #242, and check each against the current head of the change it
-      comes from, so a duty one of #143, #228 and #242 states, or a correction one asks of another,
-      reaches these copies before archiving. #228 asks #143 to drop its clause that
-      `stuck-conditions` caps the claim settle interval, and the scenario *The claim settle interval
-      is capped*; drop both from this change's copy of *Timing values are configurable with stated
-      defaults* once #143 does
-- [ ] 9.1 This change's `MODIFIED` copies, and its *A held mention is told why it waits, once for
-      each cause*, are written against main as it will stand once the changes before this one in
-      [#204](https://github.com/adamstallard/igor/issues/204)'s order have archived. Together they
-      carry what those changes add, as follows: #143's phrase *a seat it can spend*, and, in *Timing
-      values are configurable with stated defaults*, the intervals #228, #143 and #242 fix in code
-      and #143's scenarios. Just before archiving, archive those changes in #204's order onto a
-      copy of main, which needs #242 to carry #143's scenarios by then (#204 asks it to). Then diff
-      each requirement this change modifies against that copy, and carry in any text that one of those changes
-      altered after these copies were written. `openspec archive`
-      refuses a copy only for a dropped scenario, so check every sentence and key by eye, and keep
-      each requirement within OpenSpec's limit of 500 characters
+- [ ] 9.0 At each review round, list every bullet of #228's task 4.4 addressed to this change,
+      and check against #228's current head that each bullet still asks only for what this change
+      has done, so a duty #228 adds or rewords reaches this change before archiving
+- [ ] 9.1 This change's *A held mention is told why it waits, once for each cause* and *How a
+      held mention's causes are read* use #143's phrase *a seat it can spend*, written against
+      main as it will stand once the changes before this one in
+      [#204](https://github.com/adamstallard/igor/issues/204)'s order have archived. This change
+      carries no `MODIFIED` copy of `role-config`'s *Timing values are configurable with stated
+      defaults*, nor of any other capability's requirement: its fixed intervals are an exception
+      stated in *The mentions source's timings are fixed in code*. Just before archiving, archive the changes before this one in #204's
+      order onto a copy of main, and check that the phrase still means there what these
+      requirements assume, and that *Timing values are configurable with stated defaults* there
+      still has the title the exception names
 - [ ] 9.4 #228 archives before this change in
       [#204](https://github.com/adamstallard/igor/issues/204)'s order. Its *Exactly one Igor
       takes a due probe, decided by the log after it writes* takes an item only where its claim
