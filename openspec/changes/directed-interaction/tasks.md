@@ -412,8 +412,8 @@
 
 ## 9. Archiving
 
-- [ ] 9.1 This change's `MODIFIED` copies, and its *A mention waiting for a seat is told when one
-      returns*, are written against main with the changes before it in
+- [ ] 9.1 This change's `MODIFIED` copies, and its *A held mention is told why it waits, once for
+      each cause*, which uses #143's *a seat it can spend*, are written against main with the changes before it in
       [#204](https://github.com/adamstallard/igor/issues/204)'s order archived: #143's `reserve`,
       its wording of *A role declares its sources, lane, behaviour, permissions, and reviewers* and
       *Merge semantics differ by field kind*, and *a seat it can spend*; #242's `workers` and its

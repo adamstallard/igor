@@ -23,18 +23,20 @@ at its item's address.
 
 ### Requirement: A tracker adapter finds the comments that mention the Igor
 
-A tracker adapter for a surface with repositories SHALL return the items in given repositories on
-which the Igor's account is mentioned, in a comment, a line comment, a review or the item's
-body, with the id,
-link, author, author's numeric id and text of each mention. Each mention SHALL arrive as its own
-candidate, several on one item too, those fields its requester, and its `updatedAt` the time the
-comment or body holding it last changed or, for a review, was submitted, even if edited since.
+A tracker adapter for a surface with repositories SHALL return the items in given repositories
+on which the Igor's account is mentioned, in a comment, a line comment, a review or the item's body.
+Each mention SHALL be its own candidate, even several on one item. Its requester SHALL be
+the id and link of what holds it, its author, the author's numeric id and its text. Its
+`updatedAt` SHALL be when the comment or body holding it last changed or, for a review, was
+submitted, even if edited later.
 
 #### Scenario: A mention arrives with its requester
 
 - **WHEN** a person comments `@acme-backend can you look at this?` on an issue
 - **THEN** the adapter returns the issue, with that comment's id, link, author, author's numeric
   id and text as its requester
+- **AND** the author's numeric id is what *An Igor knows its own bot account* compares with the
+  Igor's own, so the Igor tells a mention its own bot wrote from anyone else's
 
 #### Scenario: A mention in a pull request's line comment arrives
 

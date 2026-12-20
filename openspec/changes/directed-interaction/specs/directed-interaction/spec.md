@@ -126,12 +126,12 @@ unanswerable, posting nothing, and the cycle report SHALL name it.
 
 ### Requirement: The mentions source keeps a watermark of its own
 
-The mentions source SHALL keep one watermark of its own, outside `work-discovery`'s *Watermarks
-reduce reconsideration without governing it* and `visibility-guard`'s *An unanswered visibility
-read at a cycle leaves its repository unworked*. Each cycle SHALL move it to the time of its read,
-since a waiting mention is read by its id, save a cycle where a read listing a repository's
-changes fails, and save as *A public store's mention of unknown visibility is kept off the state
-branch* says.
+The mentions source SHALL keep a watermark of its own, which neither `work-discovery`'s
+*Watermarks reduce reconsideration without governing it* nor `visibility-guard`'s *An unanswered
+visibility read at a cycle leaves its repository unworked* governs. Each cycle SHALL move it to
+the time of its listing read, past waiting mentions, read by id, save when a
+listing read or the lore store's visibility read fails. It SHALL stay below a new mention a
+public store keeps off the state branch.
 
 #### Scenario: A failed listing keeps the watermark where it was
 
@@ -449,10 +449,9 @@ and its mention SHALL wait and be answered later.
 ### Requirement: A stop is read as a stop, never as a request
 
 A `work-claiming` stop SHALL NOT be read as a request. A stop that ends a run a mention started
-SHALL count as that mention's answer, so it is not run again. Neither a stop nor a go-ahead lifting
-a stop SHALL wait for a seat. A go-ahead lifting a stop SHALL NOT be read as a request. A stop
-SHALL hold back answers on the item, as it holds back work, until a go-ahead or its cooldown lifts
-it.
+SHALL count as that mention's answer, so it is not run again. A go-ahead lifting a stop SHALL NOT
+be read as a request. A stop holds back answers on its item as *A held mention is held for the
+highest-ranked of its causes* says, until a go-ahead lifts the stop or the stop's cooldown ends.
 
 #### Scenario: A stop that mentions the Igor
 
@@ -505,11 +504,11 @@ it.
 ### Requirement: A held mention is held for the highest-ranked of its causes
 
 The mentions source SHALL hold back each mention the role would handle, save a stop, a go-ahead
-lifting one and a condition's probe item, while a cause holds it. It is held for the cause ranked
-highest, which decides its reply: a failed visibility read that cycle; a stop on its item; another
-rule that would stop its run, such as a condition; no seat the role can spend; a spent
-`conversation_share`, or its requester's part of it; runs under way taking every worker slot or
-spendable seat.
+lifting one and a condition's probe item, while one of these causes holds it, and the first that
+does decides its reply: with the lore store private, a failed read of its repository's visibility
+that cycle; a stop on its item; any other rule that would stop its run; no seat the role can
+spend; a spent `conversation_share` or requester's part; runs under way filling every worker
+slot or spendable seat.
 
 #### Scenario: A paused role holds a mention back
 
@@ -553,9 +552,10 @@ spendable seat.
 
 Where a held mention's author has write access, the source SHALL reply once, linking it, with the
 reply of the cause it is held for: for a rule that would stop its run, that the role is paused,
-with any cause and cure the rule names; for no seat, the hour one returns, marked approximate
-where a `seat-budget` handoff would mark it, or nothing where no hour can be stated; for a spent
-share, that the answer waits for room. Other causes get no reply.
+with the kind of fault or other cause that stops it; for no seat, the hour one returns, that hour
+marked approximate where a `seat-budget` handoff would mark it, or nothing where no hour can be
+stated; for a spent share or requester's part, that the answer waits for room. Other causes get no
+reply.
 
 #### Scenario: A paused role says what would cure it
 
@@ -942,7 +942,7 @@ Answering runs for mentions from one person SHALL spend at most the role-file fr
 `requester_share` of what `conversation_share` allows, counted over the same spend and window as
 `conversation_share`. With `requester_share` unset, only `conversation_share` bounds them. A
 mention left unanswered because its requester's part is spent SHALL be answered later, held as *A
-held mention waits on its causes in a fixed order* holds it.
+held mention is held for the highest-ranked of its causes* holds it.
 
 #### Scenario: One person cannot use the whole share
 
@@ -971,11 +971,12 @@ budget, because a count bounds only a proxy for that spend.
 
 ### Requirement: A public store's mention of unknown visibility is kept off the state branch
 
-With the role's lore store public, a new mention whose repository's visibility read fails SHALL be
-written nowhere on the state branch, and the source's watermark SHALL stay below it, so each cycle
-lists it again; a waiting one SHALL stay waiting. After 24 hours of failed reads, timed in memory,
-the source SHALL move the watermark past the new one, or drop the waiting one, naming it in the
-cycle report and writing no execution-log record of it.
+With the role's lore store public, a new mention whose repository's visibility read fails SHALL
+not join the waiting set, and the source's watermark SHALL stay below that
+mention's time; a mention already in the waiting set SHALL stay there. After 24 hours of failed
+reads, timed in memory so a restart starts the count again, the source SHALL move the watermark
+past the new mention or drop the waiting one, naming that mention in the cycle report and in no
+execution-log record.
 
 #### Scenario: A mention whose visibility cannot be read holds the watermark on a public store
 
@@ -1009,9 +1010,10 @@ cycle report and writing no execution-log record of it.
 
 Where the role's lore store, whose repository holds the state branch, is public and a mention's
 repository is private or internal, the source SHALL neither hand on, hold back nor keep waiting
-that mention, SHALL post nothing about it, and SHALL write no execution-log record of it, dropping
-one already waiting from the waiting set. The cycle report, which goes to the host's output and not
-the state branch, SHALL name each such mention.
+that mention, whatever *A mention waits until it is answered* says, SHALL post nothing about it,
+and SHALL write no execution-log record of it, dropping one already waiting from the waiting set.
+The cycle report, which goes to the host's output and not the state branch, SHALL name each such
+mention.
 
 #### Scenario: A private repository's mention with a public store holds nothing
 

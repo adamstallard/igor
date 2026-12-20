@@ -419,8 +419,9 @@ NoDoubleAnswer == \A m \in Mentions : replies[m] <= 1
 \* - *A waiting mention no run can answer is released*;
 \* - *A mention waits until it is answered* and *A waiting mention is read
 \*   by its id*;
-\* - *A mention waiting for a seat is told when one returns*: a held mention
-\*   waits until the role has a seat it can spend;
+\* - *A held mention is held for the highest-ranked of its causes*: the model
+\*   stands every cause in for one, the role having no seat it can spend,
+\*   and a held mention waits until it has one;
 \* - *Conversation is bounded by budget, not by a count of exchanges*: "wait
 \*   for room";
 \* - *One requester's answers are bounded by spend*: "SHALL be answered
