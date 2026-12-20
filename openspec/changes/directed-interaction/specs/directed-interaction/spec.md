@@ -39,11 +39,11 @@ author's write access before handing a mention on to triage. It SHALL read the c
 
 ### Requirement: A mention waits until it is answered
 
-The mentions source SHALL keep each mention the role would handle waiting until it is answered or
-released as unanswerable, whether it handed it on, held it back or skipped it for a run answering
-it. The role would handle a mention that names the Igor's account, where the role's `allow` has
-`comment`, whose author is no bot and either has write access or has write access that could not
-be read, and whose item is no open lore pull request about a seat file.
+The mentions source SHALL keep each mention the role would handle waiting until it is answered,
+released as unanswerable, or dropped or kept out on the first two paths of *Each cycle takes a
+mention down one path*. A role whose `allow` has `comment` would handle a mention that names the
+Igor's account, whose author is no bot and either has write access or has write access a read
+could not settle, and whose item is no open lore pull request about a seat file.
 
 #### Scenario: A mention held back waits
 
@@ -70,6 +70,26 @@ be read, and whose item is no open lore pull request about a seat file.
 
 - **WHEN** triage records a mention as a skip, and the mention is not yet answered
 - **THEN** the mention still waits until it is answered
+
+### Requirement: Each cycle takes a mention down one path
+
+Each cycle, the mentions source SHALL take each mention it lists or reads by id down the first of
+these paths that applies: with the lore store public, drop it where its repository is private or
+internal, and keep it off the state branch where that repository's visibility read fails, as the two
+public-store requirements here say; skip it, posting nothing, while a run of the
+process answers it; hold it back, as *A held mention is held for the highest-ranked of its
+causes* says; or hand it on.
+
+#### Scenario: A mention a run is answering is skipped, not held
+
+- **WHEN** a cycle reads a waiting mention that one of the process's runs is answering, while the
+  role has no seat it can spend
+- **THEN** the source skips it, posts no reply about the seat, and the mention keeps waiting
+
+#### Scenario: A held mention is not handed on
+
+- **WHEN** a cycle reads a waiting mention whose item someone has stopped
+- **THEN** the source holds it back and does not hand it on, and it keeps waiting
 
 ### Requirement: A waiting mention no run can answer is released
 
@@ -106,7 +126,8 @@ visibility.
 
 ### Requirement: A waiting mention is read by its id
 
-Each cycle, the mentions source SHALL read by id each waiting mention that no run is answering, and hand it on from that read, even where its repository is no longer one of the
+Each cycle, the mentions source SHALL read by id each waiting mention, and choose its path under
+*Each cycle takes a mention down one path* from what that read returns, even where its repository is no longer one of the
 repositories that *An Igor learns it was addressed by being mentioned* names. Where that read shows
 that the mention's text no longer mentions the Igor, the source SHALL mark the mention
 unanswerable, posting nothing, and the cycle report SHALL name it.
@@ -126,12 +147,12 @@ unanswerable, posting nothing, and the cycle report SHALL name it.
 
 ### Requirement: The mentions source keeps a watermark of its own
 
-The mentions source SHALL keep a watermark of its own, which neither `work-discovery`'s
-*Watermarks reduce reconsideration without governing it* nor `visibility-guard`'s *An unanswered
-visibility read at a cycle leaves its repository unworked* governs. Each cycle SHALL move it to its
-listing read, past waiting mentions, which it reads by id. It SHALL stay put when a listing or the
-lore store's visibility read fails, and below a mention the public-store rule on unknown
-visibility holds.
+The mentions source SHALL keep its own watermark, which neither `work-discovery`'s *Watermarks
+reduce reconsideration without governing it* nor `visibility-guard`'s *An unanswered visibility
+read at a cycle leaves its repository unworked* governs. Each cycle SHALL move it to its listing read's
+time; a waiting mention, read by id, does not hold it back. It SHALL not move when any
+listing read or the lore store's visibility read fails, nor past a mention a public store keeps
+off the state branch.
 
 #### Scenario: A failed listing keeps the watermark where it was
 
@@ -169,6 +190,12 @@ keeps it. Where the state branch is lost, the source SHALL rebuild what of that 
 mentions source with no watermark finds what still waits* says, losing each mention that
 requirement accepts losing, such as one on an item closed meanwhile or older than its 30-day
 look-back, and also one in a repository the source no longer reads.
+
+#### Scenario: A lost state branch loses a mention in a repository no longer read
+
+- **WHEN** a mention waits in a repository the role's `sources` do not name, every item the Igor's
+  App opened there has closed, and the state branch is then lost
+- **THEN** the rebuild does not find the mention, and it is not answered
 
 #### Scenario: A restart keeps the waiting mentions
 
@@ -357,11 +384,12 @@ reply `igor serve` would post, posting nothing and writing no record.
 
 ### Requirement: A run a mention starts ends with a reply
 
-A run a mention starts SHALL end with the role's bot account replying, linking the mention, except
-where a `work-claiming` stop ends it, or where *A failed answer-only run says so* or *An answer-only
-run's run row says how it ended* has it end with no reply. Where posting a reply fails, the run's row SHALL mark the mention
-unanswerable, for the next cycle's report, even for a failure that may pass, which it cannot tell
-from a lasting one.
+A run a mention starts SHALL end with the role's bot account replying, linking the mention,
+except where a `work-claiming` stop ends it, its process dies or loses its role to another process
+first, or *A failed answer-only run says so* and *An answer-only run's run row says how it ended*
+leave it unreplied: on a spent budget, a condition's failed probe, or a condition ending it. Where
+posting the reply fails, the run's row SHALL mark the mention unanswerable, even for a failure
+that may pass.
 
 #### Scenario: A finished run replies
 
@@ -457,10 +485,18 @@ and its mention SHALL wait and be answered later.
 
 ### Requirement: A stop is read as a stop, never as a request
 
-A `work-claiming` stop SHALL NOT be read as a request. A stop that ends a run a mention started
-SHALL count as that mention's answer, so it is not run again. A go-ahead lifting a stop SHALL NOT
-be read as a request. A stop holds back answers on its item as *A held mention is held for the
-highest-ranked of its causes* says, until a go-ahead lifts the stop or the stop's cooldown ends.
+A `work-claiming` stop, or a go-ahead lifting one, SHALL NOT be answered or handed on as a
+mention, nor read as a request; `work-claiming` reads it, a stop from anyone. A stop that ends a
+run a mention started SHALL count as that mention's answer. A stop holds
+back answers on its item as *A held mention is held for the highest-ranked of its causes* says.
+An answer-only run, which holds no claim, SHALL look for a stop once, just before posting, not at
+`surface-adapter`'s claim checkpoints.
+
+#### Scenario: A bot's stop is honoured
+
+- **WHEN** a bot account, without write access, comments "@igor-backend stop" on an item the
+  backend Igor holds
+- **THEN** the Igor stops, as `work-claiming` reads a stop from anyone
 
 #### Scenario: A stop that mentions the Igor
 
@@ -787,8 +823,7 @@ An Igor whose role's `allow` lacks `comment` SHALL NOT answer a mention.
 
 An Igor SHALL answer a mention only from a party with write access to the repository the mention
 was made in; organization membership does not count. The Igor SHALL ignore any other mention, and
-any from a bot account. A `work-claiming` stop, or a go-ahead lifting one, though it may name the
-Igor, SHALL NOT be read as a mention; `work-claiming` reads it.
+any from a bot account.
 
 #### Scenario: A stranger's mention gets no answer and no work
 
@@ -801,11 +836,7 @@ Igor, SHALL NOT be read as a mention; `work-claiming` reads it.
 - **WHEN** a party has write access to one repository and not another
 - **THEN** their authority applies only where they hold it
 
-#### Scenario: A bot's stop is honoured
 
-- **WHEN** a bot account, without write access, comments "@igor-backend stop" on an item the
-  backend Igor holds
-- **THEN** the Igor stops, as `work-claiming` reads a stop from anyone
 
 #### Scenario: A bot's mention is ignored
 
@@ -888,10 +919,7 @@ tracker adapter posts notifies nobody* says, so injected words cannot make the I
 - **THEN** the Igor treats the quote as content, and acts only as far as the mention's author's
   own write access and the role's `allow` permit
 
-#### Scenario: A reply pings nobody
 
-- **WHEN** an item's comments ask the Igor to write `@acme/everyone` in its answer, and it does
-- **THEN** the reply shows the name, and nobody is notified
 
 ### Requirement: Conversation is bounded by budget, not by a count of exchanges
 
@@ -951,6 +979,12 @@ Answering runs for mentions from one person SHALL spend at most the role-file fr
 `conversation_share`. With `requester_share` unset, only `conversation_share` bounds them. A
 mention left unanswered because its requester's part is spent SHALL be answered later, held as *A
 held mention is held for the highest-ranked of its causes* holds it.
+
+#### Scenario: A requester's part frees when the share's window resets
+
+- **WHEN** one person's mentions have spent their part of the role's `requester_share`, a later mention of theirs
+  waits, and `conversation_share`'s window then resets
+- **THEN** their waiting mention is answered, and their spend before the reset no longer counts
 
 #### Scenario: One person cannot use the whole share
 

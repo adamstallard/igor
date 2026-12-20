@@ -49,8 +49,7 @@
       `_` just before the `@` and no letter, digit or hyphen just after the account name, and not in a quoted line or in
       code. On 2026-12-13 GitHub treated as a mention an account written after `.` or `-`, and
       not one written after a letter, digit or `_` (issues 55 and 57 of igor-throwaway-tests). Never use GitHub search to find mentions: a search for mentions of an App's bot account finds none
-- [ ] 1.1b Each cycle, read by id each waiting mention that no run is answering, and hand it on from that read, whether or not its repository is still one 1.2e
-      reads, handing it on a single time even where a listing also returns it; read a mention in an item's body, which has no id of its own, at its item's
+- [ ] 1.1b Each cycle, read by id each waiting mention, and choose its path under *Each cycle takes a mention down one path* from what that read returns, whether or not its repository is still one the source reads (1.2e), handing it on a single time even where a listing also returns it; read a mention in an item's body, which has no id of its own, at its item's
       address. Do not follow redirects, and count a redirect as a failed read: a transferred issue
       answers its old address with `301`, and its comments' old ids answer `404` (design.md). Where
       every read of the mention, every read of its author's write access, or every read of its
@@ -128,8 +127,7 @@
       `repo:adamstallard/igor-throwaway-tests author:app/igor-generalist` returned the App's three
       issues and its pull request. When a repository joins the set, read its changes back to when
       the oldest open pull request or issue the Igor's App opened there was created, but no further
-      back than 30 days, the bound 1.1a's listing has, as *A repository that joins the mentions
-      source's reads is read back* requires: search may list such an item late, so mentions on it
+      back than 30 days, the same 30-day bound as 1.1a's listing, so neither reads further back than the other, as *A repository joining or leaving the mentions source's reads is read with no gap* requires: search may list such an item late, so mentions on it
       can predate the repository's joining
 - [ ] 1.2f Hold back answers on a stopped item until it is eligible again, without losing the
       mention
