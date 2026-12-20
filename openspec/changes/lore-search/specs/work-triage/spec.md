@@ -101,6 +101,20 @@ answer-only run on a mention, or #150's resume of an Igor's pull request for its
 - **WHEN** someone with write access replies on a flagged-held item
 - **THEN** no run starts on it, since a reply releases no flagged hold
 
+### Requirement: A mention on a flagged-held item gets no reply
+
+A mention on a flagged-held item SHALL wait with no reply until the hold is released, and then be
+answered. `directed-interaction`'s *Some held causes get no reply* gives no reply for a hold on one
+item only, and this is one: a reply saying why the mention waits would tell the item's readers,
+who on a public item are anyone, that a run met a sensitive question there.
+
+#### Scenario: A mention on a flagged-held public item waits in silence
+
+- **WHEN** someone with write access mentions the Igor on a flagged-held issue in a public
+  repository
+- **THEN** nothing is posted on the issue for the mention while the hold stands
+- **AND** once the item is released, the mention is answered
+
 ### Requirement: A flagged-held item is not directed through its holder field
 
 Setting a flagged-held item's holder field to name an Igor SHALL NOT direct it (*A person can
