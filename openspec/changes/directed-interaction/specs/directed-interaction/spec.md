@@ -282,6 +282,13 @@ Igor posted there in that time down its path under *Each cycle takes a mention d
 except a mention followed by a stop on its item and a mention linked by a reply answering it. Its
 30-day look-back is separate from discovery's and bounded, as `work-discovery` requires.
 
+#### Scenario: A mention whose unanswerable row was lost gets one more run
+
+- **WHEN** a run's row marked a mention unanswerable because posting its reply failed, and the
+  state branch is then lost
+- **THEN** the mentions source, starting with no watermark, finds the mention with no reply
+  answering it and hands it on, and one more run starts for it
+
 #### Scenario: A mention that waited is found after the state branch is lost
 
 - **WHEN** a mention has waited a day for a seat, and the state branch is then lost
@@ -424,9 +431,10 @@ reply `igor serve` would post, posting nothing and writing no record.
 
 ### Requirement: A run a mention starts ends with a reply
 
-A run a mention starts SHALL end with the role's bot account replying, linking the mention, save where it ends unreplied: a `work-claiming` stop ends it; its process dies or another takes its
-role; `stuck-conditions` ends it, or its stop check before posting fails; or, as *A failed
-answer-only run says so* has it, its seat's budget runs out or, as a probe, it meets its condition's fault. Where posting the reply fails, its row SHALL mark the mention
+A run a mention starts SHALL end with the role's bot account replying, linking the mention, except
+where a `work-claiming` stop ends it; its process dies, or another process takes its role;
+`stuck-conditions` ends it; its read for a stop just before posting fails; its seat's budget runs
+out; or, taken as a condition's probe item, it meets that condition's fault. Where posting the reply fails, its row SHALL mark the mention
 unanswerable, even for a failure that may pass.
 
 #### Scenario: A finished run replies
@@ -445,8 +453,8 @@ unanswerable, even for a failure that may pass.
 An answer-only run's run row SHALL name its mention and say whether the run replied, was stopped
 by a `work-claiming` stop, failed or found the mention unanswerable. A run that `stuck-conditions`
 ends, as *A run that claims nothing is held to every condition but a refused command's* has it, or
-whose stop check before posting fails, writes no run row, so its mention SHALL wait for a new
-run as after a crash.
+whose read for a stop just before posting fails, SHALL write no run row, since it cannot say how
+it would have ended; its mention SHALL wait for a new run, as after a crash.
 
 #### Scenario: An answer-only run's row names its mention
 
@@ -854,8 +862,9 @@ without write access, and could read the seat's token the run holds.
 ### Requirement: Authority to instruct is write access on the artifact
 
 An Igor SHALL answer a mention only from a party with write access to the repository the mention
-was made in; organization membership does not count. A mention whose author's access read failed, or
-whose author has since lost access, may wait, but is left unhanded or released, never answered.
+was made in; organization membership does not count. A mention whose author's access read fails is not
+handed on until a read succeeds, and is released after 24 hours of failed reads; one whose author
+a read shows, after it began waiting, to lack access is released. Neither is answered.
 
 #### Scenario: A stranger's mention gets no answer and no work
 
@@ -1086,11 +1095,12 @@ budget, because a count bounds only a proxy for that spend.
 
 ### Requirement: A public store's mention of unknown visibility is kept off the state branch
 
-With the lore store public, a mention whose repository's visibility read fails SHALL take the
-kept-off path: a new one SHALL not join the waiting set, and the watermark SHALL stay below its
-time; a waiting one SHALL stay waiting, unhanded. After 24 hours of failed reads, counted in memory
-since a count on the branch would publish the mention, the path SHALL move the watermark past the
-new one or drop the waiting one, naming it only in the cycle report.
+With the lore store public, and so the state branch in its repository, a mention whose
+repository's visibility read fails SHALL take the kept-off path, unless the next requirement's
+dropped path applies: a new one SHALL not join the waiting set, and the watermark SHALL stay below
+its time; a waiting one SHALL stay waiting, unhanded. After 24 hours of failed reads, counted in
+memory since a count on the branch would publish it, the source SHALL move the watermark past the
+new one for good.
 
 #### Scenario: A mention whose visibility cannot be read holds the watermark on a public store
 
@@ -1099,18 +1109,11 @@ new one or drop the waiting one, naming it only in the cycle report.
 - **THEN** the mentions source's watermark stays below the mention, nothing is posted on it and
   nothing about it is written to the state branch, and the next cycle reads it again
 
-#### Scenario: A mention whose visibility stays unreadable for a day is released
+#### Scenario: A new mention whose repository's visibility stays unreadable for a day is moved past
 
 - **WHEN** the role's lore store is public and a mention's repository's visibility read has failed
   for 24 hours
 - **THEN** the watermark moves past the mention, no execution-log record names it, and the cycle
-  report names it
-
-#### Scenario: A waiting mention whose visibility stays unreadable for a day is dropped
-
-- **WHEN** a mention waits, the role's lore store is public, and the read of the mention's
-  repository's visibility has failed for 24 hours
-- **THEN** the mention leaves the waiting set, no new execution-log record names it, and the cycle
   report names it
 
 #### Scenario: A waiting mention of unknown visibility stays waiting
@@ -1122,11 +1125,19 @@ new one or drop the waiting one, naming it only in the cycle report.
 
 ### Requirement: A mention whose repository is kept from a public store is not held
 
-Where the lore store, whose repository holds the state branch, is public and a mention's
-repository is private or internal, the mention SHALL take the dropped path: the source neither
-hands it on, holds it back nor keeps it waiting, drops it from the waiting set if it waits, posts
-nothing about it and writes no execution-log record of it. The cycle report, which goes to the
-host's output and not the state branch, SHALL name each such mention.
+Where the lore store is public, and so the state branch in its repository, and a mention's
+repository is private or internal, or a waiting mention's repository's visibility read has failed
+for 24 hours, the mention SHALL take the dropped path: the source neither hands it on, holds it
+back nor keeps it waiting, drops it from the waiting set if it waits, posts nothing about it and
+writes no execution-log record of it. The cycle report, which goes to the host's output, SHALL
+name each such mention.
+
+#### Scenario: A waiting mention whose repository's visibility stays unreadable for a day is dropped
+
+- **WHEN** a mention waits, the role's lore store is public, and the read of the mention's
+  repository's visibility has failed for 24 hours
+- **THEN** the mention leaves the waiting set, no new execution-log record names it, and the cycle
+  report names it
 
 #### Scenario: A private repository's mention with a public store holds nothing
 

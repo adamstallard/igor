@@ -152,6 +152,11 @@ in code or a URL.
 - **WHEN** a reply or an issue body the adapter posts quotes `@alice`
 - **THEN** it shows the name, and Alice is not notified
 
+#### Scenario: A mention in an issue's title notifies nobody
+
+- **WHEN** an issue the adapter opens has `@alice` in its title
+- **THEN** no notification reaches `alice`
+
 #### Scenario: A team mention notifies nobody
 
 - **WHEN** a reply the adapter posts holds `@acme/everyone`

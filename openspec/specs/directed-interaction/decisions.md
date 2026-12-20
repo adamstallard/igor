@@ -111,9 +111,8 @@
   Evidence: a condition stops its scope from taking new items, [stuck-conditions spec](../stuck-conditions/spec.md)
 - **Rationale: Each cycle takes a mention down one path.**
   The path list gives only the order of the paths, and each path's condition and effect are stated
-  once, in the requirement that names the path. When the list restated those conditions in its
-  own words, each restatement drifted from the requirement it copied, and cases fell between
-  them. TLC checks the order, rather than a reviewer reading the requirements: `model/Mentions.tla`'s PathSpec takes every case
+  once, in the requirement that names the path. A list that restated those conditions would need
+  every restatement kept in step with the requirement it copied.  TLC checks the order, rather than a reviewer reading the requirements: `model/Mentions.tla`'s PathSpec takes every case
   a cycle can meet and checks that the path the list picks satisfies each requirement, stated on
   its own terms. The order matters where two paths apply at once: a public store's waiting mention
   of unknown visibility whose author has lost write access must take the kept-off path, which

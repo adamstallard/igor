@@ -124,8 +124,8 @@ Inheritance SHALL merge each role-file key by the kind the requirement declaring
 ### Requirement: A role declares its sources, lane, behaviour, permissions, and reviewers
 
 A role file SHALL support `extends`, `seat`, `sources`, `lane`, `instructions`, `allow`,
-`commands`, `budget_share` and `reviewers`, and each key a requirement of this or another
-capability declares for role files, merged as *Merge semantics differ by field kind* says. Each `sources` entry MUST name a `tracker` and carry
+`commands`, `budget_share`, `reviewers`, `poll_minutes`, `settle_seconds` and `cooldown_minutes`, and each key that any capability's requirements
+declare for role files. Every key SHALL merge as *Merge semantics differ by field kind* says. Each `sources` entry MUST name a `tracker` and carry
 a query in that tracker's own syntax, passed to it unchanged. A role file with a key or entry that
 fails validation SHALL be refused at load.
 

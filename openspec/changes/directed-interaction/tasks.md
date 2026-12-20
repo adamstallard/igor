@@ -157,8 +157,9 @@
       execution log for this: the cycle report names the cause, and where the rule is a condition,
       the run rows that opened it already hold it in full.
 - [ ] 1.2i Where a stuck condition holds a mention, once the condition's probe is
-      due, make the held mention posted earliest whose run could hit the condition's fault, such as
-      an unset seat token, the condition's probe item, taken under `stuck-conditions`' rules for a
+      due, make the condition's probe item the earliest-posted held mention that passes two
+      tests: nothing holds it but the condition and the lack of seat the condition makes, and its
+      run could hit the condition's fault (an unset seat token, for one). Take it under `stuck-conditions`' rules for a
       probe item as they stand, with no claim where its run is answer-only (*An answer-only probe
       item is taken without a claim*). Where no held mention could probe the condition, the condition waits for a discovered
       item to probe it. Have `observes` and `conditionOf` in `src/conditions.ts` skip, for every
@@ -473,6 +474,8 @@
       both its path filters and its working directory, so the workflow does not fail on the push
       that moves the change, and repoint every link in
       `openspec/specs/directed-interaction/decisions.md` that names this change's directory, each
-      model link to the moved `model/` and each design.md link to the directory `openspec archive` creates for this change
+      model link to the moved `model/`, each link to this change's `specs/directed-interaction/spec.md` to
+      `openspec/specs/directed-interaction/spec.md`, and each design.md link to the design.md
+      inside the directory `openspec archive` creates for this change
       under `openspec/changes/archive/`, whose name starts with the archive date. Its order
       against 9.1 and 9.4 does not matter

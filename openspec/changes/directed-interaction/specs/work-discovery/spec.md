@@ -4,9 +4,8 @@
 
 The tracker SHALL be the source of truth for what is claimed. Losing discovery state, the mentions
 source's waiting set included, MUST NOT produce a duplicate claim; it MUST cost only redundant API
-calls and triage, and also what `directed-interaction`'s *The waiting mentions are kept on the state
-branch* accepts: losing some waiting mentions, and one more run for a mention whose lost run row
-marked it unanswerable.
+calls and triage, and also the lost mentions and extra runs that `directed-interaction`'s *The waiting
+mentions are kept on the state branch* lists.
 
 #### Scenario: State lost entirely
 
