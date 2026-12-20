@@ -45,21 +45,26 @@
   and instructions from the tree, on code nobody with write access wrote would run that code with
   the token. A fork's code comes from its author, who may have no write access. A bot's commits,
   such as Dependabot's dependency updates, bring in code no person wrote, and the bot's own
-  permission read shows no write access. The Igor's own App's commits are excluded: they come from
-  the role's own runs, whose commands the role already runs. A merge into `main` made in GitHub's
+  permission read shows no write access. The Igor's own App's commits do not make a pull request
+  untrusted: they come from the role's own runs, whose commands the role already runs. GitHub
+  names `web-flow` as committer of every commit the App makes through the Git Data API, which is
+  how the Igor publishes, so a commit the App authored and `web-flow` committed counts as the
+  App's. A merge into `main` made in GitHub's
   web interface named GitHub's `web-flow` account as committer when measured, and other commits
   the web interface makes, such as an "Update branch" merge or an edit, are assumed, unmeasured,
   to do the same. `web-flow` has no write access, so an answer on such a pull request runs no commands. Running none
-  costs only the answer's quality. A rule judging such a commit by its author alone is left out:
+  costs only the answer's quality. A rule judging any other `web-flow` commit by its author alone is left out:
   how often answers meet such pull requests is not measured, and the rule would add a case to a
   check that guards the seat's token.
   Evidence: on 2026-12-19 the REST read of merge commit 7d969cd6, made in GitHub's web interface, gave committer login `web-flow`, and a permission read of `web-flow` on that repository gave `permission: read` and `push: false`, [directed-interaction design](../../changes/directed-interaction/design.md)
   Evidence: #174's *No call loads the worked repository's settings* has every `claude -p` call pass `--setting-sources user` and `--strict-mcp-config`, keeping the worked tree's settings, skills, MCP servers and `CLAUDE.md` out, [#174](https://github.com/adamstallard/igor/pull/174)
   Evidence: GitHub runs a workflow that Dependabot triggers as if its pull request came from a fork, with a read-only token and no Actions secrets, [GitHub docs](https://docs.github.com/en/code-security/dependabot/troubleshooting-dependabot/troubleshooting-dependabot-on-github-actions)
-- **Rationale: Authority to instruct is write access on the artifact.**
-  A bot account's mention is ignored by the account's type, not by its permission read. The
-  collaborator record reports an installed App's bot account as having no write access, yet the
-  App writes through its installation, so the record says nothing about what the App can do.
+  Evidence: on 2026-10-04 a Git Data API commit the igor-generalist App made with an installation token, its request setting no `author` or `committer`, read by REST as authored by `igor-generalist[bot]` and committed by `web-flow`, [app-identity design](../../changes/archive/2026-10-13-app-identity/design.md)
+- **Rationale: A mention the role would handle.**
+  A bot account's mention is ignored by the account's type, not by its permission read, because
+  the collaborator record says nothing reliable about a bot: it reports an installed App's bot
+  account as having no write access, yet the App writes through its installation. The type holds
+  whatever the record says.
   Ignoring bots also keeps one Igor from directing another through a mention. This stands until
   someone needs Igors to question each other.
   Evidence: on 2026-10-04 the collaborator permission endpoint on this repository returned `permission: none` and `push: false` for `dependabot[bot]` and `github-actions[bot]`, two installed Apps, [bdc3dd4](https://github.com/adamstallard/igor/commit/bdc3dd4)

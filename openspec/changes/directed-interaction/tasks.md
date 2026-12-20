@@ -228,8 +228,7 @@
 - [ ] 2.5 Tests for each, including that an item a stranger mentioned is still eligible on its
       own merits, that an organization member without write access is a stranger, and that a
       failed read grants nothing
-- [ ] 2.7 Ignore a mention from a bot account, whatever its permission read says, as *Authority
-      to instruct is write access on the artifact* requires. On GitHub a bot is an author whose
+- [ ] 2.7 Ignore a mention from a bot account, whatever its permission read says, as *A mention the role would handle* requires. On GitHub a bot is an author whose
       REST `user.type` is `Bot`. GraphQL calls that field `__typename`, and `loginOf` in
       `src/github-adapter.ts` and #150's task 4.0 read it there
 - [ ] 2.10 Tests: a bot's mention is ignored even with `push: true`
@@ -312,11 +311,6 @@
       are short. If the longest lasts more than one of `surface-adapter`'s claim checkpoint intervals,
       at which a claimed run looks for a `work-claiming` stop on its item, file an issue to have
       answer-only runs look at those checkpoints too
-- [ ] 3.3h Before 2.0a builds *An answer runs no commands on code from a fork or a bot*, read by
-      REST the `author` and `committer` of a commit an Igor's worker pushed, and record them in
-      design.md. If either is not the role's App, answers on the Igor's own pull requests would run
-      no commands; then file an issue to count a commit the role's App pushed as the App's,
-      whatever its author and committer say
 - [ ] 3.4 Before an answer-only run starts, drop from its fired lore every entry any of whose
       sources is neither the answered item's repository nor public, an internal one counting as
       not public, as

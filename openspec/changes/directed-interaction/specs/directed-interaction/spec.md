@@ -42,8 +42,15 @@ author's write access before handing a mention on to triage. It SHALL read the c
 In a role whose `allow` has `comment` and `conversation_share` is not 0, a mention the role would
 handle SHALL be one that names the Igor, is neither a `work-claiming` stop nor a go-ahead that
 lifts a stop in force, is on no open seat-file pull request in the lore store, and whose author is
-no bot and has write access or a failed access read; a waiting one stays one whatever later reads
-show, so the release path can reach it. In any other role, no mention SHALL be one.
+no bot and has write access or an access read that failed. A waiting one stays one whatever later
+reads show, since the released path takes only such mentions. Any other role SHALL handle
+no mention.
+
+#### Scenario: A bot's mention is ignored
+
+- **WHEN** a bot account mentions the Igor, such as another Igor's App or `dependabot[bot]`
+- **THEN** no reply is composed and no work is done, even if its permission read shows write
+  access
 
 #### Scenario: A mention on an open seat-file pull request is not handled
 
@@ -246,10 +253,11 @@ what it can by the listing *A mentions source with no watermark finds what still
 
 ### Requirement: A lost state branch may cost a waiting mention or one more run
 
-After the state branch is lost, the source SHALL take every mention the rebuild finds down its
-path, and MAY lose only a mention the rebuild's listing misses, or one in a repository it no longer reads; a
-mention whose run row went with the branch MAY get one more run. These are exceptions to `work-discovery`'s *State is a cache and correctness never
-depends on it*.
+After the state branch is lost, the source SHALL take every mention the rebuild finds down the
+path *Each cycle takes a mention down one path* picks for it, and MAY lose only a mention the
+rebuild's listing misses, or one in a repository it no longer reads; a mention whose run row, or
+whose release record in the execution log, went with the branch MAY get one more run. These are
+exceptions to `work-discovery`'s *State is a cache and correctness never depends on it*.
 
 #### Scenario: A lost state branch loses a mention in a repository no longer read
 
@@ -561,6 +569,11 @@ and its mention SHALL wait and be answered later.
 - **THEN** it replies, linking the mention, that it could not answer and that the person may
   mention the Igor again once the fault is fixed
 - **AND** its run row records the mention answered, and no later cycle runs for the mention again
+
+#### Scenario: A run that fails and posts nothing leaves its mention waiting
+
+- **WHEN** an answer-only run on a condition's probe item fails on that condition's fault
+- **THEN** it posts nothing, and its row records the mention waiting
 
 #### Scenario: A run that failed on the Igor's own limit tries again
 
@@ -912,11 +925,11 @@ since either could act on every Igor on the item.
 ### Requirement: An answer runs no commands on code from a fork or a bot
 
 A run that answers a mention on a pull request SHALL NOT run the role's `commands` on its head
-where the pull request is from a fork, holds more than the 250 commits GitHub lists, whose rest go unread, or
-holds a commit whose author or committer, such as Dependabot or one GitHub links to no account,
-is neither the Igor's own App nor an account a read shows has write access, a failed read
-counting as no access. That code may come from someone without write access, and could read
-the seat's token.
+where the pull request is from a fork, holds more commits than the 250 GitHub lists, or holds a
+commit whose author or committer is neither the Igor's own App nor an account a read shows has
+write access, a failed read counting as no access, save a commit the App authored and `web-flow`
+committed. Such code may come from someone without write access, and could read the seat's
+token.
 
 #### Scenario: A fork's pull request is answered without running its code
 
@@ -940,6 +953,13 @@ the seat's token.
   pull request's head
 
 
+
+#### Scenario: Commands may run on the Igor's own pushed commits
+
+- **WHEN** a run answers a mention on a pull request whose commits the role's App authored through
+  GitHub's Git Data API, which names `web-flow` as their committer
+- **THEN** the run is allowed to execute the role's `commands`, unless another clause of this rule
+  forbids them
 
 #### Scenario: A commit made in the web interface runs no commands
 
@@ -966,12 +986,6 @@ organization membership SHALL NOT stand in for it.
 - **THEN** their authority applies only where they hold it
 
 
-
-#### Scenario: A bot's mention is ignored
-
-- **WHEN** a bot account mentions the Igor, such as another Igor's App or `dependabot[bot]`
-- **THEN** no reply is composed and no work is done, even if its permission read shows write
-  access
 
 #### Scenario: A store reviewer without write access is not authority
 
