@@ -9,20 +9,16 @@
   outside collaborators may read neither a second private repository nor an internal one, which
   only the enterprise's members read. The Igor cannot tell whether two repositories have the same
   readers, so it gives lore from another repository only where that repository is public.
-  `lore-firing` in force filters lore by
-  the roles an entry applies to, not by where its sources came from. #216's *No entry reaches a run
-  more visible than its sources* withholds lore from any run whose output is seen more widely
-  than the lore's sources, but #216 archives well after this change, so until #216's rule is
-  built, this rule alone keeps answering from repeating such lore. The cost is that an answer-only run lacks that lore even where it would
-  only have used it, not repeated it; an answer can still say less than it could. Task 3.3e draws
-  the same line for issues. Each provenance item's repository is read from its `source`, which the
-  miner recorded, as #216 reads it; a link can be missing or point elsewhere, so reading it would
-  let a private source through. #100 rejects an item with a `url` and no `source`, so an item
-  with no `source` is an authorship item, written by hand in the repository holding the role's
-  lore store, and as private as that repository.
+  `lore-firing` in force filters lore by the roles an entry applies to, not by where its sources
+  came from, and #216, which withholds lore from a run more visible than its sources, archives
+  after this change, so until #216 is built this rule alone keeps an answer from repeating lore
+  whose sources some of its readers cannot read. The cost is that an answer-only run lacks that lore even where it would only have used it,
+  not repeated it. Task 3.3e draws the same line for issues. Each provenance item's repository is
+  read from its `source`, which the miner recorded; a link can be missing or point elsewhere, so
+  reading it would let a private source through.
   Evidence: an outside collaborator added to a private repository can read it without being a member of the organization, [GitHub docs](https://docs.github.com/en/organizations/managing-user-access-to-your-organizations-repositories/managing-outside-collaborators/adding-outside-collaborators-to-repositories-in-your-organization); an internal repository is readable by the enterprise's members, [GitHub docs](https://docs.github.com/en/repositories/creating-and-managing-repositories/about-repositories#about-internal-repositories)
   Evidence: #216 archives after this change, #140, in the archive order, [#204](https://github.com/adamstallard/igor/issues/204)
-  Evidence: a directly authored entry records provenance with no `url` and no `source`, and `source` names where a mined item came from and is never rebuilt from its `url`, [#100](https://github.com/adamstallard/igor/pull/100)
+  Evidence: `source` names where a mined item came from and is never rebuilt from its `url`, [#100](https://github.com/adamstallard/igor/pull/100)
 - **Rationale: A stop is read as a stop, never as a request.**
   An answer-only run checks for a stop only once, just before it posts its reply (task 3.3a), so
   a stop said while it runs does not halt it at once; the run goes on to its end, posts nothing,
@@ -49,7 +45,7 @@
   Evidence: #156 settles that on GitHub every Igor is a GitHub App, and rules out one Igor's review acting on another Igor's work, [#156](https://github.com/adamstallard/igor/pull/156)
 - **Rationale: A run a mention starts ends with a reply.**
   A mention whose run's reply fails, as on a repository archived since the mention, may never take
-  a reply. Without an end record marking it unanswerable, it would wait for good, read by id and handed on
+  a reply. Without its run row marking it unanswerable, it would wait for good, read by id and handed on
   to a run that fails every cycle. Once it is marked, the cycle's report names
   it so a person learns of it. The run does not tell a lasting failure from a passing one: telling
   them apart takes reads of the item, the repository and the App's installation whose answers
@@ -104,16 +100,16 @@
   `docs/architecture.md` rejects a floor held behind unfinished work, because a floor held behind
   something that never clears re-reads everything newer every run. The mentions source holds
   none. It keeps the mentions waiting for an answer as a set on the state branch and reads each by
-  id every cycle, so its watermark moves as discovery's does. A cycle can move the watermark past a
+  id every cycle, so its watermark moves to each cycle's read. A cycle can move the watermark past a
   mention whose run is still going; if that run crashes, fails on a spent seat or is ended by a
-  condition, the mention still waits, and the first cycle after the run ends, as its end record or
-  its process's serving record under #242's `role-process` shows, reads it by id and treats it as any waiting mention, handing it on or
-  holding it back. A run that fails before posting for any other reason posts a failure reply,
-  which answers the mention. A run a stop ended posts nothing, and its end record ends the wait. A
+  condition, the mention still waits, and the first cycle after the run ends reads it by id and
+  treats it as any waiting mention, handing it on or holding it back. A run that fails, before
+  posting its answer, for any other reason posts a failure reply, which answers the mention. A run a stop
+  ended posts nothing, and its run row ends the wait. A
   probe that meets its condition's fault again posts nothing, and its mention stays held until
   the condition clears. A mention held back waits until its cause ends,
   as a seat resets, a pause lifts or the conversation share frees. One that can no longer be
-  answered is released: by its run's end record; or, where no run is answering it, by the source,
+  answered is released: by its run's row; or, where no run is answering it, by the source,
   once any one kind of read, of the mention, of its author's write access or of its repository's
   visibility, has failed for 24 hours, or once a read shows its author without write access. The 24 hours are a judgment, one day of failed reads, not a measured figure. A
   mention whose item was transferred fails every read, since the transfer gives the comment
@@ -156,9 +152,9 @@
   second mention, so the drop is the cheaper mistake.
   Evidence: a source with no watermark must not triage a repository's entire open history, [work-discovery spec](../work-discovery/spec.md)
 - **Rationale: A process checks its own live runs before starting one for a mention.**
-  A lost state branch takes a running answer's start record, so the execution log alone would let
-  a later cycle start a second run beside the first, and both would reply. The process's memory
-  survives that loss, so checking its own runs there, those going and those ended since the
+  The execution log records a run only once it ends, and a lost state branch can take even that,
+  so the log cannot tell a later cycle that a run is still answering a mention. The process's
+  memory survives that loss, so checking its own runs there, those going and those ended since the
   current cycle read the mention, leaves no case where a mention gets two answers. Checking only the runs going
   is not enough: TLC found a run that replied and ended after the cycle's read, before the cycle
   started a run, so the cycle, holding a read made before the reply, started a second. A process that replaces a crashed one starts with no run going, since the
@@ -169,12 +165,11 @@
   with it off, TLC finds two replies to one mention (`model/negative/NoInMemoryCheck.cfg`).
   Evidence: every run's transcript and outcome, the execution log's records among them, are written to the state branch, [task-execution spec](../task-execution/spec.md)
   Evidence: #242's *A serving process that cannot rewrite its record stops its workers* has a displaced process stop its workers before any claim, publication or post, [#242](https://github.com/adamstallard/igor/pull/242)
-- **Rationale: A mention of unknown visibility holds a public store's watermark.**
+- **Rationale: A public store's mention of unknown visibility is kept off the state branch.**
   A visibility read can fail for a moment, as any GitHub read can, and dropping the mention would
   then lose a request from a public repository for good on one bad read. Keeping it in the waiting set would write it to the
   public state branch before anyone knows its repository is public. Holding the mentions source's
-  watermark below it, as `visibility-guard` holds a candidate whose repository it cannot read,
-  writes nothing and brings the mention back each cycle. A mention already waiting stays waiting: its id
+  watermark below it writes nothing and brings the mention back each cycle. A mention already waiting stays waiting: its id
   is already in the branch's history, so writing it again publishes only that it still waits,
   while keeping it only in memory would lose it on a restart. The source otherwise holds no floor,
   because a floor behind something that never clears re-reads everything newer for good; the
@@ -188,16 +183,15 @@
   since the mentions of a role `igor serve` runs are already answered by that process.
   Evidence: #242's decision 3, which archives before this change, makes `igor run` a dev tool, has the docs say not to point it at a served role, and adds no other coordination between `igor run` and a serving process, [#242](https://github.com/adamstallard/igor/pull/242)
 - **Rationale: A fixed-text reply names no cure key.**
-  A refused command, a file path or a seat's token command can show a private setup, and a cure
+  A refused command, a file path or an environment variable's name can show a private setup, and a cure
   key can name a person: a seat's id is whatever name the organization's configuration gives the
   seat, which can be its owner's, as in `seat:adam:credential`.
   The people who read a pause reply or a failure reply are mostly not the role's operators: anyone
   in a public repository, every member of the organization in an internal one, and outside
   collaborators in a private one. So in every repository the reply names what is stuck only by its
-  kind, such as a seat's token, and whose configuration the cure changes. That tells the person
-  who asked why the answer waits or failed, and who can fix it. The cure key and the details, such
-  as the refused command itself, are in the cycle report and the execution log on the state
-  branch, which the role's operators read.
+  kind, such as a seat's token, which tells the person who asked why the answer waits or failed.
+  The cure key and the details, such as the refused command itself, go to the cycle report, which
+  the role's operators read; the reply adds nothing to what the execution log already holds.
   Evidence: a public repository is visible to everyone on the internet, [GitHub docs](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility)
   Evidence: an outside collaborator added to a private repository can read it without being a member of the organization, [GitHub docs](https://docs.github.com/en/organizations/managing-user-access-to-your-organizations-repositories/managing-outside-collaborators/adding-outside-collaborators-to-repositories-in-your-organization)
   Evidence: the organization's configuration declares seat identifiers, and a seat's credential key is `seat:<id>:credential`, [seat-budget spec](../seat-budget/spec.md), [stuck-conditions spec](../stuck-conditions/spec.md)
@@ -217,29 +211,15 @@
   would only add noise. A condition without a discriminator, such as which credential failed,
   clears only through a probe item after its cooldown; one with a discriminator also clears
   when its value changes, but the argument below is about a condition without one. The source holds back every mention the role would handle, but for the exceptions *A mention
-  waiting while its role is paused is told so* names, such as a stop, and the one the next entry
-  gives. A probe item is an item the stopped scope would take, and while the role takes nothing
+  waiting while its role is paused is told so* names, such as a stop, and a mention whose run the
+  condition would not stop, as a refused-command condition does not stop an answer-only run. A probe item is an item the stopped scope would take, and while the role takes nothing
   else, a role whose only incoming work is mentions has nothing but a held mention to probe with;
   without one, its condition would never clear. So the earliest held mention is the probe,
-  provided its run could hit the condition's fault, as a refused command's run, the next entry
-  shows, may not. #228 (`probe-claim`), which archives before this change, has a scope take its
+  provided its run could hit the condition's fault. #228 (`probe-claim`), which archives before this change, has a scope take its
   probe item only while the scope's claim on the item is in force, and an answer-only run takes no
   claim, so this change adds *An answer-only probe item is taken without a claim*; its Rationale
   entry in `stuck-conditions`' decisions.md gives the reasoning.
   Evidence: a condition stops its scope, the role or seat it names, from taking new items and says what would cure it, and clears through a probe item after a cooldown, or, where it carries a discriminator, when the discriminator changes, [stuck-conditions spec](../stuck-conditions/spec.md)
-- **Rationale: No answer-only mention is held for a refused-command condition.**
-  A refused-command condition stops the role, yet *No answer-only mention is held for a refused-command
-  condition* excepts from the hold a mention whose run would only answer it and claim no
-  item, and `stuck-conditions`' *A refused-command condition stops no run that claims nothing*
-  lets that run start.
-  Such a run may answer, as for "why does this fail?", without running the command, so it cannot
-  be relied on to test the fault: as a probe it could clear the condition uncured. Held, it would
-  wait until a discovered item probes and clears the condition, since allowing the command does
-  not clear the condition, only a probe whose run does not meet the fault again; for a role asked
-  mostly questions, such an item may never come. So the mention is answered, and its run's row in
-  the execution log is no evidence about the command, as `stuck-conditions`' *A run that claims
-  nothing is no evidence about a refused command* says.
-  Evidence: `exercisedNothing` treats a run as testing nothing only where it started no worker or its credential was refused, so a worker run with no commands counts as a probe's test of a refused-command condition and would clear it, [src/conditions.ts](../../../src/conditions.ts)
 - **Rationale: An answer-only run gets an issue from another repository only as a link unless that repository is public.**
   A run answering a mention on the Igor's pull request draws on the issue the pull request is for,
   which can be in another repository with other readers, so the reply could repeat that issue's
@@ -248,6 +228,6 @@
   private repository's outside collaborators, so only a public repository's issue is given in
   full. What an answer-only run
   may see is bounded by where its output is published: limiting what the run is given, rather than
-  filtering what it writes, keeps the issue's words out of the reply. So this rule does not depend on #216's line check, an output filter that stops a reply repeating a private issue's lines; #216's
-  change archives after this one, so its filter is not there for this rule to rely on.
+  filtering what it writes, keeps the issue's words out of the reply, and needs no check of the
+  reply.
   Evidence: GitHub lets a pull request be linked to, and close, an issue in another repository, with nothing tying the two repositories' visibility, so the issue's repository can be more private than the pull request's, [GitHub docs on linking a pull request to an issue](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue)

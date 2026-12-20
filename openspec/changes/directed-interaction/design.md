@@ -1,26 +1,14 @@
 ## Open Questions
 
-### Whether an installation token reads write access for a collaborator who has it
-
-The mentions source reads a mention's author's write access from `user.permissions.push` with
-the role's App installation token. That token has read an admin, as `permission: admin`, and a
-non-collaborator: on 2026-12-13 the igor-generalist App's token read `octocat` on
-igor-throwaway-tests as `permission: none`, `role_name` empty and every entry of
-`user.permissions`, `push` included, `false`. A collaborator with write access only has not been
-read; task 2.0c reads one. If the token reads such a collaborator as `push: false`, their
-mentions are ignored as a stranger's, with nothing held or reported. If the read errors instead,
-each of their mentions is held and then released unanswered after 24 hours, named in the cycle
-report. Either way the fallback is to read the collaborator list instead.
-*Recommended:* measure before task 2.1 is built.
-
 ### Whether editing a review's body lists its pull request in `issues?since=`
 
 The mentions source finds a mention added by an edit through `issues?since=`, which a comment edit
 was measured to reach. REST gives a review only `submitted_at`, so a review edit carries no time of
 its own, and whether it moves its pull request's `updated_at` is unmeasured; task 1.0a measures it.
-If it does not, nothing is built for it: a mention added by editing a review is missed until the
-person mentions the Igor again, and nothing reports the miss, since the source never sees the
-mention.
+If it does, the source finds the mention, since it reads every review body on a pull request it
+lists, whatever the review's own time. If it does not, no workaround is built: a mention added by
+editing a review is missed until the person mentions the Igor again, and nothing reports the miss,
+since the source never sees the mention.
 
 ## What measurement showed
 
@@ -39,9 +27,13 @@ GitHub behaviour no entry measured is listed under *Waiting* below.
   decisions.md). On 2026-12-05 `repo:adamstallard/igor-throwaway-tests author:app/igor-generalist`
   returned the App's three issues and its pull request, so the repositories holding what the
   Igor opened are found by search (task 1.2e).
-- **The permission read**, for *Authority to instruct is write access on the artifact*. An
-  installation token read an admin on 2026-12-05 and a non-collaborator on 2026-12-13, as the
-  open question above gives; a collaborator with write access only waits on task 2.0c.
+- **The permission read**, for *Authority to instruct is write access on the artifact*. The
+  igor-generalist App's installation token read an admin on igor-throwaway-tests on 2026-12-05,
+  as `permission: admin`; the non-collaborator `octocat` there on 2026-12-13, as `permission:
+  none` with every entry of `user.permissions`, `push` included, `false`; and a collaborator with
+  write access only on adamstallard/shared-skills on 2026-12-19, as `permission: write` and
+  `user.permissions.push: true`. So the token reads `push` as `true` for write access and `false`
+  without it; the admin read recorded only `permission`.
 - **A transferred issue**, for *A waiting mention no run can answer is released*. On 2026-12-13,
   issue 52 of igor-throwaway-tests, with one comment, was transferred to a second private
   throwaway repository, where it became issue 1. A REST read of the issue at its old address
