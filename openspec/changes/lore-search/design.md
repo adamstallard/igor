@@ -11,15 +11,6 @@ Each entry's task measures the fact before anything resting on it is built.
 on miss checks, and
   the inquisitor skill's first filter, which looks for an answer already recorded, reports lore
   as not searched.
-- **What form does a Linear comment's URL take?** (task 7.12) *The Igor links each asked
-  question's file to its handback* assumes one; if the measured form differs, that requirement is
-  corrected before #161 builds the Linear adapter.
-- **Does a Linear comment igor posts through GraphQL keep `<!-- igor:handback -->` as its first
-  line?** (task 7.14) Task 7.11 measured it only through Linear's MCP server, which converts
-  Markdown to Linear's stored document and back, so a comment posted through GraphQL may be stored
-  differently. If GraphQL drops the line, Linear handbacks get a marker Linear keeps, named in
-  *Every handoff comment starts with igor's handback marker*, before #161 builds the Linear
-  adapter.
 - **Does a worker running the inquisitor skill reach filter 1 through `igor lore-search`?** (task
   7.1) If not, an issue is filed against shared-skills #128, and no worker relies on lore search
   until it is fixed.
@@ -31,12 +22,6 @@ on miss checks, and
   A question about a repository more private than the lore repository keeps its repository and
   hash only under `handbacks/`, so with that write failed, the run's ledger row says no process can
   check the question's miss check or answer.
-- **How does the Igor read the uid of the process that connects to a run's search channel?**
-  (task 7.13) The Igor checks that uid so it answers only the run's own worker, and Node's `net`
-  gives no way to read it. If neither `node:ffi` nor a native addon can read it on a platform,
-  the Igor can answer no worker's search there. Before anything is built on that requirement, *A
-  run's search channel is kept to its worker* is then changed to say what a worker under `igor
-  serve` on that platform is told instead of search results.
 - **Is the state-directory id created only once by two processes starting together?** (task
   7.10) If not, a directory can get two ids, one from each process. The flagged-hold entries the
   first process writes then name an id the second does not have, so the second finds those files

@@ -45,8 +45,9 @@
       which #242 allows, gets no channel from this change; a change that runs a worker on another host
       gives it a channel only that worker and the Igor can reach. Role validation accepts a role whose own `commands` lists `igor lore-search` though the
       `commands` it inherits do not, and every worker gets the command whatever its role lists, as
-      `role-config`'s *Any worker may run the lore search* requires. Tests for each scenario of *An Igor runs its worker's lore
-      searches*, *A run's search channel is kept to its worker*, `surface-adapter`'s *A command that takes no role is a person's*, *Search results never arrive as
+      `role-config`'s *Any worker may run the lore search* requires. Tests for each scenario of
+      `lore-firing`'s *An Igor runs its worker's lore searches* and *A run's search channel is kept
+      to its worker*, `surface-adapter`'s *igor lore-search is the worker's command*, `lore-firing`'s *Search results never arrive as
       injected lore*, and `role-config`'s scenarios naming the command
 - [ ] 2.4 The lore search: whole-word, case-ignored matching of the question's terms against
       each entry's `claim`, the `prose` field of its `conditions` and its body, ranked and capped as the inquisitor skill's filter 1 does, dropping
@@ -260,11 +261,12 @@
       requirement has it. A test for that delta's scenario
 - [ ] 5.10 No cycle starts #150's consistency read on a flagged-held item's pull request until
       the item is released. A test for *A read due on a flagged-held item's pull request waits for the release*
-- [ ] 5.11 A model step of a two-phase run ended by a seat's limit, a person's stop, the loss of
-      the run's claim, a removed seat file or the death of the Igor's process flags nothing for
-      its missing report, and the run keeps and publishes nothing that step wrote or ran, its
-      action-log entries included; a step that ends by itself without its whole report still flags
-      the run. Tests for each scenario of *A two-phase step cut off from outside flags nothing for
+- [ ] 5.11 A model step of a two-phase run ended by a seat's limit, a person's stop, #228's stop
+      on a condition, the loss of the run's claim, a removed seat file or the death of the Igor's
+      process flags nothing for its missing report, and the run keeps and publishes nothing that
+      step wrote or ran, its action-log entries included; a step that ends by itself without its
+      whole report still flags the run. Where the step's outbox holds a flag, read it before #150's
+      task 13.70 discards the outbox, so the flag still flags the run. Tests for each scenario of *A two-phase step cut off from outside flags nothing for
       its missing report*
 
 ## 6. Identity
@@ -333,50 +335,44 @@
       a000b2f9-a578-49ba-989a-79bd373fed9f): a comment posted with that first line read back with
       it exactly, and so did an issue description. Linear handoffs keep the marker form. The write
       and read went through Linear's MCP server, which converts Markdown to Linear's stored
-      document and back, so whoever builds it checks once, by hand, that a comment igor posts
-      through GraphQL reads back with the line in `body`; whether Linear's UI hides it was not
-      checked
-- [ ] 7.12 Record the form of a Linear comment's URL, which *The Igor links each asked question's
-      file to its handback* assumes, and correct that requirement where the measured form differs,
-      before #161 builds the Linear adapter
-- [ ] 7.13 How the Igor reads the uid of a search-channel peer, which Node 26's `net` gives no
+      document and back; 7.14 measured the GraphQL path igor posts through. Whether Linear's UI
+      hides the line was not checked
+- [x] 7.12 The form of a Linear comment's URL, which *The Igor links each asked question's file
+      to its handback* states. Measured on 2026-12-20 on Linear issue FRO-344 (comment
+      3b381c18-e77c-41d6-b886-cc0f1d24ce85, posted through GraphQL `commentCreate` and read back
+      with a `comment` query): the comment's `url` is
+      `https://linear.app/<workspace>/issue/<TEAM>-<n>/<slug of the issue's title>#comment-<first 8 hex digits of the comment's id>`,
+      a form igor could only rebuild from the issue's title, so the requirement takes the URL
+      Linear returns
+- [x] 7.13 How the Igor reads the uid of a search-channel peer, which Node 26's `net` gives no
       way to read. Measured on 2026-12-05 on macOS with Node 26.3.0: `getpeereid` from
       `/usr/lib/libSystem.B.dylib`, called through the experimental `node:ffi` module under
       `--experimental-ffi` on the accepted socket's descriptor, returned the connecting process's
       uid. That descriptor came from `socket._handle.fd`, which Node does not document. On Linux
       the call is `getsockopt` with `SO_PEERCRED`, reading `uid` from `struct ucred`
-      ([unix(7)](https://man7.org/linux/man-pages/man7/unix.7.html)); measure it on a Linux host.
-      Then choose between `node:ffi`, which means running igor under `--experimental-ffi`, and a
-      small native addon calling `getpeereid` on macOS and `getsockopt` on Linux, and record the choice and the measurements in
-      design.md. `igor run` needs neither: its worker runs as the Igor's own user, so a uid check could not
-      tell the two apart
+      ([unix(7)](https://man7.org/linux/man-pages/man7/unix.7.html)). Measured on 2026-12-20 in a
+      Linux container (Docker's `node:26-slim`, Node 26.15.1): `getsockopt(fd, SOL_SOCKET,
+      SO_PEERCRED)` from `libc.so.6`, called through `node:ffi` under `--experimental-ffi` on
+      `socket._handle.fd` with Buffers for the `struct ucred` and its length, returned uid 1000 for
+      a client running as uid 1000 while the server ran as root. So `node:ffi` reads the peer's uid
+      on both platforms; build on it, running igor under `--experimental-ffi`, unless a native
+      addon making the same call on each platform is chosen instead. `igor run` needs neither
+      `node:ffi` nor an addon: its worker runs as the Igor's own user, so a uid check could not
+      tell the worker from the Igor
 
-- [ ] 7.14 Post one comment through Linear's GraphQL `commentCreate`, as igor's Linear adapter
-      would, with `<!-- igor:handback -->` as its first line, and read its `body` back. If the line
-      is gone, choose a marker Linear keeps and correct *Every handoff comment starts with igor's
-      handback marker* before #161 builds the Linear adapter
+- [x] 7.14 Whether a comment posted through Linear's GraphQL `commentCreate`, as igor's Linear
+      adapter would post one, keeps `<!-- igor:handback -->` as its first line. It does, measured
+      on 2026-12-20 on FRO-344: comment 3b381c18-e77c-41d6-b886-cc0f1d24ce85, posted that way as
+      the Linear app user of the agent that measured it, read back through a `comment` query with that line first in
+      `body`, unchanged
 
 ## 8. Before archiving
 
-- [ ] 8.1 #204 archives several changes ahead of this one. Carry the text each adds into the
-      requirement of this change that it touches:
-      - `surface-adapter`'s *A command that takes no role is a person's*: #143's list, which
-        drops `observe` and which this change's MODIFIED copy already holds, and the `seat` command #171 adds.
-      - `work-triage`'s *An item handed back is not re-worked until something answers*: #141's
-        write-access rule, with its scenarios; and #173's rules, with their scenarios, that only
-        what `work-claiming` says lifts a set-down, #173's pause on an item whose failures before
-        the worker repeat, that a failure whose run records a cure key, the fix a condition
-        names, suppresses nothing, and that a refused run is not handed back. Keep this change's
-        flagged-hold exception overriding them all for a flagged-held item.
-      - #150's `work-triage` requirement *An actionable review answers a handoff*: a MODIFIED
-        delta adding that it answers no flagged-held item.
-      - `task-execution`'s *The worker is given an explicit environment holding no credential but
-        its seat's*: #175's environment, keeping `IGOR_RUN`. If #171 archives first and renames
-        that requirement, modify #171's requirement instead.
-      - `task-execution`'s *Transcripts and outcomes are captured to the state branch*: #220's
-        rule that a mismatch withholds a transcript, keeping beside it this change's two other cases
-        of a withheld transcript: the flagged run's line and the line for a run given an answer
-        more private than the lore repository.
+- [ ] 8.1 #204 archives several changes ahead of this one. This change's exceptions to other
+      capabilities' rules are requirements of their own, as the Constraint entries in the
+      `decisions.md` of `role-config`, `task-execution`, `surface-adapter` and `work-triage`
+      require, so it carries no copy of those rules to update. Write this one delta of a
+      requirement another change adds:
       - #150's `two-phase-workflow` requirement *The read's run is a worker's run whose prompt is
         the read's brief alone*: a MODIFIED delta that adds to the read's prompt igor's fixed
         instruction to send a completed report, with a RENAMED entry if the title's "brief alone"

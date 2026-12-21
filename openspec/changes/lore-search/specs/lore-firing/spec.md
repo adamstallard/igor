@@ -632,11 +632,11 @@ refuses only a line of the answer copied whole, and an excerpt can hold it rewor
 
 ### Requirement: A two-phase run's held writes keep its privacy limits
 
-Where #150, the change that adds two-phase runs, holds a run's writes until it ends, the run
-SHALL, as it makes those writes at its end, apply this spec's line check and no-excerpt rule where
-`file-answer` gave the run an answer more private than the item's repository, and this spec's
-*A run given an answer more private than the lore repository writes its records without their
-content* where `file-answer` gave it one more private than the lore repository.
+Where #150 holds a two-phase run's writes until it ends, the run SHALL, as it makes them, apply
+*The loop publishes no line of an answer more private than the item's repository* and the
+no-excerpt rule after it where `file-answer` gave it an answer more private than the item's
+repository, and *A run given an answer more private than the lore repository writes its records
+without their content* where it got one more private than the lore repository.
 
 #### Scenario: A two-phase run given an answer more private than the lore repository ends without content
 
@@ -646,6 +646,18 @@ content* where `file-answer` gave it one more private than the lore repository.
 - **THEN** as it makes its held writes, it writes its transcript and action log without their
   content, as *A run given an answer more private than the lore
   repository writes its records without their content* has it
+
+#### Scenario: A two-phase run's held body with a line of a more private answer is not published
+
+- **WHEN** `file-answer` gave a two-phase run on an issue of the public `o/web` the answer to a
+  question on the private `o/api`, and the pull request body it holds has a line of that answer
+- **THEN** as it makes its held writes, it publishes no pull request and hands the item back
+
+#### Scenario: A two-phase run's held body after a more private answer holds no excerpt
+
+- **WHEN** `file-answer` gave a two-phase run on an issue of the public `o/web` the answer to a
+  question on the private `o/api`, and the pull request body it holds has no line of that answer
+- **THEN** the pull request it publishes at its end holds no excerpt of the worker's result
 
 ### Requirement: An Igor publishes the citations its worker reports
 
@@ -949,19 +961,40 @@ writes no `answers`.
   private `o/priv`, on a run whose item is in the public `o/web`
 - **THEN** the pushed file's `asked_from` names `o/priv`
 
+### Requirement: A file a Linear item's run pushes is asked from that item
+
+For a run on a Linear item, the Igor SHALL set the `asked_from` of each log or miss file it pushes
+to the item, written `linear:<workspace>/<TEAM>-<n>`, an answer file included, since that item
+counts as private, the most private level, wherever a visibility is read from `asked_from`. This is an exception to *The Igor sets where a pushed file
+was asked from*.
+
+#### Scenario: A Linear question's file records the Linear item
+
+- **WHEN** a run on the Linear issue `FRO-12` of workspace `acme` pushes a log file to a private
+  lore repository's questions branch
+- **THEN** the file's `asked_from` is `linear:acme/FRO-12`
+- **AND** a later answer file answering it counts as private
+
 ### Requirement: The Igor links each asked question's file to its handback
 
-After posting a handback and before pushing, the Igor SHALL write that comment's URL as `asked_in`
-in the file of each question it asks, a Linear comment's as
-`https://linear.app/<workspace>/issue/<TEAM>-<n>#comment-<8 hex>`. The link points at the item, and a file's branch is never more visible than the item (*No
-questions-branch file goes somewhere more visible than its sources*), so a branch never links
-into a place more private than itself.
+After posting a handback and before pushing, the Igor SHALL write the handback comment's URL, as
+the tracker's API returns that URL, as `asked_in` in the file of each question it asks. The URL
+points at a comment on the item, and *No questions-branch file goes somewhere more visible than
+its sources* keeps each file's branch no more visible than the item, so a branch never links into
+a place more private than itself.
 
 #### Scenario: A question asked in a handback links it
 
 - **WHEN** a handback on an issue of `o/api` asks a question about `o/api`
 - **THEN** the question's file on the questions branch of `o/api` holds the handback's URL as
   `asked_in`
+
+#### Scenario: A Linear handback's question links the comment as Linear names it
+
+- **WHEN** a handback on the Linear issue `FRO-344` asks a question
+- **THEN** the question's file holds as `asked_in` the comment's `url` from Linear's API, of the
+  form `https://linear.app/<workspace>/issue/FRO-344/<slug of the issue's title>#comment-<first 8
+  hex digits of the comment's id>`
 
 ### Requirement: A handback posts each question as its file holds it
 

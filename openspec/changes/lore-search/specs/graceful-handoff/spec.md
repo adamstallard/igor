@@ -1,28 +1,15 @@
-## MODIFIED Requirements
+## ADDED Requirements
 
-### Requirement: A handoff states what was done, what remains, and who could continue
+### Requirement: Igor keeps a handoff's files in its state directory
 
-A handoff SHALL report the work completed so far, the steps remaining as the Igor understands
-them, and suggested parties who could pick it up. Igor's *state directory*, where it keeps a
-handoff's files on its host, SHALL be `$STATE_DIRECTORY` where that is set, and otherwise
-`$XDG_STATE_HOME/igor`, or `~/.local/state/igor` where `XDG_STATE_HOME` is unset.
+Igor's *state directory*, where it keeps a handoff's files on its host, SHALL be
+`$STATE_DIRECTORY` where that is set, and otherwise `$XDG_STATE_HOME/igor`, or
+`~/.local/state/igor` where `XDG_STATE_HOME` is unset.
 
-#### Scenario: Handoff content complete
-
-- **WHEN** a handoff is posted
-- **THEN** it states what was done, what remains, and who could continue
-
-#### Scenario: Artifact referenced in the handoff
-
-- **WHEN** partial work exists as an artifact
-- **THEN** the handoff links it, so the next party resumes rather than restarts
-
-#### Scenario: Outside systemd the state directory is under XDG's
+#### Scenario: With neither variable set, the state directory is under the home directory
 
 - **WHEN** an `igor run` starts with neither `STATE_DIRECTORY` nor `XDG_STATE_HOME` set
 - **THEN** its state directory is `~/.local/state/igor`
-
-## ADDED Requirements
 
 ### Requirement: Every handoff comment starts with igor's handback marker
 

@@ -1,23 +1,16 @@
-## MODIFIED Requirements
+## ADDED Requirements
 
-### Requirement: A command that takes no role is a person's
+### Requirement: igor lore-search is the worker's command
 
-Commands that take no role (`propose`, `reconcile`, `init`, `promote`, `budget`) are a person's,
-and SHALL keep the person's own `gh` login. `igor lore-search` is the one command that takes no
-role and is not a person's: it is the worker's, uses no `gh` login, and reaches its Igor only over
-its run's search channel, which `lore-firing`'s *An Igor runs its worker's lore searches* sets up.
-
-#### Scenario: A person's command is unchanged
-
-- **WHEN** a person runs `igor propose`
-- **THEN** it acts as that person's own `gh` login
+`igor lore-search` takes no role, yet SHALL NOT count as a person's command: a worker runs it,
+with no `gh` login, and it reaches its Igor only over its run's search channel, which
+`lore-firing`'s *An Igor runs its worker's lore searches* sets up. This is an exception to *A
+command that takes no role is a person's*.
 
 #### Scenario: igor lore-search is the worker's command
 
 - **WHEN** a worker runs `igor lore-search`
 - **THEN** it uses no `gh` login and sends its search to its Igor over the run's search channel
-
-## ADDED Requirements
 
 ### Requirement: An Igor's identity is published in a file on the lore repository
 

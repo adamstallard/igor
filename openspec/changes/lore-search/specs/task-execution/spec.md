@@ -1,27 +1,10 @@
-## MODIFIED Requirements
+## ADDED Requirements
 
-### Requirement: Only reversible artifacts are produced
+### Requirement: A citation or questions-branch file a run reports needs no allow action
 
-Execution SHALL be confined to the artifact types the role's effective `allow` list permits,
-which by default are reversible: draft pull requests and comments. The loop MUST NOT act on a
-worker output outside that list, regardless of what the worker produced. The citations and
-questions-branch files a run reports are outside the list: `lore-firing` alone governs their push.
-
-#### Scenario: Permitted artifact produced
-
-- **WHEN** a role allows draft pull requests and the worker produces one
-- **THEN** the artifact is created
-
-#### Scenario: Disallowed artifact refused
-
-- **WHEN** the worker produces output implying an action outside the role's allow list
-- **THEN** the loop does not perform that action
-- **AND** the refusal is recorded
-
-#### Scenario: Enforcement is at the loop, not the prompt
-
-- **WHEN** the worker is instructed to stay within the action space but produces output outside it
-- **THEN** the action is still refused by the loop
+The Igor SHALL push each citation and questions-branch file a run reports wherever `lore-firing`
+lets it, whatever the role's effective `allow` list names. This is an exception to *Only
+reversible artifacts are produced*, which confines execution to the artifact types `allow` permits.
 
 #### Scenario: A citation push needs no allow action
 
@@ -35,105 +18,13 @@ questions-branch files a run reports are outside the list: `lore-firing` alone g
 - **AND** its worker reports a questions-branch file that `lore-firing` lets the Igor push
 - **THEN** the Igor pushes that file all the same
 
-### Requirement: Transcripts and outcomes are captured to the state branch
-
-Execution SHALL record the worker transcript, the reported cost, and the outcome. These SHALL
-be written to the state branch, never to the destination's default branch. Transcripts of
-two kinds of run are not recorded: in place of each, its state-branch path holds only a fixed line, set
-by *A flagged run writes no transcript* for a flagged run and by *A run given an answer more private than the lore repository writes a fixed line in place of its transcript* for such a run.
-
-#### Scenario: Transcript persisted off the main line
-
-- **WHEN** execution completes for a run that is neither flagged nor given an answer more private
-  than the lore repository
-- **THEN** the transcript and outcome are written to the state branch
-- **AND** the default branch is unchanged
-
-#### Scenario: Cost recorded per invocation
-
-- **WHEN** the worker reports its cost for an invocation
-- **THEN** that figure is recorded and accumulated against the seat
-
-### Requirement: The worker is given an explicit environment holding no credential but its seat's
-
-Execution SHALL build the worker's environment, not inherit the Igor's, with no credential but the
-token of the seat the work is charged to: never another seat's token or the credential the Igor
-acts on its surfaces with. Where the seat's token source yields none, execution SHALL fail naming
-that source and spawn no worker. Besides that token it SHALL pass only the search path, the worker's home
-directory from `pinned-skills` (#174), the host's network settings and `IGOR_RUN`.
-
-#### Scenario: The surface credential is absent
-
-- **WHEN** a worker is spawned while the Igor holds a code-host token
-- **THEN** that token is not in the worker's environment
-
-#### Scenario: Only the chosen seat's token is present
-
-- **WHEN** several seats are declared and one is chosen for an item
-- **THEN** that seat's token is in the worker's environment
-- **AND** no other seat's token is
-
-#### Scenario: A seat whose token variable is unset fails loudly
-
-- **WHEN** the chosen seat names a token variable that is not set
-- **THEN** execution fails naming the variable
-- **AND** no worker is spawned
-
-#### Scenario: A seat whose file or command yields no token fails loudly
-
-- **WHEN** the chosen seat names a file that cannot be read or is empty, or a command that
-  fails, prints nothing, or is killed at its timeout
-- **THEN** execution fails naming what was tried and why
-- **AND** no worker is spawned
-
-#### Scenario: A toolchain still runs
-
-- **WHEN** a worker runs a build or a test in its working tree
-- **THEN** the search path, home directory and network settings it needs are present
-
-#### Scenario: The worker learns it runs in an Igor
-
-- **WHEN** a worker is spawned
-- **THEN** its environment holds `IGOR_RUN`, as *Execution marks each run for the inquisitor
-  skill* sets it
-
-### Requirement: A published artifact is kept mergeable
-
-Where an artifact an Igor produced can no longer merge into its base, the Igor SHALL bring it
-up to date, and SHALL do so on the artifact that exists rather than by replacing it. It SHALL
-first have the code host merge the base into the artifact's branch. Where that comes out clean
-the cycle for the item ends there; where it conflicts, a worker resolves it, except where `work-triage`'s flagged holds keep the
-item from any run: there no worker runs until those holds are released.
-
-#### Scenario: A conflict that has cleared costs no model
-
-- **WHEN** the base is merged into an artifact reported as no longer merging, and the merge
-  comes out clean after all
-- **THEN** the artifact is brought up to date without invoking a worker
-
-#### Scenario: A conflict is resolved, not regenerated
-
-- **WHEN** bringing the base in conflicts
-- **THEN** a worker resolves it on the existing artifact
-- **AND** the artifact's history and any review on it survive
-
-#### Scenario: An unresolvable conflict is handed off
-
-- **WHEN** a conflict cannot be resolved within the role's action space or budget
-- **THEN** the item is handed off, naming the artifact and what stands in the way
-
-#### Scenario: Only the Igor's own artifact
-
-- **WHEN** an artifact that cannot merge was produced by another party
-- **THEN** the Igor does not act on it
-
-## ADDED Requirements
-
 ### Requirement: Execution marks each run for the inquisitor skill
 
 Execution SHALL set `IGOR_RUN=worker` in each worker's environment, and `IGOR_RUN=igor` in the
 environment of an inquisitor run the Igor starts itself. Its value SHALL be one of those two words
-and nothing else, and SHALL carry no secret.
+and nothing else, and SHALL carry no secret. Passing `IGOR_RUN` is an exception to *The worker is given an
+explicit environment holding no credential but its seat's* and to #171's *Nothing beyond a
+toolchain's needs is passed*.
 
 #### Scenario: A worker's environment marks it as in an Igor's run
 
@@ -203,12 +94,10 @@ completed. The provider's own reply is no report.
 
 ### Requirement: A two-phase step cut off from outside flags nothing for its missing report
 
-A model step of #150's two-phase run ended by a seat's limit, a person's stop, the loss of the
-run's claim, a removed seat file or the death of the Igor's process SHALL flag nothing for lacking
-its completed report, an exception to *A run is flagged when it met a category or lacks its
-completed report*. The Igor SHALL keep and publish nothing that step wrote or ran, no change,
-report, transcript or action-log entry, though a flag in what the step wrote before it ended
-still flags the run.
+A model step of #150's two-phase run is *cut off from outside* when a seat's limit, a person's
+stop, #228's stop on a condition, the loss of the run's claim, a removed seat file or the death of
+the Igor's process ends it. Such a step SHALL flag nothing for lacking its completed report, an
+exception to *A run is flagged when it met a category or lacks its completed report*.
 
 #### Scenario: A read a seat's limit cut off flags nothing
 
@@ -240,18 +129,34 @@ still flags the run.
 - **WHEN** the Igor's process dies while a first run's fix round runs
 - **THEN** nothing of the run is published, and no flagged hold is put on the item
 
-#### Scenario: A flag a cut-off step wrote still flags the run
-
-- **WHEN** a seat's limit cuts a fix round off after it wrote the flag into its report, and before
-  it marked the report whole
-- **THEN** the run is flagged, and nothing else the fix round wrote is kept or published
-
 #### Scenario: A read that exits on its own without its whole report still flags the run
 
 - **WHEN** a two-phase run's consistency read exits by itself, with no seat's limit, stop, lost
   claim, removed seat file or death of the Igor's process ending it, before it has written its
   whole report
 - **THEN** the run is flagged
+
+### Requirement: Nothing a cut-off two-phase step wrote or ran is kept
+
+The Igor SHALL keep and publish nothing a two-phase step cut off from outside wrote or ran, no
+change, report, transcript or action-log entry, an exception to #188's *The action log covers
+every model step of the run*.
+
+#### Scenario: A fix round a seat's limit cut off leaves no entry
+
+- **WHEN** a seat's limit cuts off a revision's fix round after it ran `npm test`
+- **THEN** the run's action log holds no entry for that call
+
+### Requirement: A flag a cut-off step wrote still flags the run
+
+A flag in what a two-phase step wrote before it was cut off from outside SHALL still flag the run,
+an exception to *Nothing a cut-off two-phase step wrote or ran is kept*.
+
+#### Scenario: A flag a cut-off step wrote still flags the run
+
+- **WHEN** a seat's limit cuts a fix round off after it wrote the flag into its report, and before
+  it marked the report whole
+- **THEN** the run is flagged, and nothing else the fix round wrote is kept or published
 
 ### Requirement: Every model step of an execution counts as a worker run
 
@@ -289,7 +194,7 @@ included.
 
 ### Requirement: A flagged run writes no transcript
 
-A flagged run SHALL write no transcript to the state branch. Its transcript path, `transcripts/<tracker>/<repo>/<item>.md` on the state branch, SHALL hold only
+A flagged run SHALL write no transcript to the state branch, an exception to *Transcripts and outcomes are captured to the state branch*. Its transcript path, `transcripts/<tracker>/<repo>/<item>.md` on the state branch, SHALL hold only
 the line "Transcript withheld: this run met, or may have met, a sensitive question. See the action
 log." Its outcome, its cost and its ledger row SHALL still be written.
 
@@ -302,9 +207,11 @@ log." Its outcome, its cost and its ledger row SHALL still be written.
 
 ### Requirement: A run given an answer more private than the lore repository writes a fixed line in place of its transcript
 
-Where `lore-firing`'s *A run given an answer more private than the lore repository writes its records without their content* covers a run that is not flagged, the Igor SHALL write to
-the run's transcript path, in place of its transcript, only this line, which points to the run's action log
-on the state branch:
+Where `lore-firing`'s *A run given an answer more private than the lore repository writes its
+records without their content* covers a run that is not flagged, the Igor SHALL write only this
+line to the run's transcript path, in place of its transcript, an exception to *Transcripts and
+outcomes are captured to the state branch*. The line points to the run's action log on the state
+branch:
 
 ```text
 Transcript withheld: this run was given an answer from a more private repository. See the action log.
@@ -324,11 +231,12 @@ Transcript withheld: this run was given an answer from a more private repository
 
 ### Requirement: A flagged run's records and posts hold none of its text
 
-Whatever igor writes or posts about a flagged run, on the state branch or in a pull request body,
-comment, reply or label, SHALL hold no text, path, argument or output that the run's model steps
-produced or read, only igor's fixed words, command names, counts, timings, and kinds of reason or
-outcome such as `error`. This covers such places other changes add, but not the commits the run
-pushes, their messages included, which are its work.
+What igor writes or posts about a flagged run, on the state branch or in a pull request body,
+comment, reply or label, SHALL hold no text, path, argument or output its model steps produced or
+read, only igor's fixed words, command names, counts, timings, and kinds of reason or outcome such
+as `error`. This holds too in records and posts other changes add, an exception to each rule that
+would put such text in them. It does not hold in the
+commits the run pushes, which are its work.
 
 #### Scenario: A flagged run publishes no excerpt of its result
 
@@ -393,15 +301,28 @@ read neither, only that the provider refused.
 
 ### Requirement: Any other run's refusal record keeps the provider's reply
 
-The refusal record of a run that is neither flagged nor covered by `lore-firing`'s *A run given an
-answer more private than the lore repository keeps a flagged run's log, ledger row and refusal
-record* SHALL keep the provider's whole reply, redacted as #217 redacts state-branch writes.
+The refusal record of a run that is not flagged, and whose refusal record `lore-firing`'s second
+private-answer rule, *A run given an answer more private than the lore repository keeps a flagged
+run's log, ledger row and refusal record*, does not make a flagged run's, SHALL keep the provider's
+whole reply, redacted as #217 redacts state-branch writes, except as *A refusal record #220
+withholds keeps only its reason* sets out.
 
 #### Scenario: A refusal on any other run keeps the provider's reply
 
 - **WHEN** the provider refuses a run that is neither flagged nor given an answer more private than
   the lore repository
 - **THEN** its refusal record holds the provider's whole reply, redacted
+
+### Requirement: A refusal record #220 withholds keeps only its reason
+
+Where #220's *Nothing from a private repository is written to a public state branch* withholds a
+run's content, the run's refusal record SHALL keep only what a flagged run's does.
+
+#### Scenario: A withheld run's refusal keeps only the limit and reset time
+
+- **WHEN** #220 withholds the content of an unflagged run that the provider refuses over a usage
+  limit
+- **THEN** its refusal record holds only the limit and the reset time Igor read
 
 ### Requirement: A flagged run's ledger row keeps only names and fixed words
 
@@ -417,9 +338,10 @@ digits and hyphens, and at most three. Its `reason` SHALL hold only fixed words 
 
 #### Scenario: Any other run's ledger row keeps a denied command whole
 
-- **WHEN** the sandbox denies `gh issue comment 12 --body "…"` in a run that is not flagged and
-  whose ledger row `lore-firing` does not make a flagged run's
-- **THEN** the run's ledger row records the whole command
+- **WHEN** the sandbox denies `gh issue comment 12 --body "…"` in a run that is not flagged, that
+  no rule of `lore-firing` gives a flagged run's ledger row, and whose content #220 does not
+  withhold
+- **THEN** the run's ledger row records the whole command, as `task-execution` already has it
 
 #### Scenario: A flagged run's ledger row keeps only the kind of its reason
 
@@ -442,7 +364,10 @@ digits and hyphens, and at most three. Its `reason` SHALL hold only fixed words 
 ### Requirement: A flagged run's action log keeps names only
 
 Where a run keeps a log of its model steps' tool calls, a flagged run's log SHALL keep only each
-call's tool name, a shell command's name, its exit code, and counts and timings, and never more than the log would keep for an unflagged run on that repository.
+call's tool name, the *name* of a shell command as the ledger-row rule below defines it, the
+call's exit code, and counts and timings. It SHALL never keep more than #188 keeps for an
+unflagged run on that repository, which for a private repository in a public store is no log.
+This is an exception to #188's *An action log entry records one tool call and its result*.
 
 #### Scenario: A flagged run's action log keeps names only
 

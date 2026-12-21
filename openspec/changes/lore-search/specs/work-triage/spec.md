@@ -1,52 +1,3 @@
-## MODIFIED Requirements
-
-### Requirement: An item handed back is not re-worked until something answers
-
-Where an Igor has handed an item back rather than producing something, that outcome SHALL be recorded and the item
-not worked again until something answers it: a reply from anyone
-but the Igor, an edit to the item, or a release that *A released item is a candidate again whatever
-the watermark says* counts. The item SHALL NOT be held back where the cause was a fact
-about the Igor, such as an unset seat token, a refused command, a seat capacity not yet
-observed or an exhausted budget. 
-
-#### Scenario: A handed-back item does not return unanswered
-
-- **WHEN** an item was handed back and nothing has been said on it since, and the item itself
-  is unchanged
-- **THEN** it is not worked again
-
-#### Scenario: The Igor's own handoff does not make an item fresh
-
-- **WHEN** the only activity since the handoff is the Igor's own message
-- **THEN** that alone does not make the item workable again
-
-#### Scenario: A reply lifts the suppression
-
-- **WHEN** anyone other than the Igor comments on a handed-back item that is not flagged-held
-- **THEN** it is worked again
-
-#### Scenario: An edit lifts the suppression
-
-- **WHEN** a handed-back item that is not flagged-held is retitled, rewritten, relabelled, or its
-  holder changes
-- **THEN** it is worked again, whether or not anyone commented
-
-#### Scenario: Running out of budget is not a decision about the item
-
-- **WHEN** an item was handed back because the budget was exhausted
-- **THEN** it is not suppressed, because nothing about the item produced that outcome
-
-#### Scenario: A seat that could not be read is no more a decision about the item
-
-- **WHEN** an item was handed back because the worker could not start, its seat's token unset
-- **THEN** it is not suppressed, on the same grounds: the Igor's configuration produced that
-  outcome, and the next item would meet it identically
-
-#### Scenario: The record is a cache, not a source of truth
-
-- **WHEN** the record is missing or unreadable, and the item is not flagged-held
-- **THEN** the item is worked again rather than the cycle failing
-
 ## ADDED Requirements
 
 ### Requirement: A flagged run that stops on a question puts a flagged hold on its item
@@ -73,12 +24,14 @@ carries, even a cure key (`stuck-conditions`).
 - **WHEN** a flagged hold of an item was released, and a later flagged run puts a new one on it
 - **THEN** the item is flagged-held by the new flagged hold, whatever the earlier one's rows say
 
-### Requirement: No run works a flagged-held item until it is released
+### Requirement: Nothing starts or posts on a flagged-held item until it is released
 
-No run SHALL claim or work a flagged-held item until all its open flagged holds are released, as
-*A flagged hold is released only by the operator or a writer's edit* sets out, whatever starts it:
-#141's run on a writer's reply, `task-execution`'s run that brings the Igor's pull request up to date, #140's
-answer-only run on a mention, or #150's resume of an Igor's pull request for its consistency read. Any of them could meet the question the item is held for.
+While an item is flagged-held, no run SHALL start on it and the Igor SHALL post nothing on it,
+whatever rule would start the run or make the post, until all its open flagged holds are released
+as *A flagged hold is released only by the operator or a writer's edit* sets out, since a run
+could meet the question the item is held for and a post could answer it. This is an exception to
+each rule, here or in another change, that starts a run or makes a post on an item; the scenarios
+name some.
 
 #### Scenario: A mention on a flagged-held item starts no answer-only run
 
@@ -94,12 +47,31 @@ answer-only run on a mention, or #150's resume of an Igor's pull request for its
 #### Scenario: An Igor's unmergeable pull request on a flagged-held item is not brought up to date
 
 - **WHEN** an Igor's pull request on a flagged-held item no longer merges into its base
-- **THEN** no worker runs to bring it up to date until the item is released
+- **THEN** no worker runs to bring it up to date until the item is released, though
+  `task-execution`'s *A published artifact is kept mergeable* would start one
 
 #### Scenario: A writer's reply does not restart a flagged-held item
 
 - **WHEN** someone with write access replies on a flagged-held item
-- **THEN** no run starts on it, since a reply releases no flagged hold
+- **THEN** no run starts on it, since a reply releases no flagged hold, though *An item handed
+  back is not re-worked until something answers* counts the reply as an answer
+
+#### Scenario: An edit without write access does not restart a flagged-held item
+
+- **WHEN** the item's author, who has no write access to its repository, retitles a flagged-held
+  item
+- **THEN** no run starts on it
+
+### Requirement: No early start bypasses the flagged-hold check
+
+A rule that lets a run on an item start sooner than its other gates allow, such as #140's bypass
+of the deferral gate for a mention, SHALL NOT let it start while the item is flagged-held.
+
+#### Scenario: A deferred item's early start waits for the release
+
+- **WHEN** a flagged-held item is also deferred, and a rule would start its run before the
+  deferral ends
+- **THEN** no run starts on it until the item is released
 
 ### Requirement: A mention on a flagged-held item gets no reply
 
@@ -168,6 +140,20 @@ flagged-hold record: missing, unreadable, or past the 30 days other handback rec
 
 - **WHEN** an item's latest ledger row is `release requested` and its flagged-hold record is lost
 - **THEN** the item stays flagged-held
+
+### Requirement: Losing the state branch loses its flagged holds
+
+The state branch SHALL be the only place a flagged hold is kept open, in its ledger rows and its
+flagged-hold records alike, so deleting that branch releases every flagged hold it recorded, an
+exception to `work-discovery`'s *State is a cache and correctness never depends on it*. A ledger
+file that is present but cannot be read still holds every item, as *Whether an item is
+flagged-held is read from the ledger* sets out.
+
+#### Scenario: A deleted state branch frees its flagged-held items
+
+- **WHEN** the state branch is deleted while an item is flagged-held
+- **THEN** the item is no longer flagged-held, and its question file stays on the host as a file
+  no entry names
 
 ### Requirement: The flagged-hold record has one entry per flagged hold
 
@@ -294,12 +280,36 @@ that #150 counts as answering a handoff, or any other edit SHALL start none.
   label
 - **THEN** that relabel, by the Igor's bot, starts no release, and the item stays flagged-held
 
+### Requirement: No stop releases a flagged hold
+
+No stop, as `work-claiming` defines one, SHALL release a flagged hold, even where it is a writer's
+edit, an exception to *A flagged hold is released only by the operator or a writer's edit*.
+
+#### Scenario: A writer's removal of the Igor's label does not release a flagged-held item
+
+- **WHEN** someone with write access removes `igor:reviewer` from a flagged-held issue, which
+  `work-claiming` counts as a stop
+- **THEN** the item stays flagged-held
+
+### Requirement: A condition's stop still lets a flagged run start its hold
+
+Where #228's *A stop ends the runs under way in its scope, unpublished, and they start over* ends a
+flagged run after the run handed back its question, the run SHALL still write its ledger row and
+start its flagged hold, an exception to #228's requirement.
+
+#### Scenario: A condition's stop after a flagged question still holds the item
+
+- **WHEN** a flagged run has handed back its question, and #228's stop on a condition ends it
+  before it writes its ledger row
+- **THEN** it writes that row, and the item is flagged-held rather than taken again as a new run
+
 ### Requirement: A released item is a candidate again whatever the watermark says
 
-Once an item's last open flagged hold is released, that release SHALL count as the answer *An item handed back is not re-worked until something
-answers* waits for,
-and the item SHALL be among the candidates of each later cycle, whatever discovery's watermark says, until a cycle triages it with no flagged hold
-open, since a release moves no `updatedAt` and the watermark passed the item while it was held.
+Once an item's last open flagged hold is released, that release SHALL count as the answer *An
+item handed back is not re-worked until something answers* waits for, an exception to its list of
+answers. The item SHALL be a candidate in each later cycle until one triages it with no flagged
+hold open, whatever the watermark says, as `work-discovery`'s *Watermarks reduce reconsideration
+without governing it* allows, since a release moves no `updatedAt`.
 
 #### Scenario: An item released on the host is worked again
 

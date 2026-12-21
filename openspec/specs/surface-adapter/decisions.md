@@ -1,5 +1,12 @@
 # surface-adapter: constraints, rejected alternatives and rationale
 
+## Constraints
+- **Constraint: lore-search's exception to *A command that takes no role is a person's* stays in a requirement of its own, *igor lore-search is the worker's command*, which says "an exception to" that rule. The rule gets no `MODIFIED` copy, though consistency reads will keep reporting that it still reads as unconditional in its own spec.**
+  Because: archiving a change replaces a rule in `openspec/specs/` with that change's whole copy of it. Where two changes each copy one rule, the copy archived last drops what the other added. A requirement no other change copies is never replaced.
+  Evidence: [read-seat-windows-from-the-stream at d9a1c01b](https://github.com/adamstallard/igor/blob/d9a1c01be772cf0b8e6019e0aa6d47e53d638119/openspec/changes/read-seat-windows-from-the-stream/specs/surface-adapter/spec.md#L3), #143, carries its own whole copy of that rule, dropping `observe` from its list, while [lore-search at 18c6f840](https://github.com/adamstallard/igor/blob/18c6f840b5f7dff3a38a3a848e3813e4e245c3b9/openspec/changes/lore-search/specs/surface-adapter/spec.md#L3) carried another adding `igor lore-search`; whichever archived last would have dropped the other's change
+  Holds while: consistency reads report nothing about the exception but the overridden rule still reading as unconditional.
+  Paths: openspec/specs/surface-adapter/spec.md
+
 ## Rationale
 
 - **Rationale: The identity file has one exact form.**
