@@ -467,8 +467,7 @@ unreadable` among them.
 The Igor SHALL withhold from the worker every hit from a questions branch whose repository is more
 private than the item's, and report that branch as not searched, as it reports a failed search.
 It SHALL read the visibility of the branch's repository and of the item's afresh at each search,
-since either can change while the run works. A worker cannot be relied on
-not to repost what it reads, so withholding is the only certain guard.
+since either can change while the run works.
 
 #### Scenario: A public item gets no hit from a private lore repository
 
@@ -1054,9 +1053,9 @@ Igor SHALL write the comment's whole text, line breaks kept, as the answer, and 
 
 ### Requirement: A comment on a Linear item is not taken as an answer
 
-The Igor SHALL take no comment on a Linear item as a person's answer, since an answer's authority comes
-from its author's write access, which nothing reads for a Linear user (igor #251 takes up how a
-Linear reply could answer or defer), and SHALL push no answer written from one. For a question a
+The Igor SHALL take no comment on a Linear item as a person's answer, and SHALL push no answer
+written from such a comment, since an answer's authority comes from its author's write access,
+which igor has no way to read for a Linear user. For a question a
 Linear handback lists, it SHALL bring a later run the answer only as the answer file the
 inquisitor's answer service pushes to its questions branch, returned by `branch-search`.
 

@@ -168,18 +168,19 @@ flagged run (`task-execution`) reported.
 - **WHEN** a role allows `propose-lore`, and a flagged run reports a lore entry
 - **THEN** the Igor opens no pull request for it, and the run's ledger row counts it as not proposed
 
-### Requirement: A correction's run entry follows lore-from-corrections
+### Requirement: A run's correction takes lore-from-corrections' path
 
-Where a run reports an entry recording a person's correction of the run's work or of the Igor's
-earlier output, the Igor SHALL propose it only where `lore-from-corrections`'s *Proposing is rare
-by default* lets an Igor propose a candidate from that correction: where the correction recurs or
-contradicts an entry the store holds. The other rules for proposing a run's entry still apply.
+Where a run reports an entry recording a person's correction, the Igor SHALL NOT apply this
+spec's rules for proposing a run's entry to it. It SHALL hand the entry to `lore-from-corrections`,
+whose *An Igor may propose what it was taught* proposes a correction as a provisional candidate
+through the ordinary review path, and whose rules decide whether and how it is proposed.
 
-#### Scenario: A one-off correction a run reports is not proposed
+#### Scenario: A correction a run reports takes lore-from-corrections' path
 
-- **WHEN** a role allows `propose-lore`, and its run reports an entry recording a person's one
-  correction that nothing else corroborates and that contradicts no entry
-- **THEN** the Igor opens no pull request for it, and the run's ledger row counts it as not proposed
+- **WHEN** a role allows `propose-lore`, as `lore-from-corrections` requires for a correction, and
+  its run reports an entry recording `alice`'s correction of the run's work
+- **THEN** whether and how the entry is proposed is as `lore-from-corrections` has it for a
+  correction's candidate, and no pull request of this spec's run-entry kind is opened for it
 
 ### Requirement: A run entry's source repositories are those it was drawn from
 
@@ -258,7 +259,7 @@ The source repositories of every entry a run proposes SHALL include the reposito
 
 The Igor SHALL assign a promoted answer's pull request to its log file's `answered_by` on the
 questions branch, not in the worker's report, and name that person its provenance author. Where
-the entry records no person's answer, as a lesson from miss files, or that person cannot be
+the entry records no person's answer, as a lesson from miss files does, or that person cannot be
 assigned, it SHALL assign the item's assignee. Where no one in that order can be assigned,
 *Assignment is verified rather than assumed* sends it to the store-level `reviewers`.
 
@@ -288,7 +289,7 @@ assigned, it SHALL assign the item's assignee. Where no one in that order can be
 ### Requirement: A run entry that records no person's answer names the Igor as its provenance author
 
 The provenance author of an entry the Igor proposes from a run's report that records no person's
-answer or correction,
+answer,
 such as a lesson drawn from miss files, SHALL be the Igor's own bot account, as `surface-adapter`'s
 *An Igor knows its own bot account* reads it, never the person its pull request is assigned to.
 
@@ -297,10 +298,3 @@ such as a lesson drawn from miss files, SHALL be the Igor's own bot account, as 
 - **WHEN** the `reviewer` Igor, whose `bot_login` is `igor-acme-reviewer[bot]`, proposes a lesson
   drawn from miss files on an issue assigned to `bob`
 - **THEN** every item of the entry's provenance list has the `author` `igor-acme-reviewer[bot]`
-
-#### Scenario: An entry recording a person's correction names that person
-
-- **WHEN** the Igor proposes an entry a run reported that records `alice`'s correction of the
-  run's work
-- **THEN** the entry's provenance names `alice` as its author, as `lore-from-corrections`'s *A
-  proposed candidate is attributed to the person who taught it* has it

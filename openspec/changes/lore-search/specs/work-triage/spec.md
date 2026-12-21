@@ -116,10 +116,11 @@ hold on a single item, and a flagged hold is one.
 
 ### Requirement: A flagged-held item is not directed through its holder field
 
-Setting a flagged-held item's holder field to name an Igor SHALL NOT direct it (*A person can
-direct an Igor through the holder field*): the Igor SHALL NOT claim or work it until it is
-released. A writer's edit to the holder field requests a release like any writer's edit, and the
-Igor claims the item once that release completes.
+Setting a flagged-held item's holder field to name an Igor SHALL NOT direct it while the hold
+stands, an exception to `work-claiming`'s *A person can direct an Igor through the holder field*.
+A writer's edit to the holder field requests a release like any writer's edit, which a process of
+the role completes by deleting the hold's files and clearing its entry, and only then does the
+Igor claim the item as directed.
 
 #### Scenario: A triager's label does not start a flagged-held item
 

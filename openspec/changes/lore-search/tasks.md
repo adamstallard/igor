@@ -228,8 +228,7 @@
       what opens the `release stuck` and `hold mismatch` notices, which 5.5 builds. No worker resolves a conflict on a flagged-held item's pull request until its flagged holds
       are released, and a released item stays a candidate until a cycle triages it with no flagged
       hold open, whatever the watermark says. Tests for each
-      scenario of the `work-triage` requirements, and of the `work-claiming` requirement this
-      change modifies. Keep to the TLA+ model in `model/`, which the `tla-lore-search` workflow
+      scenario of the `work-triage` requirements. Keep to the TLA+ model in `model/`, which the `tla-lore-search` workflow
       runs: the tests and code keep to its invariants, and build one comparison of the record with
       the ledger, not a rule for each kind of mismatch
 - [ ] 5.4 `igor release`'s role argument, through which it acts as that role's App, and its
@@ -394,3 +393,7 @@
       keeps running on it
 - [ ] 8.3 Archive only after shared-skills #25 and #128 merge, and point each mention of their
       requirements at shared-skills' `openspec/specs/inquisitor/spec.md`
+- [ ] 8.4 Archive only after `lore-from-corrections` archives. Then, wherever this change cites
+      `lore-from-corrections` by name, in `role-config`'s and `lore-review`'s mentions of *An Igor
+      may propose what it was taught* and of `propose-lore`'s definition, name instead the
+      capability where that requirement then lives
