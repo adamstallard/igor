@@ -335,6 +335,21 @@ pushes, their messages included, which are its work.
 - **WHEN** a flagged run publishes a pull request
 - **THEN** its body holds no excerpt or summary of the worker's result and no link to a transcript
 
+#### Scenario: A table another change adds to a flagged run's pull request names commands only
+
+- **WHEN** a flagged run's pull request body holds a table, added by another change, of the
+  commands the sandbox denied and the paths outside the item's scope
+- **THEN** the table names each denied command only by its name, as *A flagged run's ledger row
+  keeps only names and fixed words* defines a command's name, and gives the number of such paths,
+  naming none
+
+### Requirement: A flagged run gives only a count of its paths
+
+Where *A limit does not destroy what the worker already produced*, *A change is not published
+under a name that is not text*, *A base change is undone only where the resolution says so* or
+#150's two-phase workflow makes a run's outcome, handoff, reply or pull request body name paths,
+a flagged run's SHALL give only the number of paths, an exception to each rule listed here.
+
 #### Scenario: A flagged run killed mid-edit records how many paths it changed
 
 - **WHEN** a flagged run's worker is killed after changing two files
@@ -346,19 +361,18 @@ pushes, their messages included, which are its work.
   hands off rather than publishes
 - **THEN** its handoff says how many such paths there are, and names none
 
+#### Scenario: A flagged run's file with a name that is not text is not named
+
+- **WHEN** a flagged run changes a file whose name is not valid UTF-8, so the item is handed off
+  rather than published
+- **THEN** its handoff says one path has a name that is not text, and names no path
+
 #### Scenario: A two-phase run flagged in its fix round names no left-out path
 
 - **WHEN** a two-phase run left two changed paths out of its commit, and its fix round reports
   the flag
 - **THEN** as the run ends, its reply on the pull request and the pull request's body, wherever
   either would name left-out paths, say two paths were left out and name neither
-
-#### Scenario: A table another change adds to a flagged run's pull request names commands only
-
-- **WHEN** a flagged run's pull request body holds a table, added by another change, of the
-  commands the sandbox denied and the paths outside the item's scope
-- **THEN** the table names each denied command as its ledger row does and gives the number of
-  such paths, naming none
 
 ### Requirement: A flagged run's refusal record keeps only its reason
 

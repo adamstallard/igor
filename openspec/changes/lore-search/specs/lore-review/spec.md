@@ -207,6 +207,41 @@ source and public for the lore repository.
   lore repository is public
 - **THEN** the Igor does not propose it
 
+### Requirement: A proposed run entry's provenance names its source repositories
+
+The Igor SHALL give each entry it proposes from a run's report one provenance item for each of
+its sources, a repository or, for a Linear item, the item itself, whose `source` names it, as
+`github:<owner>/<name>` or `linear:<workspace>/<TEAM>-<n>`. Firing then reads the same sources
+that proposing compared.
+
+#### Scenario: A lesson from misses carries its repository as a provenance source
+
+- **WHEN** the Igor proposes a lesson drawn from miss files about the private `o/api`, to a private
+  lore repository
+- **THEN** the entry's provenance holds an item whose `source` is `github:o/api` and whose `url`
+  points at a miss file it was drawn from
+
+#### Scenario: A proposed run entry later fires only where its sources allow
+
+- **WHEN** an entry the Igor proposed from a run on the private `o/api` is merged and in scope for
+  a run on the public `o/web`
+- **THEN** it does not fire into that run, since its provenance `source` names `o/api`
+
+### Requirement: A run entry's provenance links what it was drawn from
+
+Each provenance item that *A proposed run entry's provenance names its source repositories*
+gives SHALL have a `url` pointing at what the entry was drawn from in its source: the log or miss
+file there; the work item, for the item's repository; or, for the repository a new entry is about,
+the pull request or handoff the run published there. Where that is the item's repository, the
+entry has one provenance item for it, with the pull request's or handoff's URL.
+
+#### Scenario: A new entry's provenance links the pull request it came from
+
+- **WHEN** the Igor proposes a new entry about `o/web` from a run on an issue of `o/web` that
+  published a pull request there
+- **THEN** the entry's provenance item whose `source` is `github:o/web` has that pull request's URL
+  as its `url`
+
 ### Requirement: A run's answer from a repository more private than the item's counts as a source of its entries
 
 The source repositories of every entry a run proposes SHALL include the repository of any answer
@@ -261,7 +296,7 @@ such as a lesson drawn from miss files, SHALL be the Igor's own bot account, as 
 
 - **WHEN** the `reviewer` Igor, whose `bot_login` is `igor-acme-reviewer[bot]`, proposes a lesson
   drawn from miss files on an issue assigned to `bob`
-- **THEN** the entry's provenance list has one item, whose `author` is `igor-acme-reviewer[bot]`
+- **THEN** every item of the entry's provenance list has the `author` `igor-acme-reviewer[bot]`
 
 #### Scenario: An entry recording a person's correction names that person
 

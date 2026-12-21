@@ -104,9 +104,8 @@ answer-only run on a mention, or #150's resume of an Igor's pull request for its
 ### Requirement: A mention on a flagged-held item gets no reply
 
 A mention on a flagged-held item SHALL wait with no reply until the hold is released, and then be
-answered. `directed-interaction`'s *Some held causes get no reply* gives no reply for a hold on one
-item only, and this is one: a reply saying why the mention waits would tell the item's readers,
-who on a public item are anyone, that a run met a sensitive question there.
+answered. `directed-interaction`'s *Some held causes get no reply* already gives no reply for a
+hold on a single item, and a flagged hold is one.
 
 #### Scenario: A mention on a flagged-held public item waits in silence
 

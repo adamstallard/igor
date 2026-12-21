@@ -38,8 +38,8 @@
   cannot leak to them, so publishing it again reveals nothing new. A Linear item counts as
   private as a source, so a line found only in its thread is not exempt. Any other line of 6 or more
   characters can be a real excerpt, such as a private host and port. A line of markup alone,
-  such as `---` or `- [ ]`, carries no text of the answer, and a line under 6 characters, such as
-  `Yes.`, carries too little to be one. The floor of 6 is a judgment, not a measurement.
+  such as `---` or `- [ ]`, carries no text of the answer, so the 6-character count is taken after
+  markup is removed.
   Evidence: [CommonMark's thematic breaks](https://spec.commonmark.org/0.31.2/#thematic-breaks) and [GitHub Flavored Markdown's task list items](https://github.github.com/gfm/#task-list-items-extension-), where `---` and `- [ ]` are markup with no text of their own
 - **Rationale: A run given an answer from a repository more private than its item's publishes no excerpt of its result.**
   lore-firing's *The Igor withholds every hit from a more private questions branch* keeps from a

@@ -62,10 +62,9 @@ search (*An Igor runs its worker's lore searches*).
 ### Requirement: A project entry does not fire into a more visible item's run
 
 An entry scoped `project:` SHALL NOT fire into a run whose item's repository is more visible than
-the repository the scope names, an `internal` repository counting as private. A `project:` scope gives only a short name: it names the most private of the repositories
-the role works whose name after the `/` is that name, any of them where several are equally
-private. An unreadable visibility SHALL count as private for the scope's
-repository and as public for the item's.
+the repository the scope names: of the repositories the role works whose name after the `/` is
+the scope's short name, the most private, or any one where several tie, since only visibility is
+compared.
 
 #### Scenario: A project entry about a more private repository does not fire
 
@@ -99,9 +98,9 @@ repository and as public for the item's.
 No lore entry SHALL fire into, or be returned by `igor lore-search` to, a run whose item's
 repository, or for a Linear item its work repository, is more visible than one of the
 entry's sources: its provenance's `source`s, plus the lore repository where the item's
-repository is public. A source is public as `directed-interaction`'s *An answer-only run gets lore
-only from its item's repository or a public one* says; any other has the visibility a GitHub read
-shows, or else SHALL count as private.
+repository is public. A source that is a GitHub repository SHALL count as public only where a
+GitHub read shows it public, and a source of another kind only where configuration declares it
+public.
 
 #### Scenario: A global entry from a private repository is withheld from a public item's run
 
@@ -320,7 +319,8 @@ worker there, and the Igor SHALL answer on it only a peer the socket reports as 
 The command SHALL search for the question's terms in the store's entries as the run read it. A
 question's terms are its words, split at each character that is no Unicode letter or digit,
 lowercased, each counted once. A term SHALL match where it equals a whole word of an entry's
-`claim`, the `prose` field of its `conditions`, or its body, case ignored; `paths` globs are not searched. No model or embedding SHALL take part.
+`claim`, the `prose` field of its `conditions`, or its body, case ignored; the globs in its
+`conditions.paths` are not searched. No model or embedding SHALL take part.
 
 #### Scenario: The search matches whole words, case ignored
 
@@ -328,6 +328,13 @@ lowercased, each counted once. A term SHALL match where it equals a whole word o
 - **AND** one in-scope entry's body holds "retry" and another's claim holds "retrying"
 - **THEN** the first matches the term `retry` and the second does not
 - **AND** no model or embedding took part
+
+#### Scenario: The search does not match an entry's paths
+
+- **WHEN** a worker runs `igor lore-search` with the text "migrations"
+- **AND** an in-scope entry's `conditions.paths` holds `db/migrations/**`, and neither its
+  `claim`, its `prose` field nor its body holds the word
+- **THEN** the entry is not returned
 
 #### Scenario: The search command searches the store as the run read it
 
@@ -458,9 +465,9 @@ unreadable` among them.
 ### Requirement: The Igor withholds every hit from a more private questions branch
 
 The Igor SHALL withhold from the worker every hit from a questions branch whose repository is more
-private than the item's, an `internal` repository counting as private, and report that branch as
-not searched, as it reports a failed search. It SHALL read both visibilities at the search, counting an unreadable one
-as private for the branch's repository and as public for the item's. A worker cannot be relied on
+private than the item's, and report that branch as not searched, as it reports a failed search.
+It SHALL read the visibility of the branch's repository and of the item's afresh at each search,
+since either can change while the run works. A worker cannot be relied on
 not to repost what it reads, so withholding is the only certain guard.
 
 #### Scenario: A public item gets no hit from a private lore repository
@@ -882,9 +889,9 @@ whenever shared-skills' *Every miss file is named by one hash* gives it, its `fi
 
 The Igor SHALL push no log or miss file to a questions branch more visible than the item's
 repository, and no *answer file*, a log file naming in `answers` the files it answers, to one more
-visible than any repository in the `asked_from` of a file it answers, an `internal` repository
-counting as private. It SHALL read each visibility at the push, counting an unreadable one as
-public for the branch's repository and as private for the others.
+visible than the most private of the repositories named in the `asked_from` of the files it
+answers. It SHALL
+read each of these visibilities afresh at the push.
 
 #### Scenario: A file is not pushed somewhere more visible than its item
 
@@ -918,6 +925,12 @@ writes no `answers`.
 - **WHEN** a worker on an item in repository A reports a log file whose `repository` names B
 - **AND** the Igor pushes the file
 - **THEN** the pushed file's `asked_from` names A
+
+#### Scenario: A log file given an answer but no answers key takes the item's repository
+
+- **WHEN** the Igor writes a person's answer into a log file and writes no `answers` key in it, on
+  a run whose item is in `o/web`
+- **THEN** the pushed file's `asked_from` names `o/web`
 
 #### Scenario: An answer file is as private as the file it answers
 

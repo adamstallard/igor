@@ -158,11 +158,19 @@
       answer more private than the lore repository writes its records without their content*
       where it got one more private than the lore repository. Tests for *A two-phase run's held
       writes keep its privacy limits*
-- [ ] 3.13 Build citations and questions-branch files into #150's held store, which is meant to
-      hold every write a flagged run withholds, though #150's task 13.63 does not list these. A
+- [ ] 3.13 Build citations and every questions-branch file a run reports into #150's held
+      store, where a two-phase run keeps its writes until it ends. #150's task 13.63 holds the
+      citations. Of the questions-branch files it holds only those for a question that this
+      change "stores aside rather than answers", in 13.63's words, so build the store to hold
+      every questions-branch file a run reports. A
       two-phase run then pushes them as it ends, and only if it ends unflagged, so a step after a
       handoff that flags the run still keeps them unpushed. A test for *A flagged run pushes no
       citations* in a two-phase run that hands off and is then flagged by a later step
+- [ ] 3.14 Once #228 lands, each citation, questions-branch file and lore-entry pull request the
+      Igor pushes for a run goes through #228's gate *A run rechecks the stop just before each
+      write outside the execution log*, as #228's task 2.18 asks of this change. A test that the
+      Igor pushes none of them for a run whose role or seat a stuck condition stopped just
+      before the push
 
 ## 4. The handback
 
@@ -343,6 +351,11 @@
       small native addon calling `getpeereid` on macOS and `getsockopt` on Linux, and record the choice and the measurements in
       design.md. `igor run` needs neither: its worker runs as the Igor's own user, so a uid check could not
       tell the two apart
+
+- [ ] 7.14 Post one comment through Linear's GraphQL `commentCreate`, as igor's Linear adapter
+      would, with `<!-- igor:handback -->` as its first line, and read its `body` back. If the line
+      is gone, choose a marker Linear keeps and correct *Every handoff comment starts with igor's
+      handback marker* before #161 builds the Linear adapter
 
 ## 8. Before archiving
 

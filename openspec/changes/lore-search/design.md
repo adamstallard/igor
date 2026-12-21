@@ -14,6 +14,12 @@ on miss checks, and
 - **What form does a Linear comment's URL take?** (task 7.12) *The Igor links each asked
   question's file to its handback* assumes one; if the measured form differs, that requirement is
   corrected before #161 builds the Linear adapter.
+- **Does a Linear comment igor posts through GraphQL keep `<!-- igor:handback -->` as its first
+  line?** (task 7.14) Task 7.11 measured it only through Linear's MCP server, which converts
+  Markdown to Linear's stored document and back, so a comment posted through GraphQL may be stored
+  differently. If GraphQL drops the line, Linear handbacks get a marker Linear keeps, named in
+  *Every handoff comment starts with igor's handback marker*, before #161 builds the Linear
+  adapter.
 - **Does a worker running the inquisitor skill reach filter 1 through `igor lore-search`?** (task
   7.1) If not, an issue is filed against shared-skills #128, and no worker relies on lore search
   until it is fixed.

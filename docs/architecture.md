@@ -330,9 +330,11 @@ inquisitor's own rule. An entry is left out, as it is from firing, where any of 
 more private than the repository of the item the run works, or where its project scope names a
 repository more private than the item's. An entry's sources are the repositories named by the
 `source` fields of its provenance items, the records of where it came from; igor never reads them
-from a provenance item's `url`. Where no provenance item has a `source`, the lore repository is
-the entry's source. It also runs the inquisitor skill's `branch-search`
-script on two `questions` branches, the item's repository's and the lore repository's. Those branches hold a file for each logged question and one for each answer. The script labels each hit, for
+from a provenance item's `url`. Where the run's item is in a public repository, the lore
+repository is one of the entry's sources too: it holds the entry's wording, which on a private
+lore repository only its own readers may see, while a private item's readers are already trusted
+with private text. Second, the Igor runs the
+inquisitor skill's `branch-search` script on two `questions` branches, the item's repository's and the lore repository's. Those branches hold a file for each logged question and one for each answer. The script labels each hit, for
 instance with whether an answer may be acted on. The Igor withholds every hit from a branch whose
 repository is more private than the item's, and returns the rest with those labels unchanged. igor, the program, keeps no copy of the skill's labelling rules: who may answer is the skill's
 to decide, and igor adds only the visibility filter just described. When the Igor
