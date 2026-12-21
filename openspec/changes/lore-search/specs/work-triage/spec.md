@@ -257,7 +257,7 @@ it, and `igor release` SHALL append it when it names the item, on any host, sinc
 
 ### Requirement: A flagged hold is released only by the operator or a writer's edit
 
-A flagged-held item's release SHALL start only from `igor release` on the host, naming the item,
+A flagged-held item's release SHALL start only from `igor release` naming the item,
 `igor release --batch`, or an attributable edit to the item, a relabel or a change of assignee or
 claim holder included, by someone with write access to its repository, read as `lore-firing` reads
 it, so a bot, the Igor's own included, counts as no writer. A reply, a review, an actionable review

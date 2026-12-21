@@ -377,10 +377,8 @@ a flagged run's SHALL give only the number of paths, an exception to each rule l
 ### Requirement: A flagged run's refusal record keeps only its reason
 
 A *refusal record*, written under `refusals/` on the state branch when the provider's reply names a
-usage limit, SHALL keep for a flagged run only the limit and reset time the Igor read, or that the provider
-refused. `lore-firing` applies this rule, and the flagged-run ledger-row and names-only log rules, to an unflagged run given
-an answer more private than the lore repository. Any other run's refusal record
-SHALL keep the provider's whole reply, redacted as #217 redacts state-branch writes.
+usage limit, SHALL keep for a flagged run only the limit and reset time the Igor read, or, where it
+read neither, only that the provider refused.
 
 #### Scenario: A refusal on a flagged run keeps only its reason
 
@@ -392,6 +390,12 @@ SHALL keep the provider's whole reply, redacted as #217 redacts state-branch wri
 
 - **WHEN** the provider refuses a flagged run, and Igor read neither a limit nor a reset time
 - **THEN** the refusal record says only that the provider refused the run
+
+### Requirement: Any other run's refusal record keeps the provider's reply
+
+The refusal record of a run that is neither flagged nor covered by `lore-firing`'s *A run given an
+answer more private than the lore repository keeps a flagged run's log, ledger row and refusal
+record* SHALL keep the provider's whole reply, redacted as #217 redacts state-branch writes.
 
 #### Scenario: A refusal on any other run keeps the provider's reply
 

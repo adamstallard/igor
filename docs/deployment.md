@@ -430,9 +430,11 @@ original, is not supported. If it happens, it shows up as a hold mismatch.
 A flagged run could not write its question file, so the question is not on the host. Its
 ledger row reads `needs a person, question not kept`.
 
-The Igor's log names the item and the path it could not write. Usually the state directory is
-not writable by the service user, or its id file is missing, unreadable or a link. Fix that
-first. Any session-log copies the run did move are in the item's directory.
+The Igor's log names the item and the path it could not write. Usually the service user cannot
+write the state directory, or the directory's `id` file is unreadable, a link or not a regular
+file. Fix that first. The run may still have moved some of its execution's session-log copies,
+the transcripts of each model step, before the write failed: they are in
+`flagged-questions/<tracker>/<repo>/<item>/` in that state directory.
 
 Then release the item with `igor release <role> <tracker>/<repo>/<item>` on the host whose state
 directory holds those copies. If the log says the run had no state-directory id, its hold has no

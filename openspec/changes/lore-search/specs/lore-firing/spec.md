@@ -286,12 +286,24 @@ no citation.
 - **THEN** nothing is written to any repository or the state branch, no firing is recorded, and
   no citation is made
 
+### Requirement: A worker off the Igor's host gets no search channel
+
+Where #242 runs a run's worker on a host other than the Igor's, the Igor SHALL give that worker no
+search channel, and the worker's `igor lore-search`, finding none, SHALL say that lore was not
+searched.
+
+#### Scenario: A worker on another host is told lore was not searched
+
+- **WHEN** a run's worker runs on a host other than its Igor's, and runs `igor lore-search`
+- **THEN** the command says lore was not searched, and the Igor answers no search for that worker
+
 ### Requirement: A run's search channel is kept to its worker
 
-Under `igor serve`, wherever the run's worker runs, the Igor SHALL answer on the run's search
-channel only that worker. On the Igor's host the channel SHALL be a Unix socket of mode
-0660, owned by the Igor's user and the group of the run's slot user, the user #242 gives each
-worker there, and the Igor SHALL answer on it only a peer the socket reports as that slot user. Under `igor run` it also answers other processes of its own user.
+Under `igor serve`, only the run's worker SHALL be answered on the run's search channel: a Unix
+socket of mode 0660, owned by the Igor's user and the group of the run's slot user, the user #242
+gives each worker, on which the Igor answers only a peer the socket reports as that slot user.
+Under `igor run` the channel is the same socket, and the Igor also answers other processes of its
+own user.
 
 #### Scenario: Under igor serve no other process is answered on a run's search channel
 

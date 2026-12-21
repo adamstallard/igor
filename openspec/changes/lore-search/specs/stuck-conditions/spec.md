@@ -107,9 +107,8 @@ following that apply to it: the files under `flagged-questions/<tracker>/<repo>/
 
 Given a role as its first argument, as `igor release` takes one, `igor conditions` SHALL list that
 role's notices, reading its ledger and flagged-hold records as the role's App with the credentials
-`igor run` uses for it, and the state directory of the user who runs it. The operator can then run
-it as the service user, which has no `gh` login, to list the notices from the service's state
-directory.
+`igor run` uses for that role, and reading the state directory of the user who runs `igor
+conditions`.
 
 #### Scenario: igor conditions run as the service user lists a notice from its state directory
 
