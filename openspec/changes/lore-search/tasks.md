@@ -222,7 +222,9 @@
 - [ ] 5.2 A flagged run's handoff and its question file on the host, opened without following a
       link. Tests for each scenario of the `graceful-handoff` requirements from *A flagged run's
       handoff states its reason only in fixed words* to *A question that cannot be kept does not
-      stop the handoff*, and for the scenario *Outside systemd the state directory is under XDG's*
+      stop the handoff*, and, since the question file is kept in the state directory, for the scenario
+      *With neither STATE_DIRECTORY nor XDG_STATE_HOME set, the state directory is under the home
+      directory*
 - [ ] 5.3 Flagged holds: the record, entries, rebuild from the ledger, release by `igor release`
       or a writer's edit, deletes in a process's own directory, whether a run is gone part-way,
       judged by the serving process's start id or the `igor run`'s run lock (`pinned-skills`), and

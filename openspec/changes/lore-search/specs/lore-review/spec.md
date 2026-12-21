@@ -170,10 +170,10 @@ flagged run (`task-execution`) reported.
 
 ### Requirement: A run's correction takes lore-from-corrections' path
 
-Where a run reports an entry recording a person's correction, the Igor SHALL NOT apply this
-spec's rules for proposing a run's entry to it. It SHALL hand the entry to `lore-from-corrections`,
-whose *An Igor may propose what it was taught* proposes a correction as a provisional candidate
-through the ordinary review path, and whose rules decide whether and how it is proposed.
+Where a run reports an entry recording a person's correction, the Igor SHALL hand it to
+`lore-from-corrections`, whose rules decide whether and how it is proposed, an exception to *The
+Igor proposes a run's lore entries as provisional*. It SHALL first apply *Which run entries the
+Igor does not propose*, so the hand-off skips none of that rule's refusals.
 
 #### Scenario: A correction a run reports takes lore-from-corrections' path
 
@@ -181,6 +181,12 @@ through the ordinary review path, and whose rules decide whether and how it is p
   its run reports an entry recording `alice`'s correction of the run's work
 - **THEN** whether and how the entry is proposed is as `lore-from-corrections` has it for a
   correction's candidate, and no pull request of this spec's run-entry kind is opened for it
+
+#### Scenario: A flagged run's correction is not proposed
+
+- **WHEN** a role allows `propose-lore`, and a flagged run reports an entry recording `alice`'s
+  correction
+- **THEN** the Igor neither proposes it nor hands it to `lore-from-corrections`
 
 ### Requirement: A run entry's source repositories are those it was drawn from
 

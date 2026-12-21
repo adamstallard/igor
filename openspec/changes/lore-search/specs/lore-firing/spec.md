@@ -314,9 +314,9 @@ own user.
 
 #### Scenario: A run's search socket admits only its slot group
 
-- **WHEN** under `igor serve` the Igor opens the search channel of a run whose worker is the slot
-  user `igor-w2`, on the Igor's host
-- **THEN** the channel is a Unix socket of mode 0660, owned by the Igor's user and `igor-w2`'s group
+- **WHEN** under `igor serve` the Igor opens the search channel of a run whose worker runs on the
+  Igor's host as the slot user `igor-worker-backend-2`
+- **THEN** the channel is a Unix socket of mode 0660, owned by the Igor's user and `igor-worker-backend-2`'s group
 - **AND** the worker user of another slot cannot connect to it
 
 #### Scenario: Under igor run the search channel is not kept apart

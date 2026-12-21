@@ -6,7 +6,7 @@ Igor's *state directory*, where it keeps a handoff's files on its host, SHALL be
 `$STATE_DIRECTORY` where that is set, and otherwise `$XDG_STATE_HOME/igor`, or
 `~/.local/state/igor` where `XDG_STATE_HOME` is unset.
 
-#### Scenario: With neither variable set, the state directory is under the home directory
+#### Scenario: With neither STATE_DIRECTORY nor XDG_STATE_HOME set, the state directory is under the home directory
 
 - **WHEN** an `igor run` starts with neither `STATE_DIRECTORY` nor `XDG_STATE_HOME` set
 - **THEN** its state directory is `~/.local/state/igor`

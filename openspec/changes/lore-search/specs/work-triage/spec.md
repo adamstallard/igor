@@ -274,6 +274,12 @@ that #150 counts as answering a handoff, or any other edit SHALL start none.
   its editor
 - **THEN** that node starts no release
 
+#### Scenario: An edit to a Linear item starts no release
+
+- **WHEN** someone edits a flagged-held Linear issue
+- **THEN** that edit starts no release, since the Igor reads no Linear user's write access, and
+  only `igor release`, naming the item or with `--batch`, releases it
+
 #### Scenario: The Igor's own relabel starts no release
 
 - **WHEN** the Igor gives back its claim on a flagged-held GitHub item, removing its `igor:<role>`
