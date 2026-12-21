@@ -351,8 +351,11 @@
       - `surface-adapter`'s *A command that takes no role is a person's*: #143's list, which
         drops `observe` and which this change's MODIFIED copy already holds, and the `seat` command #171 adds.
       - `work-triage`'s *An item handed back is not re-worked until something answers*: #141's
-        write-access rule, with its scenarios, and the flagged-hold exception overriding it for a
-        flagged-held item.
+        write-access rule, with its scenarios; and #173's rules, with their scenarios, that only
+        what `work-claiming` says lifts a set-down, #173's pause on an item whose failures before
+        the worker repeat, that a failure whose run records a cure key, the fix a condition
+        names, suppresses nothing, and that a refused run is not handed back. Keep this change's
+        flagged-hold exception overriding them all for a flagged-held item.
       - #150's `work-triage` requirement *An actionable review answers a handoff*: a MODIFIED
         delta adding that it answers no flagged-held item.
       - `task-execution`'s *The worker is given an explicit environment holding no credential but

@@ -1,7 +1,7 @@
 # task-execution: constraints, rejected alternatives and rationale
 
 ## Rationale
-- **Rationale: A flagged two-phase run names no changed path it left out of its commit.**
+- **Rationale: A flagged run's records and posts hold none of its text.**
   A flag exists to keep a run's sensitive material unpublished, and in a two-phase run it can
   come as late as the fix round, after the first worker and the consistency read. #150 therefore
   holds the run's publishing steps, among them the reply on the pull request and the pull

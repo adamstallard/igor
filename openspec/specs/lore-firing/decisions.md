@@ -52,7 +52,7 @@
   pull request carries no excerpt because its result may hold a sensitive question's text.
   Evidence: [lore-firing's *A later run gets only the answer to a question on a more private repository*](spec.md)
   Evidence: [lore-firing's *The Igor withholds every hit from a more private questions branch*](spec.md)
-  Evidence: [task-execution's *A flagged run publishes no excerpt of its result*](../task-execution/spec.md)
+  Evidence: [task-execution's *A flagged run's records and posts hold none of its text*](../task-execution/spec.md)
 - **Rationale: A later run gets only the answer to a question on a more private repository.**
   The run gets the answer, not a refusal, because the item's work waits on that answer: a run
   denied it would work without the decision the item waited on. It gets nothing else of that
@@ -75,7 +75,7 @@
   item's readers cannot trace; the leak this closes is the one into a public reply, which anyone
   can read.
   Evidence: [lore-review's *A public destination refuses privately-sourced entries*](../lore-review/spec.md), the same bound applied where an entry is proposed
-  Evidence: [lore-review's *The Igor proposes a run's lore entries as provisional*](../lore-review/spec.md), which proposes no run entry to a lore repository more visible than its sources
+  Evidence: [lore-review's *Which run entries the Igor does not propose*](../lore-review/spec.md), under which the Igor proposes no run entry to a lore repository more visible than the entry's sources
   Evidence: [#100](https://github.com/adamstallard/igor/pull/100), whose `lore-store` delta adds the `source` field and forbids reconstructing it from the `url`
   Evidence: [lore-review's spec](../lore-review/spec.md), whose reviewers amend an entry by editing its file in the lore repository
 - **Rationale: A branch search that fails is named as not searched.**

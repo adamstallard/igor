@@ -462,8 +462,9 @@ the same user and could read it, so no later run can fetch that question's answe
 
 A question can have a category: `vulnerability`, `secret` or `personal`. A *flagged* run, one
 whose worker met such a question or ended before the Igor had its completed report, keeps no
-transcript, publishes no excerpt of its result, keeps only fixed words in its ledger row and
-handback, and pushes nothing to a `questions` branch. Where it stopped on a question, its
+transcript. Whatever the Igor writes or posts about it holds only fixed words, command names,
+counts, timings and kinds of outcome, never text or a path its model steps produced or read, and
+the Igor pushes none of its files to a `questions` branch. Where it stopped on a question, its
 handback asks nothing, and the Igor keeps the question in a file on its own host, under
 `flagged-questions/` in its state directory, with the execution's session-log copies beside it. Under `igor run` the worker shares the
 Igor's user and could read those files, so the Igor keeps neither the question file nor any session-log copy, and its ledger row says only that the question was not kept.

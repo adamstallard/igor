@@ -2,7 +2,9 @@
 
 ### Requirement: A notice is listed beside the conditions but stops nothing
 
-A *notice* SHALL be listed by `igor conditions` (#82) beside the stuck conditions without being one:
+A *notice*, a fault worth an operator's look that stops nothing, SHALL be listed by `igor
+conditions <role>` beside the stuck conditions that `igor conditions` lists under #82, the change
+that adds the command, without being a stuck condition:
 none of the requirements for stuck conditions applies to it. It SHALL open on its first occurrence, stop nothing, and stay
 open while any item it was opened for is still affected, clearing only when none is.
 
@@ -46,31 +48,38 @@ record, the ledger and a state directory's files disagree.
 
 ### Requirement: A notice is rebuilt each cycle and kept nowhere
 
-A notice SHALL have no stored record. Each process SHALL rebuild it each cycle from the ledger,
-the flagged-hold records, the state-directory id in the role's serving record on the state branch
-(#242), and its own state
-directory with its `refused-paths` file, and write nothing of it to a branch; `igor conditions`
-SHALL rebuild it the same way from the state directory it resolves, writing nothing. A notice found in one host's state
-directory is listed only on that host.
-
-#### Scenario: A notice found on one host is listed there
-
-- **WHEN** a process on host A finds a file in its state directory that no open entry names
-- **THEN** `igor conditions` run on host A lists the `hold mismatch` notice, and nothing about it
-  is written to the state branch
+A notice SHALL have no stored record. Each process of the role SHALL rebuild it each cycle from
+the ledger, the flagged-hold records, the state-directory id in the role's serving record on the
+state branch (#242), and its own state directory with the `refused-paths` file there, which lists
+each move or delete refused there (`graceful-handoff`), and write nothing of it to a branch.
 
 #### Scenario: A refused delete is listed from the state directory's file
 
-- **WHEN** the serving process's delete of a flagged hold's file in state directory S was refused,
-  which keeps the hold open
-- **THEN** `igor conditions` run as the service user on S's host lists the `release stuck` notice,
-  read from S's `refused-paths` file
+- **WHEN** a release of a `backend` flagged hold is requested, and the serving process's delete of
+  the hold's file in its state directory S is refused, which keeps the hold open
+- **THEN** `igor conditions backend` run as the service user on S's host lists the `release stuck`
+  notice for that release, read from S's `refused-paths` file
 
 #### Scenario: A release stuck on another state directory is listed from any host
 
-- **WHEN** a release is requested for a hold whose entry names state directory S, and the role's
-  serving record holds the state-directory id of another directory, T
-- **THEN** `igor conditions` run on any host lists the `release stuck` notice
+- **WHEN** a release is requested, by `igor release` or a writer's edit, for a `backend` hold
+  whose entry names state directory S, and the role's serving record holds the state-directory id
+  of another directory, T
+- **THEN** `igor conditions backend` run on any host lists the `release stuck` notice, rebuilt from
+  the state branch's records
+
+### Requirement: igor conditions rebuilds a notice from its own host's state directory
+
+`igor conditions <role>` SHALL rebuild a notice as a process does, from the state directory it
+resolves, writing nothing, so a notice found in one host's state directory is listed only on that
+host.
+
+#### Scenario: A notice found on one host is listed there
+
+- **WHEN** a process of the role `backend` on host A finds a file in its state directory that no
+  open flagged-hold entry names
+- **THEN** `igor conditions backend` run on host A as the service user lists the `hold mismatch`
+  notice, and nothing about it is written to the state branch
 
 ### Requirement: The Igor's log names the items that keep a notice open
 
@@ -96,10 +105,11 @@ following that apply to it: the files under `flagged-questions/<tracker>/<repo>/
 
 ### Requirement: igor conditions names the role whose ledger it reads
 
-`igor conditions` SHALL take a role as its first argument, as `igor release` does, and read that
-role's ledger and flagged-hold records as the role's App, with the credentials `igor run` uses for
-it. It then needs no `gh` login, so the operator can run it as the service user, whose state
-directory it resolves, and it lists the notices rebuilt from that directory.
+Given a role as its first argument, as `igor release` takes one, `igor conditions` SHALL list that
+role's notices, reading its ledger and flagged-hold records as the role's App with the credentials
+`igor run` uses for it, and the state directory of the user who runs it. The operator can then run
+it as the service user, which has no `gh` login, to list the notices from the service's state
+directory.
 
 #### Scenario: igor conditions run as the service user lists a notice from its state directory
 
@@ -107,20 +117,32 @@ directory it resolves, and it lists the notices rebuilt from that directory.
   that user's state directory holds a file no open entry names
 - **THEN** it reads `backend`'s ledger as `backend`'s App and lists the `hold mismatch` notice
 
+### Requirement: igor conditions with no role lists no notice
+
+Given no role, `igor conditions` SHALL list the conditions as #82 has it, list no notice, and say
+that notices are listed only for a named role.
+
+#### Scenario: igor conditions with no role lists no notice
+
+- **WHEN** the operator runs `igor conditions` with no argument while the `release stuck` notice
+  is open for an item of `backend`
+- **THEN** it lists the open conditions as #82 has it, lists no notice, and says that notices are
+  listed by `igor conditions <role>`
+
 ### Requirement: igor conditions lists a notice as stopping nothing
 
-`igor conditions` SHALL list each open notice once, with no scope, count or probe time, saying
-that it stops nothing and clears when no item is affected, naming its runbook section and no item.
-Where the ledger or a flagged-hold record a notice is rebuilt from cannot be read, it SHALL say so
-in place of the notices rebuilt from it.
+`igor conditions <role>` SHALL list each open notice once, with none of the scope, count and probe
+time #82 lists for a condition, saying that it stops nothing and clears when no item is affected,
+naming its runbook section and no item. Where the ledger or a flagged-hold record cannot be read,
+it SHALL say so in place of every notice rebuilt from it, which for the ledger is all three.
 
 #### Scenario: A notice says it stops nothing and names no item
 
-- **WHEN** the `release stuck` notice is open for one item
-- **THEN** `igor conditions` lists it with no scope, count or probe time, says it stops nothing and
+- **WHEN** the `release stuck` notice is open for one item of `backend`
+- **THEN** `igor conditions backend` lists it with no scope, count or probe time, says it stops nothing and
   clears when no item is affected, names its runbook section, and names no item
 
 #### Scenario: An unreadable ledger is reported with the notices
 
-- **WHEN** the ledger the notices are rebuilt from cannot be read
-- **THEN** `igor conditions` says the ledger cannot be read, in place of the notices rebuilt from it
+- **WHEN** `backend`'s ledger, which its notices are rebuilt from, cannot be read
+- **THEN** `igor conditions backend` says the ledger cannot be read, in place of all three notices

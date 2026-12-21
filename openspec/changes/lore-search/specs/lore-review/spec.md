@@ -125,24 +125,17 @@ questions-branch answer and its log file, or a lesson from misses and its miss f
 
 ### Requirement: The Igor proposes a run's lore entries as provisional
 
-A run's record SHALL count the entries it reported that were not proposed. Where its role's
-`allow` lists `propose-lore`, the Igor SHALL propose each such entry, of any kind, as a
-`provisional` `entries/<id>.md`, each in its own pull request, unless *A public destination
-refuses privately-sourced entries* refuses it or the lore repository is more visible than the
-entry's most private source (*A run entry's source repositories are those it was drawn from*),
-`internal` counting as private.
+Where the run's role's `allow` lists `propose-lore`, the Igor SHALL propose each entry a run
+reports, of any kind, as a `provisional` `entries/<id>.md`, each in its own pull request, except
+those another requirement of this spec keeps back, such as those *Which run entries the Igor does
+not propose* lists. The run's ledger row SHALL count the entries it reported that were not
+proposed.
 
 #### Scenario: A run's entry is proposed as provisional
 
 - **WHEN** a role allows `propose-lore`, and its run reports a new entry about the private `o/api`
   while its lore repository is private
 - **THEN** the Igor opens a pull request adding the entry as `provisional`
-
-#### Scenario: The Igor proposes no run entry to a more visible lore repository
-
-- **WHEN** a run reports an entry whose source is the private `o/api`, and the lore repository is
-  public
-- **THEN** the Igor opens no pull request for it, and the run's record counts it as not proposed
 
 #### Scenario: propose-lore covers a lesson from misses
 
@@ -154,17 +147,39 @@ entry's most private source (*A run entry's source repositories are those it was
 #### Scenario: A role without propose-lore proposes nothing
 
 - **WHEN** a role's `allow` does not list `propose-lore`, and its run reports an entry
-- **THEN** the Igor opens no pull request, and the run's record counts it as not proposed
+- **THEN** the Igor opens no pull request, and the run's ledger row counts it as not proposed
 
-### Requirement: A flagged run proposes no lore entry
+### Requirement: Which run entries the Igor does not propose
 
-The Igor SHALL propose no lore entry a flagged run (`task-execution`) reports, and the run's record
-SHALL count each as not proposed.
+The Igor SHALL NOT propose a run's entry that *A public destination refuses privately-sourced
+entries* refuses for a private repository its provenance cites; nor one whose most private
+source, as *A run entry's source repositories are those it was drawn from* defines its sources,
+is less visible than the lore repository, either side counting `internal` as private; nor one a
+flagged run (`task-execution`) reported.
+
+#### Scenario: The Igor proposes no run entry to a more visible lore repository
+
+- **WHEN** a run reports an entry whose source is the private `o/api`, and the lore repository is
+  public
+- **THEN** the Igor opens no pull request for it, and the run's ledger row counts it as not proposed
 
 #### Scenario: A flagged run's lore entry is not proposed
 
 - **WHEN** a role allows `propose-lore`, and a flagged run reports a lore entry
-- **THEN** the Igor opens no pull request for it, and the run's record counts it as not proposed
+- **THEN** the Igor opens no pull request for it, and the run's ledger row counts it as not proposed
+
+### Requirement: A correction's run entry follows lore-from-corrections
+
+Where a run reports an entry recording a person's correction of the run's work or of the Igor's
+earlier output, the Igor SHALL propose it only where `lore-from-corrections`'s *Proposing is rare
+by default* lets an Igor propose a candidate from that correction: where the correction recurs or
+contradicts an entry the store holds. The other rules for proposing a run's entry still apply.
+
+#### Scenario: A one-off correction a run reports is not proposed
+
+- **WHEN** a role allows `propose-lore`, and its run reports an entry recording a person's one
+  correction that nothing else corroborates and that contradicts no entry
+- **THEN** the Igor opens no pull request for it, and the run's ledger row counts it as not proposed
 
 ### Requirement: A run entry's source repositories are those it was drawn from
 
@@ -237,8 +252,9 @@ assigned, it SHALL assign the item's assignee. Where no one in that order can be
 
 ### Requirement: A run entry that records no person's answer names the Igor as its provenance author
 
-The provenance author of an entry a run proposes that records no person's answer, such as a new entry the run wrote itself or a lesson drawn from
-miss files, SHALL be the Igor's own bot account, as `surface-adapter`'s
+The provenance author of an entry the Igor proposes from a run's report that records no person's
+answer or correction,
+such as a lesson drawn from miss files, SHALL be the Igor's own bot account, as `surface-adapter`'s
 *An Igor knows its own bot account* reads it, never the person its pull request is assigned to.
 
 #### Scenario: A lesson from misses is authored by the Igor
@@ -246,3 +262,10 @@ miss files, SHALL be the Igor's own bot account, as `surface-adapter`'s
 - **WHEN** the `reviewer` Igor, whose `bot_login` is `igor-acme-reviewer[bot]`, proposes a lesson
   drawn from miss files on an issue assigned to `bob`
 - **THEN** the entry's provenance list has one item, whose `author` is `igor-acme-reviewer[bot]`
+
+#### Scenario: An entry recording a person's correction names that person
+
+- **WHEN** the Igor proposes an entry a run reported that records `alice`'s correction of the
+  run's work
+- **THEN** the entry's provenance names `alice` as its author, as `lore-from-corrections`'s *A
+  proposed candidate is attributed to the person who taught it* has it

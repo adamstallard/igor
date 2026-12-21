@@ -622,8 +622,8 @@ content* where `file-answer` gave it one more private than the lore repository.
 
 #### Scenario: A two-phase run given an answer more private than the lore repository ends without content
 
-- **WHEN** a two-phase run on an issue of the private `o/web` got an answer from the private
-  `o/api`, the lore repository is public, and the run ends unflagged, so no flagged run's rule
+- **WHEN** `file-answer` gave a two-phase run on an issue of the public `o/web` the answer to a
+  question on the private `o/api`, the lore repository is public, and the run ends unflagged, so no flagged run's rule
   replaces its records
 - **THEN** as it makes its held writes, it writes its transcript and action log without their
   content, as *A run given an answer more private than the lore

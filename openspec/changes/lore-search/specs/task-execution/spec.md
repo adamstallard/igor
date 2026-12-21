@@ -205,9 +205,10 @@ completed. The provider's own reply is no report.
 
 A model step of #150's two-phase run ended by a seat's limit, a person's stop, the loss of the
 run's claim, a removed seat file or the death of the Igor's process SHALL flag nothing for lacking
-its completed report, whatever *A run is flagged when it met a category or lacks its completed
-report* and #150's *A two-phase run is flagged by any of its model steps* say. The run SHALL keep
-and publish nothing that step wrote or ran: no change, report, session text or action-log entry.
+its completed report, an exception to *A run is flagged when it met a category or lacks its
+completed report*. The Igor SHALL keep and publish nothing that step wrote or ran, no change,
+report, transcript or action-log entry, though a flag in what the step wrote before it ended
+still flags the run.
 
 #### Scenario: A read a seat's limit cut off flags nothing
 
@@ -238,6 +239,12 @@ and publish nothing that step wrote or ran: no change, report, session text or a
 
 - **WHEN** the Igor's process dies while a first run's fix round runs
 - **THEN** nothing of the run is published, and no flagged hold is put on the item
+
+#### Scenario: A flag a cut-off step wrote still flags the run
+
+- **WHEN** a seat's limit cuts a fix round off after it wrote the flag into its report, and before
+  it marked the report whole
+- **THEN** the run is flagged, and nothing else the fix round wrote is kept or published
 
 #### Scenario: A read that exits on its own without its whole report still flags the run
 
@@ -315,15 +322,43 @@ Transcript withheld: this run was given an answer from a more private repository
   flagged
 - **THEN** its transcript path holds only the line *A flagged run writes no transcript* sets
 
-### Requirement: A flagged run publishes no excerpt of its result
+### Requirement: A flagged run's records and posts hold none of its text
 
-The pull request body of a flagged run SHALL carry no excerpt of a worker's result and no link to
-a transcript.
+Whatever igor writes or posts about a flagged run, on the state branch or in a pull request body,
+comment, reply or label, SHALL hold no text, path, argument or output that the run's model steps
+produced or read, only igor's fixed words, command names, counts, timings, and kinds of reason or
+outcome such as `error`. This covers such places other changes add, but not the commits the run
+pushes, their messages included, which are its work.
 
 #### Scenario: A flagged run publishes no excerpt of its result
 
 - **WHEN** a flagged run publishes a pull request
-- **THEN** its body holds no excerpt of the worker's result and no link to a transcript
+- **THEN** its body holds no excerpt or summary of the worker's result and no link to a transcript
+
+#### Scenario: A flagged run killed mid-edit records how many paths it changed
+
+- **WHEN** a flagged run's worker is killed after changing two files
+- **THEN** its recorded outcome says two paths changed, and names neither
+
+#### Scenario: A flagged run's handoff over a restored path names none
+
+- **WHEN** a flagged run's output would undo the base branch's change to a path, which this spec
+  hands off rather than publishes
+- **THEN** its handoff says how many such paths there are, and names none
+
+#### Scenario: A two-phase run flagged in its fix round names no left-out path
+
+- **WHEN** a two-phase run left two changed paths out of its commit, and its fix round reports
+  the flag
+- **THEN** as the run ends, its reply on the pull request and the pull request's body, wherever
+  either would name left-out paths, say two paths were left out and name neither
+
+#### Scenario: A table another change adds to a flagged run's pull request names commands only
+
+- **WHEN** a flagged run's pull request body holds a table, added by another change, of the
+  commands the sandbox denied and the paths outside the item's scope
+- **THEN** the table names each denied command as its ledger row does and gives the number of
+  such paths, naming none
 
 ### Requirement: A flagged run's refusal record keeps only its reason
 
@@ -386,24 +421,6 @@ digits and hyphens, and at most three. Its `reason` SHALL hold only fixed words 
 - **THEN** the row's `reason` is `needs a person, question not kept`, with no path and no text of
   the question
 
-### Requirement: A flagged run names no path it changed
-
-Where another requirement has a run's recorded outcome or handoff name the paths its worker
-changed, as for a worker killed mid-edit, a file whose name is not valid UTF-8 or a path the run
-restored, a flagged run's outcome or handoff SHALL give only how many, since a path a worker chose
-can hold the words of the sensitive question the run stopped on.
-
-#### Scenario: A flagged run killed mid-edit records how many paths it changed
-
-- **WHEN** a flagged run's worker is killed after changing two files
-- **THEN** its recorded outcome says two paths changed, and names neither
-
-#### Scenario: A flagged run's handoff over a restored path names none
-
-- **WHEN** a flagged run's output would undo the base branch's change to a path, so the item is
-  handed off rather than published
-- **THEN** its handoff says how many such paths there are, and names none
-
 ### Requirement: A flagged run's action log keeps names only
 
 Where a run keeps a log of its model steps' tool calls, a flagged run's log SHALL keep only each
@@ -427,15 +444,3 @@ comment or a label.
 - **THEN** `secret` appears in the question's file on the Igor's host, with its mark
 - **AND** it appears in no ledger row, nothing on the state branch, no comment and no label
 
-### Requirement: A flagged two-phase run names no changed path it left out of its commit
-
-Where #150, the change that adds two-phase runs, has such a run name the changed paths it did not
-commit, in its reply on the pull request or in the pull request's body, a flagged run SHALL give only how many there are, as this
-spec's *A flagged run names no path it changed* has it for outcomes and handoffs, since a path any
-of the run's workers chose can hold the sensitive words that flagged the run.
-
-#### Scenario: A two-phase run flagged in its fix round names no left-out path
-
-- **WHEN** a two-phase run left two paths out of its commit, and its fix round reports the flag
-- **THEN** as the run ends, whichever of its reply on the pull request and the pull request's body
-  names its left-out paths says two paths were left out and names neither
