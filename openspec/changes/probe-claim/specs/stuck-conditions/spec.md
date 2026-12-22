@@ -642,21 +642,22 @@ row, such as a row a run writes before it reads the stop or a `check` row, SHALL
 
 Where a condition that clears by a probe item stops a scope, every run under way there SHALL end
 without publishing, save the run of that condition's probe item whose probe row has not ended. Each
-run so ended SHALL make no write outside the execution log but its claim's release, SHALL void each
-of its probe rows, writing no run row, and its item SHALL be taken again as a new run once the scope
-takes items. A condition that takes no probe SHALL end no run.
+run so ended SHALL write no run row and SHALL void each probe row of its own not yet ended, and its
+item SHALL be taken again as a new run, at its turn, once the scope takes items again.
 
 #### Scenario: A run under way when its role stops ends unpublished
 
 - **WHEN** a condition that clears by a probe item stops a role while a run of that role, no probe
   item, is under way
-- **THEN** the run's Igor ends the run once it reads the stop, makes no further push, comment or
-  other write outside the execution log for it but the claim's release, and releases the claim
+- **THEN** the run's Igor ends the run at its first read of the log that shows the stop, and from
+  then the run makes no push, pull request, review request or label, and no comment but those *A
+  run a stop ends comments once and releases its claim* requires
 
 #### Scenario: The item of an ended run is taken again from the start
 
 - **WHEN** a stop ended a run, and the condition later clears
-- **THEN** the item is taken again as a new run, from the start, when the scope would next take it
+- **THEN** the item is taken again as a new run, from the start, at its turn once the scope takes
+  items again
 
 #### Scenario: A probe item's run goes on through the stop
 
@@ -673,8 +674,37 @@ takes items. A condition that takes no probe SHALL end no run.
 
 #### Scenario: A condition that takes no probe ends no run
 
-- **WHEN** a condition that takes no probe stops a scope while a run there is under way
+- **WHEN** a condition that does not clear by a probe item, so takes no probe, stops a scope
+  while a run there is under way
 - **THEN** that run goes on, as the condition's own rules have it
+
+### Requirement: A run a stop ends comments once and releases its claim
+
+The Igor of a run that a stop, or a failed read before a write, ends SHALL post one comment on the
+run's item, the handoff `graceful-handoff` requires, saying why the run ended and that the item will
+be taken again, and SHALL then release the claim. Outside the execution log it SHALL make no other
+write for that run, save the one comment `work-claiming` requires where the release fails. These
+writes are excepted from *A run rechecks the stop just before each write outside the execution log*.
+
+#### Scenario: A run a stop ends says so on its item and releases its claim
+
+- **WHEN** a condition that clears by a probe item stops a role while a run of that role, no probe
+  item, holds a claim on its item
+- **THEN** the run's Igor posts one comment on the item, saying that a stop ended the run and that
+  the item will be taken again, and then releases the claim; the comment is the handoff
+  `graceful-handoff`'s *An Igor never goes silent on a claimed item* requires
+- **AND** for that run the Igor posts no other comment, and makes no push or other write outside
+  the execution log
+
+#### Scenario: A release that fails after a stop is said on the item
+
+- **WHEN** a stop ends a run, its Igor posts the run's one comment, and the release leaves the
+  Igor in the item's holder field, the field that shows who claims the item
+- **THEN** the Igor posts one further comment, as `work-claiming`'s *A claim that cannot be kept is
+  given back, out loud* requires: it says that the item is still held, and names the action by
+  which a person frees it, removing the Igor from that holder field
+- **AND** outside the execution log it makes no write for the run beyond those two comments and
+  the release it tried
 
 ### Requirement: A run under way rereads the log once per keepalive interval
 
@@ -693,8 +723,8 @@ by a probe item stopping the run's scope.
 
 ### Requirement: A run rechecks the stop just before each write outside the execution log
 
-Just before each write a run makes outside the execution log, as a push or a comment, save its
-claim's release, its Igor SHALL read the log as *An Igor's reread after its probe row lands is
+Just before each write a run makes outside the execution log, such as a push, its Igor SHALL read
+the log as *An Igor's reread after its probe row lands is
 fresh, in storage order* reads it. Where the read fails, or shows a stop that *A stop ends the runs
 under way in its scope, unpublished, and they start over* applies to the run, the Igor SHALL NOT
 make the write and SHALL end the run as that requirement says. A write made SHALL NOT be undone.
@@ -708,8 +738,11 @@ make the write and SHALL end the run as that requirement says. A write made SHAL
 #### Scenario: A failed read before a write ends the run unpublished
 
 - **WHEN** a run's worker has finished, and the read of the log just before the run's push fails
-- **THEN** the run pushes nothing and ends unpublished: it releases its claim and voids its probe
-  rows, and its item is taken again as a new run when the scope next takes it
+- **THEN** the run pushes nothing and ends unpublished, as a run a stop ends does: its Igor posts
+  the run's one comment, saying that it could not read the log, and releases the claim
+- **AND** it appends a void row for each of the run's probe rows not yet ended, an append that
+  may fail as the read did
+- **AND** the item is taken again as a new run at its turn, whether or not a stop is in force
 
 #### Scenario: A write made before the stop is read stays made
 

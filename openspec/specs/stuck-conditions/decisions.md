@@ -176,6 +176,22 @@
   a run leaves are ones written before that read. Counting those rows as nothing, the model
   passes every configuration that must pass; it fails where such a row counts.
   Evidence: a model that places such rows by the condition's clear row, counting rows filed before it in their cooldown and rows after it by the base rules, has TLC find in three steps a clear row filed late at midnight undoing a cooldown already started, and a condition read as closed stopped again by a meeting row filed late ahead of its clear row, [`ProbeClaimClear.tla` at 41d6d044](https://github.com/adamstallard/igor/blob/41d6d044096c6311e066e7e4af3a639530d08db4/openspec/changes/probe-claim/model/ProbeClaimClear.tla)
+- **Rationale: A run a stop ends comments once and releases its claim.**
+  Two requirements in force ask an Igor to speak on an item it gives up. `graceful-handoff` has an
+  Igor post a handoff before it releases work it stops for a reason it finds itself, and an Igor
+  finds a condition's stop itself, by reading the log. That rule's one exemption is an order to
+  stop that a person gives the Igor, which is no condition. `work-claiming` has a run that cannot
+  go on release its claim and say so on the item. No requirement of this capability excepts a
+  run a stop ends from either. One comment meets both: it is the handoff, and it says that the
+  Igor is giving the claim back. `work-claiming` asks for a second comment only where the release
+  then fails. Ending silently was weighed and rejected: it needs an exception to both
+  requirements, and a person watching the item would see the Igor leave it with no reason given.
+  An Igor on a stopped seat can make no model call, and the comment needs none, since a handoff
+  is built from what the run recorded. The comment is a write on the item, not a row in the
+  execution log, so no reader of the log counts it. No read of the log precedes it, since it
+  carries none of the run's work: no push, pull request, review request or label.
+  Evidence: `graceful-handoff` requires the handoff and exempts only a stop directed at the Igor, [*An Igor never goes silent on a claimed item* in graceful-handoff](../graceful-handoff/spec.md)
+  Evidence: `work-claiming` requires a run that cannot go on to release its claim and say so on the item, and to say that the item is still held where the release fails, [*A claim that cannot be kept is given back, out loud* in work-claiming](../work-claiming/spec.md)
 - **Rationale: A probe row whose occurrence row counts in no cooldown ends.**
   A row filed late at midnight can be filed ahead of rows already read. Where it lands ahead of the
   row that opened a condition, observing the scope without the condition, the condition no longer

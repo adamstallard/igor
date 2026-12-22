@@ -182,21 +182,29 @@
       that the replaced function says clears at once
 - [ ] 2.16 In the run path in `src/loop.ts` and `src/execute.ts`, end a run under way, other than
       the probe item of the condition stopping its scope with its probe row unended, once a read
-      of the log shows a condition that clears by a probe item stopping that scope: stop its
-      worker, make no further write outside the execution log for it but the claim's release,
-      release the claim, void each of its probe rows with no run row, and leave the item to be taken again as a new run once the scope takes items. A condition
-      that takes no probe ends no run. Tests: *A run under way when its role stops ends
-      unpublished*, *The item of an ended run is taken again from the start*, *A probe item's run
-      goes on through the stop*, *Another condition's probe item ended by a stop settles
-      nothing*, *A condition that takes no probe ends no run* and *A probe row
-      ended by a clear stays ended when its condition reopens*
+      of the log shows a condition that clears by a probe item stopping that scope. Stop its
+      worker. Post one comment on its item, composed by `composeHandoff` in `src/handoff.ts`
+      with no model call, saying why the run ended (a stop, or the failed read of task 2.18) and
+      that the item will be taken again. Then release the claim. Where the release leaves the
+      Igor in the item's holder field, post the one further comment that `work-claiming`'s *A
+      claim that cannot be kept is given back, out loud* requires. Make no other write outside
+      the execution log for the run. Append a void row for each of the run's probe rows not yet
+      ended, write no run row for the run, and leave the item to be taken again as a new run, at
+      its turn, once the scope takes items again. A condition that does not clear by a probe
+      item ends no run. Tests: *A run under way when its role stops ends unpublished*, *The item
+      of an ended run is taken again from the start*, *A probe item's run goes on through the
+      stop*, *Another condition's probe item ended by a stop settles nothing*, *A condition that
+      takes no probe ends no run*, *A run a stop ends says so on its item and releases its
+      claim* and *A release that fails after a stop is said on the item*
 - [ ] 2.17 While a run is under way, read the log afresh at least once per keepalive interval,
       the constant of task 1.2c, and end the run as task 2.16 says when the read shows the stop. A
       probe item's run may make this read alongside each keepalive append. Test: *A stop is read within a
       keepalive interval*
 - [ ] 2.18 Just before each write a run makes outside the execution log, read the log afresh and,
       where it shows a condition that clears by a probe item stopping the run's scope, or the read
-      fails, make no write and end the run as task 2.16 says. The claim's release is not gated. Gate every such write in one place every writer
+      fails, do not make that write, and end the run as task 2.16 says. Three writes skip this read: the
+      comment and the release with which task 2.16 hands the item back, and the further comment
+      where that release fails. Put the read in one place that every other such write passes through:
       shares: pushes, pull requests, comments, review requests and labels on `main`, and #216's
       citation pushes to a lore repository, which #216's text must route through the same gate.
       A write already made is not undone. Tests: *A stop that lands before the push stops the
@@ -339,11 +347,12 @@
         does, and every row its run writes, at each of its steps, names those probe rows, as *A
         probe row names its bid, and a void row the probe row it ends* requires, so its later
         rows settle nothing and one resume counts as at most one recurrence. Nothing is needed of
-        #150 for a run that a stop ends. *A stop ends the runs under way in its scope,
-        unpublished, and they start over* ends, unpublished, each run under way in a scope that
-        a condition that clears by a probe item, such as a seat's, stops. #150's rules already
-        allow for a run ending that way: the run publishes nothing and releases the claim it
-        holds, and the item is taken again for a new run
+        #150 for a run that a stop ends, so no issue body is checked for it. *A stop ends the
+        runs under way in its scope, unpublished, and they start over* ends, unpublished, each
+        run under way in a scope that a condition that clears by a probe item, such as a seat's,
+        stops. Under this change such a run publishes nothing, says on its item why it ended and
+        releases the claim it holds, and the item is taken again for a new run; #150's rules
+        ask nothing more of a run that ends having published nothing
       - #257 (`mention-work`): while a refused-command condition stops a role, #257 lets a run
         of that role that claims nothing go on: the run files the issue a mention asks for and
         answers the mention. Its going on is an exception to this change's *A stop ends the runs
