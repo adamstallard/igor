@@ -162,11 +162,16 @@ a refusal down and failed. Compose retries it slowly, with each attempt in its l
 
 ### Modified Capabilities
 
-This change uses terms that changes archiving before it define: #171's read-cleared kind, seat
+This change uses terms that four changes define: #171's read-cleared kind, seat
 files, lent seats, `seat:<id>:decrypt` and `seat:<id>:file`; #143's reserve line, holding back at it and an
-unreset reading; #175's instance; and #242's serving record and `role-process`. It has no `Builds on:` line for
-them, since it only cites them, and task 0.4 orders the building; until those changes archive, `openspec/specs/` lacks the
-terms, and every one of those changes archives before this one.
+unreset reading; #175's instance, which is a role's `igor serve` processes on one host and is defined in #175's requirement
+*A failed worker spawn is a condition on its instance*; and #242's `role-process`, #242's serving record, and the stop stated in #242's requirement
+*A serving process that cannot rewrite its record stops its workers*, to which this change yields
+(decision A2 under *Agents' decisions* in this change's `design.md`).
+
+Each of the four changes archives before this one; until then, `openspec/specs/` lacks the terms.
+This change has no `Builds on:` line for any of the four, because its deltas apply without theirs.
+Task 0.4 says which of this change's code waits for which of theirs.
 
 This change's two deltas, listed below, only add requirements, to capabilities already in force.
 `stuck-conditions` is in force from `condition-backoff` (#101), which archived first. This change
