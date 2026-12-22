@@ -257,60 +257,35 @@
         finds its own probe row by its identifier and item, and matches by identifier a void row
         or a keepalive row to the probe row it names and a probe row to the occurrence row it names
       - #140 (`directed-interaction`): #140 defers a mention while a condition stops work in the
-        scope, and makes the earliest held mention whose run could hit the condition's fault the condition's probe
-        item. The Igor taking that mention bids with a probe row and waits for the reread like
-        any other probe item, its run row names that probe row, and #140's text must allow for a second probe item, taken by a second taker this change's *Exactly one Igor takes a due probe, decided by the log after it writes* allows, rather than saying "one probe item". #140 defines answer-only runs and archives after this change, so #140 carries the
-        exemption of an answer-only probe item from the claim as an ADDED requirement, the one
-        below, with its scenarios and its Rationale entry, and leaves *Exactly one Igor takes a due
-        probe, decided by the log after it writes* unmodified. The requirement stands alone: it
-        sets aside that rule's claim condition for an answer-only probe item and applies the rest
-        of that rule unchanged. The wording may be adapted to #140's terms but not weakened:
-
-        ```text
-        ### Requirement: An answer-only probe item is taken without a claim
-
-        An answer-only run answers a mention and takes no claim. Where the item an answer-only run
-        answers is a condition's probe item, which that run's probe row SHALL name, the clause of
-        *Exactly one Igor takes a due probe, decided by the log after it writes* requiring that the
-        Igor's claim holds SHALL NOT apply, and the rest of that requirement SHALL apply unchanged,
-        so that its Igor takes the item on that requirement's checks of the log alone.
-
-        #### Scenario: An answer-only probe item whose row decides is taken
-
-        - **WHEN** the item an answer-only run answers is a condition's probe item, and its Igor's
-          reread of the log after its probe row lands shows that row deciding, and shows no run row
-          of the cooldown that met the condition or counts as clearing it
-        - **THEN** its Igor takes the item and posts the answer, with no claim, and its run row
-          names each of its probe rows, one for each condition key it bid on
-
-        #### Scenario: An answer-only probe item whose row does not decide is not taken
-
-        - **WHEN** the item an answer-only run answers is a condition's probe item, and its
-          Igor's reread of the log shows another Igor's probe row deciding
-        - **THEN** its Igor takes no item, so the mention stays held, and appends, for each of its own
-          probe rows, a void row naming and ending only that row, as *A probe row names its bid, and a
-          void row the probe row it ends* defines a void row
-
-        Rationale: An answer-only run never claims an item, so the take rule's claim condition
-        could never hold, and a mention that gets only an answer could never be a condition's
-        probe. The take rule's other two checks, its probe row deciding and no run of the
-        cooldown having met the condition or counted as clearing, are made from the log after
-        the Igor writes its row, and still stop a second Igor from probing. In ProbeClaim.tla
-        the step Claim lets a claim hold, beside ClaimLost, where it is lost, so taking an item
-        with no claim behaves as a claim that always holds, which the model already checks.
-        ```
-      - #140 (`directed-interaction`): its *An answer-only run under a refused-command condition
-        settles nothing* lets an answer-only run go on and post its answer while a refused-command
-        condition stops the role, and keeps its row from counting as a recurrence. That is an
+        scope, and makes the earliest held mention whose run could hit the condition's fault the
+        condition's probe item. The Igor taking that mention bids with a probe row and waits for
+        the reread like any other probe item, and its run row names that probe row. #140's text
+        must not say "one probe item": this change's *Exactly one Igor takes a due probe, decided
+        by the log after it writes* lets a second Igor take a second probe item in one cooldown in
+        the two cases it lists, and #140's text must allow for that item
+      - #140 (`directed-interaction`): a run of #140's that answers a mention claims no item.
+        *Exactly one Igor takes a due probe, decided by the log after it writes* has an Igor take
+        a probe item only where its claim of the item holds, so under that rule alone such a run
+        could never be a probe. Only #140 defines a run that claims nothing, so the exemption is
+        #140's to state, not this change's: a requirement #140 adds, with its scenarios and its
+        Rationale entry, says the rule's demand for a claim does not apply to a probe item whose
+        run claims nothing and that the rest of the rule applies unchanged. #140 does not modify
+        the rule
+      - #140 (`directed-interaction`): while a refused-command condition stops a role, #140 lets
+        a run of that role that claims no item go on and post its answer. Its going on is an
         exception to this change's *A stop ends the runs under way in its scope, unpublished, and
         they start over*, *A run under way rereads the log once per keepalive interval* and *A run
-        rechecks the stop just before each write outside the execution log*, and #140 must name
-        those three as what it sets aside. For a row filed while the condition stops the scope, *In a
-        stopped scope, only probe runs settle its condition* already keeps it from counting, so
-        #140 must name that requirement in place of *Only a probe run clears, and a
-        meeting row naming no probe row is a recurrence*, which this change no longer has, and keep
-        its own rule only for a row filed before the condition opened. #140 at 3266e4e7 still names
-        the old requirement
+        rechecks the stop just before each write outside the execution log*: the run still
+        rereads and rechecks, and a refused-command condition it finds neither stops nor ends it.
+        #140's text must name those three requirements as what it sets aside for such a run under
+        such a condition, and for nothing else
+      - #140 (`directed-interaction`): #140 keeps the run row of a run that claims no item from
+        counting toward a refused-command condition. Where that run row is filed while the
+        refused-command condition stops the role, *In a stopped scope, only probe runs settle its
+        condition* already counts it as nothing, and #140's text must name that requirement as
+        what decides. #140's rule of its own is needed only for a run row filed while the
+        condition does not yet stop the role, where the row would otherwise add to the
+        recurrences that make the condition stop it
       - #189 (`loop-verifies-commands`): a second worker run and up to two rounds of checks fall
         inside a probe item's life between its probe row and its run row. #189's text must keep
         its probe run's keepalive going through them, as the Constraint in
@@ -320,10 +295,12 @@
         the scope*, a probe is due only once no probe row holds the scope as well. #82's text must
         say that the instant its listing shows is when the cooldown passes, the earliest the probe
         can be due, and that a probe row still holding the scope can delay it
-      - #82 and #208: their scenario *A stopped role leaves the service running* says the service
-        "probes once the condition's cooldown has passed". Under this change a probe row of an
-        earlier cooldown can hold the probe past that, and only the Igor whose row decides takes
-        the item, so their text must say the service probes once the probe is due
+      - #82 and #208 (`lore-pull`): each has a scenario in which the service keeps running
+        while one of its roles is stopped, and that scenario says the service "probes once the
+        condition's cooldown has passed". Under this change the cooldown passing is not enough:
+        a probe row that a past probe left unended can still hold the scope, and only the Igor
+        whose row decides takes the item. So both scenarios must say the service probes once the
+        probe is due
       - #150 (`follow-the-two-gate-workflow`): its drafts condition clears on visible signals and its
         spec-check condition on a check at the start of a cycle, so neither needs a probe run to
         observe it clear, and neither takes a probe. For each key that no run row carries, such as
@@ -335,20 +312,21 @@
         artifacts, to read it, revise it or start its phase two, that condition's probe item, so such a resume bids and ends its probe rows as any probe item
         does, and every row its run writes, at each of its steps, names those probe rows, as *A
         probe row names its bid, and a void row the probe row it ends* requires, so its later
-        rows settle nothing and one resume counts as at most one recurrence. A run under way in a scope
-        that a condition clearing by a probe item, such as a seat's, stops ends unpublished, as *A stop ends the runs under way in its
-        scope, unpublished, and they start over* has it; #150's *A two-phase run ends in the process
-        that started it* and *A run that ends without publishing is started over* already fit that,
-        so #150 needs no change for it. #150 at 9500b15b names *Only a probe run clears, and a
-        meeting row naming no probe row is a recurrence*, which this change no longer has, in its
-        task 13.26; it must name *In a stopped scope, only probe runs settle its condition*
-        instead
-      - #257 (`mention-work`): its *Under a refused-command condition a mention is held only once
-        triage gives it work* has a filing request filed and answered while a refused-command
-        condition stops the role. That is an exception to this change's *A stop ends the runs under
-        way in its scope, unpublished, and they start over*, *A run under way rereads the log once
-        per keepalive interval* and *A run rechecks the stop just before each write outside the
-        execution log*, and #257 must name those three as what it sets aside for a filing run
+        rows settle nothing and one resume counts as at most one recurrence. Nothing is needed of
+        #150 for a run that a stop ends. *A stop ends the runs under way in its scope,
+        unpublished, and they start over* ends, unpublished, each run under way in a scope that
+        a condition that clears by a probe item, such as a seat's, stops. #150's rules already
+        allow for a run ending that way: the run publishes nothing and releases the claim it
+        holds, and the item is taken again for a new run
+      - #257 (`mention-work`): while a refused-command condition stops a role, #257 lets a run
+        of that role that claims nothing go on: the run files the issue a mention asks for and
+        answers the mention. Its going on is an exception to this change's *A stop ends the runs
+        under way in its scope, unpublished, and they start over*, *A run under way rereads the
+        log once per keepalive interval* and *A run rechecks the stop just before each write
+        outside the execution log*, as the third #140 bullet above says of a run that claims no
+        item, and #257 must name the same three requirements as what it sets aside for the run
+        that files an issue. That run's row counts as the fourth #140 bullet says, so #257 needs
+        no rule of its own for the row
       - #216 (`lore-search`): its citation push to a lore repository is a write outside the
         execution log, so it must go through the gate of *A run rechecks the stop just before each
         write outside the execution log*, which task 2.18 builds, and push nothing where that read
@@ -364,26 +342,34 @@
         identifiers of the probe rows they end, as *A probe row names its bid, and a void row the
         probe row it ends* requires. A probe row that no run row names is left holding the scope
         until it lapses
-      - #143 (`read-seat-windows-from-the-stream`): its copy of *Timing values are configurable
-        with stated defaults* keeps this change's exceptions, the keepalive interval and probe lapse
-        bound among them, as well as #143's own exception for the seat probe's intervals, and its
-        scenario *The intervals fixed in code are named* names those two too. This change, #228,
-        sets no cap on the claim settle interval, so #143's text must drop its clause that
-        `stuck-conditions` caps it, its scenario *The claim settle interval is capped*, its
-        proposal's "#228 caps the claim settle interval" and that cap in its task 16.5. And #143's
-        edit to `openspec/specs/stuck-conditions/decisions.md` must add a Constraint that a seat probe, the model call #143 makes on a seat's token to read
-        its window, writes no probe row: a seat probe takes no item, and a probe row would hold
-        a stopped scope as if an item were being probed
+      - #143 (`read-seat-windows-from-the-stream`): #143's copy of *Timing values are
+        configurable with stated defaults* keeps every exception this change makes to it, beside
+        #143's own exception for the seat probe's intervals. #143's scenario that lists the
+        intervals fixed in code names the keepalive interval and the probe lapse bound with the
+        rest
+      - #143 (`read-seat-windows-from-the-stream`): this change sets no cap on the claim settle
+        interval, so #143 must drop the cap from four places: the clause in #143's delta saying
+        that `stuck-conditions` caps the claim settle interval, #143's scenario of that cap, the
+        words "#228 caps the claim settle interval" in #143's proposal, and the cap in #143's
+        task 16.5
+      - #143 (`read-seat-windows-from-the-stream`): #143's edit to
+        `openspec/specs/stuck-conditions/decisions.md` must add a Constraint that a seat probe,
+        the model call #143 makes on a seat's token to read its window, writes no probe row: a
+        seat probe takes no item, and a probe row would hold a stopped scope as if an item were
+        being probed
       - #143 (`read-seat-windows-from-the-stream`): while the seat's credential condition stops
-        the seat, a seat probe's row counts only as this change's *In a stopped scope, only probe
-        runs settle its condition* says, whatever kind of row #143 records it as: the row of a
-        seat probe that gets a `rate_limit_event`, the event that finds the credential accepted, is a row
-        that #143's requirement says clears the condition at once, a clear another way, and a
-        refused one counts as nothing. #143's *A seat probe counts toward its seat's credential
-        condition, and clears it when it gets an event*, its `seat-budget` scenario saying a
-        refused seat probe is recorded as a row that `stuck-conditions` counts, and its task 6.7
-        must each say a refusal counts as an occurrence only while the condition does not stop
-        the seat
+        the seat, this change's *In a stopped scope, only probe runs settle its condition*
+        decides what a seat probe's row does, whatever kind of row #143 records the seat probe
+        as. That requirement lets a row clear the condition at once, a clear another way, where
+        another requirement names the row as clearing it. #143 names one such row: the row of a
+        seat probe that gets a `rate_limit_event`, the event that finds the credential accepted.
+        Every other row filed during the stop counts as nothing, and the row of a seat probe
+        refused for authentication is such a row, so it is no occurrence. Three places in #143
+        must therefore each say a refusal counts as an occurrence only while the condition does
+        not stop the seat: #143's requirement that a refused seat probe counts as an occurrence
+        of the seat's credential condition, the scenario in #143's `seat-budget` delta saying a
+        refused seat probe is recorded as a row that `stuck-conditions` counts, and #143's task
+        6.7
       - #242: its retry of every state write the branch refused leaves out a probe row's append,
         which stops at its deadline. Its copy of *Timing values are configurable with stated
         defaults* keeps this change's exception for the probe's append deadline, probe settle interval,
