@@ -139,11 +139,13 @@ CONSTANTS
     MaxLater,        \* the most probe runs that write a row after their run row
     ResidueCounts,   \* a meeting residue row enters the verdict, counts as
                      \* settling and can start a cooldown
-    CheckProbes,     \* seat probes, each landing one check row while the
-                     \* condition stops the scope
-    CheckInVerdict   \* a seat probe's check row enters the verdict as a probe
-                     \* run row does: before any judgement row lands, or where
-                     \* the first judgement row in storage order lists it
+    CheckProbes,     \* the checks of a seat's token that the change in pull
+                     \* request #143 adds; such a check takes no item, so it
+                     \* is no probe item. Each lands one check row
+    CheckInVerdict   \* a check row counts in the verdict with the weight of a
+                     \* probe run row: while no judgement row has landed, and
+                     \* after that where the first judgement row in storage
+                     \* order lists the check row
 
 Outs == {"met", "clear", "nothing", "void"}
 
@@ -198,17 +200,21 @@ Weighed(lg) == {k \in Idx(lg, "run") : FirstEndOnly => k = FirstEnd(lg, lg[k].id
 \* nothing; with ResidueCounts TRUE a meeting one counts as a probe run row
 \* that met the condition would.
 ResidueMet(lg) == {k \in Idx(lg, "residue") : lg[k].out = "met"}
-\* Check rows of a seat probe, which another change (#143) adds, landing while
-\* the condition stops the scope: a "met" row stands for a refused seat probe
-\* and a "clear" row for a successful one. With CheckInVerdict FALSE, as
-\* specified, a refused one counts as nothing. A successful one clears the
-\* condition as a clear another way; this model leaves that clear out, so here
-\* a successful row lands and counts as nothing too, and ProbeClaimMember.tla
-\* models a clear another way, though without a row. With CheckInVerdict TRUE one enters
-\* the verdict as a probe run row does, counting where no judgement row has
-\* landed or the first judgement row lists it, and TLC finds two judgement
-\* rows disagreeing, in negative/NoCheckOutsideJudge.cfg.
+\* A judgement row has landed.
 JudgedYet(lg) == JudgeRow /\ Idx(lg, "judge") # {}
+\* The check rows that count in the verdict. The change in pull request #143
+\* adds a check of a seat's token; the check takes no item. Its row is a
+\* "check" row here: "met" where the token was refused, "clear" where the
+\* check succeeded. With CheckInVerdict FALSE, as the requirement
+\* "In a stopped scope, only probe runs settle its condition" specifies, no
+\* check row counts, so a refused one counts as nothing. In the spec a
+\* successful one clears the condition at once, a clear another way; this
+\* model leaves that clear out, so here a successful row counts as nothing
+\* too. ProbeClaimMember.tla models a clear another way, though without a row.
+\* With CheckInVerdict TRUE a check row counts with the weight of a probe run
+\* row while no judgement row has landed, and after that where the first
+\* judgement row lists it. TLC then finds two judgement rows disagreeing, in
+\* negative/NoCheckOutsideJudge.cfg.
 Checks(lg) == IF ~CheckInVerdict THEN {}
               ELSE {k \in Idx(lg, "check") :
                       ~JudgedYet(lg) \/ lg[k].id \in lg[Min(Idx(lg, "judge"))].ids}
@@ -333,8 +339,9 @@ Residue(u) ==
     /\ extra' = extra \cup {u}
     /\ UNCHANGED <<pc, waited, jpc, jrow, lapsed, voidran>>
 
-\* A seat probe's check row lands at the end of the log at any time, even after
-\* the judgement: "met" for a refused seat probe, "clear" for a successful one.
+\* The row of one of #143's token checks lands at the end of the log at any
+\* step, before or after a judgement row: "met" where the token was refused,
+\* "clear" where the check succeeded.
 CheckProbe(c) ==
     /\ c \notin extra
     /\ \E out \in {"met", "clear"} : log' = Append(log, Row("check", c, out, {}))

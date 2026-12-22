@@ -628,14 +628,15 @@ row, such as a row a run writes before it reads the stop or a `check` row, SHALL
   and no requirement has it clear the condition at once
 - **THEN** it neither clears the condition nor counts as a recurrence, and starts no cooldown
 
-#### Scenario: A seat probe inside a stop clears at once or counts as nothing
+#### Scenario: A token check inside a stop clears at once or counts as nothing
 
-- **WHEN** a seat's credential condition stops the seat, and a seat probe of it, which another
-  change adds, records a row
-- **THEN** where the seat probe gets the event that change's requirement names as clearing the
-  condition, the probe's row, of whatever kind, clears it at once, a clear another way that ends
-  the condition's probe rows; a refused seat probe's row counts as nothing, neither recurring nor
-  entering any judgement
+- **WHEN** a seat's credential condition stops the seat, and a row lands that another change
+  (#143) writes to record a check of the seat's token, a check that takes no item
+- **THEN** the row clears the condition at once, a clear another way that ends the condition's
+  probe rows, where it records that the check got a `rate_limit_event`, the stream event
+  reporting the seat's usage, and that change's requirement has such a row clear the condition
+- **AND** in every other case, as where the token was refused or the check failed, the row
+  counts as nothing: it neither counts as a recurrence nor enters any judgement
 
 ### Requirement: A stop ends the runs under way in its scope, unpublished, and they start over
 

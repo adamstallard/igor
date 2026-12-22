@@ -163,18 +163,23 @@
       condition, not only a later meeting run row. Test: *The row that opens a condition is its
       first cooldown's occurrence row*
 - [ ] 2.15 For a condition that clears by a probe item, count toward it, while it stops its scope,
-      only a probe item's run row that is its probe row's end. A row carrying a new discriminator,
-      and a row that another change's requirement says clears the condition at once (the row, of
-      whatever kind, recording that #143's seat probe got a `rate_limit_event`, the event that finds
-      the credential accepted), clear it as a clear another way, ending the condition's probe rows.
-      The row that clears the condition is a judgement row that clears it or one of those rows.
-      Every other row filed in storage order after the row that stopped the scope and before that
-      clearing row counts as nothing: no verdict, no settling, no cooldown. Such rows include a
-      run's row whose append raced the stop and any other `check` row or seat probe's row, a refused
-      seat probe's included. `conditionOf`'s walk back from the newest row stops at that clearing
-      row, so rows after it count by the rules `conditionOf` on `main` applies. Tests: *A run's row
-      whose append raced the stop counts as nothing*, *A check row that clears nothing counts as
-      nothing* and *A seat probe inside a stop clears at once or counts as nothing*
+      only a probe item's run row that is its probe row's end. Two kinds of row clear it at once,
+      as a clear another way, ending the condition's probe rows: a row carrying a new
+      discriminator, and a row that another requirement says clears it at once. No requirement of
+      this change names a row of the second kind. #143 names one: the row recording that its
+      check of a seat's token got a `rate_limit_event`, the stream event reporting the seat's
+      usage, which #143 takes as showing that the provider accepted the credential. So
+      `conditionOf` asks one function in `src/conditions.ts` whether a row clears at once; a
+      later change extends that function, and a test can replace it. The row that clears the
+      condition is a clearing judgement row or a row that clears at once. Every other row filed
+      in storage order after the row that stopped the scope and before that clearing row counts
+      as nothing: no verdict, no settling, no cooldown. Such rows are a run's row whose append
+      raced the stop, and each `check` row, or row of #143's token check, that does not clear at
+      once, as where the token was refused. `conditionOf` reads the rows filed after the
+      clearing row by the rules it applies on `main`. Tests: *A run's row whose append raced the
+      stop counts as nothing*, *A check row that clears nothing counts as nothing* and *A token
+      check inside a stop clears at once or counts as nothing*, the last with a stand-in row
+      that the replaced function says clears at once
 - [ ] 2.16 In the run path in `src/loop.ts` and `src/execute.ts`, end a run under way, other than
       the probe item of the condition stopping its scope with its probe row unended, once a read
       of the log shows a condition that clears by a probe item stopping that scope: stop its
