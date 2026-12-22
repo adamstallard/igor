@@ -170,10 +170,9 @@
   before the stop is read stays made. A probe item of the stopping condition goes on, since its run
   is what observes the cure. A condition that takes no probe ends no run: it clears on its own
   signal, not on a run, so a run under way there places no row in any cooldown.
-  The other way weighed was explicit episodes, each row naming the stop it was written under. The
-  choice between them rests on which one the models verify. Episodes were not modelled; with runs
-  ended at the stop, `ProbeClaimJudge.tla` passes every configuration that must pass, counting a
-  row written before the run read the stop as nothing, and fails where such a row counts.
+  `ProbeClaimJudge.tla` models a run as ended once its Igor reads the stop, so the only rows such
+  a run leaves are ones written before that read. Counting those rows as nothing, the model
+  passes every configuration that must pass; it fails where such a row counts.
   Evidence: a model that places such rows by the condition's clear row, counting rows filed before it in their cooldown and rows after it by the base rules, has TLC find in three steps a clear row filed late at midnight undoing a cooldown already started, and a condition read as closed stopped again by a meeting row filed late ahead of its clear row, [`ProbeClaimClear.tla` at 41d6d044](https://github.com/adamstallard/igor/blob/41d6d044096c6311e066e7e4af3a639530d08db4/openspec/changes/probe-claim/model/ProbeClaimClear.tla)
 - **Rationale: A probe row whose occurrence row counts in no cooldown ends.**
   A row filed late at midnight can be filed ahead of rows already read. Where it lands ahead of the
@@ -342,8 +341,9 @@
   order would close the midnight gap, but every reader of the log, spend attribution and
   condition rebuilds included, reads it through `readLog`'s day files, so all of them would change
   to close a gap the probe tolerates. Each append is a read of the day's file and a rewrite of it
-  with the row added, refused only where that file changed, so the store keeps no order between two
-  days' files but the commits that wrote them; taking that order would mean reading the branch's
+  with the row added, conditional on that file's content alone. A write that races it on the
+  branch's ref can refuse it too, but the append asks nothing about any other day's file, so
+  nothing orders two days' files but the commits that wrote them; taking that order would mean reading the branch's
   commit history on every read. A rule that a writer appends only to the newest day file there is
   does not close the gap either: a writer that lists the directory just before midnight and sees
   only the earlier day's file can still append there after another writer has started the next

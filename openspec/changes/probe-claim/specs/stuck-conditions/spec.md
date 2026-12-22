@@ -332,9 +332,9 @@ listing does, it SHALL show when the cooldown passes, the earliest the probe can
 An Igor that finds a probe due SHALL append a probe row and reread the log a probe settle interval
 after it lands. It SHALL take the item if that read shows its row deciding for each key and no probe
 run row of the cooldown that met the condition or counted as clearing, and if its claim holds;
-otherwise it SHALL NOT. No other Igor SHALL take one, save where a row filed late into yesterday
-decides for some readers, as this design accepts, or the taker's row has ended with the probe due
-again.
+otherwise it SHALL NOT. No other Igor SHALL take one, save where a probe row filed late
+into the earlier day's file decides for some readers, or the taker's row has ended and the
+probe is due again.
 
 #### Scenario: Two Igors find the probe due together
 
@@ -583,8 +583,9 @@ items are judged together* says how the probe runs that meet it or count as clea
 For a condition that clears by a probe item, a cooldown's probe items SHALL be judged together once
 every probe row of the cooldown in the log has ended. The condition SHALL clear where a probe run
 counting in the cooldown counts as clearing and no probe run counting in it meets the condition.
-Where one meets it, the scope SHALL stop for a cooldown longer than the judged one; where none
-clears or meets it, the scope SHALL take another probe item in that cooldown.
+Where one meets it, the scope SHALL stop for the next cooldown, which the rule in force grows up
+to its ceiling; where none clears or meets it, the scope SHALL take another probe item of that
+cooldown.
 
 #### Scenario: A meeting probe run outweighs a clearing one
 
@@ -702,6 +703,19 @@ make the write and SHALL end the run as that requirement says. A write made SHAL
 - **WHEN** a run's worker has finished, and a condition that clears by a probe item stops its role
   before the run pushes
 - **THEN** the read just before the push shows the stop, and the run pushes nothing and ends
+
+#### Scenario: A failed read before a write ends the run unpublished
+
+- **WHEN** a run's worker has finished, and the read of the log just before the run's push fails
+- **THEN** the run pushes nothing and ends unpublished: it releases its claim and voids its probe
+  rows, and its item is taken again as a new run when the scope next takes it
+
+#### Scenario: A write made before the stop is read stays made
+
+- **WHEN** a run has pushed, and the read just before its next write, opening its pull request,
+  shows a condition that clears by a probe item stopping its role
+- **THEN** the run opens no pull request and ends, its push stays on the branch it pushed to,
+  and the item's new run starts from the start, not from that push
 
 ### Requirement: A probe row whose occurrence row counts in no cooldown ends
 

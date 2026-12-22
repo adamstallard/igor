@@ -118,7 +118,7 @@
       keepalives* and *An Igor whose clock is 1 minute off bids as usual*
 - [ ] 2.9 Judge a cooldown's probe outcome, once every probe row of that cooldown in the log has ended
       and the wait of tasks 2.10 and 2.12 has passed: the condition clears where at least one probe run counts as clearing and none meets it, and stops the scope
-      for a cooldown longer than the one before where one meets it. A meeting run's row that lands
+      for the next cooldown, longer than the judged one up to the cooldown ceiling, where one meets it. A meeting run's row that lands
       first is a new occurrence, and must not make the other probe items read as runs already under
       way. Today `conditionOf` lets whichever probe item's run row landed last win. Tests: *A
       meeting probe run outweighs a clearing one*, *A meeting run that lands first still outweighs a
@@ -194,7 +194,9 @@
       fails, make no write and end the run as task 2.16 says. The claim's release is not gated. Gate every such write in one place every writer
       shares: pushes, pull requests, comments, review requests and labels on `main`, and #216's
       citation pushes to a lore repository, which #216's text must route through the same gate.
-      A write already made is not undone. Test: *A stop that lands before the push stops the push*
+      A write already made is not undone. Tests: *A stop that lands before the push stops the
+      push*, *A failed read before a write ends the run unpublished* and *A write made before the
+      stop is read stays made*
 - [ ] 2.19 In `probeRunning` and `conditionOf`, end a probe row that has no run or void row in the
       log, settling nothing, once the row it names as its occurrence row neither starts a cooldown
       nor counts in one; a probe row that a run or void row already ended keeps that end, wherever
@@ -246,23 +248,34 @@
         for *A claim is verified after a settle interval*
       - #175 and #171: their copies of *A condition clears by not recurring, and a probe is what
         observes that* must restate this change's MODIFIED text, its exception for the
-        Igor-scoped App-credential condition included; #175's copy keeps its own exception for
-        its sudoers condition beside it, and #171's carries no sudoers exception. Their copies of *A condition's
-        scope is its cure's scope* carry a copy of the scenario *A probe is taken once*, which this
-        change rewords where it stands, under *A condition is rebuilt from the execution log
-        alone*; they must drop their copy, or once either of them and this change have both archived, the old scenario
-        contradicts the new one
-      - #217 (`redact-state-branch`): its text states that redaction keeps these matches working
-        on the values as the log holds them, as it does for deferrals and watermarks: an Igor
-        finds its own probe row by its identifier and item, and matches by identifier a void row
-        or a keepalive row to the probe row it names and a probe row to the occurrence row it names
+        Igor-scoped App-credential condition included. Each copy keeps beside that exception the
+        ones it states itself for a condition that clears on a passing check or read and takes no
+        probe item, #175's sudoers condition among them
+      - #175 and #171: their copies of *A condition's scope is its cure's scope* hold the rule
+        that a condition is rebuilt from the execution log alone, with its scenarios, the
+        scenario *A probe is taken once* among them. In force, that rule and that scenario are
+        under *A condition is rebuilt from the execution log alone*, and this change modifies
+        the rule and rewords the scenario there. Both copies must drop the rule and its scenarios, or once either of them and
+        this change have both archived the rule stands twice and the old scenario contradicts
+        the new one
+      - #208 (`lore-pull`): its condition on a role's lore configuration clears with no probe
+        item taken. #208's text must state that as an exception to *A condition clears by not
+        recurring, and a probe is what observes that*, which excepts only the Igor-scoped
+        App-credential condition
+      - #217 (`redact-state-branch`): #217's rule for comparing a value read back from the
+        state branch must cover these matches, made on the redacted values the log holds, as it covers
+        deferrals and watermarks: an Igor finds its own probe row by that row's identifier and
+        item, and
+        matches by identifier a void row or a keepalive row to the probe row it names and a probe
+        row to the occurrence row it names. A rule that covers every value read back needs
+        nothing added for them
       - #140 (`directed-interaction`): #140 defers a mention while a condition stops work in the
         scope, and makes the earliest held mention whose run could hit the condition's fault the
         condition's probe item. The Igor taking that mention bids with a probe row and waits for
         the reread like any other probe item, and its run row names that probe row. #140's text
-        must not say "one probe item": this change's *Exactly one Igor takes a due probe, decided
-        by the log after it writes* lets a second Igor take a second probe item in one cooldown in
-        the two cases it lists, and #140's text must allow for that item
+        must leave to this change's *Exactly one Igor takes a due probe, decided by the log after
+        it writes* how the mention is taken and how many probe items a cooldown can have: that
+        rule lets a second Igor take a second probe item in the two cases it lists
       - #140 (`directed-interaction`): a run of #140's that answers a mention claims no item.
         *Exactly one Igor takes a due probe, decided by the log after it writes* has an Igor take
         a probe item only where its claim of the item holds, so under that rule alone such a run
@@ -301,10 +314,18 @@
         a probe row that a past probe left unended can still hold the scope, and only the Igor
         whose row decides takes the item. So both scenarios must say the service probes once the
         probe is due
+      - #150 (`follow-the-two-gate-workflow`): #150 copies, with the same words, the requirement
+        of #82 that holds the listing and the one that holds the scenario, which the two bullets
+        above are about. #150's copies need the same two edits
+      - #143 and #171: in each, a report of when a seat's credential condition is next tested
+        names the seat's next seat probe where that comes before the cooldown ends. This change's
+        *A probe is due once its cooldown has passed and no probe row holds the scope* has Igor
+        show when the cooldown passes. Their text must state their report as an exception to
+        that requirement for a seat's credential condition
       - #150 (`follow-the-two-gate-workflow`): its drafts condition clears on visible signals and its
         spec-check condition on a check at the start of a cycle, so neither needs a probe run to
-        observe it clear, and neither takes a probe. For each key that no run row carries, such as
-        the drafts, spec-check and state-directory keys, #150 must record an observation that meets
+        observe it clear, and neither takes a probe. For each condition key that a signal or a check meets and no run ever does, such as
+        the drafts and spec-check keys, #150 must record an observation that meets
         the condition as main's `check` row with `met: true`, which carries the key and
         discriminator; #150 adds no row kind. Such a row counts toward its condition as
         `conditionOf` on main counts a meeting `check` row. While any
@@ -331,6 +352,18 @@
         execution log, so it must go through the gate of *A run rechecks the stop just before each
         write outside the execution log*, which task 2.18 builds, and push nothing where that read
         shows the run's scope stopped
+      - #216 (`lore-search`): #216 states one exception to *A stop ends the runs under way in its
+        scope, unpublished, and they start over*, in a requirement of its own: where the
+        stop ends a run after the run handed back a question, #216 has the run still record the
+        question and keep its item waiting for the answer, where this change would have the item
+        taken again as a new run. Tasks 2.16 and 2.18 build the stop without that exception, and
+        #216's tasks must add it to the code those two tasks write
+      - #153 (`signed-publishing`): after the worker's run, #153 adds steps that each call a
+        language model, and they fall inside a probe item's life between its probe row and its
+        run row. #153's text must keep the keepalive of a probe item's run going through those
+        steps, as the Constraint in
+        `openspec/specs/task-execution/decisions.md` on a probe item's life requires, and each
+        write it publishes must go through the gate task 2.18 builds
       - #173 (`pre-worker-breaker`): it adds a condition a probe item can probe, its role key for a
         missing App permission. It need not add its steps to a lapse bound: a probe row lapses 20
         minutes after its newest stamp, however many keys an item bids on. It must still keep its
@@ -342,6 +375,11 @@
         identifiers of the probe rows they end, as *A probe row names its bid, and a void row the
         probe row it ends* requires. A probe row that no run row names is left holding the scope
         until it lapses
+      - #173 (`pre-worker-breaker`): nothing is needed of #173 here; this is a note for whoever
+        builds second. #173's task 4.3 has one read bypass `readLog`'s cache from the
+        reader's yesterday on and fail on a day file it cannot read. Tasks 1.5 and 2.3 here make
+        `readLog` do both for every reader, so whichever change is built second finds that work
+        done
       - #143 (`read-seat-windows-from-the-stream`): #143's copy of *Timing values are
         configurable with stated defaults* keeps every exception this change makes to it, beside
         #143's own exception for the seat probe's intervals. #143's scenario that lists the
@@ -364,16 +402,22 @@
         another requirement names the row as clearing it. #143 names one such row: the row of a
         seat probe that gets a `rate_limit_event`, the event that finds the credential accepted.
         Every other row filed during the stop counts as nothing, and the row of a seat probe
-        refused for authentication is such a row, so it is no occurrence. Three places in #143
-        must therefore each say a refusal counts as an occurrence only while the condition does
-        not stop the seat: #143's requirement that a refused seat probe counts as an occurrence
-        of the seat's credential condition, the scenario in #143's `seat-budget` delta saying a
-        refused seat probe is recorded as a row that `stuck-conditions` counts, and #143's task
-        6.7
-      - #242: its retry of every state write the branch refused leaves out a probe row's append,
-        which stops at its deadline. Its copy of *Timing values are configurable with stated
+        refused for authentication is such a row, so it is no occurrence. Each of
+        these must therefore say a refusal counts as an occurrence only while the condition does
+        not stop the seat:
+        1. #171's copy of *A seat's refused credential is a condition on that seat*, which
+           counts a refused seat probe as a refused run;
+        2. #143's requirement that a refused seat probe counts as an occurrence of the seat's
+           credential condition;
+        3. #143's task 6.7;
+        4. any scenario in #143's `seat-budget` delta saying a refused seat probe is recorded as
+           a row that `stuck-conditions` counts
+      - #242: its retry of every state write the branch refused must leave out a probe row's
+        append, which is never retried, and must stop retrying a keepalive's append once 30
+        seconds have passed since that append began. Its copy of *Timing values are configurable with stated
         defaults* keeps this change's exception for the probe's append deadline, probe settle interval,
-        keepalive interval and probe lapse bound.
+        keepalive interval and probe lapse bound; if this change archives second, this change's copy
+        first takes in #242's exception for the timings #242 fixes in code.
         Both changes copy `work-claiming`'s *A claim is verified after a settle interval*, so
         whichever archives second carries the other's edit: if #242 archives second, its copy says
         "claim settle interval", keeping the claim's interval named apart from the probe settle
@@ -388,10 +432,19 @@
         row's keepalive at once, as the Constraint in
         `openspec/specs/task-execution/decisions.md` on a probe item's life requires. Where the
         row has ended for good, the run would settle nothing, so the adopting process appends a
-        void row naming it and runs no worker for the item; this conflicts with #242's decision 14
-        that an adopted item is never given back, and #242 must make that exception. That case arises under `igor serve`: #242's stand-down after 20 minutes of failed
-        state writes ends a serving process's runs, a probe run whose keepalives failed that long
-        among them, and its restart adopts the item with its row already ended for good
+        void row naming it and runs no worker for the item. #242 has an adopted claim stay claimed
+        and be worked, so #242's text must let the claim on such a probe item be given back unworked. That case
+        arises under `igor serve`: #242's stand-down, 20 minutes after a serving process's last
+        landed record write, ends that process's runs, and its restart adopts a probe item
+        whose row has by then lapsed, where its keepalives failed as the record writes did
+      - #242: its stand-down stops a probe item's worker and exits with neither a run row nor a
+        void row for the item's probe row. #242's text must have the process try the void row
+        that *An Igor that took a probe item and ends with no run row voids its row* requires
+        before it exits; where that append fails, the probe row holds the scope until it lapses
+      - #242: it works an adopted claim as soon as a slot and a seat are free. Where a condition
+        that clears by a probe item stops the role, a run started for an adopted item is ended
+        unpublished within a keepalive interval, at the cost of a worker start. #242's text must
+        hold an adopted item, other than the condition's probe item, until the scope takes items
 - [ ] 4.5 At archive, move this change's `model/` directory to `openspec/specs/stuck-conditions/model/`, where spec-check
       keeps a capability's models, and point `.github/workflows/tla-probe-claim.yml` at it in
       place of the archived change's path it watches today

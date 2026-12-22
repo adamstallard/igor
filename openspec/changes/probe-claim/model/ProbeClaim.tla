@@ -159,9 +159,6 @@ NoItem == <<0, 0>>
 \* probe row it ends. of: in a run or void row, the id of the probe row it ends.
 \* occ: the id of an occurrence row; for a probe row, the condition's last
 \* occurrence row as its bid read it; for a run or void row, its probe row's.
-\* The change also gives every void row an identifier of its own. This model
-\* leaves it out: an identifier is read only through a probe row's occ, which
-\* names an occurrence row, and no void row here starts a cooldown.
 Row(t, id, of, item, out, occ) ==
     [t |-> t, id |-> id, of |-> of, item |-> item, out |-> out, occ |-> occ]
 \* The occ of the row Init starts the log with: it names no occurrence, and
