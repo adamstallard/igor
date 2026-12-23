@@ -57,8 +57,9 @@ commit its staged gitlink names.
 ### Requirement: A path the Igor must not stage is never published
 
 A changed path that the working tree holds as a nested repository the index has no gitlink
-for, or as a submodule the index holds unmerged, SHALL NOT be staged, which means that `git add`
-is never run on it, and no entry or removal for it SHALL be published.
+for, or as a submodule that the index holds unmerged because a merge left it in conflict, SHALL
+NOT be staged, which means that `git add` is never run on it, and no entry or removal for it,
+nor any file under it, SHALL be published.
 
 #### Scenario: A nested repository that has a commit is not staged as a submodule
 
@@ -77,7 +78,8 @@ is never run on it, and no entry or removal for it SHALL be published.
 
 #### Scenario: A lost claim leaves an unmerged submodule out
 
-- **WHEN** a run that lost its claim comes to publish with a submodule unmerged
+- **WHEN** a run that lost its claim comes to publish with a submodule that a merge left
+  unmerged
 - **THEN** the draft it publishes holds no entry for the submodule and no removal of it
 
 ### Requirement: A path the Igor must not stage stops a run holding its claim
@@ -115,7 +117,7 @@ its kind, `nested repository` or `unmerged submodule`.
 
 #### Scenario: A lost claim's message names the path and its kind
 
-- **WHEN** a run that lost its claim comes to publish with a submodule unmerged, or having
-  changed a nested repository with no gitlink
+- **WHEN** a run that lost its claim comes to publish with a submodule that a merge left
+  unmerged, or having changed a nested repository with no gitlink
 - **THEN** the message the run leaves names the path and the kind, `unmerged submodule` for
   the first and `nested repository` for the second

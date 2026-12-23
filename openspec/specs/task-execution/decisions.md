@@ -33,13 +33,25 @@
   Evidence: measured 2026-12-23 on this repository at GitHub: `POST /repos/{owner}/{repo}/git/trees` answered `201 Created` to a tree holding an entry at mode `120000`, whether the entry gave a blob's id or the link's target as content; to a tree holding an entry at mode `160000` that named a commit of another repository, which this one does not hold; and to a tree whose mode `160000` entry named an id made up for the measurement, as measurement (g) records in https://github.com/adamstallard/igor/pull/137
 
 - **Rationale: A path the Igor must not stage is never published.**
-  Without this requirement an unmerged submodule, which cannot be read as a file, is read as
-  a deletion and dropped from the artifact. Staging does not help: `git add` cannot store a
-  nested repository with no gitlink, or an unmerged submodule, in a form a published artifact
-  can use. For a nested repository that has a commit checked out, it stores a gitlink naming
-  that commit, which only the nested repository holds, so no clone of the published branch
-  could fetch it. For a nested repository with no commit, and for a submodule left unmerged in
-  a clone that never checked it out, it fails and stores nothing.
-  Evidence: an unmerged submodule was read as a deletion, and the artifact dropped it, https://github.com/adamstallard/igor/issues/127
+  Without this requirement the Igor reads a submodule that a merge left unmerged, which
+  cannot be read as a file, as a deletion, and drops it from the artifact. Staging does not
+  help: `git add` cannot store a nested repository with no gitlink, or an unmerged submodule,
+  in a form a published artifact can use. For a nested repository that has a commit checked
+  out, it stores a gitlink naming that repository's own HEAD, a commit the published
+  repository need not hold, so a clone of the published branch may be unable to fetch it.
+  For a nested repository with no commit, and for a submodule left unmerged in a clone that
+  never checked it out, it fails and stores nothing.
+  Evidence: a submodule that a merge left unmerged was read as a deletion, and the artifact dropped it, https://github.com/adamstallard/igor/issues/127
   Evidence: measured 2026-12-22 with git 2.56.0: `git add` of an untracked nested repository that had a commit exited 0, warned `adding embedded git repository`, and staged an entry at mode `160000` naming the nested repository's own HEAD; for one with no commit it exited 128 with `does not have a commit checked out`, https://github.com/adamstallard/igor/pull/137
   Evidence: measured 2026-12-22 with git 2.56.0, in a clone made as the Igor makes one: a merge of conflicting submodule bumps left the path with three index stages and status `UU`, and `git add` of the path exited 128 with `does not have a commit checked out`, leaving the three stages, https://github.com/adamstallard/igor/pull/137
+
+- **Rationale: A path the Igor must not stage stops a run holding its claim.**
+  Without this requirement, a run holding its claim would publish the rest of its work, and
+  *A path the Igor must not stage is never published* would leave a submodule that a merge
+  left unmerged out of what it publishes. The Igor publishes a conflict resolution as a
+  commit that has both sides of the merge as parents, and whose tree is the artifact
+  branch's tree with the run's files laid over it. With no entry for the submodule, that tree would keep the submodule as the branch's side has it. The resolution would then
+  record the merge as complete, with the submodule's conflict settled for the branch's side
+  and nothing in what is published saying so.
+  Evidence: the Igor publishes a resolution with the parents `[merge.head, merge.broughtIn]`, the artifact branch's head and the base branch's commit that the merge brought in, https://github.com/adamstallard/igor/blob/bb1a201199dca9caaf54d7d8dc851cadfd4abc07/src/execute.ts#L1872-L1944
+  Evidence: `commitOnBranch`, which makes that commit, builds its tree from the first parent's tree, with the files it is given laid over it, and with each path it is told to delete taken out, https://github.com/adamstallard/igor/blob/bb1a201199dca9caaf54d7d8dc851cadfd4abc07/src/github.ts#L144-L172

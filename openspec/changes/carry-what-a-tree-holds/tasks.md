@@ -5,8 +5,8 @@
       *A path the Igor must not stage stops a run holding its claim* and *A path the Igor must
       not stage is named with its kind*
 - [x] 1.2 `openspec/specs/task-execution/decisions.md` holds a Rationale entry for each of the
-      first two. An entry must link a failure, a measurement or an outside fact, and the last
-      two requirements have none to link, so they get no entry
+      first three. An entry must link a failure, a measurement or an outside fact, and the
+      last requirement has none to link, so it gets no entry
 
 ## 2. Choose the shape, against the consumers
 
@@ -21,11 +21,12 @@
 ## 3. The read
 
 - [ ] 3.1 The Igor adds each changed path to the index of its own clone with `git add`, except
-      a nested repository with no gitlink and an unmerged submodule (3.5). Before staging, it
-      writes `* -filter` to the clone's `info/attributes`, so that no filter driver runs. It
-      reads each entry's mode, and a regular file's blob, back from that index. The index read
-      must be byte-exact on names, and must not pair a removal with an addition as a rename, as
-      the status read in `changes()` already is through its `-z` and `--no-renames` flags
+      a nested repository with no gitlink and a submodule that a merge left unmerged (3.5).
+      Before staging, it writes `* -filter` to the clone's `info/attributes`, so that no
+      filter driver runs. It reads each entry's mode, and a regular file's blob, back from
+      that index. The index read must be byte-exact on names, and must not pair a removal
+      with an addition as a rename. The status read in `changes()` already meets both, through
+      its `-z` and `--no-renames` flags
 - [ ] 3.2 `changes()` reports a symbolic link by its target, read with `readlink` rather than by
       following it — a link to a missing path is carried, not skipped
 - [ ] 3.3 `changes()` reports a submodule by the commit that the gitlink in the Igor's index
@@ -34,13 +35,15 @@
       ([#127](https://github.com/adamstallard/igor/issues/127))
 - [ ] 3.4 `changes()` reports a file whose bytes are not valid UTF-8 as those bytes
       ([#67](https://github.com/adamstallard/igor/issues/67))
-- [ ] 3.5 A nested repository with no gitlink, and a submodule the index holds unmerged, are
-      never staged, and `changes()` reports each with its kind, `nested repository` or
-      `unmerged submodule`. A run that holds its claim publishes nothing and hands the item
-      off, and its handoff names the path and the kind. A run that lost its claim publishes
-      its draft without the path, and the message it leaves on the item names the path and the
-      kind. For an unmerged submodule the draft holds neither the submodule's gitlink nor a
-      deletion of it; for a nested repository, neither a gitlink nor any file under the path.
+- [ ] 3.5 A nested repository with no gitlink, and a submodule that the index holds unmerged
+      because a merge left it in conflict, are never staged, and `changes()` reports each
+      with its kind, `nested repository` or `unmerged submodule`. A run that holds its claim
+      publishes nothing and hands the item off, and its handoff names the path and the kind.
+      A run that lost its claim publishes its draft without the path, and the message it
+      leaves on the item names the path and the kind. For an unmerged submodule the run
+      publishes neither a gitlink nor a deletion for the path, so the draft keeps whatever
+      the tree it is laid over holds there; for a nested repository, the draft holds neither
+      a gitlink nor any file under the path.
       The recorded outcome of either run names the path and the kind too
 - [ ] 3.6 `changes()` reports a regular file as the blob that 3.1's `git add` stores for it.
       Where a built-in conversion applies (the `core.autocrlf` setting, or an `eol=`, `text`
@@ -89,9 +92,11 @@
 - [ ] 6.2 A dangling symbolic link carried rather than skipped — the reachable cause of
       [#115](https://github.com/adamstallard/igor/issues/115)
 - [ ] 6.3 A submodule the base bumped, carried through a resolution with no removal published
-- [ ] 6.4 A run with a submodule left unmerged: holding its claim, it publishes nothing, hands
-      off naming the path and the kind `unmerged submodule`, and records no deletion; having
-      lost its claim, what it publishes holds no entry and no removal for the submodule
+- [ ] 6.4 A run with a submodule that a merge left unmerged: holding its claim, it publishes
+      nothing, hands off naming the path and the kind `unmerged submodule`, and its recorded
+      outcome holds no deletion of the submodule; having lost its claim, it publishes no
+      entry and no removal for the submodule, so the draft keeps whatever the tree it is laid
+      over holds at that path
 - [ ] 6.5 A binary carried byte-for-byte, with no replacement character in what is published
 - [ ] 6.6 A run that holds its claim and changed a nested repository with no gitlink publishes
       nothing, and its handoff and recorded outcome name the path and its kind. Where the
