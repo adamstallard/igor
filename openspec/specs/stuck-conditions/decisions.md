@@ -96,7 +96,7 @@
   item runs over several steps and relies on its later rows counting as nothing to count as at
   most one recurrence.
   Evidence: in `ProbeClaimMember.tla`, a meeting run row of occurrence 0's probe items starts occurrence 1, and rows land anywhere in storage order. `JudgedWithOwnCooldown` says a reader that finds a cooldown ready to judge judges it from the probe rows naming its occurrence. Where membership comes from the occurrence a row names, in `ProbeClaimMember.cfg`, the property holds by definition, so its passing is no evidence for the rule. The evidence is that TLC finds a violation where membership comes from storage order, in `negative/NoOccurrenceMember.cfg`: a meeting run row lands ahead of another probe item's row of the same occurrence, and the reader judges that occurrence's cooldown without it. [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs both, and requires the second to fail
-- **Rationale: What ends a probe row.**
+- **Rationale: A probe row holds its scope until the reader reads its end.**
   A stopped scope lets one probe item at a time through per cooldown, save at midnight or once the
   taking Igor's row lapses. Items of two cooldowns run at once in only three cases.
   The first is that lapse: the ended row holds nothing while its item still runs, so the meeting run row of a

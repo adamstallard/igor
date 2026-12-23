@@ -559,9 +559,10 @@ HeldOnlyByItsProbe ==
         \/ \E i \in Igors : attempt[i] = p.id /\ pc[i] \in Active
         \/ \E f \in inflight : f.row.t \in {"void", "run"} /\ Ends(f.row, p)
 
-\* Requirement *What ends a probe row*:
-\* a probe row holds the scope for its key until it ends, even after a later
-\* occurrence lands. So no Igor takes a probe item while a probe row of an
+\* Requirement *A probe row holds its scope until the reader reads its end*:
+\* a probe row holds the scope for its key, for each reader, until that
+\* reader's read shows it ended, even after a later occurrence lands. Here
+\* every Igor reads the one log, so that is until the row ends. So no Igor takes a probe item while a probe row of an
 \* earlier cooldown is unended, as that row's probe item may still be
 \* running. ExactlyOneProbe cannot see such a row when its Igor is idle, as
 \* a loser is while its void row is in flight; this property can. It holds with

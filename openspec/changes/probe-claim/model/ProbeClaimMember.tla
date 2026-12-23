@@ -302,9 +302,10 @@ JudgedWithOwnCooldown ==
             /\ Members(log, o) = TrueMembers(log, o)
             /\ Verdict(log, Members(log, o)) = Verdict(log, TrueMembers(log, o))
 
-\* Requirement *What ends a probe row*:
-\* a probe row holds the scope for its key until it ends, even after a later
-\* occurrence lands. Two probe items of occurrence 0 may run together, as the
+\* Requirement *A probe row holds its scope until the reader reads its end*:
+\* a probe row holds the scope for its key, for each reader, until that
+\* reader's read shows it ended, even after a later occurrence lands. Here
+\* every Igor reads the one log, so that is until the row ends. Two probe items of occurrence 0 may run together, as the
 \* change allows when a probe row accepted late at midnight lets a second item
 \* be taken, and one's meeting run row then starts occurrence 1 while the other
 \* still runs. No probe item of occurrence 1 runs at the same time as one of

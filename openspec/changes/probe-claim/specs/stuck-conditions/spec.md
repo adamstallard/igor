@@ -135,17 +135,11 @@ cooldown's occurrence row.
 
 ### Requirement: What ends a probe row
 
-A probe row SHALL end with any of: a run row naming it filed after it; a void row naming it; its
-cooldown's first judgement row, if that row does not list it; its condition clearing other
-than by a probe run; its occurrence row neither starting a cooldown nor counting in one. A probe row SHALL hold its key's scope, as each Igor sees the log, until that
-Igor's read shows its end.
-
-#### Scenario: A probe row of an earlier cooldown holds the scope after a later occurrence
-
-- **WHEN** a probe row of one cooldown is unended, its void row still on its way, and a meeting run
-  row starting the next cooldown lands
-- **THEN** no Igor takes a probe item of the new cooldown until that probe row ends, so no probe
-  item of the new cooldown is judged meanwhile
+A probe row SHALL end only as these requirements say: *A run row settles only as its probe row's
+end*, by a run row or a void row; *A cooldown's judgement is a row in the execution log*, by a
+judgement row that does not list it; *A probe row whose occurrence row counts in no cooldown ends*;
+and, where its condition clears other than by a probe run, *A clear another way ends only its
+condition's probe rows*. A lapse is an end by a void row.
 
 #### Scenario: An end accepted late into yesterday's partition is read
 
@@ -154,17 +148,17 @@ Igor's read shows its end.
 - **THEN** once that Igor reads the partition again, it reads as ended the probe row that the void
   row or run row ends
 
-#### Scenario: A run that began before the probe row does not end it
+### Requirement: A probe row holds its scope until the reader reads its end
 
-- **WHEN** a run of item X began before an Igor's probe row naming X, and that run's row, which
-  observed nothing of the condition, lands after the probe row
-- **THEN** the probe row still holds the scope, since that run row does not name its identifier
+A probe row SHALL hold the scope of the condition key it names, as each Igor sees the log, until
+that Igor's read shows the row's end, one of the ends *What ends a probe row* lists.
 
-#### Scenario: A void that lands ahead of its row still ends it
+#### Scenario: A probe row of an earlier cooldown holds the scope after a later occurrence
 
-- **WHEN** an Igor gave up on its probe-row append and its void row landed, and the store then
-  accepts the probe row after the void
-- **THEN** the probe row is ended, and holds no scope
+- **WHEN** a probe row of one cooldown is unended, its void row still on its way, and a meeting run
+  row starting the next cooldown lands
+- **THEN** no Igor takes a probe item of the new cooldown until its own read shows that probe row
+  ended, so no probe item of the new cooldown is judged meanwhile
 
 #### Scenario: A row whose Igor died lapses
 
@@ -187,6 +181,19 @@ A probe row SHALL have one end: the first in storage order of a run row filed af
 and a void row naming it, unless another end that *What ends a probe row* lists ended the probe row
 before any such run or void row landed, wherever that other end is filed. A run row SHALL settle for a probe row, meeting or clearing its
 condition in that row's cooldown, where and only where it is that row's end.
+
+#### Scenario: A run that began before the probe row does not end it
+
+- **WHEN** a run of item X began before an Igor appended a probe row to take X as a probe item, and
+  that run's row lands after the probe row
+- **THEN** the probe row still holds the scope: that run row does not name the probe row, and a run
+  row ends only a probe row it names
+
+#### Scenario: A void row that lands ahead of the probe row it names still ends it
+
+- **WHEN** an Igor gave up on its probe-row append and appended a void row naming that probe row,
+  the void row landed, and the store then accepts the probe row, after the void row in storage order
+- **THEN** the probe row is ended, and holds no scope
 
 #### Scenario: A run row after a void row naming its probe row settles nothing
 
