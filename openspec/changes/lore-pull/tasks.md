@@ -110,6 +110,13 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
       task 4.1 leaves out, even where that leaves a role with no seat. Where GitHub does not answer the App
       check, the process exits with status 1, which the supervisor restarts, not with 78, the
       status of a refused start
+- [ ] 3.1a Until the process has taken over its role, which `one-process-per-role` (#242, built
+      before this change) specifies, write no row of `lore:config:<role>` or `lore:read:<role>`
+      to the execution log, post no seat notice and create no notice record. Keep in memory
+      what its reads would have written until then, and write it at the first cycle start as
+      the serving process. A
+      process that never takes over writes none of it. Tests: the scenarios of *A process
+      records nothing until it serves its role*
 - [ ] 3.2 At start, report in the log each uncommitted change, and each local commit the
       `fetched` commit does not hold, as not applied, naming them
 - [ ] 3.3 At the start of each cycle, read the commit `fetched` names, decrypting seat files as

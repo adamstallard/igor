@@ -371,6 +371,28 @@ to start.
   commit fail the startup checks
 - **THEN** it refuses to start, naming both commits
 
+### Requirement: A process records nothing until it serves its role
+
+Until a starting process has taken over its role, as `role-process`'s *A process takes over its
+role with one conditional write* has it do, it SHALL NOT open or clear `lore:config:<role>` or
+`lore:read:<role>`, post a seat notice or create a notice record, because it may yet stand aside
+for another server's process of the role. Its first cycle start as the serving process SHALL write
+everything it held back since it started.
+
+#### Scenario: A process that stands aside has written nothing
+
+- **WHEN** a `backend` process starts on a second server, its first lore read refuses a commit,
+  and it then finds another server's process serving `backend` and never takes over
+- **THEN** it has opened no `lore:config:backend`, posted no seat notice and created no notice
+  record
+
+#### Scenario: A refusal at start is recorded once the process serves
+
+- **WHEN** a starting process's first lore read refuses a commit, the process starts on its
+  applied commit, and it then takes over its role
+- **THEN** its first cycle start as the serving process opens `lore:config:<role>`, naming the
+  refused commit
+
 ### Requirement: A seat removal holds across a restart
 
 Whichever commit a starting process starts on, every seat whose file a fetched commit deletes or
