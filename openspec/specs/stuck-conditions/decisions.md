@@ -66,7 +66,7 @@
   A probe row ends with a run row naming it. So when an Igor takes a probe item and stops with no
   run row, as when the comment announcing its claim fails to post, its worker cannot start, or a
   stop arrives before the worker runs, its row is one nobody works, holding the scope until it
-  lapses, 20 minutes after its newest stamp. The requirement writes down what Igor's code on main
+  lapses, once another Igor reads its newest stamp as over 20 minutes old and voids it. The requirement writes down what Igor's code on main
   already does in each of these cases, so that a rewrite of the probe keeps it.
   Evidence: TLC finds a violation of `HeldOnlyByItsProbe` in the change's model with this rule turned off, in `NoVoidAbandoned.cfg`, and none with it on in `ProbeClaim.cfg` and `ProbeClaimRounds.cfg`, each of which lets one probe item end with no run row. `ProbeClaimLiveness.cfg` and `ProbeClaimLivenessLosses.cfg` also let one end so, with the rule on, and check only `DueProbed`, so their passes show the void keeps the probe from stalling. [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs them all
   Evidence: the probe row is voided where a probe item ends with no worker execution, [`serve.ts` on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/serve.ts#L183)
@@ -198,8 +198,11 @@
   requirements, and a person watching the item would see the Igor leave it with no reason given.
   An Igor on a stopped seat can make no model call, and the comment needs none, since a handoff
   is built from what the run recorded. The comment is a write on the item, not a row in the
-  execution log, so no reader of the log counts it. No read of the log precedes it, since it
-  carries none of the run's work: no push, pull request, review request or label.
+  execution log, so no reader of the log counts it. The read that *A run rechecks the stop just before each
+  write outside the execution log* requires is there to keep a stopped run from publishing its
+  work. The comment, the release and the further comment where the release fails publish none
+  of it, so no read of the log precedes any of them. The run's transcript is still written to the state branch, as
+  `task-execution` requires of every run.
   Evidence: `graceful-handoff` requires the handoff and exempts only a stop directed at the Igor, [*An Igor never goes silent on a claimed item* in graceful-handoff](../graceful-handoff/spec.md)
   Evidence: `work-claiming` requires a run that cannot go on to release its claim and say so on the item, and to say that the item is still held where the release fails, [*A claim that cannot be kept is given back, out loud* in work-claiming](../work-claiming/spec.md)
 - **Rationale: A probe row whose occurrence row counts in no cooldown ends.**
@@ -389,7 +392,7 @@
   stamp and however late it lands. A reader's clock decides only when that reader appends the
   void row. For a live row that is never: its newest stamp is at most 15 minutes 30 seconds old
   to a reader whose clock is within the skew, as the entry on keeping a probe row alive shows,
-  and an Igor whose clock is more than 2.5 minutes off voids no row but its own. There are three
+  and the clock check keeps an Igor whose clock is more than 2.5 minutes off GitHub's from voiding another Igor's row: two Igors each within 2.5 minutes of GitHub's clock are within 5 minutes of each other. There are three
   costs. A dead Igor's row holds its scope for the 20 minutes and then until another Igor reads
   the log and its void row lands. A live row voided in error, by an Igor whose clock moved since
   its last check, costs one worker run, since its run row then settles nothing and another probe

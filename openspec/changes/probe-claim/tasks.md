@@ -27,14 +27,13 @@
       `src/wiring.ts` reads the log each cycle to see whether a probe is due, whether or not it
       then bids; where that read shows the scope held by a stale row, it appends a void row
       naming that row,
-      unless the row is another Igor's and the clock check of task 2.7 finds its own clock more
-      than 2.5 minutes off. The row has lapsed once a read shows that void row as its end.
+      unless the row is another Igor's and the clock check of task 2.7 finds the reading Igor's
+      clock more than 2.5 minutes off GitHub's. The row has lapsed once a read shows that void row as its end.
       `probeRunning` no longer uses `SWEEP_AFTER_MS`, which goes on sizing the tree sweep alone.
       Tests: *A dead Igor's row lapses once another Igor voids it*, *A stale row holds its scope
       until a void row lands*, *Two Igors void one stale row*, *A row whose keepalives all fail
       lapses while its run goes on*, *A reader's clock within the skew does not lapse a live
-      row*, *An Igor whose clock is off voids no other Igor's row* and *A role's intervals leave
-      the probe lapse bound unchanged*
+      row* and *A role's intervals leave the probe lapse bound unchanged*
 - [ ] 1.2c Keep a probe row alive: from the append of a probe row in `probe` in `src/wiring.ts`
       until a run row or a void row naming it lands, or its Igor gives up on appending that run or void row, append a keepalive row naming it every `KEEPALIVE_MS`, 5 minutes, a constant beside
       `PROBE_LAPSE_MS`, each within the append deadline, on every path that appends a probe row or
@@ -67,8 +66,9 @@
       A run row settles for that probe row, meeting or clearing its condition and counting in its
       cooldown, only where it is that end. No stamp is read to find the end. Tests: *A run row
       after a void row naming its probe row settles nothing*, *A run row that is its probe row's
-      end settles*, *A run row after a lapse settles nothing* and *A run row that lands before
-      any void row settles*
+      end settles*, *A run row after a lapse settles nothing*, *A run row filed late ahead of
+      the void row is its probe row's end* and *A run row that lands before any void row
+      settles*
 - [ ] 1.4 Expose, beside `conditionOf`, which probe row holds the scope, so the caller can tell
       whether it is its own
 - [ ] 1.4a An unended probe row of an earlier cooldown holds the scope for its key until it ends by any of the ends *What ends a probe row* lists, even after a later occurrence lands: task 1.2 finds it as
@@ -117,8 +117,9 @@
       1.2a appends for another Igor's probe row, and before each judging read in task 2.9's
       judgement. Beyond 2.5 minutes apart, bid for no probe, append no keepalive, void no probe
       row but the Igor's own and judge no cooldown, and write to the process's output, not the
-      execution log, how far off the clock is. Tests: *An
-      Igor whose clock is 3 minutes off bids for no probe*, *An Igor whose clock is 3 minutes
+      execution log, how far off the clock is. The 2.5 minutes are a constant in code. Tests: *An
+      Igor whose clock is 3 minutes off bids for no probe*, *An Igor whose clock is off voids no
+      other Igor's row*, *An Igor whose clock is 3 minutes
       ahead judges no cooldown*, *An Igor whose clock steps back during a probe run stops its
       keepalives* and *An Igor whose clock is 1 minute off bids as usual*
 - [ ] 2.9 Judge a cooldown's probe outcome, once every probe row of that cooldown in the log has ended
@@ -192,8 +193,8 @@
       with no model call, saying why the run ended (a stop, or the failed read of task 2.18) and
       that the item will be taken again. Then release the claim. Where the release leaves the
       Igor in the item's holder field, post the one further comment that `work-claiming`'s *A
-      claim that cannot be kept is given back, out loud* requires. Make no other write outside
-      the execution log for the run. Append a void row for each of the run's probe rows not yet
+      claim that cannot be kept is given back, out loud* requires. Publish nothing else for the run: no push, pull request, review request
+      or label; write its transcript to the state branch as for any run. In any order against the comment and the release, append a void row for each of the run's probe rows not yet
       ended, write no run row for the run, and leave the item to be taken again as a new run, at
       its turn, once the scope takes items again. A condition that does not clear by a probe
       item ends no run. Tests: *A run under way when its role stops ends unpublished*, *The item
