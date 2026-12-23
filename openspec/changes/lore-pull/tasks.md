@@ -1,20 +1,24 @@
 ## 0. Before building
 
-- [ ] 0.1 Build after five changes are built: `seat-files` (#171), `one-process-per-role` (#242),
-      `stopped-scope-visible` (#82), `follow-the-two-gate-workflow` (#150) and `deploy-image`
-      (#192). This change uses #171's seat files, read-cleared condition and seat removal, #242's
-      role lock and serving record, #82's exit statuses, and `tini`, the init program in #192's
-      image that passes signals to `igor serve`. Task 6.4 changes the wording of two messages
-      that #150 writes: the drafts condition's paused reply and the cure line of its report
+- [ ] 0.1 Build after six changes are built: `worker-user` (#175), `seat-files` (#171),
+      `one-process-per-role` (#242), `stopped-scope-visible` (#82), `follow-the-two-gate-workflow`
+      (#150) and `deploy-image` (#192). This change uses #175's token helper for git children
+      and its killing of every process owned by a worker's operating-system user, #171's seat files and read-cleared condition, #242's role lock
+      and serving record, #82's exit statuses, and `tini`, the init program in #192's image that
+      passes signals to `igor serve`. Task 6.4 changes the wording of two messages that #150
+      writes: the drafts condition's paused reply and the cure line of its report
 
 ## 1. Fetching
 
 Below, `<role>` is the role the process serves, and `<checkout>` is the lore checkout.
 
 - [ ] 1.1 `igor serve` refuses to start where the lore checkout has no branch checked out or its
-      branch has no upstream, where the upstream's remote URL is not a credential-free
+      branch has no upstream, where the upstream's remote is not `origin`, where that remote's
+      URL is not a credential-free
       `https://github.com/` URL, or where the checkout's git config sets a routing key (*Git config that reroutes a fetch
-      refuses the start* lists them). Each refusal names the checkout and what is wrong, and
+      refuses the start* lists them). `origin` is the remote from which `repoFromCheckout` in
+      `src/github.ts` reads the repository; the change `check-a-lore-repository` (#113) reads it
+      from `origin` too, and need not be built first. Each refusal names the checkout and what is wrong, and
       names a key by its section and last part only (`url.*.insteadOf`). Check again
       before each git command in the checkout; where such a key has appeared, run none, count a
       due fetch as failed and a due read as failed for a local reason (task 3.4), and name the key the same way in each
@@ -66,7 +70,9 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
 - [ ] 1.8 Pass `-c safe.directory=<checkout>` to every git command in the checkout and the
       process's worktree, because #192's image sets
       `safe.directory` in the system-wide git configuration, which these commands do not read. Test it in a checkout owned by another user, and test under the shipped
-      compose file that the image's user can write the checkout's `.git`
+      compose file that the image's user can write the checkout's `.git`, and under the shipped
+      systemd unit that the service can write it too, with the `ReadWritePaths` that
+      `worker-user` (#175) leaves in the unit
 - [ ] 1.9 Tests: the scenarios of every requirement from *`igor serve` fetches its lore repository
       each poll interval* through *While a routing key is set the process starts no git command*,
       and of *A pull can be forced with SIGHUP*, *The shipped unit and compose file can send the
@@ -95,6 +101,9 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
       checkout; where the result lies inside the checkout, read that path in the worktree, and
       where it lies outside, read that file
 - [ ] 2.4 Each cycle report names the commit applied
+- [ ] 2.4a Change the sweep of `one-process-per-role` (#242), which reclaims the working trees a
+      dead process left, so that it skips `.igor/worktrees/<role>`; test that such a worktree, older than the age
+      at which #242's sweep reclaims a tree, survives a start
 - [ ] 2.5 Tests: the scenarios of every requirement from *A process applies one lore commit at a
       time, whole* through *A stuck working tree is tried again at each cycle start*
 
@@ -151,10 +160,14 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
       until it publishes or hands off, whatever later cycles apply, with two exceptions: a removed
       seat file (section 4), and a seat file that no longer lists the role once a cycle start
       applies it, after which `follow-the-two-gate-workflow` (#150, built before this change)
-      refuses the run's later model calls on that seat. Build nothing of that refusal here; test
-      that #150's check before each model call, which decides whether a seat may take the call,
-      reads the seat file of the commit the newest cycle start applied, not that of the
-      worker's own cycle
+      refuses those of the run's later calls that it would otherwise admit together with the run
+      each follows (a fix round, the read after it, an archive step, a pre-push step). This change
+      builds nothing of that refusal;
+      test that #150's seat gate reads the seat file of the commit the newest cycle start
+      applied, not that of the run's own cycle
+- [ ] 3.5a Add to the validation of `igor.config.yaml` that `destination` resolves to the root of
+      the repository holding the file, so that a commit naming another place fails the startup
+      checks (*A `destination` not at the lore repository's root fails*)
 - [ ] 3.6 Tests: the scenarios of every requirement from *`igor serve` starts on the newest commit
       that passes* through *`lore:read:<role>`'s report quotes nothing from the
       server*, and of *Processes apply new
@@ -200,8 +213,10 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
       reports whether it created the file, found it existing, or failed otherwise. `writeState`
       cannot serve, since it reads the current `sha` and sends it, so it overwrites. The new
       write passes its content and commit message through the credential redaction `writeState`
-      and `appendRecord` apply. Test against GitHub that such a `PUT` on an existing file is
-      refused
+      and `appendRecord` apply. Before posting the notice, call on its text the redaction that
+      `redact-state-branch` (#217) adds for every comment Igor posts; #217 comes before #171 in
+      the build order, so it is built. Test against GitHub that a `PUT`
+      without a `sha` on an existing file is refused
 - [ ] 5.3 For each seat file whose name has a seat id's form, changed and still at the same path
       or added, never one deleted or renamed, create `notices/seats/<seat-id>/<commit-id>.json`
       on the state branch with that write, the commit being the file's changing commit. Post
@@ -237,7 +252,10 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
       does not reread takes effect at a start* with the requirement's text as
       `openspec/specs/stuck-conditions/spec.md` holds it at that time, and make again the two
       edits this change makes to it: the sentence on a fix to a file of the lore repository, and
-      the steps of the scenario *A fix in the lore repository while the service runs*
+      the steps of the scenario *A fix in the lore repository while the service runs*. In
+      `openspec/specs/stuck-conditions/decisions.md`, rewrite the Rationale entry of *A fix the process does not reread takes effect at a
+      start*, which says that nothing in Igor updates the server's lore checkout, to say that the
+      process fetches and applies a lore fix itself
 - [ ] 6.2 `docs/deployment.md` says how a merged lore change reaches a running Igor: within one
       poll interval, at once with `systemctl reload igor@<role>` or `docker compose kill -s HUP
       <service>`, and that a refused change shows as the condition `lore:config:<role>`, and a
@@ -277,6 +295,14 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
       which #150's tasks remove where a refused draft cannot be told from other refusals, delete from this change before it archives: the requirement *The drafts
       condition's cure asks for no restart*, the `REMOVED` entry for *The drafts condition's cure
       says to restart the Igor*, and tasks 6.4 and 6.5
+
+- [ ] 6.7 Before archiving, search the specs, decision records, docs and shipped templates,
+      as main holds them at that time, for text that has a person pull or reset the lore checkout, has a restart apply a
+      lore change, or has a lore file read only at start, and fix each hit. `seat-files` (#171)
+      ships three known hits, and the search may find more: the workflow comment saying the Igor posts its notice `when it pulls the
+      change into its lore checkout`, the refusal text ending `it is discarded when the checkout
+      is reset`, and the test of #171's task 3.9, which edits the checkout by hand and has to
+      bring its change by a fetched commit instead
 
 ## 7. Closing out
 

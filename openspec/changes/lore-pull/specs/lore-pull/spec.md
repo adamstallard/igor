@@ -31,7 +31,7 @@ so *the process* below is the one `igor serve` process of its role.
 ### Requirement: `igor serve` fetches its lore repository each poll interval
 
 An `igor serve` process SHALL fetch once per its role's poll interval in the configuration in
-force, on a timer of its own, apart from its cycle, its workers and the timer on which it rewrites its
+force, or once per the interval `igor serve --poll` gives where that option is set, on a timer of its own, apart from its cycle, its workers and the timer on which it rewrites its
 serving record, the record `role-process` has a serving process keep.
 
 #### Scenario: A merged change is fetched without a person
@@ -55,6 +55,11 @@ serving record, the record `role-process` has a serving process keep.
 
 - **WHEN** a process started on the 10-minute poll interval applies a commit that sets 30 minutes
 - **THEN** each later fetch starts 30 minutes after the start of the fetch before it
+
+#### Scenario: A `--poll` override spaces the fetches whatever a commit sets
+
+- **WHEN** a process started with `--poll 5`, which sets 5 minutes, applies a commit that sets a 30-minute poll interval
+- **THEN** each later fetch still starts 5 minutes after the start of the fetch before it
 
 ### Requirement: Each process keeps a fetched ref and an applied ref
 
@@ -149,8 +154,8 @@ was, or "none since start" where none has.
 ### Requirement: `igor serve` refuses an upstream not on GitHub over HTTPS
 
 `igor serve` SHALL refuse to start where the lore checkout has no branch checked out, its branch
-has no upstream, or that upstream's remote URL is not an `https://github.com/` URL free of
-credentials. Each refusal names the checkout and what is wrong.
+has no upstream, that upstream's remote is not `origin` (the remote Igor takes the state branch's repository
+from), or the remote's URL is not an `https://github.com/` URL free of credentials. Each refusal names the checkout and what is wrong.
 
 #### Scenario: A checkout whose upstream is not GitHub over HTTPS refuses the start
 
@@ -158,13 +163,30 @@ credentials. Each refusal names the checkout and what is wrong.
   remote is `git@github.com:acme/lore.git`
 - **THEN** it refuses to start, naming the checkout and what is wrong
 
+#### Scenario: A detached checkout refuses the start
+
+- **WHEN** `igor serve` starts in a lore checkout with no branch checked out
+- **THEN** it refuses to start, naming the checkout and what is wrong
+
+#### Scenario: A remote URL that carries a credential refuses the start
+
+- **WHEN** `igor serve` starts in a lore checkout whose upstream's remote URL is
+  `https://x-access-token:TOKEN@github.com/acme/lore.git`
+- **THEN** it refuses to start, naming the checkout and what is wrong, and not the credential
+
+#### Scenario: An upstream on a remote other than `origin` refuses the start
+
+- **WHEN** `igor serve` starts in a lore checkout whose branch tracks a branch of a remote named
+  `mirror`, whatever repository `mirror` names
+- **THEN** it refuses to start, naming the checkout and what is wrong
+
+
 ### Requirement: Git config that reroutes a fetch refuses the start
 
 `igor serve` SHALL refuse to start where the lore checkout's git configuration sets a *routing
 key*: any key under `url.`, `http.`, `credential.`, `filter.`, `include.`, `includeIf.` or
 `submodule.`, or `core.fsmonitor`, `core.sshCommand`, `core.gitProxy`, `core.askPass`,
-`core.alternateRefsCommand` or `extensions.worktreeConfig`. Each refusal SHALL name the checkout
-and the key.
+`core.alternateRefsCommand`, `extensions.worktreeConfig` or `extensions.partialClone`.
 
 #### Scenario: A checkout that would route around the App refuses the start
 
@@ -174,8 +196,8 @@ and the key.
 
 ### Requirement: A routing key is named by its section and last part only
 
-Wherever this capability names a routing key, in a refusal or a cycle report, it SHALL give the
-key's section and last part only, because the middle part of a `url.` key can hold a credential.
+A refusal over a routing key SHALL name the checkout and the key. Wherever this capability names a
+routing key, in a refusal or a cycle report, it SHALL give the key's section and last part only, because the middle part of a `url.` key can hold a credential.
 
 #### Scenario: A URL rewrite's base is not printed
 
@@ -336,10 +358,9 @@ App's credential, the process SHALL exit with status 1, with no fallback to the 
 ### Requirement: A start falls back to the applied commit
 
 Where the fetched commit fails the startup checks at start and the applied commit passes them,
-judged with every seat file it holds, a seat a later commit removed included, so that the removal
-cannot make it fail, the process SHALL start on the applied commit, opening `lore:config:<role>`
-where it is not open. Where it has no applied ref, or the applied commit fails too, it SHALL refuse
-to start.
+the process SHALL start on the applied commit, and the refused read opens `lore:config:<role>`
+where it is not open, once the process serves its role. Where the process has no applied ref, or the
+applied commit fails too, the process SHALL refuse to start.
 
 #### Scenario: A restart after a bad commit landed starts on the last good one
 
@@ -359,6 +380,19 @@ to start.
 - **WHEN** a process restarts after an Igor upgrade, and both its fetched commit and its applied
   commit fail the startup checks
 - **THEN** it refuses to start, naming both commits
+
+### Requirement: A start judges the applied commit with every seat it holds
+
+At start the applied commit SHALL be judged as it stands, with every seat file it holds, including
+a seat that a later commit removed. The removal takes no part in the checks; it keeps the seat out
+of use, as *A seat removal holds across a restart* says.
+
+#### Scenario: A removal does not make the applied commit fail
+
+- **WHEN** a process restarts, the commit it fetches fails the startup checks and deletes
+  `seats/bob.yaml`, and the applied commit holds seats `bob` and `carol`
+- **THEN** the process starts on the applied commit, judged with `bob`'s file, and gives seat
+  `bob` to no worker
 
 ### Requirement: A process records nothing until it serves its role
 
@@ -480,6 +514,25 @@ call.
 - **WHEN** a process whose start made a check that spends a model call starts a later cycle
 - **THEN** that cycle start's lore read makes no model call
 
+### Requirement: A `destination` not at the lore repository's root fails
+
+The startup checks SHALL include that `destination` resolves to the root of the repository
+holding `igor.config.yaml`. A configuration whose `destination` names any other place, a
+folder below that root included, fails them, because roles, seats and lore entries are read at
+the root of the commit a fetch brings.
+
+#### Scenario: A start refuses a destination in another repository
+
+- **WHEN** `igor serve` starts on a commit whose `igor.config.yaml` sets `destination` to a path
+  outside the repository holding `igor.config.yaml`, and the process has no applied ref
+- **THEN** it refuses to start, naming `destination`
+
+#### Scenario: A commit that moves the destination elsewhere is refused
+
+- **WHEN** a running process fetches a commit that changes `destination` to a path outside the
+  repository holding `igor.config.yaml`
+- **THEN** its next cycle start refuses the commit, and `lore:config:<role>` opens
+
 ### Requirement: The App's access to the lore repository is a startup check
 
 The startup checks SHALL include that the role's App can read the lore repository, judged as
@@ -516,17 +569,19 @@ later calls*.
 
 ### Requirement: A seat file that drops the role refuses a run's later calls
 
-Once a cycle start applies a commit in which a seat's file no longer lists the role, Igor SHALL
-refuse on that seat every later model call of a worker of that role still running on it.
-`seat-budget`'s *Some seats refuse even a call admitted with the run before it* (#150) names such
-a seat among those that refuse. Nothing else in that worker's configuration SHALL change.
+Once a cycle start applies a commit in which a seat's file no longer lists the role, a run of that
+role under way on the seat SHALL be judged by that file at each later call that #150 admits
+together with the run the call follows, such as a fix round: `seat-budget`'s *Some seats refuse
+even a call admitted with the run before it* refuses each. Nothing else in the run's
+configuration SHALL change.
 
-#### Scenario: A running worker loses a seat that stops listing its role
+#### Scenario: A seat that stops listing a role refuses a run's fix round
 
-- **WHEN** a `backend` worker runs on seat `bob`, and a later cycle start applies a commit in
-  which `seats/bob.yaml` no longer lists `backend`
-- **THEN** seat `bob` refuses that worker's next model call
-- **AND** the worker may still run a command that the same commit removed from
+- **WHEN** a `backend` run is under way on seat `bob`, a later cycle start applies a commit in
+  which `seats/bob.yaml` no longer lists `backend`, and the run then comes to a fix round, which
+  #150 would otherwise admit together with the run it follows
+- **THEN** seat `bob` refuses the fix round
+- **AND** the run's worker may still run a command that the same commit removed from
   `roles/backend.yaml`'s `commands`
 
 ### Requirement: `lore:config:<role>` opens on a refused read
@@ -585,11 +640,6 @@ read-cleared condition opens on a failing read and clears on a passing one*.
 - **AND** a second `backend` process starts on another server, in that server's lore checkout,
   which was last updated before R landed, and its fetches fail, so that it reads the commit
   before R, which passes
-- **THEN** `lore:config:backend` stays open
-
-#### Scenario: Another role's passing read does not clear it
-
-- **WHEN** `lore:config:backend` is open and the `frontend` process's read passes
 - **THEN** `lore:config:backend` stays open
 
 ### Requirement: Once the refused commit is dropped, a passing read clears
@@ -703,8 +753,10 @@ exits*, an addition to the two kinds of failed start that requirement lists.
 ### Requirement: Three git or disk faults in a row open `lore:read:<role>`
 
 `lore:read:<role>` is a read-cleared condition, of the kind
-`stuck-conditions` defines, on the process's use of its working tree: under that kind's rule each local fault counts as a failing read, a working tree that will not
-match included, and three in a row SHALL open the condition.
+`stuck-conditions` defines, on the process's use of its working tree, and each local fault (a working
+tree that cannot be made to match the applied commit is one) is a failing read of that kind. The
+condition SHALL open at the third local fault in a row, the count that kind lets a rule set,
+kept in the process's memory since it started.
 
 #### Scenario: Three local faults in a row open a condition for the process
 
@@ -905,8 +957,8 @@ with no applied ref SHALL compare and post nothing.
 
 #### Scenario: A file under `seats/` whose name is not a seat id gets no notice
 
-- **WHEN** a merged commit adds `seats/Bob_1.yaml`, whose name is not a seat id's form (lowercase
-  letters, digits and hyphens)
+- **WHEN** a merged commit adds `seats/Bob_1.yaml`, whose name does not have the form that
+  `seat-budget`'s *A seat is a file under `seats/`, and its filename is its id* gives a seat id
 - **THEN** Igor posts no notice for it
 
 #### Scenario: A renamed seat file gets no notice
@@ -1067,13 +1119,19 @@ it.
 
 A record call that failed for a reason other than the record existing, and a post that failed
 after its record was created, SHALL each be tried again at each later passing read while the
-process runs.
+process runs. 
 
 #### Scenario: A record call that failed for another reason is tried again
 
 - **WHEN** creating the record fails because GitHub does not answer
 - **THEN** the process tries again at each later passing read while it runs, and posts once the
   record is created
+
+#### Scenario: A record call refused because the branch moved is tried again at once
+
+- **WHEN** creating the record is refused because the state branch moved
+- **THEN** the process tries again at once, as `role-process`'s *A state write refused because the
+  branch moved is retried* has it, and at each later passing read where that fails too
 
 #### Scenario: A post that failed after its record was created is tried again
 

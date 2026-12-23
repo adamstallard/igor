@@ -11,8 +11,13 @@ role's file again at each cycle start.
 
 - **WHEN** the drafts condition is open
 - **THEN** its report names the cures and asks for no restart
-- **AND** the condition clears at the first cycle start whose lore read passes and holds the
-  changed role file
+
+#### Scenario: The paused reply asks for no restart
+
+- **WHEN** the Igor holds back a mention while the drafts condition is open
+- **THEN** its reply asks neither for a restart nor for an update of the Igor's copy of the
+  roles
+
 
 ## MODIFIED Requirements
 
