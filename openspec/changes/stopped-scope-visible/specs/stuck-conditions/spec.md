@@ -16,8 +16,10 @@ file read only at start at its first start after a person has updated the server
 
 #### Scenario: A stopped role leaves the service running
 
-- **WHEN** a condition stops the role this process serves
-- **THEN** the service goes on polling, and probes once the condition's cooldown has passed
+- **WHEN** a condition of a kind that clears by a probe stops the role this process serves
+- **THEN** the service goes on running its cycles and takes no new item for the role, except
+  that each time the condition's probe is due it lets one item through as the probe, as *A
+  condition clears by not recurring, and a probe is what observes that* requires
 - **AND** each cycle's report names the cure key and what would cure it
 
 #### Scenario: Every seat stopped leaves the service running
