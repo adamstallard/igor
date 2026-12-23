@@ -21,9 +21,13 @@
       polling, a stopped scope takes no new item, and each
       condition clears as the requirement defining its kind says. What a role with no usable seat does,
       stopping or handing the item back to a person, is #171's to build
-- [ ] 1.2 Each cycle's report names every stopped scope with its cure key and what would cure it
-- [ ] 1.3 In `igor serve`, every check a requirement says refuses a start logs which check
-      failed and exits with status 78, when it runs as the process starts. Before the first
+- [ ] 1.2 Each cycle's report says which scopes are stopped, and names every open condition
+      with its cure key and what would cure it, as *An open condition never ends a running
+      service* requires. That includes a condition that stops no scope, such as a read-cleared
+      one
+- [ ] 1.3 In `igor serve` and in `igor run`, every check a requirement says refuses a start
+      logs which check failed and exits with status 78, where it fails as the process starts and
+      not on a later reread; the failures that exit 1 instead follow the two lists. Before the first
       cycle: config validation, `lore-store`'s checks on where the store and the
       configuration sit, the App's variables in `role-config`, `surface-adapter`'s checks that
       the Igor can act as its App where they fail on the Igor's own setup, such as a missing key
@@ -45,7 +49,8 @@
         every seat that serves the role leaves the loop running, which are the three scopes the
         scenarios name; a cure made while the loop runs is picked up by the probe without a
         restart; a read-cleared condition clears on a passing read with no probe;
-      - a config that fails validation exits with status 78 before the first cycle;
+      - a process started with a config that fails validation exits with status 78 before
+        its first cycle, under `igor serve` and under `igor run`;
       - a start check exits with status 1 where GitHub does not answer it, where the model
         provider does not answer it, and where GitHub refuses the App's credential, as *A start
         failed by an outage or a refused credential exits 1* requires;
@@ -54,8 +59,9 @@
       - with `IGOR_REFUSAL_WAIT=1` set, refusals in a row wait 30 s, 60 s, 120 s and so on up
         to 30 minutes; a start check that exits 1 adds to the same count of failed starts as a
         refusal; a start that passes every start check resets that count; and a stop signal
-        ends the wait at once;
-      - without `IGOR_REFUSAL_WAIT`, a refusal exits as soon as it has logged its reason
+        ends the wait at once, after which the process exits with the status a serving
+        process gives that signal, not with the failed start's status;
+      - with `IGOR_REFUSAL_WAIT` unset, a refusal exits as soon as it has logged its reason
 - [ ] 1.5 In `deploy/igor.service`, `Restart=always` becomes `Restart=on-failure`,
       `RestartSec=30` becomes `RestartSec=30s`, and the unit gains `RestartPreventExitStatus=78`,
       with this comment above the three, which may be reworded:
@@ -129,8 +135,28 @@
       - across a restart of the Docker daemon: the container's environment, the file that
         holds the count, and Docker's delay before the next restart.
 
-      Record each result as Evidence in the same three Rationale entries, and correct task
-      1.7's comment and task 4.2's sentences where a result contradicts them
+      Measure these before the wait of task 1.3 and the tests of it in task 1.4 are built;
+      the rest of tasks 1.3 and 1.4 does not wait for them. Record each result as Evidence in
+      the three Rationale entries task 1.9 names, and correct task 1.7's comment and task
+      4.2's sentences where a result contradicts them. Where a result contradicts *A failed
+      start's wait doubles, up to 30 minutes*, the wait is not built until that requirement
+      has been amended and reviewed as any spec change is
+- [ ] 1.11 Tests that read `deploy/igor.service` and `deploy/docker-compose.yml` and assert the
+      settings the requirements name. Each test names, with `@scenario stuck-conditions:
+      <Scenario name>`, the scenario that its setting makes true; task 1.4's tests carry the
+      same kind of tag. The settings, each followed by its scenario:
+      - the unit's `Restart=on-failure` and `RestartPreventExitStatus=78`: *systemd does not
+        restart a refusal* and *A clean exit is not restarted*
+      - the unit's `RestartSec=30s`: *systemd retries an exit 1 slowly*
+      - that the unit has at least one `EnvironmentFile=` line: *A fix in the environment file
+        waits for a restart*
+      - that the compose file's service has `env_file: .env`: *Recreating the container
+        applies a fix in compose's environment*
+      - the compose file's `restart: unless-stopped` and `IGOR_REFUSAL_WAIT=1`: the scenario
+        *Compose retries a refusal more slowly each time* of *Under the shipped compose file,
+        a failed start waits before it exits*
+      - that the unit does not set `IGOR_REFUSAL_WAIT`: *Under the shipped unit a refusal exits
+        without waiting*
 
 ## 2. Listing every open condition
 
@@ -166,26 +192,12 @@
       requires, #171's unreadable and not-checked lines, and #143's headroom for each window
       all stay as their requirements have them
 - [ ] 3.3 A condition on a role or on the Igor's own App credential puts nothing in the report
-- [ ] 3.4 Tests of the seat's line, over one rendered report that holds four seats: one whose
-      refused-credential condition is open; one whose `seat:<id>:decrypt` is open; one with
-      both open; and one whose refused-credential condition is open while the seat has
-      headroom in both windows. Two further tests: task 3.3's, and that reading the budget
-      changes no condition. Each test names its scenario with `@scenario seat-budget:
+- [ ] 3.4 Four tests of the seat's line, one for each seat of one rendered report: a seat
+      whose refused-credential condition is open; one whose `seat:<id>:decrypt` is open; one
+      with both open; and one whose refused-credential condition is open while the seat has
+      headroom in both windows. Further tests: one of what task 3.3 builds, and one for each
+      of the three scenarios of *Reading the budget changes no condition*. Each test names its scenario with `@scenario seat-budget:
       <Scenario name>`
-- [ ] 3.5 Tests that read `deploy/igor.service` and `deploy/docker-compose.yml` and assert the
-      settings the requirements name. Each test is tagged with the scenario its setting stands
-      for:
-      - the unit's `Restart=on-failure` and `RestartPreventExitStatus=78`: *systemd does not
-        restart a refusal* and *A clean exit is not restarted*
-      - the unit's `RestartSec=30s`: *systemd retries an exit 1 slowly*
-      - the unit's `EnvironmentFile=` lines: *A fix in the environment file waits for a restart*
-      - the compose file's `env_file: .env`: *Recreating the container applies a fix in
-        compose's environment*
-      - the compose file's `restart: unless-stopped` and `IGOR_REFUSAL_WAIT=1`, which the unit
-        does not set: the scenario *Compose retries a refusal more slowly each time* of *Under
-        the shipped compose file, a failed start waits before it exits*
-
-      Tasks 1.4 and 2.6's tests carry `@scenario stuck-conditions: <Scenario name>` tags too
 
 ## 4. Documentation
 
@@ -197,7 +209,9 @@
       a file read only at start then needs a restart. Under compose it says that Igor waits before a failed start exits, 30 seconds at first and
       longer each time, and that Docker's own delay before a restart never passes one minute.
       So a container whose restarts have grown to more than one minute apart is failing its
-      start, and `docker compose logs` gives the reason. It says that a change to
+      start, and `docker compose logs` gives the reason. It says that while Igor waits
+      before a failed start's exit, the container shows as running in `docker compose ps`, so
+      `docker compose ps` alone does not show a failed start. It says that a change to
       `.env` takes effect when `docker compose up -d` recreates the container. The change does
       not take effect when the same container is started again: by compose's restart policy,
       by `docker compose restart`, or by `docker compose stop` followed by `docker compose
@@ -209,5 +223,6 @@
       that holds a command the operator names, as a seat's `token_command` does, and that Igor
       would run when a condition opens. The issue says what evidence would justify building it:
       an Igor found stopped on a condition long after the fact, where the conditions listing and
-      the budget line existed and nobody read either. File an issue too for each question
-      `design.md` still lists as open at archive. Link the issues in this task
+      the budget line existed and nobody read either. File an issue too for each measurement
+      of task 1.10 that has not been made when this change is archived. Write the issues'
+      links into this task's text

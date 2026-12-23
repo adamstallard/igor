@@ -19,7 +19,8 @@ condition clears: each clears as the requirement defining its kind says.
 - **THEN** the service goes on running its cycles and takes no new item for the role, except
   that each time the condition's probe is due it lets one item through as the probe, as *A
   condition clears by not recurring, and a probe is what observes that* requires
-- **AND** each cycle's report names the cure key and what would cure it
+- **AND** each cycle's report says that the role is stopped, and names the condition's cure
+  key and what would cure the condition
 
 #### Scenario: Every seat stopped leaves the service running
 
@@ -64,15 +65,17 @@ effect at the first start after a person has updated the server's checkout of th
 
 ### Requirement: A process that refuses to start exits with status 78
 
-A *start check* is a check that a requirement says refuses a start, run before `igor serve`'s
-first cycle or, where that requirement says so, before its first model call. A failing start
-check SHALL log the reason and exit with status 78, a *refusal*, unless a requirement gives the
-failure status 1, as *A start failed by an outage or a refused credential exits 1* does. Nothing
-else SHALL exit with status 78.
+A *start check* is a check that a requirement says refuses a start of `igor serve` or of `igor
+run`. It runs before the command's first cycle or, where the requirement making the check
+says so, before the command's first model call. Where one fails, the process SHALL log the
+reason and exit with status 78, which is a *refusal*, unless a requirement gives the failure
+status 1, as *A start failed by an outage or a refused credential exits 1* does. Nothing else
+SHALL exit with status 78.
 
 #### Scenario: A bad setup still refuses to start
 
-- **WHEN** a process starts for the first time with a configuration that fails validation
+- **WHEN** `igor serve` or `igor run` starts for the first time on its host, so that no
+  configuration of its has passed before, with a configuration that fails validation
 - **THEN** it logs which check failed and exits with status 78 before its first cycle
 
 #### Scenario: A crash is restarted
@@ -139,10 +142,10 @@ the unit inactive.
 ### Requirement: Under the shipped compose file, a failed start waits before it exits
 
 The shipped compose file SHALL set `restart: unless-stopped` and `IGOR_REFUSAL_WAIT=1` on each
-Igor's service. With it set, a *failed start* SHALL log its reason, wait as *A failed start's
-wait doubles, up to 30 minutes* says, then exit with its status. A failed start is a refusal, or
-an exit to which *A start failed by an outage or a refused credential exits 1* gives status 1.
-A crash SHALL NOT wait.
+Igor's service. A *failed start* is a refusal, or an exit to which *A start failed by an outage
+or a refused credential exits 1* gives status 1. Only with `IGOR_REFUSAL_WAIT` set to `1`
+SHALL a failed start wait: the process SHALL log its reason, wait as *A failed start's wait
+doubles, up to 30 minutes* says, then exit with its status. A crash SHALL NOT wait.
 
 #### Scenario: Compose retries a refusal more slowly each time
 
@@ -190,8 +193,7 @@ A crash SHALL NOT wait.
 Under the shipped compose file, a failed start's wait SHALL last 30 seconds at the first failed
 start in a row and twice as long at each further one, up to 30 minutes. The count of failed
 starts in a row SHALL be kept when the container restarts and lost when it is recreated. A
-start that passes every start check SHALL reset the count. A stop signal SHALL end the wait at
-once.
+start that passes every start check SHALL reset the count.
 
 #### Scenario: A first refusal waits 30 seconds
 
@@ -216,6 +218,13 @@ once.
 - **WHEN** a container under the shipped compose file has refused twice in a row, and the
   operator removes it and creates it again, its volumes kept
 - **THEN** the new container's first refusal waits as long as a first refusal does
+
+### Requirement: A stop signal ends a failed start's wait
+
+A stop signal during a failed start's wait SHALL end the wait at once. The process SHALL then
+exit with the status a serving process gives the same signal, not with the failed start's
+status. The stopped start SHALL stay counted, so that the same container's next failed start
+in a row waits the next longer interval.
 
 #### Scenario: A stop signal ends the wait
 
@@ -245,8 +254,7 @@ which identity `igor conditions` acts under.
 - **WHEN** one condition stops the role `backend` and another stops a second role, and `igor
   conditions backend` is run on the host of `backend`'s Igor by the user its service runs as,
   who has no `gh` login
-- **THEN** the command reads the execution log as `backend`'s GitHub App, needing no `gh` login,
-  and lists both conditions
+- **THEN** the command lists both conditions
 
 ### Requirement: The listing shows each condition once and changes nothing
 
@@ -299,11 +307,6 @@ defines the condition's kind says.
 - **THEN** the listing shows its count and no probe time, and says a passing check at the start
   of a cycle on `host-a` clears it
 
-#### Scenario: A seat's refused credential shows what budget reporting shows
-
-- **WHEN** a seat's refused-credential condition is open
-- **THEN** the listing shows the same count and probe time that budget reporting prints for it
-
 ### Requirement: The listing shows a probe's time as when its cooldown passes
 
 For a condition that clears by a probe item, the listing of `igor conditions` SHALL show when
@@ -320,3 +323,10 @@ forward.
   due, as when a probe row, #228's record of an Igor taking a probe, still holds the condition's
   scope under #228's *A probe is due once its cooldown has passed and no probe row holds the
   scope*
+
+#### Scenario: A seat's refused credential shows what budget reporting shows
+
+- **WHEN** a seat's refused-credential condition is open
+- **THEN** the listing shows the same count of refused runs and the same probe time that budget
+  reporting prints for it under *Reporting tells a refused credential from an unreadable one,
+  and clears nothing*

@@ -13,20 +13,20 @@ nothing from the seat's line that another requirement puts there.
 - **WHEN** an operator inspects the budget and a seat's `seat:<id>:credential`, its
   refused-credential condition, is open
 - **THEN** the seat's line names `seat:<id>:credential` and says that it stops the seat
-- **AND** it says what clears the condition, as `stuck-conditions`' *A condition clears by not
-  recurring, and a probe is what observes that* and *A seat probe counts toward its seat's
-  credential condition, and clears it when it gets an event* have it; the second is a
-  requirement of #143 (`read-seat-windows-from-the-stream`), an open change that archives
-  before this one
+- **AND** it says what clears the condition, giving both ways `stuck-conditions` has: the one
+  in *A condition clears by not recurring, and a probe is what observes that*, and the one in
+  *A seat probe counts toward its seat's credential condition, and clears it when it gets an
+  event*, a requirement that #143's change `read-seat-windows-from-the-stream` adds to
+  `stuck-conditions`
 - **AND** the line still holds what `stuck-conditions`' *Reporting tells a refused credential
   from an unreadable one, and clears nothing* requires of it
 
 #### Scenario: A read-cleared condition is named as stopping nothing
 
 - **WHEN** an operator who can read the key file that decrypts seat files runs `igor budget`,
-  and a seat's only open condition is `seat:<id>:decrypt`; #171 (`seat-files`), an open change
-  that archives before this one, opens it as a read-cleared condition in *A failed decryption
-  opens `seat:<id>:decrypt` on the seat*
+  a seat's file does not decrypt with that key, and the seat's only open condition is
+  `seat:<id>:decrypt`, a read-cleared condition under the requirement *A failed decryption
+  opens `seat:<id>:decrypt` on the seat* of #171's change `seat-files`
 - **THEN** the seat's line names `seat:<id>:decrypt`, and says that it clears when a lore read
   by Igor decrypts the seat's file
 - **AND** it says that the condition stops nothing, as #171's *A read-cleared condition opens
@@ -69,3 +69,17 @@ file or token SHALL NOT count as reads that open or clear a condition.
 
 - **WHEN** the budget has been read while conditions are open
 - **THEN** each open condition's recurrence count and cooldown are unchanged
+
+#### Scenario: The command's own failed read opens no condition
+
+- **WHEN** an operator who cannot read the key file that decrypts seat files runs `igor
+  budget`, and no condition is open
+- **THEN** no condition is open afterwards, and the command has appended no row to the
+  execution log, the record that conditions are rebuilt from
+
+#### Scenario: The command's own passing read clears no condition
+
+- **WHEN** a seat's `seat:<id>:decrypt` is open, the seat's file has been fixed since Igor's
+  last lore read, and an operator who can read the key file runs `igor budget`, which
+  decrypts the file
+- **THEN** `seat:<id>:decrypt` is still open, and the seat's line still names it
