@@ -5,8 +5,7 @@ person pulling or restarting on the server. Each process fetches the lore reposi
 of its own, as its role's GitHub App, and at each cycle start reads its whole configuration from
 one fetched commit. A commit that passes the startup checks applies for that cycle; one that fails
 them is refused, and the process keeps the last commit that passed. A removed seat file applies at
-once, and when Igor applies a change to a seat's file it tells the seat's owner, except in the
-cases its notice requirement excludes.
+once, and when Igor applies a change to a seat's file it tells the seat's owner, except in the cases this capability's seat-notice requirements exclude.
 
 Terms used throughout: the *lore checkout* is the server's shared git working tree holding the
 `igor.config.yaml` that `igor serve` loads, whether found by searching up from its working
@@ -14,18 +13,21 @@ directory or given as a path, and its branch is the upstream of the branch check
 *fetch* downloads that branch's new commits. A *lore read* is a process loading, from one commit,
 its configuration, role files, seat files and, where `destination` names the lore repository, the
 lore entries, and a *pull* is a fetch and the lore read that follows it. The *configuration in
-force* is the one the process's last passing lore read loaded, less the seats *A removed seat file
-applies as soon as a fetch brings it* keeps out. The *startup checks* are every check a starting
-`igor serve` makes on the configuration it reads, among them validation of the configuration files
-and `surface-adapter`'s check that the App can act on every repository the role works and on the
-lore repository.
+force* is the one the process's last passing lore read loaded, without any seat whose file a commit fetched since then deletes or lacks; the requirement *A
+removed seat stays out until a passing read holds it* says how long such a seat stays out. The *startup checks* are every check a
+starting `igor serve` makes on the configuration it reads, among them validation of the
+configuration files and `surface-adapter`'s check that the App can act on every repository the
+role works and on the lore repository. The *store* is the repository `igor.config.yaml` names as `destination`, whose
+state branch holds Igor's records. One process serves a role at a time, as `role-process` requires,
+so *the process* below is the one `igor serve` process of its role.
 
 ## ADDED Requirements
 
-### Requirement: `igor serve` fetches its lore repository once per poll interval
+### Requirement: `igor serve` fetches its lore repository each poll interval
 
 An `igor serve` process SHALL fetch once per its role's poll interval in the configuration in
-force, on a timer of its own, apart from its cycle, its workers and its heartbeat.
+force, on a timer of its own, apart from its cycle, its workers and the timer on which it rewrites its
+serving record, the record `role-process` has a serving process keep.
 
 #### Scenario: A merged change is fetched without a person
 
@@ -38,36 +40,58 @@ force, on a timer of its own, apart from its cycle, its workers and its heartbea
 - **WHEN** a worker has been running for longer than a poll interval
 - **THEN** the process has fetched at least once while the worker ran
 
-#### Scenario: A slow fetch does not delay the heartbeat
+#### Scenario: A slow fetch does not delay the serving record
 
-- **WHEN** a fetch is still running when the heartbeat is due
-- **THEN** the heartbeat is written on time
-- **AND** a fetch still running when the next fetch is due is ended and reported as failed
+- **WHEN** a fetch is still running when the serving record is due to be rewritten, as
+  `role-process`'s *A serving process rewrites its serving record every 5 minutes* requires
+- **THEN** the record is rewritten on time
 
 #### Scenario: A lengthened poll interval spaces the fetches out
 
 - **WHEN** a process started on the 10-minute poll interval applies a commit that sets 30 minutes
-- **THEN** it fetches once every 30 minutes from then on, whatever the pace of its heartbeat timer
+- **THEN** each later fetch starts 30 minutes after the start of the fetch before it
 
 ### Requirement: Each process keeps a fetched ref and an applied ref
 
-Each process keeps two refs of its own, named by its role and rank, that survive a restart: the
-*fetched* ref, which each fetch moves, and the *applied* ref, naming the last commit whose lore
-read passed. A process with no fetched ref whose first fetch fails SHALL set its fetched ref to the
-commit the lore checkout itself last fetched for its branch's upstream, with no network call.
+Each process SHALL keep two refs of its own in the lore checkout, named by its role, that survive a
+restart: the *fetched* ref, which each fetch moves, and the *applied* ref, which names the last
+commit whose lore read passed.
 
-#### Scenario: A first fetch that fails falls back to the checkout's own ref
+#### Scenario: The refs survive a restart
+
+- **WHEN** the `backend` process restarts
+- **THEN** its fetched ref and its applied ref name the commits they named before it stopped
+
+### Requirement: A failed first fetch falls back to the remote-tracking ref
+
+A process with no fetched ref whose first fetch fails SHALL set its fetched ref to the commit that
+the lore checkout's remote-tracking ref for its branch's upstream names, with no network call.
+
+#### Scenario: A first fetch that fails falls back to the remote-tracking ref
 
 - **WHEN** a process with no fetched ref starts and its first fetch fails
 - **THEN** its fetched ref names the commit the lore checkout's remote-tracking ref names, and
   no network call made it
 
-### Requirement: A fetch acts as the App and moves only the process's fetched ref
+### Requirement: A process writes to the checkout only under its role's lock
+
+A starting `igor serve` process SHALL fetch, move either of its refs, and create or change its
+working tree only once it holds its role's lock (`role-process`: *A starting process refuses to
+start beside a live process of its role*), because a second process of the role started from the
+same lore checkout would write the same refs and working tree.
+
+#### Scenario: A second process from the same checkout changes nothing
+
+- **WHEN** a person runs `igor serve backend` in the lore checkout that a running `backend`
+  process already uses
+- **THEN** the second process exits without fetching, moving a ref or changing a working tree
+
+### Requirement: A fetch acts as the App and moves only its own fetched ref
 
 A fetch SHALL name the repository's `https://github.com/<owner>/<repo>` URL, act as the role's
-GitHub App, read no system-wide or per-user git configuration, run no git hook, recurse into no
-submodule, move only the process's own fetched ref, which *Each process keeps a fetched ref and an
-applied ref* defines, and change no file in any working tree.
+GitHub App, read no system-wide or per-user git configuration and none that the process's
+environment carries, run no git hook, recurse into no submodule, move only the process's own
+fetched ref, and change no file in any working tree.
 
 #### Scenario: A fetch acts as the App, runs no hook and touches only its own fetched ref
 
@@ -82,13 +106,34 @@ applied ref* defines, and change no file in any working tree.
 - **WHEN** the lore repository's branch adds a submodule
 - **THEN** the fetch brings no commit of the submodule's repository
 
+#### Scenario: Git configuration in the environment does not reach the fetch
+
+- **WHEN** `igor serve` is started with `GIT_CONFIG_COUNT=1`, `GIT_CONFIG_KEY_0=http.extraHeader`
+  and a `GIT_CONFIG_VALUE_0` in its environment
+- **THEN** the fetch sends no such header
+
+### Requirement: A fetch still running when the next is due is ended
+
+A fetch still running when the next is due SHALL be ended and count as failed. While no
+configuration is in force, as before a start's first lore read, a fetch SHALL be ended once it
+has run for the default poll interval, the one a role gets that sets none.
+
+#### Scenario: A hung fetch is ended when the next is due
+
+- **WHEN** a fetch is still running one poll interval after it started
+- **THEN** the process ends it, counts it as failed, and starts the next fetch
+
+#### Scenario: A hung fetch at start is ended
+
+- **WHEN** the fetch a starting process makes before its first lore read gets no answer
+- **THEN** the process ends it after the default poll interval and counts it as failed, and the
+  start goes on to its first lore read
+
 ### Requirement: A failed fetch opens no condition
 
-A fetch still running when the next is due SHALL be ended and count as failed. A fetch that fails,
-for any reason, SHALL open no condition; the process SHALL keep applying the commit it has and
-SHALL fetch again when the next fetch is due. Each cycle report made after a failed fetch, until a
-fetch succeeds, SHALL say how long ago the process's last successful fetch was, or "none since
-start" where none has.
+A fetch that fails, for any reason, SHALL open no condition; the process SHALL stay on the commit its applied ref names and SHALL fetch again when the next fetch is due. Each cycle report made after a
+failed fetch, until a fetch succeeds, SHALL say how long ago the process's last successful fetch
+was, or "none since start" where none has.
 
 #### Scenario: A failed fetch keeps the process on the commit it has
 
@@ -96,7 +141,7 @@ start" where none has.
 - **THEN** the process keeps applying the commit it applied before, opens no condition, and each
   cycle report until a fetch succeeds says when its last fetch succeeded, or "none since start"
 
-### Requirement: `igor serve` refuses a lore checkout whose upstream is not GitHub over HTTPS
+### Requirement: `igor serve` refuses an upstream not on GitHub over HTTPS
 
 `igor serve` SHALL refuse to start where the lore checkout has no branch checked out, its branch
 has no upstream, or that upstream's remote URL is not an `https://github.com/` URL free of
@@ -108,28 +153,36 @@ credentials. Each refusal names the checkout and what is wrong.
   remote is `git@github.com:acme/lore.git`
 - **THEN** it refuses to start, naming the checkout and what is wrong
 
-### Requirement: The lore checkout's git configuration cannot route git around the App
+### Requirement: Git config that reroutes a fetch refuses the start
 
 `igor serve` SHALL refuse to start where the lore checkout's git configuration sets a *routing
 key*: any key under `url.`, `http.`, `credential.`, `filter.`, `include.`, `includeIf.` or
 `submodule.`, or `core.fsmonitor`, `core.sshCommand`, `core.gitProxy`, `core.askPass`,
-`core.alternateRefsCommand` or `extensions.worktreeConfig`. Each refusal names the checkout and the
-key, by its section and last part only.
+`core.alternateRefsCommand` or `extensions.worktreeConfig`. Each refusal SHALL name the checkout
+and the key.
 
 #### Scenario: A checkout that would route around the App refuses the start
 
 - **WHEN** `igor serve` starts in a lore checkout whose config sets `url.<base>.insteadOf` or
   `http.extraHeader`
 - **THEN** it refuses to start, naming the checkout and the key
-- **AND** it names a `url.<base>.insteadOf` key as `url.*.insteadOf`
 
-### Requirement: A routing key that appears while the process runs stops its git commands in the checkout
+### Requirement: A routing key is named by its section and last part only
+
+Wherever this capability names a routing key, in a refusal or a cycle report, it SHALL give the
+key's section and last part only, because the middle part of a `url.` key can hold a credential.
+
+#### Scenario: A URL rewrite's base is not printed
+
+- **WHEN** a refusal or a cycle report names the key `url.https://alice:secret@github.com/.insteadOf`
+- **THEN** it prints `url.*.insteadOf`, and `secret` appears nowhere in the output
+
+### Requirement: While a routing key is set the process starts no git command
 
 The process SHALL check the lore checkout's git configuration again before each git command it runs
 in the checkout, and while a routing key is set there it SHALL run none in it: a fetch due then
-counts as failed, a lore read fails for a local reason, as *A lore read that fails for a local
-reason is not a refused commit* says, and each cycle report names the key by its section and last
-part only.
+counts as failed, a lore read due then fails for a local reason (see *A read failed by git or the
+filesystem refuses no commit*), and each cycle report names the key.
 
 #### Scenario: A key added to the checkout's config while the process runs is not used
 
@@ -141,9 +194,9 @@ part only.
 ### Requirement: A process applies one lore commit at a time, whole
 
 An `igor serve` process SHALL make each lore read from one commit, in a working tree of its own
-named by its role and rank and detached at that commit, never in the lore checkout's own working
-tree, and SHALL create, repair and update that working tree with no git hook run and no system-wide
-or per-user git configuration read. Each cycle report SHALL name the commit applied.
+named by its role and detached at that commit, never in the lore checkout's own working tree, and
+SHALL create, repair and update that working tree with no git hook run and no system-wide or
+per-user git configuration read. Each cycle report SHALL name the commit applied.
 
 #### Scenario: A seat file being rewritten in the shared checkout is not read as removed
 
@@ -163,14 +216,25 @@ or per-user git configuration read. Each cycle report SHALL name the commit appl
 - **WHEN** a cycle report is written
 - **THEN** it names the lore commit the process applied during that cycle
 
-### Requirement: A process's working tree holds the commit it reads
+### Requirement: A lore read's working tree matches its commit exactly
 
 Before each cycle start's read the process SHALL make its working tree match the commit exactly,
 and where that read is refused or fails for a local reason SHALL make it match the applied commit
-again before the cycle runs. Except as *A working tree that cannot be put back leaves the rank on
-its last passing read* says, between cycle starts the working tree SHALL hold the commit the cycle
-applies, and a read of one file during the cycle SHALL read it there, without moving the working
-tree.
+again before the cycle runs.
+
+#### Scenario: A change written into a process's working tree is discarded
+
+- **WHEN** a command that a worker ran writes a longer `commands` list, which would allow the
+  role more commands, into `roles/backend.yaml` in the `backend` process's working tree, or adds
+  a file there
+- **THEN** the next lore read discards the change and removes the added file, and reads the role
+  file as the commit holds it
+
+### Requirement: A file read during a cycle is read at the applied commit
+
+Between cycle starts the working tree SHALL hold the commit the cycle applies, and a read of one
+file during the cycle SHALL read that file in the working tree, without checking out another
+commit. The one exception is a working tree that cannot be made to match that commit, which *A stuck working tree keeps the last passing read in force* covers.
 
 #### Scenario: A refused commit does not reach the cycle's lore entries
 
@@ -178,19 +242,11 @@ tree.
 - **THEN** the lore entries injected for that item, and any seat file the cycle reads again, are
   read from the commit the applied ref names
 
-#### Scenario: A change written into a process's working tree is discarded
-
-- **WHEN** something writes a wider `commands` list into `roles/backend.yaml` in the `backend-1`
-  process's working tree, or adds a file there
-- **THEN** the next lore read discards the change and removes the added file, and reads the role
-  file as the commit holds it
-
-### Requirement: A path in the configuration resolves as it does in the lore checkout
+### Requirement: A configured path resolves as in the lore checkout
 
 A relative path in `igor.config.yaml` SHALL resolve against the directory holding
 `igor.config.yaml` in the lore checkout. A result inside the lore checkout SHALL be read in the
-process's working tree, and one outside it at the resolved path. A `destination` naming another
-repository SHALL be read at the location the configuration gives for it, and SHALL NOT be fetched.
+process's working tree, and one outside it at the resolved path.
 
 #### Scenario: A key file beside the checkout is still found
 
@@ -198,42 +254,68 @@ repository SHALL be read at the location the configuration gives for it, and SHA
 - **THEN** the process reads the key from beside the lore checkout, not beside its own working
   tree
 
-#### Scenario: A destination in another repository is not fetched
+### Requirement: A `destination` naming another repository is not fetched
+
+A `destination` naming a repository other than the lore repository SHALL be read at the location
+the configuration gives for it, and SHALL NOT be fetched.
+
+#### Scenario: A destination naming another repository is not fetched
 
 - **WHEN** `destination` names a repository other than the lore repository
 - **THEN** no fetch touches that repository, and the lore entries are read where the
   configuration names them
 
-### Requirement: A working tree that cannot be put back leaves the rank on its last passing read
+### Requirement: A stuck working tree keeps the last passing read in force
 
 The process SHALL keep in memory the configuration and lore entries of its last passing read. Where
 its working tree cannot be made to match the applied commit, the cycle SHALL run on what memory
 holds, taking each file it reads, a seat file's re-read included, from memory and not from the
-working tree, and the process SHALL try the repair again at the next cycle start. Such a cycle
-start is a local fault, as *Three local faults in a row open `lore:read:<role>-<rank>`* says.
+working tree, and the process SHALL try again, at the next cycle start, to make the working tree
+match the applied commit.
 
-#### Scenario: A working tree that cannot be put back keeps the rank working
+#### Scenario: A working tree that cannot match the applied commit keeps the process working
 
-- **WHEN** the `backend-2` process's read is refused, and making its working tree match the applied
+- **WHEN** the `backend` process's read is refused, and making its working tree match the applied
   commit then fails
 - **THEN** the cycle runs on the configuration and lore entries of the last passing read, held in
   memory, and reads nothing from the working tree
 - **AND** the next cycle start tries the repair again
 
-#### Scenario: Three cycles with a stuck working tree open a condition
-
-- **WHEN** the `backend-2` process's working tree cannot be put back at three cycle starts in a row
-- **THEN** `lore:read:backend-2` opens
-- **AND** the process keeps working from memory
-
 ### Requirement: `igor serve` starts on the newest commit that passes
 
 At start the process SHALL fetch, then make its first lore read from the commit its fetched ref
-names, the newest it has, falling back as *A start whose fetched commit fails falls back to the
-applied commit* says. A check that fails because GitHub did not answer, or refused the App's
-credential, fails no read: at a cycle start the process stays on the commit it applied, opens no
-condition for the read and reads again at the next cycle start, and at start it SHALL exit with
-status 1.
+names, the newest it has, falling back as *A start falls back to the applied commit* says.
+
+#### Scenario: A start reads the commit its fetch brought
+
+- **WHEN** a process restarts after two commits landed on the lore branch while it was down
+- **THEN** its first cycle runs on the newer of the two, where that commit passes the startup
+  checks
+
+### Requirement: An App check GitHub does not complete refuses no commit
+
+Where a startup check cannot finish because GitHub did not answer it, or refused the App's
+credential, the lore read neither passes nor is refused. At a cycle start the process SHALL stay
+on the commit it applied, open no condition for the read and read again at the next cycle start.
+
+#### Scenario: GitHub not answering at a cycle start refuses no commit
+
+- **WHEN** GitHub does not answer the App check during a cycle start's lore read
+- **THEN** the process runs that cycle on the commit it applied, and opens no condition
+
+#### Scenario: A refused credential at a cycle start refuses no commit
+
+- **WHEN** GitHub refuses the App's credential during a cycle start's lore read
+- **THEN** the process runs on the commit it applied, and opens no `lore:config:<role>`
+- **AND** it takes no new item until Igor can mint an App token again, as `surface-adapter`'s
+  *On GitHub, every call an Igor makes acts as its App* says of a credential refused while the
+  Igor runs
+
+### Requirement: A start whose App check GitHub does not complete exits 1
+
+At start, where a startup check cannot finish because GitHub did not answer it, or refused the
+App's credential, the process SHALL exit with status 1, with no fallback to the applied commit, as
+`stuck-conditions`' *A start failed by an outage or a refused credential exits 1* says.
 
 #### Scenario: A start GitHub does not answer exits 1, with no fallback
 
@@ -241,7 +323,7 @@ status 1.
 - **THEN** it exits with status 1, which the supervisor restarts, and does not start on its
   applied commit
 
-### Requirement: A start whose fetched commit fails falls back to the applied commit
+### Requirement: A start falls back to the applied commit
 
 Where the fetched commit fails the startup checks at start and the applied commit passes them,
 judged with every seat file it holds, a seat a later commit removed included, so that the removal
@@ -270,8 +352,10 @@ to start.
 
 ### Requirement: A seat removal holds across a restart
 
-Whichever commit a starting process starts on, every seat *A removed seat file applies as soon as a
-fetch brings it* leaves out SHALL stay out of the configuration in force.
+Whichever commit a starting process starts on, every seat whose file a fetched commit deletes or
+lacks SHALL stay
+out of the configuration in force, as *A removed seat stays out until a passing read holds it*
+says of a running process.
 
 #### Scenario: A restart whose fetch fails keeps a seat removal
 
@@ -285,14 +369,10 @@ fetch brings it* leaves out SHALL stay out of the configuration in force.
   its role, and fails the startup checks, and its applied commit passes them
 - **THEN** it starts on the applied commit without `bob`, and takes no work that needs a seat
 
-### Requirement: The startup checks require the process's role but not its rank
+### Requirement: A commit that drops the process's role is refused
 
 A configuration that no longer declares the process's role, or lacks that role's file, SHALL fail
-the startup checks. They leave out the check that the roster declares the rank. A passing read
-whose roster drops the rank retires it, as `work-claiming`'s *A process reads the roster and its
-configuration at each cycle start* says, and a start whose fetched commit drops it is refused, as
-`work-claiming`'s *A rank removed from the roster exits cleanly* says, with no fallback to the
-applied commit.
+the startup checks, so a running process stays on its last configuration and does not exit.
 
 #### Scenario: Removing the role a process runs is refused
 
@@ -302,51 +382,24 @@ applied commit.
   that passed, and does not exit
 - **AND** `lore:config:backend` names the file that no longer holds the role
 
-#### Scenario: A passing read that drops the rank retires it
+### Requirement: `igor serve` reports local edits and does not apply them
 
-- **WHEN** a fetch brings a commit whose roster no longer declares rank 2 of `backend`, and the
-  rest of the configuration passes
-- **THEN** the `backend-2` process's cycle-start read, at which `work-claiming` rereads the
-  configuration, passes, and the rank retires as #179 says
-
-#### Scenario: A retired rank started again is refused
-
-- **WHEN** a process starts and its fetched commit's roster does not declare its rank, while its
-  applied commit's roster does
-- **THEN** it refuses to start, as #179 says, and does not fall back to the applied commit
-
-### Requirement: `igor serve` runs without the lore checkout's local edits and commits
-
-The process SHALL run without any uncommitted change in the lore checkout's working tree and any
-local commit its fetched commit does not hold, and at start SHALL report each, naming it and saying
-that `igor serve` does not apply it.
+The process SHALL apply no uncommitted change in the lore checkout's working tree, and no commit
+made in the lore checkout that its fetched commit's history lacks, and at start SHALL report each in its log, naming the changed file or the commit and saying that
+`igor serve` does not apply it.
 
 #### Scenario: Local edits and commits on the server are reported, not applied
 
 - **WHEN** `igor serve` starts in a lore checkout where `roles/backend.yaml` has an uncommitted
   edit and the branch holds one commit the fetched commit does not
-- **THEN** it reports both as not applied, naming the file and the commit
+- **THEN** its log reports both as not applied, naming the file and the commit
 - **AND** it runs on the configuration the fetched commit holds
 
-### Requirement: A lore read at each cycle start applies what passes and refuses what fails
+### Requirement: A cycle start applies what passes and refuses what fails
 
 At each cycle start the process SHALL make a lore read from the commit its fetched ref names. A
-passing read SHALL apply its commit for the whole cycle and move the applied ref to it. A failing
-read SHALL be refused as `work-claiming`'s *A process reads the roster and its configuration at
-each cycle start* says, keeping the applied commit's configuration as the last that passed, and
-SHALL open `lore:config:<role>` where the requirements whose names begin with it say, and those say
-how it clears.
-
-#### Scenario: GitHub not answering at a cycle start fails no read
-
-- **WHEN** GitHub does not answer the App check during a cycle start's lore read
-- **THEN** the process runs that cycle on the commit it applied, and opens no condition
-
-#### Scenario: A refused credential at a cycle start fails no read
-
-- **WHEN** GitHub refuses the App's credential during a cycle start's lore read
-- **THEN** the process runs on the commit it applied, opens no `lore:config:<role>`, and takes no
-  new item until a token mints again
+passing read SHALL apply its commit for that cycle and move the applied ref to it. A read whose commit fails the startup checks SHALL be refused: the process SHALL keep the applied commit's configuration, SHALL NOT exit, and
+SHALL open `lore:config:<role>` as *`lore:config:<role>` opens on a refused read* says.
 
 #### Scenario: A passing commit is applied at the next cycle start
 
@@ -374,18 +427,17 @@ how it clears.
 
 #### Scenario: A fix on the server is picked up with no new commit
 
-- **WHEN** #171's condition `seat:<id>:decrypt` is open because the key file named by `seatKey`
-  was wrong, and the operator replaces the key file while the process runs
+- **WHEN** `seat-budget`'s condition `seat:<id>:decrypt` is open because the key file named by `seatKey` held the wrong key, and the operator replaces the key file while the process runs
 - **THEN** the next cycle start's lore read reads the same commit, decrypts the seat file, since
   that read is where `seat-budget` decrypts seat files, and `seat:<id>:decrypt` clears, with no
   new commit fetched
 
-### Requirement: A running cycle keeps the commit it started on
+### Requirement: A worker's run keeps the commit its cycle applied
 
-The cycle-start lore read is the one at which `work-claiming` rereads the configuration and
-`seat-budget` decrypts seat files. A newly fetched commit SHALL NOT change the configuration or
-lore entries of a running cycle or its workers, except under *A removed seat file applies as soon
-as a fetch brings it*.
+A commit fetched or applied after a cycle starts SHALL NOT change the configuration or lore entries
+of that cycle, nor those of a worker the cycle started, whose whole run, publishing included, SHALL
+use the commit its cycle applied, however many later cycles start while it runs. *A removed seat
+file applies as soon as a fetch brings it* is the one exception.
 
 #### Scenario: A running worker finishes on its cycle's commit
 
@@ -394,30 +446,54 @@ as a fetch brings it*.
 - **THEN** that worker may still run the command until its item is published or handed off
 - **AND** the next cycle runs under the narrowed list
 
+#### Scenario: A worker that outlives its cycle keeps that cycle's commit
+
+- **WHEN** a worker started by a cycle that applied commit A still runs when a later cycle applies
+  commit B, which removes a command from the role's `commands`
+- **THEN** the worker may still run the command, and a worker the later cycle starts may not
+
 ### Requirement: `lore:config:<role>` opens on a refused read
 
-`lore:config:<role>` is a read-cleared condition, of the kind `stuck-conditions` defines. A refused
-read by any rank of the role SHALL open it where it is not open, naming the refused commit, which a
-refusal of another commit while it is open SHALL NOT change. Its report SHALL name the commit, the
-file that failed and the check it failed, except as *A lore read writes nothing of a private
-repository to a public state branch* forbids, and SHALL quote no value from the file.
+`lore:config:<role>` is a read-cleared condition, of the kind `stuck-conditions` defines, on the
+role's configuration. A refused lore read is the failing read that kind's rule speaks of, and one made
+while the condition is not open SHALL open it, naming the refused commit. While the condition is open, a refusal of another commit SHALL NOT change the
+commit it names.
 
 #### Scenario: One bad commit is one condition for the role
 
-- **WHEN** ranks 1, 2 and 3 of `backend` each refuse the same commit
-- **THEN** one condition, `lore:config:backend`, is open, and no condition names a rank
+- **WHEN** the `backend` process refuses the same commit at three cycle starts in a row
+- **THEN** one condition, `lore:config:backend`, is open, and it was opened once
 
 #### Scenario: A second refused commit does not change the one the condition names
 
-- **WHEN** `lore:config:backend` is open on commit R, and a rank refuses another commit S
+- **WHEN** `lore:config:backend` is open on commit R, and the process refuses a later commit S,
+  which descends from R
 - **THEN** the condition still names R
 
-### Requirement: `lore:config:<role>` clears on a passing read of the refused commit or a descendant
+#### Scenario: A new bad commit after a fix opens it again
 
-A passing read by any rank of the role SHALL clear `lore:config:<role>` where the commit read is
-the refused commit or descends from it. A passing read of any other commit SHALL NOT clear it,
-except as *`lore:config:<role>` also clears on a rank's passing read of its fetched head* says. The
-execution-log row that clears it names the commit whose read cleared it, the *clearing commit*.
+- **WHEN** `lore:config:backend` has cleared on a passing read of commit P, and a later commit
+  that descends from P fails the startup checks
+- **THEN** the process's refused read of the later commit opens `lore:config:backend`, and the
+  condition names the later commit
+
+### Requirement: `lore:config:<role>`'s report names commit, file and check
+
+The report of `lore:config:<role>` SHALL name the refused commit, the file that failed and the
+check it failed, except as *A private lore repository leaves no path in a public store* forbids,
+and SHALL quote no value from the file.
+
+#### Scenario: The report quotes no value from the refused file
+
+- **WHEN** `lore:config:backend` opens because `roles/backend.yaml` sets a key to a value
+  validation refuses
+- **THEN** its report names the commit, `roles/backend.yaml` and the check, and does not hold the
+  value
+
+### Requirement: `lore:config:<role>` clears on its commit or a descendant
+
+A lore read that passes SHALL clear `lore:config:<role>` only where the commit read is the refused
+commit or descends from it, or where *Once the refused commit is dropped, a passing read clears* says so. A passing read of any other commit SHALL leave it open.
 
 #### Scenario: A later passing commit clears the condition
 
@@ -425,158 +501,176 @@ execution-log row that clears it names the commit whose read cleared it, the *cl
   refused one and whose configuration passes
 - **THEN** the next cycle runs on that commit, and the condition clears with no probe item taken
 
-#### Scenario: A sibling rank's passing read clears it
+#### Scenario: A process behind the refused commit does not clear it
 
-- **WHEN** `lore:config:backend` is open, rank 1 of `backend` reads a commit that passes and
-  descends from the refused one, and rank 2 has not yet fetched it
-- **THEN** `lore:config:backend` clears
-- **AND** rank 2 applies that commit at its own next cycle start after its fetch
-
-#### Scenario: A rank behind the refused commit does not clear it
-
-- **WHEN** rank 1 of `backend` refuses a commit, opening `lore:config:backend`, and rank 2, which
-  has not yet fetched that commit, reads the commit before it, which passes
+- **WHEN** a `backend` process refused commit R, opening `lore:config:backend`, and then stopped
+- **AND** a second `backend` process starts on another server, in that server's lore checkout,
+  which was last updated before R landed, and its fetches fail, so that it reads the commit
+  before R, which passes
 - **THEN** `lore:config:backend` stays open
 
 #### Scenario: Another role's passing read does not clear it
 
-- **WHEN** `lore:config:backend` is open and the `frontend-1` process's read passes
+- **WHEN** `lore:config:backend` is open and the `frontend` process's read passes
 - **THEN** `lore:config:backend` stays open
 
-### Requirement: `lore:config:<role>` also clears on a rank's passing read of its fetched head
+### Requirement: Once the refused commit is dropped, a passing read clears
 
-A rank's passing read of its fetched head, the commit its own fetch last brought, SHALL also clear
-`lore:config:<role>` where all three hold: the refused commit is not in that head's history; that
-fetch started after the rank first knew the condition was open, from its own refusal or from the
-condition's rows in the execution log at a cycle start; and the rank's object store holds the
-refused commit. A rank that restarts learns again that the condition is open at its first cycle
-start.
+A passing read of the process's fetched head, the commit its own fetch last brought, SHALL also
+clear `lore:config:<role>` where the refused commit is not in that head's history, unless *A fetch from
+before the condition was known clears nothing* or *A checkout missing the refused commit clears
+nothing* stops it.
 
 #### Scenario: A force-push that drops the refused commit clears it
 
-- **WHEN** rank 1 of `backend` refuses a commit, opening `lore:config:backend`, and the lore
+- **WHEN** the `backend` process refuses a commit, opening `lore:config:backend`, and the lore
   branch is then force-pushed to a commit that does not descend from the refused one and passes
-- **AND** rank 1's fetch brings that commit
-- **THEN** rank 1's read of it passes, and `lore:config:backend` clears
+- **AND** the process's fetch brings that commit
+- **THEN** its read of it passes, and `lore:config:backend` clears
 
 #### Scenario: A force-push back to the refused commit's parent clears it
 
 - **WHEN** `lore:config:backend` is open on commit R, and the lore branch is force-pushed back to
   R's parent, which passes
-- **AND** a rank that holds R, and that knew the condition was open before its fetch started,
-  fetches that commit
-- **THEN** the rank's read of it passes, and `lore:config:backend` clears
+- **AND** the process, whose lore checkout's object store holds R and which knew the condition
+  was open before its fetch started, fetches that commit
+- **THEN** its read of R's parent passes, and `lore:config:backend` clears
 
-#### Scenario: A head fetched before the refusal clears nothing
+### Requirement: A fetch from before the condition was known clears nothing
 
-- **WHEN** `lore:config:backend` is open on commit R, still the branch's tip, and rank 2, on the
-  server where rank 1 refused R, holds R's object through the shared object store
-- **AND** rank 2's fetches have failed since before R landed, and it reads its own older head,
-  which passes
+A fetched head SHALL NOT clear `lore:config:<role>` by lacking the refused commit where the fetch
+that brought it started before the process first knew the condition was open, because such a head
+may predate the refused commit.
+
+#### Scenario: A head fetched before the process knew of the condition clears nothing
+
+- **WHEN** `lore:config:backend` is open on commit R, still the branch's tip, and another role's
+  process has fetched R into a lore checkout's object store, which every process of that
+  checkout shares
+- **AND** a `backend` process starts in that checkout, its own fetches fail from its start on,
+  and it reads its older head, which passes
 - **THEN** `lore:config:backend` stays open
 
-#### Scenario: A rank without the refused commit's object clears nothing by its head
+### Requirement: A checkout missing the refused commit clears nothing
+
+A fetched head SHALL NOT clear `lore:config:<role>` by lacking the refused commit where the lore
+checkout's object store lacks that commit, because the process then cannot tell whether the head's
+history holds it.
+
+#### Scenario: A head read where the refused commit is missing clears nothing
 
 - **WHEN** `lore:config:backend` is open on commit R, the branch is force-pushed to a commit that
-  drops R and passes, and a rank on another server, whose object store lacks R, reads it
-- **THEN** that rank's read passes, and `lore:config:backend` stays open
+  drops R and passes, and a `backend` process on another server, in a lore checkout whose object store
+  lacks R, fetches that commit and reads it
+- **THEN** that process's read passes, and `lore:config:backend` stays open
 
-#### Scenario: A restarted rank learns again that the condition is open
+### Requirement: A process learns that `lore:config:<role>` is open
 
-- **WHEN** `lore:config:backend` is open on commit R, and rank 2, which holds R, restarts
-- **THEN** rank 2 knows the condition is open from its first cycle start, by reading the
-  condition's rows in the execution log
-- **AND** a passing read of a head whose fetch started after that, which drops R, clears it
+A process first knows that `lore:config:<role>` is open at its own refusal of a commit, or at the
+first cycle start at which it reads, in the execution log on the state branch, that the condition
+is open, whichever comes first. A process that restarts SHALL learn it again in the same two ways.
 
-### Requirement: `lore:config:<role>` does not reopen on the refused commit or the clearing commit's history
+#### Scenario: A restarted process learns again that the condition is open
 
-A refused read SHALL NOT reopen a cleared `lore:config:<role>` where the commit read is the refused
-commit, or the clearing commit or one of its ancestors; the rank still refuses it and runs that
-cycle on its applied commit. This exception SHALL NOT cover a refusal by the App check, nor a read
-at process start.
+- **WHEN** `lore:config:backend` is open on commit R, and the `backend` process, which holds R,
+  restarts
+- **THEN** it knows the condition is open from its first cycle start, by reading the execution
+  log
+- **AND** when a fetch that starts after that cycle start brings a head without R, a passing
+  read of that head clears the condition
 
-#### Scenario: A rank that rereads the refused commit does not reopen it
-
-- **WHEN** rank 1 of `backend` passes on a fix that descends from the refused commit, clearing
-  `lore:config:backend`
-- **AND** rank 2's next cycle start comes before its fetch brings the fix, so it reads the
-  refused commit again and refuses it
-- **THEN** `lore:config:backend` stays clear
-- **AND** rank 2 runs that cycle on the commit its applied ref names, and applies the fix at its
-  next cycle start after its fetch brings it
-
-#### Scenario: A commit before the fix does not reopen it
-
-- **WHEN** `lore:config:backend` refused commit R, a later commit F descends from R and passes,
-  clearing it, and commit B between R and F also fails the startup checks
-- **AND** a rank whose fetch brought B but not yet F reads B
-- **THEN** the rank refuses B, and `lore:config:backend` stays clear
-
-#### Scenario: A restart on a stricter Igor reopens it
-
-- **WHEN** `lore:config:backend` cleared on a read of commit F, and a process whose applied
-  commit is E, older than F, restarts on an Igor whose startup checks refuse F but pass E
-- **THEN** `lore:config:backend` opens, naming F, and the process starts on E
-
-#### Scenario: A new bad commit after the fix reopens it
-
-- **WHEN** `lore:config:backend` has cleared on a passing read, and a later commit that
-  descends from that one fails the startup checks
-- **THEN** a rank's refused read of the later commit opens `lore:config:backend`, naming it
-
-### Requirement: A lore read that fails for a local reason is not a refused commit
+### Requirement: A read failed by git or the filesystem refuses no commit
 
 A lore read *fails for a local reason* where a git or filesystem operation that puts the commit in
 the process's working tree, or reads a file from it, fails, rather than a check on what the commit
 holds; such a read neither passes nor is refused. It SHALL NOT open or clear `lore:config:<role>`:
-the process SHALL run that cycle on its applied commit and read again at its next cycle start. At
-start it SHALL end the start with status 1, with no fallback to the applied commit.
+the process SHALL run that cycle on its applied commit and read again at its next cycle start.
 
 #### Scenario: A git lock fails one read and opens no condition
 
-- **WHEN** the `backend-2` process's cycle-start read fails because `packed-refs.lock` is held, and
+- **WHEN** the `backend` process's cycle-start read fails because `packed-refs.lock` is held, and
   its next cycle start's read passes
 - **THEN** it runs the first cycle on the commit its applied ref names, and opens no condition
 - **AND** `lore:config:backend` is neither opened nor cleared by the failed read
 
-#### Scenario: A local fault at start exits 1
+### Requirement: A start whose read fails for a local reason exits 1
+
+At start, a lore read that fails for a local reason SHALL end the start with status 1, with no
+fallback to the applied commit, because the applied commit would go into the same working tree.
+
+#### Scenario: A full disk at start exits 1
 
 - **WHEN** a process starts and its first lore read fails because the disk is full
 - **THEN** it exits with status 1, which the supervisor restarts, and does not exit 78
 - **AND** it does not start on its applied commit
 
-### Requirement: Three local faults in a row open `lore:read:<role>-<rank>`
+### Requirement: Three git or disk faults in a row open `lore:read:<role>`
 
 A cycle start is a *local fault* where its read fails for a local reason, or where its working tree
-cannot then be put back. After three in a row the process SHALL open the read-cleared condition
-`lore:read:<role>-<rank>`, whose report SHALL name the operation that failed and the kind of fault,
-and SHALL quote no path outside the lore checkout, no file's content and no text of git's error.
-The process's next cycle start that is not a local fault SHALL clear it.
+cannot be made to match the applied commit again after a read that was refused or failed. `lore:read:<role>` is a read-cleared condition, of the kind
+`stuck-conditions` defines, on the process's use of its working tree: each local fault counts as a failing read of that kind's rule, and three in a row SHALL open the
+condition.
 
 #### Scenario: Three local faults in a row open a condition for the process
 
-- **WHEN** the `backend-2` process's read fails at three cycle starts in a row because the disk is
+- **WHEN** the `backend` process's read fails at three cycle starts in a row because the disk is
   full
-- **THEN** `lore:read:backend-2` opens, naming the failed operation and a full disk, and
-  `lore:config:backend` is not opened
-- **AND** it clears at the process's next cycle start that is not a local fault, whether its read
-  passes or is refused
-- **AND** its report quotes no path outside the lore checkout
+- **THEN** `lore:read:backend` opens, and `lore:config:backend` is not opened
+
+#### Scenario: Three cycles with a stuck working tree open the condition
+
+- **WHEN** the `backend` process's working tree cannot be put back at three cycle starts in a row
+- **THEN** `lore:read:backend` opens
+- **AND** the process keeps working from memory
+
+### Requirement: `lore:read:<role>` clears at a cycle start without a fault
+
+`lore:read:<role>` SHALL clear at the process's next cycle start that is not a local fault, whether
+the lore read made there passes or is refused.
+
+#### Scenario: A refused read still clears the local-fault condition
+
+- **WHEN** `lore:read:backend` is open, the disk has space again, and the next cycle start's read
+  reaches the startup checks and is refused
+- **THEN** `lore:read:backend` clears, and `lore:config:backend` opens
+
+### Requirement: `lore:read:<role>`'s report quotes nothing from the server
+
+The report of `lore:read:<role>` SHALL name the operation that failed and the kind of fault, and
+SHALL quote no path outside the lore checkout, no file's content and no text of git's error,
+because the report is written to the state branch, which may be public.
+
+#### Scenario: A full disk is reported without a path
+
+- **WHEN** `lore:read:backend` opens because the disk is full
+- **THEN** its report names the failed operation and a full disk, and quotes no path outside the
+  lore checkout
+
+### Requirement: The lore conditions clear with no probe
+
+`lore:config:<role>` and `lore:read:<role>` SHALL each clear as its own requirements
+say, with no probe item taken and no cooldown waited: an exception to
+`stuck-conditions`' *A condition clears by not recurring, and a probe is what observes that*.
+
+#### Scenario: An open lore condition takes no probe
+
+- **WHEN** `lore:config:backend` has been open for longer than a condition's cooldown
+- **THEN** the role works no item to test whether the fault is gone, and the condition stays
+  open until the passing read that clears it
 
 ### Requirement: A removed seat file applies as soon as a fetch brings it
 
-When a fetch brings a commit that lacks a seat file the configuration in force holds, the process
-SHALL apply `seat-budget`'s *A removed seat file always takes effect* at once. Once any commit
-after the applied one, up to and including the fetched one, deletes a seat's file, that seat SHALL
-stay out of the configuration in force until a passing lore read holds it. A worker started while
-the removal applies SHALL either never receive the seat's token or be among the workers killed.
+When a fetch brings a commit that lacks a seat file the configuration in force holds, or brings
+several commits of which one deletes such a file, the process SHALL apply the removal at once, as
+an exception to the wait for a cycle start's lore read in `seat-budget`'s *A removed seat file
+always takes effect*.
 
 #### Scenario: A removal reaches a running worker within one poll interval
 
 - **WHEN** a person merges a commit removing `seats/bob.yaml` while a worker has been using `bob`
   for an hour
-- **THEN** within one poll interval, mid-cycle, the process applies the removal, as #171
-  specifies, and keeps running
+- **THEN** within one poll interval, mid-cycle, the process ends that worker, as `seat-budget`
+  says of a removed seat, and the process itself keeps running
 
 #### Scenario: A removal in a refused commit still applies, and stays
 
@@ -585,22 +679,18 @@ the removal applies SHALL either never receive the seat's token or be among the 
 - **THEN** the removal of `bob` applies as soon as the fetch brings it, and the configuration the
   process keeps does not hold `bob`
 
-#### Scenario: A seat re-added in a refused commit stays out
-
-- **WHEN** a refused commit removes `seats/bob.yaml`, and a later commit that adds it back is
-  refused too
-- **THEN** `bob` stays out of the configuration in force until a read that passes holds it
-
 #### Scenario: A force-pushed branch that drops a seat file still removes it
 
 - **WHEN** the lore branch is force-pushed to a commit that does not descend from the applied
   commit and lacks `seats/bob.yaml`
 - **THEN** the removal of `bob` applies after the fetch
 
-#### Scenario: A worker starting during the removal does not keep the seat
+#### Scenario: A seat file deleted and added back within one fetch is removed
 
-- **WHEN** the process starts a worker on `bob` while it applies the removal of `seats/bob.yaml`
-- **THEN** that worker either never receives `bob`'s token or is killed with the others
+- **WHEN** one fetch brings a commit that deletes `seats/bob.yaml` and a later one that adds it
+  back, as a revert does
+- **THEN** the removal of `bob` applies after the fetch, and `bob` comes back into the
+  configuration in force at the next passing read
 
 #### Scenario: A process with no applied ref removes nothing
 
@@ -608,58 +698,96 @@ the removal applies SHALL either never receive the seat's token or be among the 
   which an earlier commit of the branch deleted and a later one added back
 - **THEN** its configuration in force holds `bob`, since it has nothing in force to remove from
 
+### Requirement: A worker started during a removal does not keep the seat
+
+A worker started while the process applies a seat's removal SHALL either never receive the seat's
+token or be among the workers the removal ends.
+
+#### Scenario: A worker starting during the removal does not keep the seat
+
+- **WHEN** the process starts a worker on `bob` while it applies the removal of `seats/bob.yaml`
+- **THEN** that worker either never receives `bob`'s token or is ended with the others
+
+### Requirement: A removed seat stays out until a passing read holds it
+
+Once a fetch has brought a removal that *A removed seat file applies as soon as a fetch brings it*
+applies, that seat SHALL stay out of the configuration in force, through later refused reads, until a
+passing lore read holds its file.
+
+#### Scenario: A seat re-added in a refused commit stays out
+
+- **WHEN** a refused commit removes `seats/bob.yaml`, and a later commit that adds it back is
+  refused too
+- **THEN** `bob` stays out of the configuration in force until a read that passes holds it
+
 ### Requirement: Processes apply new commits independently
 
 Each `igor serve` process SHALL apply the newest commit it has fetched at its own cycle start, with
-no agreement among processes about which commit applies. Two processes of one role MAY run on
-different commits until each has fetched and started a cycle.
+no agreement among the processes sharing a lore checkout or a lore repository about which commit
+applies. Two roles' processes MAY run on different commits until each has fetched and started a
+cycle.
 
-#### Scenario: Two ranks may apply different commits for a while
+#### Scenario: Two roles may apply different commits for a while
 
-- **WHEN** a commit lands while ranks 1 and 2 of `backend` run, and rank 1 starts a cycle first
-- **THEN** rank 1 runs a cycle on the new commit while rank 2 is still on the old one
-- **AND** rank 2 applies the new commit at its own next cycle start after its fetch
+- **WHEN** a commit lands while the `backend` and `frontend` processes run, and the `backend`
+  process starts a cycle first
+- **THEN** the `backend` process runs a cycle on the new commit while the `frontend` process is
+  still on the old one
+- **AND** the `frontend` process applies the new commit at its own next cycle start after its
+  fetch
 
 ### Requirement: A pull can be forced with SIGHUP
 
-An `igor serve` process SHALL handle `SIGHUP` from its first moment by fetching at once, and SHALL
-apply what that fetch brings as it applies any fetch. The signal SHALL NOT end the process or
-interrupt a worker. The shipped systemd unit SHALL set `ExecReload=` to send the process `SIGHUP`,
-and under the shipped compose file `docker compose kill -s HUP <service>` SHALL reach it the same
-way.
+An `igor serve` process SHALL install its `SIGHUP` handler before it reads its configuration or
+makes any network call. On `SIGHUP` it SHALL fetch at once, and SHALL apply what that fetch brings
+as it applies any fetch. The signal SHALL NOT end the process or interrupt a worker.
 
 #### Scenario: A SIGHUP during start does not end the process
 
-- **WHEN** `igor serve` receives `SIGHUP` before its first cycle
-- **THEN** it keeps starting, and makes the fetch its start makes
+- **WHEN** `igor serve` receives `SIGHUP` after it has installed its handler and before its first
+  cycle
+- **THEN** it keeps starting; the fetch its start makes anyway answers the signal, and no second
+  fetch is required
+
+#### Scenario: A SIGHUP forces a fetch
+
+- **WHEN** an operator sends the `backend` process `SIGHUP` right after a merge
+- **THEN** the process fetches at once, and applies the commit at its next cycle start
+- **AND** the process keeps running and its worker is not interrupted by the signal
+
+### Requirement: The shipped unit and compose file can send the signal
+
+The shipped systemd unit SHALL set `ExecReload=` to send the process `SIGHUP`, and under the
+shipped compose file `docker compose kill -s HUP <service>` SHALL send the `igor serve` process `SIGHUP` too.
 
 #### Scenario: A reload forces a fetch
 
-- **WHEN** an operator runs `systemctl reload igor@backend-1` right after a merge
-- **THEN** the process fetches at once, and applies the commit at its next cycle start
-- **AND** the process keeps running and its worker is not interrupted by the signal
+- **WHEN** an operator runs `systemctl reload igor@backend` right after a merge
+- **THEN** the process fetches at once and keeps running
 
 #### Scenario: Compose forces a fetch the same way
 
 - **WHEN** an operator runs `docker compose kill -s HUP backend` under the shipped compose file
 - **THEN** the process fetches at once and keeps running
 
-### Requirement: Igor posts at most one notice for each seat-file change it applies
+### Requirement: Igor announces each applied seat-file change at most once
 
 When an `igor serve` process's lore read passes, it SHALL compare the seat files of the commit it
 reads with those of its applied commit, before moving the applied ref. For each seat file the new
-commit changes and still holds at the same path, and each it adds, Igor SHALL post one notice
-@-mentioning the seat's owner, except as the five seat-notice requirements after this one say.
+commit changes and still holds at the same path, and each it adds, Igor SHALL post one notice @-mentioning the owner or owners that *A seat notice
+mentions the owner from before the change* names, except as the other seat-notice requirements say.
 
 #### Scenario: A workflow mention before the merge does not stop the notice
 
-- **WHEN** #171's workflow mentioned `@bob` on a pull request's first push, and a maintainer's
-  later push changes `seats/bob.yaml` again before the merge
-- **THEN** Igor's notice after the merge mentions `@bob`
+- **WHEN** `seat-budget`'s seat-notice workflow mentioned `@bob` on a maintainer's pull request
+  that changes `seats/bob.yaml`, and the pull request is merged
+- **THEN** Igor's notice after the merge mentions `@bob` too: the workflow's earlier mention
+  does not replace Igor's
 
 #### Scenario: A token changed back is announced again
 
-- **WHEN** a merged commit changes `seats/bob.yaml` back to a content it held before
+- **WHEN** a pull request opened and pushed by a maintainer who is not the seat's owner is
+  merged, and its commit changes `seats/bob.yaml` back to a content it held before
 - **THEN** a notice for that commit is posted
 
 #### Scenario: An added seat file is announced to its owner
@@ -681,11 +809,9 @@ commit changes and still holds at the same path, and each it adds, Igor SHALL po
 
 ### Requirement: Only a seat id's file, changed or added, gets a seat notice
 
-Only a file named `seats/<id>.yaml` with a seat id's form SHALL get a notice. A seat file is
-*added* where the most recent commit that changed it created it, that commit's first parent holding
-no file at that path, whatever the applied commit held there. A deleted file, or a renamed one that
-git's rename detection pairs with a deleted one, SHALL get none, and a process with no applied ref
-compares and posts nothing.
+Only a file named `seats/<id>.yaml` with a seat id's form SHALL get a notice. A deleted file SHALL get none, neither SHALL a file at a new path that git's rename detection pairs
+with a deleted one, and a process
+with no applied ref SHALL compare and post nothing.
 
 #### Scenario: A deleted seat file gets no notice from Igor
 
@@ -710,11 +836,34 @@ compares and posts nothing.
   start
 - **THEN** it compares no seat files, and posts no seat notice
 
+### Requirement: A seat file's changing commit decides its notice
+
+Igor SHALL take as a seat file's *changing commit* the most recent commit, on the first-parent
+history of the commit read, in which the file differs from the file in that commit's own first
+parent or exists in only one of the two, and
+SHALL count the file as *added* where that commit's first parent holds no file at that path,
+whatever the applied commit held there.
+
+#### Scenario: A merge commit that brings a change is its changing commit
+
+- **WHEN** a pull request changing `seats/bob.yaml` is merged with a merge commit, and no later
+  commit on the branch touches the file
+- **THEN** the merge commit is the file's changing commit
+
+#### Scenario: A file the applied commit held can still be added
+
+- **WHEN** the applied commit holds `seats/bob.yaml`, one later commit deletes it and another adds
+  it back, and a process applies both at once
+- **THEN** the file counts as added, since the first parent of its changing commit holds no file
+  at that path
+
 ### Requirement: A seat notice mentions the owner from before the change
 
-For a changed file the owner is the one the file names in the first parent of the most recent
-commit that changed it, and Igor SHALL also mention the owner the applied commit names where it
-differs; for an added file it is the owner the file names.
+For a changed file Igor SHALL mention the owner the file names in its changing commit's first
+parent, and also the owner the file names in the applied commit where that is another person. For
+an added file Igor SHALL mention the owner the file names, and also the owner a removed file at
+that path last named, as `seat-budget`'s *A seat file added back also tells the owner it last
+named* requires.
 
 #### Scenario: The owner a superseded commit replaced is still told
 
@@ -734,24 +883,30 @@ differs; for an added file it is the owner the file names.
   request that adds it again with the ciphertext it held before, which is merged
 - **THEN** Igor's notice after the merge mentions `@bob`, the owner the added file names
 
-### Requirement: A seat notice says the change landed, on the pull request or commit that brought it
+### Requirement: A seat notice goes where its change landed
 
-Each notice SHALL say that the change has landed and is the one Igor now reads. It SHALL go on the
-merged pull request that brought the most recent commit to change the file, or, where no pull
-request brought that commit, on the commit as a commit comment.
+Each notice SHALL say that the change has landed and that Igor now reads the file as changed. It SHALL go on the
+merged pull request that brought the file's changing commit, or, where no pull request brought
+that commit, on the commit as a commit comment.
+
+#### Scenario: A merged pull request's change is announced on it
+
+- **WHEN** a pull request changing `seats/bob.yaml`, opened and pushed by a maintainer who is not the
+  seat's owner, is merged
+- **THEN** the notice is a comment on that pull request, saying that the change has landed and
+  that Igor now reads the file as changed
 
 #### Scenario: A change pushed without a pull request is announced on its commit
 
 - **WHEN** a commit changing `seats/bob.yaml` reaches the branch without a pull request
 - **THEN** the notice goes on that commit as a commit comment
 
-### Requirement: A seat notice does not mention an owner who pushed the change themselves
+### Requirement: A notice skips an owner who opened and pushed the change
 
 Igor SHALL NOT mention an owner who both opened the pull request a notice goes on and made the push
-that brought into it the most recent commit to change the file, nor an `owner` without a GitHub
-login's form. Where a squash or rebase merge made that commit, the push judged is the one that
-brought the pull request's own last commit changing the file. Where these rules leave no one to
-mention, Igor SHALL post no notice.
+that brought the file's changing commit into it. Where a squash or rebase merge made the changing commit, Igor SHALL instead find the last of
+the pull request's own commits that changes the file, and judge the push that brought that commit
+into the pull request.
 
 #### Scenario: A maintainer's push to the lender's pull request is announced to the lender
 
@@ -771,25 +926,52 @@ mention, Igor SHALL post no notice.
   himself, and it is merged
 - **THEN** Igor posts no notice mentioning `@bob`
 
+### Requirement: Where Igor cannot learn who pushed, the owner is mentioned
+
+Where Igor cannot learn who made the push that *A notice skips an owner who opened and pushed the change* judges, it SHALL mention the owner.
+
+#### Scenario: A push whose author cannot be learned is announced
+
+- **WHEN** `bob` opened the merged pull request that changed `seats/bob.yaml`, and GitHub does not
+  tell Igor who pushed the commit that last changed the file
+- **THEN** the notice mentions `@bob`
+
+### Requirement: A notice with no one to mention is not posted
+
+Igor SHALL NOT mention an `owner` without a GitHub login's form. Where the seat-notice requirements
+leave no one to mention, Igor SHALL post no notice.
+
 #### Scenario: An owner that is not a GitHub login gets no notice
 
 - **WHEN** a merged commit changes `seats/ops.yaml`, whose `owner` before the change is
   `Operations Team`
 - **THEN** Igor posts no notice for it
 
-### Requirement: A record on the state branch keeps a seat notice from being posted twice
+### Requirement: A state-branch record keeps a seat notice from posting twice
 
 Before posting, the process SHALL create a record on the state branch named by the seat's id and
-the most recent commit that changed the file, with a call that fails if it exists, and SHALL NOT
-post where it already existed. A call that failed otherwise SHALL be tried again at each later
-passing read while the process runs. Where no process crashes between creating the record and
-posting, exactly one notice SHALL be posted for each applied change that leaves someone to mention.
+the file's changing commit, with a call that fails if the record exists, and SHALL NOT post where
+it already existed. So each applied change gets at most one notice, however many processes apply
+it.
 
 #### Scenario: A rotated token is announced once
 
-- **WHEN** a pull request a maintainer opened and pushed, changing `seats/bob.yaml`, is merged,
-  and three processes on two servers each apply the commit
+- **WHEN** a pull request changing `seats/bob.yaml`, opened and pushed by a maintainer who is not the
+  seat's owner, is merged,
+  and the processes of three roles on two servers each apply the commit
 - **THEN** exactly one notice @-mentioning `bob`'s owner is posted, on that pull request
+
+#### Scenario: A crash between the record and the post loses the notice
+
+- **WHEN** a process creates a notice's record and crashes before it posts the notice
+- **THEN** no process posts that notice: the process that created the record no longer runs to
+  try the post again, and every other process finds the record already there
+
+### Requirement: A failed record call or post is tried again
+
+A record call that failed for a reason other than the record existing, and a post that failed
+after its record was created, SHALL each be tried again at each later passing read while the
+process runs.
 
 #### Scenario: A record call that failed for another reason is tried again
 
@@ -814,20 +996,23 @@ checkout's working tree as it finds it, uncommitted edits included.
 - **WHEN** a developer edits `roles/backend.yaml` without committing and runs `igor run backend`
 - **THEN** the run uses the edited file, and nothing is fetched
 
-### Requirement: Igor reads the lore repository's and the store's visibility as `visibility-guard` does
+### Requirement: Igor judges lore visibility by `visibility-guard`'s rule
 
-The *store* is the repository `igor.config.yaml` names as `destination`, whose state branch holds
-Igor's records. Igor SHALL read the lore repository's and the store's visibility as
-`visibility-guard`'s *A private repository is never worked through a public lore store* reads a
-worked repository's and the store's. An `internal` repository counts as private. Where GitHub does
-not answer one or both visibility reads, Igor SHALL write its records as for a private lore
-repository.
+Igor SHALL read the visibility of the lore repository and of the
+store by the rule that `visibility-guard`'s *A private repository is never worked through a public
+lore store* gives for a worked repository and the store, and SHALL count an `internal` repository
+as private, as that rule does.
 
 #### Scenario: An internal lore repository counts as private
 
 - **WHEN** the lore repository is `internal`, the store is public, and a commit fails the startup
   checks on `seats/bob.yaml`
 - **THEN** the condition's report on the state branch does not name `seats/bob.yaml`
+
+### Requirement: An unanswered visibility read counts as private
+
+Where GitHub does not answer the visibility read of the lore repository, of the store, or of both,
+Igor SHALL write its records as it does for a private lore repository and a public store.
 
 #### Scenario: A visibility read GitHub does not answer writes as for a private lore repository
 
@@ -841,13 +1026,11 @@ repository.
   store's visibility read
 - **THEN** the condition's report on the state branch does not name `seats/bob.yaml`
 
-### Requirement: A lore read writes nothing of a private repository to a public state branch
+### Requirement: A private lore repository leaves no path in a public store
 
 Where the lore repository is private and the store public, every record this capability writes to
 the state branch SHALL name a commit only by its id, a seat only by its id and a failed check only
-by its name, and SHALL hold no path, file content, commit message or text of git's error. This
-requirement SHALL take precedence over every other requirement of this capability that names a
-file, a path or git's error in a record.
+by its name, and SHALL hold no path, file content, commit message or text of git's error.
 
 #### Scenario: A refused commit in a private lore repository opens a condition with no path
 
