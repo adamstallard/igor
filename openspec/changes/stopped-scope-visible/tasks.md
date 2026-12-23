@@ -6,9 +6,9 @@
 - [x] 0.2 `condition-backoff` has archived, so this change's `stuck-conditions` delta adds to an
       in-force spec
 - [ ] 0.3 This change is archived before #208 (`lore-pull`) is, as issue #204 orders
-- [ ] 0.4 The budget lines wait for what they read: #143's reserve line and holding-back state,
-      and #171's undecryptable-seat line and read-cleared condition. Build section 3 after both
-      are built. Sections 1 and 2 wait for what they name: #171's read-cleared kind, #175's
+- [ ] 0.4 Build section 3 only once the code of #143 and of #171 is built. The seat's line in
+      `igor budget` adds to #143's headroom for each window and to #171's unreadable and
+      not-checked lines, and it names #171's read-cleared conditions. Sections 1 and 2 wait for what they name: #171's read-cleared kind, #175's
       instance condition and start checks, #242's startup refusals, and #174's skills check;
       a check not yet built is left out of task 1.3's list until it is
 
@@ -149,19 +149,21 @@
 
 ## 3. The seat's line in `igor budget`
 
-- [ ] 3.1 `renderBudget` prints a stopped seat once, on the seat's own line, naming the cure key
-      and what clears it — the shape the unreadable-credential line already uses
-- [ ] 3.2 Distinct from unreadable, from `condition-backoff`'s provider-refused line, and
-      from no headroom or no unreset reading; a stopped seat with headroom shows both its headroom
-      and its stop, against the seat's reserve line as #143's `igor budget` reports it: per role where a role reserves more. A seat
-      whose only open condition is that Igor could not decrypt its file (#171), and that the
-      command cannot decrypt either, goes on the unreadable-credential line, or, where the command
-      cannot read the key file that decrypts
-      seat files (#171's `seatKey`), as not checked; either line names the decryption failure and the condition
+- [ ] 3.1 `renderBudget` names each open seat-scoped condition on its seat's own line by its
+      cure key, and states beside the key what clears the condition and whether it stops the
+      seat. Those two facts come from the condition's kind. The line has no word of its own for
+      a stopped seat: each condition named on it says whether it stops the seat
+- [ ] 3.2 Naming a condition removes nothing from the seat's line. What `stuck-conditions`'
+      *Reporting tells a refused credential from an unreadable one, and clears nothing*
+      requires, #171's unreadable and not-checked lines, and #143's headroom for each window
+      all stay as their requirements have them
 - [ ] 3.3 A condition on a role or on the Igor's own App credential puts nothing in the report
-- [ ] 3.4 Tests: each of the states above rendered side by side in one report, so the wordings
-      are compared rather than asserted one at a time. Each test names its scenario with
-      `@scenario seat-budget: <Scenario name>`
+- [ ] 3.4 Tests of the seat's line, over one rendered report that holds four seats: one whose
+      refused-credential condition is open; one whose `seat:<id>:decrypt` is open; one with
+      both open; and one whose refused-credential condition is open while the seat has
+      headroom in both windows. Two further tests: task 3.3's, and that reading the budget
+      changes no condition. Each test names its scenario with `@scenario seat-budget:
+      <Scenario name>`
 - [ ] 3.5 Tests that read `deploy/igor.service` and `deploy/docker-compose.yml` and assert the
       settings the requirements name. Each test is tagged with the scenario its setting stands
       for:

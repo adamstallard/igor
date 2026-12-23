@@ -1,89 +1,53 @@
 ## ADDED Requirements
 
-### Requirement: A seat a condition has stopped reads as stopped
+### Requirement: A seat's line names each open condition on the seat
 
-Budget reporting SHALL show a seat that an open condition has stopped on a line of the seat's
-own that says it is stopped, except as *Not every open condition on a seat shows it as stopped*
-says. The line SHALL give the cure key of each open condition on the seat and what would clear
-it, and the headroom the seat still has against each reserve that applies to it.
+For each open condition scoped to a seat, budget reporting SHALL name the condition on that
+seat's own line by its cure key, such as `seat:<id>:credential`. Beside the key the line SHALL
+state what clears the condition and whether the condition stops the seat: the same two facts
+that the requirement defining the condition's kind states. Budget reporting SHALL remove
+nothing from the seat's line that another requirement puts there.
 
-#### Scenario: A stopped seat says so on its own line
+#### Scenario: A refused credential is named as stopping the seat
 
-- **WHEN** an operator inspects the budget and a condition has stopped a seat
-- **THEN** the report says so once for that seat, naming the cure key and what would clear it
+- **WHEN** an operator inspects the budget and a seat's `seat:<id>:credential`, its
+  refused-credential condition, is open
+- **THEN** the seat's line names `seat:<id>:credential` and says that it stops the seat
+- **AND** it says what clears the condition, as `stuck-conditions`' *A condition clears by not
+  recurring, and a probe is what observes that* and *A seat probe counts toward its seat's
+  credential condition, and clears it when it gets an event* have it; the second is a
+  requirement of #143 (`read-seat-windows-from-the-stream`), an open change that archives
+  before this one
+- **AND** the line still holds what `stuck-conditions`' *Reporting tells a refused credential
+  from an unreadable one, and clears nothing* requires of it
 
-#### Scenario: A seat stopped on its unreadable token says both
+#### Scenario: A read-cleared condition is named as stopping nothing
 
-- **WHEN** a seat's token cannot be read, and the condition that opens on it, one no later read
-  clears, has stopped the seat
-- **THEN** the seat's line shows it as stopped, naming the condition, and also says its credential
-  could not be read
+- **WHEN** an operator who can read the key file that decrypts seat files runs `igor budget`,
+  and a seat's only open condition is `seat:<id>:decrypt`; #171 (`seat-files`), an open change
+  that archives before this one, opens it as a read-cleared condition in *A failed decryption
+  opens `seat:<id>:decrypt` on the seat*
+- **THEN** the seat's line names `seat:<id>:decrypt`, and says that it clears when a lore read
+  by Igor decrypts the seat's file
+- **AND** it says that the condition stops nothing, as #171's *A read-cleared condition opens
+  on a failing read and clears on a passing one* has every condition of that kind; the seat is
+  out of use because Igor cannot read its token, not because a condition stops it
+- **AND** the line still shows the seat as unreadable, as #171's *A seat Igor cannot decrypt is
+  unreadable and passed over* requires
 
-#### Scenario: A stopped seat the command cannot decrypt says both
+#### Scenario: Two conditions on one seat are each named
 
-- **WHEN** a stopped seat is one whose credential #171 keeps in an encrypted seat file, and the
-  operator running `igor budget` cannot read the key file that decrypts seat files
-- **THEN** the seat's line shows it as stopped, naming each open condition, and also says it was
-  not checked, as #171 requires
+- **WHEN** a seat's `seat:<id>:credential` and its `seat:<id>:decrypt` are both open
+- **THEN** the seat's line names both keys, and says of each what clears it
+- **AND** it says that `seat:<id>:credential` stops the seat and that `seat:<id>:decrypt` stops
+  nothing
 
-#### Scenario: A role's larger reserve sets a stopped seat's headroom
+#### Scenario: A seat under a condition still shows its headroom
 
-- **WHEN** a stopped seat declares reserve 0, and a role it serves declares reserve 0.3
-- **THEN** that role's headroom on the seat is shown against the reserve of 0.3 that #171's *A
-  role may hold back more of a seat than the seat does* sets for the role on that seat
-
-#### Scenario: Stopped is not out of headroom
-
-- **WHEN** a stopped seat still has headroom in both windows
-- **THEN** the report shows the seat's headroom against the reserve that applies, and the stop
-  that is keeping the seat unspent
-
-#### Scenario: Stopped is not awaiting a reading, nor holding back
-
-- **WHEN** one seat is stopped, a second has no reading of its windows taken since they last
-  reset, and a third has only its reserve left in its windows, the state #143 calls holding back
-- **THEN** the report shows three different states, one on each seat's line
-
-### Requirement: Not every open condition on a seat shows it as stopped
-
-A seat whose open conditions are all of the kind #171 calls read-cleared SHALL be shown as #171
-shows a seat with such a condition, naming each open condition, and not as stopped. A seat whose
-only open condition is its refused credential SHALL be shown as *A seat stopped only by a
-refused credential keeps that line* says.
-
-#### Scenario: A seat Igor could not decrypt reads as unreadable
-
-- **WHEN** a seat's only open condition is that Igor could not decrypt its seat file, and the
-  command running the report cannot decrypt it either: in one case decryption fails with the key
-  file the command read, and in another the command cannot read the key file
-- **THEN** the report shows the seat as unreadable in the first case and as not checked in the
-  second, as #171 requires, naming the condition in both
-- **AND** it does not show the seat as stopped
-
-#### Scenario: A malformed seat file's seat reads as #171 shows it
-
-- **WHEN** a seat's only open condition is `seat:<id>:file`, for its malformed seat file
-- **THEN** the report shows the seat as #171 shows a seat whose file Igor rejected as malformed,
-  naming the condition
-- **AND** it does not show the seat as stopped
-
-### Requirement: A seat stopped only by a refused credential keeps that line
-
-A seat whose only open condition is its refused credential SHALL be shown on the
-refused-credential line of `stuck-conditions`' *Reporting tells a refused credential from an
-unreadable one, and clears nothing*, not on the line that says it is stopped, because the
-refused-credential line already says what stopped it. The line SHALL name the condition.
-
-#### Scenario: A refused credential alone keeps its own line
-
-- **WHEN** a seat's only open condition is its refused credential
-- **THEN** the report shows it on the refused-credential line, not on the stopped line
-
-#### Scenario: A refused credential beside another condition is a stop
-
-- **WHEN** a seat has its refused-credential condition open, which stops it, and a second
-  condition on the seat, such as Igor failing to decrypt its seat file
-- **THEN** the report shows the seat on the line that says it is stopped, naming both conditions
+- **WHEN** a seat's `seat:<id>:credential` is open, and the seat still has headroom in its
+  session window and in its weekly window
+- **THEN** the seat's line names the condition and still shows the headroom of each of the two
+  windows, as `seat-budget`'s *Budget reporting states what each seat has left* requires
 
 ### Requirement: Only a seat's conditions appear in budget reporting
 
