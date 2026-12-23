@@ -11,7 +11,7 @@ or logged.
 
 #### Scenario: The longer of two registered secrets is replaced whole
 
-- **WHEN** one registered secret holds another, and text quotes the longer one
+- **WHEN** one registered secret holds another, and text holds the longer one
 - **THEN** credential redaction replaces the longer one whole with one `[redacted]`
 
 #### Scenario: A short seat token is not matched by value
@@ -21,14 +21,16 @@ or logged.
 
 #### Scenario: A registered secret is redacted JSON-escaped and URL-encoded
 
-- **WHEN** text quotes a registered secret inside a JSON string or a URL's query
+- **WHEN** text holds a registered secret, JSON-escaped inside a JSON string or URL-encoded inside
+  a URL's query
 - **THEN** credential redaction replaces the escaped or encoded secret with `[redacted]`
 
 #### Scenario: Text redacted twice is redacted once
 
-- **WHEN** `PLACEHOLDER_API_KEY` in the Igor's environment, a variable credential redaction
-  matches by its value, holds `redacted`, and credential redaction runs over a text it has
-  already redacted
+- **WHEN** the environment of the Igor, one running instance of this service, holds
+  `PLACEHOLDER_API_KEY` with the value `redacted`, which is part of the text `[redacted]` and
+  sits under a name credential redaction matches by value, and credential redaction runs over
+  a text it has already redacted
 - **THEN** the text is unchanged
 
 #### Scenario: Text holding no secret is unchanged
@@ -39,34 +41,36 @@ or logged.
   in the environment
 - **THEN** it changes none of them
 
-### Requirement: Every secret the Igor obtains is registered before it can be quoted
+### Requirement: Each listed secret is registered before text can hold it
 
-Code that obtains a secret SHALL register it (`rememberSecret`) before it can be quoted, for the
-process's life unless an expiry is stated here: each seat token the Igor reads; the App's private
-key, whole and per base64 line; its signed JWT and each installation token it mints, until each
-expires; and each credential put in a worker's environment.
+Code obtaining a listed secret SHALL register it (`rememberSecret`) before text the Igor writes
+or posts can hold it: each seat token the Igor reads; its GitHub App's private key, whole and per
+base64 line; each credential put in a worker's environment; the App's signed JWT; each
+installation token it mints. The last two SHALL stay registered until each expires, the others
+for the process's life.
 
 #### Scenario: A seat token is redacted by its value
 
-- **WHEN** a seat's token comes from a variable named `SEAT_A`, a name holding no credential word,
-  and text quotes the token
+- **WHEN** the token of a seat, a Claude subscription the Igor uses, comes from a variable named
+  `SEAT_A`, a name holding none of the credential words `TOKEN`, `KEY`, `SECRET`, `PASSWORD` and
+  `CREDENTIAL`, and text holds the token
 - **THEN** credential redaction replaces it with `[redacted]`
 
 #### Scenario: A removed seat's token is still redacted
 
 - **WHEN** a seat whose token was read is removed from the configuration, and text later
-  quotes that token
+  holds that token
 - **THEN** credential redaction replaces it with `[redacted]`
 
 #### Scenario: A line of the App's private key is redacted
 
-- **WHEN** text quotes one base64 line of the App's private key, behind a diff's `-` or a
-  `cat -n` line number
+- **WHEN** text holds one base64 line of the App's private key, after a prefix on the same
+  line: a diff's `-`, or a `cat -n` line number and its tab
 - **THEN** credential redaction replaces that line, and keeps the prefix in front of it
 
 #### Scenario: The App's whole private key is redacted
 
-- **WHEN** text quotes the App's whole private key, from its `BEGIN` line to its `END` line
+- **WHEN** text holds the App's whole private key, from its `BEGIN` line to its `END` line
 - **THEN** credential redaction replaces the whole key, those two lines included, with one
   `[redacted]`
 
@@ -74,14 +78,16 @@ expires; and each credential put in a worker's environment.
 
 - **WHEN** a secret with no token shape, such as the App's JWT, was registered with an expiry, and
   that time has passed
-- **THEN** credential redaction leaves text quoting it unchanged; a token with one of the shapes
+- **THEN** credential redaction leaves text holding it unchanged; a token with one of the shapes
   that *Credential redaction also matches tokens by their exact shape* lists would still be
   matched by its shape
 
 #### Scenario: A credential handed to a worker is redacted
 
 - **WHEN** a seat names no token, so the worker's environment is given the Igor's own
-  `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY`, and text quotes that credential
+  `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY`, and credential redaction then runs over text
+  holding that credential, reading an environment that holds neither variable, so that only the
+  registration can match it
 - **THEN** credential redaction replaces it with `[redacted]`
 
 ### Requirement: A credential-named environment variable is matched by its value, unless its name marks a path
@@ -95,19 +101,19 @@ never where the value is shorter than 8 characters.
 #### Scenario: A credential-named variable's value is redacted
 
 - **WHEN** a variable named `DEPLOY_KEY` in the Igor's environment holds `opensesame42`, and
-  text quotes that value
+  text holds that value
 - **THEN** credential redaction replaces it with `[redacted]`
 
 #### Scenario: A credential-named variable ending in `_FILE` or `_PATH` is not matched
 
 - **WHEN** variables named `GITHUB_APP_PRIVATE_KEY_FILE` and `SECRET_PATH` in the Igor's
-  environment each hold a path, and text quotes both paths
+  environment each hold a path, and text holds both paths
 - **THEN** credential redaction leaves the text unchanged
 
 #### Scenario: CREDENTIALS_DIRECTORY is not matched
 
 - **WHEN** `CREDENTIALS_DIRECTORY` in the Igor's environment holds the directory in which systemd
-  put the credentials of the unit the Igor runs as, and text quotes a path inside it
+  put the credentials of the unit the Igor runs as, and text holds a path inside it
 - **THEN** credential redaction leaves the text unchanged
 
 ### Requirement: A proxy URL in the Igor's environment is registered each time credential redaction runs
@@ -128,7 +134,7 @@ treated as one such value, in case a proxy URL was written into it.
 #### Scenario: A proxy URL under another variable name is redacted
 
 - **WHEN** `https_proxy`, `ALL_PROXY` or `NO_PROXY` in the Igor's environment holds
-  `http://user:<password>@proxy:3128`, and text quotes the password
+  `http://user:<password>@proxy:3128`, and text holds the password
 - **THEN** credential redaction replaces the password with `[redacted]`
 
 ### Requirement: A proxy value that does not parse as a URL is still registered
@@ -143,13 +149,13 @@ as git prints it in an error.
 #### Scenario: A proxy value git refuses as malformed is redacted whole
 
 - **WHEN** `HTTPS_PROXY` holds `http://svc:<pass/word>@proxy:3128`, whose password has a raw `/`,
-  and text quotes git's error `Invalid proxy URL '<the whole value>'`
+  and text holds git's error `Invalid proxy URL '<the whole value>'`
 - **THEN** credential redaction replaces the whole value with `[redacted]`
 
 #### Scenario: A malformed proxy value that ends in a carriage return is redacted
 
 - **WHEN** `HTTPS_PROXY` holds `http://svc:<pass/word>@proxy:3128` followed by a carriage return,
-  and text quotes git's error, which prints the value with `?` in place of the carriage return
+  and text holds git's error, which prints the value with `?` in place of the carriage return
 - **THEN** credential redaction replaces the value as git prints it with `[redacted]`
 
 #### Scenario: A bare name that ends at its `@` is not registered
@@ -173,12 +179,12 @@ the password is empty, also `<user>:@<host>`; and the whole URL.
 
 #### Scenario: A proxy's password is redacted
 
-- **WHEN** `HTTPS_PROXY` is `http://user:<password>@proxy:3128`, and text quotes the password
+- **WHEN** `HTTPS_PROXY` is `http://user:<password>@proxy:3128`, and text holds the password
 - **THEN** credential redaction replaces it with `[redacted]`
 
 #### Scenario: A proxy's user name is redacted with its host
 
-- **WHEN** `HTTPS_PROXY` is `http://x7Kp2mQ9vL@proxy:3128`, with no password, and text quotes
+- **WHEN** `HTTPS_PROXY` is `http://x7Kp2mQ9vL@proxy:3128`, with no password, and text holds
   `x7Kp2mQ9vL@proxy`
 - **THEN** credential redaction replaces it with `[redacted]`
 
@@ -198,13 +204,13 @@ the password is empty, also `<user>:@<host>`; and the whole URL.
 
 #### Scenario: A proxy's whole URL and user info are redacted
 
-- **WHEN** `HTTPS_PROXY` is `http://user:<password>@proxy:3128`, and text quotes the whole URL,
+- **WHEN** `HTTPS_PROXY` is `http://user:<password>@proxy:3128`, and text holds the whole URL,
   or its user info, `user:<password>`
 - **THEN** credential redaction replaces each with `[redacted]`
 
 #### Scenario: A proxy password shorter than 8 characters is not matched alone
 
-- **WHEN** `HTTPS_PROXY` is `http://proxyuser:abc1234@proxy:3128`, and text quotes `abc1234`
+- **WHEN** `HTTPS_PROXY` is `http://proxyuser:abc1234@proxy:3128`, and text holds `abc1234`
   on its own, not inside `proxyuser:abc1234`
 - **THEN** credential redaction leaves it unchanged, since a value shorter than 8 characters is
   not registered
@@ -212,12 +218,12 @@ the password is empty, also `<user>:@<host>`; and the whole URL.
 #### Scenario: A proxy's user name is redacted in each spelling
 
 - **WHEN** `HTTPS_PROXY` is `http://CORP%5Cjane.doe@proxy:3128`, with no password, and text
-  quotes `CORP%5Cjane.doe@proxy` or `CORP\jane.doe@proxy`
+  holds `CORP%5Cjane.doe@proxy` or `CORP\jane.doe@proxy`
 - **THEN** credential redaction replaces each with `[redacted]`
 
 #### Scenario: A proxy's user name with an empty password is redacted with its colon
 
-- **WHEN** `HTTPS_PROXY` is `http://build-agent.proxy-user01:@proxy:3128`, and text quotes
+- **WHEN** `HTTPS_PROXY` is `http://build-agent.proxy-user01:@proxy:3128`, and text holds
   `build-agent.proxy-user01:@proxy`
 - **THEN** credential redaction replaces it with `[redacted]`
 
@@ -298,57 +304,57 @@ any other.
 
 #### Scenario: A token in a run's failure does not reach the branch
 
-- **WHEN** a run fails with a reason quoting a GitHub token
+- **WHEN** a run fails with a reason holding a GitHub token
 - **THEN** the run's row in the execution log holds `[redacted]` where the token was
 
 #### Scenario: A run's transcript is redacted
 
-- **WHEN** a run's transcript, which holds the worker's closing summary, quotes a GitHub token
+- **WHEN** a run's transcript, which is the worker's closing summary, holds a GitHub token
 - **THEN** the transcript record written to the state branch holds `[redacted]` where the token was
 
 #### Scenario: A token in a record's object key does not reach the branch
 
-- **WHEN** a record written to the state branch has an object key quoting a GitHub token
+- **WHEN** a record written to the state branch has an object key holding a GitHub token
 - **THEN** the key as written holds `[redacted]` where the token was
 
 #### Scenario: A registered secret in a deferral's reason does not reach the branch
 
-- **WHEN** an item is handed back deferred with a reason quoting a remote URL that holds an
-  installation token the App minted
+- **WHEN** the Igor hands an item back, and the deferral it records has a reason holding a git
+  remote's URL, and that URL holds an installation token the App minted
 - **THEN** `deferred.json` holds `[redacted]` where the token was
 
 #### Scenario: A commit message is redacted
 
-- **WHEN** a write's commit message quotes a GitHub token
+- **WHEN** a write's commit message holds a GitHub token
 - **THEN** the commit on the state branch has `[redacted]` in its message where the token was
 
 #### Scenario: A token in a posted comment is not sent
 
-- **WHEN** the Igor posts a comment on an item quoting a GitHub token
+- **WHEN** the Igor posts, on an item, a comment holding a GitHub token
 - **THEN** the comment sent to the tracker holds `[redacted]` where the token was
 
 #### Scenario: Signed text is redacted like any other
 
 - **WHEN** the Igor posts a comment that ends in a signature footer, such as `prose ✓ 3f2a91`, or
   sends a commit message that carries a signature trailer, such as `Prose: ✓ 4d593e935186`, and
-  the comment or message quotes a GitHub token
+  the comment or message holds a GitHub token
 - **THEN** the text sent holds `[redacted]` where the token was, and keeps its footer or trailer
 
 #### Scenario: A token in a pull request is not sent
 
-- **WHEN** the Igor opens a pull request whose title, body or commit message quotes a GitHub
+- **WHEN** the Igor opens a pull request whose title, body or commit message holds a GitHub
   token
 - **THEN** each text sent to the code host holds `[redacted]` where the token was
 
 #### Scenario: A pull request `igor propose` opens for a person is redacted
 
 - **WHEN** a person runs `igor propose`, and the title, body or commit message of the pull
-  request it opens quotes a GitHub token
+  request it opens holds a GitHub token
 - **THEN** each text sent to the code host holds `[redacted]` where the token was
 
 #### Scenario: A token in an issue's title or body is not sent
 
-- **WHEN** the Igor opens an issue whose title and body each quote a GitHub token
+- **WHEN** the Igor opens an issue whose title and body each hold a GitHub token
 - **THEN** the title and the body sent to the tracker each hold `[redacted]` where the token was
 
 #### Scenario: A token in a merge commit's message is not sent
@@ -358,9 +364,9 @@ any other.
 
 #### Scenario: A refusal envelope is redacted
 
-- **WHEN** a refusal envelope, the provider's reply kept in `refusals/` when a limit stopped a
-  run, quotes an Anthropic key
-- **THEN** the envelope written to `refusals/` holds `[redacted]` where the token was
+- **WHEN** a refusal envelope, the provider's reply kept in `refusals/` on the state branch when a limit stopped a
+  run, holds an Anthropic key
+- **THEN** the envelope written to `refusals/` holds `[redacted]` where the key was
 
 ### Requirement: A deferral is looked up by its item's redacted id
 
@@ -438,7 +444,7 @@ redacted:
 
 #### Scenario: A committed file's contents are sent as written
 
-- **WHEN** the Igor opens a pull request carrying a file whose contents quote a GitHub token, under
-  a title that quotes it too
+- **WHEN** the Igor opens a pull request whose title holds a GitHub token, carrying a file whose
+  contents hold it too
 - **THEN** the file's contents sent to the code host still hold the token, and the title holds
   `[redacted]` where it was

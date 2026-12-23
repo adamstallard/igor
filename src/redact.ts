@@ -11,10 +11,10 @@ import { crc32 } from 'node:zlib'
  * written.
  *
  * **Why:** the state branch is as visible as the repository that holds it, and a post is as
- * visible as the repository it is posted to; on a public repository anyone can read either. An error message can quote a token: a git
- * command echoing its remote, or a provider's response.
+ * visible as the repository it is posted to; on a public repository anyone can read either. An error message can hold a token,
+ * as when a git command echoes its remote's URL, or when the message is the model provider's response.
  *
- * The rule matches **by value**: every secret the Igor holds or gives a worker becomes
+ * The rule matches **by value**: every secret of the six kinds below becomes
  * `[redacted]` wherever it appears, as written, JSON-escaped or URL-encoded. The first four kinds
  * below are registered as the Igor obtains them. The last two are read from the Igor's environment
  * each time `redact` runs: proxy credentials are registered then, and credential-named variables
@@ -53,7 +53,7 @@ export const REDACTED = '[redacted]'
 const CREDENTIAL_NAME = /TOKEN|KEY|SECRET|PASSWORD|CREDENTIAL/
 // A credential-named variable whose name ends in `_FILE` or `_PATH`, such as
 // `GITHUB_APP_PRIVATE_KEY_FILE`, is not matched. It holds a path, which is no secret: matching it
-// would protect nothing, and would remove the path from every record and post that quotes it.
+// would protect nothing, and would remove the path from every record and post that holds it.
 const PATH_NAME = /_(?:FILE|PATH)$/
 // systemd sets `CREDENTIALS_DIRECTORY` to the directory `LoadCredential=` puts a unit's
 // credentials in. Its name holds `CREDENTIAL`, but its value is a path, so it is not matched

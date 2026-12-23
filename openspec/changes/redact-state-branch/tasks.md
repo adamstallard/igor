@@ -67,10 +67,11 @@
       seat names no token) and a forwarded proxy URL's credentials are
       each redacted with an empty environment, a proxy URL written without a scheme too; a
       proxy URL with no credentials is not. In `test/redact-proxy-user.test.ts`: a
-      passwordless user name, and one with an empty password, is redacted quoted with its host,
-      as written, percent-decoded and percent-encoded, and an IPv6 host keeps its brackets. The
-      bare name is not redacted, even where it is shaped like a token, nor is a login in an item
-      id, nor anything from a passwordless URL naming no host.
+      passwordless user name, and one with an empty password, is redacted where text holds it
+      with its host, the name spelt as written, percent-decoded or percent-encoded, and where
+      the host is an IPv6 address, with that host in its brackets (`<user>@[2001:db8::1]`). The bare
+      name is not redacted, even where it is shaped like a token, nor is a login in an item id,
+      nor anything from a passwordless URL naming no host (`http://k4VnB8sXq2@`).
 - [x] 3.4 One test per write site, each with a registered secret and a real-shaped token in an
       error message: a run row's reason, the transcript, the refusal envelope, `deferred.json`,
       triage's `decisions.ndjson`, a capacity observation's reset phrase, and one test each

@@ -130,7 +130,7 @@ export async function resolveToken(
   commandTimeoutMs = TOKEN_COMMAND_TIMEOUT_MS,
 ): Promise<string | undefined> {
   const token = await readToken(source, env, commandTimeoutMs)
-  // Remembered before anyone can quote it, so credential redaction knows it by value.
+  // Remembered before any text can hold it, so credential redaction knows it by value.
   if (token !== undefined) rememberSecret(token)
   return token
 }
