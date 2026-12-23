@@ -116,7 +116,8 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
       what its reads would have written until then, and write it at the first cycle start as
       the serving process. A
       process that never takes over writes none of it. Tests: the scenarios of *A process
-      records nothing until it serves its role*
+      records nothing until it serves its role* and *A process that starts serving writes what
+      it held back*
 - [ ] 3.2 At start, report in the log each uncommitted change, and each local commit the
       `fetched` commit does not hold, as not applied, naming them
 - [ ] 3.3 At the start of each cycle, read the commit `fetched` names, decrypting seat files as
@@ -129,10 +130,12 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
       names the commit, the file and the check and quotes no value from the file, and its row in
       the execution log records the refused commit. A passing read clears it in two cases. One: the commit read is the
       refused one or descends from it (`git merge-base --is-ancestor <refused> <read>`). Two: the
-      commit read is the process's fetched head, it does not descend from the refused commit, the
-      fetch that brought it started after the process first knew the condition was open, and the
-      object store holds the refused commit (`--is-ancestor` exits 128, not 1, where it does
-      not). A passing read of any other commit leaves it open. To judge when a fetch started,
+      commit read is the process's fetched head, the fetch that brought it started after the
+      process first knew the condition was open, and the head does not descend from the refused
+      commit. Where the object store
+      lacks the refused commit (`--is-ancestor` exits 128, not 1), count
+      the commit as not in the fetched head's history once a fetch this process made has
+      succeeded; until then, its absence clears nothing. A passing read of any other commit leaves it open. To judge when a fetch started,
       keep in memory whether each fetch began after the process first knew (at its own refusal,
       or at its first cycle start that reads the condition as open in the execution log), and never compare a
       clock with another server's

@@ -376,8 +376,7 @@ to start.
 Until a starting process has taken over its role, as `role-process`'s *A process takes over its
 role with one conditional write* has it do, it SHALL NOT open or clear `lore:config:<role>` or
 `lore:read:<role>`, post a seat notice or create a notice record, because it may yet stand aside
-for another server's process of the role. Its first cycle start as the serving process SHALL write
-everything it held back since it started.
+for another server's process of the role. 
 
 #### Scenario: A process that stands aside has written nothing
 
@@ -385,6 +384,12 @@ everything it held back since it started.
   and it then finds another server's process serving `backend` and never takes over
 - **THEN** it has opened no `lore:config:backend`, posted no seat notice and created no notice
   record
+
+### Requirement: A process that starts serving writes what it held back
+
+A process's first cycle start as the serving process of its role SHALL write, in the order
+they arose, every condition opening or clearing, seat notice and notice record it held back since
+it started.
 
 #### Scenario: A refusal at start is recorded once the process serves
 
@@ -587,8 +592,8 @@ read-cleared condition opens on a failing read and clears on a passing one*.
 
 A passing read of the process's fetched head, the commit its own fetch last brought, SHALL also
 clear `lore:config:<role>` where the refused commit is not in that head's history, unless *A fetch from
-before the condition was known clears nothing* or *A checkout missing the refused commit clears
-nothing* stops it.
+before the condition was known clears nothing* stops it. *A refused commit the checkout lacks
+counts as dropped* says how a commit the checkout lacks is judged.
 
 #### Scenario: A force-push that drops the refused commit clears it
 
@@ -620,18 +625,25 @@ may predate the refused commit.
   and it reads its older head, which passes
 - **THEN** `lore:config:backend` stays open
 
-### Requirement: A checkout missing the refused commit clears nothing
+### Requirement: A refused commit the checkout lacks counts as dropped
 
-A fetched head SHALL NOT clear `lore:config:<role>` by lacking the refused commit where the lore
-checkout's object store lacks that commit, because the process then cannot tell whether the head's
-history holds it.
+Where the lore checkout's object store lacks the refused commit, and a fetch the process made since
+it started has succeeded, the process SHALL treat that commit as not in its fetched head's history,
+because a successful fetch brings every commit in that history. While none of its fetches has
+succeeded, the commit's absence from the object store SHALL clear nothing.
 
-#### Scenario: A head read where the refused commit is missing clears nothing
+#### Scenario: A checkout that never held the dropped commit still clears
 
 - **WHEN** `lore:config:backend` is open on commit R, the branch is force-pushed to a commit that
-  drops R and passes, and a `backend` process on another server, in a lore checkout whose object store
-  lacks R, fetches that commit and reads it
-- **THEN** that process's read passes, and `lore:config:backend` stays open
+  drops R and passes, and a `backend` process on another server, in a lore checkout whose object
+  store lacks R, knows the condition is open and then fetches the force-pushed commit and reads it
+- **THEN** that process's read passes, and `lore:config:backend` clears
+
+#### Scenario: A process whose fetches fail clears nothing by lacking the commit
+
+- **WHEN** `lore:config:backend` is open on commit R, and a `backend` process starts in a lore
+  checkout whose object store lacks R, while every fetch it makes fails
+- **THEN** its passing read of the commit it has leaves `lore:config:backend` open
 
 ### Requirement: A process learns that `lore:config:<role>` is open
 
