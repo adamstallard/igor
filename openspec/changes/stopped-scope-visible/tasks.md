@@ -5,10 +5,7 @@
       read those fields.
 - [x] 0.2 `condition-backoff` has archived, so this change's `stuck-conditions` delta adds to an
       in-force spec
-- [ ] 0.3 Archive before #208 (`lore-pull`), as issue #204 orders. #208's `stuck-conditions`
-      delta removes the requirement's lore clause when #208 archives. If this change is still
-      open when #208 is built, #208's task 6.1 also rewrites this task, decision 6 and the
-      matching passage in `design.md`
+- [ ] 0.3 This change is archived before #208 (`lore-pull`) is, as issue #204 orders
 - [ ] 0.4 The budget lines wait for what they read: #143's reserve line and holding-back state,
       and #171's undecryptable-seat line and read-cleared condition. Build section 3 after both
       are built. Sections 1 and 2 wait for what they name: #171's read-cleared kind, #175's
@@ -39,10 +36,10 @@
       then waits 30 seconds after the first such start in a row, doubling with each further one,
       at most 30 minutes, then exits with its status. The count lives in a file in the
       container's own filesystem, outside every volume and so not under `/tmp`, where the
-      shipped compose file mounts the shared trees volume, and the start removes it once the last
-      check that refuses a start has passed, #174's before the first model call included. A stop
-      signal ends the wait. The numbers and the place of the count are the proposal's decisions 14 to 16;
-      that a start check's exit 1 waits too is agents' decision A1 in `design.md`
+      shipped compose file mounts the shared trees volume. The starting process removes that
+      file once the last check that refuses a start has passed, #174's before the first model
+      call included. A stop signal ends the wait, and the process then exits as it does on a
+      stop signal at any other time
 - [ ] 1.4 Tests: the Igor's own credential, the role this process serves, and every seat that
       serves the role each leave the loop running; a cure made while it runs is picked up by
       the probe without a restart; a read-cleared condition clears on a passing read with no
@@ -92,7 +89,9 @@
       `docker compose logs`, and a clean exit is not restarted; Docker's documented rule that a restart
       policy takes effect only after 10 seconds of running does not stop a quick refusal from
       being retried; the count of three never resets while the container
-      exists, which is why compose keeps `unless-stopped` with a waiting refusal (decision 9);
+      exists, so a container that has refused three times in its life is left down for good,
+      which is why the shipped compose file keeps `unless-stopped` and task 1.3's wait slows
+      the retries of a refusal;
       and a running container comes back after its daemon restarts, recorded in
       `stuck-conditions`' decision record
 - [ ] 1.9 Measure under the shipped compose file that a restart by `unless-stopped` after a crash
@@ -157,10 +156,15 @@
       repository reaches the server once a person pulls it into the server's lore checkout, and
       a file read only at start then needs a restart. Under compose it says that a container restarting at a growing interval is refusing
       to start, and that `docker compose logs` gives the reason. It says that a change to
-      `.env` takes effect when `docker compose up -d` recreates the container, not when compose
-      restarts it (`design.md`, agents' decision A6)
+      `.env` takes effect when `docker compose up -d` recreates the container, not when compose's
+      restart policy restarts it. Write that sentence from task 1.9's measurement, which
+      `design.md` lists as an open question
 
 ## 5. Closing out
 
-- [ ] 5.1 File an issue for `on_condition_command`, carrying the evidence that would bring it
-      back, and for any question the proposal still lists as open at archive; link the issues here
+- [ ] 5.1 File an issue for `on_condition_command`, which this change leaves unbuilt: a setting
+      that holds a command the operator names, as a seat's `token_command` does, and that Igor
+      would run when a condition opens. The issue says what evidence would justify building it:
+      an Igor found stopped on a condition long after the fact, where the conditions listing and
+      the budget line existed and nobody read either. File an issue too for each question
+      `design.md` still lists as open at archive. Link the issues in this task

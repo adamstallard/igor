@@ -112,8 +112,9 @@ else SHALL exit with status 78.
 
 #### Scenario: A check that runs before the first model call is still a refusal
 
-- **WHEN** #174's check that the pinned skills load fails before the first model call, after the
-  first cycle has begun
+- **WHEN** the check of *Igor confirms its skills load before its first model call*, a
+  requirement of the open change #174 (`pinned-skills`), fails before the first model call,
+  after the first cycle has begun
 - **THEN** the process exits with status 78
 
 #### Scenario: A start another requirement ends with status 1 is not a refusal
@@ -309,8 +310,9 @@ defines the condition's kind says.
 
 #### Scenario: A condition that stops nothing says so
 
-- **WHEN** a seat's `seat:<id>:decrypt` is open, a condition of #171's read-cleared kind, which
-  stops no scope
+- **WHEN** a seat's `seat:<id>:decrypt` is open, a condition of the read-cleared kind; #171
+  defines that kind in *A read-cleared condition opens on a failing read and clears on a passing
+  one*, and no condition of that kind stops a scope
 - **THEN** the listing shows the cure key, which names the seat, says the condition stops
   nothing, and says a passing read clears it
 
@@ -326,7 +328,9 @@ defines the condition's kind says.
 
 #### Scenario: A sudoers condition says a passing check clears it
 
-- **WHEN** #175's condition `instance:dev@host-a:sudoers` is open
+- **WHEN** the condition `instance:dev@host-a:sudoers` is open, for the role `dev` on the host
+  `host-a`, of the kind #175 defines in *A sudoers condition clears only on a passing check at a
+  cycle's start*
 - **THEN** the listing shows its count and no probe time, and says a passing check at the start
   of a cycle on `host-a` clears it
 
