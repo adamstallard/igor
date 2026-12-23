@@ -76,11 +76,13 @@
       reworded:
 
       ```text
-      # Compose restarts every exit. A crash is restarted at once. A process that refuses to
-      # start (status 78, EX_CONFIG) first waits, longer after each refusal in a row, so a bad
-      # setup retries slowly: fix what `docker compose logs` names. A start GitHub or the model
-      # provider did not answer, or where GitHub refused the App's credential, exits 1 and
-      # waits the same way.
+      # Compose restarts every exit, a crash included, after a delay of Docker's own. Measured,
+      # that delay doubled from a tenth of a second to one minute while each run ended at once
+      # or after 5 seconds, and stayed at about a tenth of a second while each run lasted 12
+      # seconds. A process that refuses to start (status 78, EX_CONFIG) waits before it exits,
+      # longer after each refusal in a row, so a bad setup retries slowly: fix what `docker
+      # compose logs` names. A start GitHub or the model provider did not answer, or where
+      # GitHub refused the App's credential, exits 1 and waits the same way.
       ```
 
       The wait itself is task 1.3's
@@ -94,13 +96,36 @@
       the retries of a refusal;
       and a running container comes back after its daemon restarts, recorded in
       `stuck-conditions`' decision record
-- [ ] 1.9 Measure under the shipped compose file that a restart by `unless-stopped` after a crash
-      keeps the environment the container was created with, a changed `.env` included, and that a file written in the container's own
+- [x] 1.9 Measure under the shipped compose file that a restart by `unless-stopped` after a crash
+      keeps the environment the container was created with, even where `.env` has changed since, and that a file written in the container's own
       filesystem, outside every volume, survives a restart by `unless-stopped` and is gone after
-      `docker compose up -d --force-recreate`. Record both results in `stuck-conditions`' decision
-      record: whether the environment is kept, in the Rationale entry for *A fix the process
-      does not reread takes effect at a start*, and whether the file survives, in the Rationale
-      entry for *A failed start's wait doubles, up to 30 minutes*
+      `docker compose up -d --force-recreate`. Measured 2026-12-23 on Docker Engine 29.10.2 with
+      Compose 5.8.1, in Docker Desktop's Linux VM on macOS, with a stand-in image in place of
+      Igor, and it confirms all three: the environment is kept, the file survives the
+      restart, and the file is gone after the recreation. `docker compose restart` and `docker compose stop` then
+      `start` also keep the environment and the file. `docker compose up -d` recreates the
+      container when `.env`, another `env_file` or an `environment:` value has changed, and a
+      file on a volume survives the recreation. Docker's delay before a restart was 0.1 seconds
+      at the first restart of a container that exited at once, doubled to 51.2 seconds at the
+      tenth and was 60 seconds from the eleventh on; a container that ran 5 seconds got the
+      same delays, and one that ran 12 seconds was restarted about 0.1 seconds later every
+      time. Recorded in `stuck-conditions`' decision record, in the Rationale entries for *A
+      fix the process does not reread takes effect at a start*, *Under the shipped compose
+      file, a failed start waits before it exits* and *A failed start's wait doubles, up to 30
+      minutes*
+- [ ] 1.10 Measure under the shipped compose file what task 1.9 did not, with its stand-in or
+      with Igor:
+      - on a Linux host's Docker Engine, each result of task 1.9;
+      - Docker's delay before it restarts a container that ran 30 seconds or more. Under
+        `IGOR_REFUSAL_WAIT=1` a failed start lasts at least 30 seconds, and task 1.9's longest
+        run was 12 seconds;
+      - how long a container must run for Docker's delay to stop doubling, which task 1.9
+        places between 5 and 12 seconds;
+      - across a restart of the Docker daemon: the container's environment, the file that
+        holds the count, and Docker's delay before the next restart.
+
+      Record each result as Evidence in the same three Rationale entries, and correct task
+      1.7's comment and task 4.2's sentences where a result contradicts them
 
 ## 2. Listing every open condition
 
@@ -159,11 +184,14 @@
       igor@<role>` gives the reason, and that a change to the unit's environment file
       takes effect when the operator restarts the unit. It says that a change merged to the lore
       repository reaches the server once a person pulls it into the server's lore checkout, and
-      a file read only at start then needs a restart. Under compose it says that a container restarting at a growing interval is refusing
-      to start, and that `docker compose logs` gives the reason. It says that a change to
-      `.env` takes effect when `docker compose up -d` recreates the container, not when compose's
-      restart policy restarts it. Write that sentence from task 1.9's measurement, which
-      `design.md` lists as an open question
+      a file read only at start then needs a restart. Under compose it says that Igor waits before a failed start exits, 30 seconds at first and
+      longer each time, and that Docker's own delay before a restart never passes one minute.
+      So a container whose restarts have grown to more than one minute apart is failing its
+      start, and `docker compose logs` gives the reason. It says that a change to
+      `.env` takes effect when `docker compose up -d` recreates the container. The change does
+      not take effect when the same container is started again: by compose's restart policy,
+      by `docker compose restart`, or by `docker compose stop` followed by `docker compose
+      start`. Task 1.9 measured each of these
 
 ## 5. Closing out
 
