@@ -5,12 +5,14 @@
 Each fact below is measured by the task named. Until then, the software does what its fallback
 says.
 
-- **Whether fullness can fall within one instance of a window** (task 1.3). The gate already
-  follows the newer of two readings of one instance, even a lower one. The one exception is a
-  refusal's 100%, which holds until its reset (*A newer reading of an instance replaces an older
-  one*). So the answer changes no rule. Issue #69 asks how old a reading may be before
-  the reserve line stops trusting it. Task 1.6 closes it once task 1.3 finds no lower later
-  reading.
+- **Whether fullness can fall within one instance of a window** (task 1.3). The answer changes
+  no rule: the gate follows the newer of two readings of one instance, even a lower one (*A newer
+  reading of an instance replaces an older one*). That requirement has two exceptions. A reading
+  at 100% shuts its window until that window resets, and so does a reading that reports extra
+  usage, once task 1.4 lets that rule be built. Issue #69 asks how old a reading may be before
+  the reserve line stops trusting it. Task 1.6 closes issue #69 once task 1.3 finds no lower
+  later reading, since a reading whose window's fullness cannot fall is a lower bound however
+  old it is.
 - **What `isUsingOverage: true` means** beside `overageStatus` and `overageDisabledReason`
   (task 1.4). No capture holds a true value. Until one does, the overage rule and the probe's
   overage exclusion are not built, so a seat spending extra usage is treated like any other. If
@@ -47,11 +49,3 @@ says.
   being the whole seat's. No capture yet shows that the reading counts the owner's use. Until one
   does, the line treats the reading as the whole seat's. If task 1.7 finds that it does not count
   the owner's use, the line cannot see that use, and the reserve's design goes back to review.
-
-### Rules waiting on a person's answer
-
-- **Does a seat spending extra usage reopen when a newer reading reports none?** The requirement
-  and task 4.2 disagree. *A seat spending extra usage has no headroom* shuts the window while the
-  seat's newest unexpired reading reports extra usage, so a newer reading of the same instance
-  that reports none reopens it. Task 4.2 treats the row like a row at 100%, which keeps the
-  window shut until it resets whatever a newer reading says. One of the two has to change.

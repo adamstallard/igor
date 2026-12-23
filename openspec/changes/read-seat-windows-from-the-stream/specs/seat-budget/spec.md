@@ -124,8 +124,9 @@ bound its window from below, and SHALL NOT describe a later instance of the wind
 ### Requirement: A newer reading of an instance replaces an older one
 
 A newer reading of the same instance of a window SHALL replace an older one even where it is
-lower, save where the older reading is at 100% and unreset, which *A seat at 100% is spent until
-its window resets* holds until its reset.
+lower, save where the older reading shuts the window until the window resets. Any reading at
+100% shuts it, a refusal or not, under *A seat at 100% is spent until its window resets*, and so
+does one that reports extra usage, under *A seat spending extra usage has no headroom*.
 
 #### Scenario: A newer, lower reading governs
 
@@ -139,14 +140,20 @@ its window resets* holds until its reset.
 
 ### Requirement: A seat spending extra usage has no headroom
 
-A seat whose newest unexpired reading reports extra usage being spent, billed past the
-subscription's cap, SHALL be treated as having no headroom in the window its `rateLimitType` names
-until that window resets, whatever any capacity estimate says. Its other window SHALL NOT be shut
-on that ground. No configuration SHALL let a seat spend extra usage.
+A reading that reports extra usage being spent, billed past the subscription's cap, SHALL leave
+the seat no headroom in the window its `rateLimitType` names until that window resets, as a
+reading at 100% does, whatever a newer reading of the same instance or any capacity estimate says.
+No other window SHALL be shut on that ground. No configuration SHALL let a seat spend extra usage.
+
+#### Scenario: A newer reading that reports no extra usage does not reopen the window
+
+- **WHEN** a reading whose `rateLimitType` names a seat's session reports extra usage being
+  spent, and a newer reading of the same instance of the session reports none
+- **THEN** the session still has no headroom until its reset
 
 #### Scenario: Overage stops the seat
 
-- **WHEN** a seat's newest unexpired reading reports extra usage being spent
+- **WHEN** an unexpired reading of a seat reports extra usage being spent
 - **THEN** that seat is passed over for the window the event's `rateLimitType` names, with that as
   the reason
 - **AND** it is usable again once that window resets, without intervention

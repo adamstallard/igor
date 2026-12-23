@@ -31,7 +31,9 @@
       one window instance across several runs on one seat, and record in seat-budget's decision
       record whether any later reading is lower. If one is, report it to the owner: the gate then
       admits work that the older, higher reading would have held back, since *A newer reading of an
-      instance replaces an older one* follows the newer reading, except a refusal's 100%
+      instance replaces an older one* follows the newer reading. It does not follow the newer
+      reading where the older one is at 100% or reports extra usage: either shuts the window
+      until the window resets
 - [ ] 1.4 Capture an event with `isUsingOverage: true`, and record what it means beside
       `overageStatus` and `overageDisabledReason` in seat-budget's decision record, under *A seat
       spending extra usage has no headroom*. Task 4.2 is not built until this confirms the flag
