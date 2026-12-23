@@ -68,11 +68,12 @@ is never run on it, and no entry or removal for it SHALL be published.
 
 #### Scenario: A lost claim leaves a nested repository out
 
-- **WHEN** the claim is lost during a run that changed a nested repository with no gitlink,
-  and that repository has a commit checked out and every file in it is as that commit holds it
-- **THEN** the run publishes a draft and leaves a message, as *Work finished before a claim is
-  lost is offered, not discarded* requires
-- **AND** the draft holds no entry for the path, neither a gitlink nor a file
+- **WHEN** a run that lost its claim comes to publish, having changed a nested repository with
+  no gitlink
+- **THEN** the run offers the rest of its work as *Work finished before a claim is lost is
+  offered, not discarded* requires: it publishes a draft and leaves a message
+- **AND** what it publishes holds no gitlink for the path, and no file under the path, whether
+  or not the nested repository has committed that file
 
 #### Scenario: A lost claim leaves an unmerged submodule out
 
@@ -114,38 +115,7 @@ its kind, `nested repository` or `unmerged submodule`.
 
 #### Scenario: A lost claim's message names the path and its kind
 
-- **WHEN** a run that lost its claim comes to publish with a submodule unmerged
-- **THEN** the message the run leaves names the path and the kind `unmerged submodule`
-
-### Requirement: Nested working content stops a run that lost its claim
-
-As an exception to *Work finished before a claim is lost is offered, not discarded*, a run that
-lost its claim SHALL publish nothing where a nested repository it changed, which the index has
-no gitlink for, holds working content: a file, ignored or not, that the repository's
-checked-out commit lacks or holds differently. A draft would offer the work without files the
-worker wrote.
-
-#### Scenario: A lost claim publishes nothing around nested working content
-
-- **WHEN** the claim is lost during a run that changed a nested repository with no gitlink, and
-  that repository holds a file its checked-out commit lacks
-- **THEN** nothing is published, not even a draft
-- **AND** the message the run leaves names the path and the kind `nested repository`
-
-#### Scenario: A changed file in a nested repository is working content
-
-- **WHEN** the claim is lost during a run that changed a nested repository with no gitlink, and
-  a file in that repository differs from the one its checked-out commit holds
-- **THEN** nothing is published, not even a draft
-
-#### Scenario: An ignored file in a nested repository is working content
-
-- **WHEN** the claim is lost during a run that changed a nested repository with no gitlink, and
-  that repository holds a file its own ignore rules cover and its checked-out commit lacks
-- **THEN** nothing is published, not even a draft
-
-#### Scenario: A nested repository with no commit counts every file as working content
-
-- **WHEN** the claim is lost during a run that changed a nested repository with no gitlink,
-  which has no commit checked out and holds a file
-- **THEN** nothing is published, not even a draft
+- **WHEN** a run that lost its claim comes to publish with a submodule unmerged, or having
+  changed a nested repository with no gitlink
+- **THEN** the message the run leaves names the path and the kind, `unmerged submodule` for
+  the first and `nested repository` for the second

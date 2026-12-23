@@ -1,15 +1,12 @@
 ## 1. The requirements
 
-- [x] 1.1 Five added `task-execution` requirements: an artifact carries a changed path as the
-      tree holds it; a nested repository with no gitlink and an unmerged submodule are never
-      staged or published; a run that holds its claim and changed one of them publishes nothing
-      and hands the item off; each is named with its kind in the handoff, the lost-claim message
-      and the recorded outcome; and a nested repository with working content stops a run that
-      lost its claim
-- [x] 1.2 `openspec/specs/task-execution/decisions.md` holds a Rationale entry, with its
-      evidence, for *An artifact carries a changed path as the tree holds it* and for *A path
-      the Igor must not stage is never published*. The record takes only entries that have
-      evidence, and the other three requirements have none
+- [x] 1.1 The delta spec adds four `task-execution` requirements: *An artifact carries a
+      changed path as the tree holds it*, *A path the Igor must not stage is never published*,
+      *A path the Igor must not stage stops a run holding its claim* and *A path the Igor must
+      not stage is named with its kind*
+- [x] 1.2 `openspec/specs/task-execution/decisions.md` holds a Rationale entry for each of the
+      first two. An entry must link a failure, a measurement or an outside fact, and the last
+      two requirements have none to link, so they get no entry
 
 ## 2. Choose the shape, against the consumers
 
@@ -40,16 +37,14 @@
 - [ ] 3.5 A nested repository with no gitlink, and a submodule the index holds unmerged, are
       never staged, and `changes()` reports each with its kind, `nested repository` or
       `unmerged submodule`. A run that holds its claim publishes nothing and hands the item
-      off. A run that lost its claim publishes its draft, unless 3.6 applies, with no entry and
-      no removal for the path. The handoff, the lost-claim message and the recorded outcome name
-      the path and the kind
-- [ ] 3.6 Where the claim was lost, and a nested repository with no gitlink that the run
-      changed holds working content, the run publishes nothing, not even a draft. Working
-      content is a file, ignored or not, that the repository's checked-out commit lacks or
-      holds differently, or any file where it has no commit
-- [ ] 3.7 `changes()` reports a regular file as the blob staging stores. Where a built-in
-      conversion applies (the `core.autocrlf` setting, or an `eol=`, `text` or `ident`
-      attribute), the artifact then holds the bytes git stores, not the checkout's
+      off, and its handoff names the path and the kind. A run that lost its claim publishes
+      its draft without the path, and the message it leaves on the item names the path and the
+      kind. For an unmerged submodule the draft holds neither the submodule's gitlink nor a
+      deletion of it; for a nested repository, neither a gitlink nor any file under the path.
+      The recorded outcome of either run names the path and the kind too
+- [ ] 3.6 `changes()` reports a regular file as the blob that 3.1's `git add` stores for it.
+      Where a built-in conversion applies (the `core.autocrlf` setting, or an `eol=`, `text`
+      or `ident` attribute), the artifact then holds the bytes git stores, not the checkout's
 
 ## 4. The publish
 
@@ -98,9 +93,10 @@
       nested repository has a commit checked out, the test also asserts that the Igor's index
       gains no gitlink for it
 - [ ] 6.7 A run that lost its claim and changed a nested repository with no gitlink publishes
-      nothing where the repository holds working content, in each of 3.6's three forms. Where it
-      holds none, the draft has no entry for the path. In both cases the message names the path
-      and the kind
+      a draft that holds no gitlink for the path and no file under it, and the message it
+      leaves on the item names the path and the kind `nested repository`. Four cases, each a
+      run of its own: a nested repository with no commit; one whose every file is as its
+      commit holds it; one with an untracked file; and one with a file changed since its commit
 - [ ] 6.8 Every existing test over ordinary text files passes without being edited — that suite
       is the evidence the widening broke nothing
 - [ ] 6.9 A run in a clone whose own `.gitattributes` says `* text=auto eol=crlf` publishes no
