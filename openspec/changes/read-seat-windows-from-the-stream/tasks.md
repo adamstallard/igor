@@ -29,8 +29,8 @@
 - [ ] 1.3 Check that fullness does not fall within an instance: compare the successive readings of
       one window instance across several runs on one seat, and record in seat-budget's decision
       record whether any later reading is lower. If one is, report it to the owner: the gate then
-      admits work that the older, higher reading would have held back, since *A reading bounds its
-      window from below until the window resets* follows the newer reading, except a refusal's 100%
+      admits work that the older, higher reading would have held back, since *A newer reading of an
+      instance replaces an older one* follows the newer reading, except a refusal's 100%
 - [ ] 1.4 Capture an event with `isUsingOverage: true`, and record what it means beside
       `overageStatus` and `overageDisabledReason` in seat-budget's decision record, under *A seat
       spending extra usage has no headroom*. Task 4.2 is not built until this confirms the flag
@@ -40,8 +40,8 @@
       requirement out of this change's `seat-budget` delta, and tick 4.2 and this task with a
       pointer to the issue
 - [ ] 1.5 Capture a `rejected` event from a real refusal (#57), worker run and triage call, and
-      check *A refusal the stream reports is not recorded twice* and 3.3 against it, including
-      which window a per-model refusal names
+      check *A refusal the stream reports is not recorded twice*, *A refusal no stream row records
+      comes from the envelope* and 3.3 against it, including which window a per-model refusal names
 - [ ] 1.6 Once 1.3 confirms that no later reading of an instance is lower, close issue #69, which
       asks how old a reading may be before the line distrusts it, with this change's reasoning: a reading bounds its window from below until its reset, so it needs no
       age limit (*A reading bounds its window from below until the window resets*), and remove the *Still open* line naming #69 from `docs/architecture.md` §6.3.4.
@@ -92,6 +92,10 @@
       instant; a run without one appends none;
       a refusal carried by both stream and envelope appends one row; an aborted run that received
       an event still records it
+- [ ] 3.7 Read every other model session the Igor starts while it works an item through the same
+      path as the worker's own (2.1-2.3, 3.2-3.5), recording against the seat whose token that
+      session used (*Every model session of an item's work yields a reading*). Test that a
+      second session's event on an item appends its rows against that seat, timed at arrival
 
 
 ## 4. Feeding the gate and the report, in `src/capacity.ts`
@@ -221,34 +225,39 @@
 - [ ] 6.5 `igor budget` names a figure that came from a probe, or says a seat was probed and
       returned nothing, so an operator can tell a probed seat from an unread one. **May be
       reworded**
-- [ ] 6.6 The two limits are settled: at most one probe per seat per hour, and
-      five hours before re-probing after a probe that got no event. Build them as constants, not
-      configuration
+- [ ] 6.6 Build the probe's intervals as constants, not configuration (*A seat probe's intervals
+      are fixed in code*): at most one probe per seat per hour, five hours before re-probing
+      after a probe that got no event, and the post-reset probe's ten-minute delay (8.1). Test
+      that a seat declaring `probe_interval_minutes` is refused as an unknown key
 - [ ] 6.7 A probe answered with an authentication failure (401) appends its row to
       `executions.ndjson` (a row of its own kind, #101's task 2.3) carrying `seat:<id>:credential`
-      and the credential's full hash, which counts as one occurrence of the seat's credential
-      condition, opening it at #101's recurrence threshold. While the condition is open, a probe that gets a `rate_limit_event` appends a check row of `seat:<id>:credential` that found the
+      and the credential's full hash. While the condition does not stop the seat, that row counts
+      as one occurrence of the seat's credential condition, opening it at #101's recurrence
+      threshold; while the condition stops the seat, the row counts as nothing, as #228's *In a
+      stopped scope, only probe runs settle its condition* has it. A seat probe appends no probe
+      row (*A seat probe writes no probe row*). While the condition is open, a probe that gets a
+      `rate_limit_event` appends a check row of `seat:<id>:credential` that found the
       condition not holding (`met: false`), which clears it. A 401 is not "no
       event": the five-hour back-off does not follow it, nor does it follow any probe of a seat
       whose credential condition is open. A seat whose credential condition is open is selected by
       6.1 as a clearing check whatever its readings, still under the hourly limit and the refusal,
-      overage and line exclusions. Tests: a 401 records one occurrence and no reading, and enough of them open the condition; a success clears
-      it and records its reading; a stopped seat is not re-probed within the hour; a stopped
+      overage and line exclusions. Tests: a 401 records one occurrence and no reading, and enough of them open the condition; a 401
+      while the condition stops the seat is no occurrence and enters no judgement; no probe
+      appends a probe row; a success clears it and records its reading; a stopped seat is not re-probed within the hour; a stopped
       seat's probe that errors is followed by another after an hour, not five. A report of when
       the condition will next be tested names the end of its cooldown, or the seat's next hourly
-      probe where that is sooner and the seat names a token. Tests: the two report scenarios of
-      `stuck-conditions`' *A seat probe counts toward its seat's credential condition, and clears
-      it when it gets an event*
+      probe where that is sooner and the seat names a token. Tests: the three scenarios of
+      `stuck-conditions`' *An open credential condition's next test may be a seat probe*
 - [ ] 6.8 **A seat is probed at its crossing before it is drawn on again**.
       Where the gate (7.2, 7.3) finds that the line has risen past a seat's most recent unreset
       reading, and that reading was at or past the line when taken, it starts no work on the seat
       and selects it for a probe (6.1); the next gate call decides on the probe's reading. A probe
       that records nothing, and a seat that names no token, leave the gate deciding on the old
       reading. A seat probed within the hour
-      stays held, not drawn on, until the hourly limit (6.6) allows the next probe. Tests: the five scenarios of *A seat is probed at its
-      crossing before it is drawn on again*, and *A refused crossing probe does not shut the seat
-      out*, where 6.9's directory check refuses the probe, in *Every directory above a seat probe
-      is checked before it is spawned*
+      stays held, not drawn on, until the hourly limit (6.6) allows the next probe. Tests: the scenarios of *A seat is probed at its
+      crossing before it is drawn on again* and of *A crossing probe that reads nothing leaves the
+      old reading*, among them *A crossing probe the directory check refuses shuts no seat out*, where 6.9's
+      directory check refuses the probe
 - [ ] 6.9 **The probe's directories** (*A seat probe runs where only the Igor can write*). For
       each probe, make two new directories of mode `0700` with `mkdtemp`, each name prefixed with
       the process's id and start time, in `<state dir>/probes/<role>`. The start time lets a
@@ -329,8 +338,9 @@
       `overBound` / `overWhy`, the no-figure branch and its consequence (including "run
       `igor observe`"), and the at-bound / bounded branches. The capacity figure stays in the
       note, as information. `WindowReport.used` shows the reading in percent where there is one
-- [ ] 7.7 A running item is not stopped when a reading reaches the line; the next gate call finds
-      the reading and starts nothing. Test it
+- [ ] 7.7 A worker run under way is not ended when a reading reaches the line; the next gate call
+      finds the reading and starts nothing (*Reaching the line ends no worker run under way*).
+      Test it
 - [ ] 7.8 Tests to rewrite in `test/budget.test.ts`, each against the line rather than the dollar
       bound, every test inside each of these `describe` blocks: 'headroom is percent, straight
       from the reading' (including 'gives a dedicated seat the whole limit'), 'a seat sitting
@@ -360,7 +370,7 @@
       `derivedReset` on the derived path, find a window shut below 100%, the hour is the line's
       crossing, `resetsAt − (1 − reading) ÷ r × window length`, with `resetApproximate` set. A
       window at 100% still states its reset. Where both windows are shut, the later of the two
-      hours is stated, as #74 requires. Tests: the two scenarios of *A handoff for a window the
+      hours is stated, as #74 requires. Tests: the scenarios of *A handoff for a window the
       line shut states its crossing, marked approximate*, and a seat shut in both windows where
       one window's crossing is later than the other's reset
 
@@ -439,6 +449,13 @@ the stream reading, the probe, the line, a role's reserve, and no dollar bound, 
 - [ ] 11.4 Before archiving, file an issue for `capacity.ndjson`'s growth: this change adds up
       to two rows per worker run, and the log is still read whole, a limit to revisit before a
       fleet runs many seats. Tick this task with a pointer to the issue
+- [ ] 11.5 Before archiving, file an issue for which readings combine into the reported capacity
+      of a shared seat. The reported capacity divides Igor's spend in a window instance by the
+      fraction of the window a reading reports consumed, and on a shared seat that fraction
+      includes the owner's use, so the figure comes out low. Between two readings in which only
+      Igor spent, Igor's spend divided by the difference between the two readings gives the
+      capacity without that error, but nothing yet tells which intervals those are. No gate
+      decision rests on the figure. Tick this task with a pointer to the issue
 - [x] 11.2 `MODIFIED`, `RENAMED` and `REMOVED`-plus-`ADDED` deltas for every in-force
       `seat-budget` passage the dollar bound made false, written in phase one, the spec's own
       review, and archive-tested in a scratch copy
@@ -447,8 +464,8 @@ the stream reading, the probe, the line, a role's reserve, and no dollar bound, 
 
 - [ ] 12.1 `src/role.ts`: an optional `reserve`, a number from 0 to 1 inclusive, beside
       `budget_share` in the role's fields, its key list and its parser, refused outside that
-      range. Inheritance raises, never lowers (role-config's *A role's reserve
-      is raised by inheritance and never lowered*): resolve the effective reserve as the largest
+      range. It merges as a monotonic field: inheritance raises, never lowers (role-config's *A
+      role's reserve is raised by inheritance and never lowered*): resolve the effective reserve as the largest
       along the role's parents and `roles/org.yaml` (where `budget_share` takes the smallest), a
       role declaring none inheriting its parent's. A child declaring a reserve below its parent's
       is refused, naming both values and both roles, as the parser does for a raised
@@ -507,19 +524,17 @@ the stream reading, the probe, the line, a role's reserve, and no dollar bound, 
       `test/capacity.test.ts` 'a declared capacity' (`:448-490`) and `:569-571`
 - [ ] 14.4 Verify that `README.md` doesn't mention `capacity_estimate`
 
-## 15. Owed now that #101 is merged
+## 15. Rules this change adds to `stuck-conditions`
 
-PR #101 (`condition-backoff`) is merged, and its requirements are in force as the capability
-`stuck-conditions`, in `openspec/specs/stuck-conditions/spec.md`. Each task below can be done now:
+The requirements of #101 (`condition-backoff`) are in force as the capability `stuck-conditions`,
+in `openspec/specs/stuck-conditions/spec.md`.
 
-- [x] 15.1 State a seat probe's credential rules in a `stuck-conditions` delta: done, as the
-      added requirement *A seat probe counts toward its seat's credential condition, and clears
-      it when it succeeds*. A probe's 401 counts as one occurrence of `seat:<id>:credential`, as
-      a run's does, so the condition opens only at #101's recurrence threshold. A probe that
-      succeeds clears the condition at once, keeping the hourly probe limit rather than waiting
-      for #101's cooldown. The delta adds a requirement rather than modifying #101's *A seat's
-      refused credential is a condition on that seat*, so #171's block on that requirement need
-      not carry these rules
+- [x] 15.1 State a seat probe's credential rules in a `stuck-conditions` delta, as added
+      requirements: *A seat probe counts toward its seat's credential condition, and clears it
+      when it gets an event*, *An open credential condition's next test may be a seat probe* and
+      *A seat probe writes no probe row*. The delta modifies no requirement in force, so #171's
+      block on *A seat's refused credential is a condition on that seat* need not carry these
+      rules
 - [ ] 15.2 `archive/2026-10-24-condition-backoff/design.md` (from #101) and
       `archive/2026-10-10-reset-by-comparison/design.md` link to `docs/architecture.md` §6.3.4 by
       the anchor `#634-…specified-on-143-not-built`. This change renames that heading to
@@ -544,9 +559,10 @@ PR #101 (`condition-backoff`) is merged, and its requirements are in force as th
       spend with no seat behind it does not happen*, which allows no probe; two `work-triage`
       passages that treat a seat with no capacity figure as unusable; and the `stuck-conditions`
       scenario 15.3 names. Igor's code does not read the specs, so the gap changes no behaviour.
-      Before archiving, check that each of #171's `MODIFIED` blocks on a requirement this
-      change adds or modifies carries this change's current text, since #171's blocks replace
-      them: *A seat nothing has read is probed on the Igor server with its own token*, *A seat
+      #171's `MODIFIED` blocks replace these requirements of this change, so before archiving
+      check that each block carries this change's current text and scenarios for its
+      requirement. Check too that it holds no sentence or scenario this change states under
+      another requirement, which would then be stated twice: *A seat nothing has read is probed on the Igor server with its own token*, *A seat
       probe is one minimal call on the seat's own token alone*, *A seat is probed at most once an
       hour, and not for five hours after a probe got no event*, *A seat that could not be used is
       not probed*, *A role may hold back more of a seat
@@ -559,20 +575,9 @@ PR #101 (`condition-backoff`) is merged, and its requirements are in force as th
       each scenario with neither a tagged test nor a line in `openspec/spec-trace-baseline.txt`.
       Tag a test for each scenario this change adds, and remove the baseline lines for scenarios
       it removes or renames
-- [ ] 16.3 Before archiving, check that every other change modifying role-config's *A role
-      declares its sources, lane, behaviour, permissions, and reviewers* or *Merge semantics
-      differ by field kind* (among open changes, #140, #150, #153 and #216) carries `reserve` in
-      its copy, in the key list and among the monotonic fields. Each of them archives after this
-      change, so its block replaces this change's
 - [ ] 16.4 Before archiving, check that #175's task 1.10, which removes the live `/usage` read,
       also removes task 6.1's skip of a seat with no token; where it does not, file
       that as an issue, and tick this task with a pointer to it
-- [ ] 16.5 Before archiving, check that #242's copy of `role-config`'s *Timing values are
-      configurable with stated defaults*, which archives after this change and replaces it, keeps
-      the seat probe's intervals as the exception fixed in code. Check too that this change's copy
-      still names, in its scenario *The intervals fixed in code are named*, #228's append deadline
-      and probe settle interval, and in *The claim settle interval is capped* #228's cap, as #228's
-      current text states them
 - [ ] 16.6 Until #171 archives, `stuck-conditions`' *A condition clears by not recurring, and a
       probe is what observes that* names no seat-probe route for clearing a credential
       condition, though this change adds one. #171's block on *A seat's refused credential is a

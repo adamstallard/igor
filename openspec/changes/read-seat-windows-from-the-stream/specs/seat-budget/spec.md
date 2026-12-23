@@ -4,10 +4,6 @@
 
 Where a worker run's stream carries a `rate_limit_event`, the run's last one SHALL be recorded as a
 `stream` observation of the seat the gate chose, with each window's fraction consumed and reset.
-The row of the window `rateLimitType` names SHALL be marked as that window and carry the event's
-status and `surpassedThreshold`; every row SHALL record whether extra usage is spent. A `rejected`
-event SHALL be a refusal, at 100% of the named window with its reset, only where the run ended in
-error.
 
 #### Scenario: A run's event becomes an observation per window
 
@@ -16,28 +12,6 @@ error.
 - **THEN** an observation of the paying seat's session window at 7% and one of its week window at
   86% are recorded, each with its reset
 - **AND** each is recorded with source `stream`
-
-#### Scenario: The warning and its threshold are kept
-
-- **WHEN** the event's status is `allowed_warning` with `surpassedThreshold` `0.75` about the
-  seven-day window
-- **THEN** the week observation records that status and that threshold
-
-#### Scenario: Overage is kept
-
-- **WHEN** the event carries `isUsingOverage`, true or false
-- **THEN** every observation recorded from that event carries its value
-
-#### Scenario: A rejection that ended the run is a refusal
-
-- **WHEN** a run's last event has status `rejected` about the seven-day window, with its reset, and
-  the run ended in error
-- **THEN** the week observation is recorded at 100%, with that reset
-
-#### Scenario: A rejection the run finished around is not a refusal
-
-- **WHEN** a run's last event has status `rejected` and the run's terminal envelope reports success
-- **THEN** its observations are recorded at the figures the event gives, not as a refusal
 
 #### Scenario: Several events, one reading
 
@@ -60,6 +34,53 @@ error.
 - **WHEN** the event reports a weekly window of one model
 - **THEN** it is recorded as a week observation carrying that model
 
+### Requirement: A reading keeps its event's status, threshold and overage
+
+Of the rows recorded from one `rate_limit_event`, the row of the window that the event's
+`rateLimitType` names SHALL be marked as the one the event named and carry the event's status
+and `surpassedThreshold`. Every row SHALL record whether extra usage is spent.
+
+#### Scenario: The warning and its threshold are kept
+
+- **WHEN** the event's status is `allowed_warning` with `surpassedThreshold` `0.75` about the
+  seven-day window
+- **THEN** the week observation records that status and that threshold
+
+#### Scenario: Overage is kept
+
+- **WHEN** the event carries `isUsingOverage`, true or false
+- **THEN** every observation recorded from that event carries its value
+
+### Requirement: A rejected event is a refusal only where its run errored
+
+A `rejected` event SHALL be recorded as a refusal, at 100% of the window it names with that
+window's reset, only where the run that carried it ended in error.
+
+#### Scenario: A rejection that ended the run is a refusal
+
+- **WHEN** a run's last event has status `rejected` about the seven-day window, with its reset, and
+  the run ended in error
+- **THEN** the week observation is recorded at 100%, with that reset
+
+#### Scenario: A rejection the run finished around is not a refusal
+
+- **WHEN** a run's last event has status `rejected` and the run's terminal envelope reports success
+- **THEN** its observations are recorded at the figures the event gives, not as a refusal
+
+### Requirement: Every model session of an item's work yields a reading
+
+A worker run is the worker's model session on an item. Every other model session that the Igor
+starts while it works that item SHALL be read as a worker run is: the last `rate_limit_event` in
+its stream is recorded as a `stream` reading of the seat whose token the session used, under
+every rule this capability states for a worker run's event.
+
+#### Scenario: A later session of an item's work is read too
+
+- **WHEN** the Igor, working an item, starts a model session after the worker's own, on the token
+  of seat `fleet-1`, and that session's stream carries a `rate_limit_event`
+- **THEN** the event is recorded as `stream` observations of `fleet-1`, timed when it arrived, as a
+  worker run's event is
+
 ### Requirement: A stream reading is timed when it arrived, not when the run ended
 
 An observation taken from a worker's stream SHALL carry the instant the event was received as the
@@ -80,9 +101,7 @@ instant it was taken.
 Until its reset passes, a reading is unreset (or unexpired), and while it is also its instance's
 newest reading its fullness SHALL bound its window from below, and SHALL NOT describe a later
 instance of the window, an instance being one stretch between resets. A reading whose reset never
-resolved is unreset until one window length after it was taken. A newer reading of the same instance
-SHALL replace an older one even where lower, save an unreset reading at 100%, which holds until its
-reset.
+resolved is unreset until one window length after it was taken.
 
 #### Scenario: An old reading still bounds the present
 
@@ -95,6 +114,11 @@ reset.
 - **WHEN** the reset a reading reported has passed
 - **THEN** the reading no longer bears on that window's fullness
 - **AND** it remains in the log
+
+### Requirement: A newer reading of an instance replaces an older one
+
+A newer reading of the same instance of a window SHALL replace an older one even where it is
+lower, save an unreset reading at 100%, which holds until its reset.
 
 #### Scenario: A newer, lower reading governs
 
@@ -133,16 +157,19 @@ on that ground. No configuration SHALL let a seat spend extra usage.
 
 ### Requirement: A refusal the stream reports is not recorded twice
 
-Where a worker run's stream carries a `rejected` event and the run's terminal
-envelope is also recognised as a usage limit, one observation of the refusal SHALL be recorded,
-from the stream. Wherever no stream observation of the refusal is recorded, as where only the
-envelope reports it, or the stream's `rejected` event cannot be read or names a window that is
-neither the session nor the week, the refusal SHALL be recorded from the envelope.
+Where a worker run's stream carries a `rejected` event and the run's terminal envelope is also
+recognised as a usage limit, one observation of the refusal SHALL be recorded, from the stream.
 
 #### Scenario: One refusal, one row
 
 - **WHEN** a run's stream carries a `rejected` event and `usageLimit` also recognises its envelope
 - **THEN** exactly one observation of the refusal is recorded, from the stream
+
+### Requirement: A refusal no stream row records comes from the envelope
+
+Wherever no stream observation of a run's refusal is recorded, as where only the envelope reports
+it, or the stream's `rejected` event cannot be read or names a window that is neither the session
+nor the week, the refusal SHALL be recorded from the envelope.
 
 #### Scenario: An unreadable rejected event leaves the envelope to record the refusal
 
@@ -200,9 +227,6 @@ only where its line is the whole window* states.
 
 In a deployment that declares seats, the server running the Igors, and no other machine, SHALL
 probe each seat that names a token and has no unexpired `usage` or `stream` reading of a window.
-Where a reading expired at a reset with a post-reset probe due, that probe serves, and no other is
-made; where none is due, or that probe is excluded, the seat SHALL be probed as soon as no
-exclusion applies, not at the next reset.
 
 #### Scenario: A reserved seat with no reading is probed
 
@@ -223,11 +247,18 @@ exclusion applies, not at the next reset.
 - **THEN** no probe is made on it to read it, though a crossing probe, a post-reset probe or a
   check of its credential may still probe it
 
-#### Scenario: An excluded post-reset probe does not leave the seat unread
+#### Scenario: A probe never runs on a person's machine
 
-- **WHEN** a seat's session reading expires at a known reset, its post-reset probe is excluded by
-  the hourly limit, and no run is made on the seat
-- **THEN** the seat is probed once the hourly limit allows, without waiting for another reset
+- **WHEN** a seat is probed
+- **THEN** the call is made by the server running the Igors, with the seat's token as the server
+  holds it
+- **AND** nothing is installed anywhere else for it
+
+### Requirement: An expiry at a known reset is read by the post-reset probe
+
+Where a seat's reading expired at a reset with a post-reset probe due, the probe *A seat probe just
+after a reset measures its window* makes, that probe SHALL serve as the one *A seat nothing has
+read is probed on the Igor server with its own token* requires, and no other is made.
 
 #### Scenario: An expiry at a known reset waits for the post-reset probe
 
@@ -236,12 +267,17 @@ exclusion applies, not at the next reset.
 - **THEN** the seat is probed ten minutes after that reset, once, and that probe also measures the
   window
 
-#### Scenario: A probe never runs on a person's machine
+### Requirement: A seat with no post-reset probe to wait for is read at once
 
-- **WHEN** a seat is probed
-- **THEN** the call is made by the server running the Igors, with the seat's token as the server
-  holds it
-- **AND** nothing is installed anywhere else for it
+Where a seat's reading has expired and no post-reset probe is due, or a rule of this capability
+keeps the seat from being probed when one is, the seat SHALL be probed as soon as no such rule
+applies, not at the next reset.
+
+#### Scenario: An excluded post-reset probe does not leave the seat unread
+
+- **WHEN** a seat's session reading expires at a known reset, its post-reset probe is excluded by
+  the hourly limit, and no run is made on the seat
+- **THEN** the seat is probed once the hourly limit allows, without waiting for another reset
 
 ### Requirement: A seat probe is one minimal call on the seat's own token alone
 
@@ -272,9 +308,7 @@ is.
 
 Every seat probe SHALL be recorded on a spend row against the seat it read, marked as a seat probe,
 with its cost (0 if none was reported) and whether a `rate_limit_event` arrived. Capacity and
-reporting SHALL count that row, and spend attribution between roles SHALL NOT. Any Igor, after a
-restart too, SHALL compute from these rows the probe limits of the requirement below. The spend row SHALL NOT count toward
-any condition on the seat; a credential check is a separate row, without the cost.
+reporting SHALL count that row, and spend attribution between roles SHALL NOT.
 
 #### Scenario: A probe's cost is recorded
 
@@ -283,10 +317,21 @@ any condition on the seat; a credential check is a separate row, without the cos
 - **AND** capacity and reporting count it
 - **AND** no role's share of the seat's spend counts it
 
+### Requirement: The probe limits are computed from the recorded probes
+
+Any Igor, after a restart too, SHALL compute the hourly limit and the five-hour back-off of *A seat
+is probed at most once an hour, and not for five hours after a probe got no event* from the spend
+rows recorded for seat probes.
+
 #### Scenario: A restart keeps the probe limits
 
 - **WHEN** an Igor restarts less than an hour after a probe of a seat was recorded
 - **THEN** it does not probe that seat until an hour after the recorded probe
+
+### Requirement: A seat probe's spend row counts toward no condition
+
+The spend row of a seat probe SHALL NOT count toward any condition on the seat. A probe's check of
+the seat's credential is a separate row, which carries no cost.
 
 #### Scenario: A probe's spend row counts toward no condition
 
@@ -296,7 +341,7 @@ any condition on the seat; a credential check is a separate row, without the cos
 ### Requirement: A seat is probed at most once an hour, and not for five hours after a probe got no event
 
 A seat SHALL NOT be probed more than once an hour, counted from the most recent probe of it any Igor
-recorded, nor while a probe this process started on it is still running; two Igors starting at once
+recorded; two Igors starting at once
 may both probe. A probe that receives no readable `rate_limit_event` SHALL record no observation,
 and the seat SHALL NOT be probed again for five hours, unless it was answered with an authentication
 failure or the seat's credential condition is open.
@@ -312,11 +357,6 @@ failure or the seat's credential condition is open.
 - **WHEN** a seat was probed less than an hour ago
 - **THEN** it is not probed again, whatever its readings
 
-#### Scenario: A probe still running is not doubled
-
-- **WHEN** a probe this process started on a seat has not yet returned
-- **THEN** this process starts no other probe of that seat
-
 #### Scenario: Another Igor's probe counts toward the hour
 
 - **WHEN** another Igor recorded a probe of a seat less than an hour ago
@@ -328,13 +368,31 @@ failure or the seat's credential condition is open.
 - **THEN** no other probe of that seat is made at once
 - **AND** the next waits for the hourly limit and the five-hour back-off
 
+### Requirement: A probe still running on a seat is not doubled
+
+A process SHALL NOT start a probe of a seat while a probe that it started on that seat is still
+running.
+
+#### Scenario: A probe still running is not doubled
+
+- **WHEN** a probe this process started on a seat has not yet returned
+- **THEN** this process starts no other probe of that seat
+
+### Requirement: A seat probe's intervals are fixed in code
+
+The seat probe's hourly limit, its five-hour back-off and the delays of its post-reset probe SHALL
+be fixed in code, the same for every seat, and no configuration SHALL set them.
+
+#### Scenario: The seat probe's intervals are not configuration
+
+- **WHEN** a seat declares `probe_interval_minutes: 30`
+- **THEN** configuration is refused, naming the key, as an unknown key is
+
 ### Requirement: A seat that could not be used is not probed
 
 No seat probe SHALL be made on a seat while an unexpired refusal, an observation at 100% of a
-window, holds it, until its stated reset; while its unexpired reading reports extra usage, until
-the window that reading's `rateLimitType` names resets; or while its most recent unreset reading of
-any window is at or past that window's line computed with the seat's own reserve, not a role's,
-since a probe is made on no role's behalf.
+window, holds it, until its stated reset; nor while its unexpired reading reports extra usage, until
+the window that reading's `rateLimitType` names resets.
 
 #### Scenario: A refused seat is not probed
 
@@ -345,6 +403,12 @@ since a probe is made on no role's behalf.
 
 - **WHEN** a seat's unexpired reading reports extra usage being spent
 - **THEN** it is not probed until the window the reading's `rateLimitType` names resets
+
+### Requirement: A seat at or past its own line is not probed
+
+No seat probe SHALL be made on a seat while its most recent unreset reading of any window is at or
+past that window's line. That line SHALL be computed with the seat's own reserve, not a role's,
+since a probe is made on no role's behalf.
 
 #### Scenario: A seat past its line is not probed
 
@@ -357,8 +421,7 @@ since a probe is made on no role's behalf.
 Where a seat's most recent unreset reading of a window was at or past the line the gate checks for
 the role, and that line has since risen past it, the gate SHALL NOT start work on that reading
 alone: it SHALL probe the seat first, the *crossing probe*, and decide on the reading it records.
-Where that probe records no observation, or the seat names no token, the gate SHALL decide on the
-reading it has. Until the probe is made, the seat stays held, reported as holding back.
+Until the probe is made, the seat stays held, reported as holding back.
 
 #### Scenario: A crossing is checked before work starts
 
@@ -370,6 +433,17 @@ reading it has. Until the probe is made, the seat stays held, reported as holdin
 
 - **WHEN** the probe made at a crossing returns a reading at or past the line
 - **THEN** no work starts on the seat
+
+#### Scenario: A seat probed just before its crossing waits for the hour
+
+- **WHEN** a seat was probed less than an hour before its line crossed its reading
+- **THEN** it stays held, as holding back at the line, until the hourly limit, and the five-hour
+  back-off where that applies, allows the next probe
+
+### Requirement: A crossing probe that reads nothing leaves the old reading
+
+Where the crossing probe records no observation, or the seat names no token to probe with, the
+gate SHALL decide on the reading it has.
 
 #### Scenario: A probe at the crossing that returns nothing does not shut the seat out
 
@@ -383,25 +457,24 @@ reading it has. Until the probe is made, the seat stays held, reported as holdin
 - **AND** the gate decides on the reading it already had, which the line has risen past, so work
   may start on the seat
 
-#### Scenario: A seat probed just before its crossing waits for the hour
+#### Scenario: A crossing probe the directory check refuses shuts no seat out
 
-- **WHEN** a seat was probed less than an hour before its line crossed its reading
-- **THEN** it stays held, as holding back at the line, until the hourly limit, and the five-hour
-  back-off where that applies, allows the next probe
+- **WHEN** the probe made at a crossing is not spawned, because a directory failed the check of *Every
+  directory above a seat probe is checked before it is spawned*
+- **THEN** the gate decides on the reading it already had
 
 ### Requirement: A seat probe checks the seat's credential too
 
 A probe answered with a 401 SHALL be recorded as an execution-log row with the key
 `seat:<id>:credential` and a full hash of the credential. While the seat's credential condition
 is open, a probe that gets a `rate_limit_event` SHALL be recorded as a check of that key finding
-the condition not holding, and a seat that names a token SHALL be probed once an hour, whether or
-not it has an unexpired reading, unless a refusal, overage or line exclusion holds it.
+the condition not holding.
 
 #### Scenario: A probe the provider refuses for its credential counts toward the condition
 
 - **WHEN** a seat probe is answered with an authentication failure
-- **THEN** it is recorded as a row carrying `seat:<id>:credential`, which `stuck-conditions`
-  counts
+- **THEN** it is recorded as a row carrying `seat:<id>:credential`, which `stuck-conditions` counts
+  as an occurrence only while the credential condition does not stop the seat
 - **AND** no observation is recorded
 
 #### Scenario: A probe that gets an event is recorded as a clearing check
@@ -410,6 +483,12 @@ not it has an unexpired reading, unless a refusal, overage or line exclusion hol
 - **THEN** it is recorded as a check of `seat:<id>:credential` that found the condition not
   holding
 - **AND** the probe's reading is recorded as usual
+
+### Requirement: A seat whose credential condition is open is probed hourly
+
+While a seat's credential condition is open, a seat that names a token SHALL be probed once an
+hour, whether or not it has an unexpired reading, unless a refusal, overage or line exclusion
+holds it.
 
 #### Scenario: A stopped credential is checked hourly
 
@@ -427,9 +506,7 @@ not it has an unexpired reading, unless a refusal, overage or line exclusion hol
 
 For each seat probe the Igor SHALL create two new, empty directories of mode `0700`, the probe's
 working directory and its `HOME`, in `<state dir>/probes/<role>` under the Igor's state directory,
-each named with the id and start time of the process making the probe. The Igor
-SHALL remove both once the probe exits, and `igor serve` SHALL remove at start any left in its
-role's probe directory by a process no longer running, and no other.
+each named with the id and start time of the process making the probe.
 
 #### Scenario: A probe runs under the Igor's state directory
 
@@ -444,6 +521,18 @@ role's probe directory by a process no longer running, and no other.
 - **THEN** its state directory is `$STATE_DIRECTORY` where that is set, and otherwise
   `$XDG_STATE_HOME/igor`, or `~/.local/state/igor` where `XDG_STATE_HOME` is unset
 
+#### Scenario: The shipped unit and image provide the state directory
+
+- **WHEN** Igor is deployed with the shipped systemd unit or container image
+- **THEN** the unit sets `StateDirectory=igor`, so the state directory is `/var/lib/igor`
+- **AND** the image, where one is shipped, creates `/var/lib/igor` for the user Igor runs as
+
+### Requirement: A seat probe's directories do not outlive it
+
+The Igor SHALL remove both of a seat probe's directories once the probe exits. At start,
+`igor serve` SHALL remove any that a process no longer running left in its role's probe
+directory, and no other.
+
 #### Scenario: A probe's directories do not outlive it
 
 - **WHEN** a seat probe exits, or `igor serve` starts after a crash left a probe's directories
@@ -457,19 +546,12 @@ role's probe directory by a process no longer running, and no other.
   another, is making a seat probe
 - **THEN** the other process's probe directories remain until its probe exits
 
-#### Scenario: The shipped unit and image provide the state directory
-
-- **WHEN** Igor is deployed with the shipped systemd unit or container image
-- **THEN** the unit sets `StateDirectory=igor`, so the state directory is `/var/lib/igor`
-- **AND** the image, where one is shipped, creates `/var/lib/igor` for the user Igor runs as
-
 ### Requirement: Every directory above a seat probe is checked before it is spawned
 
 Immediately before each seat probe the Igor SHALL check every directory from the probe's working
 directory up to the root: owned by root or the Igor's user, with neither the group nor the other
-write bit set, and holding no `.claude`, `CLAUDE.md`, `CLAUDE.local.md` or `.mcp.json`. Where one fails, or the two
-directories cannot be created, the probe SHALL NOT be spawned, and SHALL be recorded as one that
-errored: a spend row with no cost and no event, and no observation or check row.
+write bit set, and holding no `.claude`, `CLAUDE.md`, `CLAUDE.local.md` or `.mcp.json`. Where a
+directory fails the check, the probe SHALL NOT be spawned.
 
 #### Scenario: A settings file above the probe stops it
 
@@ -479,16 +561,23 @@ errored: a spend row with no cost and no event, and no observation or check row.
 
 #### Scenario: A directory others could write stops the probe
 
-- **WHEN** a directory above the probe's working directory is owned by a user other than root
-  and the Igor's own, or has its group or other write bit set
-- **THEN** no probe is spawned, and no observation or check row is recorded
+- **WHEN** a directory above the probe's working directory is owned by a user other than root and
+  the Igor's own, or has its group or other write bit set
+- **THEN** no probe is spawned
+
+### Requirement: A seat probe not spawned is recorded as one that errored
+
+A seat probe that is not spawned, because a directory failed the check of *Every directory above a
+seat probe is checked before it is spawned* or its two directories could not be created, SHALL be
+recorded as one that errored: a spend row with no cost and no event, and no observation or check
+row.
+
+#### Scenario: A probe the directory check refuses is recorded, and waits
+
+- **WHEN** the directory check refuses a seat probe
+- **THEN** no observation or check row is recorded
 - **AND** a spend row records the probe with no cost and no event
 - **AND** the next attempt waits for the hourly limit and the five-hour back-off
-
-#### Scenario: A refused crossing probe does not shut the seat out
-
-- **WHEN** the probe made at a crossing is refused by the directory check
-- **THEN** the gate decides on the reading it already had
 
 #### Scenario: Directories that cannot be made stop the probe
 
@@ -500,8 +589,7 @@ errored: a spend row with no cost and no event, and no observation or check row.
 A role SHALL have *a seat it can spend* exactly when the budget gate, deciding for that role now,
 would choose a seat: some seat serving the role is admitted by every rule the gate applies, so it
 is below the role's line in every window, and not refused, not spending extra usage, and not passed
-over for want of a reading. A role whose every seat is at or past its line, or passed over for any
-other reason, has none.
+over for want of a reading.
 
 #### Scenario: Seats at their lines leave none to spend
 
@@ -518,15 +606,20 @@ other reason, has none.
 
 No behaviour SHALL require that a reading of a seat was taken at a particular time or interval, save
 the post-reset probe, whose skipping only delays measuring a window's length, and the crossing
-probe, which a held seat waits for. A gap between readings SHALL NOT be treated as an error, nor
-filled by interpolating or repeating a reading, including a gap past a reset that leaves a reserved
-seat waiting for its next reading. Every observation carries the instant it was taken.
+probe, which a held seat waits for. A gap between readings SHALL NOT be treated as an error,
+including a gap past a reset that leaves a reserved
+seat waiting for its next reading.
 
 #### Scenario: A gap is not a fault
 
 - **WHEN** no reading of a seat has been taken for many hours
 - **THEN** nothing reports an error on that ground
 - **AND** the most recent observation remains available, with its own time
+
+### Requirement: A gap between readings is not filled in
+
+A gap between readings of a seat SHALL NOT be filled by interpolating or repeating a reading. Every
+observation carries the instant it was taken.
 
 #### Scenario: A gap is not filled in
 
@@ -544,8 +637,7 @@ seat waiting for its next reading. Every observation carries the instant it was 
 A window's length, and whether its instances run on a fixed schedule or start at the first use
 after a reset, SHALL be measured, never configured. Until measured, five hours for the session and
 seven days for the week stand, on a fixed schedule. Wherever a length or schedule is reported it
-SHALL say whether it is built-in or measured, and how. On a fixed schedule one reset fixes every
-boundary; at first use an instance SHALL be placed only from its own reset, one length before it.
+SHALL say whether it is built-in or measured, and for a measured one how it was measured.
 
 #### Scenario: Before measurement the built-in length stands, and says so
 
@@ -554,24 +646,54 @@ boundary; at first use an instance SHALL be placed only from its own reset, one 
 - **THEN** the built-in length and a fixed schedule are used
 - **AND** both are reported as built-in rather than measured
 
+#### Scenario: A window's length is not settable
+
+- **WHEN** an operator supplies a window length in configuration
+- **THEN** it is rejected
+
+### Requirement: An instance is placed by its window's schedule
+
+On a fixed schedule, one reset SHALL fix every boundary of the window. Where a window's instances
+start at first use, an instance SHALL be placed only from its own reset: it starts one window
+length before that reset.
+
+#### Scenario: One reset places every boundary on a fixed schedule
+
+- **WHEN** a window is measured to run on a fixed schedule, and one reading states its reset
+- **THEN** every boundary of that window's instances is that reset moved by a whole number of
+  window lengths
+
 #### Scenario: No instance is inferred across a gap at first use
 
 - **WHEN** a window is measured to start at first use
 - **THEN** an instance is placed only from its own reset
 - **AND** no instance is placed from another instance's reset
 
-#### Scenario: A window's length is not settable
-
-- **WHEN** an operator supplies a window length in configuration
-- **THEN** it is rejected
-
 ### Requirement: A seat probe just after a reset measures its window
 
 Per seat and window type, the Igor server SHALL make a seat probe, the *post-reset probe*, ten
 minutes after a reset it knows of: until that type's length and schedule are measured, then about
-weekly. The new reset less the old is the length on a fixed schedule; the new reset less the probe's
-time is the length at first use. Whichever equals the built-in or last measured length names the
-schedule; where neither does, a later probe at another delay settles it.
+weekly. The one delay that is not ten minutes is the one *A post-reset probe's reading names the
+length and schedule* calls for.
+
+#### Scenario: A post-reset probe keeps the probe's limits
+
+- **WHEN** a seat's session has just reset, and the seat was probed less than an hour ago or its
+  unreset week reading is at or past the week's line
+- **THEN** no post-reset probe is made on it after that reset
+- **AND** the measurement waits for the next reset Igor knows of
+
+#### Scenario: The measurement is repeated
+
+- **WHEN** a window's length and schedule were measured after a reset about a week ago
+- **THEN** a post-reset probe is made after that window's next known reset
+
+### Requirement: A post-reset probe's reading names the length and schedule
+
+From a post-reset probe's reading, the new reset less the old SHALL be taken as the window's length
+on a fixed schedule, and the new reset less the probe's time as its length at first use. Whichever
+equals the built-in or last measured length names the schedule; where neither does, the window's
+next post-reset probe SHALL be made at a delay other than ten minutes, and settles it.
 
 #### Scenario: A post-reset probe finds a fixed schedule
 
@@ -599,18 +721,6 @@ schedule; where neither does, a later probe at another delay settles it.
 - **WHEN** a post-reset probe after a later reset, at a different delay, reads its new reset
 - **THEN** a new reset that does not move with the probe's delay names a fixed schedule, and one
   that moves by the same amount names instances starting at first use
-
-#### Scenario: A post-reset probe keeps the probe's limits
-
-- **WHEN** a seat's session has just reset, and the seat was probed less than an hour ago or its
-  unreset week reading is at or past the week's line
-- **THEN** no post-reset probe is made on it after that reset
-- **AND** the measurement waits for the next reset Igor knows of
-
-#### Scenario: The measurement is repeated
-
-- **WHEN** a window's length and schedule were measured after a reset about a week ago
-- **THEN** a post-reset probe is made after that window's next known reset
 
 #### Scenario: A longer length measured after a reset is followed
 
@@ -653,9 +763,7 @@ longer one SHALL be reported and not used.
 
 An Igor that takes no work because every seat it may draw on is at or past its line SHALL record
 that as the reason, distinct from a refused seat, a seat passed over for want of a reading, and an
-empty queue, naming each seat with its own reason where they differ. Budget reporting SHALL say
-such a seat is holding back, and name, for each role's line, the instant it reaches the newest
-reading, as *A handoff for a window the line shut states its crossing, marked approximate* does.
+empty queue, naming each seat with its own reason where they differ.
 
 #### Scenario: The record says which
 
@@ -669,6 +777,12 @@ reading, as *A handoff for a window the line shut states its crossing, marked ap
   refused
 - **THEN** the decision record names the first as holding back and the second as refused
 
+### Requirement: Budget reporting says when a seat holding back returns
+
+Budget reporting SHALL say that a seat at or past its line is holding back, and SHALL name, for
+each role's line, the instant that line reaches the seat's newest reading, as *A handoff for a
+window the line shut states its crossing, marked approximate* does for a handoff.
+
 #### Scenario: Reporting says when the line passes the reading
 
 - **WHEN** a seat declares a reserve of 0.3, its week reading is 94%, and 30% of the week remains,
@@ -678,11 +792,9 @@ reading, as *A handoff for a window the line shut states its crossing, marked ap
 
 ### Requirement: A handoff for a window the line shut states its crossing, marked approximate
 
-Where a window is shut because its reading is at or above the reserve line the gate checks, and the reading
-is below 100%, the hour a handoff states for that window SHALL be the instant the line rises past
-the reading, not the window's reset, and it SHALL be marked approximate. Where the reading's reset
-could not be resolved to an instant, its line stays at `1 − r`, so the hour SHALL be when the reading expires, one
-window length after it was taken.
+Where a window is shut because its reading is at or above the reserve line the gate checks, and the
+reading is below 100%, the hour a handoff states for that window SHALL be the instant the line
+rises past the reading, not the window's reset, and it SHALL be marked approximate.
 
 #### Scenario: A reserve line's crossing is stated, and hedged
 
@@ -704,11 +816,10 @@ window length after it was taken.
 
 ### Requirement: A seat's fullness is read from the seat, not supplied by a person
 
-How full a seat is SHALL be established from the seat itself: from its recorded observations,
-and from a live `/usage` read wherever one is made and its credential yields windows to it, which
-a `setup-token` one does not. The system MUST NOT require a person to submit a usage figure, and neither a
-usage figure nor a capacity SHALL be configured. A seat whose named token is not available SHALL be
-reported unreadable, and no other credential SHALL be used in its place.
+How full a seat is SHALL be established from the seat itself: from its recorded observations, and
+from a live `/usage` read wherever one is made with a credential that yields the seat's windows,
+which a `setup-token` credential does not. The system MUST NOT require a person to submit a usage
+figure, and neither a usage figure nor a capacity SHALL be configured.
 
 #### Scenario: Capacity established without a person
 
@@ -724,6 +835,17 @@ reported unreadable, and no other credential SHALL be used in its place.
 - **THEN** the reading is taken using that token
 - **AND** the figure therefore describes that seat and no other
 
+#### Scenario: A configured capacity is refused
+
+- **WHEN** a seat declares `capacity_estimate`
+- **THEN** configuration is refused, naming the key, as any key nobody reads is
+
+### Requirement: A seat whose token is missing is reported unreadable
+
+A seat whose named token is not available SHALL be reported unreadable, and no other credential
+SHALL be used in its place. An unreadable seat SHALL be judged on its recorded observations, and
+SHALL NOT keep the other seats from being reported or used.
+
 #### Scenario: A missing token is refused, not substituted
 
 - **WHEN** a seat names a token that is not available
@@ -737,11 +859,6 @@ reported unreadable, and no other credential SHALL be used in its place.
   that ground alone
 - **AND** where it has no unreset observation, it is judged as *A seat with no reading is drawn on
   only where its line is the whole window* says
-
-#### Scenario: A configured capacity is refused
-
-- **WHEN** a seat declares `capacity_estimate`
-- **THEN** configuration is refused, naming the key, as any key nobody reads is
 
 #### Scenario: One unreadable seat does not blind the rest
 
@@ -772,13 +889,35 @@ decide whether the seat has anything left: that is decided by the seat's reading
   its line is the whole window* says
 - **AND** no sum of recorded spend opens or shuts it
 
+### Requirement: A capacity figure is reported and decides nothing
+
+A seat's capacity figure in dollars SHALL be reported with the observation it came from and that
+observation's time, as information. It SHALL NOT be an input to whether work starts on a seat: no
+capacity figure admits a seat or keeps one out.
+
+#### Scenario: A capacity figure decides nothing
+
+- **WHEN** a seat has a capacity figure in dollars
+- **THEN** whether work may start on it is the same as it would be without one
+
+#### Scenario: A seat with readings needs no capacity figure
+
+- **WHEN** a seat declares a reserve of 0.5, has no capacity figure for either window, and its
+  most recent unreset readings put the session at 20% and the week at 30%, both below their lines
+- **THEN** work may be charged to it
+
+#### Scenario: A capacity figure is information
+
+- **WHEN** a seat has a capacity figure for a window
+- **THEN** reporting shows it with the observation it came from
+- **AND** it does not present it as what admits or stops the seat
+
 ### Requirement: A role may hold back more of a seat than the seat does
 
 A role MAY declare a `reserve`, a fraction from 0 to 1, both included, applying to every seat it
 draws on and not set per seat. The line its Igor checks on a seat SHALL use the larger of the
-seat's reserve and the role's (*The reserve is untouchable*), so a role can hold back more than a
-seat does and never less; on a seat declaring 0, the role's alone sets it. A role reserve is valid
-whatever seats the role draws on, a seat no person uses included.
+seat's reserve and the role's, a reserve that is not declared counting as 0, so a role can hold
+back more than a seat does and never less; on a seat declaring 0, the role's alone sets it.
 
 #### Scenario: A higher-reserve role yields to a lower one
 
@@ -807,13 +946,77 @@ whatever seats the role draws on, a seat no person uses included.
 - **WHEN** a role naming a seat that no person uses, at reserve 0, declares a reserve of 0.4
 - **THEN** configuration is valid
 
+### Requirement: A seat's reserve is a fraction of its remaining window
+
+A seat's `reserve` SHALL be a fraction from 0 to 1, both included, of the remaining window held
+back from Igors, as *The reserve is untouchable* holds it back. A seat that declares no reserve has
+reserve 0, and any seat MAY declare one, a seat that nobody works on included.
+
+#### Scenario: A seat nobody works on may declare a reserve
+
+- **WHEN** a seat that nobody works on declares a reserve of 0.5
+- **THEN** configuration is valid
+- **AND** the seat is held to its line as any other seat is
+
+#### Scenario: A reserve of 1 is accepted
+
+- **WHEN** a seat declares a reserve of 1
+- **THEN** configuration is valid
+
+### Requirement: A window's reserve line is 1 − r × remaining
+
+A window's reserve line SHALL be:
+
+    line      = 1 − r × remaining
+    remaining = (resetsAt − now) ÷ window length, clamped to [0, 1]
+
+`r` is the larger of the seat's reserve and the role's, as *A role may hold back more of a seat
+than the seat does* states it, `resetsAt` is the checked reading's reset, and the window length is
+the one in use for that window.
+
+#### Scenario: The reserve is released toward the reset
+
+- **WHEN** a seat declares a reserve of 0.3, a tenth of its week remains, and its most recent
+  unreset week reading is 90%
+- **THEN** work may start on it, because its line is 97%
+
+#### Scenario: Just after a reset the whole reserve is held
+
+- **WHEN** a seat declares a reserve of 0.3, its session has just reset, and its reading of the new
+  session is 72%
+- **THEN** the Igor starts no new work on that seat, because its line is 70%
+
+#### Scenario: At reserve 0 the line is the whole window
+
+- **WHEN** a seat declares reserve 0, the role drawing on it declares none, and its most recent
+  unreset readings are at 99%
+- **THEN** work may start on it, because its line is 100% at every moment
+- **AND** its line holds it back only once a reading of a window reaches 100%
+
+#### Scenario: At reserve 1 the line is the elapsed fraction
+
+- **WHEN** a seat declares a reserve of 1 and 40% of its week has elapsed
+- **THEN** work may start on it while its week reading is below 40%
+- **AND** not once the reading reaches 40%
+
+### Requirement: Reaching the line ends no worker run under way
+
+A reading at or past the line SHALL NOT end a worker run already under way on the seat: the line
+decides only whether work starts.
+
+#### Scenario: A worker run under way when the line is reached goes on
+
+- **WHEN** a worker run is under way on a seat, and a newer reading of the seat is at or past its
+  line
+- **THEN** that run is not ended on that ground
+- **AND** the Igor starts no new work on the seat
+
 ### Requirement: The line is checked against the newest unreset reading, a refusal included
 
 The line SHALL be checked against the window's newest unreset all-models reading, of any
 source: a `stream` reading, a `usage` row, a live `/usage` read wherever one is made, or a refusal.
 A refusal SHALL count whether or not it carries a model, needs no `rate_limit_event`, and holds
-over newer, lower readings until its reset. A reading whose reset cannot be resolved SHALL take `remaining` as 1 in *The reserve is
-untouchable*'s line, so its line is `1 − r`.
+over newer, lower readings until its reset.
 
 #### Scenario: A refusal is the reading until its reset
 
@@ -827,10 +1030,84 @@ untouchable*'s line, so its line is `1 − r`.
 - **WHEN** a seat's newest unreset week observation is a refusal of one model's weekly window
 - **THEN** the week's reading is 100%, and no work starts on the seat until that refusal's reset
 
+### Requirement: A reading with no resolved reset holds the whole reserve
+
+A reading whose reset cannot be resolved SHALL take `remaining` as 1 in the line of *A window's
+reserve line is 1 − r × remaining*, so its line is `1 − r` until the reading expires, one window
+length after it was taken.
+
 #### Scenario: An unresolved reset holds the whole reserve
 
 - **WHEN** a seat's most recent unreset reading of a window states a reset that cannot be resolved
 - **THEN** that window's line is `1 − r`
+
+### Requirement: A role's use of a seat is measured against its reading
+
+For its `budget_share` ceiling, what a role has consumed of a seat's window SHALL be the fraction
+of that window that the seat's newest unreset reading reports used, multiplied by the role's share
+of the seat's recorded cost, as *Recorded spend attributes a seat between its roles, and decides no
+headroom* apportions the seat. No capacity figure SHALL enter the measure.
+
+#### Scenario: A share is measured against the reading
+
+- **WHEN** a role accounts for half of Igor's recorded spend on a seat whose latest unreset week
+  reading is 60%, and the role declares a `budget_share` of 0.3
+- **THEN** the role is at its ceiling for the week on that seat
+- **AND** no capacity figure enters the decision
+
+#### Scenario: A window with no reading gives the ceiling nothing to measure
+
+- **WHEN** a role declares a `budget_share`, and a seat it may draw on has no unreset reading of
+  its week
+- **THEN** the ceiling judges nothing for that window
+- **AND** whether the seat is drawn on is decided as *A seat with no reading is drawn on only where
+  its line is the whole window* says
+
+### Requirement: A seat passed over as unread gets no call but a read of it
+
+No call SHALL be made on a seat for a role while the seat is passed over for that role for want of
+a reading, apart from a seat probe and any read of the seat's windows.
+
+#### Scenario: A seat passed over as unread is left to the seat probe
+
+- **WHEN** a seat declares a reserve of 0.5, has no unreset reading of its week, and is passed over
+- **THEN** no call is made on it for that role but a seat probe or a live `/usage` read of its
+  windows
+- **AND** it is left to the seat probe
+
+### Requirement: Reporting shows a role's own line beside the seat's
+
+Beside a seat's line, budget reporting SHALL show the line of each role that draws on the seat with
+a larger reserve of its own.
+
+#### Scenario: A role's own line is shown
+
+- **WHEN** a seat declares reserve 0 and a role drawing on it declares 0.3
+- **THEN** reporting shows the seat's line and, beside it, the line that role checks
+
+### Requirement: A new observation's source is `limit` or `stream`
+
+New observations SHALL be `limit` or `stream` only; rows already recorded as `usage` SHALL still be
+read like any other.
+
+#### Scenario: A recorded usage reading is still read
+
+- **WHEN** the log holds an observation with source `usage`
+- **THEN** it is read, and bears on capacity, expiry and reporting as any observation does
+
+#### Scenario: Nothing new is recorded as a usage reading
+
+- **WHEN** any observation is recorded
+- **THEN** its source is `limit` or `stream`
+
+### Requirement: An approximate hour is worded "back around"
+
+An hour that a handoff marks approximate SHALL read "back around", and an unmarked one "back at".
+
+#### Scenario: The wording follows the mark
+
+- **WHEN** a handoff states one hour that is marked approximate and another that is not
+- **THEN** the first reads "back around" and the second "back at"
 
 ## REMOVED Requirements
 
@@ -839,9 +1116,9 @@ untouchable*'s line, so its line is `1 − r`.
 **Reason**: It derives what a seat has left from recorded spend where no reading answers. Under
 the moving line a seat is admitted on its reading alone, and recorded spend decides nothing.
 
-**Migration**: Replaced by *A seat's fullness is read from the seat, not supplied by a person*,
-added by this change. It keeps every other rule and scenario, and removes `capacity_estimate`,
-which is no longer a seat key.
+**Migration**: Replaced by *A seat's fullness is read from the seat, not supplied by a person* and
+*A seat whose token is missing is reported unreadable*, added by this change. Between them they
+keep every other rule and scenario, and remove `capacity_estimate`, which is no longer a seat key.
 
 ### Requirement: A declared capacity is a starting figure for each window it names
 
@@ -925,12 +1202,9 @@ stated, not how seats are ordered: a role is still back when its first seat is.
 
 ### Requirement: Seats are named configuration entities with an owner and a reserve
 
-Organization configuration SHALL declare seats, each with an identifier, an `owner`, the person who
-can read that seat's usage, and a `reserve`, a fraction from 0 to 1, both included, of the
-remaining window held back from Igors, as *The reserve is untouchable* defines it; a seat that declares
-no reserve has reserve 0. A role SHALL reference the seat it spends from, and MAY hold
-back more of it than the seat does, never less (*A role may hold back more of a seat than the seat
-does*).
+Organization configuration SHALL declare seats. Each has an identifier and an `owner`, who is the
+person who can read that seat's usage, and MAY declare a `reserve`, which *A seat's reserve is a
+fraction of its remaining window* defines. A role SHALL reference the seat it spends from.
 
 #### Scenario: Seat declared and referenced
 
@@ -948,34 +1222,13 @@ does*).
 - **WHEN** a role references a seat not declared in organization configuration
 - **THEN** validation fails
 
-#### Scenario: A seat nobody works on may declare a reserve
-
-- **WHEN** a seat that nobody works on declares a reserve of 0.5
-- **THEN** configuration is valid
-- **AND** the seat is held to its line as any other seat is
-
-#### Scenario: A reserve of 1 is accepted
-
-- **WHEN** a seat declares a reserve of 1
-- **THEN** configuration is valid
-
 ### Requirement: An observation records how full a window was, and when it resets
 
 A capacity observation SHALL record the seat, the window, the fraction consumed, the instant it was
 taken, the instant the window resets, and its source: a usage reading (`usage`), a provider limit
-error (`limit`), or a run's `rate_limit_event` (`stream`). New observations SHALL be `limit` or
-`stream` only; rows already recorded as `usage` SHALL still be read like any other. The reset SHALL
+error (`limit`), or a `rate_limit_event` (`stream`). An observation of a window scoped to one
+model SHALL record that model. The reset SHALL
 be recorded as an instant comparable with the present.
-
-#### Scenario: A recorded usage reading is still read
-
-- **WHEN** the log holds an observation with source `usage`
-- **THEN** it is read, and bears on capacity, expiry and reporting as any observation does
-
-#### Scenario: Nothing new is recorded as a usage reading
-
-- **WHEN** any observation is recorded
-- **THEN** its source is `limit` or `stream`
 
 #### Scenario: One record shape for every source
 
@@ -1015,17 +1268,13 @@ be recorded as an instant comparable with the present.
 A seat SHALL be drawn on only where it is known to be below its line in every window (*The reserve
 is untouchable*). Where it has no unreset reading of a window and the reserve its line uses is not
 0, it SHALL be passed over for that role, saying so; where that reserve is 0 it MAY be drawn on,
-stopped by the provider's refusal. No capacity figure SHALL admit a seat or keep one out. Apart
-from the probe and any read of the seat's windows, no call is made on a seat passed over this way.
+stopped by the provider's refusal.
 
 #### Scenario: A reserved seat is not spent from on a guess
 
 - **WHEN** a seat declares a reserve of 0.5 and has no unreset reading of its week
 - **THEN** it is passed over
 - **AND** the reason given is that nothing has read it
-- **AND** no call is made on it for that role but a seat probe or a live `/usage` read of its
-  windows
-- **AND** it is left to the seat probe
 
 #### Scenario: A role's reserve needs a reading even on a reserve-0 seat
 
@@ -1033,12 +1282,6 @@ from the probe and any read of the seat's windows, no call is made on a seat pas
   reading of a window
 - **THEN** that role's Igor does not draw on the seat until something reads it
 - **AND** a role declaring no reserve still may
-
-#### Scenario: A read seat needs no capacity figure
-
-- **WHEN** a seat declares a reserve of 0.5, has no capacity figure for either window, and its
-  most recent unreset readings put the session at 20% and the week at 30%, both below their lines
-- **THEN** work may be charged to it
 
 #### Scenario: A dedicated seat runs uncalibrated
 
@@ -1073,48 +1316,15 @@ behalf; it SHALL record that it was a seat probe in place of a role.
 
 ### Requirement: The reserve is untouchable
 
-An Igor SHALL start work on a seat only while, in both windows, the seat's reading is below its
-line:
-
-    line      = 1 − r × remaining
-    r         = max(the seat's reserve, the role's reserve as `role-config` resolves it), none = 0
-    remaining = (resetsAt − now) ÷ window length, clamped to [0, 1]
-
-with `resetsAt` that reading's reset and the length that *A window's length is measured, and so
-is whether it starts at first use* gives. Reaching the line SHALL NOT stop an item already running
-on the seat.
+An Igor SHALL start work on a seat only while, in each of the seat's two windows, its session and
+its week, the seat's reading is below the window's line, which *A window's reserve line is 1 − r ×
+remaining* defines.
 
 #### Scenario: Igor stops at the reserve
 
 - **WHEN** a seat declares a reserve of 0.3, half its week remains, and its most recent unreset
   week reading is 85%
 - **THEN** the Igor starts no new work on that seat
-- **AND** an item already running on it finishes
-
-#### Scenario: The reserve is released toward the reset
-
-- **WHEN** a seat declares a reserve of 0.3, a tenth of its week remains, and its most recent
-  unreset week reading is 90%
-- **THEN** work may start on it, because its line is 97%
-
-#### Scenario: Just after a reset the whole reserve is held
-
-- **WHEN** a seat declares a reserve of 0.3, its session has just reset, and its reading of the new
-  session is 72%
-- **THEN** the Igor starts no new work on that seat, because its line is 70%
-
-#### Scenario: At reserve 0 the line is the whole window
-
-- **WHEN** a seat declares reserve 0, the role drawing on it declares none, and its most recent
-  unreset readings are at 99%
-- **THEN** work may start on it
-- **AND** only the provider's refusal stops it
-
-#### Scenario: At reserve 1 the line is the elapsed fraction
-
-- **WHEN** a seat declares a reserve of 1 and 40% of its week has elapsed
-- **THEN** work may start on it while its week reading is below 40%
-- **AND** not once the reading reaches 40%
 
 #### Scenario: Both windows must pass
 
@@ -1124,9 +1334,11 @@ on the seat.
 #### Scenario: Human capacity preserved
 
 - **WHEN** an Igor shares a seat with the person who owns it
-- **THEN** the reserved share of what remains of the window is left for that person, whatever
-  Igor does, minus an overshoot for each worker drawing on the seat: the item the gate admits for
-  it and what its previous run spent after its last event arrived
+- **THEN** Igors leave that person the reserved share of what remains of each window, less one
+  overshoot for each worker drawing on the seat
+- **AND** a worker's overshoot is the spend of the item the gate admits for that worker, plus
+  whatever that worker's previous run spent after the last `rate_limit_event` of that run arrived,
+  which no reading had counted when the gate decided
 
 #### Scenario: The floor holds without observing the owner
 
@@ -1141,18 +1353,12 @@ on the seat.
 - **THEN** each compares the same whole-seat reading, which counts both
 - **AND** each may carry the seat past the line by its own overshoot
 
-#### Scenario: A capacity figure decides nothing
-
-- **WHEN** a seat has a capacity figure in dollars
-- **THEN** whether work may start on it is the same as it would be without one
-
 ### Requirement: Capacity is recorded spend divided by the fraction it consumed
 
 A seat's capacity for a window SHALL be derived as Igor's spend recorded for that seat within the
 window instance an observation belongs to, bounded by its reset and the window's length, divided by
 the fraction of the window it reported consumed, never from spend over all recorded history. An
-observation with no recorded spend in its instance SHALL yield none. The capacity is reported, and
-SHALL NOT be an input to whether Igor may start work on a seat.
+observation with no recorded spend in its instance SHALL yield none.
 
 #### Scenario: Capacity derived from one observation
 
@@ -1179,21 +1385,14 @@ SHALL NOT be an input to whether Igor may start work on a seat.
 ### Requirement: Budget reporting states what each seat has left
 
 Reporting SHALL show, per seat and window, the newest unreset reading and when it was taken, the
-reserve, the line now and the headroom to it, the reset, and what Igors have spent, and beside them
-the line of any role drawing on the seat with a larger reserve of its own. A capacity figure SHALL
-be shown with its observation and that observation's time, as information. A window with no unreset
-reading SHALL be reported as unread, distinct from one at its line or refused.
+reserve, the line now and the headroom to it, the reset, and what Igors have spent. A window with
+no unreset reading SHALL be reported as unread, distinct from one at its line or refused.
 
 #### Scenario: Headroom legible per window
 
 - **WHEN** an operator inspects the budget
 - **THEN** each seat's reading, reserve, line, headroom and reset time are shown for every window
 - **AND** each reading is shown with its source and the time it was taken
-
-#### Scenario: A role's own line is shown
-
-- **WHEN** a seat declares reserve 0 and a role drawing on it declares 0.3
-- **THEN** reporting shows the seat's line and, beside it, the line that role checks
 
 #### Scenario: An unmeasured seat reads as unmeasured
 
@@ -1206,12 +1405,6 @@ reading SHALL be reported as unread, distinct from one at its line or refused.
 - **WHEN** every reading of a seat's window has passed its reset, and none was a refusal
 - **THEN** reporting says the window is unread
 - **AND** it does not report the seat as at its line or as refused
-
-#### Scenario: A capacity figure is information
-
-- **WHEN** a seat has a capacity figure for a window
-- **THEN** reporting shows it with the observation it came from
-- **AND** it does not present it as what admits or stops the seat
 
 ### Requirement: A limit error lowers the estimate that permitted it
 
@@ -1233,11 +1426,10 @@ at 100%.
 
 ### Requirement: `budget_share` is a ceiling, not a reservation
 
-A role's `budget_share` SHALL bound what it may consume from its pool, the seats it may draw on. It
-MUST NOT reserve capacity, and shares MUST NOT be required to sum to one. Its consumption of a seat
-SHALL be its share of Igor's recorded spend on the seat times the fraction of the window the seat's
-latest unreset reading reports used, not spend over a capacity figure. Without an unreset reading
-of a window, *A seat with no reading is drawn on only where its line is the whole window* decides.
+A role's `budget_share` SHALL be a ceiling on what that role may consume of each seat in its pool,
+the seats it may draw on, measured as *A role's use of a seat is measured against its reading*
+says. It MUST NOT reserve capacity for that role, and shares across roles MUST NOT be required to
+sum to one.
 
 #### Scenario: Ceilings need not sum to one
 
@@ -1257,20 +1449,13 @@ of a window, *A seat with no reading is drawn on only where its line is the whol
 - **THEN** that seat's reserve is still untouched
 - **AND** the reserve is enforced independently of any role's ceiling
 
-#### Scenario: A share is measured against the reading
-
-- **WHEN** a role accounts for half of Igor's recorded spend on a seat whose latest unreset week
-  reading is 60%, and the role declares a `budget_share` of 0.3
-- **THEN** the role is at its ceiling for the week on that seat
-- **AND** no capacity figure enters the decision
-
 ### Requirement: An hour is marked approximate where a stated reset does not fix it
 
 An hour a handoff states SHALL be marked approximate unless a reset the provider stated fixes it.
 An hour the provider stated, the later of two such hours, and a boundary placed from one by whole
 lengths on a fixed schedule are fixed. A cadence ceiling and a reserve line's crossing are not, nor
 is the hour for a seat shut in both windows where either window named no return or is shut at a
-crossing. A marked hour SHALL read "back around", an unmarked one "back at".
+crossing.
 
 #### Scenario: A compared pair of stated hours is exact
 
@@ -1293,4 +1478,3 @@ crossing. A marked hour SHALL read "back around", an unmarked one "back at".
 - **WHEN** the hour stated is the end of a window instance, placed by whole window lengths from a
   reset the provider stated, on a window that runs on a fixed schedule
 - **THEN** it is not marked approximate
-
