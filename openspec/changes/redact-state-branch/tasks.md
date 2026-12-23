@@ -105,9 +105,11 @@
       npm printed it at no log level. A worker can make git or curl print it, and so can an
       operator who starts the Igor with git's trace variables set: git prints it with
       `GIT_TRACE_CURL=1` and `GIT_TRACE_REDACT=0` set together, and `curl -v` prints it. A
-      registered secret is not matched in base64. That is an accepted limit, which the
-      Rationale entry of *Credential redaction replaces every credential the Igor knows*
-      states with its evidence.
+      registered secret is not matched in base64, so a worker, or such an operator, who makes
+      git or curl print the header can leak a registered password into text the Igor then
+      writes to the state branch or posts. That is an accepted limit. The Rationale entry of
+      *Credential redaction replaces every credential the Igor knows*, in
+      `openspec/specs/task-execution/decisions.md`, states it with its evidence.
 - [ ] 3.11 Tag each test above with the `@scenario task-execution: <Scenario name>` of every
       scenario it checks, so that when this change is archived none of its scenarios is untagged.
 - [x] 3.12 `test/stored-form.test.ts`: each of these is found where the stored value was

@@ -364,9 +364,13 @@ whose names hold `TOKEN`, `KEY`, `SECRET`, `PASSWORD` or `CREDENTIAL`, in capita
 names ending in `_FILE` or `_PATH`, and the variable named `CREDENTIALS_DIRECTORY`: each holds a
 path, which is no secret, though a token read from the file it names is still matched. It also
 matches GitHub and Anthropic tokens by their exact shape, such as a GitHub token whose checksum
-is right, so text that only starts like a token is kept. The full rule is the comment at the top of
-`src/redact.ts`. Anything else is written as it is, and on a public repository anyone can read
-it, so keep other secrets out of what Igor's runs print.
+is right, so text that only starts like a token is kept. A secret that none of these rules
+matches is written as it is, and on a public repository anyone can read it, so keep such secrets
+out of what Igor's runs print. A secret Igor matches is not matched in base64, the form an HTTP
+`Basic` authorization header carries a password or token in. So a worker that runs `curl -v`, or
+git with `GIT_TRACE_CURL=1` and `GIT_TRACE_REDACT=0` set, can leak such a password or token: the
+header it prints goes unreplaced into a file on the branch or a post. The full rule is the
+comment at the top of `src/redact.ts`.
 
 ## When something is wrong
 

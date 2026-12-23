@@ -20,7 +20,7 @@ import { crc32 } from 'node:zlib'
  * each time `redact` runs: proxy credentials are registered then, and credential-named variables
  * are matched without being registered:
  *
- * - the token of every seat the Igor has read, registered by `resolveToken` in `src/budget.ts`;
+ * - every seat's token that the Igor has read, registered by `resolveToken` in `src/budget.ts`;
  * - the GitHub App's private key, registered whole and line by line by `readCredentials`;
  * - the App's signed JWT and each installation token it mints (`src/app.ts`), each until it
  *   expires;
@@ -29,20 +29,27 @@ import { crc32 } from 'node:zlib'
  * - the credentials in a proxy URL (`rememberUrlCredentials`), read from the Igor's environment
  *   each time `redact` runs and again when `workerEnv` forwards the URL, and a proxy's user name
  *   with no password, registered with its host as `<user>@<host>`. A proxy variable's whole
- *   value is registered too (`rememberUnparsedProxy`), for a value git and curl cannot parse;
+ *   value is registered too, whether or not it parses (`rememberUnparsedProxy`), which covers a
+ *   value git and curl cannot parse;
  * - the value of every variable in the Igor's environment whose name contains `TOKEN`, `KEY`,
  *   `SECRET`, `PASSWORD` or `CREDENTIAL` (case-sensitively, anywhere in the name), unless the
  *   name ends in `_FILE` or `_PATH` or is `CREDENTIALS_DIRECTORY`, each of which holds a path.
  *   These are matched without being registered.
  *
- * A value shorter than 8 characters is not matched: were a short placeholder such as `igor`
+ * A value shorter than 8 characters is not matched by value: were a short placeholder such as `igor`
  * matched, every item id that holds it would be rewritten. Code that obtains a new kind of secret must register it,
  * with `rememberSecret` or a function below that calls it, or it is not redacted.
  *
- * Patterns are only a backstop, for a real token the Igor never held, and they match exact
+ * A secret is not matched in base64, the form an HTTP `Basic` authorization header carries
+ * `<user>:<password>` in. So a worker can leak a registered password or token: by running `curl -v`, or git
+ * under `GIT_TRACE_CURL=1` and `GIT_TRACE_REDACT=0`, it can put such a header into text the Igor
+ * then writes to the state branch or posts. The Igor's own `git` and `gh` do not print the header
+ * as the Igor runs them.
+ *
+ * Matching by shape is only a backstop, for a real token the Igor never held, and it matches exact
  * shapes alone: a GitHub token whose checksum is right, a fine-grained GitHub token of its full
  * length, and an Anthropic key with its type and version. A secret matched neither by value
- * nor by shape is not redacted. Such a secret reaches the Igor's text from the repository it works on, from
+ * nor by shape is not redacted. Such a secret reaches text the Igor writes or posts from the repository it works on, from
  * the item it reads, from a file on the Igor's host that a worker prints, or from a variable in
  * the Igor's environment whose name holds none of `TOKEN`, `KEY`, `SECRET`, `PASSWORD` and
  * `CREDENTIAL`.
