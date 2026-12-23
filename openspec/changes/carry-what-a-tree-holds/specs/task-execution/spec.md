@@ -50,7 +50,7 @@ names.
 - **THEN** the artifact carries each path as a regular file holding exactly the bytes the
   working tree holds
 
-### Requirement: A kind no tree entry can carry counts as unreadable
+### Requirement: A path the Igor must not stage counts as unreadable
 
 A changed path that the working tree holds as a nested repository the index has no gitlink
 for, or as a submodule the index holds unmerged, SHALL NOT be staged. It SHALL count as a path
@@ -81,10 +81,11 @@ other requirement on such a path.
   `nested repository`
 - **AND** the draft holds no entry for the path, neither a gitlink nor a file
 
-### Requirement: A path that cannot be staged is named with its kind
+### Requirement: A path the Igor must not stage is named with its kind
 
-Each handoff, message and record that names a path *A kind no tree entry can carry counts as
-unreadable* covers SHALL also name its kind, `nested repository` or `unmerged submodule`.
+Each handoff, message and recorded outcome that names a path covered by *A path the Igor must
+not stage counts as unreadable* SHALL also name the path's kind, `nested repository` or
+`unmerged submodule`.
 
 #### Scenario: The record of a refused run names the kind
 

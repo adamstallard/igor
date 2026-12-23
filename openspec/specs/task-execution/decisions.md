@@ -1,0 +1,37 @@
+# task-execution: constraints, rejected alternatives and rationale
+
+## Rationale
+- **Rationale: An artifact carries a changed path as the tree holds it.**
+  Without this requirement, Igor reads every path a run changed as a regular file of UTF-8
+  text, and each other kind is published wrong: a rename whose destination is a dangling
+  symbolic link as the removal of its source alone, and a binary file with replacement
+  characters in place of its bytes.
+  Refusing each such path, in place of carrying it, was turned down. Where the base branch
+  changes a symbolic link or a submodule, Igor already refuses to publish any merge of the
+  base into an artifact, since it can carry only UTF-8 blobs. A rule that only refused would
+  change nothing there.
+  Reading a file's blob with `git hash-object --path`, in place of staging the path, was
+  turned down. `git add` leaves a file's line endings alone when the index entry shows that
+  the stored blob already holds CRLF. `git hash-object --path` consults no index entry, so it
+  normalises them, and a file nobody edited would arrive with every line changed.
+  A submodule is read from the index because the Igor's clone never checks one out: the
+  submodule's path is an empty directory, and only its gitlink says which commit it names.
+  Evidence: a base change to a symbolic link or a submodule refused every resolution, https://github.com/adamstallard/igor/issues/134
+  Evidence: a rename whose destination was a dangling symbolic link published the removal of its source alone, https://github.com/adamstallard/igor/issues/115
+  Evidence: a binary file read as UTF-8 was published with replacement characters in place of its bytes, https://github.com/adamstallard/igor/issues/67
+  Evidence: on a repository that added `* text=auto` without renormalising, a file's stored blob id and the hash of its raw bytes were both `cd74300c`, while `git hash-object --path` gave `c66294bf`, recorded in [the design of `guard-silent-reverts`](../../changes/archive/2026-10-11-guard-silent-reverts/design.md)
+  Evidence: measured 2026-12-22 with git 2.56.0, on a repository of that kind: `git hash-object --path` named a blob other than the stored one for an untouched file, and after a one-line edit `git add` staged the file's raw bytes, which differ from the stored blob by that one line, https://github.com/adamstallard/igor/pull/137
+  Evidence: measured 2026-12-22 with git 2.56.0, in a clone made as the Igor makes one, with `clone --depth 1 --no-checkout` and then `reset --hard`: a submodule's path was an empty directory, the index held its gitlink at mode `160000`, and reading the path as a file failed with `EISDIR`; after a merge that moved the gitlink without conflict, the index held, at stage 0, the commit the base branch's gitlink names, and `git add` of the path left it there, https://github.com/adamstallard/igor/pull/137
+  Evidence: GitHub documents the modes a tree entry may have as `100644`, `100755`, `040000`, `120000` for a symbolic link and `160000` for a submodule's commit, read 2026-12-22, https://docs.github.com/en/rest/git/trees#create-a-tree
+
+- **Rationale: A path the Igor must not stage counts as unreadable.**
+  Without this requirement an unmerged submodule, which cannot be read as a file, is read as
+  a deletion and dropped from the artifact. Staging does not help: `git add` cannot store a
+  nested repository with no gitlink, or an unmerged submodule, in a form a published artifact
+  can use. For a nested repository that has a commit checked out, it stores a gitlink naming
+  that commit, which only the nested repository holds, so no clone of the published branch
+  could fetch it. For a nested repository with no commit, and for a submodule left unmerged in
+  a clone that never checked it out, it fails and stores nothing.
+  Evidence: an unmerged submodule was read as a deletion, and the artifact dropped it, https://github.com/adamstallard/igor/issues/127
+  Evidence: measured 2026-12-22 with git 2.56.0: `git add` of an untracked nested repository that had a commit exited 0, warned `adding embedded git repository`, and staged an entry at mode `160000` naming the nested repository's own HEAD; for one with no commit it exited 128 with `does not have a commit checked out`, https://github.com/adamstallard/igor/pull/137
+  Evidence: measured 2026-12-22 with git 2.56.0, in a clone made as the Igor makes one: a merge of conflicting submodule bumps left the path with three index stages and status `UU`, and `git add` of the path exited 128 with `does not have a commit checked out`, leaving the three stages, https://github.com/adamstallard/igor/pull/137

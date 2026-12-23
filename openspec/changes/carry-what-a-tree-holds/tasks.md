@@ -1,39 +1,39 @@
-## 1. The requirement
+## 1. The requirements
 
 - [x] 1.1 Four added `task-execution` requirements: an artifact carries a changed path as the
       tree holds it, whatever kind of entry that is; a nested repository with no gitlink and an
       unmerged submodule count as paths execution cannot read; each is named with its kind; and
       a nested repository with working content stops a run that lost its claim
-- [x] 1.2 Added rather than modifying what is in force, argued in `proposal.md`: the requirements
-      already there turn on what execution *read*, and a path `readFile` throws on was never read
-- [x] 1.3 Say why refusing alone is insufficient: #134's symptom is already a refusal, so a
-      requirement forbidding misrepresentation would change nothing about it (`design.md`,
-      *Carrying, not merely refusing*)
-- [x] 1.4 `design.md` for the four choices with live alternatives: carrying versus refusing, what
-      `content: string` becomes, where the mode comes from, and what the comparison does with a
-      submodule
+- [x] 1.2 `openspec/specs/task-execution/decisions.md` holds a Rationale entry, with its
+      evidence, for *An artifact carries a changed path as the tree holds it* and for *A path
+      the Igor must not stage counts as unreadable*. The other two requirements have no
+      evidence, so they get no entry
 
 ## 2. Choose the shape, against the consumers
 
 - [ ] 2.1 Enumerate every consumer of `ChangedFile` — `carried()`, `undone()`, the publish path,
       the handoff rendering, the outcome record — and what each does with `content`
-- [ ] 2.2 Choose among the three shapes in `design.md` on that evidence and record which and why.
-      **A `string | Buffer` union is rejected already** (`design.md`): `.length` and `+` work on
-      either, so a consumer that forgets to ask which it holds is wrong in silence
+- [ ] 2.2 Choose what `content: string` becomes, on that evidence: a union discriminated on
+      kind, where a file carries bytes, a link its target and a submodule a commit id; or a byte
+      buffer for every kind, with the entry's mode beside it
 - [ ] 2.3 Confirm the chosen shape makes a consumer that ignores a kind fail to compile rather
       than fail at runtime
 
 ## 3. The read
 
-- [ ] 3.1 `changes()` reports a symbolic link by its target, read with `readlink` rather than by
+- [ ] 3.1 The Igor adds each changed path to the index of its own clone with `git add`, except
+      a nested repository with no gitlink and an unmerged submodule (3.5). It reads each
+      entry's mode, and a regular file's blob, back from that index. The index read must be
+      byte-exact on names, and must not pair a removal with an addition as a rename. The status
+      read in `changes()` gets both from its `-z` and `--no-renames` flags
+- [ ] 3.2 `changes()` reports a symbolic link by its target, read with `readlink` rather than by
       following it — a link to a missing path is carried, not skipped
-- [ ] 3.2 It reports a submodule by the commit its gitlink names in the index, not as a deletion.
-      Measure first what the Igor's clone holds for a submodule, which it never checks out
+- [ ] 3.3 `changes()` reports a submodule by the commit that the gitlink in the Igor's index
+      names after 3.1's staging, not as a deletion. `changes()` never enters the submodule's
+      directory, which the Igor's clone leaves empty
       ([#127](https://github.com/adamstallard/igor/issues/127))
-- [ ] 3.3 It reports a file whose bytes are not valid UTF-8 as those bytes
+- [ ] 3.4 `changes()` reports a file whose bytes are not valid UTF-8 as those bytes
       ([#67](https://github.com/adamstallard/igor/issues/67))
-- [ ] 3.4 The mode comes from the Igor's own index after staging, and that index read disagrees
-      with the porcelain read about neither names nor rename folding (`design.md`)
 - [ ] 3.5 A nested repository with no gitlink, and a submodule the index holds unmerged, are
       never staged. `changes()` reports each as the unreadable entry
       [#120](https://github.com/adamstallard/igor/pull/120) adds, with its kind, `nested
@@ -43,38 +43,40 @@
       content is a file its checked-out commit lacks or holds differently, or any file where it
       has no commit. Where the repository holds none, the run publishes its draft with no entry
       for the path
-- [ ] 3.7 A regular file is reported as the blob `git add` into the Igor's own index stores, so a
-      clean filter (`core.autocrlf`, an `eol=` or `text=auto` attribute, an `ident`) does not put
-      the smudged checkout in the artifact. A regular file is staged only after whatever checks
-      are in force on files the Igor reads from the worker's tree (`design.md`)
+- [ ] 3.7 `changes()` reports a regular file as the blob staging stores. Where a clean filter
+      applies (`core.autocrlf`, an `eol=` or `text=auto` attribute, an `ident`, Git LFS), the
+      artifact then holds the bytes git stores, not the checkout's
 
 ## 4. The publish
 
-- [ ] 4.1 `CodeHost.resolve` and the tree requests send the mode the entry has rather than
+- [ ] 4.1 First, measure on a repository made for the measurement whether GitHub's tree API
+      accepts a symbolic link's blob at mode `120000`, and at mode `160000` a commit the
+      repository does not hold. Record the result as an Evidence line of *An artifact carries a
+      changed path as the tree holds it* in `openspec/specs/task-execution/decisions.md`. If
+      the API refuses either, add the fallback that `design.md`'s question names to the delta
+      spec, as a requirement, and leave the refused kind out of 4.2 and 4.3. Then delete the
+      question from `design.md`
+- [ ] 4.2 `CodeHost.resolve` and the tree requests send the mode the entry has rather than
       `100644` for everything
-- [ ] 4.2 A submodule is sent as a commit id, not a blob
-- [ ] 4.3 Confirm the tree API accepts each mode as sent, measured rather than assumed — the
-      archived `artifacts-carry-removals` work records what it accepts for removals and is the
-      precedent for how to find out
+- [ ] 4.3 A submodule is sent as a commit id, not a blob
 
 ## 5. The comparison
 
-- [ ] 5.1 `undone()` compares a submodule by commit id
-- [ ] 5.2 Establish what the mode-only skip means for an entry with no content, since it has no
-      analogue there. **This is the quiet one**: a gitlink comparison that always returns equal
-      suppresses a real revert and no test that does not bump a submodule would notice
-- [ ] 5.3 A base change to a symbolic link or a submodule is no longer flagged as undone
-      ([#134](https://github.com/adamstallard/igor/issues/134))
-- [ ] 5.4 Confirm `undone()` needs no change for a filtered path once the read is fixed: it
-      compares what the resolution publishes against what the base holds, and with the read
-      carrying what git stores those are the same basis. **It is wrong to "fix" the comparison
-      here** — `guard-silent-reverts` states the requirement over what is published, and a
-      comparison against the checkout would contradict its own requirement while leaving every
-      other path in the same publish smudged
-
-- [ ] 5.5 Settle with [#138](https://github.com/adamstallard/igor/pull/138) how a declaration of
-      a reverted base submodule bump names the commit the base held, and whether this change
-      modifies the in-force declaration requirement for it (`design.md`, *Open Questions*)
+- [ ] 5.1 `undone()` compares a submodule by the commit its gitlink names, and a symbolic link
+      by its target
+- [ ] 5.2 As it stands, `undone()` passes over a path whose blob the resolution and the base
+      share, since only its mode changed. Do not let that skip reach a submodule, which has no
+      blob: a comparison that found two absent blobs equal would treat every gitlink as equal
+      to every other. Test a resolution that puts a submodule back at the commit the submodule
+      named before the base changed it, where the worker wrote no revert declaration for the
+      path under *A base change is undone only where the resolution says so*: the resolution
+      is refused
+- [ ] 5.3 A base change to a symbolic link or a submodule that the resolution keeps is not
+      flagged as undone ([#134](https://github.com/adamstallard/igor/issues/134))
+- [ ] 5.4 Confirm `undone()` needs no change for a path under a clean filter once the read
+      carries what git stores: it then compares the stored blob the resolution publishes with
+      the stored blob the base holds. `undone()` keeps comparing what is published, never the
+      checkout's bytes, as *A base change is undone only where the resolution says so* states
 
 ## 6. Tests
 
@@ -111,10 +113,15 @@
       statement of that hazard in the repository
 - [ ] 7.2 §8 item 12 removed from the same file's list of work agreed in principle, as done
 - [ ] 7.3 §6.7.2a, which describes how the tree is read, says what the read now carries
-- [ ] 7.4 The other places that say a binary is published corrupted say what is true once this is
-      built: `docs/architecture.md` §6.7.2b's false negative, where the revert check misses a
-      binary restored to the merge base because its corrupted read never hashes to the base's blob, README's *Point a role only at work that is text*, and `docs/deployment.md`'s
-      warning that a role's work has to be text
+- [ ] 7.4 Rewrite the other places that say a binary is published corrupted. Remove
+      `docs/architecture.md` §6.7.2b's false negative, where `undone()` misses a binary
+      restored to the merge base because the corrupted content read from the binary never
+      hashes to the base's blob: it no longer happens. Make README's *Point a role only at work
+      that is text* and `docs/deployment.md`'s warning that a role's work has to be text say
+      that a binary is carried byte for byte
+- [ ] 7.5 Make README and `docs/deployment.md` say that a repository storing files through Git
+      LFS is not supported: a changed file is published as its pointer, and nothing uploads the
+      object the pointer names
 
 ## 8. Boundaries
 
@@ -122,17 +129,9 @@
       not inferring a deletion from an unreadable path. Confirm the two compose: that guard is
       still wanted for paths that are genuinely unreadable, and should not be removed because this
       made submodules readable
-- [ ] 8.2 [#120](https://github.com/adamstallard/igor/pull/120)'s requirement is phrased over *any*
-      path the worker added or modified that cannot be read, so it holds with fewer cases reaching
-      it. A dangling link is unreadable on `main`, so it would fall under #120, but this change carries
-      it (6.2); #120's tests use a file without read permission instead, which stays unreadable. Confirm nothing here weakens it
-- [ ] 8.3 Land after #120, whose refusal for a path execution cannot read refuses a nested
-      repository
-- [ ] 8.4 Decide, before building the read, which filters it runs before #175 is built
-      (`design.md`, *Open Questions*)
-
-## 9. At archive
-
-- [ ] 9.1 Move the rejections and reasons in `design.md` that carry evidence into
-      `openspec/specs/task-execution/decisions.md`. #175 also creates that record, so whichever
-      archives second adds to it
+- [ ] 8.2 Build this change after [#120](https://github.com/adamstallard/igor/pull/120), an
+      open change, and on its code: reuse its unreadable entry in `changes()`, its refusal and
+      its lost-claim message to report the two kinds of 3.5. On `main` a dangling link cannot
+      be read, so #120 alone would refuse it, and this change carries it (6.2). #120's tests
+      use a file without read permission, which this change leaves unreadable. Run them: each
+      still passes
