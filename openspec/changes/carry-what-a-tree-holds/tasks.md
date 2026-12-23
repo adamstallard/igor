@@ -51,18 +51,6 @@
 
 ## 4. The publish
 
-- [ ] 4.1 First, measure the three requests the Igor may send after the tree request when it
-      publishes: one that creates a commit on the tree, one that creates a branch at that
-      commit, and one that moves a branch to it. Send all three for a tree holding an entry at
-      mode `120000`, and for a tree holding an entry at mode `160000` that names a commit the
-      repository does not hold. Create every branch the measurement uses, the moved one
-      included, and delete them afterwards. Record the result as an Evidence line of *An
-      artifact carries a changed path as the tree holds it* in
-      `openspec/specs/task-execution/decisions.md`. If GitHub refuses a request for either
-      kind of entry, add the fallback that `design.md`'s question names to this change's
-      `specs/task-execution/spec.md`, as a requirement, and have 4.2 and 4.3 send no entry of
-      the refused kind. Whatever the result, delete `design.md` once it is recorded: the file
-      holds only that question
 - [ ] 4.2 `CodeHost.resolve` and the tree requests send the mode the entry has rather than
       `100644` for everything
 - [ ] 4.3 A submodule is sent as a commit id, not a blob
