@@ -652,6 +652,10 @@ count as nothing for every condition.
   kept is given back, out loud* requires
 - **AND** the run's row records its cost and outcome as any run row does, is marked as ended by
   a stop, and neither meets nor clears any condition
+- **AND** once the role takes items again, the item is a candidate without anyone having replied
+  to the handoff: `work-triage`'s *An item handed back is not re-worked until something answers*
+  suppresses no item handed back for a cause that lies with the Igor, as an unset seat token
+  does, and a condition stopping the Igor's role or seat is such a cause
 
 #### Scenario: A probe item's run goes on through the stop
 

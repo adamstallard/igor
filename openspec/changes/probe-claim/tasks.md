@@ -191,8 +191,11 @@
       of the log shows a condition that clears by a probe item stopping that scope. Stop its
       worker and end the run by the path a run that cannot go on already takes: the handoff
       composed by `composeHandoff` in `src/handoff.ts` with no model call, giving the reason (a
-      stop, or the failed read of task 2.18), and the release of the claim. Publish no more of
-      the run's work: no push, pull request, review request or label. Write the run's row as for
+      stop, or the failed read of task 2.18), and the release of the claim. Make `shouldDefer` in `src/deferred.ts` return false for a handoff whose reason is a stop or
+      the failed read of task 2.18, so that the item is a candidate again once the scope takes
+      items. Neither cause lies with the item: the first is a condition on the Igor's role or
+      seat, the second the Igor's own failure to read its log. Publish no more of the run's
+      work: no push, pull request, review request, label or comment that carries the work. Write the run's row as for
       any run, with its cost and outcome, and set on it a new field of `SpendRecord`, `stopped`.
       The row carries the identifiers of the run's probe rows, as task 1.3 has every row of a
       run do, so it ends them. In `conditionOf`, a row with `stopped` set neither meets nor
