@@ -23,3 +23,9 @@
   change, only the one whose write created the record posts. A write that first read the file's
   version and sent it would succeed for every process, and each would post.
   Evidence: GitHub's REST documentation of "Create or update file contents" says of its `sha` parameter "Required if you are updating a file", read on 2026-12-23, https://docs.github.com/en/rest/repos/contents
+- **Rationale: A notice skips an owner who opened and pushed the change.**
+  Whether an owner made the push is read from GitHub's list of a repository's activities, which
+  gives each push's actor with the commits before and after it. The list belongs to the repository that holds the pull
+  request's source branch. Where that is a fork the App is not installed on, Igor cannot read the
+  list, and *Where Igor cannot learn who pushed, the owner is mentioned* then applies.
+  Evidence: GitHub's REST documentation of "List repository activities" says the endpoint "Lists a detailed history of changes to a repository, such as pushes, merges, force pushes, and branch changes", read on 2026-12-23, https://docs.github.com/en/rest/repos/repos

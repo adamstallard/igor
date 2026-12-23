@@ -32,10 +32,13 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
       ```
 
       `<owner>/<repo>` and `<branch>` come from the upstream of the checkout's branch. Run it
-      with `GIT_CONFIG_NOSYSTEM=1` and `GIT_CONFIG_GLOBAL=/dev/null`, with `GIT_CONFIG_COUNT`,
-      every `GIT_CONFIG_KEY_<n>` and `GIT_CONFIG_VALUE_<n>`, and `GIT_CONFIG_PARAMETERS` removed
-      from its environment, and with the App's token supplied for that command only by the
-      credential helper `src/worktree.ts` uses. Naming the URL, not the remote, updates no
+      with `GIT_CONFIG_NOSYSTEM=1` and `GIT_CONFIG_GLOBAL=/dev/null`, and leave out of its
+      environment every `GIT_CONFIG_COUNT`, `GIT_CONFIG_KEY_<n>`, `GIT_CONFIG_VALUE_<n>` and
+      `GIT_CONFIG_PARAMETERS` that `igor serve` was started with. The App's token reaches that
+      command only through the credential helper `src/worktree.ts` sets, whose own
+      `GIT_CONFIG_COUNT`, key and value entries, numbered from 0, are then the only such entries
+      the fetch has. `task-execution`'s *A git child gets a token only when it reaches a remote*
+      (#175) has every git child that reaches a remote get its token the same way. Naming the URL, not the remote, updates no
       remote-tracking ref, so processes share no ref. Run it as a child process that never holds
       up the serving record's rewrite, and kill one still running when the next fetch is due,
       or, before the first lore read, after the default poll interval
@@ -137,7 +140,8 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
 - [ ] 3.5 A worker's run holds the configuration and lore entries of the cycle that started it
       until it publishes or hands off, whatever later cycles apply
 - [ ] 3.6 Tests: the scenarios of every requirement from *`igor serve` starts on the newest commit
-      that passes* through *The lore conditions clear with no probe*, and of *Processes apply new
+      that passes* through *`lore:read:<role>`'s report quotes nothing from the
+      server*, and of *Processes apply new
       commits independently*
 
 ## 4. Removed seat files
@@ -157,8 +161,14 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
       read the object store and decrypt nothing. Leave each such seat out of the configuration in
       force until a read that passes holds its file again, through later refused reads and
       restarts. A process with no `applied` ref removes nothing
-- [ ] 4.2 Drop the seat from the set new workers draw on before ending the workers using it, so
-      that no worker started during the removal receives its token
+- [ ] 4.2 Build the removal itself, which task 3.7b of `seat-files` (#171) leaves to this
+      change: drop the seat's token from memory, give the seat to no new worker, kill each
+      worker using the seat (its `claude -p` child and every process owned by the
+      operating-system user that worker runs as), and hand off that worker's item, with the Igor
+      process still running. Do the second and third in that order: take the seat from the set new
+      workers draw on before ending the workers using it, so that no worker started during the
+      removal receives its token. Tests: the scenarios of `seat-budget`'s *A removed seat file always takes
+      effect*
 - [ ] 4.3 Tests: the scenarios of *A removed seat file applies as soon as a fetch brings it*, *A
       worker started during a removal does not keep the seat*, *A removed seat stays out until a
       passing read holds it* and *A seat removal holds across a restart*
@@ -183,20 +193,27 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
       failed after its write, at each later passing read while the process runs
 - [ ] 5.4 Post on the merged pull request that brought the changing commit, found through GitHub's
       list of pull requests for a commit; where none, post a commit comment. Mention the owners
-      that *A seat notice mentions the owner from before the change* names, including an owner
+      named by two requirements, *A seat notice mentions the owner from before the change* and
+      *An added seat file's notice mentions the owner it names*, including an owner
       whom `seat-budget`'s workflow already mentioned on that pull request. Leave out the owners
       that two requirements exclude: *A notice skips an owner who opened and pushed the change* and
-      *A notice with no one to mention is not posted*. Find which GitHub API tells who made a push to a pull request, for a merge
-      commit and for the commit a squash or rebase merge made; where none tells, no owner is skipped for
-      having pushed. The notice reads as follows, and may be reworded:
+      *A notice with no one to mention is not posted*. Read who made a push from
+      GitHub's list of repository activities for the pull request's head repository, which gives
+      each push's actor and the commits before and after it; where the App cannot read that list,
+      as for a fork it is not installed on, or the list no longer holds the push, no owner is
+      skipped for having pushed. The owner a removed file last named, which the
+      notice of a file added back needs, is the `owner` in the newest
+      commit before the changing one, on the branch's first-parent history, that holds the file. The notice reads as follows, and may be reworded:
 
       ```text
       @<owner>: this change to `seats/<seat-id>.yaml` has landed, and Igor now reads it.
       If you did not expect it, revoke your token at Anthropic.
       ```
 - [ ] 5.5 Tests: the scenarios of every requirement from *Igor announces each applied seat-file
-      change at most once* through *A failed record call or post is tried again*, with the
-      processes of three roles applying one commit and exactly one notice posted
+      change at most once* through *A failed record call or post is tried again*. The
+      test of *A rotated token is announced once* has the processes of three roles apply one
+      commit and finds exactly one notice. Also test `seat-budget`'s scenarios *A re-added seat file names a new owner* and *A re-added seat
+      file with the same owner mentions it once*
 - [ ] 5.6 Where the lore repository is private or `internal` and the store public, as
       `visibility-guard`'s visibility read finds them, or where GitHub does not answer the read
       of the lore repository or of the store, a condition's report and a seat notice's record
@@ -222,9 +239,10 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
       which nothing updates, so a person pulls it before a run by hand. Remove every sentence
       saying that a lore change reaches the server only once a person pulls it, or needs a
       restart; a change to the unit's environment file still needs a restart
-- [ ] 6.3 Where `docs/seats.md`, or another guide `seat-files` (#171) writes, says that a merged
-      seat file takes effect once the server's lore checkout is updated, it says that the seat
-      takes effect within one poll interval
+- [ ] 6.3 In `docs/deployment.md`, replace the sentence `seat-files` (#171) writes, that a seat
+      takes effect once the server's lore checkout is updated, with one saying that the seat takes effect within one poll
+      interval of the merge. The two pull request bodies that `igor seat add` writes lose
+      their last sentence, `After merging, the operator updates the server's lore checkout.`
 
 - [ ] 6.4 The drafts condition's paused reply and the cure line of its report, which
       `follow-the-two-gate-workflow` (#150) builds in its task 14.16, lose their instruction to
@@ -246,6 +264,11 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
       clears when the role's file changes* says that the Igor reads the role's file at each cycle
       start, in place of its parenthesis saying that the Igor reads it only at each start and
       that the person updates the copy and restarts the Igor
+
+- [ ] 6.6 Where `follow-the-two-gate-workflow` (#150) archived without its drafts condition,
+      which #150's tasks remove where a refused draft cannot be told from other refusals, delete from this change before it archives: the requirement *The drafts
+      condition's cure asks for no restart*, the `REMOVED` entry for *The drafts condition's cure
+      says to restart the Igor*, and tasks 6.4 and 6.5
 
 ## 7. Closing out
 

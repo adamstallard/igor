@@ -9,15 +9,16 @@ once, and when Igor applies a change to a seat's file it tells the seat's owner,
 
 Terms used throughout: the *lore checkout* is the server's shared git working tree holding the
 `igor.config.yaml` that `igor serve` loads, whether found by searching up from its working
-directory or given as a path, and its branch is the upstream of the branch checked out there. A
+directory or given as a path, The *lore repository* is the GitHub repository that the branch checked out there
+tracks, and the lore checkout's *branch* is the branch it tracks in that repository. A
 *fetch* downloads that branch's new commits. A *lore read* is a process loading, from one commit,
 its configuration, role files, seat files and, where `destination` names the lore repository, the
 lore entries, and a *pull* is a fetch and the lore read that follows it. The *configuration in
 force* is the one the process's last passing lore read loaded, without any seat whose file a commit fetched since then deletes or lacks; the requirement *A
-removed seat stays out until a passing read holds it* says how long such a seat stays out. The *startup checks* are every check a
-starting `igor serve` makes on the configuration it reads, among them validation of the
-configuration files and `surface-adapter`'s check that the App can act on every repository the
-role works and on the lore repository. A cycle start is a *local fault* where
+removed seat stays out until a passing read holds it* says how long such a seat stays out. The *startup checks* are the checks a starting `igor serve` makes on
+what a commit's files say: validation of the configuration, role and seat files, and the check
+that the role's App can act on every repository those files have the role work and, by a
+requirement of this capability, on the lore repository. A cycle start is a *local fault* where
 its lore read fails for a local reason, as *A read failed by git or the filesystem refuses no
 commit* defines that, or where the process's own working tree cannot be made to match the applied commit
 again after a read that was refused or failed. The *store* is the repository `igor.config.yaml` names as
@@ -228,8 +229,8 @@ again before the cycle runs.
 
 #### Scenario: A change written into a process's working tree is discarded
 
-- **WHEN** a command that a worker ran writes a longer `commands` list, which would allow the
-  role more commands, into `roles/backend.yaml` in the `backend` process's working tree, or adds
+- **WHEN** something other than the process's lore read, such as an operator's edit by hand,
+  writes a longer `commands` list into `roles/backend.yaml` in the `backend` process's working tree, or adds
   a file there
 - **THEN** the next lore read discards the change and removes the added file, and reads the role
   file as the commit holds it
@@ -257,6 +258,13 @@ process's working tree, and one outside it at the resolved path.
 - **WHEN** `igor.config.yaml` names `seatKey: ../seat.key`
 - **THEN** the process reads the key from beside the lore checkout, not beside its own working
   tree
+
+#### Scenario: A `seatKey` path that fails its probe refuses no commit
+
+- **WHEN** a commit that passes the startup checks changes `seatKey` to a path that fails the
+  probe of `task-execution`'s *A seat key path a lore pull brings is probed before it is read*
+- **THEN** the commit is applied and `lore:config:<role>` does not open, and the Igor keeps the
+  key it holds, as that requirement says
 
 ### Requirement: A `destination` naming another repository is not fetched
 
@@ -321,9 +329,8 @@ on the commit it applied, open no condition for the read and read again at the n
 
 - **WHEN** GitHub refuses the App's credential during a cycle start's lore read
 - **THEN** the process runs on the commit it applied, and opens no `lore:config:<role>`
-- **AND** it takes no new item until Igor can mint an App token again, as `surface-adapter`'s
-  *On GitHub, every call an Igor makes acts as its App* says of a credential refused while the
-  Igor runs
+- **AND** it takes no new item until Igor can mint an App token again, as the scenario *A credential refused mid-run stops new work and
+  recovers* of `surface-adapter`'s *An Igor that cannot act as its App does not start* says
 
 ### Requirement: A start whose App check GitHub does not complete exits 1
 
@@ -446,6 +453,30 @@ configuration and SHALL NOT exit.
   that read is where `seat-budget` decrypts seat files, and `seat:<id>:decrypt` clears, with no
   new commit fetched
 
+### Requirement: A cycle start repeats only the startup checks
+
+A cycle start's lore read SHALL make the startup checks and no other check that a starting `igor
+serve` makes: no check of the server itself or of a seat's token, and none that makes a model
+call.
+
+#### Scenario: A cycle start makes no model call to check its configuration
+
+- **WHEN** a process whose start made a check that spends a model call starts a later cycle
+- **THEN** that cycle start's lore read makes no model call
+
+### Requirement: The App's access to the lore repository is a startup check
+
+The startup checks SHALL include that the role's App can read the lore repository, judged as
+`surface-adapter`'s *An Igor that cannot act as its App does not start* judges a repository the
+role works, so that an App removed from the lore repository shows as a condition, which its
+failing fetches alone would not open.
+
+#### Scenario: An App that lost the lore repository refuses the read
+
+- **WHEN** the App is uninstalled from the lore repository while GitHub still accepts its
+  credential
+- **THEN** the next cycle start's read is refused, and `lore:config:<role>` opens
+
 ### Requirement: A worker's run keeps the commit its cycle applied
 
 A commit fetched or applied after a cycle starts SHALL NOT change the configuration or lore entries
@@ -507,7 +538,9 @@ and SHALL quote no value from the file.
 ### Requirement: `lore:config:<role>` clears on its commit or a descendant
 
 A lore read that passes SHALL clear `lore:config:<role>` only where the commit read is the refused
-commit or descends from it, or where *Once the refused commit is dropped, a passing read clears* says so. A passing read of any other commit SHALL leave it open.
+commit or descends from it, or where *Once the refused commit is dropped, a passing read clears* says so. This requirement narrows which
+passing read clears, an exception to `stuck-conditions`' *A
+read-cleared condition opens on a failing read and clears on a passing one*.
 
 #### Scenario: A later passing commit clears the condition
 
@@ -618,6 +651,17 @@ fallback to the applied commit, because the applied commit would go into the sam
 - **THEN** it exits with status 1, which the supervisor restarts, and does not exit 78
 - **AND** it does not start on its applied commit
 
+### Requirement: A start whose read fails locally waits as a failed start
+
+A start that *A start whose read fails for a local reason exits 1* ends SHALL count as a failed
+start under `stuck-conditions`' *Under the shipped compose file, a failed start waits before it
+exits*, an addition to the two kinds of failed start that requirement lists.
+
+#### Scenario: A full disk does not make compose restart at once
+
+- **WHEN** `igor serve`, run by the shipped compose file, starts while the disk is full
+- **THEN** it logs the reason and waits, as a failed start does, before it exits with status 1
+
 ### Requirement: Three git or disk faults in a row open `lore:read:<role>`
 
 `lore:read:<role>` is a read-cleared condition, of the kind
@@ -638,8 +682,10 @@ match included, and three in a row SHALL open the condition.
 
 ### Requirement: `lore:read:<role>` clears at a cycle start without a fault
 
-`lore:read:<role>` SHALL clear at the process's next cycle start that is not a local fault, whether
-the lore read made there passes or is refused.
+`lore:read:<role>` SHALL clear at the process's next cycle start that is not a local fault, whatever
+becomes of the lore read made there, a refusal included: an exception to `stuck-conditions`' *A read-cleared
+condition opens on a failing read and clears on a passing one*, which clears only on a passing
+read.
 
 #### Scenario: A refused read still clears the local-fault condition
 
@@ -658,18 +704,6 @@ because the report is written to the state branch, which may be public.
 - **WHEN** `lore:read:backend` opens because the disk is full
 - **THEN** its report names the failed operation and a full disk, and quotes no path outside the
   lore checkout
-
-### Requirement: The lore conditions clear with no probe
-
-`lore:config:<role>` and `lore:read:<role>` SHALL each clear as its own requirements
-say, with no probe item taken and no cooldown waited: an exception to
-`stuck-conditions`' *A condition clears by not recurring, and a probe is what observes that*.
-
-#### Scenario: An open lore condition takes no probe
-
-- **WHEN** `lore:config:backend` has been open for longer than a condition's cooldown
-- **THEN** the role works no item to test whether the fault is gone, and the condition stays
-  open until the passing read that clears it
 
 ### Requirement: A removed seat file applies as soon as a fetch brings it
 
@@ -873,10 +907,8 @@ whatever the applied commit held there.
 ### Requirement: A seat notice mentions the owner from before the change
 
 For a changed file Igor SHALL mention the owner the file names in its changing commit's first
-parent, and also the owner the file names in the applied commit where that is another person. For
-an added file Igor SHALL mention the owner the file names, and also the owner a removed file at
-that path last named, as `seat-budget`'s *A seat file added back also tells the owner it last
-named* requires.
+parent, and also the owner the file names in the commit the process applied before this read, where
+that is another person.
 
 #### Scenario: The owner a superseded commit replaced is still told
 
@@ -890,11 +922,24 @@ named* requires.
 - **WHEN** a merged commit changes `seats/bob.yaml`'s `owner` from `bob` to `mallory`
 - **THEN** the notice mentions `@bob`, and not `@mallory`
 
+### Requirement: An added seat file's notice mentions the owner it names
+
+For an added file Igor SHALL mention the owner the file names. Where the file is added back at a
+path a removed seat file held, Igor SHALL also mention the owner the removed file last named, as
+`seat-budget`'s *A seat file added back also tells the owner it last named* requires, and SHALL
+mention both even where *A notice skips an owner who opened and pushed the change* would skip one.
+
 #### Scenario: A seat file added back from history is announced
 
 - **WHEN** `seats/bob.yaml` was deleted, and someone other than `bob` opens and pushes a pull
   request that adds it again with the ciphertext it held before, which is merged
 - **THEN** Igor's notice after the merge mentions `@bob`, the owner the added file names
+
+#### Scenario: An owner who adds a removed seat file back is still mentioned
+
+- **WHEN** `seats/bob.yaml`, last naming `owner: bob`, was removed, and `mallory` opens and pushes
+  a pull request that adds it back naming `owner: mallory`, which is merged
+- **THEN** Igor's notice mentions both `@mallory` and `@bob`
 
 ### Requirement: A seat notice goes where its change landed
 
@@ -1019,8 +1064,8 @@ as private, as that rule does.
 #### Scenario: An internal lore repository counts as private
 
 - **WHEN** the lore repository is `internal`, the store is public, and a commit fails the startup
-  checks on `seats/bob.yaml`
-- **THEN** the condition's report on the state branch does not name `seats/bob.yaml`
+  checks on `roles/backend.yaml`
+- **THEN** `lore:config:<role>`'s report on the state branch does not name `roles/backend.yaml`
 
 ### Requirement: An unanswered visibility read counts as private
 
@@ -1029,15 +1074,15 @@ Igor SHALL write its records as it does for a private lore repository and a publ
 
 #### Scenario: A visibility read GitHub does not answer writes as for a private lore repository
 
-- **WHEN** a commit fails the startup checks on `seats/bob.yaml`, and GitHub does not answer the
+- **WHEN** a commit fails the startup checks on `roles/backend.yaml`, and GitHub does not answer the
   lore repository's visibility read
-- **THEN** the condition's report on the state branch does not name `seats/bob.yaml`
+- **THEN** `lore:config:<role>`'s report on the state branch does not name `roles/backend.yaml`
 
 #### Scenario: A store visibility read GitHub does not answer writes as for a private lore repository
 
-- **WHEN** a commit fails the startup checks on `seats/bob.yaml`, and GitHub does not answer the
+- **WHEN** a commit fails the startup checks on `roles/backend.yaml`, and GitHub does not answer the
   store's visibility read
-- **THEN** the condition's report on the state branch does not name `seats/bob.yaml`
+- **THEN** `lore:config:<role>`'s report on the state branch does not name `roles/backend.yaml`
 
 ### Requirement: A private lore repository leaves no path in a public store
 
@@ -1048,9 +1093,9 @@ by its name, and SHALL hold no path, file content, commit message or text of git
 #### Scenario: A refused commit in a private lore repository opens a condition with no path
 
 - **WHEN** the lore repository is private, the store is public, and a commit fails the startup
-  checks on `seats/bob.yaml`
+  checks on `roles/backend.yaml`
 - **THEN** `lore:config:<role>` opens, and its report on the state branch names the commit's id
-  and the check that failed, but neither `seats/bob.yaml` nor the commit's message
+  and the check that failed, but neither `roles/backend.yaml` nor the commit's message
 
 #### Scenario: A seat notice's record from a private lore repository holds only ids
 
@@ -1062,5 +1107,5 @@ by its name, and SHALL hold no path, file content, commit message or text of git
 #### Scenario: A public lore repository's reports keep their paths
 
 - **WHEN** the lore repository and the store are both public, and a commit fails the startup
-  checks on `seats/bob.yaml`
-- **THEN** the condition's report names `seats/bob.yaml`, the commit and the check
+  checks on `roles/backend.yaml`
+- **THEN** `lore:config:<role>`'s report names `roles/backend.yaml`, the commit and the check
