@@ -148,7 +148,13 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
       the checkout and no text of git's error; the process's next cycle start that is not a
       local fault clears it
 - [ ] 3.5 A worker's run holds the configuration and lore entries of the cycle that started it
-      until it publishes or hands off, whatever later cycles apply
+      until it publishes or hands off, whatever later cycles apply, with two exceptions: a removed
+      seat file (section 4), and a seat file that no longer lists the role once a cycle start
+      applies it, after which `follow-the-two-gate-workflow` (#150, built before this change)
+      refuses the run's later model calls on that seat. Build nothing of that refusal here; test
+      that #150's check before each model call, which decides whether a seat may take the call,
+      reads the seat file of the commit the newest cycle start applied, not that of the
+      worker's own cycle
 - [ ] 3.6 Tests: the scenarios of every requirement from *`igor serve` starts on the newest commit
       that passes* through *`lore:read:<role>`'s report quotes nothing from the
       server*, and of *Processes apply new

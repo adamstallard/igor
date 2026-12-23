@@ -508,8 +508,9 @@ failing fetches alone would not open.
 
 A commit fetched or applied after a cycle starts SHALL NOT change the configuration or lore entries
 of that cycle, nor those of a worker the cycle started, whose whole run, publishing included, SHALL
-use the commit its cycle applied, however many later cycles start while it runs. *A removed seat
-file applies as soon as a fetch brings it* is the one exception.
+use the commit its cycle applied. The two exceptions are *A removed seat
+file applies as soon as a fetch brings it* and *A seat file that drops the role refuses a run's
+later calls*.
 
 #### Scenario: A running worker finishes on its cycle's commit
 
@@ -523,6 +524,21 @@ file applies as soon as a fetch brings it* is the one exception.
 - **WHEN** a worker started by a cycle that applied commit A still runs when a later cycle applies
   commit B, which removes a command from the role's `commands`
 - **THEN** the worker may still run the command, and a worker the later cycle starts may not
+
+### Requirement: A seat file that drops the role refuses a run's later calls
+
+Once a cycle start applies a commit in which a seat's file no longer lists the role, Igor SHALL
+refuse on that seat every later model call of a worker of that role still running on it.
+`seat-budget`'s *Some seats refuse even a call admitted with the run before it* (#150) names such
+a seat among those that refuse. Nothing else in that worker's configuration SHALL change.
+
+#### Scenario: A running worker loses a seat that stops listing its role
+
+- **WHEN** a `backend` worker runs on seat `bob`, and a later cycle start applies a commit in
+  which `seats/bob.yaml` no longer lists `backend`
+- **THEN** seat `bob` refuses that worker's next model call
+- **AND** the worker may still run a command that the same commit removed from
+  `roles/backend.yaml`'s `commands`
 
 ### Requirement: `lore:config:<role>` opens on a refused read
 
