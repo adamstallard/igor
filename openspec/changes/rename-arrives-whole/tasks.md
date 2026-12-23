@@ -3,8 +3,8 @@
 - [x] 1.1 Four added `task-execution` requirements: the refusal for a path execution cannot read,
       the lost-claim exception to it, the form the path is named in, and the record of the path
       among what the run changed
-- [x] 1.2 `proposal.md` says why it is added rather than modified; `design.md` holds why it is
-      stated over paths, why it refuses rather than omitting, and the other choices
+- [x] 1.2 `openspec/specs/task-execution/decisions.md` holds the evidence for *A path execution
+      cannot read is never silently omitted*, as its Rationale entry
 
 ## 2. No unreadable path is skipped
 
@@ -50,11 +50,3 @@
       unmerged branch of the catch. That guard and this one
       answer different questions, whether the base tree holds the path and whether the path could
       be read at all, so neither subsumes the other
-- [ ] 4.3 Settle with #125 the shared catch branch and whether an unmerged submodule reaches this
-      requirement, and with [#150](https://github.com/adamstallard/igor/pull/150) whether an
-      unreadable path outside `openspec/changes/` refuses a gate-one run (design.md, *Open
-      Questions*)
-- [ ] 4.4 At archive, move into `openspec/specs/task-execution/decisions.md` each decision in
-      `design.md` that by then has evidence of a kind decision records accept (a failure, a
-      measurement or an outside fact), as a Rationale entry for *A path execution cannot read is never silently
-      omitted*
