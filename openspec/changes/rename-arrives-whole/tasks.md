@@ -1,7 +1,7 @@
 ## 1. The requirement
 
 - [x] 1.1 Four added `task-execution` requirements: the refusal for a path execution cannot read,
-      the lost-claim exception to it, the form the path is named in, and the record of the path
+      the rule for a run that lost its claim, the form the path is named in, and the record of the path
       among what the run changed
 - [x] 1.2 `openspec/specs/task-execution/decisions.md` holds the evidence for *A path execution
       cannot read is never silently omitted*, as its Rationale entry
@@ -13,10 +13,12 @@
 - [ ] 2.2 The publishing step in `src/execute.ts` refuses when any entry is unreadable, hands the
       item off, and names each such path in a form markup in it cannot alter; where the claim was
       lost, it does what a loss requires and the loss message names the path
-- [ ] 2.3 The unmerged branch of the catch around `readFile` in `changes()` emits a deletion only for a path gone from disk, the
-      removal the worker made; an unmerged path still present but unreadable gets the unreadable
-      entry of 2.1. [#125](https://github.com/adamstallard/igor/pull/125)'s task 5.2 makes the same
-      distinction in the same branch, so whichever builds second builds on the other's
+- [ ] 2.3 The unmerged branch of the catch around `readFile` in `changes()` emits a deletion only
+      for a path gone from disk, which is how the worker removes it; an unmerged path the worker
+      resolved and left present but unreadable gets the unreadable entry of 2.1.
+      [#125](https://github.com/adamstallard/igor/pull/125)'s task 5.2 rewrites the same branch,
+      so whichever of the two tasks is built second builds on the other's code. Under #125,
+      `changes()` returns no entry for an unmerged path the worker did not touch
 - [ ] 2.4 Nothing depends on pairing: a rename's `D` and `A` records are handled as two paths, and
       the refusal leaves nothing published whatever order they arrive in
 - [ ] 2.5 A run killed for a limit records the unreadable path among what changed, since
@@ -32,10 +34,12 @@
 - [ ] 3.1 A rename whose destination is a file without read permission: observed publishing a lone
       deletion on the unfixed code, then refusing after. A dangling symlink is not used, since
       [#137](https://github.com/adamstallard/igor/pull/137) and
-      [#175](https://github.com/adamstallard/igor/pull/175) each make it readable
+      [#175](https://github.com/adamstallard/igor/pull/175) each make it readable. A process running as root
+      can read a file without read permission, so where the suite runs as root, each test that
+      relies on a file without read permission says in its output that it did not run, and why
 - [ ] 3.2 An addition that cannot be read refuses, with the path named
-- [ ] 3.3 The refusal names the unreadable path in both cases, and a path holding a backtick is
-      named exactly
+- [ ] 3.3 The refusal names the unreadable path in both cases. Where the path holds a backtick,
+      nothing in it renders as markup, in the handoff or in the message a lost claim leaves
 - [ ] 3.4 A change whose every path reads is unchanged: the existing tests stay green
 - [ ] 3.5 A mutation check: restore the bare `continue` and confirm 3.1 goes red
 - [ ] 3.6 A worker deleting an unmerged `DU` path still publishes, with no removal of it, as
@@ -45,3 +49,6 @@
       each record that file among what changed
 - [ ] 3.8 A run that lost its claim and wrote an unreadable file publishes the loss draft, and its
       message names the file
+- [ ] 3.9 A run stopped after writing an unreadable file posts no handoff, and a run killed for a
+      limit after writing one posts the handoff that *A killed worker's failure names the limit it
+      breached* requires and no other

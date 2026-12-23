@@ -2,10 +2,10 @@
 
 ### Requirement: A path execution cannot read is never silently omitted
 
-Where a path the worker added or modified, which the working tree still holds, cannot be read,
-execution SHALL publish nothing for that run, whatever this capability's rename and removal
-requirements would have it publish, and SHALL hand the item off, as the `graceful-handoff`
-capability specifies, naming the path.
+Where a run comes to publish with its claim held, and a path the worker added or modified, which
+the working tree still holds, cannot be read, execution SHALL publish nothing for that run,
+even where this capability's rename and removal requirements would publish part of it, and
+SHALL hand the item off, as the `graceful-handoff` capability specifies, naming the path.
 
 #### Scenario: A rename whose destination cannot be read
 
@@ -13,12 +13,6 @@ capability specifies, naming the path.
 - **THEN** nothing is published
 - **AND** the refusal names the path that could not be read
 - **AND** the item is handed off
-
-#### Scenario: The removal of a rename's source does not reach the artifact alone
-
-- **WHEN** a worker renames a file, so that the source's removal is among the run's changes, and
-  the destination cannot be read
-- **THEN** no artifact carries the source's removal
 
 #### Scenario: An addition that cannot be read
 
@@ -40,15 +34,27 @@ capability specifies, naming the path.
 #### Scenario: Every changed path readable
 
 - **WHEN** execution can read every path the worker added or modified
-- **THEN** the artifact carries them all
-- **AND** this requirement refuses nothing
+- **THEN** this requirement refuses nothing
+
+#### Scenario: A stopped run is not handed off for the path
+
+- **WHEN** a stop directed at the Igor ends its claim during a run whose worker added a file
+  that cannot be read
+- **THEN** nothing is published
+- **AND** no handoff is posted, because `graceful-handoff` exempts a stop from the handoff
+
+#### Scenario: A killed run is handed off for its limit alone
+
+- **WHEN** a worker is killed for a limit after adding a file that cannot be read, so that the
+  run never comes to publish
+- **THEN** the run ends as *A killed worker's failure names the limit it breached* requires
+- **AND** no handoff is posted for the unreadable path
 
 ### Requirement: A lost claim's message names a path execution cannot read
 
 Where the claim was lost during a run whose worker added or modified a path execution cannot
 read, the requirements on a lost claim SHALL decide what the run publishes and what it does to
-the item, in place of *A path execution cannot read is never silently omitted*, and the message
-the run leaves on the item SHALL name the path.
+the item, and the message the run leaves on the item SHALL name the path.
 
 #### Scenario: A lost claim names the unreadable path
 
@@ -61,10 +67,16 @@ the run leaves on the item SHALL name the path.
 A handoff, or the message a lost claim leaves, that names a path execution cannot read SHALL
 name it in a form that markup in the path cannot alter.
 
-#### Scenario: A path holding a backtick is named exactly
+#### Scenario: A path holding a backtick is not rendered as markup
 
 - **WHEN** the path that cannot be read holds a backtick or other markdown
-- **THEN** the handoff names the path exactly, and nothing in it renders as markup
+- **THEN** nothing in the path renders as markup in the handoff
+
+#### Scenario: A lost claim's message does not render the path as markup
+
+- **WHEN** the claim is lost during a run that changed a path that cannot be read, and the path
+  holds a backtick or other markdown
+- **THEN** nothing in the path renders as markup in the message the run leaves
 
 ### Requirement: An unreadable path is recorded among what the run changed
 
