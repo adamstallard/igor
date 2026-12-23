@@ -434,9 +434,9 @@ otherwise it SHALL NOT.
 ### Requirement: One Igor at a time takes a condition's probe item
 
 While the probe row of an Igor that took a probe item is unended, no other Igor SHALL take a probe
-item for that condition; once that row has ended, the probe can be due again. No path to a second
-item under way beside the first is shown. Should a probe row filed late at midnight ever let an Igor
-take one, *A condition's probe items are judged together* judges it with the first.
+item for that condition; once that row has ended, the probe can be due again. Should a second item
+ever be taken beside the item of that unended row, which no known path allows, the two SHALL be
+judged together under *A condition's probe items are judged together*.
 
 #### Scenario: A probe item under way keeps other Igors from taking one
 
@@ -860,18 +860,21 @@ in storage order, and SHALL start a cooldown.
 
 ### Requirement: The App-credential condition does not clear by a probe item
 
-The Igor-scoped condition on a refused GitHub App credential, which takes no probe item and has no
-cooldown, SHALL NOT be a condition that clears by a probe item, so no rule of this capability for
-those conditions SHALL reach it; it clears as the scenario *A credential refused mid-run stops new
-work and recovers* of `surface-adapter`'s *An Igor that cannot act as its App does not start* has
-it.
+As an exception to the requirement *A condition clears by not recurring, and a probe is what
+observes that*, the Igor-scoped condition on a refused GitHub App credential SHALL clear as
+`surface-adapter` says, never by a probe item: no Igor takes a probe item for it, and it has no
+cooldown. The rules this capability states only for a condition that clears by a probe item SHALL
+NOT apply to it.
 
 #### Scenario: An accepted App credential clears its condition
 
-- **WHEN** the Igor-scoped condition on a refused App credential is open, and the Igor's check
-  finds the App accepted again and records a `check` row that does not meet the condition
+- **WHEN** the Igor-scoped condition on a refused App credential is open, and the Igor's check of
+  its App credential, made outside any item, finds that GitHub accepts it again; the check records a
+  `check` row that does not meet the condition
 - **THEN** the condition clears and the Igor takes work again, spending no item, though that row is
   no probe
+- **AND** this is the recovery that the scenario *A credential refused mid-run stops new work and
+  recovers* of `surface-adapter` describes
 
 ### Requirement: A cooldown's probe items are judged once no probe row can still land
 
@@ -1012,9 +1015,9 @@ SHALL do none of those four, and SHALL write the offset to its process's output,
 
 A condition SHALL be rebuilt from the execution log on the state branch, with no condition state
 stored apart from that log. It is rebuilt from the run rows carrying its cure key and the condition
-rows Igor appends for what no run shows, such as a bid for a probe or a judgement. Every Igor appends to the one
-log, so several Igors meeting one cure key share one condition. Rows that are not runs carry a kind,
-so every reader counting runs, such as spend attribution, skips them.
+rows an Igor appends for what no run shows, such as a judgement or a bid for a probe. Every Igor
+appends to the one log, so Igors that hit one fault, under one cure key, share one condition. A row
+that is no run carries a kind naming what it is, so a reader counting runs skips it.
 
 #### Scenario: One cure met by several Igors is one condition
 
@@ -1026,10 +1029,7 @@ so every reader counting runs, such as spend attribution, skips them.
 
 - **WHEN** a condition's cooldown has passed and one Igor's probe row decides, under *Exactly one
   Igor takes a due probe, decided by the log after it writes*
-- **THEN** no other Igor takes a probe item for that condition, save a second taker *Exactly one
-  Igor takes a due probe, decided by the log after it writes* allows: where a row filed late at
-  midnight lands ahead of that probe row and decides for some readers, or, once that probe row
-  has ended in one of the ways *What ends a probe row* lists, where the probe is due again
+- **THEN** no other Igor takes a probe item for that condition until that probe row has ended
 
 #### Scenario: The count survives the process
 
@@ -1038,11 +1038,13 @@ so every reader counting runs, such as spend attribution, skips them.
 
 ### Requirement: A condition clears by not recurring, and a probe is what observes that
 
-A condition, save the Igor-scoped App-credential condition, SHALL clear by not recurring, with no
-outside sign of the cure. After a cooldown the scope SHALL take the next item as its probe, and
-another in that cooldown only once a probe item settled nothing or where *Exactly one Igor takes a
-due probe, decided by the log after it writes* allows a second taker. It SHALL also clear at once on
-a new discriminator, or on any row another requirement names as clearing it at once.
+A condition SHALL clear by being observed not to recur, with no outside signal of the cure. After a
+cooldown an Igor of the scope SHALL take the condition's probe, the next item the scope would take.
+The judgement of that cooldown's probe items SHALL clear the condition or keep the scope stopped for
+a longer cooldown.
+
+A condition SHALL also clear the moment its scope yields a discriminator, such as the hash of a
+seat's credential, other than the one the condition was observed against.
 
 #### Scenario: A cured condition clears itself
 
@@ -1057,8 +1059,8 @@ a new discriminator, or on any row another requirement names as clearing it at o
 #### Scenario: One item, not a resumption
 
 - **WHEN** a scope is probing
-- **THEN** it takes one item, or two where *Exactly one Igor takes a due probe, decided by the log
-  after it writes* allows a second taker, and stops again until their outcome is known
+- **THEN** one Igor of the scope takes one item, and the scope takes no other until that item's
+  outcome is known
 
 #### Scenario: A changed discriminator clears without a probe
 
