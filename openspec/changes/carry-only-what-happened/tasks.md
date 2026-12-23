@@ -1,7 +1,8 @@
 ## 1. The requirements
 
-- [x] 1.1 The delta spec adds two `task-execution` requirements: *The artifact carries no change
-      the worker did not make* and *One file on disk yields one entry*
+- [x] 1.1 The delta spec adds three `task-execution` requirements: *The artifact carries no
+      change the worker did not make*, *One file on disk yields one entry* and *An untouched
+      file is not carried, whatever staging stores*
 - [x] 1.2 `openspec/specs/task-execution/decisions.md` holds a Rationale entry for each, with
       the measurements that section 2's way of reading the tree rests on
 
@@ -53,9 +54,56 @@
 - [ ] 4.3 A test that a run with no merge, whose worker changes nothing, publishes no artifact
 - [ ] 4.4 The existing tests of a worker's edits, additions and removals stay green
 
-## 5. Documentation
+## 5. A file untouched on disk
 
-- [ ] 5.1 `docs/architecture.md` §6.7.2a describes how execution reads the working tree. Add
+- [ ] 5.1 Build sections 5 and 6 on the code of the change `carry-what-a-tree-holds`, which
+      the open pull request [#137](https://github.com/adamstallard/igor/pull/137) carries
+      and in which `changes()` stages each changed path. The `Builds on:` line in
+      `proposal.md` declares this, and makes `carry-only-what-happened` archive after
+      `carry-what-a-tree-holds`. Section 2 is then built on that code too, so task 2.4's
+      case of code without #137 does not arise
+- [ ] 5.2 On `main`, execution holds nothing that says which bytes a file held on disk when
+      the worker started, so add a record. Two things it holds come close, and neither will
+      do. `merge()` returns a `MergeState`, whose `baseChanges` hold blob ids only for the
+      paths the base branch changed. The index holds each file's stored blob, which differs
+      from the file's bytes on disk wherever git converted the file at checkout. In
+      `src/execute.ts`, in every run, make the record just before the worker starts, which in
+      a resolution is after `merge()`: for each tracked regular file, keep the object id that
+      `git hash-object --no-filters` gives the file's bytes on disk
+- [ ] 5.3 In `changes()`, before any path is staged, take each file that status reports as
+      modified in the working tree with no staged change. The file yields no entry where
+      `git hash-object --no-filters` gives its bytes on disk the object id that 5.2's record
+      holds for the file
+
+## 6. Tests of section 5
+
+- [ ] 6.1 Git compares an untouched file's content with the index only in some cases, and the
+      decision record's measurements show one way to force it: change the file's modification
+      time. Each test below that needs git to report an untouched file as modified sets that
+      file's modification time, without changing its bytes, after the merge where the run
+      makes one
+- [ ] 6.2 A test of a resolution whose merge brings in `* text`, with two files whose stored
+      blobs hold CRLF line endings and which the base branch did not change. The worker edits
+      neither, and the test sets the modification time of both. It asserts that the artifact
+      carries no entry for either file
+- [ ] 6.3 In the same resolution the worker edits one line of the first file, and the test
+      sets the modification time of the second: the artifact's entry for the first holds the
+      blob staging stores, with LF line endings, and the artifact carries no entry for the
+      second
+- [ ] 6.4 A test of a resolution on a branch whose `.gitattributes` says `* text eol=crlf`,
+      so that the checkout holds CRLF line endings for a file whose stored blob holds LF, and
+      whose merge brings in `* -text`. The worker leaves the file alone and the test sets its
+      modification time: the artifact carries no entry for it
+- [ ] 6.5 A test of a run with no merge, whose worker writes `* text` to `.gitattributes` and
+      edits nothing else. The test sets the modification time of a file whose stored blob
+      holds CRLF line endings: the artifact carries `.gitattributes`, and no entry for that
+      file
+- [ ] 6.6 A mutation check: remove section 5's code and confirm that 6.2, 6.4 and 6.5 go red,
+      each publishing an untouched file with every line changed
+
+## 7. Documentation
+
+- [ ] 7.1 `docs/architecture.md` §6.7.2a describes how execution reads the working tree. Add
       that the artifact gets no entry for a file that neither the worker nor execution's merge
       changed, and how the read recognises a tracked file's name that git reports in its other
       Unicode normalisation form

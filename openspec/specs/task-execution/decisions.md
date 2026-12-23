@@ -54,3 +54,23 @@
   Evidence: measured 2026-12-23 in the clone on APFS: after `git add` of the composed name, `git ls-files -s` listed the same blob at stage 0 under both names, https://github.com/adamstallard/igor/pull/125
   Evidence: measured 2026-12-23 on macOS 26.6.2, on APFS and on a scratch HFS+ volume: `lstat` of a file's decomposed name and of its composed name gave the same device and inode, and a second file in the directory gave another inode, https://github.com/adamstallard/igor/pull/125
   Evidence: git's documentation says of `core.precomposeUnicode` that "This option is only used by Mac OS implementation of Git", read 2026-12-23, https://git-scm.com/docs/git-config#Documentation/git-config.txt-coreprecomposeUnicode
+
+- **Rationale: An untouched file is not carried, whatever staging stores.**
+  Without this requirement, an artifact can carry a file nobody edited with every line
+  changed. Where a `.gitattributes` line such as `* text` arrives after a file was stored with
+  CRLF line endings, git can report the file as modified though nobody changed its bytes on
+  disk, and staging it stores the file with LF line endings. The reverse happens where a line
+  such as `* -text` turns off a conversion git made when it checked the file out. Git's
+  documentation treats rewriting stored line endings as a step someone takes on purpose,
+  with `git add --renormalize`.
+  An untouched file is recognised by comparing its bytes on disk with a record of them made
+  when the worker started. Two cheaper ways were turned down, each on a measurement.
+  Recording only the files git reports as modified before the worker starts would miss a
+  file git reports later: whether git reports such a file changes with the time between the
+  checkout and the merge, and with the file's modification time. Comparing the bytes on disk
+  with the blob the index holds would miss a file git converted at checkout, whose bytes on
+  disk differ from its stored blob though nobody changed them.
+  Evidence: measured 2026-12-22 with git 2.56.0: after a merge brought in `* text` or `* text eol=lf`, status printed ` M` for a file stored with CRLF line endings that nobody edited, `git add` staged it with LF line endings, and `git diff --cached --numstat` counted each of its 3 lines as changed; under `* text=auto` and `* text=auto eol=crlf`, status printed nothing for the file and staging kept the stored blob, https://github.com/adamstallard/igor/pull/137
+  Evidence: measured 2026-12-23 with git 2.56.0 on macOS 26.6.2 (APFS), in a clone made as the Igor makes one, with `clone --depth 1 --no-checkout` and then `reset --hard`, of a branch holding two files stored with CRLF line endings, which nobody edited: where a merge that brought in `* text` ran straight after the `reset --hard`, status printed ` M` for both files, in each of 3 runs; where that merge ran 3 seconds after the `reset --hard`, status printed nothing for either file, and then printed ` M` for one of them once its modification time alone was changed; where no merge ran, and `* text` was written to an untracked `.gitattributes` 3 seconds after the `reset --hard`, status printed ` M` for both files, https://github.com/adamstallard/igor/pull/125
+  Evidence: measured 2026-12-23 with git 2.56.0, in a clone made the same way, of a branch whose `.gitattributes` says `* text eol=crlf` and which holds a file stored with LF line endings: the checkout held the file with CRLF line endings; after a merge brought in `* -text`, status printed ` M` for the file, which nobody had edited, `git hash-object --no-filters` gave its bytes on disk an object id other than the one the index held for it, `git add` staged those bytes, and `git diff --cached --numstat` counted each of the file's 3 lines as changed, https://github.com/adamstallard/igor/pull/125
+  Evidence: git's documentation of `git add --renormalize` says it is "useful after changing `core.autocrlf` configuration or the `text` attribute in order to correct files added with wrong CRLF/LF line endings", read 2026-12-23, https://git-scm.com/docs/git-add#Documentation/git-add.txt---renormalize

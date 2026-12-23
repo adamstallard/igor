@@ -57,3 +57,34 @@ carry at most one entry for the file, under the indexed name.
 - **THEN** execution does not take the two for one file: the artifact carries an entry for the
   created file under the name it has on disk, which the index does not hold
 - **AND** this requirement gives the first file no entry and removes none it has
+
+### Requirement: An untouched file is not carried, whatever staging stores
+
+As an exception to *An artifact carries a changed path as the tree holds it*, under which a
+changed file is carried as the blob that staging stores, the artifact SHALL carry no entry for
+a file that staging would store as a blob other than the one the index holds, where the
+file's bytes on disk are the bytes it held when the worker started and execution's merge of
+the base branch did not change the file.
+
+#### Scenario: A merge brings in an attribute that normalises line endings
+
+- **WHEN** execution's merge of the base branch brings in a `.gitattributes` line such as
+  `* text`, neither the worker nor the merge changes a file whose stored blob holds CRLF line
+  endings, and git reports that file as modified
+- **THEN** the artifact carries no entry for the file
+- **AND** the blob the artifact's branch holds for the file keeps its CRLF line endings
+
+#### Scenario: A merge turns off a conversion made at checkout
+
+- **WHEN** execution's merge of the base branch brings in a `.gitattributes` line such as
+  `* -text`, neither the worker nor the merge changes a file that git checked out with CRLF
+  line endings from a stored blob that holds LF, and git reports that file as modified
+- **THEN** the artifact carries no entry for the file
+
+#### Scenario: The worker edits a file that git would normalise
+
+- **WHEN** execution's merge of the base branch brings in a `.gitattributes` line such as
+  `* text`, and the worker edits a file whose stored blob holds CRLF line endings
+- **THEN** the artifact's entry for the file holds the blob that staging stores, in which git
+  has normalised the line endings, as *An artifact carries a changed path as the tree holds
+  it* states
