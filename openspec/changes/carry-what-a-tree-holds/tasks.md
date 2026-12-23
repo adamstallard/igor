@@ -1,8 +1,9 @@
 ## 1. The requirement
 
-- [x] 1.1 One added `task-execution` requirement: an artifact carries a changed path as the tree
-      holds it, whatever kind of entry that is, and refuses naming the path where a kind cannot be
-      represented
+- [x] 1.1 Four added `task-execution` requirements: an artifact carries a changed path as the
+      tree holds it, whatever kind of entry that is; a nested repository with no gitlink and an
+      unmerged submodule count as paths execution cannot read; each is named with its kind; and
+      a nested repository with working content stops a run that lost its claim
 - [x] 1.2 Added rather than modifying what is in force, argued in `proposal.md`: the requirements
       already there turn on what execution *read*, and a path `readFile` throws on was never read
 - [x] 1.3 Say why refusing alone is insufficient: #134's symptom is already a refusal, so a
@@ -33,15 +34,19 @@
       ([#67](https://github.com/adamstallard/igor/issues/67))
 - [ ] 3.4 The mode comes from the Igor's own index after staging, and that index read disagrees
       with the porcelain read about neither names nor rename folding (`design.md`)
-- [ ] 3.5 A nested repository with no gitlink is refused through #120's refusal for a path
-      execution cannot read, named as a nested repository
-- [ ] 3.6 A regular file is reported as the blob `git add` into the Igor's own index stores, so a
+- [ ] 3.5 A nested repository with no gitlink, and a submodule the index holds unmerged, are
+      never staged. `changes()` reports each as the unreadable entry
+      [#120](https://github.com/adamstallard/igor/pull/120) adds, with its kind, `nested
+      repository` or `unmerged submodule`, and every place that names the path names the kind
+- [ ] 3.6 Where the claim was lost, and a nested repository with no gitlink that the run
+      changed holds working content, the run publishes nothing, not even a draft. Working
+      content is a file its checked-out commit lacks or holds differently, or any file where it
+      has no commit. Where the repository holds none, the run publishes its draft with no entry
+      for the path
+- [ ] 3.7 A regular file is reported as the blob `git add` into the Igor's own index stores, so a
       clean filter (`core.autocrlf`, an `eol=` or `text=auto` attribute, an `ident`) does not put
       the smudged checkout in the artifact. A regular file is staged only after whatever checks
       are in force on files the Igor reads from the worker's tree (`design.md`)
-- [ ] 3.7 Test the case `guard-silent-reverts` measured, a clone whose stored blob holds CRLF
-      under a later `* text=auto`: an untouched path a merge brought in stages to the blob already
-      there, and a one-line edit publishes one changed line, not a renormalised file
 
 ## 4. The publish
 
@@ -77,15 +82,27 @@
 - [ ] 6.2 A dangling symbolic link carried rather than skipped — the reachable cause of
       [#115](https://github.com/adamstallard/igor/issues/115)
 - [ ] 6.3 A submodule the base bumped, carried through a resolution with no removal published
-- [ ] 6.4 An unmerged submodule not reported as a deletion
+- [ ] 6.4 A run with a submodule left unmerged refuses to publish, naming the path and the kind
+      `unmerged submodule`, and records no deletion
 - [ ] 6.5 A binary carried byte-for-byte, with no replacement character in what is published
-- [ ] 6.6 A nested repository with no gitlink refuses, naming the path and its kind
-- [ ] 6.7 Every existing test over ordinary text files unchanged — that suite is the evidence the
-      widening broke nothing
-- [ ] 6.7a A clone whose own `.gitattributes` says `* text=auto eol=crlf` publishes nothing for a
-      path the worker never touched, and the cleaned bytes for one it did — `git status` is empty
-      in that clone, so the test has to assert on what is published rather than on what changed
-- [ ] 6.8 Each of 6.1–6.6 and 6.7a observed red before its fix, and mutation-checked
+- [ ] 6.6 A run that changed a nested repository with no gitlink refuses to publish, naming the
+      path and its kind. Where the nested repository has a commit checked out, the test also
+      asserts that no gitlink for it is staged
+- [ ] 6.7 A run that lost its claim and changed a nested repository with no gitlink publishes
+      nothing where the repository holds working content, as 3.6 defines it. Where it holds
+      none, the draft has no entry for the path, and the message names the path and the kind
+- [ ] 6.8 Every existing test over ordinary text files passes without being edited — that suite
+      is the evidence the widening broke nothing
+- [ ] 6.9 A run in a clone whose own `.gitattributes` says `* text=auto eol=crlf` publishes no
+      change for a path the worker never touched, and the stored bytes, with LF line endings,
+      for one it edited. `git status` shows nothing for the untouched paths although their
+      checked-out bytes differ from the stored blobs, so the test asserts on what is published
+- [ ] 6.10 In a repository where a file was committed with CRLF line endings and `* text=auto`
+      was added afterwards without renormalising: a path a merge brought in, which the worker
+      never touched, stages to the blob already stored, and a one-line edit publishes one
+      changed line
+- [ ] 6.11 A file stored through Git LFS's clean filter is carried as the pointer staging stores
+- [ ] 6.12 Each of 6.1–6.7 and 6.9–6.11 observed red before its fix, and mutation-checked
 
 ## 7. Documentation
 

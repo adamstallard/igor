@@ -124,11 +124,6 @@ among conflict stages. And it builds the tree that
 [#153](https://github.com/adamstallard/igor/pull/153) signs, since #153 signs `git write-tree` of
 the Igor's own index, so what is published is what was signed.
 
-No filed defect is behind the filter case, so the test constructs it: `* text=auto eol=crlf` in a
-repository's own `.gitattributes` travels with the clone and needs nothing of the host. No test on
-`main` builds one; task 6.7a adds it, and task 3.7 the CRLF-stored case for an edited path and an
-untouched one.
-
 ## Doing §8 item 12, and retiring §6.7.3
 
 `docs/architecture.md` §6.7.3 says a binary is corrupted rather than dropped, *"known, and
@@ -143,15 +138,6 @@ against one hypothetical. It is done now because it is no longer its own change.
 §6.7.3 should be rewritten rather than deleted when this lands: what it records about *why*
 reading as `utf8` produces a plausible wrong file is the clearest statement of the hazard anywhere
 in the repository, and the next person to touch the read should still find it.
-
-## The refusal for a nested repository is #120's
-
-A nested repository is a path `readFile` cannot read, so
-[#120](https://github.com/adamstallard/igor/pull/120)'s *A path execution cannot read is never
-silently omitted* refuses it, hands the item off, follows the in-force rules for a run whose claim
-on its item was lost, and records the path. This change only names the kind, and lands after #120
-(task 8.3). #175's *A changed nested repository with working content SHALL stop the run* states
-the same refusal again; dropping that restatement is #175's to do.
 
 ## Open Questions
 
@@ -183,7 +169,3 @@ the same refusal again; dropping that restatement is #175's to do.
   and [#138](https://github.com/adamstallard/igor/pull/138)'s authorisation names a blob; neither
   can name a commit. Whether this change modifies the in-force requirement, or #138 covers it, is
   for this change's authors and #138's (task 5.5).
-- **The link and gitlink rules, with #175.** #175 states *A changed gitlink SHALL be published as
-  the commit it names* and *A changed link SHALL be published as a link*, the rule this requirement
-  states; #175 builds after this change and should cite it rather than restate it. That is #175's
-  to change.
