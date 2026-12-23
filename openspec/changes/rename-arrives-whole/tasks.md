@@ -21,6 +21,11 @@
       the refusal leaves nothing published whatever order they arrive in
 - [ ] 2.5 A run killed for a limit records the unreadable path among what changed, since
       `changes()` keeps its entry (2.1) rather than skipping it or throwing
+- [ ] 2.6 `changes()` still checks every candidate removal against HEAD, in both places it does
+      now: where it emits a deletion for a path git reports as deleted, and in the unmerged branch
+      of the catch. The unreadable entry of 2.1 does not replace that check: the check tells
+      whether HEAD holds the path, and the entry tells whether the path could be read. The
+      existing tests of the check stay green
 
 ## 3. Tests
 
@@ -40,13 +45,3 @@
       each record that file among what changed
 - [ ] 3.8 A run that lost its claim and wrote an unreadable file publishes the loss draft, and its
       message names the file
-
-## 4. Ordering
-
-- [x] 4.1 Land after [#114](https://github.com/adamstallard/igor/pull/114), which touches the same
-      function: merged as `49e0866`
-- [x] 4.2 Land after #118: merged as `50e9d9c` and archived. Every candidate removal is checked
-      against HEAD before it enters the change list, both where a `D` record is emitted and in the
-      unmerged branch of the catch. That guard and this one
-      answer different questions, whether the base tree holds the path and whether the path could
-      be read at all, so neither subsumes the other
