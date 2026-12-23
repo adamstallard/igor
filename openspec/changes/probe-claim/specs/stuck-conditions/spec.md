@@ -135,11 +135,11 @@ cooldown's occurrence row.
 
 ### Requirement: What ends a probe row
 
-A probe row SHALL end with any of: a run row naming it filed after it; any void row naming it; its
-lapse; a 14-minute gap between consecutive stamps of it, its keepalives and its run or void row; its
-cooldown's judgement row omitting it; its condition clearing other than by a probe run; and its
-occurrence row neither starting a cooldown nor counting in one. A probe row SHALL hold its key's
-scope, as each Igor sees the log, until that Igor's read shows its end.
+A probe row SHALL end with any of: a run row naming it filed after it; any void row naming it,
+whichever Igor appended it; its cooldown's judgement row omitting it; its condition clearing other
+than by a probe run; and its occurrence row neither starting a cooldown nor counting in one as a
+further recurrence. A probe row SHALL hold its key's scope, as each Igor sees the log, until that
+Igor's read shows its end.
 
 #### Scenario: A probe row of an earlier cooldown holds the scope after a later occurrence
 
@@ -170,23 +170,24 @@ scope, as each Igor sees the log, until that Igor's read shows its end.
 #### Scenario: A row whose Igor died lapses
 
 - **WHEN** an Igor dies after its probe row decided, before its run row or void row
-- **THEN** the row holds the scope until it lapses, 20 minutes after the newest stamp in it or its
-  keepalives, and every Igor in the scope then reads it as ended
+- **THEN** the row holds the scope until it lapses: another Igor, reading it more than 20 minutes
+  after the newest stamp in it or its keepalives, appends a void row naming it, and every Igor
+  whose read shows that void row reads the probe row as ended
 
 #### Scenario: A probe row whose run row and void row are both refused holds the scope until its lapse
 
 - **WHEN** an Igor's probe row has landed, whether or not it then took the item, and the state
   branch then refuses every write, so that neither a run row nor a void row naming it lands
-- **THEN** the probe row holds the scope until it lapses, no cooldown starts from that probe, and
-  once the row lapses the probe is due again, the cooldown before it having passed
+- **THEN** the probe row holds the scope until it lapses, which takes a void row that another Igor
+  lands once the branch accepts writes; no cooldown starts from that probe, and once the row
+  lapses the probe is due again at once, since its cooldown has already passed
 
 ### Requirement: A run row settles only as its probe row's end
 
 A probe row SHALL have one end: the first in storage order of a run row filed after the probe row
-and a void row naming it, unless a 14-minute gap in its stamps, counted as just before the first
-stamp after the gap, or another end that *What ends a probe row* lists, whenever that end lands,
-ended the probe row first. A run row SHALL settle for a probe row, meeting or clearing its condition
-in that row's cooldown, where and only where it is that row's end.
+and a void row naming it, unless another end that *What ends a probe row* lists ended the probe row
+before any such run or void row landed, wherever that other end is filed. A run row SHALL settle for a probe row, meeting or clearing its
+condition in that row's cooldown, where and only where it is that row's end.
 
 #### Scenario: A run row after a void row naming its probe row settles nothing
 
@@ -198,10 +199,23 @@ in that row's cooldown, where and only where it is that row's end.
 
 #### Scenario: A run row that is its probe row's end settles
 
-- **WHEN** a probe item's run row is the first row in storage order that ends its probe row,
-  with no gap of 14 minutes before its stamp, and it counts as clearing
+- **WHEN** a probe item's run row is the first row in storage order that ends its probe row, and
+  it counts as clearing
 - **THEN** it counts as clearing in that probe row's cooldown, judged with the cooldown's other
   probe items
+
+#### Scenario: A run row after a lapse settles nothing
+
+- **WHEN** an Igor's keepalives fail for 25 minutes, another Igor voids its probe row as stale, and
+  its run row then lands meeting the condition, or counting as clearing
+- **THEN** the run neither stops the scope again nor clears the condition, starts no cooldown, and
+  the cooldown is judged from its other probe items, whatever stamp the run row carries
+
+#### Scenario: A run row that lands before any void row settles
+
+- **WHEN** an Igor's keepalives fail for 25 minutes, no Igor has yet voided its probe row, and its
+  run row lands
+- **THEN** the run row is its probe row's end and settles, however old the probe row's newest stamp
 
 ### Requirement: A held scope stops only claims and bids
 
@@ -271,10 +285,8 @@ after it writes*.
 
 The append deadline, 30 seconds, is how long an Igor waits for a probe row's or keepalive's
 append before treating it as failed; a probe row's append is not retried. The probe settle
-interval, distinct from `work-claiming`'s, is the longer of twice the deadline and the deadline
-plus the 5 minutes of skew the clock check allows, so 5 minutes 30 seconds. Both SHALL be fixed in
-code: per-role values could leave one Igor's settle interval short of another's deadline plus
-that skew.
+interval, distinct from `work-claiming`'s, is 5 minutes 30 seconds. Both SHALL be fixed in code,
+the same for every role.
 
 #### Scenario: An append past its deadline counts as failed
 
@@ -401,26 +413,21 @@ announcement fails, its worker cannot start, or a stop arrives before the worker
 
 From starting its probe row's append until its run or void row lands or it gives up appending that
 row, an Igor SHALL append a keepalive row naming it every 5 minutes, the keepalive interval, fixed
-in code, each within the append deadline, and none while its clock is off by over 2.5 minutes. It
-SHALL keep appending them after a lapse, unsure who read it. Where one fails, it SHALL try again
-before the next is due; its bid or run goes on. A keepalive row SHALL settle and spend nothing.
-
-#### Scenario: A keepalive row settles and spends nothing
-
-- **WHEN** a keepalive row lands for a probe row whose condition is open
-- **THEN** it neither meets nor clears the condition, and spend attribution counts no spend for it
+in code, each within the append deadline, and none while its clock is over 2.5 minutes off GitHub's.
+Where one fails, it SHALL try again before the next is due; its bid or run goes on.
 
 #### Scenario: A failed keepalive is tried again before the next is due
 
 - **WHEN** an Igor's keepalive append fails, and its retry lands 2 minutes after the failed one
   was due, before the next is due
 - **THEN** the retry's stamp is 7 minutes after the stamp before it, within the 10 minutes that a
-  live row's stamps can be apart, one interval for the failed keepalive and one for its retry, and the row neither lapses nor ends for good
+  live row's stamps can be apart, one interval for the failed keepalive and one for its retry,
+  and no Igor reads the row as stale
 
 #### Scenario: A probe run longer than the lapse bound keeps its row
 
 - **WHEN** an Igor's probe item runs for two hours, and its keepalive rows land every 5 minutes
-- **THEN** its probe row holds the scope until its run row lands, and no Igor reads it as lapsed
+- **THEN** its probe row holds the scope until its run row lands, and no Igor voids it as stale
 
 #### Scenario: A role's intervals leave the keepalive interval unchanged
 
@@ -428,87 +435,78 @@ before the next is due; its bid or run goes on. A keepalive row SHALL settle and
 - **THEN** its Igor appends a keepalive every 5 minutes, the same interval a role that sets no
   interval gets
 
-#### Scenario: A dead Igor's row lapses 20 minutes after its newest stamp
+### Requirement: A keepalive row settles, spends and revives nothing
 
-- **WHEN** an Igor dies while working a probe item
-- **THEN** every Igor in the scope reads the probe row as lapsed once 20 minutes have passed since
-  the newest stamp in the row or its keepalives, and the probe can be due again
+A keepalive row SHALL settle nothing and spend nothing, and SHALL bring no ended probe row back.
 
-#### Scenario: A row whose keepalives all fail lapses while its run goes on
+#### Scenario: A keepalive row settles and spends nothing
 
-- **WHEN** every keepalive append of an Igor working a probe item fails for 20 minutes
-- **THEN** its run goes on until a read of the log shows its row ended, its probe row lapses and
-  stays ended, and another Igor may take a probe item for the condition, while the run, no longer
-  the condition's probe item, ends unpublished at that read
-
-### Requirement: A lapsed probe row stays ended
-
-A probe row SHALL end for good where 14 minutes or more separate two consecutive stamps among its
-own, its keepalives' and its run or void row's: no later keepalive revives it, and its run row,
-coming after that end, settles nothing. A reader up to 5 minutes ahead reads the row as lapsed 15
-minutes after its newest stamp, and a keepalive is stamped at most 30 seconds before it lands, so a
-keepalive landing after any lapse is at least 14 minutes after the stamp before it.
+- **WHEN** a keepalive row lands for a probe row whose condition is open
+- **THEN** it neither meets nor clears the condition, and spend attribution counts no spend for it
 
 #### Scenario: A keepalive after a lapse revives nothing
 
-- **WHEN** an Igor's keepalives fail for 25 minutes and then one lands
-- **THEN** every Igor reads its probe row as lapsed from the end of the 20 minutes on, and the late
-  keepalive does not make the row hold the scope again
+- **WHEN** an Igor's keepalives fail for 25 minutes, another Igor voids its probe row as stale, and
+  a keepalive naming the row then lands, whether one its Igor gave up earlier or a new one
+- **THEN** the probe row stays ended and holds no scope, whatever stamp the keepalive carries
 
-#### Scenario: A keepalive read before the lapse keeps the row
+### Requirement: A stale probe row lapses by a void row, not by its age
 
-- **WHEN** an Igor's keepalive lands 13 minutes after the newest stamp before it
-- **THEN** the row has not ended for good, and holds the scope while no reader reads it as lapsed
+An Igor that reads an unended probe row whose newest stamp, the row's own or a keepalive's, is more
+than 20 minutes old by the Igor's clock SHALL append a void row naming it, and the row lapses where
+that void row is its end. The 20 minutes, the probe lapse bound, SHALL be fixed in code. An Igor
+whose clock is more than 2.5 minutes off SHALL void no probe row but its own.
 
-#### Scenario: A run row after a 14-minute gap settles nothing
+#### Scenario: A dead Igor's row lapses once another Igor voids it
 
-- **WHEN** an Igor's keepalives fail for 15 minutes and then its run row lands meeting the
-  condition, or counting as clearing
-- **THEN** the run neither stops the scope again nor clears the condition, starts no cooldown, and
-  the cooldown is judged from its other probe items
+- **WHEN** an Igor dies while working a probe item, and another Igor in the scope reads the probe
+  row more than 20 minutes, by its own clock, after the newest stamp in the row or its keepalives
+- **THEN** that Igor appends a void row naming the probe row, and once a read shows the void row
+  the probe row has ended and the probe can be due again
 
-### Requirement: A run or void row written off the clock settles nothing
+#### Scenario: A stale row holds its scope until a void row lands
 
-Before writing a run or void row that names a probe row, an Igor SHALL compare its clock with
-GitHub's as *An Igor whose clock is more than 2.5 minutes off bids for no probe* says, and where
-they are more than 2.5 minutes apart SHALL mark the row as written off the clock. Such a row SHALL
-end the probe rows it names for good and settle nothing, neither clearing nor meeting the condition
-nor being an occurrence row, since readers may have read the probe row as lapsed and judged without
-it.
+- **WHEN** an Igor reads a probe row 25 minutes after its newest stamp, and the append of its void
+  row fails
+- **THEN** the probe row still holds the scope for every Igor, that one included, and the next
+  Igor to read the row as stale appends a void row naming it
 
-#### Scenario: A run row written off the clock settles nothing
+#### Scenario: Two Igors void one stale row
 
-- **WHEN** an Igor's clock is 3 minutes ahead of GitHub's as its probe item's run row is written,
-  and the run met the condition
-- **THEN** the row is marked as written off the clock, ends its probe row for good, starts no
-  cooldown, and the cooldown is judged from its other probe items
+- **WHEN** two Igors each read one probe row as stale, and both their void rows land
+- **THEN** the first of the two in storage order is the probe row's end, and the second changes
+  nothing
 
-### Requirement: Every Igor in a scope judges a probe row's lapse alike, from the log
+#### Scenario: A row whose keepalives all fail lapses while its run goes on
 
-Every Igor in the scope SHALL decide a probe row's lapse by the same rule, read from the log: a
-probe row SHALL lapse once 20 minutes, the probe lapse bound, have passed by the reader's clock
-since the newest time stamped in it or in a keepalive row naming it. The bound SHALL be fixed in
-code. It SHALL be at least the sum of three terms: the longest gap between the stamps of a row
-whose Igor keeps it alive, the append deadline, and 5 minutes, the clock skew assumed between hosts.
+- **WHEN** every keepalive append of an Igor working a probe item fails for 25 minutes, and
+  another Igor voids its probe row as stale
+- **THEN** its run goes on until its own Igor's read of the log shows the row ended, and another
+  Igor may take a probe item for the condition meanwhile
+- **AND** at that read the run, no longer the condition's probe item, ends unpublished and writes
+  no run row; a run row it appended before that read settles nothing
 
 #### Scenario: A reader's clock within the skew does not lapse a live row
 
-- **WHEN** a probe row's Igor is still working its item, and another Igor's clock runs 5 minutes
-  ahead of the first Igor's host
-- **THEN** that other Igor does not read the row as lapsed
+- **WHEN** a probe row's Igor is still working its item, its keepalives landing, and another
+  Igor's clock runs 5 minutes ahead of the first Igor's host
+- **THEN** that other Igor appends no void row for the row: it reads the row's newest stamp as at
+  most 15 minutes 30 seconds old, which is 10 minutes between a live row's stamps, 30 seconds
+  for the newest to land and 5 minutes of skew
 
-#### Scenario: Every Igor applies the same lapse rule
+#### Scenario: An Igor whose clock is off voids no other Igor's row
 
-- **WHEN** two Igors in a scope run roles whose configurations differ
-- **THEN** both decide whether a probe row has lapsed by the same rule, applied to the same rows of
-  the log
+- **WHEN** an Igor's clock is 30 minutes ahead of the `Date` header of its latest response from
+  GitHub, and it reads another Igor's probe row whose newest stamp is 2 minutes old
+- **THEN** it appends no void row for that row, though its own clock reads the stamp as 32
+  minutes old
 
 #### Scenario: A role's intervals leave the probe lapse bound unchanged
 
 - **WHEN** a role sets every interval it may set, its claim settle interval and a condition's
   cooldown among them
-- **THEN** a probe row lapses 20 minutes after the newest stamp in it or its keepalives, the same
-  bound a role that sets no interval gets
+- **THEN** its Igor voids another Igor's probe row only where the row's newest stamp is more than
+  20 minutes old, the same bound a role that sets no interval gets
 
 ### Requirement: An item that would probe several conditions bids for them one at a time
 
@@ -683,8 +681,7 @@ item SHALL be taken again as a new run, at its turn, once the scope takes items 
 The Igor of a run that a stop, or a failed read before a write, ends SHALL post one comment on the
 run's item, the handoff `graceful-handoff` requires, saying why the run ended and that the item will
 be taken again, and SHALL then release the claim. Outside the execution log it SHALL make no other
-write for that run, save the one comment `work-claiming` requires where the release fails. These
-writes are excepted from *A run rechecks the stop just before each write outside the execution log*.
+write for that run, save the one comment `work-claiming` requires where the release fails.
 
 #### Scenario: A run a stop ends says so on its item and releases its claim
 
@@ -705,6 +702,18 @@ writes are excepted from *A run rechecks the stop just before each write outside
   which a person frees it, removing the Igor from that holder field
 - **AND** outside the execution log it makes no write for the run beyond those two comments and
   the release it tried
+
+### Requirement: Handing an ended run's item back waits on no reread
+
+As an exception to *A run rechecks the stop just before each write outside the execution log*, an
+Igor SHALL make the comments and the release that *A run a stop ends comments once and releases its
+claim* requires with no read of the log before them.
+
+#### Scenario: The comment of a run a stop ends waits on no read
+
+- **WHEN** a stop ends a run, and the log cannot be read when its Igor comes to post the run's one
+  comment
+- **THEN** the Igor posts the comment and releases the claim all the same
 
 ### Requirement: A run under way rereads the log once per keepalive interval
 
@@ -900,17 +909,17 @@ Igors each within 2.5 minutes of GitHub are within the 5 minutes of skew the rul
 
 - **WHEN** an Igor's clock is 3 minutes ahead of the `Date` header of its latest response from
   GitHub, and a cooldown's probe items look ready to judge
-- **THEN** it appends no judgement row, since it reads a probe row's lapse, which decides whether
-  every probe row has ended, by a clock outside the skew the lapse bound allows
+- **THEN** it appends no judgement row: its clock, which picks the day files a judging read
+  covers, is outside the skew these requirements allow
 - **AND** it still takes an item that probes no condition
 
 #### Scenario: An Igor whose clock steps back during a probe run stops its keepalives
 
 - **WHEN** an Igor's clock falls 10 minutes behind GitHub's while its probe item runs, and stays
   that far off until its run row is written
-- **THEN** it appends no keepalive meanwhile and its run goes on, and its run row, marked as
-  written off the clock, ends its probe row for good and settles nothing, however far apart its
-  probe row's stamps are
+- **THEN** it appends no keepalive meanwhile and its run goes on; where another Igor voids its
+  probe row as stale before its run row lands, that run row settles nothing, and otherwise the
+  run row is its probe row's end and settles
 
 #### Scenario: An Igor whose clock is 1 minute off bids as usual
 

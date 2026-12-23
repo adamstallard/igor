@@ -40,31 +40,23 @@
 (* observed nothing. Rows land in any interleaving.                       *)
 (*                                                                        *)
 (* A probe row has one end, the first row in storage order that ends it:  *)
-(* its run row, a void row naming it, or a gap of 14 minutes or more      *)
-(* between the stamps of the probe row, its keepalives and its run or     *)
-(* void row, which every reader finds in the log alike. Lapse appends a   *)
-(* "gap" row at most MaxLapses times while a taken item still runs,       *)
-(* standing for that gap where readers find it, ahead of the stamp after  *)
-(* it. VoidRun and RunAfterVoid, at most MaxVoidRuns times, let a taken   *)
-(* item void its row and then land a run row anyway, later in storage     *)
-(* order. With FirstEndOnly TRUE, as specified ("A run row settles only   *)
-(* as its probe row's end"), a run row is weighed only where it is its    *)
-(* probe row's end, so the run after a gap or a void settles nothing;     *)
-(* with FirstEndOnly FALSE every run row naming a probe row is weighed.   *)
+(* its run row or a void row naming it. A lapse is such a void row, one   *)
+(* that another Igor appends on reading the probe row as stale ("A stale  *)
+(* probe row lapses by a void row, not by its age"). Lapse appends a      *)
+(* "lapse" row at most MaxLapses times while a taken item still runs,     *)
+(* standing for that void row. In VoidRun, at most MaxVoidRuns times, a   *)
+(* taken item's Igor voids its row, and in RunAfterVoid the item's run    *)
+(* lands a run row anyway, later in storage order. With FirstEndOnly      *)
+(* TRUE, as specified ("A run row settles only as its probe row's end"),  *)
+(* a run row is weighed only where it is its probe row's end, so the run  *)
+(* after a lapse or a void settles nothing; with FirstEndOnly FALSE every *)
+(* run row naming a probe row is weighed.                                 *)
 (*                                                                        *)
-(* The model has no step of its own for a run or void row its Igor marks  *)
-(* as written while its clock was more than 2.5 minutes off: such a row   *)
-(* ends its probe row and settles nothing. Where readers read the probe   *)
-(* row as lapsed before that row lands, Lapse followed by End stands for  *)
-(* it; otherwise End with the outcome "nothing" does. A reader reads a    *)
-(* row as lapsed once its clock reads 20 minutes past the newest stamp,   *)
-(* at least 15 minutes by the writer's clock, since the two clocks are    *)
-(* within the 5 minutes of skew the clock check allows. The next stamp,   *)
-(* from a clock within 2.5 minutes of GitHub's, is then at least 14       *)
-(* minutes after that newest one: 15 minutes less the 30-second append    *)
-(* deadline, rounded down, a gap Lapse stands for. A row from a clock     *)
-(* further off is marked. So Lapse and End between them cover every row a *)
-(* reader reads as lapsed.                                                *)
+(* The model has no clock and no stamps, so it does not check when a      *)
+(* reader finds a probe row stale; ProbeClaimStamp.tla does. A run row    *)
+(* lands at the end of the log here, so the model leaves out a run row    *)
+(* filed late at midnight ahead of the void row that lapsed its probe     *)
+(* row.                                                                   *)
 (*                                                                        *)
 (* Residue(u), for each run u in ResidueRuns, lands a row that names no   *)
 (* probe row at any time, even after the judgement, meeting the condition *)
@@ -171,8 +163,9 @@ vars == <<log, pc, waited, jpc, jrow, lapsed, voidran, extra>>
 
 \* A log row: its kind t, an id, its outcome and the probe ids it counts. The
 \* id is not the row's own identifier; it means, by kind: for a "probe" row,
-\* its bid; for a "run", "void" or "gap" row, the probe row it names, standing
-\* also for the run that wrote it; for a "residue" row, the run u that wrote
+\* its bid; for a "run", "void" or "lapse" row, the probe row it names, which
+\* also identifies that probe row's item and its run; for a "residue" row, the
+\* run u that wrote
 \* it; for a "judge" row, "none".
 Row(t, id, out, ids) == [t |-> t, id |-> id, out |-> out, ids |-> ids]
 NoRow == Row("none", "none", "none", {})
@@ -185,10 +178,9 @@ Insert(lg, k, r) == SubSeq(lg, 1, k-1) \o <<r>> \o SubSeq(lg, k, Len(lg))
 Idx(lg, t) == {k \in 1..Len(lg) : lg[k].t = t}
 Ids(lg) == {lg[k].id : k \in Idx(lg, "probe")}
 \* The rows that can end a probe row: its run row, a void row naming it, and
-\* a "gap" row, which stands for a gap of 14 minutes or more between the
-\* stamps of the probe row, its keepalives and its run or void row, placed
-\* where every reader finds it, before the stamp after the gap.
-Ends(lg, p) == {k \in 1..Len(lg) : lg[k].t \in {"run", "void", "gap"} /\ lg[k].id = p}
+\* a "lapse" row, which stands for the void row another Igor appends on
+\* reading the probe row as stale.
+Ends(lg, p) == {k \in 1..Len(lg) : lg[k].t \in {"run", "void", "lapse"} /\ lg[k].id = p}
 Ended(lg, p) == Ends(lg, p) # {}
 Open(lg) == {p \in Ids(lg) : ~Ended(lg, p)}
 Min(S) == CHOOSE m \in S : \A n \in S : m <= n
@@ -307,13 +299,13 @@ End(p) ==
     /\ pc' = [pc EXCEPT ![p] = "ended"]
     /\ UNCHANGED <<waited, jpc, jrow, lapsed, voidran, extra>>
 
-\* A taken item's keepalives fail for the lapse bound: its row lapses and the
-\* item goes on.
+\* A taken item's keepalives fail for the lapse bound, and another Igor voids
+\* its row as stale: the row lapses and the item goes on.
 Lapse(p) ==
     /\ pc[p] = "taken" /\ p \notin lapsed
     /\ Cardinality(lapsed) < MaxLapses
     /\ lapsed' = lapsed \cup {p}
-    /\ log' = Append(log, Row("gap", p, "none", {}))
+    /\ log' = Append(log, Row("lapse", p, "none", {}))
     /\ UNCHANGED <<pc, waited, jpc, jrow, voidran, extra>>
 
 \* A taken item's Igor voids its row, as when a stop arrives before its worker
@@ -449,7 +441,7 @@ TypeOK ==
 \* before it": once judged, no run row in the log names a probe row the
 \* judgement does not count, so no probe item taken after the judging read has
 \* a run, and the log still gives the judgement's verdict. Requirement "A run
-\* row settles only as its probe row's end" is why a run row after a gap row or
+\* row settles only as its probe row's end" is why a run row after a lapse row or
 \* a void row, either naming its probe row, cannot change the verdict the log
 \* gives;
 \* NoFirstEndJudge.cfg shows that weighing such a run row does change it.

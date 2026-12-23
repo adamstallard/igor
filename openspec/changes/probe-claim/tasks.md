@@ -20,27 +20,32 @@
       condition clears another way*, *A probe row that lands after a clear another way holds
       nothing*, *A probe row ended by a clear stays ended when its condition reopens* and
       *Storage order, not stamps, picks the deciding row*
-- [ ] 1.2a The lapse 1.2 uses: a probe row has lapsed once `PROBE_LAPSE_MS`, a new constant of 20
-      minutes in `src/conditions.ts`, has passed since the newest time stamped in it or in a
-      keepalive row naming it. `probeRunning` uses it in place of `SWEEP_AFTER_MS`, which goes on
-      sizing the tree sweep alone. Tests: a row whose newest stamp is older than it has lapsed and
-      one whose newest keepalive is younger has not, *A dead Igor's row lapses 20 minutes after its
-      newest stamp* and *A role's intervals leave the probe lapse bound unchanged*
+- [ ] 1.2a The lapse 1.2 uses. `probeRunning` reports an unended probe row as stale where its
+      newest stamp, the row's own or that of a keepalive row naming it, is more than
+      `PROBE_LAPSE_MS` old by the reader's clock; the constant is new, 20 minutes, in
+      `src/conditions.ts`. A stale row still holds the scope: no row's age ends it. `probe` in
+      `src/wiring.ts` reads the log each cycle to see whether a probe is due, whether or not it
+      then bids; where that read shows the scope held by a stale row, it appends a void row
+      naming that row,
+      unless the row is another Igor's and the clock check of task 2.7 finds its own clock more
+      than 2.5 minutes off. The row has lapsed once a read shows that void row as its end.
+      `probeRunning` no longer uses `SWEEP_AFTER_MS`, which goes on sizing the tree sweep alone.
+      Tests: *A dead Igor's row lapses once another Igor voids it*, *A stale row holds its scope
+      until a void row lands*, *Two Igors void one stale row*, *A row whose keepalives all fail
+      lapses while its run goes on*, *A reader's clock within the skew does not lapse a live
+      row*, *An Igor whose clock is off voids no other Igor's row* and *A role's intervals leave
+      the probe lapse bound unchanged*
 - [ ] 1.2c Keep a probe row alive: from the append of a probe row in `probe` in `src/wiring.ts`
       until a run row or a void row naming it lands, or its Igor gives up on appending that run or void row, append a keepalive row naming it every `KEEPALIVE_MS`, 5 minutes, a constant beside
       `PROBE_LAPSE_MS`, each within the append deadline, on every path that appends a probe row or
       runs its item: both loops in `src/serve.ts`, the claim, catch-up and cycle paths in `src/cli.ts`, and the
       run in `src/loop.ts` and `src/execute.ts`. Try a failed keepalive append again within the
       interval, and go on with the bid or the run whatever those appends do. A keepalive row
-      spends nothing and settles nothing, so spend attribution and `conditionOf` skip it except to
-      read its stamp. Tests: *A probe run longer than the lapse bound keeps its row*, *A failed
-      keepalive is tried again before the next is due*, *A keepalive row settles and spends
-      nothing* and *A row whose keepalives all fail lapses while its run goes on*
-- [ ] 1.2d A lapsed probe row stays ended: in `probeRunning`, end a row for good at the first gap
-      of 14 minutes or more between consecutive stamps of the row, its keepalives and its run or
-      void row, in stamp order, as well as lapsing it when the newest is `PROBE_LAPSE_MS` old.
-      Tests: *A keepalive after a lapse revives nothing* and *A keepalive read before the lapse
-      keeps the row*
+      spends nothing, settles nothing and brings no ended probe row back, so spend attribution and
+      `conditionOf` skip it, and `probeRunning` reads nothing of it but its stamp. Tests: *A probe
+      run longer than the lapse bound keeps its row*, *A failed keepalive is tried again before
+      the next is due*, *A keepalive row settles and spends nothing* and *A keepalive after a
+      lapse revives nothing*
 - [ ] 1.2b In `listPartitions` in `src/state.ts`, read the state branch's ref uncached, then list
       the log's day partitions from the tree of the commit that ref names, through the Git trees
       API, in place of the contents API, which lists at most 1,000 entries in a directory. A tree
@@ -56,12 +61,14 @@
       Tests: *A probe run's later meeting row starts no cooldown* and *A probe run's later row
       filed after a clearing judgement counts as nothing*
 - [ ] 1.3a In `conditionOf`, take a probe row's one end as the first in storage order of a run row filed after the
-      probe row and a void row naming it, unless a 14-minute gap in its stamps, counted as just
-      before the first stamp after the gap, or another end that *What ends a probe row* lists,
-      whenever that end lands, ended the probe row first. A run row settles for that probe row,
-      meeting or clearing its condition and counting in its cooldown, only where it is that end.
-      Tests: *A run row after a void row naming its probe row settles nothing*, *A run row that is
-      its probe row's end settles* and *A run row after a 14-minute gap settles nothing*
+      probe row and a void row naming it, whichever Igor appended that void row, unless another
+      end that *What ends a probe row* lists ended the probe row before any such run or void row
+      landed, wherever that other end is filed.
+      A run row settles for that probe row, meeting or clearing its condition and counting in its
+      cooldown, only where it is that end. No stamp is read to find the end. Tests: *A run row
+      after a void row naming its probe row settles nothing*, *A run row that is its probe row's
+      end settles*, *A run row after a lapse settles nothing* and *A run row that lands before
+      any void row settles*
 - [ ] 1.4 Expose, beside `conditionOf`, which probe row holds the scope, so the caller can tell
       whether it is its own
 - [ ] 1.4a An unended probe row of an earlier cooldown holds the scope for its key until it ends by any of the ends *What ends a probe row* lists, even after a later occurrence lands: task 1.2 finds it as
@@ -106,13 +113,11 @@
       and cycle paths in `src/cli.ts`
 - [ ] 2.7 In `src/state.ts`, keep the `Date` header of the latest GitHub response and the Igor's
       clock reading when it arrived, and compare the two before each bid in `probe` in
-      `src/wiring.ts`, before each keepalive in task 1.2c's keepalive, before each run or void row naming a probe
-      row, and before each judging read in task 2.9's judgement.
-      Beyond 2.5 minutes apart, bid for no probe, append no keepalive and judge no cooldown, and
-      write to the process's output, not the execution log, how far off the clock is; mark a run or
-      void row written then with a field saying it was written off the clock, and in
-      `probeRunning` and `conditionOf` read such a row as ending its probe rows for good and
-      settling nothing. Tests: *A run row written off the clock settles nothing*, *An
+      `src/wiring.ts`, before each keepalive append that task 1.2c adds, before each void row task
+      1.2a appends for another Igor's probe row, and before each judging read in task 2.9's
+      judgement. Beyond 2.5 minutes apart, bid for no probe, append no keepalive, void no probe
+      row but the Igor's own and judge no cooldown, and write to the process's output, not the
+      execution log, how far off the clock is. Tests: *An
       Igor whose clock is 3 minutes off bids for no probe*, *An Igor whose clock is 3 minutes
       ahead judges no cooldown*, *An Igor whose clock steps back during a probe run stops its
       keepalives* and *An Igor whose clock is 1 minute off bids as usual*
@@ -208,8 +213,8 @@
       shares: pushes, pull requests, comments, review requests and labels on `main`, and #216's
       citation pushes to a lore repository, which #216's text must route through the same gate.
       A write already made is not undone. Tests: *A stop that lands before the push stops the
-      push*, *A failed read before a write ends the run unpublished* and *A write made before the
-      stop is read stays made*
+      push*, *A failed read before a write ends the run unpublished*, *A write made before the
+      stop is read stays made* and *The comment of a run a stop ends waits on no read*
 - [ ] 2.19 In `probeRunning` and `conditionOf`, end a probe row that has no run or void row in the
       log, settling nothing, once the row it names as its occurrence row neither starts a cooldown
       nor counts in one; a probe row that a run or void row already ended keeps that end, wherever
@@ -248,8 +253,9 @@
       are at most 10 minutes apart, and the newest lands within the 30-second append deadline; with 5 minutes of clock
       skew a reader sees it at most 15 minutes 30 seconds old, under the 20-minute lapse bound by
       4 minutes 30 seconds. The Rationale entry for *An Igor keeps its probe row alive until the
-      row ends* in `openspec/specs/stuck-conditions/decisions.md` holds the reasoning. The bound
-      does not grow with the keys an item bids on or the steps its run takes
+      row ends* in `openspec/specs/stuck-conditions/decisions.md` holds the reasoning, and TLC
+      checks it in whole minutes, leaving out the 30 seconds, in `ProbeClaimStampLive.cfg`. The
+      20-minute lapse bound does not grow with the keys an item bids on or the steps its run takes
 - [ ] 4.4 Before archiving, check that each of these needs is in the issue body of the change it
       names. File an issue for any need not met by then, and tick this task with a pointer to
       that issue, or to the issue bodies where every need is met:
@@ -379,8 +385,9 @@
         `openspec/specs/task-execution/decisions.md` on a probe item's life requires, and each
         write it publishes must go through the gate task 2.18 builds
       - #173 (`pre-worker-breaker`): it adds a condition a probe item can probe, its role key for a
-        missing App permission. It need not add its steps to a lapse bound: a probe row lapses 20
-        minutes after its newest stamp, however many keys an item bids on. It must still keep its
+        missing App permission. Its steps lengthen no bound: the lapse bound is no sum of a probe item's
+        steps, since another Igor voids a probe row only once its newest stamp is over 20 minutes
+        old, however many keys an item bids on and however long its run. It must still keep its
         probe runs' keepalives going, as the Constraint in `openspec/specs/task-execution/decisions.md`
         on a probe item's life requires
       - #173 (`pre-worker-breaker`): it keeps its workerless and cure-key run rows so that they end

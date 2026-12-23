@@ -81,16 +81,21 @@
 (* occurrence as cooled. The probe settle interval is modelled as the    *)
 (* condition that no append which could still land ahead of an Igor's    *)
 (* row is in flight.                                                     *)
-(* Keepalive rows are left out: what they decide is which rows lapse. A  *)
-(* row lapses where its Igor crashed, or its run or void row was lost    *)
-(* (Lapse), since its keepalives have stopped. A working Igor's row      *)
-(* lapses only where its keepalives fail for the lapse bound (LiveLapse, *)
-(* at most MaxLiveLapses times), and its Igor goes on. Where it lapses   *)
+(* Keepalive rows are left out, and so is the void row by which another  *)
+(* Igor ends a row it reads as stale: what they decide is which rows     *)
+(* lapse, and the set lapsed holds those. Lapse lapses a row whose Igor  *)
+(* crashed, or whose run or void row was lost: its Igor, having given    *)
+(* that row up, appends no more keepalives. A working Igor's row lapses  *)
+(* only where its keepalives fail for the lapse bound (LiveLapse, at     *)
+(* most MaxLiveLapses times), and its Igor goes on. Where it lapses      *)
 (* while its Igor rereads, the reread finds the row ended and the Igor   *)
 (* takes no item. Where it lapses once its Igor is claiming or running,  *)
-(* the row is excused: its run row settles nothing, neither clearing nor *)
-(* meeting, and another Igor may take an item beside it. With StaysEnded *)
-(* FALSE a later keepalive can undo a lapse (Revive).                    *)
+(* the row is excused, which leaves its Igor out of the count of Igors   *)
+(* taking a probe item: its run row settles nothing, neither clearing    *)
+(* nor meeting, and another Igor may take an item beside it. With        *)
+(* StaysEnded FALSE the step Revive undoes a lapse. It stands for a      *)
+(* keepalive landing after the lapse, which could undo it if a row's     *)
+(* age, not a void row, were what ended it.                              *)
 (*                                                                         *)
 (* What the model does not check. It has one condition, so the rule for  *)
 (* an item that would probe several is checked in ProbeClaimKeys.tla     *)
@@ -523,8 +528,8 @@ TypeOK ==
 \* Requirement: Exactly one Igor takes a due probe, decided by the log after
 \* it writes. At most one Igor is ever taking a probe item, leaving out one
 \* whose row is excused. An Igor whose row lapsed while it reread is not left
-\* out: requirement *A lapsed probe row stays ended* keeps it from taking an
-\* item, and NoStaysEnded.cfg shows that without that rule it can. That at least one Igor takes the probe is DueProbed, below.
+\* out: requirement *A stale probe row lapses by a void row, not by its age*
+\* keeps it from taking an item, and NoStaysEnded.cfg shows that without that rule it can. That at least one Igor takes the probe is DueProbed, below.
 Taking == {i \in Igors : pc[i] \in {"claiming", "running"} /\ attempt[i] \notin excused}
 ExactlyOneProbe == Cardinality(Taking) <= 1
 

@@ -1,17 +1,20 @@
-# Runs TLC on the four TLA+ models of the OpenSpec change probe-claim:
+# Runs TLC on the five TLA+ models of the OpenSpec change probe-claim:
 # ProbeClaim.tla, the race for one condition's probe; ProbeClaimKeys.tla, an
 # item bidding for several conditions' keys; ProbeClaimMember.tla, which
-# cooldown a probe row belongs to; and ProbeClaimJudge.tla, how the probe items
+# cooldown a probe row belongs to; ProbeClaimJudge.tla, how the probe items
 # taken in one cooldown are judged once no bid is still in flight, and how that
-# judgement is recorded in a row of the log.
+# judgement is recorded in a row of the log; and ProbeClaimStamp.tla, what ends
+# a probe row whose keepalives have stopped, where a row can land long after
+# the time stamped in it.
 #
 # The models allow for two probe items of one cooldown running at once in three ways.
 # First, at midnight a probe row may land late in the earlier day's file, ahead
-# of a probe row that another Igor already read as deciding who takes the
-# item. Whether such a landing ever lets a second item be
+# of a probe row that another Igor, a running instance of the agent, already
+# read as deciding who takes the item. Whether such a landing ever lets a second item be
 # taken is unproven, as
 # openspec/specs/stuck-conditions/decisions.md says, so the models allow for
-# it. A probe row whose keepalives all fail lapses while its item still runs.
+# it. A probe row whose keepalives all fail lapses while its item still runs,
+# once another Igor voids it as stale.
 # And an Igor may void its probe row and then run its item anyway.
 #
 # ProbeClaimMember and ProbeClaimJudge allow for a late midnight row in every
@@ -20,9 +23,10 @@
 # negative configurations may too. ProbeClaim lets a row lapse while its item
 # still runs in ProbeClaimLiveLapse.cfg and ProbeClaimLivenessLiveLapse.cfg. Among the
 # configurations that must pass, only ProbeClaimJudgeLapse.cfg lets
-# an item void its row and then run, and only in ProbeClaimJudgeResidue.cfg
-# can a residue row land, the row a run wrote before its Igor read that the
-# condition had stopped its scope, and a probe run write a row after its run row.
+# an item void its row and then run. Only in ProbeClaimJudgeResidue.cfg can a
+# probe run write a row after its run row, and only there can a residue row
+# land: the row a run wrote before its Igor read that the condition had
+# stopped its scope.
 #
 # Items of two cooldowns can also run at once
 # after the condition clears another way than by a probe's run and then
@@ -35,12 +39,19 @@
 # reread of the log, within a keepalive interval; no model checks that bound.
 #
 # - "TLC <config>": each configuration the matrix below lists must pass, so a
-#   failure is a regression in the spec or the model. Most have every rule on;
-#   ProbeClaimJudgeNoWait.cfg and ProbeClaimJudgeNoTake.cfg each turn off one
-#   rule, the wait before judging or the take rule, to show that JudgedTogether
-#   holds without it, and ProbeClaimCommitOrder.cfg turns off the probe settle
-#   interval in a store that files no row late, a store the change does not use. The change keeps both rules as a guard against a fault in
-#   either, as openspec/specs/stuck-conditions/decisions.md says. A configuration added to model/ runs only once it is listed.
+#   failure is a regression in the spec or the model. Most have every rule on.
+#   Two kinds do not. ProbeClaimJudgeNoWait.cfg and ProbeClaimJudgeNoTake.cfg
+#   each turn off one of two rules: the wait before a cooldown is judged, and
+#   the take rule, by which a bid takes no item once a run row has settled the
+#   cooldown. Each shows that the property JudgedTogether, which says a
+#   cooldown's probe items are judged as one, holds with the other rule alone.
+#   The change keeps both rules as a guard against a fault in either, as
+#   openspec/specs/stuck-conditions/decisions.md says. The other kind runs in
+#   a store the change does not use: ProbeClaimCommitOrder.cfg turns off the
+#   probe settle interval in a store that files no row late, and
+#   ProbeClaimStampOnTime.cfg ends a probe row by its stamps in a store that
+#   lands every row as stamped or never. A configuration added to model/ runs
+#   only once it is listed.
 # - "TLC negative configurations": each rule the change adopts is switched on by
 #   a constant in a model, and the job runs every file in model/negative/ whose
 #   name matches No*.cfg. Each
@@ -117,6 +128,9 @@ jobs:
           - ProbeClaimMemberLapse.cfg
           - ProbeClaimMemberClear.cfg
           - ProbeClaimMemberLivenessClear.cfg
+          - ProbeClaimStamp.cfg
+          - ProbeClaimStampLive.cfg
+          - ProbeClaimStampOnTime.cfg
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
@@ -133,12 +147,14 @@ jobs:
           cd "$(ls -d openspec/changes/probe-claim/model openspec/changes/archive/*-probe-claim/model 2>/dev/null | head -n 1)"
           # A configuration named ProbeClaimKeys* checks ProbeClaimKeys.tla, the
           # model of bidding for several keys, one named ProbeClaimJudge* checks
-          # ProbeClaimJudge.tla, and one named ProbeClaimMember* checks
-          # ProbeClaimMember.tla; every other one checks ProbeClaim.tla.
+          # ProbeClaimJudge.tla, one named ProbeClaimMember* checks
+          # ProbeClaimMember.tla, and one named ProbeClaimStamp* checks
+          # ProbeClaimStamp.tla; every other one checks ProbeClaim.tla.
           case "${{ matrix.config }}" in
             ProbeClaimKeys*) module=ProbeClaimKeys.tla ;;
             ProbeClaimJudge*) module=ProbeClaimJudge.tla ;;
             ProbeClaimMember*) module=ProbeClaimMember.tla ;;
+            ProbeClaimStamp*) module=ProbeClaimStamp.tla ;;
             *) module=ProbeClaim.tla ;;
           esac
           java -XX:+UseParallelGC -cp "$RUNNER_TEMP/tla2tools.jar" tlc2.TLC \
@@ -165,18 +181,20 @@ jobs:
           cd "$(ls -d openspec/changes/probe-claim/model openspec/changes/archive/*-probe-claim/model 2>/dev/null | head -n 1)"
           # TLC exits 12 for a broken invariant and 13 for a broken temporal
           # property. Any other code, including 0, fails this step. Each file
-          # finds its violation within a few thousand states, so one worker is
-          # enough.
+          # finds its violation within some tens of thousands of states, so one
+          # worker is enough.
           failed=""
           # A negative configuration whose name ends in Keys.cfg checks
           # ProbeClaimKeys.tla, one ending in Judge.cfg checks ProbeClaimJudge.tla,
-          # one ending in Member.cfg checks ProbeClaimMember.tla, and every other
-          # one checks ProbeClaim.tla.
+          # one ending in Member.cfg checks ProbeClaimMember.tla, one ending in
+          # Stamp.cfg checks ProbeClaimStamp.tla, and every other one checks
+          # ProbeClaim.tla.
           for cfg in negative/No*.cfg; do
             case "$cfg" in
               *Keys.cfg) module=ProbeClaimKeys.tla ;;
               *Judge.cfg) module=ProbeClaimJudge.tla ;;
               *Member.cfg) module=ProbeClaimMember.tla ;;
+              *Stamp.cfg) module=ProbeClaimStamp.tla ;;
               *) module=ProbeClaim.tla ;;
             esac
             echo "::group::TLC $cfg"
