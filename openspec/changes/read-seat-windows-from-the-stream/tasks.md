@@ -5,8 +5,8 @@
       event carries `utilization` and `unifiedWindows`: one minimal `claude -p … --output-format
       stream-json --verbose` call under the seat's `setup-token`, with the full stream kept. Done,
       on a seat at 43% of its session and 11% of its week: an event arrives, with `utilization` and
-      `resetsAt` per window in `unifiedWindows` and none at the top level. The probe is built as
-      written. The captures are in `captures/`, and seat-budget's decision record cites them under
+      `resetsAt` per window in `unifiedWindows`; the top level carries `status`, `resetsAt` and
+      `rateLimitType`, and no `utilization`. So the seat probe's design in section 6 stands. The captures are in `captures/`, and seat-budget's decision record cites them under
       *A seat nothing has read is probed on the Igor server with its own token*
 - [x] 1.1a In the same capture, record **when** in a run each `rate_limit_event` arrives
       relative to the run's first and last API call, which bounds how far past its line one worker
@@ -23,7 +23,8 @@
 - [ ] 1.1c When a never-used seat is available, before anything else runs on it, repeat 1.1's
       capture on it, and add to seat-budget's decision record, under *A seat nothing has read is
       probed on the Igor server with its own token*, whether a seat with no current instance gets
-      an event. If it does not, what starts a fresh reserved seat is a question for the owner
+      an event. If it does not, a never-used reserved seat stays unread and is not drawn on, and
+      `igor budget` says that nothing has read it
 - [ ] 1.2 Keep the capture as a test fixture beside the 2026-09-27 one from §6.3.3, so the parser
       is tested against what the provider sent rather than what was guessed
 - [ ] 1.3 Check that fullness does not fall within an instance: compare the successive readings of
@@ -252,8 +253,8 @@
       Where the gate (7.2, 7.3) finds that the line has risen past a seat's most recent unreset
       reading, and that reading was at or past the line when taken, it starts no work on the seat
       and selects it for a probe (6.1); the next gate call decides on the probe's reading. A probe
-      that records nothing, and a seat that names no token, leave the gate deciding on the old
-      reading. A seat probed within the hour
+      made at the crossing that records nothing leaves the gate deciding on the old reading,
+      without waiting for another probe. So does a seat that names no token, which gets none. A seat probed within the hour before its crossing
       stays held, not drawn on, until the hourly limit (6.6) allows the next probe. Tests: the scenarios of *A seat is probed at its
       crossing before it is drawn on again* and of *A crossing probe that reads nothing leaves the
       old reading*, among them *A crossing probe the directory check refuses shuts no seat out*, where 6.9's
@@ -274,9 +275,9 @@
       role's own directory by a process no longer running on this host, and nothing else. Immediately before
       spawning, resolve the working directory's real path and walk from it to `/`. Using
       `lstat`, refuse the probe where any directory is owned by neither root nor the Igor's
-      user, has the group or other write bit set, or holds an entry named `.claude` or
-      `CLAUDE.md`, `CLAUDE.local.md` or `.mcp.json`, and refuse it where the directories cannot
-      be made. A refused probe spawns
+      user, has the group or other write bit set, or holds an entry named `.claude`,
+      `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md` or `.mcp.json`. Refuse the probe too where its own two
+      directories cannot be made. A refused probe spawns
       nothing, writes a spend row with cost 0 and no event (6.3), writes no observation and no
       check row, and logs the directory and the condition it failed. 6.8 treats a refused
       crossing probe as one that recorded nothing.
@@ -388,8 +389,10 @@
       delay, and the schedule is the one whose difference did not move. Record the measurement as
       its own row (or as fields on the observation), with the time, so it survives restarts
 - [ ] 8.3 The passive fallback: the smallest positive difference between two differing
-      `resetsAt` among a window's observations, used only where shorter than the length in use,
-      and reported either way
+      `resetsAt` among a window's `stream` observations (*A shorter window length is also taken
+      from ordinary readings*). It is used only where shorter than the length in use, since two
+      resets with an unread instance between them differ by more than one length, and it is
+      reported either way
 - [ ] 8.4 `WINDOW_LENGTH` (`src/capacity.ts:73-76`) becomes the built-in default of a per-seat,
       per-window length and schedule. Replace the `scheduled-observation` citations on it in
       `src/capacity.ts` and `test/capacity.test.ts` with this change's requirement
@@ -578,9 +581,3 @@ in `openspec/specs/stuck-conditions/spec.md`.
 - [ ] 16.4 Before archiving, check that #175's task 1.10, which removes the live `/usage` read,
       also removes task 6.1's skip of a seat with no token; where it does not, file
       that as an issue, and tick this task with a pointer to it
-- [ ] 16.6 Until #171 archives, `stuck-conditions`' *A condition clears by not recurring, and a
-      probe is what observes that* names no seat-probe route for clearing a credential
-      condition, though this change adds one. #171's block on *A seat's refused credential is a
-      condition on that seat* names that route. Before this change archives, check that #171's
-      block still names it; where it does not, file that as an issue, and tick this task with a
-      pointer to it

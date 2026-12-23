@@ -47,3 +47,29 @@ says.
   being the whole seat's. No capture yet shows that the reading counts the owner's use. Until one
   does, the line treats the reading as the whole seat's. If task 1.7 finds that it does not count
   the owner's use, the line cannot see that use, and the reserve's design goes back to review.
+
+### Rules waiting on a person's answer
+
+A seat's *crossing* is the moment its reserve line, which rises toward the reset, passes the
+seat's newest reading.
+
+- **Should a seat that was probed shortly before its crossing, with no event, be held for the
+  five-hour back-off?** The scenario *A seat probed just before its crossing waits for the hour*
+  keeps such a seat from being drawn on until the hourly limit and the five-hour back-off allow
+  its crossing probe. Where the probe that gets no event is the crossing probe itself, the gate
+  decides on the old reading at once, and work may start (*A crossing probe that reads nothing
+  leaves the old reading*). The same probe result holds one seat for up to five hours and the
+  other for no time. The options are to keep both rules, or to let a probe made within the hour
+  before the crossing count as the crossing probe.
+- **Does a seat spending extra usage reopen when a newer reading reports none?** The requirement
+  and task 4.2 disagree. *A seat spending extra usage has no headroom* shuts the window while the
+  seat's newest unexpired reading reports extra usage, so a newer reading of the same instance
+  that reports none reopens it. Task 4.2 treats the row like a row at 100%, which keeps the
+  window shut until it resets whatever a newer reading says. One of the two has to change.
+- **Can a post-reset probe tell the schedule of a seat its owner also uses?** *A post-reset
+  probe's reading names the length and schedule* assumes the probe is the window's first use
+  after the reset: a window that starts at first use then reports a reset one length after the
+  probe. Where the owner or a worker run used the seat earlier, the window started at that use,
+  so its reset does not move with the probe's delay, and that is the sign the requirement reads
+  as a fixed schedule. The options are to accept a wrong schedule on such a seat, or to count a
+  probe's reading only where no use of the seat since the reset is recorded.

@@ -5,7 +5,7 @@
   The seat that paid is the one whose token the run used. A seat's windows are its two usage
   limits, the five-hour session and the seven-day week. Igor's seats hold `setup-token`
   credentials, and neither `/usage` nor the usage endpoint reports a window to a `setup-token`.
-  Every worker run's output stream already carries a `rate_limit_event`: a reading of how full
+  Each worker run that was measured carried a `rate_limit_event` in its output stream: a reading of how full
   each window is and when it resets. Without this rule such a seat has no reading until the provider
   first refuses one of its runs for a usage limit.
   Evidence: a worker run's stream carried the event, and the usage endpoint refused the token, [docs/architecture.md §6.3.3](../../../docs/architecture.md#633-a-seat-token-is-measured-from-the-workers-own-stream)
@@ -28,7 +28,7 @@
   reading. A worker can therefore pass the line by about two runs' spend: the item the gate
   admits, and the unseen spend of the run before it.
   Evidence: a one-call run carried one event, captured on 2026-10-11, [the capture](https://github.com/adamstallard/igor/blob/87af19b2120fffc133e56780b58fbe4718faade2/openspec/changes/read-seat-windows-from-the-stream/captures/2026-10-11-one-call.jsonl)
-  Evidence: a three-call run carried one event, right after the first call's response, captured on 2026-10-11, [the capture](https://github.com/adamstallard/igor/blob/87af19b2120fffc133e56780b58fbe4718faade2/openspec/changes/read-seat-windows-from-the-stream/captures/2026-10-11-three-call-run-its-one-event.jsonl)
+  Evidence: a three-call run carried one event, right after the first call's response, captured on 2026-10-11, [the capture](https://github.com/adamstallard/igor/blob/f30e0ae000396046927a052a48092befbf3de409/openspec/changes/read-seat-windows-from-the-stream/captures/2026-10-11-three-call-run-its-one-event.jsonl)
 - **Rationale: A seat nothing has read is probed on the Igor server with its own token.**
   The gate does not draw on a seat with a non-zero reserve unless the seat has an unreset reading,
   meaning one whose reset has not passed. Without a probe, an idle seat with a reserve would never
@@ -45,10 +45,9 @@
   load into the same process as the token. The requirement therefore checks each directory above the probe for its owner and write
   permissions as well as its contents. Where only root and the Igor's user can write every one of
   them, nobody else can plant a file between the check and the spawn. Until workers run as a
-  separate Unix user, they share the Igor's user, so the check does not stop them; such a worker
-  can already read the Igor's seat tokens, so the probe exposes nothing more.
+  separate Unix user, they share the Igor's user, so the check does not stop a worker from planting such a file.
   Evidence: the probe run from a directory under a user's home loaded that home's skills although its own `HOME` was empty, measured on Claude Code 2.1.303 on 2026-10-18, [the measurement](https://github.com/adamstallard/igor/blob/6ce1c6e1a5bbe7434bcb7dcf4d84999471c34aa7/openspec/changes/read-seat-windows-from-the-stream/design.md)
-  Evidence: Claude Code reads memory files from the working directory up to the root, [Claude Code's memory documentation](https://docs.anthropic.com/en/docs/claude-code/memory)
+  Evidence: Claude Code loads `CLAUDE.md` and `CLAUDE.local.md` from the working directory and the directories above it, and loads an `AGENTS.md` from those directories where none of them holds either, [Claude Code's memory documentation](https://code.claude.com/docs/en/memory)
 - **Rationale: A seat probe runs where only the Igor can write.**
   This is why the probe's directories are never under the system's temporary directory. A worker
   runs repository code, so it must not reach a seat token other than its own seat's. Every user,

@@ -31,9 +31,10 @@ condition at once, with no cooldown or item to test it.
 
 ### Requirement: An open credential condition's next test may be a seat probe
 
-While a seat's credential condition is open, a report of its next test SHALL name the end of its
-cooldown, or the seat's next hourly seat probe where that comes sooner, the seat names a token and
-no `seat-budget` exclusion holds it.
+While a seat's credential condition is open, a report of when it is next tested SHALL name the end
+of its cooldown. The report SHALL name the seat's next hourly seat probe instead where all three
+hold: the seat names a token; no refusal, overage or line exclusion of `seat-budget` keeps the seat
+from being probed; and that probe comes before the cooldown ends.
 
 #### Scenario: The next test reported is the sooner of the probe and the cooldown
 

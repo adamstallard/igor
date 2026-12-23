@@ -18,11 +18,6 @@ Where a worker run's stream carries a `rate_limit_event`, the run's last one SHA
 - **WHEN** a run's stream carries more than one `rate_limit_event`
 - **THEN** only the last is recorded
 
-#### Scenario: The reading is the paying seat's, and no other's
-
-- **WHEN** the gate chose seat `fleet-1` for a run
-- **THEN** the observations from that run's event are recorded against `fleet-1`
-
 #### Scenario: An unknown window is not guessed
 
 - **WHEN** the event reports a window other than the five-hour and seven-day ones
@@ -50,6 +45,13 @@ and `surpassedThreshold`. Every row SHALL record whether extra usage is spent.
 
 - **WHEN** the event carries `isUsingOverage`, true or false
 - **THEN** every observation recorded from that event carries its value
+
+#### Scenario: Only the row of the window the event names is marked
+
+- **WHEN** an event whose `rateLimitType` is `seven_day` reports both the five-hour and the
+  seven-day window
+- **THEN** the week observation is marked as the window the event named
+- **AND** the session observation is not
 
 ### Requirement: A rejected event is a refusal only where its run errored
 
@@ -91,6 +93,11 @@ instant it was taken.
 - **WHEN** a run's `rate_limit_event` arrives at 10:00 and the run ends at 10:20
 - **THEN** the observations from it are recorded as taken at 10:00
 
+### Requirement: A capacity counts no spend after its observation
+
+The spend a seat's capacity is derived from SHALL be only spend recorded up to the instant the
+capacity's observation was taken.
+
 #### Scenario: The run's own spend is not in the numerator
 
 - **WHEN** a capacity is derived from a stream reading
@@ -98,10 +105,9 @@ instant it was taken.
 
 ### Requirement: A reading bounds its window from below until the window resets
 
-Until its reset passes, a reading is unreset (or unexpired), and while it is also its instance's
-newest reading its fullness SHALL bound its window from below, and SHALL NOT describe a later
-instance of the window, an instance being one stretch between resets. A reading whose reset never
-resolved is unreset until one window length after it was taken.
+An instance of a window is one stretch between resets. Until its reset passes, a reading is
+unreset (or unexpired), and while it is also its instance's newest reading its fullness SHALL
+bound its window from below, and SHALL NOT describe a later instance of the window.
 
 #### Scenario: An old reading still bounds the present
 
@@ -118,7 +124,8 @@ resolved is unreset until one window length after it was taken.
 ### Requirement: A newer reading of an instance replaces an older one
 
 A newer reading of the same instance of a window SHALL replace an older one even where it is
-lower, save an unreset reading at 100%, which holds until its reset.
+lower, save where the older reading is at 100% and unreset, which *A seat at 100% is spent until
+its window resets* holds until its reset.
 
 #### Scenario: A newer, lower reading governs
 
@@ -364,7 +371,8 @@ failure or the seat's credential condition is open.
 
 #### Scenario: A failed probe is not retried at once
 
-- **WHEN** a seat probe ends in an error exit with no `rate_limit_event`
+- **WHEN** a seat probe that was not answered with an authentication failure ends in an error exit,
+  having received no `rate_limit_event`
 - **THEN** no other probe of that seat is made at once
 - **AND** the next waits for the hourly limit and the five-hour back-off
 
@@ -443,7 +451,7 @@ Until the probe is made, the seat stays held, reported as holding back.
 ### Requirement: A crossing probe that reads nothing leaves the old reading
 
 Where the crossing probe records no observation, or the seat names no token to probe with, the
-gate SHALL decide on the reading it has.
+gate SHALL decide on the reading it has, without waiting for another probe.
 
 #### Scenario: A probe at the crossing that returns nothing does not shut the seat out
 
@@ -473,8 +481,9 @@ the condition not holding.
 #### Scenario: A probe the provider refuses for its credential counts toward the condition
 
 - **WHEN** a seat probe is answered with an authentication failure
-- **THEN** it is recorded as a row carrying `seat:<id>:credential`, which `stuck-conditions` counts
-  as an occurrence only while the credential condition does not stop the seat
+- **THEN** it is recorded as a row carrying `seat:<id>:credential`
+- **AND** the `stuck-conditions` capability decides whether that row counts toward the seat's
+  credential condition
 - **AND** no observation is recorded
 
 #### Scenario: A probe that gets an event is recorded as a clearing check
@@ -506,7 +515,8 @@ holds it.
 
 For each seat probe the Igor SHALL create two new, empty directories of mode `0700`, the probe's
 working directory and its `HOME`, in `<state dir>/probes/<role>` under the Igor's state directory,
-each named with the id and start time of the process making the probe.
+each with a new name that begins with the id and start time of the process making the probe,
+`<role>` being the role that process serves.
 
 #### Scenario: A probe runs under the Igor's state directory
 
@@ -550,14 +560,14 @@ directory, and no other.
 
 Immediately before each seat probe the Igor SHALL check every directory from the probe's working
 directory up to the root: owned by root or the Igor's user, with neither the group nor the other
-write bit set, and holding no `.claude`, `CLAUDE.md`, `CLAUDE.local.md` or `.mcp.json`. Where a
-directory fails the check, the probe SHALL NOT be spawned.
+write bit set, and holding no `.claude`, `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md` or `.mcp.json`.
+Where any of those directories fails the check, the probe SHALL NOT be spawned.
 
 #### Scenario: A settings file above the probe stops it
 
 - **WHEN** a directory above the probe's working directory holds a `.claude`, `CLAUDE.md`,
-  `CLAUDE.local.md` or `.mcp.json`
-- **THEN** no probe is spawned, and it is recorded as one that errored
+  `CLAUDE.local.md`, `AGENTS.md` or `.mcp.json`
+- **THEN** no probe is spawned, and the attempt is recorded as a probe that errored
 
 #### Scenario: A directory others could write stops the probe
 
@@ -808,12 +818,6 @@ rises past the reading, not the window's reset, and it SHALL be marked approxima
 - **WHEN** a window is shut because its reading is 100%
 - **THEN** the hour stated for it is its reset
 
-#### Scenario: A reading with no resolved reset is stated at its expiry
-
-- **WHEN** a window is shut by a reading below 100% whose reset never resolved
-- **THEN** the hour stated for it is one window length after the reading was taken
-- **AND** it is marked approximate
-
 ### Requirement: A seat's fullness is read from the seat, not supplied by a person
 
 How full a seat is SHALL be established from the seat itself: from its recorded observations, and
@@ -1015,8 +1019,8 @@ decides only whether work starts.
 
 The line SHALL be checked against the window's newest unreset all-models reading, of any
 source: a `stream` reading, a `usage` row, a live `/usage` read wherever one is made, or a refusal.
-A refusal SHALL count whether or not it carries a model, needs no `rate_limit_event`, and holds
-over newer, lower readings until its reset.
+A refusal SHALL count as such a reading whether or not it names a model, and needs no
+`rate_limit_event`.
 
 #### Scenario: A refusal is the reading until its reset
 
@@ -1034,12 +1038,20 @@ over newer, lower readings until its reset.
 
 A reading whose reset cannot be resolved SHALL take `remaining` as 1 in the line of *A window's
 reserve line is 1 − r × remaining*, so its line is `1 − r` until the reading expires, one window
-length after it was taken.
+length after it was taken. Where such a reading shuts a window, the hour a `graceful-handoff`
+handoff states for the window's return SHALL be that expiry, marked approximate.
 
 #### Scenario: An unresolved reset holds the whole reserve
 
 - **WHEN** a seat's most recent unreset reading of a window states a reset that cannot be resolved
 - **THEN** that window's line is `1 − r`
+
+#### Scenario: A reading with no resolved reset is stated at its expiry
+
+- **WHEN** a window is shut by a reading below 100% whose reset never resolved
+- **THEN** the hour a handoff states for the window's return is one window length after the reading
+  was taken
+- **AND** it is marked approximate
 
 ### Requirement: A role's use of a seat is measured against its reading
 
@@ -1299,20 +1311,14 @@ stopped by the provider's refusal.
 
 Because a seat is chosen at run time, configuration alone cannot say which seat paid for a
 given piece of work. Each invocation SHALL record the role, the seat, the reported cost, and
-the time, so the question is answerable from the record. A seat probe is made on no role's
-behalf; it SHALL record that it was a seat probe in place of a role.
+the time, so the question is answerable from the record. A seat probe's record names no role:
+*Every seat probe is recorded as spend on the seat it read* governs it.
 
 #### Scenario: Attribution recoverable after the fact
 
 - **WHEN** an operator asks which Igor consumed a person's spare capacity
 - **THEN** the answer is determinable from recorded invocations
 - **AND** it does not depend on inferring anything from configuration
-
-#### Scenario: A probe is recorded as a probe
-
-- **WHEN** a seat probe is made
-- **THEN** the record names the seat, the cost and the time
-- **AND** it says the spend was a seat probe rather than naming a role
 
 ### Requirement: The reserve is untouchable
 
