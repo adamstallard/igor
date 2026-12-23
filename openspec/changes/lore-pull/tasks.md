@@ -1,10 +1,11 @@
 ## 0. Before building
 
 - [ ] 0.1 Build after `seat-files` (#171), `one-process-per-role` (#242), `stopped-scope-visible`
-      (#82) and `visibility-guard` (#220) are built, and once `deploy-image` (#192) has built its
-      image: this change uses #171's seat files, read-cleared condition and seat removal, #242's
-      role lock and serving record, #82's exit statuses, #220's visibility read and the `tini`
-      in #192's image
+      (#82), `visibility-guard` (#220) and `follow-the-two-gate-workflow` (#150) are built, and
+      once `deploy-image` (#192) is built, so that its image exists: this change uses #171's seat files,
+      read-cleared condition and seat removal, #242's role lock and serving record, #82's exit
+      statuses, #220's visibility read and the `tini` in #192's image, and task 6.4 changes two
+      texts that #150 builds
 
 ## 1. Fetching
 
@@ -92,7 +93,7 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
       where it lies outside, read that file
 - [ ] 2.4 Each cycle report names the commit applied
 - [ ] 2.5 Tests: the scenarios of every requirement from *A process applies one lore commit at a
-      time, whole* through *A stuck working tree keeps the last passing read in force*
+      time, whole* through *A stuck working tree is tried again at each cycle start*
 
 ## 3. Starting and applying
 
@@ -224,6 +225,27 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
 - [ ] 6.3 Where `docs/seats.md`, or another guide `seat-files` (#171) writes, says that a merged
       seat file takes effect once the server's lore checkout is updated, it says that the seat
       takes effect within one poll interval
+
+- [ ] 6.4 The drafts condition's paused reply and the cure line of its report, which
+      `follow-the-two-gate-workflow` (#150) builds in its task 14.16, lose their instruction to
+      update the Igor's copy of the roles and restart it (*The drafts condition's cure asks for
+      no restart*). Both keep #150's instruction to edit the role's file, since the condition clears only
+      when that file changes (*The drafts condition clears when the role's file changes*). They
+      read as follows, and may be reworded as #150's task allows:
+
+      ```text
+      A repository I work in offers no draft pull requests, and this role may open only drafts. I'll answer once a person adds `pr` to the role's `allow` (and to the `allow` it inherits, where that lacks it) or makes draft pull requests available. Where that change left the role's file as it was, the person also edits that file.
+      ```
+
+      ```text
+      role <role> starts no first run on any issue, and no build in <repositories>, which offer no draft pull requests. To cure it, add `pr` to the role's `allow` (and to the `allow` it inherits, where that lacks it), or make each repository public or move its owner to a plan that offers drafts, and then edit the role's file.
+      ```
+
+      Test: the scenario *The report names the cures and no restart*
+- [ ] 6.5 In `openspec/specs/stuck-conditions/decisions.md`, the entry *The drafts condition
+      clears when the role's file changes* says that the Igor reads the role's file at each cycle
+      start, in place of its parenthesis saying that the Igor reads it only at each start and
+      that the person updates the copy and restarts the Igor
 
 ## 7. Closing out
 

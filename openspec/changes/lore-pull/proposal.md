@@ -2,9 +2,25 @@
 
 Builds on: probe-claim (adamstallard/igor#228)
 Builds on: read-seat-windows-from-the-stream (adamstallard/igor#143)
+Builds on: rename-arrives-whole (adamstallard/igor#120)
+Builds on: redact-state-branch (adamstallard/igor#217)
+Builds on: worker-user (adamstallard/igor#175)
+Builds on: pinned-skills (adamstallard/igor#174)
 Builds on: check-a-lore-repository (adamstallard/igor#113)
 Builds on: seat-files (adamstallard/igor#171)
+Builds on: one-process-per-role (adamstallard/igor#242)
 Builds on: stopped-scope-visible (adamstallard/igor#82)
+Builds on: visibility-guard (adamstallard/igor#220)
+Builds on: provenance-names-its-source (adamstallard/igor#100)
+Builds on: directed-interaction (adamstallard/igor#140)
+Builds on: mention-work (adamstallard/igor#257)
+Builds on: defer-a-closed-pull-request (adamstallard/igor#141)
+Builds on: follow-the-two-gate-workflow (adamstallard/igor#150)
+
+This change cites or changes requirements of `probe-claim`, `seat-files`, `one-process-per-role`,
+`stopped-scope-visible`, `visibility-guard` and `follow-the-two-gate-workflow`. Every other line
+above is a change one of those six builds on, which spec-check requires listed too.
+
 
 ## Why
 

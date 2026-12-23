@@ -1,3 +1,19 @@
+## ADDED Requirements
+
+### Requirement: The drafts condition's cure asks for no restart
+
+The report of the drafts condition, and the reply the Igor gives to a mention it holds back while
+that condition is open, as `stuck-conditions` defines both, SHALL NOT tell the person to update the Igor's
+copy of the repository holding its roles, nor to restart the Igor, because the Igor reads the
+role's file again at each cycle start.
+
+#### Scenario: The report names the cures and no restart
+
+- **WHEN** the drafts condition is open
+- **THEN** its report names the cures and asks for no restart
+- **AND** the condition clears at the first cycle start whose lore read passes and holds the
+  changed role file
+
 ## MODIFIED Requirements
 
 ### Requirement: A fix the process does not reread takes effect at a start
@@ -26,3 +42,11 @@ it. A fix to a file of the lore repository SHALL reach the running process with 
   loads into the service's environment with `env_file:`, and then runs `docker compose up -d`
 - **THEN** compose recreates the container, because its configuration changed, and the process
   that starts in the new container reads the fixed value from its environment
+
+## REMOVED Requirements
+
+### Requirement: The drafts condition's cure says to restart the Igor
+
+**Reason**: The Igor reads a role's file again at each cycle start, so a cure needs no restart.
+
+**Migration**: *The drafts condition's cure asks for no restart* replaces it.

@@ -17,7 +17,11 @@ force* is the one the process's last passing lore read loaded, without any seat 
 removed seat stays out until a passing read holds it* says how long such a seat stays out. The *startup checks* are every check a
 starting `igor serve` makes on the configuration it reads, among them validation of the
 configuration files and `surface-adapter`'s check that the App can act on every repository the
-role works and on the lore repository. The *store* is the repository `igor.config.yaml` names as `destination`, whose
+role works and on the lore repository. A cycle start is a *local fault* where
+its lore read fails for a local reason, as *A read failed by git or the filesystem refuses no
+commit* defines that, or where the process's own working tree cannot be made to match the applied commit
+again after a read that was refused or failed. The *store* is the repository `igor.config.yaml` names as
+`destination`, whose
 state branch holds Igor's records. One process serves a role at a time, as `role-process` requires,
 so *the process* below is the one `igor serve` process of its role.
 
@@ -267,11 +271,9 @@ the configuration gives for it, and SHALL NOT be fetched.
 
 ### Requirement: A stuck working tree keeps the last passing read in force
 
-The process SHALL keep in memory the configuration and lore entries of its last passing read. Where
+The process SHALL keep in memory everything its last passing lore read loaded. Where
 its working tree cannot be made to match the applied commit, the cycle SHALL run on what memory
-holds, taking each file it reads, a seat file's re-read included, from memory and not from the
-working tree, and the process SHALL try again, at the next cycle start, to make the working tree
-match the applied commit.
+holds, taking each file it reads, a seat file's re-read included, from memory and not from the working tree.
 
 #### Scenario: A working tree that cannot match the applied commit keeps the process working
 
@@ -279,7 +281,19 @@ match the applied commit.
   commit then fails
 - **THEN** the cycle runs on the configuration and lore entries of the last passing read, held in
   memory, and reads nothing from the working tree
-- **AND** the next cycle start tries the repair again
+
+### Requirement: A stuck working tree is tried again at each cycle start
+
+While its working tree does not match the applied commit, the process SHALL try again at each
+cycle start to make it match, and once it matches SHALL go back to reading the cycle's files in the working
+tree, not from memory.
+
+#### Scenario: A working tree that matches again is read again
+
+- **WHEN** the `backend` process's working tree could not be made to match the applied commit at
+  one cycle start, and can be at the next
+- **THEN** the next cycle start makes it match, and that cycle reads its files in the working
+  tree
 
 ### Requirement: `igor serve` starts on the newest commit that passes
 
@@ -398,8 +412,8 @@ made in the lore checkout that its fetched commit's history lacks, and at start 
 ### Requirement: A cycle start applies what passes and refuses what fails
 
 At each cycle start the process SHALL make a lore read from the commit its fetched ref names. A
-passing read SHALL apply its commit for that cycle and move the applied ref to it. A read whose commit fails the startup checks SHALL be refused: the process SHALL keep the applied commit's configuration, SHALL NOT exit, and
-SHALL open `lore:config:<role>` as *`lore:config:<role>` opens on a refused read* says.
+passing read SHALL apply its commit for that cycle and move the applied ref to it. A read whose commit fails the startup checks SHALL be refused: the process SHALL keep the applied commit's
+configuration and SHALL NOT exit.
 
 #### Scenario: A passing commit is applied at the next cycle start
 
@@ -606,10 +620,9 @@ fallback to the applied commit, because the applied commit would go into the sam
 
 ### Requirement: Three git or disk faults in a row open `lore:read:<role>`
 
-A cycle start is a *local fault* where its read fails for a local reason, or where its working tree
-cannot be made to match the applied commit again after a read that was refused or failed. `lore:read:<role>` is a read-cleared condition, of the kind
-`stuck-conditions` defines, on the process's use of its working tree: each local fault counts as a failing read of that kind's rule, and three in a row SHALL open the
-condition.
+`lore:read:<role>` is a read-cleared condition, of the kind
+`stuck-conditions` defines, on the process's use of its working tree: under that kind's rule each local fault counts as a failing read, a working tree that will not
+match included, and three in a row SHALL open the condition.
 
 #### Scenario: Three local faults in a row open a condition for the process
 
@@ -773,9 +786,9 @@ shipped compose file `docker compose kill -s HUP <service>` SHALL send the `igor
 ### Requirement: Igor announces each applied seat-file change at most once
 
 When an `igor serve` process's lore read passes, it SHALL compare the seat files of the commit it
-reads with those of its applied commit, before moving the applied ref. For each seat file the new
-commit changes and still holds at the same path, and each it adds, Igor SHALL post one notice @-mentioning the owner or owners that *A seat notice
-mentions the owner from before the change* names, except as the other seat-notice requirements say.
+reads with those of its applied commit, before moving the applied ref. For each seat file of the commit read that the applied commit lacks, or holds
+with other content, Igor SHALL post one notice @-mentioning the owners that the seat-notice
+requirements after this one name.
 
 #### Scenario: A workflow mention before the merge does not stop the notice
 
