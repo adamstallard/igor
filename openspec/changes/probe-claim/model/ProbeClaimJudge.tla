@@ -7,8 +7,9 @@
 (* items are judged once no probe row can still land", "A judging read is *)
 (* made after the probe settle interval and is fresh", "A cooldown's      *)
 (* judgement is a row in the execution log", "A run row settles only as   *)
-(* its probe row's end" and "In a stopped scope, only probe runs settle   *)
-(* its condition".                                                        *)
+(* its probe row's end", "In a stopped scope, only probe runs settle its  *)
+(* condition" and "A stop ends the runs under way in its scope as        *)
+(* handoffs".                                                             *)
 (*                                                                        *)
 (* Two probe items of one cooldown can run at once in three ways. At      *)
 (* midnight a probe row lands late, in the earlier day's partition, so    *)
@@ -58,23 +59,35 @@
 (* filed late at midnight ahead of the void row that lapsed its probe     *)
 (* row.                                                                   *)
 (*                                                                        *)
-(* Residue(u), for each run u in ResidueRuns, lands a row that names no   *)
+(* Residue(u), for each run u in ResidueRuns, lands one row that names no *)
 (* probe row at any time, even after the judgement, meeting the condition *)
-(* or observing it clear. It stands for a row a run under way wrote       *)
-(* before its Igor read that the condition had stopped the scope. Once    *)
-(* the Igor reads the stop, it ends the run, unless the run is that       *)
-(* condition's probe item ("A stop ends the runs under way in its scope,  *)
-(* unpublished, and they start over"). The ended run's Igor then comments *)
-(* on its item and releases its claim ("A run a stop ends comments once   *)
-(* and releases its claim"); neither write is a row, so the model has no  *)
-(* step for them and no property reads them. With ResidueCounts FALSE, as *)
-(* specified ("In a stopped scope, only probe runs settle its             *)
-(* condition"), such a row counts as nothing: it enters no verdict,       *)
-(* settles nothing and starts no cooldown, so it can never be what makes  *)
-(* a property here fail. With ResidueCounts TRUE a meeting one enters the *)
-(* verdict, counts as settling and can start the next cooldown, as a      *)
-(* recurrence would, and TLC finds a clearing judgement contradicted by   *)
-(* such a row landing after it, in negative/NoResidueCountsJudge.cfg.     *)
+(* or observing it clear. It stands for either kind of row that a run     *)
+(* under way, no probe item of this condition, can leave: a row the run   *)
+(* wrote before its Igor read that the condition had stopped the scope,   *)
+(* which "In a stopped scope, only probe runs settle its condition" has   *)
+(* count as nothing; or the run row it writes once the stop ends it,      *)
+(* which "A stop ends the runs under way in its scope as handoffs" has    *)
+(* count as nothing. With ResidueCounts FALSE, as both specify, such a    *)
+(* row enters no verdict, settles nothing and starts no cooldown, so it   *)
+(* can never be what makes a property here fail. With ResidueCounts TRUE  *)
+(* a meeting one enters the verdict, counts as settling and can start the *)
+(* next cooldown, as a recurrence would, and TLC finds a clearing         *)
+(* judgement contradicted by such a row landing after it, in              *)
+(* negative/NoResidueCountsJudge.cfg, which is evidence for both.         *)
+(*                                                                        *)
+(* StopEnd(p), at most MaxStopped times, ends a probe item's run by a     *)
+(* stop: another condition's, or this condition's once a void row or a    *)
+(* lapse row has ended the item's probe row. The run row it appends names *)
+(* the probe row, so it is that row's end where no void row or lapse row  *)
+(* came first, and carries what the run observed before it ended. A lapse *)
+(* row, another Igor's void row appended from a read made before the run  *)
+(* row landed, may still land after it. With StoppedCounts FALSE, as "A   *)
+(* stop ends the runs under way in its scope as handoffs" specifies, the  *)
+(* run row counts as a run that observed nothing; with StoppedCounts TRUE *)
+(* it counts as what the run observed, and TLC finds it settling, in      *)
+(* negative/NoStoppedCountsNothingJudge.cfg. The handoff and the release  *)
+(* of the claim that follow are no rows, so the model has no step for     *)
+(* them.                                                                  *)
 (*                                                                        *)
 (* LaterRow(p), at most MaxLater times, lets a probe item's run write one *)
 (* more row after its own run row, as a run of several steps does. That   *)
@@ -130,19 +143,33 @@ CONSTANTS
     FirstEndOnly,    \* a run row settles only where it is its probe row's end
     MaxLapses,       \* the most rows that lapse while their item still runs
     MaxVoidRuns,     \* the most items that void their row and then run
-    ResidueRuns,     \* runs whose row's append raced the stop, each landing one row
+    ResidueRuns,     \* runs under way that are no probe item, each landing one
+                     \* row: one whose append raced the stop, or its run row
+                     \* once the stop ended it
     MaxLater,        \* the most probe runs that write a row after their run row
     ResidueCounts,   \* a meeting residue row enters the verdict, counts as
                      \* settling and can start a cooldown
     CheckProbes,     \* the checks of a seat's token that the change in pull
                      \* request #143 adds; such a check takes no item, so it
                      \* is no probe item. Each lands one check row
-    CheckInVerdict   \* a check row counts in the verdict with the weight of a
+    CheckInVerdict,  \* a check row counts in the verdict with the weight of a
                      \* probe run row: while no judgement row has landed, and
                      \* after that where the first judgement row in storage
                      \* order lists the check row
+    MaxStopped,      \* the most probe items whose run a stop ends
+    StoppedCounts    \* the run row of a run a stop ended counts as what the
+                     \* run observed before it ended
 
 Outs == {"met", "clear", "nothing", "void"}
+\* The outcomes of the run row of a run a stop ended: what the run observed
+\* before it ended, the condition met or the scope without it.
+StopOuts == {"stopmet", "stopclear"}
+\* What a run row's outcome counts as. With StoppedCounts FALSE, as specified
+\* ("A stop ends the runs under way in its scope as handoffs"), the run row of a run a stop ended counts as a run that observed
+\* nothing; with StoppedCounts TRUE it counts as what the run observed.
+Eff(r) == IF r.out \notin StopOuts THEN r.out
+          ELSE IF ~StoppedCounts THEN "nothing"
+          ELSE IF r.out = "stopmet" THEN "met" ELSE "clear"
 
 VARIABLES
     log,      \* rows after the condition's last occurrence, in storage order
@@ -218,10 +245,10 @@ InVerdict(lg) == (IF ResidueCounts THEN ResidueMet(lg) ELSE {})
 \* InVerdict holds meeting rows only, since a residue row counts only where it
 \* meets the condition; a counted check row settles either way, so its clearing
 \* rows are added here.
-Settling(lg) == {k \in Weighed(lg) : lg[k].out \in {"met", "clear"}} \cup InVerdict(lg)
+Settling(lg) == {k \in Weighed(lg) : Eff(lg[k]) \in {"met", "clear"}} \cup InVerdict(lg)
                 \cup {k \in Checks(lg) : lg[k].out = "clear"}
-Met(lg) == (\E k \in Weighed(lg) : lg[k].out = "met") \/ InVerdict(lg) # {}
-Clear(lg) == (\E k \in Weighed(lg) : lg[k].out = "clear")
+Met(lg) == (\E k \in Weighed(lg) : Eff(lg[k]) = "met") \/ InVerdict(lg) # {}
+Clear(lg) == (\E k \in Weighed(lg) : Eff(lg[k]) = "clear")
              \/ \E k \in Checks(lg) : lg[k].out = "clear"
 Verdict(lg) == IF Met(lg) THEN "stop" ELSE IF Clear(lg) THEN "clear" ELSE "none"
 \* Whether a read of the log shows the cooldown ready to judge.
@@ -246,7 +273,7 @@ Cleared(lg) ==
     IF JudgeTogether
       THEN Judged(lg) /\ JVerdict(lg) = "clear"
       ELSE /\ Settling(lg) # {}
-           /\ lg[Max(Settling(lg))].out = "clear"
+           /\ Eff(lg[Max(Settling(lg))]) = "clear"
 
 (* ---- Steps ------------------------------------------------------------ *)
 
@@ -300,9 +327,13 @@ End(p) ==
     /\ UNCHANGED <<waited, jpc, jrow, lapsed, voidran, extra>>
 
 \* A taken item's keepalives fail for the lapse bound, and another Igor voids
-\* its row as stale: the row lapses and the item goes on.
+\* its row as stale: the row lapses and the item goes on. Such a void row,
+\* appended from a read made earlier, may also land after the run row of a run
+\* a stop ended.
 Lapse(p) ==
-    /\ pc[p] = "taken" /\ p \notin lapsed
+    /\ \/ pc[p] = "taken"
+       \/ pc[p] = "ended" /\ \E k \in Idx(log, "run") : log[k].id = p /\ log[k].out \in StopOuts
+    /\ p \notin lapsed
     /\ Cardinality(lapsed) < MaxLapses
     /\ lapsed' = lapsed \cup {p}
     /\ log' = Append(log, Row("lapse", p, "none", {}))
@@ -325,9 +356,20 @@ RunAfterVoid(p) ==
     /\ pc' = [pc EXCEPT ![p] = "ended"]
     /\ UNCHANGED <<waited, jpc, jrow, lapsed, voidran, extra>>
 
-\* A run that wrote a row before its Igor read the stop has that row land at
-\* the end of the log, meeting the condition or observing it clear, at any
-\* time, even after the judgement.
+\* A stop ends a probe item's run: another condition's stop, or this
+\* condition's once a void row or a lapse row has ended the item's probe row.
+\* The run's Igor appends its run row, which names the probe row and carries
+\* what the run observed before it ended.
+StopEnd(p) ==
+    /\ pc[p] \in {"taken", "voidrunning"}
+    /\ Cardinality({k \in Idx(log, "run") : log[k].out \in StopOuts}) < MaxStopped
+    /\ \E out \in StopOuts : log' = Append(log, Row("run", p, out, {}))
+    /\ pc' = [pc EXCEPT ![p] = "ended"]
+    /\ UNCHANGED <<waited, jpc, jrow, lapsed, voidran, extra>>
+\* A run under way that is no probe item lands a row at the end of the log,
+\* meeting the condition or observing it clear, at any time, even after the
+\* judgement: a row it wrote before its Igor read the stop, or its run row
+\* once the stop ended it.
 Residue(u) ==
     /\ u \notin extra
     /\ \E out \in {"met", "clear"} : log' = Append(log, Row("residue", u, out, {}))
@@ -413,7 +455,7 @@ Next ==
     \/ \E c \in CheckProbes : CheckProbe(c)
     \/ \E p \in Probes : LaterRow(p)
     \/ \E p \in Probes : Take(p) \/ GiveUp(p) \/ LandLate(p) \/ VoidStray(p) \/ End(p) \/ Lapse(p)
-          \/ VoidRun(p) \/ RunAfterVoid(p)
+          \/ VoidRun(p) \/ RunAfterVoid(p) \/ StopEnd(p)
     \/ \E j \in Judges : StartJudge(j) \/ LandJudge(j) \/ LoseJudge(j)
 
 Spec == Init /\ [][Next]_vars
@@ -495,7 +537,7 @@ NeverReopened ==
 \* that probe row and are not weighed, so they are never counted, and the run's one counted row can
 \* start at most one cooldown wherever it is filed.
 Walk(lg) ==
-    LET Counts(i) == i \in InVerdict(lg) \/ (i \in Weighed(lg) /\ lg[i].out = "met")
+    LET Counts(i) == i \in InVerdict(lg) \/ (i \in Weighed(lg) /\ Eff(lg[i]) = "met")
         f[i \in 0..Len(lg)] ==
           IF i = 0 THEN {}
           ELSE IF ~Counts(i) THEN f[i-1]
@@ -513,4 +555,20 @@ OccurrenceRows(lg) == {x[1] : x \in {y \in Walk(lg) : y[3]}}
 \* configuration fails it.
 OneOccurrencePerRun ==
     \A p \in Probes : Cardinality({k \in OccurrenceRows(log) : log[k].id = p}) <= 1
+\* Requirement "A stop ends the runs under way in its scope as handoffs", with
+\* its scenario "Another condition's probe item ended by a stop settles
+\* nothing": the run row of a probe item's run that a stop ended, landing
+\* before or after a void row or a lapse row naming its probe row and in any
+\* order against other runs' rows, never settles, so it keeps no later bid
+\* from taking an item and readies no judgement; it starts no cooldown; and
+\* the condition clears only where a weighed run row of a run that ran to its
+\* end counted as clearing. negative/NoStoppedCountsNothingJudge.cfg shows the
+\* first of the three fail where such a row counts as what its run observed;
+\* the other two follow from the first, since only a settling row can start a
+\* cooldown or clear.
+StoppedRows(lg) == {k \in Idx(lg, "run") : lg[k].out \in StopOuts}
+StoppedSettlesNothing ==
+    /\ StoppedRows(log) \cap Settling(log) = {}
+    /\ StoppedRows(log) \cap OccurrenceRows(log) = {}
+    /\ Cleared(log) => \E k \in Weighed(log) : log[k].out = "clear"
 ==============================================================================

@@ -189,33 +189,30 @@
 - [ ] 2.16 In the run path in `src/loop.ts` and `src/execute.ts`, end a run under way, other than
       the probe item of the condition stopping its scope with its probe row unended, once a read
       of the log shows a condition that clears by a probe item stopping that scope. Stop its
-      worker. Post one comment on its item, composed by `composeHandoff` in `src/handoff.ts`
-      with no model call, saying why the run ended (a stop, or the failed read of task 2.18) and
-      that the item will be taken again. Then release the claim. Where the release leaves the
-      Igor in the item's holder field, post the one further comment that `work-claiming`'s *A
-      claim that cannot be kept is given back, out loud* requires. Publish nothing else for the run: no push, pull request, review request
-      or label; write its transcript to the state branch as for any run. In any order against the comment and the release, append a void row for each of the run's probe rows not yet
-      ended, write no run row for the run, and leave the item to be taken again as a new run, at
-      its turn, once the scope takes items again. A condition that does not clear by a probe
-      item ends no run. Tests: *A run under way when its role stops ends unpublished*, *The item
-      of an ended run is taken again from the start*, *A probe item's run goes on through the
-      stop*, *Another condition's probe item ended by a stop settles nothing*, *A condition that
-      takes no probe ends no run*, *A run a stop ends says so on its item and releases its
-      claim* and *A release that fails after a stop is said on the item*
+      worker and end the run by the path a run that cannot go on already takes: the handoff
+      composed by `composeHandoff` in `src/handoff.ts` with no model call, giving the reason (a
+      stop, or the failed read of task 2.18), and the release of the claim. Publish no more of
+      the run's work: no push, pull request, review request or label. Write the run's row as for
+      any run, with its cost and outcome, and set on it a new field of `SpendRecord`, `stopped`.
+      The row carries the identifiers of the run's probe rows, as task 1.3 has every row of a
+      run do, so it ends them. In `conditionOf`, a row with `stopped` set neither meets nor
+      clears any condition, whatever else it carries. A condition that does not clear by a probe
+      item ends no run. Tests: *A run under way when its role stops ends as a handoff*, *A probe
+      item's run goes on through the stop*, *Another condition's probe item ended by a stop
+      settles nothing* and *A condition that takes no probe ends no run*
 - [ ] 2.17 While a run is under way, read the log afresh at least once per keepalive interval,
       the constant of task 1.2c, and end the run as task 2.16 says when the read shows the stop. A
       probe item's run may make this read alongside each keepalive append. Test: *A stop is read within a
       keepalive interval*
-- [ ] 2.18 Just before each write a run makes outside the execution log, read the log afresh and,
+- [ ] 2.18 Just before each write by which a run publishes its work, read the log afresh and,
       where it shows a condition that clears by a probe item stopping the run's scope, or the read
-      fails, do not make that write, and end the run as task 2.16 says. Three writes skip this read: the
-      comment and the release with which task 2.16 hands the item back, and the further comment
-      where that release fails. Put the read in one place that every other such write passes through:
-      shares: pushes, pull requests, comments, review requests and labels on `main`, and #216's
-      citation pushes to a lore repository, which #216's text must route through the same gate.
-      A write already made is not undone. Tests: *A stop that lands before the push stops the
-      push*, *A failed read before a write ends the run unpublished*, *A write made before the
-      stop is read stays made* and *The comment of a run a stop ends waits on no read*
+      fails, do not make that write, and end the run as task 2.16 says. Put the read in one place
+      that every such write passes through. On `main` those are pushes, pull requests, review requests, labels and the comments that carry a run's work; #216 adds citation pushes to a lore
+      repository, which #216's text must route through the same gate. The handoff and the
+      release of task 2.16 do not pass through it. A write already made is not undone. Tests: *A
+      stop that lands before the push stops the push*, *A failed read before a write ends the
+      run as a handoff*, *A write made before the stop is read stays made* and *The handoff of a
+      run a stop ends waits on no read*
 - [ ] 2.19 In `probeRunning` and `conditionOf`, end a probe row that has no run or void row in the
       log, settling nothing, once the row it names as its occurrence row neither starts a cooldown
       nor counts in one; a probe row that a run or void row already ended keeps that end, wherever
@@ -306,9 +303,7 @@
         the rule
       - #140 (`directed-interaction`): while a refused-command condition stops a role, #140 lets
         a run of that role that claims no item go on and post its answer. Its going on is an
-        exception to this change's *A stop ends the runs under way in its scope, unpublished, and
-        they start over*, *A run under way rereads the log once per keepalive interval* and *A run
-        rechecks the stop just before each write outside the execution log*: the run still
+        exception to this change's *A stop ends the runs under way in its scope as handoffs*, *A run under way rereads the log once per keepalive interval* and *A run rechecks the stop just before each write that publishes its work*: the run still
         rereads and rechecks, and a refused-command condition it finds neither stops nor ends it.
         #140's text must name those three requirements as what it sets aside for such a run under
         such a condition, and for nothing else
@@ -354,30 +349,21 @@
         does, and every row its run writes, at each of its steps, names those probe rows, as *A
         probe row names its bid, and a void row the probe row it ends* requires, so its later
         rows settle nothing and one resume counts as at most one recurrence. Nothing is needed of
-        #150 for a run that a stop ends, so no issue body is checked for it. *A stop ends the
-        runs under way in its scope, unpublished, and they start over* ends, unpublished, each
+        #150 for a run that a stop ends, so no issue body is checked for it. *A stop ends the runs under way in its scope as handoffs* ends each
         run under way in a scope that a condition that clears by a probe item, such as a seat's,
-        stops. Under this change such a run publishes nothing, says on its item why it ended and
-        releases the claim it holds, and the item is taken again for a new run; #150's rules
-        ask nothing more of a run that ends having published nothing
+        stops. Under this change such a run publishes no more of its work and ends as a run that cannot go on does, with a handoff and a run row that counts as nothing for every condition; #150's rules ask nothing more of it
       - #257 (`mention-work`): while a refused-command condition stops a role, #257 lets a run
         of that role that claims nothing go on: the run files the issue a mention asks for and
-        answers the mention. Its going on is an exception to this change's *A stop ends the runs
-        under way in its scope, unpublished, and they start over*, *A run under way rereads the
-        log once per keepalive interval* and *A run rechecks the stop just before each write
-        outside the execution log*, as the third #140 bullet above says of a run that claims no
+        answers the mention. Its going on is an exception to this change's *A stop ends the runs under way in its scope as handoffs*, *A run under way rereads the
+        log once per keepalive interval* and *A run rechecks the stop just before each write that publishes its work*, as the third #140 bullet above says of a run that claims no
         item, and #257 must name the same three requirements as what it sets aside for the run
         that files an issue. That run's row counts as the fourth #140 bullet says, so #257 needs
         no rule of its own for the row
-      - #216 (`lore-search`): its citation push to a lore repository is a write outside the
-        execution log, so it must go through the gate of *A run rechecks the stop just before each
-        write outside the execution log*, which task 2.18 builds, and push nothing where that read
+      - #216 (`lore-search`): its citation push to a lore repository publishes a run's work, so it must go through the gate of *A run rechecks the stop just before each write that publishes its work*, which task 2.18 builds, and push nothing where that read
         shows the run's scope stopped
-      - #216 (`lore-search`): #216 states one exception to *A stop ends the runs under way in its
-        scope, unpublished, and they start over*, in a requirement of its own: where the
+      - #216 (`lore-search`): #216 states one exception to *A stop ends the runs under way in its scope as handoffs*, in a requirement of its own: where the
         stop ends a run after the run handed back a question, #216 has the run still record the
-        question and keep its item waiting for the answer, where this change would have the item
-        taken again as a new run. Tasks 2.16 and 2.18 build the stop without that exception, and
+        question and keep its item waiting for the answer, where this change has the run hand its item off. Tasks 2.16 and 2.18 build the stop without that exception, and
         #216's tasks must add it to the code those two tasks write
       - #153 (`signed-publishing`): after the worker's run, #153 adds steps that each call a
         language model, and they fall inside a probe item's life between its probe row and its
@@ -465,7 +451,7 @@
         before it exits; where that append fails, the probe row holds the scope until it lapses
       - #242: it works an adopted claim as soon as a slot and a seat are free. Where a condition
         that clears by a probe item stops the role, a run started for an adopted item is ended
-        unpublished within a keepalive interval, at the cost of a worker start. #242's text must
+        as a handoff within a keepalive interval, at the cost of a worker start. #242's text must
         hold an adopted item, other than the condition's probe item, until the scope takes items
 - [ ] 4.5 At archive, move this change's `model/` directory to `openspec/specs/stuck-conditions/model/`, where spec-check
       keeps a capability's models, and point `.github/workflows/tla-probe-claim.yml` at it in

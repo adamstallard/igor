@@ -117,8 +117,7 @@
   `ProbeClaimKeys.tla` Evidence line below. A probe row the clear ended stays ended if the
   condition reopens, so the reopened condition's probe is not held back by a run that no longer
   probes it; that run is then a run under way in the stopped scope, which its Igor ends
-  unpublished within a keepalive interval, under *A stop ends the runs under way in its scope,
-  unpublished, and they start over*, so it may run beside the new cooldown's probe item for that
+  as a handoff within a keepalive interval, under *A stop ends the runs under way in its scope as handoffs*, so it may run beside the new cooldown's probe item for that
   long, the second of the three overlaps named above. A probe row that lands after the clear is ended too, though it never held,
   because a reader cannot tell it from a row that landed before the clear, which stays ended:
   landing time is not in the log, and a write accepted late at midnight can be filed ahead of
@@ -140,11 +139,9 @@
   Evidence: TLC finds a violation of `JudgedTogether` in the change's model of the probe items of one cooldown, `ProbeClaimJudge.tla`, with the newest row deciding, in `NoJudgeTogetherJudge.cfg`, which [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs and requires to fail. `JudgedTogether` has two clauses; its first says the condition is never cleared while a probe row the judgement counts is open or once a run met it, and its second is described under *A cooldown's probe items are judged once no probe row can still land*. With the probe items judged together, a judgement is made only once every probe row it counts has ended, so the first clause holds by definition for open rows, and `ProbeClaimJudge.cfg` passing is no evidence there. For a probe run that met the condition, the first clause can fail, if a meeting probe run row lands after a clearing judgement, and `ProbeClaimJudge.cfg` passing shows that it does not fail
   Evidence: `conditionOf` on main walks back from the newest row, skipping rows that do not observe the scope, counting each observing row that meets the condition and stopping at the first that does not, so the newest observing rows decide, [`conditionOf` in src/conditions.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/conditions.ts#L199-L202)
 - **Rationale: In a stopped scope, only probe runs settle its condition.**
-  On main any row observing the scope settles the condition. Under *A stop ends the runs under way
-  in its scope, unpublished, and they start over*, the only rows other than a probe's that can land
+  On main any row observing the scope settles the condition. Under *A stop ends the runs under way in its scope as handoffs*, the only rows other than a probe's that can land
   while the condition stops the scope are rows a run writes before it reads the stop, its append
-  possibly already on its way, and `check` rows that are no probe; a run the stop ends voids its
-  probe rows and writes no run row. Counting such a row would need rules for which
+  possibly already on its way, the run row a run writes once the stop ends it, which that requirement has count as nothing, and `check` rows that are no probe. Counting such a row would need rules for which
   cooldown it counts in, whether it enters a verdict, and which side of a clear it falls; each such
   rule leaves a case open, since the row can land at any time, even after a judging read. Counting
   it as nothing needs none. The cost is a recurrence missed where such a row met the condition,
@@ -161,7 +158,7 @@
   Evidence: in `ProbeClaimJudge.tla`, with the row of such a check counting in the verdict while no judgement row has landed, and after that where the first judgement row lists that row, TLC finds `JudgementsAgree` violated in `negative/NoCheckOutsideJudge.cfg`: one judging read is made before a meeting check row lands and one after. With such rows entering no verdict, every property holds in `ProbeClaimJudgeCheck.cfg`, by construction. `ProbeClaimJudge.tla` counts the row of a check that succeeded as nothing too, leaving out the clear it causes, and the model of a clear another way, `ProbeClaimMember.tla`, writes no row and has no judgement rows, so no model checks a clear another way landing between two judging reads or after a judgement row; #143's checks run on a schedule, so with them that race is routine, where with a new discriminator it was rare. The change accepts the race unmodelled, on this reasoning: a clear another way ends every probe row of the condition and closes it. A judgement row later in storage order than the clear judges a cooldown that has already ended, and changes nothing. A judgement row earlier in storage order is followed by the clear. Either way every reader of the whole log reaches the same state. [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs both, and requires the negative one to fail
   Evidence: the walk from the newest row counts each row observing the scope that meets the condition and stops at the first that does not, [`conditionOf` in src/conditions.ts on main](https://github.com/adamstallard/igor/blob/7d969cd6ab7820e143c2802a9ead44b3a91332b0/src/conditions.ts#L199-L202)
   Evidence: in `ProbeClaimJudge.tla`, TLC finds `JudgedTogether` violated where a meeting residue row, a run's row whose append was on its way as the stop landed, enters the verdict, in `negative/NoResidueCountsJudge.cfg`: the cooldown is judged as clearing, and then such a row lands meeting the condition. With `ResidueCounts` FALSE, as this rule requires, every property holds in `ProbeClaimJudgeResidue.cfg`, where one such row lands at any time and two judging attempts may read either side of it. That pass holds by construction, since the verdict then reads no residue row, so it is no evidence for the rule; the evidence is the negative configuration failing. [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs both, and requires the negative one to fail
-- **Rationale: A stop ends the runs under way in its scope, unpublished, and they start over.**
+- **Rationale: A stop ends the runs under way in its scope as handoffs.**
   A run under way when its scope stops goes on observing the condition and writes rows into a
   cooldown it is no probe of. Each rule tried for placing those rows
   left a case open: counting one in the cooldown it lands in let it start the next cooldown while
@@ -174,37 +171,15 @@
   occurrence row counts in no cooldown ends* gives, and a late row carrying a new discriminator or a
   row that another requirement names as clearing the condition, either of which clears it at its
   place in storage order, as a new discriminator does on main: rows a reader had counted inside
-  the stop may then fall after the clear and count by main's rules. Apart from that late-filing cost, the
-  cost of ending runs is a wasted worker run,
-  accepted: the item is taken again as a new run once the scope takes items. Ending it takes a
+  the stop may then fall after the clear and count by main's rules. Apart from that late-filing cost, the cost of ending runs is a wasted worker run, accepted. A run so ended is an ordinary handoff: `graceful-handoff` and `work-claiming` already say what an Igor does with a run that cannot go on, and both cover a run its own Igor stops for a reason it finds itself, as an Igor finds a condition's stop by reading the log, so their rules apply with no exception. Its run row records its spend, as `seat-budget` requires of every run, and is marked as ended by a stop so that it counts as nothing for every condition: what a worker killed part-way observed is no ground to judge a cooldown on. Ending such a run with no run row was weighed and rejected: its spend would be in no record, and a run that ends outside the handoff rules needs rules of its own for what those rules already settle, such as a pull request the run had opened and a claim a person had handed over. The handoff and the release publish none of the run's work, so the reread before a publishing write does not gate them. Ending a run under way takes a
   reread of the log once per keepalive interval while a run is under way, and a reread just before
-  each write outside the log, so a stop that lands after the last periodic reread and before a write still stops that write. A write made
+  each write that publishes the run's work, so a stop that lands after the last periodic reread and before a write still stops that write. A write made
   before the stop is read stays made. A probe item of the stopping condition goes on, since its run
   is what observes the cure. A condition that takes no probe ends no run: it clears on its own
   signal, not on a run, so a run under way there places no row in any cooldown.
-  `ProbeClaimJudge.tla` models a run as ended once its Igor reads the stop, so the only rows such
-  a run leaves are ones written before that read. Counting those rows as nothing, the model
-  passes every configuration that must pass; it fails where such a row counts.
+  `ProbeClaimJudge.tla` models the rows a run that a stop ends leaves: those written before its Igor read the stop, and the run row written once the stop ends it. Counting those rows as nothing, the model passes every configuration that must pass; it fails where such a row counts.
+  Evidence: in `ProbeClaimJudge.tla`, the run row of a probe item's run that a stop ended lands before or after a lapse row naming its probe row, after a void row naming it, and in any order against the other item's rows. Counting as nothing, it never settles and starts no cooldown, and the condition clears only by a run that ran to its end, in `ProbeClaimJudgeStopped.cfg`; counting as what the run observed, TLC finds it settling in two steps, in `negative/NoStoppedCountsNothingJudge.cfg`. [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs both, and requires the negative one to fail
   Evidence: a model that places such rows by the condition's clear row, counting rows filed before it in their cooldown and rows after it by the base rules, has TLC find in three steps a clear row filed late at midnight undoing a cooldown already started, and a condition read as closed stopped again by a meeting row filed late ahead of its clear row, [`ProbeClaimClear.tla` at 41d6d044](https://github.com/adamstallard/igor/blob/41d6d044096c6311e066e7e4af3a639530d08db4/openspec/changes/probe-claim/model/ProbeClaimClear.tla)
-- **Rationale: A run a stop ends comments once and releases its claim.**
-  Two requirements in force ask an Igor to speak on an item it gives up. `graceful-handoff` has an
-  Igor post a handoff before it releases work it stops for a reason it finds itself, and an Igor
-  finds a condition's stop itself, by reading the log. That rule's one exemption is an order to
-  stop that a person gives the Igor, which is no condition. `work-claiming` has a run that cannot
-  go on release its claim and say so on the item. No requirement of this capability excepts a
-  run a stop ends from either. One comment meets both: it is the handoff, and it says that the
-  Igor is giving the claim back. `work-claiming` asks for a second comment only where the release
-  then fails. Ending silently was weighed and rejected: it needs an exception to both
-  requirements, and a person watching the item would see the Igor leave it with no reason given.
-  An Igor on a stopped seat can make no model call, and the comment needs none, since a handoff
-  is built from what the run recorded. The comment is a write on the item, not a row in the
-  execution log, so no reader of the log counts it. The read that *A run rechecks the stop just before each
-  write outside the execution log* requires is there to keep a stopped run from publishing its
-  work. The comment, the release and the further comment where the release fails publish none
-  of it, so no read of the log precedes any of them. The run's transcript is still written to the state branch, as
-  `task-execution` requires of every run.
-  Evidence: `graceful-handoff` requires the handoff and exempts only a stop directed at the Igor, [*An Igor never goes silent on a claimed item* in graceful-handoff](../graceful-handoff/spec.md)
-  Evidence: `work-claiming` requires a run that cannot go on to release its claim and say so on the item, and to say that the item is still held where the release fails, [*A claim that cannot be kept is given back, out loud* in work-claiming](../work-claiming/spec.md)
 - **Rationale: A probe row whose occurrence row counts in no cooldown ends.**
   A row filed late at midnight can be filed ahead of rows already read. Where it lands ahead of the
   row that opened a condition, observing the scope without the condition, the condition no longer
