@@ -50,17 +50,6 @@ says.
 
 ### Rules waiting on a person's answer
 
-A seat's *crossing* is the moment its reserve line, which rises toward the reset, passes the
-seat's newest reading.
-
-- **Should a seat that was probed shortly before its crossing, with no event, be held for the
-  five-hour back-off?** The scenario *A seat probed just before its crossing waits for the hour*
-  keeps such a seat from being drawn on until the hourly limit and the five-hour back-off allow
-  its crossing probe. Where the probe that gets no event is the crossing probe itself, the gate
-  decides on the old reading at once, and work may start (*A crossing probe that reads nothing
-  leaves the old reading*). The same probe result holds one seat for up to five hours and the
-  other for no time. The options are to keep both rules, or to let a probe made within the hour
-  before the crossing count as the crossing probe.
 - **Does a seat spending extra usage reopen when a newer reading reports none?** The requirement
   and task 4.2 disagree. *A seat spending extra usage has no headroom* shuts the window while the
   seat's newest unexpired reading reports extra usage, so a newer reading of the same instance

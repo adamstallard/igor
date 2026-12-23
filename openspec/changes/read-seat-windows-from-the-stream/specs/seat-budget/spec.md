@@ -444,14 +444,32 @@ Until the probe is made, the seat stays held, reported as holding back.
 
 #### Scenario: A seat probed just before its crossing waits for the hour
 
-- **WHEN** a seat was probed less than an hour before its line crossed its reading
-- **THEN** it stays held, as holding back at the line, until the hourly limit, and the five-hour
-  back-off where that applies, allows the next probe
+- **WHEN** a seat probe recorded a reading at or past the line, and the line rose past that
+  reading less than an hour later
+- **THEN** the seat stays held, as holding back at the line, until the hourly limit allows the
+  crossing probe
 
 ### Requirement: A crossing probe that reads nothing leaves the old reading
 
 Where the crossing probe records no observation, or the seat names no token to probe with, the
-gate SHALL decide on the reading it has, without waiting for another probe.
+gate SHALL decide on the reading it has, without waiting for another probe. A probe of the seat
+made within the hour before its crossing that recorded no observation SHALL count as the crossing
+probe.
+
+#### Scenario: A probe just before the crossing that read nothing is the crossing probe
+
+- **WHEN** a seat was probed less than an hour before its line rose past its newest reading, and
+  that probe recorded no observation
+- **THEN** at the crossing the gate decides on the reading it already had, and waits for no probe
+- **AND** the seat is not probed again until five hours after that probe, as after any probe that
+  got no event, and is not held for them
+
+#### Scenario: An earlier probe that read nothing is not the crossing probe
+
+- **WHEN** a seat was probed more than an hour and less than five hours before its line rose
+  past its newest reading, and that probe recorded no observation
+- **THEN** the seat stays held, as holding back at the line, until five hours after that probe,
+  when the crossing probe is made
 
 #### Scenario: A probe at the crossing that returns nothing does not shut the seat out
 

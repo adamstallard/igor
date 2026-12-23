@@ -254,8 +254,13 @@
       reading, and that reading was at or past the line when taken, it starts no work on the seat
       and selects it for a probe (6.1); the next gate call decides on the probe's reading. A probe
       made at the crossing that records nothing leaves the gate deciding on the old reading,
-      without waiting for another probe. So does a seat that names no token, which gets none. A seat probed within the hour before its crossing
-      stays held, not drawn on, until the hourly limit (6.6) allows the next probe. Tests: the scenarios of *A seat is probed at its
+      without waiting for another probe. A seat that names no token gets no probe, and the gate decides on its old reading too.
+      A probe made within the hour before the crossing that recorded an observation leaves the
+      seat held, not drawn on, until the hourly limit (6.6) allows the crossing probe. One that
+      recorded no observation counts as the crossing probe: at the crossing the gate decides on
+      the old reading, and the five-hour back-off after that probe does not hold the seat. An
+      earlier probe that recorded no observation does not count, so the seat stays held until
+      that back-off allows the crossing probe. Tests: the scenarios of *A seat is probed at its
       crossing before it is drawn on again* and of *A crossing probe that reads nothing leaves the
       old reading*, among them *A crossing probe the directory check refuses shuts no seat out*, where 6.9's
       directory check refuses the probe
