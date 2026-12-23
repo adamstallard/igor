@@ -228,9 +228,10 @@ once.
 ### Requirement: Every open condition is listed, role given or not
 
 `igor conditions` SHALL take an optional role, and SHALL list every open condition, whatever
-scope it stops, whether or not a role is given. Given no role, it SHALL read the execution log
-with the person's own `gh` login. Given a role, it SHALL read the execution log as that role's
-GitHub App, with the credentials `igor run` uses for that role.
+scope it stops, whether or not a role is given. The role SHALL change only the identity the
+command reads the execution log under: the `gh` login of the person who runs it given no role,
+and that role's GitHub App given one. `surface-adapter` states that rule, in the requirement on
+which identity `igor conditions` acts under.
 
 #### Scenario: A role-scoped stop is visible to somebody who did not know which role
 

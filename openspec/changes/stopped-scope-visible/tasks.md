@@ -151,6 +151,9 @@
       once and changes nothing*, *The listing shows each condition as its kind defines it* and
       *The listing shows a probe's time as when its cooldown passes*. Each test names its
       scenario with `@scenario stuck-conditions: <Scenario name>`
+- [ ] 2.7 A test for each of the two scenarios of `surface-adapter`'s requirement on which
+      identity `igor conditions` acts under. Each test names its scenario with `@scenario
+      surface-adapter: <Scenario name>`
 
 ## 3. The seat's line in `igor budget`
 
