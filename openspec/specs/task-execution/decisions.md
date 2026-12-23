@@ -11,20 +11,25 @@
   base into an artifact, since it can carry only UTF-8 blobs. A rule that only refused would
   change nothing there.
   Reading a file's blob with `git hash-object --path`, in place of staging the path, was
-  turned down. `git add` leaves a file's line endings alone when the index entry shows that
-  the stored blob already holds CRLF. `git hash-object --path` consults no index entry, so it
-  normalises them, and a file nobody edited would arrive with every line changed.
+  turned down. Where git decides by itself whether a file is text, as under `text=auto`,
+  `git add` leaves the file's line endings alone when the index entry shows that the stored
+  blob already holds CRLF. `git hash-object --path` consults no index entry, so it normalises
+  them, and a file nobody edited would arrive with every line changed.
+  Staging runs no filter driver because a driver is a program that git configuration names,
+  and the tree's own `.git/config`, which the worker can write, is such configuration, so the worker
+  could make the Igor's `git add` run a program of the worker's choosing.
   A submodule is read from the index because the Igor's clone never checks one out: the
   submodule's path is an empty directory, and only its gitlink says which commit it names.
   Evidence: a base change to a symbolic link or a submodule refused every resolution, https://github.com/adamstallard/igor/issues/134
   Evidence: a rename whose destination was a dangling symbolic link published the removal of its source alone, https://github.com/adamstallard/igor/issues/115
-  Evidence: a binary file read as UTF-8 was published with replacement characters in place of its bytes, https://github.com/adamstallard/igor/issues/67
+  Evidence: a 14-byte binary file read as UTF-8 came back as 20 bytes, with replacement characters in place of each byte that is not UTF-8, which is what would be published, https://github.com/adamstallard/igor/issues/67
   Evidence: on a repository that added `* text=auto` without renormalising, a file's stored blob id and the hash of its raw bytes were both `cd74300c`, while `git hash-object --path` gave `c66294bf`, recorded in [the design of `guard-silent-reverts`](../../changes/archive/2026-10-11-guard-silent-reverts/design.md)
   Evidence: measured 2026-12-22 with git 2.56.0, on a repository of that kind: `git hash-object --path` named a blob other than the stored one for an untouched file, and after a one-line edit `git add` staged the file's raw bytes, which differ from the stored blob by that one line, https://github.com/adamstallard/igor/pull/137
   Evidence: measured 2026-12-22 with git 2.56.0, in a clone made as the Igor makes one, with `clone --depth 1 --no-checkout` and then `reset --hard`: a submodule's path was an empty directory, the index held its gitlink at mode `160000`, and reading the path as a file failed with `EISDIR`; after a merge that moved the gitlink without conflict, the index held, at stage 0, the commit the base branch's gitlink names, and `git add` of the path left it there, https://github.com/adamstallard/igor/pull/137
+  Evidence: measured 2026-12-22 with git 2.56.0: `git add` ran a clean filter that the tree's `.git/config` defined, and with `* -filter` in the clone's `info/attributes` it ran none and staged the working tree's bytes, https://github.com/adamstallard/igor/pull/137
   Evidence: GitHub documents the modes a tree entry may have as `100644`, `100755`, `040000`, `120000` for a symbolic link and `160000` for a submodule's commit, read 2026-12-22, https://docs.github.com/en/rest/git/trees#create-a-tree
 
-- **Rationale: A path the Igor must not stage counts as unreadable.**
+- **Rationale: A path the Igor must not stage is never published.**
   Without this requirement an unmerged submodule, which cannot be read as a file, is read as
   a deletion and dropped from the artifact. Staging does not help: `git add` cannot store a
   nested repository with no gitlink, or an unmerged submodule, in a form a published artifact

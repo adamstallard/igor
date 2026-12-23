@@ -1,13 +1,15 @@
 ## 1. The requirements
 
-- [x] 1.1 Four added `task-execution` requirements: an artifact carries a changed path as the
-      tree holds it, whatever kind of entry that is; a nested repository with no gitlink and an
-      unmerged submodule count as paths execution cannot read; each is named with its kind; and
-      a nested repository with working content stops a run that lost its claim
+- [x] 1.1 Five added `task-execution` requirements: an artifact carries a changed path as the
+      tree holds it; a nested repository with no gitlink and an unmerged submodule are never
+      staged or published; a run that holds its claim and changed one of them publishes nothing
+      and hands the item off; each is named with its kind in the handoff, the lost-claim message
+      and the recorded outcome; and a nested repository with working content stops a run that
+      lost its claim
 - [x] 1.2 `openspec/specs/task-execution/decisions.md` holds a Rationale entry, with its
       evidence, for *An artifact carries a changed path as the tree holds it* and for *A path
-      the Igor must not stage counts as unreadable*. The other two requirements have no
-      evidence, so they get no entry
+      the Igor must not stage is never published*. The record takes only entries that have
+      evidence, and the other three requirements have none
 
 ## 2. Choose the shape, against the consumers
 
@@ -22,10 +24,11 @@
 ## 3. The read
 
 - [ ] 3.1 The Igor adds each changed path to the index of its own clone with `git add`, except
-      a nested repository with no gitlink and an unmerged submodule (3.5). It reads each
-      entry's mode, and a regular file's blob, back from that index. The index read must be
-      byte-exact on names, and must not pair a removal with an addition as a rename. The status
-      read in `changes()` gets both from its `-z` and `--no-renames` flags
+      a nested repository with no gitlink and an unmerged submodule (3.5). Before staging, it
+      writes `* -filter` to the clone's `info/attributes`, so that no filter driver runs. It
+      reads each entry's mode, and a regular file's blob, back from that index. The index read
+      must be byte-exact on names, and must not pair a removal with an addition as a rename, as
+      the status read in `changes()` already is through its `-z` and `--no-renames` flags
 - [ ] 3.2 `changes()` reports a symbolic link by its target, read with `readlink` rather than by
       following it — a link to a missing path is carried, not skipped
 - [ ] 3.3 `changes()` reports a submodule by the commit that the gitlink in the Igor's index
@@ -35,17 +38,18 @@
 - [ ] 3.4 `changes()` reports a file whose bytes are not valid UTF-8 as those bytes
       ([#67](https://github.com/adamstallard/igor/issues/67))
 - [ ] 3.5 A nested repository with no gitlink, and a submodule the index holds unmerged, are
-      never staged. `changes()` reports each as the unreadable entry
-      [#120](https://github.com/adamstallard/igor/pull/120) adds, with its kind, `nested
-      repository` or `unmerged submodule`, and every place that names the path names the kind
+      never staged, and `changes()` reports each with its kind, `nested repository` or
+      `unmerged submodule`. A run that holds its claim publishes nothing and hands the item
+      off. A run that lost its claim publishes its draft, unless 3.6 applies, with no entry and
+      no removal for the path. The handoff, the lost-claim message and the recorded outcome name
+      the path and the kind
 - [ ] 3.6 Where the claim was lost, and a nested repository with no gitlink that the run
       changed holds working content, the run publishes nothing, not even a draft. Working
-      content is a file its checked-out commit lacks or holds differently, or any file where it
-      has no commit. Where the repository holds none, the run publishes its draft with no entry
-      for the path
-- [ ] 3.7 `changes()` reports a regular file as the blob staging stores. Where a clean filter
-      applies (`core.autocrlf`, an `eol=` or `text=auto` attribute, an `ident`, Git LFS), the
-      artifact then holds the bytes git stores, not the checkout's
+      content is a file, ignored or not, that the repository's checked-out commit lacks or
+      holds differently, or any file where it has no commit
+- [ ] 3.7 `changes()` reports a regular file as the blob staging stores. Where a built-in
+      conversion applies (the `core.autocrlf` setting, or an `eol=`, `text` or `ident`
+      attribute), the artifact then holds the bytes git stores, not the checkout's
 
 ## 4. The publish
 
@@ -73,10 +77,11 @@
       is refused
 - [ ] 5.3 A base change to a symbolic link or a submodule that the resolution keeps is not
       flagged as undone ([#134](https://github.com/adamstallard/igor/issues/134))
-- [ ] 5.4 Confirm `undone()` needs no change for a path under a clean filter once the read
-      carries what git stores: it then compares the stored blob the resolution publishes with
-      the stored blob the base holds. `undone()` keeps comparing what is published, never the
-      checkout's bytes, as *A base change is undone only where the resolution says so* states
+- [ ] 5.4 Confirm `undone()` needs no change for a path whose line endings git converts, once
+      section 3's read carries what git stores: `undone()` then compares the stored blob the
+      resolution publishes with the stored blob the base holds. `undone()` keeps comparing what
+      is published, never the checkout's bytes, as *A base change is undone only where the
+      resolution says so* states
 
 ## 6. Tests
 
@@ -84,15 +89,18 @@
 - [ ] 6.2 A dangling symbolic link carried rather than skipped — the reachable cause of
       [#115](https://github.com/adamstallard/igor/issues/115)
 - [ ] 6.3 A submodule the base bumped, carried through a resolution with no removal published
-- [ ] 6.4 A run with a submodule left unmerged refuses to publish, naming the path and the kind
-      `unmerged submodule`, and records no deletion
+- [ ] 6.4 A run with a submodule left unmerged: holding its claim, it publishes nothing, hands
+      off naming the path and the kind `unmerged submodule`, and records no deletion; having
+      lost its claim, what it publishes holds no entry and no removal for the submodule
 - [ ] 6.5 A binary carried byte-for-byte, with no replacement character in what is published
-- [ ] 6.6 A run that changed a nested repository with no gitlink refuses to publish, naming the
-      path and its kind. Where the nested repository has a commit checked out, the test also
-      asserts that no gitlink for it is staged
+- [ ] 6.6 A run that holds its claim and changed a nested repository with no gitlink publishes
+      nothing, and its handoff and recorded outcome name the path and its kind. Where the
+      nested repository has a commit checked out, the test also asserts that the Igor's index
+      gains no gitlink for it
 - [ ] 6.7 A run that lost its claim and changed a nested repository with no gitlink publishes
-      nothing where the repository holds working content, as 3.6 defines it. Where it holds
-      none, the draft has no entry for the path, and the message names the path and the kind
+      nothing where the repository holds working content, in each of 3.6's three forms. Where it
+      holds none, the draft has no entry for the path. In both cases the message names the path
+      and the kind
 - [ ] 6.8 Every existing test over ordinary text files passes without being edited — that suite
       is the evidence the widening broke nothing
 - [ ] 6.9 A run in a clone whose own `.gitattributes` says `* text=auto eol=crlf` publishes no
@@ -103,7 +111,9 @@
       was added afterwards without renormalising: a path a merge brought in, which the worker
       never touched, stages to the blob already stored, and a one-line edit publishes one
       changed line
-- [ ] 6.11 A file stored through Git LFS's clean filter is carried as the pointer staging stores
+- [ ] 6.11 A file whose attributes name a filter driver that the `.git/config` of the Igor's
+      clone defines: the driver's program does not run, and the artifact carries the blob
+      staging stores without it
 - [ ] 6.12 Each of 6.1–6.7 and 6.9–6.11 observed red before its fix, and mutation-checked
 
 ## 7. Documentation
@@ -120,18 +130,15 @@
       that is text* and `docs/deployment.md`'s warning that a role's work has to be text say
       that a binary is carried byte for byte
 - [ ] 7.5 Make README and `docs/deployment.md` say that a repository storing files through Git
-      LFS is not supported: a changed file is published as its pointer, and nothing uploads the
-      object the pointer names
+      LFS is not supported: staging runs no LFS filter, so a changed file is published as the
+      working tree holds it, outside LFS
 
 ## 8. Boundaries
 
-- [ ] 8.1 [#125](https://github.com/adamstallard/igor/pull/125) closes #127 by a different route —
-      not inferring a deletion from an unreadable path. Confirm the two compose: that guard is
-      still wanted for paths that are genuinely unreadable, and should not be removed because this
-      made submodules readable
-- [ ] 8.2 Build this change after [#120](https://github.com/adamstallard/igor/pull/120), an
-      open change, and on its code: reuse its unreadable entry in `changes()`, its refusal and
-      its lost-claim message to report the two kinds of 3.5. On `main` a dangling link cannot
+- [ ] 8.1 Build this change once [#120](https://github.com/adamstallard/igor/pull/120) has
+      merged, on its code. #120 makes `changes()` report a path it cannot read as an
+      unreadable entry: report the two kinds of 3.5 as that entry, and reuse #120's handoff
+      and lost-claim message for them. On `main` a dangling link cannot
       be read, so #120 alone would refuse it, and this change carries it (6.2). #120's tests
       use a file without read permission, which this change leaves unreadable. Run them: each
       still passes
