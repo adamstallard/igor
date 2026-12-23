@@ -12,8 +12,9 @@ Terms used throughout: the *lore checkout* is the server's shared git working tr
 directory or given as a path, The *lore repository* is the GitHub repository that the branch checked out there
 tracks, and the lore checkout's *branch* is the branch it tracks in that repository. A
 *fetch* downloads that branch's new commits. A *lore read* is a process loading, from one commit,
-its configuration, role files, seat files and, where `destination` names the lore repository, the
-lore entries, and a *pull* is a fetch and the lore read that follows it. The *configuration in
+its configuration, role files, seat files and lore entries. One commit holds them all:
+`destination`, the `igor.config.yaml` key naming the repository that holds roles, seats and lore
+entries, names the lore repository and no other. A *pull* is a fetch and the lore read that follows it. The *configuration in
 force* is the one the process's last passing lore read loaded, without any seat whose file a commit fetched since then deletes or lacks; the requirement *A
 removed seat stays out until a passing read holds it* says how long such a seat stays out. The *startup checks* are the checks a starting `igor serve` makes on
 what a commit's files say: validation of the configuration, role and seat files, and the check
@@ -21,9 +22,8 @@ that the role's App can act on every repository those files have the role work a
 requirement of this capability, on the lore repository. A cycle start is a *local fault* where
 its lore read fails for a local reason, as *A read failed by git or the filesystem refuses no
 commit* defines that, or where the process's own working tree cannot be made to match the applied commit
-again after a read that was refused or failed. The *store* is the repository `igor.config.yaml` names as
-`destination`, whose
-state branch holds Igor's records. One process serves a role at a time, as `role-process` requires,
+again after a read that was refused or failed. The *state branch* is the branch of the lore repository that holds Igor's
+records, such as the execution log and the records of seat notices. One process serves a role at a time, as `role-process` requires,
 so *the process* below is the one `igor serve` process of its role.
 
 ## ADDED Requirements
@@ -265,17 +265,6 @@ process's working tree, and one outside it at the resolved path.
   probe of `task-execution`'s *A seat key path a lore pull brings is probed before it is read*
 - **THEN** the commit is applied and `lore:config:<role>` does not open, and the Igor keeps the
   key it holds, as that requirement says
-
-### Requirement: A `destination` naming another repository is not fetched
-
-A `destination` naming a repository other than the lore repository SHALL be read at the location
-the configuration gives for it, and SHALL NOT be fetched.
-
-#### Scenario: A destination naming another repository is not fetched
-
-- **WHEN** `destination` names a repository other than the lore repository
-- **THEN** no fetch touches that repository, and the lore entries are read where the
-  configuration names them
 
 ### Requirement: A stuck working tree keeps the last passing read in force
 
@@ -567,9 +556,8 @@ commit it names.
 
 ### Requirement: `lore:config:<role>`'s report names commit, file and check
 
-The report of `lore:config:<role>` SHALL name the refused commit, the file that failed and the
-check it failed, except as *A private lore repository leaves no path in a public store* forbids,
-and SHALL quote no value from the file.
+The report of `lore:config:<role>` SHALL name the refused commit, the file whose content failed a
+check and that check, and SHALL quote no value from the file.
 
 #### Scenario: The report quotes no value from the refused file
 
@@ -1103,59 +1091,3 @@ checkout's working tree as it finds it, uncommitted edits included.
 
 - **WHEN** a developer edits `roles/backend.yaml` without committing and runs `igor run backend`
 - **THEN** the run uses the edited file, and nothing is fetched
-
-### Requirement: Igor judges lore visibility by `visibility-guard`'s rule
-
-Igor SHALL read the visibility of the lore repository and of the
-store by the rule that `visibility-guard`'s *A private repository is never worked through a public
-lore store* gives for a worked repository and the store, and SHALL count an `internal` repository
-as private, as that rule does.
-
-#### Scenario: An internal lore repository counts as private
-
-- **WHEN** the lore repository is `internal`, the store is public, and a commit fails the startup
-  checks on `roles/backend.yaml`
-- **THEN** `lore:config:<role>`'s report on the state branch does not name `roles/backend.yaml`
-
-### Requirement: An unanswered visibility read counts as private
-
-Where GitHub does not answer the visibility read of the lore repository, of the store, or of both,
-Igor SHALL write its records as it does for a private lore repository and a public store.
-
-#### Scenario: A visibility read GitHub does not answer writes as for a private lore repository
-
-- **WHEN** a commit fails the startup checks on `roles/backend.yaml`, and GitHub does not answer the
-  lore repository's visibility read
-- **THEN** `lore:config:<role>`'s report on the state branch does not name `roles/backend.yaml`
-
-#### Scenario: A store visibility read GitHub does not answer writes as for a private lore repository
-
-- **WHEN** a commit fails the startup checks on `roles/backend.yaml`, and GitHub does not answer the
-  store's visibility read
-- **THEN** `lore:config:<role>`'s report on the state branch does not name `roles/backend.yaml`
-
-### Requirement: A private lore repository leaves no path in a public store
-
-Where the lore repository is private and the store public, every record this capability writes to
-the state branch SHALL name a commit only by its id, a seat only by its id and a failed check only
-by its name, and SHALL hold no path, file content, commit message or text of git's error.
-
-#### Scenario: A refused commit in a private lore repository opens a condition with no path
-
-- **WHEN** the lore repository is private, the store is public, and a commit fails the startup
-  checks on `roles/backend.yaml`
-- **THEN** `lore:config:<role>` opens, and its report on the state branch names the commit's id
-  and the check that failed, but neither `roles/backend.yaml` nor the commit's message
-
-#### Scenario: A seat notice's record from a private lore repository holds only ids
-
-- **WHEN** the lore repository is private, the store is public, and Igor applies a change to
-  `seats/bob.yaml`
-- **THEN** the notice's record on the state branch names the seat by its id, `bob`, which is its
-  file's name under `seats/`, and the commit by its id, and holds no path and no commit message
-
-#### Scenario: A public lore repository's reports keep their paths
-
-- **WHEN** the lore repository and the store are both public, and a commit fails the startup
-  checks on `roles/backend.yaml`
-- **THEN** `lore:config:<role>`'s report names `roles/backend.yaml`, the commit and the check

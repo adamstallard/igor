@@ -1,11 +1,11 @@
 ## 0. Before building
 
-- [ ] 0.1 Build after `seat-files` (#171), `one-process-per-role` (#242), `stopped-scope-visible`
-      (#82), `visibility-guard` (#220) and `follow-the-two-gate-workflow` (#150) are built, and
-      once `deploy-image` (#192) is built, so that its image exists: this change uses #171's seat files,
-      read-cleared condition and seat removal, #242's role lock and serving record, #82's exit
-      statuses, #220's visibility read and the `tini` in #192's image, and task 6.4 changes two
-      texts that #150 builds
+- [ ] 0.1 Build after five changes are built: `seat-files` (#171), `one-process-per-role` (#242),
+      `stopped-scope-visible` (#82), `follow-the-two-gate-workflow` (#150) and `deploy-image`
+      (#192). This change uses #171's seat files, read-cleared condition and seat removal, #242's
+      role lock and serving record, #82's exit statuses, and `tini`, the init program in #192's
+      image that passes signals to `igor serve`. Task 6.4 changes the wording of two messages
+      that #150 writes: the drafts condition's paused reply and the cure line of its report
 
 ## 1. Fetching
 
@@ -89,8 +89,8 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
       the worktree, and try the checkout again at the next cycle start; each cycle start where it
       fails is a local fault toward task 3.4's count. A read of one file mid-cycle reads the
       worktree as it stands
-- [ ] 2.3 Load the configuration, role files, seat files and, where `destination` is the lore
-      repository, the lore entries, from the worktree, as the code loads them from a checkout. A
+- [ ] 2.3 Load the configuration, role files, seat files and lore entries from the
+      worktree, with the loading code that exists today, given the worktree as its root. A
       relative path resolves against the directory holding `igor.config.yaml` in the lore
       checkout; where the result lies inside the checkout, read that path in the worktree, and
       where it lies outside, read that file
@@ -230,14 +230,6 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
       test of *A rotated token is announced once* has the processes of three roles apply one
       commit and finds exactly one notice. Also test `seat-budget`'s scenarios *A re-added seat file names a new owner* and *A re-added seat
       file with the same owner mentions it once*
-- [ ] 5.6 Where the lore repository is private or `internal` and the store public, as
-      `visibility-guard`'s visibility read finds them, or where GitHub does not answer the read
-      of the lore repository or of the store, a condition's report and a seat notice's record
-      name commits and seats by id and checks by name, and hold no path, file content, commit
-      message or git error text. Call that visibility read for the lore repository too. Tests:
-      the scenarios of *Igor judges lore visibility by `visibility-guard`'s rule*, *An
-      unanswered visibility read counts as private* and *A private lore repository leaves no
-      path in a public store*
 
 ## 6. Text elsewhere that says a lore change needs a person
 

@@ -18,8 +18,9 @@ Builds on: defer-a-closed-pull-request (adamstallard/igor#141)
 Builds on: follow-the-two-gate-workflow (adamstallard/igor#150)
 
 This change cites or changes requirements of `probe-claim`, `seat-files`, `one-process-per-role`,
-`stopped-scope-visible`, `visibility-guard` and `follow-the-two-gate-workflow`. Every other line
-above is a change one of those six builds on, which spec-check requires listed too.
+`stopped-scope-visible` and `follow-the-two-gate-workflow`. Each other line
+above names a change that one of those five builds on. spec-check, the tool that checks this
+change, requires those listed too.
 
 
 ## Why
