@@ -98,8 +98,10 @@
 - [ ] 1.9 Measure under the shipped compose file that a restart by `unless-stopped` after a crash
       keeps the environment the container was created with, a changed `.env` included, and that a file written in the container's own
       filesystem, outside every volume, survives a restart by `unless-stopped` and is gone after
-      `docker compose up -d --force-recreate`. Record the result in `stuck-conditions`' decision
-      record, under *Under the shipped compose file, a failed start waits before it exits*
+      `docker compose up -d --force-recreate`. Record both results in `stuck-conditions`' decision
+      record: whether the environment is kept, in the Rationale entry for *A fix the process
+      does not reread takes effect at a start*, and whether the file survives, in the Rationale
+      entry for *A failed start's wait doubles, up to 30 minutes*
 
 ## 2. Listing every open condition
 

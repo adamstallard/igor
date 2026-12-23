@@ -3,10 +3,9 @@
 ### Requirement: An open condition never ends a running service
 
 `igor serve` SHALL NOT exit because a condition is open. It SHALL go on polling, and state in each
-cycle's report, the summary it logs for the cycle, which scopes are stopped, on which cure keys,
-and what would cure each. Each condition SHALL clear as its kind's requirement says. A fix the
-process does not reread SHALL take effect at the first start whose environment holds it, and a fix to a lore
-file read only at start at its first start after a person has updated the server's lore checkout.
+cycle's report, the summary it logs for the cycle, which scopes are stopped, the cure key of each
+open condition, and what would cure that condition. Staying up SHALL change nothing about how a
+condition clears: each clears as the requirement defining its kind says.
 
 #### Scenario: A condition on the Igor's own credential leaves the service running
 
@@ -34,6 +33,23 @@ file read only at start at its first start after a person has updated the server
   and a person installs the tool while the service runs
 - **THEN** the service takes work again once its probe finds the fix
 
+#### Scenario: A process that cannot rewrite its serving record still stops
+
+- **WHEN** a condition on the Igor's own credential is open, and GitHub's refusal of that
+  credential has kept the process from rewriting its serving record for the 20 minutes after
+  which `role-process`'s *A serving process that cannot rewrite its record stops its workers*
+  stops it
+- **THEN** the process stops its workers and exits with status 1, as that requirement says
+- **AND** this requirement does not forbid that exit, whose cause is the age of the record and
+  not the open condition
+
+### Requirement: A fix the process does not reread takes effect at a start
+
+A fix to a value `igor serve` reads only as it starts SHALL leave the running process unchanged.
+A fix in the process's environment SHALL take effect at the first start whose environment holds
+it. A fix to a file of the lore repository that the process reads only at start SHALL take
+effect at the first start after a person has updated the server's checkout of that repository.
+
 #### Scenario: A fix in the lore repository while the service runs
 
 - **WHEN** a person merges a fix to the lore repository, in a file the process reads only at
@@ -57,43 +73,18 @@ file read only at start at its first start after a person has updated the server
 - **AND** the fix takes effect when the operator runs `docker compose up -d`, which recreates the
   container
 
-#### Scenario: A process that cannot rewrite its serving record still stops
-
-- **WHEN** a condition on the Igor's own credential is open, and the process's last landed write
-  of its serving record is 20 minutes old
-- **THEN** the process stops its workers and exits as `role-process`'s *A serving process that
-  cannot rewrite its record stops its workers* requires, which is not an exit because of the
-  condition
-
 ### Requirement: A process that refuses to start exits with status 78
 
-When a check a requirement says refuses a start fails as `igor serve` starts, before the first
-cycle or the first model call, the process SHALL log the reason and exit with status 78, a
-*refusal*, and SHALL NOT exit 78 otherwise. Such a check failing because GitHub or the model
-provider did not answer, or GitHub refused the App's credential, SHALL exit 1 instead and is not
-a refusal, nor is an outcome another requirement gives status 1, nor a failure on a later reread.
-
-#### Scenario: A refused App credential at start exits 1
-
-- **WHEN** GitHub refuses the App's credential as `igor serve` starts
-- **THEN** the process logs the refusal and exits with status 1, not 78
+A *start check* is a check that a requirement says refuses a start, run before `igor serve`'s
+first cycle or, where that requirement says so, before its first model call. A failing start
+check SHALL log the reason and exit with status 78, a *refusal*, unless a requirement gives the
+failure status 1, as *A start failed by an outage or a refused credential exits 1* does. Nothing
+else SHALL exit with status 78.
 
 #### Scenario: A bad setup still refuses to start
 
 - **WHEN** a process starts for the first time with a configuration that fails validation
 - **THEN** it logs which check failed and exits with status 78 before its first cycle
-
-#### Scenario: A start check GitHub did not answer is not a refusal
-
-- **WHEN** `igor serve` starts while GitHub does not answer `surface-adapter`'s start check that
-  the App can act on the lore repository
-- **THEN** it exits with status 1, not 78
-
-#### Scenario: A start check the model provider did not answer is not a refusal
-
-- **WHEN** a check that refuses a start makes a model call, and the model provider does not
-  answer it
-- **THEN** the process exits with status 1, not 78
 
 #### Scenario: A crash is restarted
 
@@ -125,6 +116,37 @@ a refusal, nor is an outcome another requirement gives status 1, nor a failure o
   first cycle has begun
 - **THEN** the process exits with status 78
 
+#### Scenario: A start another requirement ends with status 1 is not a refusal
+
+- **WHEN** the serving record disappears while a starting process watches it, the one case in
+  which `role-process`'s *A starting process refuses to start beside a live process of its role*
+  has the process exit with status 1
+- **THEN** the process exits with status 1, not 78, and the exit is not a refusal
+
+### Requirement: A start failed by an outage or a refused credential exits 1
+
+Where a start check fails because GitHub or the model provider did not answer, or because GitHub
+refused the App's credential, the process SHALL log the reason and exit with status 1, not 78,
+because its supervisor then starts it again, and a later start passes once the outage is over or
+a person has replaced the App's key. Such an exit is not a refusal.
+
+#### Scenario: A refused App credential at start exits 1
+
+- **WHEN** GitHub refuses the App's credential as `igor serve` starts
+- **THEN** the process logs the refusal and exits with status 1, not 78
+
+#### Scenario: A start check GitHub did not answer is not a refusal
+
+- **WHEN** `igor serve` starts while GitHub does not answer `surface-adapter`'s start check that
+  the App can act on the lore repository
+- **THEN** it exits with status 1, not 78
+
+#### Scenario: A start check the model provider did not answer is not a refusal
+
+- **WHEN** a check that refuses a start makes a model call, and the model provider does not
+  answer it
+- **THEN** the process exits with status 1, not 78
+
 ### Requirement: The shipped systemd unit restarts a crash and leaves a refusal down
 
 The systemd unit this repository ships SHALL set `Restart=on-failure`, `RestartSec=30s`, and
@@ -152,12 +174,11 @@ the unit inactive.
 
 ### Requirement: Under the shipped compose file, a failed start waits before it exits
 
-The shipped compose file SHALL set `restart: unless-stopped` and, unlike the shipped unit,
-`IGOR_REFUSAL_WAIT=1` on each Igor's service. With it set, a refusal, or a start's exit 1 for no
-answer from GitHub or the model provider or a refused App credential, SHALL log its reason, wait,
-then exit: 30 seconds after the first such start in a row, doubling, at most 30
-minutes, kept across restarts, not recreation. A crash SHALL NOT wait. A passing start
-SHALL reset the count, a stop signal the wait.
+The shipped compose file SHALL set `restart: unless-stopped` and `IGOR_REFUSAL_WAIT=1` on each
+Igor's service. With it set, a *failed start* SHALL log its reason, wait as *A failed start's
+wait doubles, up to 30 minutes* says, then exit with its status. A failed start is a refusal, or
+an exit to which *A start failed by an outage or a refused credential exits 1* gives status 1.
+A crash SHALL NOT wait.
 
 #### Scenario: Compose retries a refusal more slowly each time
 
@@ -174,6 +195,39 @@ SHALL reset the count, a stop signal the wait.
   because GitHub refuses the App's credential
 - **THEN** each attempt waits longer than the one before it, at most 30 minutes, before it exits
   with status 1
+
+#### Scenario: A crash during a start check's window does not wait
+
+- **WHEN** a process under the shipped compose file has begun its first cycle, has not yet run
+  #174's check, and ends on an uncaught error
+- **THEN** it exits without waiting
+
+#### Scenario: A takeover GitHub does not answer waits
+
+- **WHEN** `igor serve`, run by the shipped compose file, exits with status 1 at start because
+  GitHub does not answer the write by which, under #242, a starting process takes over its
+  role's serving record, which is a start check GitHub did not answer
+- **THEN** it waits as a refusal does before it exits
+
+#### Scenario: Under the shipped unit a refusal exits without waiting
+
+- **WHEN** `igor serve`, run by the shipped unit, which does not set `IGOR_REFUSAL_WAIT`, refuses
+  to start
+- **THEN** the process exits with status 78 as soon as it has logged the reason
+
+#### Scenario: An exit 1 that is not a failed start does not wait
+
+- **WHEN** a process under the shipped compose file exits with status 1 at start because the
+  serving record it watched disappeared
+- **THEN** it exits without waiting
+
+### Requirement: A failed start's wait doubles, up to 30 minutes
+
+Under the shipped compose file, a failed start's wait SHALL last 30 seconds at the first failed
+start in a row and twice as long at each further one, up to 30 minutes. The count of failed
+starts in a row SHALL be kept when the container restarts and lost when it is recreated. A
+start that passes every start check SHALL reset the count. A stop signal SHALL end the wait at
+once.
 
 #### Scenario: A first refusal waits 30 seconds
 
@@ -192,28 +246,13 @@ SHALL reset the count, a stop signal the wait.
   operator removes it and creates it again, its volumes kept
 - **THEN** the new container's first refusal waits as long as a first refusal does
 
-#### Scenario: A crash during a start check's window does not wait
-
-- **WHEN** a process under the shipped compose file has begun its first cycle, has not yet run
-  #174's check, and ends on an uncaught error
-- **THEN** it exits without waiting
-
-#### Scenario: A takeover GitHub does not answer waits
-
-- **WHEN** `igor serve`, run by the shipped compose file, exits with status 1 at start because
-  GitHub does not answer #242's takeover write
-- **THEN** it waits as a refusal does before it exits
-
 #### Scenario: A stop signal ends the wait
 
 - **WHEN** a container under the shipped compose file is waiting after a refusal, and an operator
   runs `docker compose stop`
-- **THEN** the process stops at once, without waiting out the interval
-
-#### Scenario: systemd does not wait on a refusal
-
-- **WHEN** `igor serve`, run by the shipped unit, refuses to start
-- **THEN** it exits with status 78 as soon as it has logged the reason
+- **THEN** the process stops at once, without waiting out the interval, and exits as it does on
+  a stop signal at any other time
+- **AND** the refusal still counts as a failed start in a row
 
 ### Requirement: Every open condition is listed, role given or not
 
