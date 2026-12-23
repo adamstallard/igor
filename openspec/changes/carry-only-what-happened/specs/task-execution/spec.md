@@ -46,6 +46,13 @@ complete to a reviewer and is not"* was written about, reached from the other di
 - **THEN** the artifact carries no entry for it, and no removal of it
 - **AND** failing to read a path is not by itself evidence that the worker removed it
 
+This scenario does not cover a submodule that a merge left unmerged, because an artifact published
+with no entry for it would settle the merge's conflict for one side without saying so. The change
+`carry-what-a-tree-holds` ([#137](https://github.com/adamstallard/igor/pull/137)) covers that
+submodule, whether or not its run still holds the claim on its item: under the requirement that
+change adds, *A path the Igor must not stage stops a run holding its claim*, a run that comes to
+publish still holding the claim publishes nothing and hands the item off.
+
 #### Scenario: One path on disk, one entry
 
 - **WHEN** one path on disk is reported by two records that differ only in how its name is spelled
