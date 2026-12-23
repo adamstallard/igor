@@ -23,27 +23,6 @@ SHALL remove a path only where the worker or execution's merge removed the path.
 - **THEN** this requirement allows an entry for that path
 - **AND** the capability's other requirements decide whether the artifact carries one
 
-#### Scenario: A path that is not a regular file
-
-- **WHEN** execution cannot read a path, because the path is neither a regular file nor any
-  other kind of path that a requirement of this capability has execution read, and the worker
-  did not edit, create or remove the path, and the path is not a submodule that a merge left
-  in conflict
-- **THEN** the artifact neither writes the path nor removes it, because failing to read a path
-  does not show that the worker removed it
-- **AND** a path the worker did touch is outside this scenario
-
-#### Scenario: A submodule that a merge left unmerged
-
-- **WHEN** execution comes to publish for a run, and a merge it made has left a submodule in
-  conflict in the working tree
-- **THEN** the scenario *A path that is not a regular file* does not apply to the submodule
-- **AND** what is published for the run is decided by two other requirements of this
-  capability, whose scenarios state the outcome for a run that still holds the claim on its
-  item and for a run that lost it: *A path the Igor must not stage is never published*, and
-  *A path the Igor must not stage stops a run holding its claim*, a title that means a run
-  which holds its claim
-
 #### Scenario: A run in which the worker changed nothing
 
 - **WHEN** a worker edits, creates and removes nothing, in a run where execution made no merge

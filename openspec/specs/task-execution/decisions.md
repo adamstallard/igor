@@ -10,8 +10,8 @@
   made by execution changed, which a resolution has to publish.
   The rule covers every path, not only files, because the failure also reached a submodule,
   whose path is a directory on disk: reading it as a file failed, and the failed read was
-  taken for a removal. A read can fail while the path is still in the working tree, so a
-  failed read does not show a removal.
+  taken for a removal. Reading a symbolic link whose target is missing fails too. A read can
+  fail while the path is still in the working tree, so a failed read does not show a removal.
   The rule is not "the artifact carries exactly what the worker changed". Where the artifact's
   branch deleted a path and the base branch modified it, the merge leaves the base branch's
   copy in the working tree, and the worker removes that copy to keep the deletion. That
@@ -21,7 +21,7 @@
   Evidence: measured 2026-12-23 with git 2.56.0 on macOS 26.6.2 (APFS), in a plain clone and in a clone made as the Igor makes one, with `clone --depth 1 --no-checkout` and then `reset --hard`: for an untouched tracked file whose name HEAD holds as `cafe` followed by U+0301, `git status --porcelain -z -uall --no-renames` printed `?? ` and the name with U+00E9, and nothing else, https://github.com/adamstallard/igor/pull/125
   Evidence: GitHub's tree API accepted a removal of a path the base tree holds and refused one of a path it lacks with 422 `GitRPC::BadObjectState`, recorded 2026-09-24 in [the design of `artifacts-carry-removals`](../../changes/archive/2026-09-24-artifacts-carry-removals/design.md)
   Evidence: a submodule that a merge left unmerged was read as a deletion, and the artifact dropped it, https://github.com/adamstallard/igor/issues/127
-  Evidence: measured 2026-12-23 with git 2.56.0, in a clone made as the Igor makes one: after a merge in which each side pointed a symbolic link at a different missing target, status showed `UU link`, the link was on disk pointing at the artifact branch's target, and reading it as a file failed with `ENOENT`; after a merge in which one side turned a file into a directory and the other edited the file, git had moved the file aside under a name such as `a~HEAD`, and every unmerged path was a regular file that could be read, https://github.com/adamstallard/igor/pull/125
+  Evidence: measured 2026-12-23 with git 2.56.0, in a clone made as the Igor makes one, with `clone --depth 1 --no-checkout` and then `reset --hard`: after a merge in which the artifact's branch and the base branch each pointed a symbolic link at a different missing target, status showed `UU link`, the link was on disk pointing at the artifact branch's target, and reading it as a file failed with `ENOENT`, https://github.com/adamstallard/igor/pull/125
   Evidence: after a merge prints `DU` for a path and the worker removes the base's copy, the artifact's head lacks the path, so publishing the removal gives the request GitHub refuses, recorded in [the design of `read-every-removal`](../../changes/archive/2026-09-25-read-every-removal/design.md)
 
 - **Rationale: One file on disk yields one entry.**
