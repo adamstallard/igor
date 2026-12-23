@@ -1,7 +1,8 @@
 ## 1. The requirement
 
-- [x] 1.1 One added `task-execution` requirement: a path the worker added or modified that
-      execution cannot read stops the publish rather than being omitted from it silently
+- [x] 1.1 Four added `task-execution` requirements: the refusal for a path execution cannot read,
+      the lost-claim exception to it, the form the path is named in, and the record of the path
+      among what the run changed
 - [x] 1.2 `proposal.md` says why it is added rather than modified; `design.md` holds why it is
       stated over paths, why it refuses rather than omitting, and the other choices
 
