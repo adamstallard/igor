@@ -105,17 +105,21 @@
 
 - [ ] 2.1 One read of the conditions rebuilt from the execution log, shared by the cycle report, the listing and the
       budget line, so the three cannot disagree
-- [ ] 2.2 `igor conditions`, which takes no argument, printing
-      cure key, scope, count, cure and next probe time, one line per condition; a condition with no
-      count or no probe says what clears it instead
+- [ ] 2.2 `igor conditions`, whose one argument is an optional role, prints one line per open
+      condition, of every role whether or not a role is given. The line holds the condition's
+      cure key, the scope it stops, its recurrence count where its kind keeps one, what a person
+      would fix to cure it, and the event that clears it, which for a kind that clears by a
+      probe is the instant its cooldown passes. Given no role, the command reads the execution
+      log with the person's own `gh` login; given a role, it reads the log as that role's GitHub
+      App, with the credentials `igor run` uses for the role
 - [ ] 2.3 One condition met by several Igors prints once
 - [ ] 2.4 Nothing open prints as nothing open, distinctly from an execution log that could not be read
 - [ ] 2.5 The command is read-only: no clear, no reset, no cooldown change
-- [ ] 2.6 Tests: role-scoped listed without a role given, five Igors on one key, empty, execution
-      log unreadable, a read-cleared condition, and that reading twice changes nothing; the probe's
-      due time; a refused App credential's minted token; a sudoers condition's passing check; a
-      seat's refused credential as budget reporting shows it; a condition that stops nothing.
-      Each test names its scenario with `@scenario <capability>: <Scenario name>`
+- [ ] 2.6 A test for each scenario of the four requirements on the listing, which are *Every
+      open condition is listed, role given or not*, *The listing shows each condition
+      once and changes nothing*, *The listing shows each condition as its kind defines it* and
+      *The listing shows a probe's time as when its cooldown passes*. Each test names its
+      scenario with `@scenario stuck-conditions: <Scenario name>`
 
 ## 3. The seat's line in `igor budget`
 

@@ -215,36 +215,65 @@ SHALL reset the count, a stop signal the wait.
 - **WHEN** `igor serve`, run by the shipped unit, refuses to start
 - **THEN** it exits with status 78 as soon as it has logged the reason
 
-### Requirement: Every open condition is readable without naming a role
+### Requirement: Every open condition is listed, role given or not
 
-`igor conditions`, run with no argument, SHALL list every open condition once, however many Igors
-met it, with its cure key, the scope it stops or that it stops nothing, what would cure it, its recurrence count where its
-kind keeps one, and when its probe is due or, for a kind that clears without a probe, what clears
-it, each as the requirement defining that kind says. It SHALL say when none is open, distinctly
-from an execution log it cannot read. Reading the listing SHALL change nothing.
+`igor conditions` SHALL take a role as its one, optional argument, and SHALL list every open
+condition, of every role, whether or not a role is given. Given no role, it is a person's command
+under `surface-adapter`'s *A command that takes no role is a person's*. Given a role, it SHALL
+read the execution log as that role's GitHub App, with the credentials `igor run` uses for that
+role.
 
 #### Scenario: A role-scoped stop is visible to somebody who did not know which role
 
-- **WHEN** a condition stops one role of several
-- **THEN** it is listed by a command that was given no role
-- **AND** the listing names the cure key, the role it stops, and what would cure it
+- **WHEN** a condition stops one role of several, and a person runs `igor conditions` with no
+  argument
+- **THEN** the listing holds that condition, with its cure key, the role it stops, and what a
+  person would fix to cure it
 
-#### Scenario: A condition that stops nothing says so
+#### Scenario: Given a role, the command still lists every role's conditions
 
-- **WHEN** a seat's `seat:<id>:decrypt` is open, and it is #171's read-cleared kind, which stops
-  nothing by itself
-- **THEN** the listing names the seat, says the condition stops nothing, and says a passing read
-  clears it
+- **WHEN** one condition stops the role `backend` and another stops a second role, and `igor
+  conditions backend` is run on the host of `backend`'s Igor by the user its service runs as,
+  who has no `gh` login
+- **THEN** the command reads the execution log as `backend`'s GitHub App, needing no `gh` login,
+  and lists both conditions
+
+### Requirement: The listing shows each condition once and changes nothing
+
+The listing of `igor conditions` SHALL show a condition once, however many Igors recorded
+occurrences of it. It SHALL say when no condition is open, distinctly from what it says when it
+cannot read the execution log. Reading the listing SHALL change nothing.
 
 #### Scenario: One cure met by several Igors reads as one condition
 
-- **WHEN** five Igors have met the same cure key
-- **THEN** the listing shows one condition, with one count
+- **WHEN** five Igors have each recorded an occurrence of the same cure key
+- **THEN** the listing shows one condition, with one recurrence count
 
-#### Scenario: The listing says when the probe is due
+#### Scenario: Reading changes nothing
 
-- **WHEN** an open condition that clears by a probe is listed
-- **THEN** the instant its next probe is due is shown
+- **WHEN** an operator reads the listing
+- **THEN** every condition is in the state it was in, with the same recurrence count and the
+  same cooldown
+
+#### Scenario: Nothing open reads as nothing open
+
+- **WHEN** no condition is open
+- **THEN** the listing says so
+- **AND** what it says is distinct from what it says when it cannot read the execution log
+
+### Requirement: The listing shows each condition as its kind defines it
+
+For each open condition, the listing of `igor conditions` SHALL show its cure key, the scope it
+stops or that it stops nothing, what a person would fix to cure it, its recurrence count where
+its kind keeps one, and the event that clears it. It SHALL show each as the requirement that
+defines the condition's kind says.
+
+#### Scenario: A condition that stops nothing says so
+
+- **WHEN** a seat's `seat:<id>:decrypt` is open, a condition of #171's read-cleared kind, which
+  stops no scope
+- **THEN** the listing shows the cure key, which names the seat, says the condition stops
+  nothing, and says a passing read clears it
 
 #### Scenario: A condition with no probe says what clears it
 
@@ -267,13 +296,17 @@ from an execution log it cannot read. Reading the listing SHALL change nothing.
 - **WHEN** a seat's refused-credential condition is open
 - **THEN** the listing shows the same count and probe time that budget reporting prints for it
 
-#### Scenario: Reading changes nothing
+### Requirement: The listing shows a probe's time as when its cooldown passes
 
-- **WHEN** an operator reads the listing
-- **THEN** every condition is in the state it was in, with the same count and the same cooldown
+For a condition that clears by a probe, the listing of `igor conditions` SHALL show, as the event
+that clears it, the instant the condition's cooldown passes. That instant is the earliest the
+probe can be due, and the listing SHALL show it unchanged while the probe is delayed past it.
 
-#### Scenario: Nothing open reads as nothing open
+#### Scenario: The listing says when the probe's cooldown passes
 
-- **WHEN** no condition is open
-- **THEN** the listing says so
-- **AND** that is distinct from a listing that could not be read
+- **WHEN** an open condition that clears by a probe is listed
+- **THEN** the listing shows the instant the condition's cooldown passes
+- **AND** it shows the same instant after the cooldown has passed while the probe is not yet
+  due, as when a probe row, #228's record of an Igor taking a probe, still holds the condition's
+  scope under #228's *A probe is due once its cooldown has passed and no probe row holds the
+  scope*
