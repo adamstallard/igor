@@ -35,9 +35,9 @@
 (* that probes both keys keeps its row for key 2, and its run row ends   *)
 (* that row when Finish removes every row of its Igor still in the log.  *)
 (* That the run row also counts in key 2's cooldown is not checked here, *)
-(* since this model has no cooldowns. By the rule in "A probe row names  *)
-(* its bid, and a void row the probe row it ends" a run row names each   *)
-(* probe row of its item, and by "A run row settles only as its probe    *)
+(* since this model has no cooldowns. By the rule in "Every row of a     *)
+(* probe item's run names its probe rows" a run row names each probe row *)
+(* of its item, and by "A run row settles only as its probe              *)
 (* row's end" it counts in the cooldown of each of those it is the end   *)
 (* of. The                                                               *)
 (* item's row for key 1 stays ended: an Igor appends rows only before it *)
@@ -204,6 +204,7 @@ Spec == Init /\ [][Next]_vars /\ \A i \in Igors : WF_vars(Step(i))
 
 \* Requirements:
 \*   - Exactly one Igor takes a due probe, decided by the log after it writes
+\*   - One Igor at a time takes a condition's probe item
 \*   - An item that would probe several conditions bids for them one at a time
 \*   - A clear another way ends only its condition's probe rows
 \* For each key, at most one Igor is running an item that probes it, leaving

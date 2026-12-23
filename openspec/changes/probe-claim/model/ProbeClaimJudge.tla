@@ -31,9 +31,9 @@
 (* log shows no probe run row that met the condition or counted as        *)
 (* clearing, as its reread checks. That a given-up bid takes no item is   *)
 (* assumed here; ProbeClaim.tla checks it, as the scenario "A failed      *)
-(* append takes no item" of the change's requirement "An Igor that bid    *)
-(* for a probe and takes no item voids its row". A given-up row may still *)
-(* land late, anywhere and at any time, and its Igor then voids it.       *)
+(* append takes no item" of the change's requirement "A probe-row append  *)
+(* that failed takes no item". A given-up row may still land late,        *)
+(* anywhere and at any time, and its Igor then voids it.                  *)
 (*                                                                        *)
 (* A probe item ends with one row naming its probe row. That row is       *)
 (* either a void row, or a run row with one of three outcomes: the run    *)
@@ -82,7 +82,7 @@
 (* came first, and carries what the run observed before it ended. A lapse *)
 (* row, another Igor's void row appended from a read made before the run  *)
 (* row landed, may still land after it. With StoppedCounts FALSE, as "A   *)
-(* stop ends the runs under way in its scope as handoffs" specifies, the  *)
+(* run row marked as ended by a stop counts as nothing" specifies, the    *)
 (* run row counts as a run that observed nothing; with StoppedCounts TRUE *)
 (* it counts as what the run observed, and TLC finds it settling, in      *)
 (* negative/NoStoppedCountsNothingJudge.cfg. The handoff and the release  *)
@@ -468,10 +468,11 @@ TypeOK ==
     /\ waited \in BOOLEAN
     /\ jpc \in [Judges -> {"idle", "appending", "landed", "lost"}]
 
-\* Requirement "A condition's probe items are judged together", with its
-\* scenarios "A meeting probe run outweighs a clearing one", "A meeting run that
-\* lands first still outweighs a clearing one" and "A clearing run does not
-\* clear while another probe row is open": the condition is never cleared while
+\* Requirements "A condition's probe items are judged together", with its
+\* scenario "A clearing run does not clear while another probe row is open",
+\* and "A cooldown's verdict is clear, stop again or probe again", with its
+\* scenarios "A meeting probe run outweighs a clearing one" and "A meeting run
+\* that lands first still outweighs a clearing one": the condition is never cleared while
 \* a probe row the judgement counts has not ended, nor once a weighed probe run
 \* row met the condition.
 \*
@@ -502,9 +503,10 @@ JudgementsAgree ==
     \A k, n \in Idx(log, "judge") : log[k].out = log[n].out
 
 \* Requirements "A cooldown's probe items are judged once no probe row can
-\* still land" and "A cooldown's judgement is a row in the execution log", with
-\* their scenarios "A row given up before judging does not reopen it" and "A
-\* probe row landing after the judgement row ends nothing": a reader that finds
+\* still land", "A cooldown's judgement is a row in the execution log" and "A
+\* probe row its cooldown's judgement row omits has ended", with the scenarios
+\* "A row given up before judging does not reopen it" and "A probe row that lands
+\* after the judgement row is given up": a reader that finds
 \* the cooldown judged finds it judged, with the same verdict, at every later
 \* step, whatever rows land after. With JudgeRow TRUE, the judged part holds
 \* trivially, since a judgement row once in the log stays there; only the
@@ -547,15 +549,14 @@ Walk(lg) ==
     IN f[Len(lg)]
 OccurrenceRows(lg) == {x[1] : x \in {y \in Walk(lg) : y[3]}}
 
-\* Requirement "A probe row names its bid, and a void row the probe row it
-\* ends", whose every later row of a probe run names its probe rows, with its
+\* Requirement "Every row of a probe item's run names its probe rows", with its
 \* scenario "A probe run's later meeting row starts no cooldown": one probe
 \* item's run starts at most one cooldown, however many rows it writes. It
 \* holds by construction, since a later row is never weighed; no negative
 \* configuration fails it.
 OneOccurrencePerRun ==
     \A p \in Probes : Cardinality({k \in OccurrenceRows(log) : log[k].id = p}) <= 1
-\* Requirement "A stop ends the runs under way in its scope as handoffs", with
+\* Requirement "A run row marked as ended by a stop counts as nothing", with
 \* its scenario "Another condition's probe item ended by a stop settles
 \* nothing": the run row of a probe item's run that a stop ended, landing
 \* before or after a void row or a lapse row naming its probe row and in any

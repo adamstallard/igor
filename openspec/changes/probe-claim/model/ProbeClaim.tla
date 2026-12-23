@@ -525,8 +525,9 @@ TypeOK ==
     /\ pc \in [Igors -> {"idle"} \cup Active]
     /\ cooled \in 0..Len(log)
 
-\* Requirement: Exactly one Igor takes a due probe, decided by the log after
-\* it writes. At most one Igor is ever taking a probe item, leaving out one
+\* Requirements *Exactly one Igor takes a due probe, decided by the log after
+\* it writes* and *One Igor at a time takes a condition's probe item*: at most
+\* one Igor is ever taking a probe item, leaving out one
 \* whose row is excused. An Igor whose row lapsed while it reread is not left
 \* out: requirement *A stale probe row lapses by a void row, not by its age*
 \* keeps it from taking an item, and NoStaysEnded.cfg shows that without that rule it can. That at least one Igor takes the probe is DueProbed, below.

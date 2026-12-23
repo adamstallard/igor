@@ -305,9 +305,9 @@ JudgedWithOwnCooldown ==
 \* Requirement *A probe row holds its scope until the reader reads its end*:
 \* a probe row holds the scope for its key, for each reader, until that
 \* reader's read shows it ended, even after a later occurrence lands. Here
-\* every Igor reads the one log, so that is until the row ends. Two probe items of occurrence 0 may run together, as the
-\* change allows when a probe row accepted late at midnight lets a second item
-\* be taken, and one's meeting run row then starts occurrence 1 while the other
+\* every Igor reads the one log, so the hold lasts until the row ends. Two probe items of occurrence 0 may run together, as they
+\* would if a probe row accepted late at midnight let a second item be taken,
+\* and one's meeting run row then starts occurrence 1 while the other
 \* still runs. No probe item of occurrence 1 runs at the same time as one of
 \* occurrence 0, leaving out any item whose row lapsed or whose row a clear
 \* another way ended, of either occurrence: the overlaps the decision record allows.
