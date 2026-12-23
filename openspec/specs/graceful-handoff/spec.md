@@ -1,19 +1,22 @@
 # graceful-handoff Specification
 
 ## Purpose
-TBD - created by archiving change core-igor-loop. Update Purpose after archive.
+Keep a claimed item from going quiet when an Igor gives up work it has claimed: the seat that
+pays for its model calls runs out, it hits a failure it cannot recover from, or something else it
+detects stops it. The claim told people and other Igors to stand off, so before releasing it the
+Igor posts a handoff on the item: what was done, what remains, who could continue, and, when the
+seat ran out, when capacity returns. The handoff is built from what the run recorded, with no
+model call, so it can still be posted when no model call can be made. Releasing the claim, and a
+stop a person issues, which releases it with no handoff, are in `work-claiming`.
 ## Requirements
 ### Requirement: An Igor never goes silent on a claimed item
 
 Where an Igor stops work it has claimed **of its own accord** — exhaustion, unrecoverable
 failure, or any condition it detects itself — it SHALL post a handoff to the item before
-releasing. Silence after a claim MUST NOT be a permitted outcome, because the claim told
-others to stand off.
+releasing. Silence after a claim MUST NOT be a permitted outcome.
 
-**A stop directed at the Igor is exempt.** Stop releases the claim immediately and posting a
-handoff would delay it; the rationale does not apply either, since whoever issued the stop is
-presumably taking the work. Where partial work product exists, the release message SHALL name
-it — a one-line receipt, not a handoff.
+**A stop directed at the Igor is exempt:** it releases the claim at once, announced by a stop
+receipt, not a handoff. Where partial work product exists, the receipt SHALL name it in one line.
 
 #### Scenario: Handoff posted on exhaustion
 
