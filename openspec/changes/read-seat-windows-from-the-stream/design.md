@@ -66,10 +66,3 @@ seat's newest reading.
   seat's newest unexpired reading reports extra usage, so a newer reading of the same instance
   that reports none reopens it. Task 4.2 treats the row like a row at 100%, which keeps the
   window shut until it resets whatever a newer reading says. One of the two has to change.
-- **Can a post-reset probe tell the schedule of a seat its owner also uses?** *A post-reset
-  probe's reading names the length and schedule* assumes the probe is the window's first use
-  after the reset: a window that starts at first use then reports a reset one length after the
-  probe. Where the owner or a worker run used the seat earlier, the window started at that use,
-  so its reset does not move with the probe's delay, and that is the sign the requirement reads
-  as a fixed schedule. The options are to accept a wrong schedule on such a seat, or to count a
-  probe's reading only where no use of the seat since the reset is recorded.

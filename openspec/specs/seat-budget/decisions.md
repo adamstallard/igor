@@ -39,6 +39,17 @@
   Evidence: the provider's warning came at 75% of the week, in the event captured from a worker run, [docs/architecture.md §6.3.3](../../../docs/architecture.md#633-a-seat-token-is-measured-from-the-workers-own-stream)
   Evidence: a seat at 43% of its session and 11% of its week got an event, captured on 2026-10-11, [the capture](https://github.com/adamstallard/igor/blob/87af19b2120fffc133e56780b58fbe4718faade2/openspec/changes/read-seat-windows-from-the-stream/captures/2026-10-11-one-call.jsonl)
   Evidence: the probe as specified, from empty directories with only the seat's token, got an event and cost $0.00059 on haiku, measured on Claude Code 2.1.303 on 2026-10-18, [the measurement](https://github.com/adamstallard/igor/blob/6ce1c6e1a5bbe7434bcb7dcf4d84999471c34aa7/openspec/changes/read-seat-windows-from-the-stream/design.md)
+- **Rationale: A post-reset probe counts only where no use is recorded.**
+  A window that starts at first use starts at the first call after its reset, whoever makes it.
+  Where a run used the seat before a post-reset probe, the window started at that run, so its
+  reset does not depend on when the probe was made. Where one probe's reading matches no known
+  length, *A post-reset probe's reading names the length and schedule* settles the schedule by a
+  second probe at another delay, and a reset that does not move with the delay names a fixed
+  schedule. The log holds only what Igors did on the seat. This is a known limit: where the seat's
+  owner used it from another device after the reset and before the probe, the log shows no use.
+  The window then started at the owner's use and not at the probe, so a window that starts at
+  first use can still be read as fixed.
+  Evidence: the provider says the five-hour period "starts when you send your first message", read on 2026-12-23, [How do usage and length limits work?](https://support.claude.com/en/articles/11647753-how-do-usage-and-length-limits-work)
 - **Rationale: Every directory above a seat probe is checked before it is spawned.**
   A probe's process holds a seat token. Claude Code loads memory files, and the skills under
   `.claude`, from directories above the one it runs in, so a file planted above the probe would

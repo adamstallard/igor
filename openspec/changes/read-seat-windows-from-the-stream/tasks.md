@@ -383,8 +383,13 @@
       an unexpired reading of every window, where 6.1's ordinary probe would not be. Where one is
       excluded, its measurement waits for the next known reset, but the seat is still read: it
       falls to 6.1's ordinary probe as soon as no exclusion applies
-- [ ] 8.2 From the probe's reading: new reset less old reset, and new reset less the probe's
-      arrival time. Whichever equals the built-in (or last measured) length names the schedule and
+- [ ] 8.2 Where the log holds a `stream` observation of the seat, or an invocation recorded
+      against it, and the row's `at` is after the reset the probe follows and before the probe,
+      record the probe's reading and
+      measure nothing from it (*A post-reset probe counts only where no use is recorded*); the
+      next known reset's post-reset probe is still due. Otherwise take two differences from the
+      probe's reading: new reset less old reset, and new reset less the time the probe's reading
+      arrived. Whichever equals the built-in (or last measured) length names the schedule and
       the length; where neither does, the next post-reset probe for that window uses a different
       delay, and the schedule is the one whose difference did not move. Record the measurement as
       its own row (or as fields on the observation), with the time, so it survives restarts
@@ -400,7 +405,10 @@
       `currentInstance` (`:360`) so they tile instances only on a measured fixed schedule, and
       place an instance that starts at first use only from its own reset. This affects the reported capacity only
 - [ ] 8.6 Tests: fixed schedule from a probe ten minutes after a reset; first use from the same;
-      the ambiguous case asks for a second probe at another delay; a post-reset probe skipped by
+      a probe whose two differences both miss the known length asks for a second probe at another
+      delay; a post-reset probe on a seat with a run whose row's `at` is after the reset the probe
+      follows and before the probe measures nothing, and the next reset's probe is still due;
+      a post-reset probe skipped by
       the hourly limit or the line; a longer length measured after a reset is used; a longer
       passive one is not; a shorter passive one is; before any measurement the built-in length
       and fixed schedule are used and reported as built-in

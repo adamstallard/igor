@@ -707,15 +707,15 @@ next post-reset probe SHALL be made at a delay other than ten minutes, and settl
 
 #### Scenario: A post-reset probe finds a fixed schedule
 
-- **WHEN** a session reading reported a reset at 14:00, and a probe at 14:10 reads a new reset at
-  19:00
+- **WHEN** a session reading reported a reset at 14:00, the log holds no use of the seat since that
+  reset, and a probe at 14:10 reads a new reset at 19:00
 - **THEN** the session's length is five hours, measured after a reset
 - **AND** its instances run on a fixed schedule
 
 #### Scenario: A post-reset probe finds instances starting at first use
 
-- **WHEN** a session reading reported a reset at 14:00, and a probe at 14:10 reads a new reset at
-  19:10
+- **WHEN** a session reading reported a reset at 14:00, the log holds no use of the seat since that
+  reset, and a probe at 14:10 reads a new reset at 19:10
 - **THEN** the session's length is five hours, measured after a reset
 - **AND** its instances start at first use
 
@@ -742,6 +742,21 @@ next post-reset probe SHALL be made at a delay other than ten minutes, and settl
 
 - **WHEN** post-reset probes measure a window's length, longer or shorter than its built-in length
 - **THEN** the measured length supersedes the built-in one
+
+### Requirement: A post-reset probe counts only where no use is recorded
+
+As an exception to *A post-reset probe's reading names the length and schedule*, a post-reset
+probe's reading SHALL name neither the window's length nor its schedule where the log holds use
+of the seat since the reset the probe follows: a `stream` observation of the seat, or an
+invocation recorded against it, that the log times after that reset and before the probe.
+
+#### Scenario: A post-reset probe on a seat used since the reset names no schedule
+
+- **WHEN** a session reading reported a reset at 14:00, the log holds a worker run on the seat
+  that it times at 14:06, and a post-reset probe at 14:10 reads a new reset at 19:02
+- **THEN** the probe's reading is recorded as a reading of the seat
+- **AND** neither the session's length nor its schedule in use changes
+- **AND** a post-reset probe is still due after the session's next known reset
 
 ### Requirement: A shorter window length is also taken from ordinary readings
 
