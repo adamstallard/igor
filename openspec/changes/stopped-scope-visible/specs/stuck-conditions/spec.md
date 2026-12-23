@@ -33,16 +33,6 @@ condition clears: each clears as the requirement defining its kind says.
   and a person installs the tool while the service runs
 - **THEN** the service takes work again once its probe finds the fix
 
-#### Scenario: A process that cannot rewrite its serving record still stops
-
-- **WHEN** a condition on the Igor's own credential is open, and GitHub's refusal of that
-  credential fails the process's writes of its serving record for the time after which
-  `role-process`'s *A serving process that cannot rewrite its record stops its workers* has the
-  process stop its workers and exit
-- **THEN** the process stops its workers and exits as that requirement says
-- **AND** this requirement does not forbid that exit, whose cause is the unwritten record and
-  not the open condition
-
 ### Requirement: A fix the process does not reread takes effect at a start
 
 A fix to a value `igor serve` reads only as it starts SHALL leave the running process unchanged.
@@ -95,33 +85,6 @@ else SHALL exit with status 78.
 - **WHEN** an error of a kind a startup check also raises, such as a configuration error, ends
   `igor serve` while it runs, raised by anything but a check that refuses a start
 - **THEN** its exit status is not 78
-
-#### Scenario: A configuration refused at a cycle is not a refusal
-
-- **WHEN** a running process rereads a file it read at start, and the reread fails a check that
-  refuses a start
-- **THEN** the process does not exit, and the failure is handled as the requirement making the
-  reread says
-
-#### Scenario: A start that falls back to a configuration that passed is not a refusal
-
-- **WHEN** a process restarts after its configuration came to fail validation, and a requirement
-  has it start instead on a configuration that passed before
-- **THEN** it does not exit with status 78, and starts on that configuration
-
-#### Scenario: A check that runs before the first model call is still a refusal
-
-- **WHEN** the check of *Igor confirms its skills load before its first model call*, a
-  requirement of the open change #174 (`pinned-skills`), fails before the first model call,
-  after the first cycle has begun
-- **THEN** the process exits with status 78
-
-#### Scenario: A start another requirement ends with status 1 is not a refusal
-
-- **WHEN** the serving record disappears while a starting process watches it, the one case in
-  which `role-process`'s *A starting process refuses to start beside a live process of its role*
-  has the process exit with status 1
-- **THEN** the process exits with status 1, not 78, and the exit is not a refusal
 
 ### Requirement: A start failed by an outage or a refused credential exits 1
 

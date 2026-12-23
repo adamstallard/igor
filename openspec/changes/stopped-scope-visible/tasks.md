@@ -40,17 +40,22 @@
       file once the last check that refuses a start has passed, #174's before the first model
       call included. A stop signal ends the wait, and the process then exits as it does on a
       stop signal at any other time
-- [ ] 1.4 Tests: the Igor's own credential, the role this process serves, and every seat that
-      serves the role each leave the loop running; a cure made while it runs is picked up by
-      the probe without a restart; a read-cleared condition clears on a passing read with no
-      probe; a config that fails validation exits with status 78 before the first cycle; a start
-      check GitHub does not answer exits 1, as do one the model provider does not answer and a
-      refused App credential; a configuration refused at a reread does not exit; a start that
-      falls back to a configuration that passed does not exit 78; #174's check before the first
-      model call refuses with 78; an uncaught error exits with a status other than 78; with `IGOR_REFUSAL_WAIT=1` set, refusals
-      in a row wait 30 s, 60 s, 120 s and so on up to 30 minutes, a passing start resets the
-      count, a start check that exits 1 waits in the same count, a stop signal ends the wait at
-      once, and a crash does not wait; without it, a refusal exits at once
+- [ ] 1.4 Tests, one for each scenario of the requirements that section 1 builds:
+      - an open condition on the Igor's own credential, on the role this process serves, or on
+        every seat that serves the role leaves the loop running, which are the three scopes the
+        scenarios name; a cure made while the loop runs is picked up by the probe without a
+        restart; a read-cleared condition clears on a passing read with no probe;
+      - a config that fails validation exits with status 78 before the first cycle;
+      - a start check exits with status 1 where GitHub does not answer it, where the model
+        provider does not answer it, and where GitHub refuses the App's credential, as *A start
+        failed by an outage or a refused credential exits 1* requires;
+      - a process that an uncaught error ends exits with a status that is not 78, which is all
+        the scenario *A crash is restarted* asserts, and does not wait;
+      - with `IGOR_REFUSAL_WAIT=1` set, refusals in a row wait 30 s, 60 s, 120 s and so on up
+        to 30 minutes; a start check that exits 1 adds to the same count of failed starts as a
+        refusal; a start that passes every start check resets that count; and a stop signal
+        ends the wait at once;
+      - without `IGOR_REFUSAL_WAIT`, a refusal exits as soon as it has logged its reason
 - [ ] 1.5 In `deploy/igor.service`, `Restart=always` becomes `Restart=on-failure`,
       `RestartSec=30` becomes `RestartSec=30s`, and the unit gains `RestartPreventExitStatus=78`,
       with this comment above the three, which may be reworded:
