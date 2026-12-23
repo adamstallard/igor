@@ -105,13 +105,20 @@ This change is stacked on ten open changes, which this proposal's `Builds on:` l
 #175, #228, #143, #82, #100, #242, #140, #257 and #141. Each must be archived into `main`'s specs
 before this change archives. A change is listed where this change's deltas modify its
 requirements, state an exception to one of them or rely on them, and also where another listed
-change builds on it. Three of the ten, as examples:
+change builds on it. Four of the ten, as examples:
 
 - This change relies on #120's rules for a file in a run's tree that the run cannot read once it
   has lost its claim: such a run leaves the file out and names it in the comment it posts.
 - This change's `seat-budget` delta states an exception to #143's *`budget_share` is a ceiling,
   not a reservation* and *The reserve is untouchable*, and this change's `two-phase-workflow`
   delta states an exception to #143's *Reaching the line ends no worker run under way*.
+- This change's `stuck-conditions` delta relies on #82's *The listing shows each condition as
+  its kind defines it* and *An open condition never ends a running service*. This change adds
+  two conditions, each the record of a fault that stops an Igor taking work: one for a host
+  where spec-check's script cannot run, and one for a role that may open only drafts where a
+  repository offers none. The delta says what `igor conditions`, the command that lists open
+  conditions, shows for each of the two, and that the service keeps running while the first
+  stops it taking work.
 - This change relies on #242's `role-process` rules, under which a process adopts a dead
   process's claims.
 

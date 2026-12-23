@@ -1039,13 +1039,14 @@ Code is cited by file and name; line numbers drift.
       13.49, 13.59's wait and 13.70's cut-off rule to a run's model steps treats the worker, the read, the fix round,
       the archive step and each step a change in force adds before a push alike; a test for its
       scenario
-- [ ] 13.51 The `MODIFIED` copies of #82's *An open condition never ends a running service*
-      and *Every open condition is readable without naming a role*: `igor conditions` prints,
-      for the spec-check and drafts conditions, no probe time and what clears each, from 14.16's
-      cure lines and 13.40's check; a service whose role a condition with no probe stops takes
-      work again once that condition clears. Build this after #82's code is on `main`. Tests for
-      the three scenarios this change adds or changes: *A stopped role leaves the service
-      running* and the spec-check and drafts listing scenarios
+- [ ] 13.51 *The listing says what clears a spec-check condition* and *The listing says what
+      clears a drafts condition* (`stuck-conditions`):
+      `igor conditions` prints, for the spec-check and drafts conditions, no probe time and what
+      clears each, and for the spec-check condition its count. For the drafts condition it
+      prints 14.16's cure lines; for the spec-check condition it says that a cycle whose start
+      passes 13.40's check clears it, and runs no check itself. Build this after #82's code is
+      on `main`. Tests for the two requirements' scenarios and for *A role the spec-check
+      condition stops leaves the service running*
 - [ ] 13.52 *No answer-only or filing mention is held for the spec-check condition* and *An
       answer-only or filing run under the spec-check condition settles nothing*: under that
       condition, each mention on an item where work may start, as #257 defines such an item,
