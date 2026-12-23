@@ -138,14 +138,19 @@
       are compared rather than asserted one at a time. Each test names its scenario with
       `@scenario seat-budget: <Scenario name>`
 - [ ] 3.5 Tests that read `deploy/igor.service` and `deploy/docker-compose.yml` and assert the
-      settings the systemd and compose requirements name (`Restart=on-failure`,
-      `RestartPreventExitStatus=78`, `RestartSec=30s`, the environment file, `restart:
-      unless-stopped`, `IGOR_REFUSAL_WAIT=1` set only in the compose file), each tagged with the
-      scenario it stands for: *systemd does not restart a refusal*, *systemd retries an exit 1
-      slowly*, *A clean exit is not restarted*, *A fix in the environment file waits for a
-      restart*, *A fix in compose's environment waits for the container to be recreated* and
-      *Compose retries a refusal more slowly each time*. Tasks 1.4 and 2.6's tests carry
-      `@scenario stuck-conditions: <Scenario name>` tags too
+      settings the requirements name. Each test is tagged with the scenario its setting stands
+      for:
+      - the unit's `Restart=on-failure` and `RestartPreventExitStatus=78`: *systemd does not
+        restart a refusal* and *A clean exit is not restarted*
+      - the unit's `RestartSec=30s`: *systemd retries an exit 1 slowly*
+      - the unit's `EnvironmentFile=` lines: *A fix in the environment file waits for a restart*
+      - the compose file's `env_file: .env`: *Recreating the container applies a fix in
+        compose's environment*
+      - the compose file's `restart: unless-stopped` and `IGOR_REFUSAL_WAIT=1`, which the unit
+        does not set: the scenario *Compose retries a refusal more slowly each time* of *Under
+        the shipped compose file, a failed start waits before it exits*
+
+      Tasks 1.4 and 2.6's tests carry `@scenario stuck-conditions: <Scenario name>` tags too
 
 ## 4. Documentation
 

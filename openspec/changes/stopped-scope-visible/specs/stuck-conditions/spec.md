@@ -36,11 +36,11 @@ condition clears: each clears as the requirement defining its kind says.
 #### Scenario: A process that cannot rewrite its serving record still stops
 
 - **WHEN** a condition on the Igor's own credential is open, and GitHub's refusal of that
-  credential has kept the process from rewriting its serving record for the 20 minutes after
-  which `role-process`'s *A serving process that cannot rewrite its record stops its workers*
-  stops it
-- **THEN** the process stops its workers and exits with status 1, as that requirement says
-- **AND** this requirement does not forbid that exit, whose cause is the age of the record and
+  credential fails the process's writes of its serving record for the time after which
+  `role-process`'s *A serving process that cannot rewrite its record stops its workers* has the
+  process stop its workers and exit
+- **THEN** the process stops its workers and exits as that requirement says
+- **AND** this requirement does not forbid that exit, whose cause is the unwritten record and
   not the open condition
 
 ### Requirement: A fix the process does not reread takes effect at a start
@@ -53,7 +53,7 @@ effect at the first start after a person has updated the server's checkout of th
 #### Scenario: A fix in the lore repository while the service runs
 
 - **WHEN** a person merges a fix to the lore repository, in a file the process reads only at
-  start, while the service runs, before #208 (`lore-pull`) is built
+  start, while the service runs
 - **THEN** the running process keeps the configuration it read at start
 - **AND** the fix takes effect when the process next starts after a person has updated the
   server's lore checkout
@@ -65,13 +65,12 @@ effect at the first start after a person has updated the server's checkout of th
 - **THEN** the running process keeps the value it read at start
 - **AND** the fix takes effect when the operator restarts the unit
 
-#### Scenario: A fix in compose's environment waits for the container to be recreated
+#### Scenario: Recreating the container applies a fix in compose's environment
 
-- **WHEN** the operator fixes the App's key path in the service's `.env` while the service runs,
-  and compose then restarts the container after a crash
-- **THEN** the restarted process still has the value the container was created with
-- **AND** the fix takes effect when the operator runs `docker compose up -d`, which recreates the
-  container
+- **WHEN** the operator fixes the App's key path in the `.env` that the shipped compose file
+  loads into the service's environment with `env_file:`, and then runs `docker compose up -d`
+- **THEN** compose recreates the container, because its configuration changed, and the process
+  that starts in the new container reads the fixed value from its environment
 
 ### Requirement: A process that refuses to start exits with status 78
 
@@ -127,14 +126,15 @@ else SHALL exit with status 78.
 ### Requirement: A start failed by an outage or a refused credential exits 1
 
 Where a start check fails because GitHub or the model provider did not answer, or because GitHub
-refused the App's credential, the process SHALL log the reason and exit with status 1, not 78,
-because its supervisor then starts it again, and a later start passes once the outage is over or
-a person has replaced the App's key. Such an exit is not a refusal.
+refused the App's credential, the process SHALL log the reason and exit with status 1. Its
+supervisor then starts it again, and a later start passes once the outage is over or a person
+has replaced the credential. Such an exit is not a *refusal*: in this capability that word
+means only a start's exit with status 78.
 
 #### Scenario: A refused App credential at start exits 1
 
 - **WHEN** GitHub refuses the App's credential as `igor serve` starts
-- **THEN** the process logs the refusal and exits with status 1, not 78
+- **THEN** the process logs that GitHub refused the credential and exits with status 1, not 78
 
 #### Scenario: A start check GitHub did not answer is not a refusal
 
@@ -235,6 +235,13 @@ once.
 - **WHEN** a container under the shipped compose file refuses a start, after a start that passed
 - **THEN** the process waits 30 seconds after logging its reason, then exits with status 78
 
+#### Scenario: The wait doubles until it reaches 30 minutes
+
+- **WHEN** a container under the shipped compose file refuses its second, its third and its
+  seventh start in a row
+- **THEN** the process waits 60 seconds at the second, 120 seconds at the third, and 30 minutes
+  at the seventh, where doubling alone would give 32
+
 #### Scenario: A start that passes resets the wait
 
 - **WHEN** a container under the shipped compose file has refused three starts in a row, and
@@ -257,11 +264,10 @@ once.
 
 ### Requirement: Every open condition is listed, role given or not
 
-`igor conditions` SHALL take a role as its one, optional argument, and SHALL list every open
-condition, of every role, whether or not a role is given. Given no role, it is a person's command
-under `surface-adapter`'s *A command that takes no role is a person's*. Given a role, it SHALL
-read the execution log as that role's GitHub App, with the credentials `igor run` uses for that
-role.
+`igor conditions` SHALL take an optional role, and SHALL list every open condition, whatever
+scope it stops, whether or not a role is given. Given no role, it SHALL read the execution log
+with the person's own `gh` login. Given a role, it SHALL read the execution log as that role's
+GitHub App, with the credentials `igor run` uses for that role.
 
 #### Scenario: A role-scoped stop is visible to somebody who did not know which role
 
@@ -314,12 +320,7 @@ defines the condition's kind says.
   defines that kind in *A read-cleared condition opens on a failing read and clears on a passing
   one*, and no condition of that kind stops a scope
 - **THEN** the listing shows the cure key, which names the seat, says the condition stops
-  nothing, and says a passing read clears it
-
-#### Scenario: A condition with no probe says what clears it
-
-- **WHEN** a read-cleared condition is listed
-- **THEN** the listing shows no probe time, and says a passing read clears it
+  nothing, shows no probe time, and says a passing read clears it
 
 #### Scenario: A refused App credential says a minted token clears it
 
@@ -341,13 +342,15 @@ defines the condition's kind says.
 
 ### Requirement: The listing shows a probe's time as when its cooldown passes
 
-For a condition that clears by a probe, the listing of `igor conditions` SHALL show, as the event
-that clears it, the instant the condition's cooldown passes. That instant is the earliest the
-probe can be due, and the listing SHALL show it unchanged while the probe is delayed past it.
+For a condition that clears by a probe item, the listing of `igor conditions` SHALL show when
+that probe can first run: the instant the condition's cooldown passes. It SHALL show that
+instant unchanged while the probe is delayed past it. For a seat's refused credential it SHALL
+instead show the probe time budget reporting shows, which #143's hourly seat probe can bring
+forward.
 
 #### Scenario: The listing says when the probe's cooldown passes
 
-- **WHEN** an open condition that clears by a probe is listed
+- **WHEN** an open condition that clears by a probe item is listed
 - **THEN** the listing shows the instant the condition's cooldown passes
 - **AND** it shows the same instant after the cooldown has passed while the probe is not yet
   due, as when a probe row, #228's record of an Igor taking a probe, still holds the condition's
