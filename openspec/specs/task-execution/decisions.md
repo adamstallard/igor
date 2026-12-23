@@ -36,6 +36,9 @@
   status read removes the record on APFS, which returns each name as it was created. On HFS+,
   which returns every name decomposed, the same setting makes status report as untracked a
   tracked file whose name HEAD holds composed, which is the usual form.
+  On darwin, the composed and the decomposed name reach one file, and `lstat` gives one device
+  and inode for both. A separate file has another inode, so comparing the two shows whether
+  a name is a tracked file's second name or a separate file's.
   The entry goes under the indexed name, and the record is recognised before any path is
   staged, because `git add` of the composed name gives the index a second entry for the same
   file, and a tree written from that index would hold the file twice.
@@ -49,4 +52,5 @@
   Evidence: measured 2026-12-23 in the same clone on APFS: with `-c core.precomposeunicode=false`, status printed nothing for the untouched file and one modified record after an edit, https://github.com/adamstallard/igor/pull/125
   Evidence: measured 2026-12-23 with git 2.56.0 in a clone on a scratch HFS+ volume, of a repository whose HEAD holds one name decomposed and another composed: reading the directory returned both names decomposed; with the default, status printed the first file as untracked under its composed name; with `-c core.precomposeunicode=false`, it printed the second as untracked under its decomposed name, https://github.com/adamstallard/igor/pull/125
   Evidence: measured 2026-12-23 in the clone on APFS: after `git add` of the composed name, `git ls-files -s` listed the same blob at stage 0 under both names, https://github.com/adamstallard/igor/pull/125
+  Evidence: measured 2026-12-23 on macOS 26.6.2, on APFS and on a scratch HFS+ volume: `lstat` of a file's decomposed name and of its composed name gave the same device and inode, and a second file in the directory gave another inode, https://github.com/adamstallard/igor/pull/125
   Evidence: git's documentation says of `core.precomposeUnicode` that "This option is only used by Mac OS implementation of Git", read 2026-12-23, https://git-scm.com/docs/git-config#Documentation/git-config.txt-coreprecomposeUnicode

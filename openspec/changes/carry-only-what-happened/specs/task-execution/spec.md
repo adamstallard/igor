@@ -4,13 +4,17 @@
 
 The commit that execution publishes as a run's artifact SHALL write a file or remove a path,
 each of which is an *entry*, only where the worker edited, created or removed that path, or
-where a merge of the base branch that execution made in the working tree changed it.
+where execution's own merge of the base branch into the working tree changed it. That commit
+SHALL remove a path only where the worker or execution's merge removed the path.
 
 #### Scenario: A file the worker did not touch
 
-- **WHEN** execution's read of the working tree reports a change to a path that the worker did
-  not edit, create or remove, and that no merge execution made in the working tree changed
-- **THEN** the artifact carries no entry for it
+- **WHEN** git reports a change to a path that the worker did not edit, create or remove, and
+  that execution's merge of the base branch, if it made one, did not change; one such case is
+  a tracked file whose name git reports in a Unicode normalisation form other than the one
+  the index holds
+- **THEN** execution's read of the working tree does not count git's report as a change
+- **AND** the artifact carries no entry for the path
 
 #### Scenario: A base change carried through a resolution
 
@@ -19,18 +23,12 @@ where a merge of the base branch that execution made in the working tree changed
 - **THEN** this requirement allows an entry for that path
 - **AND** the capability's other requirements decide whether the artifact carries one
 
-#### Scenario: A merge the code host makes
-
-- **WHEN** the code host merges the base branch into the artifact's branch, which the Igor
-  asks of it under *A published artifact is kept mergeable*
-- **THEN** this requirement forbids none of the base's changes that the host's merge commit
-  brings onto the branch, because execution wrote no entry for them
-
 #### Scenario: A path that is not a regular file
 
-- **WHEN** execution cannot read a path as a file because it is not a regular file, as a
-  directory is not, and the worker did not touch the path, and the path is not a submodule
-  that a merge left in conflict
+- **WHEN** execution cannot read a path, because the path is neither a regular file nor any
+  other kind of path that a requirement of this capability has execution read, and the worker
+  did not edit, create or remove the path, and the path is not a submodule that a merge left
+  in conflict
 - **THEN** the artifact neither writes the path nor removes it, because failing to read a path
   does not show that the worker removed it
 - **AND** a path the worker did touch is outside this scenario
@@ -40,11 +38,11 @@ where a merge of the base branch that execution made in the working tree changed
 - **WHEN** execution comes to publish for a run, and a merge it made has left a submodule in
   conflict in the working tree
 - **THEN** the scenario *A path that is not a regular file* does not apply to the submodule
-- **AND** two other requirements of this capability decide what is published, *A path the Igor
-  must not stage is never published* and *A path the Igor must not stage stops a run holding
-  its claim*: where the Igor still holds its claim on the run's item, nothing is published and
-  the item is handed off, and where it lost the claim, the draft it publishes holds no entry
-  for the submodule
+- **AND** what is published for the run is decided by two other requirements of this
+  capability, whose scenarios state the outcome for a run that still holds the claim on its
+  item and for a run that lost it: *A path the Igor must not stage is never published*, and
+  *A path the Igor must not stage stops a run holding its claim*, a title that means a run
+  which holds its claim
 
 #### Scenario: A run in which the worker changed nothing
 
