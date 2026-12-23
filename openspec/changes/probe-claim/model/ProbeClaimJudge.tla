@@ -2,11 +2,11 @@
 (**************************************************************************)
 (* How a condition's probe items settle it when more than one is taken in *)
 (* one cooldown. The OpenSpec change `probe-claim` allows that, and these *)
-(* of its requirements specify how those probe items are judged: "A       *)
-(* condition's probe items are judged together", "A cooldown's probe      *)
-(* items are judged once no probe row can still land", "A judging read is *)
-(* made after the probe settle interval and is fresh", "A cooldown's      *)
-(* judgement is a row in the execution log", "A run row settles only as   *)
+(* are among its requirements on how those probe items are judged: "A     *)
+(* condition's probe items are judged together", "A judging read is made  *)
+(* after the probe settle interval and is fresh", "A cooldown's judgement *)
+(* is a row in the execution log", "A probe row that the judgement row    *)
+(* leaves out has ended", "A run row settles only as                      *)
 (* its probe row's end", "In a stopped scope, only probe runs settle its  *)
 (* condition" and "A stop ends the runs under way in its scope as        *)
 (* handoffs".                                                             *)
@@ -476,12 +476,13 @@ TypeOK ==
 \* a probe row the judgement counts has not ended, nor once a weighed probe run
 \* row met the condition.
 \*
-\* Requirements "A cooldown's probe items are judged once no probe row can
-\* still land", with its scenario "A late probe row is judged with the others",
-\* whose probe settle interval the variable waited stands for, assumed rather
-\* than checked; and "A judging read is made after the probe settle interval
-\* and is fresh", with its scenario "A judging read shows a probe row landed
-\* before it": once judged, no run row in the log names a probe row the
+\* The second clause checks requirement "A condition's probe items are judged
+\* together" again, in its scenario "A probe item still running is judged with
+\* the others". The variable waited stands for that scenario's probe settle
+\* interval, which is assumed rather than checked. The clause also checks
+\* requirement "A judging read is made after the probe settle interval and is
+\* fresh", with its scenario "A judging read shows a probe row landed before
+\* it". It says: once judged, no run row in the log names a probe row the
 \* judgement does not count, so no probe item taken after the judging read has
 \* a run, and the log still gives the judgement's verdict. Requirement "A run
 \* row settles only as its probe row's end" is why a run row after a lapse row or
@@ -502,10 +503,9 @@ JudgedTogether ==
 JudgementsAgree ==
     \A k, n \in Idx(log, "judge") : log[k].out = log[n].out
 
-\* Requirements "A cooldown's probe items are judged once no probe row can
-\* still land", "A cooldown's judgement is a row in the execution log" and "A
-\* probe row its cooldown's judgement row omits has ended", with the scenarios
-\* "A row given up before judging does not reopen it" and "A probe row that lands
+\* Requirements "A cooldown's judgement is a row in the execution log" and "A
+\* probe row that the judgement row leaves out has ended", with the scenarios
+\* "A probe row given up before judging leaves the judgement" and "A probe row that lands
 \* after the judgement row is given up": a reader that finds
 \* the cooldown judged finds it judged, with the same verdict, at every later
 \* step, whatever rows land after. With JudgeRow TRUE, the judged part holds

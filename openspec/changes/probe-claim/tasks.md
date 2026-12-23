@@ -136,9 +136,7 @@
 - [ ] 2.10 Once an Igor has read a probe run row of the cooldown that met the condition or
       counted as clearing, have it bid for that condition's probe no more, and judge the cooldown's probe items no sooner than task
       2.12 allows. Never reopen a judgement: a probe row given up before
-      the judgement takes no item, even where it lands after. Tests: *A late probe row is judged
-      with the others*, *No bid follows a settling run row* and *A row given up before judging
-      does not reopen it*
+      the judgement takes no item, even where that row lands after the judgement. Tests: *A probe item still running is judged with the others*, *No bid follows a settling run row* and *A probe row given up before judging leaves the judgement*
 - [ ] 2.11 The Igor that judges appends a judgement row of a new kind, naming the condition key,
       the occurrence row that started the cooldown, the verdict and every probe row of the cooldown its read showed. `conditionOf` takes the
       verdict from the first judgement row of the cooldown in storage order, and treats a probe

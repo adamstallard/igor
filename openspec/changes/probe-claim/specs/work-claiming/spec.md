@@ -5,9 +5,9 @@
 After claiming, an Igor SHALL wait a configurable claim settle interval, re-read the item, and
 stand down if another party holds it. Standing down MUST remove whatever still names the Igor as
 holder, and MUST NOT remove anything naming another party. On a single-valued holder field the
-losing Igor posts a short reply saying it gives up its claim on the item, and changes nothing else.
-For an item a person handed to it, an Igor SHALL begin work without waiting the claim settle
-interval.
+losing Igor, standing down, posts a short reply saying it is handing the item back, and changes
+nothing else.
+An item a person directed to the Igor through the holder field waits no claim settle interval.
 
 #### Scenario: Claim confirmed
 

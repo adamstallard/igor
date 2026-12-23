@@ -16,12 +16,12 @@ in code.
 
 ### Requirement: Timing values are configurable with stated defaults
 
-Each of the two intervals this spec defines SHALL be configurable and SHALL have a default, since an unstated default is a
+Every interval this capability defines SHALL be configurable and SHALL have a stated default, since an unstated default is a
 value someone guesses differently each time: a **claim settle interval** of 10 seconds before a
 claim is verified, and a stopped item's **cooldown**, not a condition's, of 1 hour before it returns to the pool.
 
-The two defaults are starting points to tune against observation, not derived values, and Igor's
-documentation of role configuration SHALL say so.
+These defaults are starting points to tune against observation, not derived values, and SHALL be
+recorded as such wherever they are stated.
 
 #### Scenario: Default applied when unset
 
