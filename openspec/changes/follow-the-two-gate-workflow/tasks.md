@@ -827,16 +827,19 @@ Code is cited by file and name; line numbers drift.
       reason that needs a person, or whose run failed on its seat, ends the run without
       publishing at once, save an archive step, which waits as 13.59 has it whatever the cause
       (9.3), and for which the handoff is posted only where its wait ends with the step still
-      refused. Tests for each scenario of the requirement and for *The read
-      is a new run for the gate*
-- [ ] 13.38 Build eleven requirements of `two-phase-workflow` and four of `seat-budget`, some of
+      refused. This task also builds *At the reserve line a run goes on only by an
+      admitted call*: `budgetGate` judges each step after the worker as it judges a new run, and on a
+      seat at or past its reserve line admits only the calls that 13.38's **Admissions** let through: a
+      fix round and the read after it on the seat of the read before the fix round, and each
+      other such call on the seat of the model run before it. Tests for each scenario of that requirement and of *A
+      refused read waits in silence only where the wait ends by itself*
+- [ ] 13.38 Build eleven requirements of `two-phase-workflow` and three of `seat-budget`, some of
       them through the two admissions that **Admissions** below has `budgetGate` make (first, a
-      read with its fix round; second, a step's call, the archive step and the read after the
+      fix round and the read after it, each with the read that reported the findings; second, a step's call, the archive step and the read after the
       archive, each with the model run before it). From `seat-budget`: *A call admitted with the
       run before it may spend into the reserve*, *Some seats refuse even a call admitted with the
-      run before it*, and *`budget_share` is a ceiling, not a reservation* and *The reserve is
-      untouchable*, each of which admits the calls that *A call admitted with the run before it may spend into
-      the reserve* admits. From `two-phase-workflow`: *A
+      run before it* and *An admitted call is excepted from the ceiling and the line* (the ceiling is
+      a role's `budget_share`, the line a reserve line, the seat's or the role's). From `two-phase-workflow`: *A
       write is not made twice, and a long rate limit ends its tries*, *A state-branch write that
       lost a race is made again*, *A step the gate still refuses costs the run and not the
       item*, *A step that a stop or a lost claim ends has not refused the text*, *A refused text
@@ -941,11 +944,14 @@ Code is cited by file and name; line numbers drift.
       The body gets 14.9's line once for each such person. 14.9's lines come directly beneath
       the first text of 14.2 at phase one, and first among the body's visible lines past phase
       one.
-      Tests for each scenario of the eleven `two-phase-workflow` requirements, for each scenario
-      of the four `seat-budget` requirements save *A fix round does not run on a seat whose file
-      was removed*, which 13.49 tests, for `budgetGate` refusing a call admitted with the run
-      before it on a seat a worker running now spends from, and for *A run still going is not
-      resumed beside itself* and *A read that waits for budget holds no watermark back*
+      Tests for each scenario of the eleven `two-phase-workflow` requirements, and for two scenarios of
+      *A resume for a read and a late request for review pass the item's gates*, which 13.27
+      builds and whose two scenarios here need this task's admissions: *A run still going is not resumed beside itself* and *A read that waits for
+      budget holds no watermark back*. Tests for each scenario of the three `seat-budget` requirements this change
+      adds, save *A fix round does not run on a seat whose file was removed*, which 13.49 tests.
+      *Some seats refuse even a call admitted with the run before it* has no scenario for a seat
+      that a worker running now spends from, so one more test covers it: on such a seat
+      `budgetGate` refuses a call that it would otherwise let through
 - [ ] 13.39 *A role that may open only drafts hands off where the host offers none*
       (`two-phase-workflow`), and `stuck-conditions`' *The first refused draft opens the drafts
       condition*, *A draft-only role on a repository without drafts is a condition on the role*,
@@ -978,11 +984,9 @@ Code is cited by file and name; line numbers drift.
       13.26 names both cures: installing spec-check, and an `openspec` new enough. Build *Only a handoff that defers the item answers a mention whose run has not replied* in the code that composes the handoffs of 13.11, 13.2, 13.22, 13.36 and 13.49. Tests for the scenarios of these requirements
 - [ ] 13.30 Before archiving this change, edit the two requirements of `role-config` that its
       delta restates in full (the key list and the merge rules) so that they also hold whatever a change archived before this one has added to those
-      requirements on `main` by then; #143's key `reserve` is one such addition. The key `workers` is another: #242 adds it, so merge `workers` into each of those two
-      requirements where `main` holds it by then. Do the same for the two
-      `seat-budget` requirements the delta restates in full, *`budget_share` is a ceiling, not a
-      reservation* and *The reserve is untouchable*, which #143 and #171 also modify. Issue #204
-      lists these hand merges; do whatever else it lists for this change
+      requirements on `main` by then; #143's key `reserve` is one such addition, and #242's key `workers` is another: give each of those two
+      requirements every such key, with the merge kind `main` then states for it. Issue #204
+      lists these hand merges; do every other step it lists for this change
       before the archive too
 - [ ] 13.31 *The consistency read is spec-check's read of
       a change against everything else*: the read's prompt (13.10, 13.13) says to use the

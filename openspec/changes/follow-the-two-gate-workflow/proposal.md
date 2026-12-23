@@ -1,6 +1,7 @@
 Builds on: rename-arrives-whole (adamstallard/igor#120)
 Builds on: worker-user (adamstallard/igor#175)
 Builds on: probe-claim (adamstallard/igor#228)
+Builds on: read-seat-windows-from-the-stream (adamstallard/igor#143)
 Builds on: stopped-scope-visible (adamstallard/igor#82)
 Builds on: provenance-names-its-source (adamstallard/igor#100)
 Builds on: one-process-per-role (adamstallard/igor#242)
@@ -100,14 +101,22 @@ measured yet, each with a fallback.
   that can no longer merge already is. The same holds for its own artifact past phase one that
   carries a change request, and any own two-phase artifact on which a consistency read is due.
 
-This change is stacked on nine open changes, as this proposal's `Builds on:` lines say: #120,
-#175, #228, #82, #100, #242, #140, #257 and #141. It lists each change whose text its deltas
-need in force, such as #120 for its rules on a path a run that lost its claim cannot read and
-#242 for `role-process`'s adoption of a dead process's claims. It also lists each change that a
-listed one rests on: #100 only because #140 rests on it, and #242 also because #257 does. It cites #171,
-#174 and #143 without a `Builds on:` line: it needs none of their text in force to archive, and
-each archives before it in issue #204's
-order, so citing them is allowed.
+This change is stacked on ten open changes, which this proposal's `Builds on:` lines name: #120,
+#175, #228, #143, #82, #100, #242, #140, #257 and #141. Each must be archived into `main`'s specs
+before this change archives. A change is listed where this change's deltas modify its
+requirements, state an exception to one of them or rely on them, and also where another listed
+change builds on it. Three of the ten, as examples:
+
+- This change relies on #120's rules for a file in a run's tree that the run cannot read once it
+  has lost its claim: such a run leaves the file out and names it in the comment it posts.
+- This change's `seat-budget` delta states an exception to #143's *`budget_share` is a ceiling,
+  not a reservation* and *The reserve is untouchable*, and this change's `two-phase-workflow`
+  delta states an exception to #143's *Reaching the line ends no worker run under way*.
+- This change relies on #242's `role-process` rules, under which a process adopts a dead
+  process's claims.
+
+#100 is listed only because #140, another listed change, builds on it. #242 is listed for that
+kind of reason too, since #257 builds on it, as well as because this change relies on it.
 
 One of #175's rules reaches a file this change adds. Phase two's archive step lists in one file the issues to open for unfinished tasks, and the loop reads that file.
 #175's `worker-user` has the Igor refuse any file from a worker that is a link, so that a

@@ -2702,19 +2702,33 @@ refused read waits in silence only where the wait ends by itself* has one posted
 - **THEN** no review is requested, and nothing is posted on the pull request or on the item
 - **AND** the item is not deferred
 
-#### Scenario: The read is a new run for the gate
-
-- **WHEN** an item's worker run has ended, the one seat serving the role has since used up the
-  headroom the gate allows it, and its usage window has not reset
-- **THEN** the gate refuses the read as it would refuse any new run, since the read is not the
-  worker's run still going, whatever #143 says of an item already running when its seat reaches
-  #143's reserve line
-
 #### Scenario: A fix round cut off leaves no half-made edit
 
 - **WHEN** the read has reported findings, and a seat's limit cuts the fix round off after it
   edited one file
 - **THEN** that edit is discarded, and the run's tree holds only what the worker committed
+
+### Requirement: At the reserve line a run goes on only by an admitted call
+
+Where a seat's reading is at or past its reserve line, the gate SHALL refuse a two-phase run's
+next model step on that seat as it would a new run, unless `seat-budget`'s *A call admitted with
+the run before it may spend into the reserve* admits the step. A run refused for the hour it
+may wait ends unpublished, so the line ends work an item's run has begun: an exception to #143's
+*Reaching the line ends no worker run under way*, read as covering an item's whole run.
+
+#### Scenario: The read is a new run for the gate
+
+- **WHEN** an item's worker run has ended, and the reading of the one seat serving the role has
+  since reached its reserve line
+- **THEN** the gate refuses the read as it would refuse any new run, for the reserve line as for
+  any other cause of refusal, since the read after a worker's run is not among the calls that *A call admitted with the run before it may spend into
+  the reserve* admits
+
+#### Scenario: A read the line refuses for the hour ends the run
+
+- **WHEN** a run's worker has committed, and the reading of the role's one seat stays at or past
+  its reserve line for the hour the run waits for its read
+- **THEN** the run ends without publishing
 
 ### Requirement: A pull request waiting for its read is resumed for the read
 
