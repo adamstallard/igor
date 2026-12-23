@@ -39,9 +39,10 @@
   On darwin, the composed and the decomposed name reach one file, and `lstat` gives one device
   and inode for both. A separate file has another inode, so comparing the two shows whether
   a name is a tracked file's second name or a separate file's.
-  The entry goes under the indexed name, and the record is recognised before any path is
-  staged, because `git add` of the composed name gives the index a second entry for the same
-  file, and a tree written from that index would hold the file twice.
+  The entry goes under the indexed name. The untracked status record for the composed name
+  is recognised before any path is staged, because on darwin `git add` of the composed name
+  gives the index a second entry for the same file, and a tree written from that index would
+  hold the file twice.
   A file the worker creates under the other form of a tracked name is not taken for the
   tracked file where the two are separate files. Only git on Mac OS converts names: elsewhere
   git compares names as bytes, and a filesystem that does the same holds both forms as two
@@ -54,6 +55,8 @@
   Evidence: measured 2026-12-23 in the clone on APFS: after `git add` of the composed name, `git ls-files -s` listed the same blob at stage 0 under both names, https://github.com/adamstallard/igor/pull/125
   Evidence: measured 2026-12-23 on macOS 26.6.2, on APFS and on a scratch HFS+ volume: `lstat` of a file's decomposed name and of its composed name gave the same device and inode, and a second file in the directory gave another inode, https://github.com/adamstallard/igor/pull/125
   Evidence: git's documentation says of `core.precomposeUnicode` that "This option is only used by Mac OS implementation of Git", read 2026-12-23, https://git-scm.com/docs/git-config#Documentation/git-config.txt-coreprecomposeUnicode
+  Evidence: measured 2026-12-23 on Linux 7.0.14 in three `alpine:3` containers, with the working tree on overlay in one, on ext4 in one and on tmpfs in one, with git 2.56.1 and again with git 2.54.1, for a file whose name HEAD holds decomposed: a fresh clone's config held no `core.precomposeunicode`, and setting it to `true` or to `false` changed no output of status, `ls-files`, `ls-tree` or `add`; status printed nothing for the untouched file and one modified record, under the decomposed name, after an edit; `git add` of the composed name, which named no file, left the index as it was, https://github.com/adamstallard/igor/pull/125
+  Evidence: measured 2026-12-23 in the same three containers, with both versions of git, in a clone made as the Igor makes one: `lstat` of the composed name raised `FileNotFoundError` until the measuring script created a file under that name; the two names were then two files, with different inodes and their own contents, on all three filesystems; status printed the composed name as untracked, beside a modified record for the decomposed name once the file under the decomposed name was edited; `git add` of the composed name gave it an index entry of its own, with its own blob, https://github.com/adamstallard/igor/pull/125
 
 - **Rationale: An untouched file is not carried, whatever staging stores.**
   Without this requirement, an artifact can carry a file nobody edited with every line

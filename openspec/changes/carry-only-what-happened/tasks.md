@@ -10,10 +10,15 @@
 
 - [ ] 2.1 In `changes()` (`src/worktree.ts`), find each untracked status record that names a
       file the index already holds under the other Unicode normalisation form of its name:
-      composed, with `é` as one character, or decomposed, with `e` and a combining accent. Such
-      a record's name equals an indexed name once both are normalised, and `lstat` gives one
-      device and inode for the two names. The record yields no entry. If the worker changed
-      the file, the status record git prints under the indexed name yields the one entry
+      composed, with `é` as one character, or decomposed, with `e` and a combining accent. A
+      record is such a record when its name equals an indexed name once both are normalised
+      and `lstat` of the two names gives one device and inode. Where `lstat` gives the two
+      names different inodes, the record names a separate file and is read as any other
+      untracked record. On darwin the two names give one inode. On Linux, measured on overlay,
+      ext4 and tmpfs, they did not: `lstat` of the composed name failed until a file was
+      created under it, and then gave another inode. A record found this way yields no entry.
+      If the worker changed the file, the status record git prints under the indexed name
+      yields the file's only entry
 - [ ] 2.2 Read the indexed names with `git ls-files -z`, and only when an untracked record's
       name holds a byte outside ASCII, so that a run with no such name makes no second read
 - [ ] 2.3 Never normalise or decode a name that is not valid UTF-8 for this comparison: compare
@@ -21,8 +26,20 @@
 - [ ] 2.4 Where this section is built on the code of the change `carry-what-a-tree-holds`
       ([#137](https://github.com/adamstallard/igor/pull/137)), in which `changes()` stages each
       changed path with `git add`, find those records before `changes()` stages any path:
-      staging the second form of a name gives the index a second entry for the file. On code
-      without #137, `changes()` stages nothing and this task asks nothing
+      on darwin, staging the name such a record holds gives the index a second entry for the
+      file. On code without #137, `changes()` stages nothing and this task asks nothing
+- [ ] 2.5 Before building 2.1, measure two cases on Linux that the measurements behind this
+      section left out:
+      - a directory with case folding turned on through `chattr +F`, which ext4 and tmpfs
+        offer. Such a directory also normalises Unicode names. Measure whether the two forms
+        of a name reach one file there, and what status and `lstat` then give;
+      - a run in which the worker removes the tracked file and creates a file under the other
+        form of its name. The indexed name then has no file, and `lstat` of a name with no
+        file fails. Measure what status prints, and decide from it what 2.1's comparison does
+        when `lstat` of the indexed name fails.
+
+      Record each result as Evidence in the Rationale entry for *One file on disk yields one
+      entry*, and correct the text of tasks 2.1 and 3.5 where a result contradicts it
 
 ## 3. Tests of section 2
 
@@ -36,12 +53,14 @@
 - [ ] 3.4 A run whose changed names are plain ASCII, or hold accented characters only in
       composed form, publishes what it published before
 - [ ] 3.5 The worker creates a file whose name is the other form of a tracked file's name, on a
-      filesystem that keeps the two as separate files, as Linux filesystems do: the artifact
-      adds the created file under its own name
-- [ ] 3.6 Tests 3.1 and 3.2 run on every platform. Off darwin, git does not convert names, so
-      each passes with or without section 2's code, and says so in its output. Test 3.5 cannot
-      run where the filesystem treats the two forms as one name, and says there that it did not
-      run, and why
+      filesystem that keeps the two as separate files, as overlay, ext4 and tmpfs did on Linux
+      when measured: the artifact adds the created file under its own name
+- [ ] 3.6 Tests 3.1 and 3.2 run on every platform. Off darwin, git does not convert names, as
+      git's documentation says and as measured on Linux with git 2.56.1. So off darwin tests
+      3.1 and 3.2 each pass with or without section 2's code, and each says in its output
+      that on this platform it does not test that code. Test 3.5 cannot
+      run where the filesystem treats the two forms as one name, as on darwin, and says there
+      that it did not run, and why
 - [ ] 3.7 A mutation check on darwin: remove section 2's code and confirm 3.1 and 3.2 go red
 
 ## 4. Entries a merge accounts for
