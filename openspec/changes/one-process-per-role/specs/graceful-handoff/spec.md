@@ -2,12 +2,11 @@
 
 ### Requirement: An Igor never goes silent on a claimed item
 
-Where an Igor stops work it has claimed **of its own accord** — exhaustion, unrecoverable failure,
-or any condition it detects itself — it SHALL post a handoff to the item before releasing. A stop
-directed at the Igor is exempt: it releases at once, announced by a stop receipt. A serving
-process that stops because it cannot rewrite its serving record, or because another process wrote
-it, is exempt too: it posts nothing, and the next process to take over adopts its claims
-(`role-process`).
+Where an Igor stops work it has claimed **of its own accord**, such as on exhaustion or failure,
+it SHALL post a handoff to the item before releasing. On a stop directed at it, the Igor instead
+releases at once, with a stop receipt that names any partial work in one line. A serving process
+that stops because it cannot rewrite its serving record, or because another process wrote it,
+posts nothing, and the next process to take over adopts its claims (`role-process`).
 
 #### Scenario: Handoff posted on exhaustion
 
@@ -33,6 +32,6 @@ it, is exempt too: it posts nothing, and the next process to take over adopts it
 #### Scenario: A stand-down leaves its claims to the next process
 
 - **WHEN** a serving process stops because it cannot rewrite its serving record, with three items
-  claimed
+  claimed, none of them handed to the Igor by a person
 - **THEN** it posts nothing on them, and the process that next takes over the role works each
   again or gives it back out loud

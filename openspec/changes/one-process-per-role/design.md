@@ -222,13 +222,13 @@ behind it.
     the process's running workers do not hold (task 6.9). Until then the in-force *first seat in
     that list with headroom* reads as if a busy seat were chosen; role-process's seat rule governs.
     *Can wait.*
-28. **Where `workers` is 2 or more, a role whose
-    `igor-worker-<role>-<workers>` would pass 32 characters is refused at load.** Linux refuses to
-    create such a user, so the role would otherwise fail at its first worker, after it had
-    claimed. #175's check, a role name of at most 20 characters, stays for every role; this one
-    is stricter only for several workers. `igor-worker-` takes 12 characters and `-<k>` two or
-    more, so a role name may have at most 18 characters for up to 9 workers, and 17 for 10 to 99.
-    *One good option.*
+28. **Where `workers` is 2 or more, a role whose `igor-worker-<role>-<workers>` would pass 32
+    characters is refused when `igor serve` starts.** Linux refuses to create such a user, so
+    without this check the first item given to a slot with too long a name would fail after it was
+    claimed. #175's check, a role name of at most 20 characters, stays for every role; this one is
+    stricter only for several workers. `igor-worker-` takes 12 characters and `-<k>` two or more,
+    so a role name may have at most 18 characters for up to 9 workers, and 17 for 10 to 99. *One
+    good option.*
 29. **What Igor guarantees about a worker is stated as properties, not as Linux users.** #175's
     *The worker runs as a separate, unprivileged user* already keeps a worker from the Igor's
     credentials and from another role's worker; *Every worker is kept apart and can be ended*
@@ -327,8 +327,6 @@ guard, and TLC finds a violation in it:
 - **Open pull requests overlap this change.** #204 orders the archives. The pull requests below
   archive after this change, so each one's copy of a shared requirement must carry this change's
   text:
-  - #257 (`mention-work`) modifies work-triage's *An item held by another party is never a
-    candidate*.
   - #150 (`follow-the-two-gate-workflow`) modifies graceful-handoff's *An Igor never goes silent
     on a claimed item*.
   - #106 (`role-keyed-watermark`) modifies *Watermarks reduce reconsideration without governing
@@ -351,13 +349,11 @@ guard, and TLC finds a violation in it:
   hand they survive. Task 2.5 kills them at takeover. Without it, the restart's fast takeover
   would remove their trees while they went on spending seats.
 - **A paused `igor serve`'s workers can run beside a process on another host that took over**, each working the same item, until they end (*What the model assumes*).
-- **A worker that could write the lock directory could delay a restart.** By changing the
-  directory's id, it would make a restart from that checkout watch for 30 minutes instead of
-  taking over; and since the restart's trees would then be named for an id that no longer matches,
-  they would be left to the age-based sweep. No requirement here or in
-  #175 keeps an `igor serve` worker from writing it: #175's write barrier names the lore
-  checkout, not a directory beside it. An `igor run` worker, which #175 always runs as the
-  Igor's own user, can write it; decision 3 accepts that, since `igor run` is a dev tool.
+- **An `igor run` worker can write the lock directory.** It runs as the Igor's own user, not as a
+  worker user, so *A starting process first takes its role's lock* does not keep it out. By
+  changing the directory's id it could make a restart watch for 30 minutes, and leave the trees
+  its predecessor left to the age-based sweep. Decision 3 accepts that, since `igor run` is a dev
+  tool.
 - **The takeover kill is by worker user, not by process group.** It reaches every process of the
   role's slot worker users on the host, including the workers of a paused process from another
   checkout on the same host, which is the intent: that process has been replaced. A process group
@@ -376,10 +372,13 @@ guard, and TLC finds a violation in it:
 ## Open Questions
 
 None for Adam. The refused-credential stand-down in *Risks* is open for this change's and #82's
-authors. Three facts the design relies on are unmeasured, each with a task that measures it
-before the code depends on it:
+authors. Four facts the design relies on are unmeasured, each with a task that measures it before
+the code depends on it:
 - whether the clock behind the age check counts a suspend (task 2.3, decision 21);
 - whether the lock is exclusive on a bind mount and on Docker Desktop's file sharing (task 2.4);
+- whether the Contents API lets only one of two concurrent writes with the same `sha`, or of two
+  creations of one file, land (task 2.7). If both can, the serving record is written instead by
+  pushing a commit, since GitHub refuses a push that is not a fast-forward;
 - whether the Contents API answers *branch moved* differently from *file changed* (task 2.6). If
   it does not, then after either refusal the process reads the file again and re-applies its
   change, except for the serving record. That is safe for any file, since the change is re-applied

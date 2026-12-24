@@ -18,15 +18,20 @@ Every task here is built and pushed on this branch once the specification is app
 - [ ] 2.3 Measure the age of the process's last landed record write on the larger of elapsed
   monotonic and elapsed wall-clock time, and test it across a suspend on the target hosts.
 - [ ] 2.4 Keep the lock directory on storage that outlives a restart: beside the lore clone on a
-  host, and on the bind-mounted volume under Compose. Measure that the lock is exclusive on each
-  shipped deployment (local disk, a bind mount, Docker Desktop file sharing); where it is not,
-  `docs/deployment.md` says that deployment cannot run `igor serve`.
-- [ ] 2.5 At takeover, on the process's host, kill every process of each of the role's slot worker users, through #175's
-  kill by worker user, before removing a tree or starting a worker.
+  host, and on the bind-mounted volume under Compose. No worker user can write it. Measure that
+  the lock is exclusive on each shipped deployment (local disk, a bind mount, Docker Desktop file
+  sharing); where it is not, state in `docs/deployment.md` that such a deployment cannot run `igor
+  serve`.
+- [ ] 2.5 At takeover, on the process's host, kill every process of each of the role's worker
+  users that exist, slots above the current `workers` included, as #175 kills every process a
+  worker user owns, before removing a tree or starting a worker.
 - [ ] 2.6 Measure how the Contents API answers a write refused because the branch moved and one
   refused because the file's `sha` changed, and, for files other than the serving record, retry
   only the first. Where the API answers both alike, after either refusal read the file again and
   re-apply the change.
+- [ ] 2.7 Measure whether two concurrent Contents API writes with the same `sha`, or two creations
+  of one file, can both land. If they can, write the serving record by pushing a commit instead,
+  since GitHub refuses a push that is not a fast-forward.
 
 ## 3. Startup guard and takeover
 
@@ -36,10 +41,17 @@ Every task here is built and pushed on this branch once the specification is app
 - [ ] 3.2 Take over with one write conditional on the record read at start; exit 78
   where it fails because the record changed, and exit 1 where the record cannot be read or the
   write gets no answer.
-- [ ] 3.3 Log a refusal in this form, which may be reworded but must name both processes:
+- [ ] 3.3 Log a refusal in this form, which may be reworded but must name the other process:
 
   ```text
   refusing to start: another process serves <role> (host <host>, pid <pid>, start id <id>); stop it, or wait for its record to stop changing
+  ```
+
+  A process that cannot take the lock has not read the record, so it logs this instead, also
+  rewordable:
+
+  ```text
+  refusing to start: another process holds the lock for <role> in <lock directory>; stop it first
   ```
 
 ## 4. Serving
@@ -60,8 +72,8 @@ Every task here is built and pushed on this branch once the specification is app
   label that the Igor's own bot account added, whatever the watermark.
 - [ ] 5.2 For each: where a stop was said since the Igor's latest claim message there, remove the
   label and post a stop receipt. Where the item has the Igor's open pull request, bring it up to
-  date and give the claim back, keeping a person's label. Triage any other item again, then work
-  it under a fresh claim message or give the claim back with a comment saying why.
+  date and give the claim back. Triage any other item again, then work it under a fresh claim
+  message or give the claim back with a comment saying why.
 - [ ] 5.3 Remove every tree named for the role and this process's lock directory, with its
   outbox, whatever its age; leave every other tree, `igor run`'s included, to the sweep at the
   abandoned-tree threshold.
@@ -71,8 +83,9 @@ Every task here is built and pushed on this branch once the specification is app
 - [ ] 6.1 Replace the cycle's sequential item loops with dispatch to worker slots `1..workers`:
   claim and start each item in the cycle's order while a slot and a seat are free, without
   awaiting the worker; hold the watermark below items left unclaimed.
-- [ ] 6.2 Keep the in-flight set; pass its items over before triage, and leave a stop on one to
-  its run (no idle-stop receipt from the cycle).
+- [ ] 6.2 Keep the set of items workers are working. Before triage, skip those items and every
+  adopted item waiting for a slot or a seat. Leave a stop on an item being worked to its run, and
+  post no receipt for it from the cycle. Answer a stop on a waiting item at once.
 - [ ] 6.3 Make the budget gate choose, per item, the first seat in order with headroom and no
   running worker of the process.
 - [ ] 6.4 Count surface failures in the order runs end, each toward the cycle running when it
@@ -90,9 +103,9 @@ Every task here is built and pushed on this branch once the specification is app
   the unit every slot's group in `SupplementaryGroups` and every slot's home in `ReadWritePaths`.
 - [ ] 6.9 Once #171 is on `main`, add to this change a `MODIFIED` *A role draws on the seat with
   the most headroom* that chooses among the seats the process's running workers do not hold.
-- [ ] 6.10 Where `workers` is 2 or more, refuse a role at
-  load where `igor-worker-<role>-<workers>` passes 32 characters, naming the role and the limit;
-  keep #175's refusal to start where a role's worker user does not exist.
+- [ ] 6.10 Where `workers` is 2 or more, refuse to start `igor serve` for a role where
+  `igor-worker-<role>-<workers>` passes 32 characters, naming the role and the limit; keep #175's
+  refusal to start where a worker user does not exist, and apply it to every slot's user.
 - [ ] 6.11 Test that a local worker meets *Every worker is kept apart and can be ended*: it
   cannot read the App's private key or a token the process holds, nor another slot's tree, and
   ending its run ends every process it started.
@@ -131,6 +144,12 @@ Every task here is built and pushed on this branch once the specification is app
   ```text
   Do not point `igor run` at a role a process serves: the two claim with the same label and cannot tell their claims apart.
   ```
+
+- [ ] 8.3 `docs/architecture.md` §5.0.2, *State is a cache; correctness never depends on it*: say
+  that the serving record is the exception, since it keeps a second process out.
+- [ ] 8.4 `docs/deployment.md`, the troubleshooting row *an item was claimed and nothing
+  happened*: add as a cause a process that stopped because it could not rewrite its serving
+  record. The next process to start adopts its claims.
 
 ## 9. Tests
 

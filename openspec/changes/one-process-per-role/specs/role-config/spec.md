@@ -25,22 +25,23 @@ it. `igor role explain` SHALL report the effective value and the level it came f
 ### Requirement: A role whose worker user names would be too long is refused
 
 Where `workers` is 2 or more, so that `igor serve` runs workers on its host as several worker
-users (`role-process`), loading a role SHALL refuse it where `igor-worker-<role>-<workers>` would
-pass Linux's 32-character limit on a user name, naming the role and the limit, and nothing SHALL
-start for it. With one worker, loading refuses no name for its length. #175 refuses the start
-instead, where `igor-worker-<role>` does not exist.
+users (`role-process`), `igor serve` SHALL refuse to start for a role where
+`igor-worker-<role>-<workers>` would pass Linux's 32-character limit on a user name, naming the
+role and the limit. With one worker there is no such user name, and this check does not apply.
 
 #### Scenario: A long role name with two workers is refused
 
 - **WHEN** a role named `documentation-writer` sets `workers: 2`, so its second worker user would
   be `igor-worker-documentation-writer-2`, 34 characters
 - **THEN** the role is refused with a message naming `documentation-writer` and the 32-character
-  limit, and no process starts for it
+  limit, and `igor serve` does not start for it
+- **AND** `igor run documentation-writer` still runs, since it uses no slot's worker user
 
 #### Scenario: A short role name passes
 
 - **WHEN** a role named `backend` sets `workers: 9`
-- **THEN** it loads, its largest worker user `igor-worker-backend-9` being 21 characters
+- **THEN** `igor serve backend` starts, since its longest worker user name,
+  `igor-worker-backend-9`, is 21 characters
 
 ## MODIFIED Requirements
 

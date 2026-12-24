@@ -43,11 +43,6 @@ or on its absence.
 - **WHEN** a role's poll interval is 30 minutes
 - **THEN** its serving process still rewrites the record every 5 minutes
 
-#### Scenario: A record another process wrote displaces this one
-
-- **WHEN** a serving process's conditional write fails, and the record names another start id
-- **THEN** the process stops every worker at once, posts nothing, and exits with status 1
-
 #### Scenario: A write that finds its own record is sent again
 
 - **WHEN** a serving process's conditional write fails, and the record still names its own start
@@ -59,6 +54,17 @@ or on its absence.
 - **WHEN** a serving process finds its role's serving record absent, as after the state branch
   was lost
 - **THEN** it writes the record again, conditional on its still being absent
+
+### Requirement: A serving process another has replaced stops at once
+
+Where a serving process finds that its role's serving record names another start id, it SHALL stop
+every worker at once, post nothing, and exit with status 1, because another process has taken over
+the role.
+
+#### Scenario: A record another process wrote displaces this one
+
+- **WHEN** a serving process's conditional write fails, and the record names another start id
+- **THEN** the process stops every worker at once, posts nothing, and exits with status 1
 
 ### Requirement: The serving record's timings are fixed in code
 
@@ -74,20 +80,36 @@ of the role uses the same timings.
 - **THEN** its process still writes the record every 5 minutes, stops 20 minutes after its last
   landed write, and watches for 30 minutes before it takes over from another checkout
 
-### Requirement: A starting process refuses to start beside a live process of its role
+### Requirement: A starting process first takes its role's lock
 
-Before its first cycle, a starting process SHALL take its role's lock in a lock directory beside
-its local clone of the lore repository, which the operating system releases when its holder
-ends, exiting with status 78 where it cannot. Unless *A process restarted from its own checkout
-takes over at once* applies, it SHALL watch the serving record for 30 minutes, exiting with
-status 78 where a write lands, naming the writer's host, pid and start id, and with 1 where the
-record disappears.
+Before it reads the serving record, a starting process SHALL take its role's lock, which the
+operating system releases when its holder ends. Where it cannot take the lock, it SHALL exit with
+status 78. The lock SHALL be in a *lock directory*, which has an id of its own. Each local clone
+of the lore repository SHALL have its own lock directory, on storage that outlives a restart and
+that no worker user can write.
 
 #### Scenario: A second process from the same checkout is refused at once
 
 - **WHEN** a person runs `igor serve backend` from the lore checkout the unit `igor@backend`
   serves from, while it serves
 - **THEN** the process cannot take the role's lock and exits with status 78 at once
+
+#### Scenario: A recreated container keeps its lock directory
+
+- **WHEN** the container serving `backend` is recreated with the same volumes, as in an upgrade
+- **THEN** the new process finds the lock directory its predecessor's record names
+
+#### Scenario: A worker cannot change the lock directory
+
+- **WHEN** a worker running as a worker user tries to write in the lock directory
+- **THEN** the write is refused
+
+### Requirement: A starting process refuses to start beside a live process of its role
+
+Before its first cycle, a starting process SHALL watch the serving record for 30 minutes, unless
+*A process restarted from its own checkout takes over at once* applies. Where another process
+rewrites or creates the record, it SHALL exit with status 78, naming the writer's host, process id
+and start id. Where the record disappears, it SHALL exit with status 1.
 
 #### Scenario: A live process on another host is found by its record
 
@@ -127,6 +149,12 @@ or claim before it has taken over.
   same record
 - **THEN** one takeover write lands, and the other process's write fails and it exits with
   status 78
+
+#### Scenario: Another role's write to the branch does not end a takeover
+
+- **WHEN** a takeover write is refused because another role's process wrote to the state branch,
+  and the role's own record is unchanged
+- **THEN** the process makes the write again, on the same condition
 
 #### Scenario: GitHub does not answer a starting process
 
@@ -278,14 +306,22 @@ one SHALL stay claimed and be worked before any new item as slots and seats free
 
 ### Requirement: An item a worker holds is passed over, and a stop on it reaches that worker
 
-A cycle SHALL pass over, before triage, every item one of the process's workers is working. A
-stop on such an item SHALL be answered by that worker's run, at its next check for a stop, and
-not by the cycle. The process's other workers SHALL go on.
+A cycle SHALL pass over, before triage, each item that a worker of the process is working, and
+each adopted item that waits for a slot or a seat. A stop on an item being worked SHALL be
+answered by that worker's run, at its next check for a stop, and not by the cycle. The process's
+other workers SHALL go on. On a stop on a waiting item, the process SHALL remove the Igor's holder
+entry from the item and post a stop receipt.
 
 #### Scenario: A cycle meets an item a worker holds
 
 - **WHEN** a cycle's discovery returns an item a worker of the process is working
 - **THEN** the cycle neither triages nor claims it
+
+#### Scenario: A stop on an adopted item that waits for a slot
+
+- **WHEN** a person says stop on an adopted item that no worker has started
+- **THEN** no cycle triages the item, and the process removes the Igor's holder entry from the
+  item and posts a stop receipt
 
 #### Scenario: A stop on one of three running items
 
@@ -296,8 +332,9 @@ not by the cycle. The process's other workers SHALL go on.
 ### Requirement: Running workers do not share a seat
 
 For each item, the budget gate SHALL pass over every seat a running worker of the process spends
-from, and choose among the others as it otherwise would. Where none remains, the item SHALL NOT
-be claimed. Triage's model call is no worker, and its seat is chosen as before.
+from, and choose among the others as it otherwise would. Where the organization declares seats and
+none remains, the item SHALL NOT be claimed. Triage's model call is no worker, so the gate chooses
+its seat with busy seats included.
 
 #### Scenario: Three slots and two seats
 
@@ -340,6 +377,11 @@ separate, unprivileged user*, which keeps a worker from the Igor's credentials a
 role's worker. The process SHALL be
 able to end a worker's run and everything that run started, as *A kill reaches the worker's
 whole process tree* requires.
+
+#### Scenario: A worker cannot reach another worker of its role
+
+- **WHEN** two workers of one role run at once
+- **THEN** neither can read the other's tree or outbox, or see or signal its processes
 
 #### Scenario: A worker cannot reach Igor's credentials
 
@@ -387,9 +429,10 @@ threshold; `igor run` SHALL name its trees with no lock directory id.
 
 An `igor serve` worker on the process's own host SHALL meet *Every worker is kept apart and can be
 ended* this way. Slot 1 SHALL run as #175's `igor-worker-<role>` and slot `k`, for `k` of 2 and
-above, as `igor-worker-<role>-<k>`, created by #175's setup with slot 1's rights and checks, the
-Unix user `igor serve` runs as holding every slot's group. Each slot's tree and outbox SHALL take
-that slot user's group, and a kill by worker user SHALL reach only that slot's processes.
+above, as `igor-worker-<role>-<k>`, created and checked as slot 1's user is, with the same rights.
+The Unix user that runs `igor serve` SHALL be in every slot's group. Each slot's tree and outbox
+SHALL take that slot user's group, and killing one slot user's processes SHALL reach no other
+slot's.
 
 #### Scenario: Two slots run as two users
 
@@ -406,8 +449,15 @@ that slot user's group, and a kill by worker user SHALL reach only that slot's p
 
 After taking over, and before removing any tree or starting a worker, the process SHALL end every
 worker of its role still running on its host, with everything that worker started, by killing
-every process of each slot's worker user. Where only the predecessor's own process was killed, as
-by SIGKILL on a hand-run `igor serve`, its workers go on running and spending seats.
+every process of each of the role's worker users, slots above the current `workers` included.
+Without this, the workers of a hand-run `igor serve` killed with SIGKILL would go on spending
+seats.
+
+#### Scenario: A lowered `workers` leaves no worker behind
+
+- **WHEN** a process whose role set `workers: 4` is killed with four workers running, and starts
+  again with `workers: 2`
+- **THEN** the new process ends all four
 
 #### Scenario: Workers a killed process left are ended
 
