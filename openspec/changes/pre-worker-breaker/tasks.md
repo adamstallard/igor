@@ -65,8 +65,8 @@
       failing on a tracker call do; two working-tree failures after the worker ran do not; two
       failures in the Igor's own code do not; a working-tree failure whose message names a
       GitHub API error is not a surface failure; a code-host failure after the worker ran
-      counts; `igor run` stops on two tracker failures with different messages; two refusals
-      with different messages do not end the cycle; two clones the code host did not answer do;
+      counts; `igor run` stops on two tracker failures with different messages; two clones the code host did not answer
+      end the cycle;
       two failed token mints inside clones do not
 
 ## 3. The breaker
@@ -164,7 +164,9 @@
       it. The run row of a thrown failure that records a cure key is marked `workerless` too
       (agents' decision A4). The run row's `reason` and the set-down's deferral record carry the
       plain words of 3.2, not the error message (agents' decision A3). *Counting* reads #101's
-      `workerless` mark; no second marker is added
+      `workerless` mark; no second marker is added. Mark `workerless` too the run row
+      of a run that ended before its worker started because of a person's stop, a condition's stop
+      or an exhausted budget. Such a run writes no `pre-worker` row (*A stopped run did not fail before the worker*)
 - [ ] 4.2 Each cycle, `serve`'s and `igor run`'s, appends a `kind: 'outage'` row when it ends on
       two surface failures, with `role`, the cycle's name of 4.1 as `cycle`, every item whose
       run failed before the worker in that cycle as `items`, and as `failures` each named
@@ -195,10 +197,13 @@
       the next. `igor run --claim` does not call the function
 - [ ] 4.6 Tests through both `serve` and `igor run`: one per scenario in *Two identical failures
       before the worker on different items end the cycle* (the cycle ends and neither count
-      moves; different failures continue and both count; an item alone in its cycle counts once;
-      two identical refused calls continue and both count), two tracker failures in a row with
-      different messages ending the cycle, and an `igor run --claim` failure counting toward the
-      breaker and ending nothing
+      moves; after two different failures the cycle continues
+      and both count; an item alone in its cycle counts once), in *A refused call never
+      pairs, and separates its neighbours*, in *A call that returns no usable answer got no answer*,
+      in *A run that records a cure key neither pairs nor separates* and in *The two-in-a-row rules
+      take runs in the order they end*. Two more tests: two tracker failures in a row with
+      different messages end the cycle, and an `igor run --claim` failure counts toward the breaker
+      and ends nothing
 - [ ] 4.7 A run that fails before the worker asks the cycle's two-in-a-row function before it
       counts, posts or releases, and its place in a pair is fixed then (A13); a failure that
       records a cure key writes its run row, marked `workerless` (A15), which counts toward its
@@ -208,10 +213,9 @@
 
 ## 5. The watermark
 
-- [x] 5.0 `specs/work-discovery/spec.md` copies *Watermarks reduce reconsideration without
-      governing it* from #242's text and adds two reasons the watermark holds back, a cycle
-      ended by either two-in-a-row rule, with a scenario for each, and keeps it below a claim
-      refused when the run records a cure key, with a third scenario (decision 12)
+- [x] 5.0 `specs/work-discovery/spec.md` adds two requirements: the watermark stays below the items
+      a cycle had not reached when either two-in-a-row rule ended it, with a scenario for each rule, and
+      below an item whose claim was refused in a run that records a cure key, with a third scenario (decision 12)
 
 ## 6. Close
 

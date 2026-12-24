@@ -97,8 +97,7 @@ count as answered and refused.
 A run *fails before the worker* when it ends in failure, thrown or returned, after its claim began
 and before the worker started. That includes its *claim window*, from starting the claim to
 verifying it. Unless it sets its item down, such a run SHALL be *refused*: it gives its claim back
-and records no deferral, so a later cycle may take the item again. A run ended by a person's
-stop, or by the stop of a `stuck-conditions` condition, SHALL NOT count as failing before the worker.
+and records no deferral, so a later cycle may take the item again.
 
 #### Scenario: The first two identical failures are retried
 
@@ -118,18 +117,36 @@ stop, or by the stop of a `stuck-conditions` condition, SHALL NOT count as faili
 - **WHEN** a run fails before the worker and is refused, and its role has no set-down on the item
 - **THEN** no deferral is recorded for the item in `deferred.json`, and a later cycle may work it again
 
+### Requirement: A stopped run did not fail before the worker
+
+A run ended before its worker started by a person's stop, by a `stuck-conditions` condition that
+stops the role or by an exhausted budget SHALL NOT count as failing before the worker, because its item
+did nothing to end it.
+
+#### Scenario: A run a person stops is not a failure before the worker
+
+- **WHEN** a person says stop on an item while its run is provisioning the working tree
+- **THEN** the run counts toward no item's breaker, and is not one of the two runs that end a cycle
+
 #### Scenario: A run a condition stops is not a failure before the worker
 
 - **WHEN** a `stuck-conditions` condition stops a role, and that ends a run whose worker has not
   started
 - **THEN** the run counts toward no item's breaker, and is not one of the two runs that end a cycle
 
+#### Scenario: A run that finds its budget spent is not a failure before the worker
+
+- **WHEN** a run claims an item, and finds the role's budget exhausted before its worker starts
+- **THEN** the run hands the item back as any run that finds the budget exhausted does, and counts
+  toward no item's breaker
+
 ### Requirement: A failure before the worker that repeats sets the item down
 
 The Igor SHALL count an item's failures before the worker for its own role; that count is the item's
 *breaker*. From the third identical failure in a row on, the Igor SHALL hand the item back deferred
 instead of refusing the run, which is to *set the item down*. Only that run's post SHALL say that
-the Igor has stopped retrying, and what brings the item back.
+the Igor has stopped retrying, and what brings the item back. Where that post fails, the run SHALL
+be refused instead.
 
 #### Scenario: The third identical failure sets the item down
 
@@ -202,8 +219,8 @@ fault. The post SHALL NOT quote the error message, which goes only to the Igor p
 
 #### Scenario: A claim-window refusal is named in plain words
 
-- **WHEN** a run's claim-window failure, the first for its item, is a tracker call that failed
-  with HTTP 500
+- **WHEN** a run has posted its claim message, and a tracker call later in its claim window then
+  fails with HTTP 500, the item's first such failure
 - **THEN** the withdrawal it posts says the tracker failed, with HTTP 500, and that it will try
   again next cycle
 
@@ -463,9 +480,8 @@ breaker's row holds no message text* lists and no message text.
 
 ### Requirement: A fault in the Igor's own setup is not the item's failure
 
-A failure whose run records a *cure key*, `stuck-conditions`' record of a fault in the Igor's
-own setup naming what would cure it, SHALL NOT count toward any item's breaker, and its row SHALL
-say it recorded one. A call the tracker or code host refuses because the GitHub App lacks a
+A failure whose run records a *cure key*, `stuck-conditions`' name for what would cure a
+fault in the Igor's own setup, SHALL NOT count toward any item's breaker. A call the tracker or code host refuses because the GitHub App lacks a
 permission is such a fault: once the refusal can be told from others, its run SHALL record a cure
 key naming the permission, scoped to the role; until then it counts as a refused call.
 
@@ -474,16 +490,14 @@ key naming the permission, scoped to the role; until then it counts as a refused
 - **WHEN** an item fails before the worker three times in a row, alone in its cycle each time,
   and each run records the same cure key
 - **THEN** none of the three counts toward its breaker, and the item is not set down
-- **AND** each run's `pre-worker` row says it recorded a cure key
 
 #### Scenario: A permission 403 that cannot be told counts as a refused call
 
 - **WHEN** the GitHub App's installation loses the permission to add the claim label while the
   Igor serves, after its start-up check passed, and a 403 for it cannot yet be told from other
   403s
-- **THEN** each refused claim counts toward its own item's breaker, as a refused call does: a
-  tracker or code-host call outside the working tree answered and refused, as *Two identical
-  failures before the worker on different items end the cycle* defines it
+- **THEN** each refused claim counts toward its own item's breaker, as a refused call does (*A
+  refused call never pairs, and separates its neighbours*)
 
 #### Scenario: A missing App permission sets no item down
 
@@ -518,9 +532,7 @@ handoff's does, because a refused claim is not handed off and would otherwise op
 A `stuck-conditions` *probe* is the one item let through to test whether a fault has cleared, and a
 *probe row* in the log records it. A `pre-worker` or `outage` row SHALL carry no probe row's
 identifier and SHALL NOT end a probe, an exception to
-`stuck-conditions`' *Every row of a probe item's run names its probe rows*. A probe SHALL end
-only on the run row the probe item's run writes, or on the void row the Igor appends where that run
-wrote no run row.
+`stuck-conditions`' *Every row of a probe item's run names its probe rows*.
 
 #### Scenario: A probe whose run records a cure key ends on its run row
 
@@ -697,13 +709,6 @@ releases its claim, so that its place in the order is settled before it does any
 - **THEN** the run in slot 2 is the second of the pair: it ends the cycle and neither counts nor
   sets its item down
 
-#### Scenario: Identical failures are paired in the order their runs decide
-
-- **WHEN** the runs in worker slots 1 and 2 fail before the worker identically on different items,
-  and the run in slot 2 decides first, which orders it first as *A run that fails before the
-  worker ends when it decides* says
-- **THEN** the run in slot 1 is the second of the pair, ends the cycle and does not count
-
 #### Scenario: A run that decides between cycles counts toward the next
 
 - **WHEN** a cycle ends while a run is still working, and that run then fails before
@@ -756,12 +761,13 @@ account of that one run.
 
 ### Requirement: A claim that cannot be kept is given back, out loud
 
-Where a run holds a claim and cannot go on, the Igor SHALL release the claim and say so on the
-item, never holding it in silence. A run that finishes SHALL release its claim too, leaving its
-artifact and the item open, whatever the role sets. Releasing SHALL leave a person's holder entry
-in place where the run brought the Igor's own artifact up to date, unless a person stopped the
-Igor. Where the release fails, the Igor SHALL say the item is still held and name the one action
-that frees it.
+Where a run holding a claim cannot go on, whether taking the claim or anything after it failed, the
+Igor SHALL release the claim and say so on the item, so that no such run ends with the claim still
+held and nothing said. A finished run SHALL release its claim too, leaving its artifact and the item open; no role
+setting changes that.
+
+If the release fails too, the Igor SHALL say that the item is still held and name the one action
+that frees the item, removing the Igor as its holder.
 
 #### Scenario: A finished run releases its claim
 
@@ -788,40 +794,10 @@ that frees it.
 
 - **WHEN** a claim cannot be kept and releasing it does not clear the holder
 - **THEN** what is said names the item as still held rather than as released
-- **AND** it names the action that frees it
+- **AND** it names the action that frees it, such as removing the Igor's `igor:<role>` label on
+  GitHub, or clearing the Igor from the item's delegate field on Linear
 
 #### Scenario: A failure after the claim hands the item back
 
 - **WHEN** a run holding a claim fails at any point after taking it
 - **THEN** the claim is given back with an explanation on the item
-
-#### Scenario: A cycle stops when the surface stops answering
-
-- **WHEN** two runs in a row end because a surface did not answer, as *Two runs in a row that the
-  surface failed stop a cycle* counts them
-- **THEN** the cycle is recorded as failed and the remaining items are not attempted
-
-#### Scenario: One run ending that way does not stop the cycle
-
-- **WHEN** a run ends because a surface did not answer, and the next run to end ends otherwise
-  and records no cure key
-- **THEN** the cycle continues and is not recorded as failed
-
-#### Scenario: A refusal about the item does not stop the cycle
-
-- **WHEN** a claim is refused because the tracker answered and did not record it
-- **THEN** the cycle continues to the remaining items
-
-#### Scenario: A catch-up gives its claim back and keeps a person's label
-
-- **WHEN** an Igor brings its own pull request up to date on an issue whose `igor:<role>` label a
-  person added, and the run ends other than by a stop
-- **THEN** the label is still on the issue afterwards
-- **AND** once that pull request closes, the label directs the Igor as for any hand-over
-
-#### Scenario: A stop during a catch-up takes the label off
-
-- **WHEN** a person stops an Igor while it brings its own pull request up to date on an issue
-  whose `igor:<role>` label a person added
-- **THEN** the label is removed, and the stop receipt says the Igor released the issue
-- **AND** adding the label again later hands the issue over again

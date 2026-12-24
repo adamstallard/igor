@@ -82,10 +82,12 @@ and apply to each row the first step that fits it:
 1. Skip a `pre-worker` row that an `outage` row excludes (below). The `outage` row is looked up
    by role, cycle and item wherever it sits in the log, not met in the walk, since it can
    land after the rows it excludes. Skip a `pre-worker` row with `cured: true` too.
-2. Skip a run row that #101 marks `workerless`: its run started no worker. Three kinds have
-   none: a failure before the worker that recorded a cure key, whose row carries `cures`
+2. Skip a run row marked `workerless`: its run started no worker. Four kinds of run
+   start none: a failure before the worker that recorded a cure key, whose row carries `cures`
    (below); a failure before the worker that `execute` returned, whose run row stays beside its
-   `pre-worker` row (below); and #101's catch-up whose merge came out clean. A row without the
+   `pre-worker` row (below); a catch-up, which merges the base branch into the Igor's own pull
+   request, whose merge came out clean; and a run that a person's or a
+   condition's stop, or an exhausted budget, ended before its worker started, whose row task 4.1 marks. A row without the
    mark started the worker, so a row written before #101 marked rows stops the count. That errs
    toward fewer set-downs (the proposal's decision 21).
 3. Count a `pre-worker` row whose `source` and `fingerprint` match the failure in hand.
@@ -388,7 +390,7 @@ does not run it.
 | `NoDoubleSetDown`: one set-down per deferral | *One set-down per deferral* |
 | `NoSetDownWithoutAnswer`: each set-down of an item after its first follows a person's change or another role's successful run | *What lifts a set-down* |
 | `NoSetDownForCure`: no set-down for a failure that records a cure key | *A fault in the Igor's own setup is not the item's failure* |
-| `NoCycleEndOnRefusal`: no cycle ends on a pair of refused calls | *Two identical failures before the worker on different items end the cycle* |
+| `NoCycleEndOnRefusal`: no cycle ends on a pair in which either run ended in a refused call | *A refused call never pairs, and separates its neighbours* |
 | `RepeatedFailureSetDown`: an item that fails the same way before the worker on every run is set down | *A failure before the worker that repeats sets the item down* |
 
 Results on TLC 2.19 (`tla2tools.jar` v1.7.4), one JVM, 2026-11-13. `PreWorkerBreaker.cfg` is the

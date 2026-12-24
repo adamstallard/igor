@@ -450,8 +450,8 @@ TypeOK ==
     /\ losses \in 0..MaxLosses
     /\ others \in 0..MaxOtherPosts
 
-\* *A failure before the worker that repeats sets the item down*: "At the
-\* third identical one in a row". At least three failures with the set-down's
+\* *A failure before the worker that repeats sets the item down*: "From the
+\* third identical failure in a row on". At least three failures with the set-down's
 \* signature, none recording a cure key.
 NoSetDownWithoutThree ==
     \A k \in DOMAIN downs : downs[k].recorded >= Threshold
@@ -484,9 +484,10 @@ NoSetDownWithoutAnswer ==
 NoSetDownForCure ==
     \A k \in DOMAIN downs : ~downs[k].cure
 
-\* *Two identical failures before the worker on different items end the
-\* cycle*: a refused call, one outside the working tree that was answered and
-\* refused and whose run records no cure key, "SHALL NOT be one of the two".
+\* *A refused call never pairs, and separates its neighbours*: a run ended
+\* by a refused call, one outside the working tree that was answered and
+\* refused and whose run records no cure key, is never one of the two runs in
+\* a row that end a cycle.
 \* The invariant checks that no cycle ends on a pair whose second run is a
 \* refused call. That covers the first run too: a pair's two signatures are
 \* equal unless both are surface failures, and a surface failure is never a

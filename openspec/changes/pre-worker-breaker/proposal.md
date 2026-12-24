@@ -63,11 +63,12 @@ Builds on: one-process-per-role (adamstallard/igor#242)
     identical-failure rule. The watermark is the point past which discovery treats items as seen.
     #101's watermark requirement already keeps the watermark below an item left untaken for three
     reasons: the budget ran out, a condition stopped the cycle, or the claim got no answer; #242
-    adds a fourth, no free worker slot or seat. This change's `work-discovery` delta adds the two
-    rules to those reasons in its copy of *Watermarks reduce reconsideration without governing
-    it*, which keeps #242's text, with a scenario for each. It also keeps the watermark below an
-    item whose claim was refused when the run records a cure key, such as a missing App
-    permission (decision 32), reversing the in-force example of such a refusal passing the mark:
+    adds a fourth, no free worker slot or seat. This change's `work-discovery` delta
+    states the two rules as further reasons, with a scenario for each, in a new requirement,
+    *A cycle ended early holds the watermark below items it left*. Another new requirement, *A claim
+    refused with a cure key holds the watermark*, keeps the watermark below an item whose claim was
+    refused when the run records a cure key, such as a missing App permission (decision 32). The
+    in-force watermark requirement lets the mark pass an item refused for a missing permission:
     holding it costs re-triage of the items after it while the condition lasts, and passing it
     would lose the item for good once the permission is granted.
 13. **One process serves the role, so every failure before the worker counts.** Under #242
@@ -215,26 +216,9 @@ Builds on: one-process-per-role (adamstallard/igor#242)
   #99's requirement asks the entry to hold no less than printing the caught fault to a console;
   whether the process's log line meets that, with no message text on the state branch, is #99's
   to say.
-- **#242's design, for #242.** It says this change (#173) modifies none of #242's requirements; this change
-  modifies three: *Two runs in a row that the surface failed stop a cycle*, *A claim that cannot
-  be kept is given back, out loud* and *Watermarks reduce reconsideration without governing it*.
-  #242's design should name all three.
-- **#242's delta, for #242.** It adds *Two runs in a row that the surface failed stop a cycle*,
-  which `main` already holds: #245 split it off *A claim that cannot be kept is given back, out
-  loud* with three scenarios. #242 should modify it instead. This change's copy keeps those three
-  scenarios; in each one that counts runs, a run that records a cure key does not count. #242's
-  copy of *A claim that cannot be kept is given back, out loud* also still holds what #245 moved
-  out of that requirement: those three scenarios, and the rule text and two scenarios now in
-  `main`'s *Giving a claim back never takes back a person's hand-over*. This change's copy keeps them while #242's
-  does, since `openspec archive` refuses a copy that drops them, and drops them once #242's
-  copy does.
-- **#106 (`role-keyed-watermark`), for #106.** It archives after this change and modifies
-  *Watermarks reduce reconsideration without governing it*, so its copy must keep what this change's copy adds: holding the watermark back below items a
-  cycle never reached when either two-in-a-row rule ended it, holding it at a claim refused with
-  a cure key although a refused claim otherwise passes it, and three scenarios. #106,
-  like this change, creates `openspec/specs/work-discovery/decisions.md`, which is not on
-  `main`. #106's copy of this change's entry predates this change's latest wording; once this
-  change merges to `main`, #106's task 1.7 brings its copy to that text at archive.
+- **#106 (`role-keyed-watermark`), for #106.** Both #106 and this change create
+  `openspec/specs/work-discovery/decisions.md`, which is not on `main`. #106 archives second, so its
+  branch must keep the two Rationale entries this change writes there.
 
 ## Why
 
