@@ -4,10 +4,11 @@ Builds on: probe-claim (adamstallard/igor#228)
 
 ## Why
 
-Every worker run's output stream carries a reading of how full the windows (usage limits) of the
-seat whose token it used are, and Igor discards it. A seat's reserve, the share of each window
-held back for its owner, is enforced today as a bound on Igor's spend in dollars, which needs the
-window's capacity in dollars. With the reading, the reserve can be a limit on the reading itself.
+A worker run spends from the seat whose token it uses. The run's output stream carries a reading
+of how full that seat's windows (usage limits) are, and Igor discards the reading. A seat's
+reserve is a share of what remains of each window, and Igors leave that share to the seat's owner.
+Today it is enforced as a bound on Igor's spend in dollars, which needs the window's capacity in dollars. With the reading,
+the reserve can be a limit on the reading itself.
 
 ## What Changes
 

@@ -18,7 +18,7 @@
   model call made to get a reading. Since the seat reports its own fullness, no person has to.
   Evidence: `claude -p /usage` under a `setup-token` printed a local cost summary and no window, measured on Claude Code 2.1.303 on 2026-10-18, [the measurement](https://github.com/adamstallard/igor/blob/6ce1c6e1a5bbe7434bcb7dcf4d84999471c34aa7/openspec/changes/read-seat-windows-from-the-stream/design.md)
 - **Rationale: The reserve is untouchable.**
-  A seat's reserve is the share of each window held back for its owner. The requirement keeps it
+  A seat's reserve is a share of what remains of each window, left to the seat's owner. The requirement keeps it
   untouchable in one sense: no work starts on a seat whose reading is at or past its reserve line.
   The line is the fullness past which the gate, which decides before each work item whether a seat
   may take it, starts no new work. The requirement's scenario *Human capacity preserved* still
@@ -33,22 +33,25 @@
   The gate does not draw on a seat with a non-zero reserve unless the seat has an unreset reading,
   meaning one whose reset has not passed. Without a probe, an idle seat with a reserve would never
   be used. A probe reads such a seat, and nobody has to configure a capacity for it. This works
-  because a seat reports the event at low fullness, not only once the provider starts warning, at
-  75% of the week in the captured warning. A minimal call on the seat's token alone also gets the
+  because a seat reports the event at low fullness, well below the 75% of the week at which the
+  provider warns. A minimal call on the seat's token alone also gets the
   event, for about $0.0006 on the cheapest model.
-  Evidence: the provider's warning came at 75% of the week, in the event captured from a worker run, [docs/architecture.md §6.3.3](../../../docs/architecture.md#633-a-seat-token-is-measured-from-the-workers-own-stream)
+  Evidence: the provider's warning, in an event captured from a worker run at 86% of the week, named 75% as the threshold passed, [docs/architecture.md §6.3.3](../../../docs/architecture.md#633-a-seat-token-is-measured-from-the-workers-own-stream)
   Evidence: a seat at 43% of its session and 11% of its week got an event, captured on 2026-10-11, [the capture](https://github.com/adamstallard/igor/blob/87af19b2120fffc133e56780b58fbe4718faade2/openspec/changes/read-seat-windows-from-the-stream/captures/2026-10-11-one-call.jsonl)
   Evidence: the probe as specified, from empty directories with only the seat's token, got an event and cost $0.00059 on haiku, measured on Claude Code 2.1.303 on 2026-10-18, [the measurement](https://github.com/adamstallard/igor/blob/6ce1c6e1a5bbe7434bcb7dcf4d84999471c34aa7/openspec/changes/read-seat-windows-from-the-stream/design.md)
+- **Rationale: A window's length is measured, and so is whether it starts at first use.**
+  The provider could change a window's length or schedule at any time, so Igor measures them. Until
+  it has, it uses the ones the provider publishes: the session starts at first use, and the week
+  resets at a fixed time.
+  Evidence: the provider says the five-hour period "starts when you send your first message, and your limit resets in full five hours later", and "Weekly limits reset at a fixed time each week that is assigned to your account", read on 2026-12-24, [How do usage and length limits work?](https://support.claude.com/en/articles/11647753-how-do-usage-and-length-limits-work)
 - **Rationale: A post-reset probe counts only where no use is recorded.**
-  A window that starts at first use starts at the first call after its reset, whoever makes it.
-  Where a run used the seat before a post-reset probe, the window started at that run, so its
-  reset does not depend on when the probe was made. Where one probe's reading matches no known
-  length, *A post-reset probe's reading names the length and schedule* settles the schedule by a
-  second probe at another delay, and a reset that does not move with the delay names a fixed
-  schedule. The log holds only what Igors did on the seat. This is a known limit: where the seat's
-  owner used it from another device after the reset and before the probe, the log shows no use.
-  The window then started at the owner's use and not at the probe, so a window that starts at
-  first use can still be read as fixed.
+  Some windows start at the first call after a reset, whoever makes it. Where a run used the seat
+  before a post-reset probe, such a window started at that run. The probe then reads the same reset
+  however long after the old reset it was made, and that is what a window on a fixed schedule
+  shows. So the probe would name the wrong schedule. The log holds only what Igors did on the seat.
+  This is a known limit: where the seat's owner used it from another device after the reset and
+  before the probe, the log shows no use, and a window that starts at first use can still be read
+  as fixed.
   Evidence: the provider says the five-hour period "starts when you send your first message", read on 2026-12-23, [How do usage and length limits work?](https://support.claude.com/en/articles/11647753-how-do-usage-and-length-limits-work)
 - **Rationale: Every directory above a seat probe is checked before it is spawned.**
   A probe's process holds a seat token. Claude Code loads memory files, and the skills under

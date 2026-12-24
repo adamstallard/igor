@@ -41,7 +41,10 @@
       If there is still no capture when the rest of phase two, this change's implementation, is
       built, file *A seat spending extra usage has no headroom* as a follow-up issue, move the
       requirement out of this change's `seat-budget` delta, and tick 4.2 and this task with a
-      pointer to the issue
+      pointer to the issue. Move to that issue, too, what other requirements say about extra usage: in
+      `seat-budget`, *A newer reading of an instance replaces an older one*, *A seat that could
+      not be used is not probed* and *A role has a seat it can spend when the gate would choose
+      one now*
 - [ ] 1.5 Capture a `rejected` event from a real refusal (#57), worker run and triage call, and
       check *A refusal the stream reports is not recorded twice*, *A refusal no stream row records
       comes from the envelope* and 3.3 against it, including which window a per-model refusal names
@@ -54,6 +57,12 @@
       reading rose by that spend. Record the result as Evidence on seat-budget's *A worker run's
       rate-limit event is recorded as a reading of the seat that paid* entry. If it did not rise,
       the reserve line does not see the owner's use, and the reserve's design goes back to review
+- [ ] 1.8 Before building section 6, take the measurements below again, on the Claude Code release
+      Igor will then run. The decision records of `seat-budget` and `stuck-conditions` hold them
+      as measured on 2.1.296 and 2.1.303: `/usage` under a `setup-token`, the probe as specified,
+      and what a call loads from the directories above it. Task 1.1b's runs repeat the count of
+      events in a run. Update each Evidence line to the new release, and report to the owner any
+      result that differs
 
 
 ## 2. Parsing, in `src/execute.ts`
@@ -115,12 +124,13 @@
 - [ ] 4.3 Reporting presents an unexpired reading as a lower bound with its time, and a reading past
       its reset as not bearing on the present. Tests for both
 - [ ] 4.4 Hand the gate, per seat and window, the newest unreset all-models observation of any
-      source, with its `resetsAt`, as a new field on `SeatBound` (`src/capacity.ts:419-442`) or
-      a new type beside it. A refusal row counts as 100% until its reset, whatever model it
-      carries: a refused worker run's row, which #39 added, and #75's row for a refused triage
-      call. That is the gate's only input for the line; the capacity half stays for the
-      report. Test that a seat whose runs carry no events keeps its older unreset readings until
-      they reset, and has none after
+      source, with its `resetsAt`, or the older one that shuts the window until its reset (*A
+      reading that shuts its window is the one checked until the reset*), as a new field on
+      `SeatBound` (`src/capacity.ts:419-442`) or a new type beside it. A refusal row counts as
+      100% until its reset, whatever model it carries: a refused worker run's row, which #39
+      added, and #75's row for a refused triage call. That is the gate's only input for the line;
+      the capacity half stays for the report. Test that a seat whose runs carry no events keeps
+      its older unreset readings until they reset, and has none after
 - [ ] 4.5 Capacity stays, as a report only. Reword the comments that make it a bound:
       `CapacityAndSpend` (`src/capacity.ts:396-415`, "the spend cancel out of
       `spend ≥ (1 − reserve) × capacity`", "the one shared sum the reserve is a bound on"),
@@ -297,7 +307,9 @@
       left; an ancestor that is group-writable, one that is world-writable with the sticky bit as
       `/tmp` is, one owned by another user, and one holding a `CLAUDE.md` each refuse the probe;
       a refused probe writes the spend row and nothing else, is not retried within the hour, and
-      lets the crossing gate decide on its old reading; a refusal's log line names the directory
+      lets the crossing gate decide on its old reading; the log line of a probe the check refused
+      names the directory, including a home that holds `.claude` above a state directory found with no
+      `STATE_DIRECTORY` set
 ## 7. The line, in `src/budget.ts`'s gate (replaces the dollar bound)
 
 - [ ] 7.1 `lineFor(reserve, resetsAt, length, now)` — pure, the only place the line is computed:
@@ -368,7 +380,10 @@
 - [ ] 7.10 `budget_share` is measured against the reading on every path. On
       the derived path in `chooseSeat` replace
       `(capacity.spentUsd / capacity.capacityUsd) * 100` with the window's newest unreset reading
-      (4.4), passed to `roleSharePercent` exactly as the live path does. A window with
+      (4.4), passed to `roleSharePercent` exactly as the live path does. On both paths give
+      `roleSharePercent` only the spend *A role's ceiling counts only the current window's cost*
+      counts, since today it is given all recorded spend. Test that spend from an earlier instance
+      does not count. A window with
       no unreset reading gives the ceiling nothing to measure, and the no-reading rule decides the
       seat. Afterwards no gate reads `capacityUsd`. Update 'budget_share is a ceiling, not a
       reservation' (`test/budget.test.ts`) and add a test that a share is reached on a seat
@@ -396,17 +411,20 @@
       measure nothing from it (*A post-reset probe counts only where no use is recorded*); the
       next known reset's post-reset probe is still due. Otherwise take two differences from the
       probe's reading: new reset less old reset, and new reset less the time the probe's reading
-      arrived. Whichever equals the built-in (or last measured) length names the schedule and
-      the length; where neither does, the next post-reset probe for that window uses a different
-      delay, and the schedule is the one whose difference did not move. Record the measurement as
+      arrived. Whichever is within five minutes of the built-in (or last measured) length names
+      the schedule, and the built-in or last measured length stays in use; where neither is, the
+      next post-reset probe for that window uses a delay at least ten minutes longer, and whichever
+      difference is the same, within five minutes, after both probes names the schedule and is the
+      length. Record the measurement as
       its own row (or as fields on the observation), with the time, so it survives restarts
-- [ ] 8.3 The passive fallback: the smallest positive difference between two differing
-      `resetsAt` among a window's `stream` observations (*A shorter window length is also taken
-      from ordinary readings*). It is used only where shorter than the length in use, since two
-      resets with an unread instance between them differ by more than one length, and it is
-      reported either way
+- [ ] 8.3 The passive fallback: the smallest positive difference between two differing `resetsAt`
+      among a window's `stream` observations (*A shorter window length is also taken from ordinary
+      readings*), counting resets less than an hour apart as one. It is used only where shorter
+      than the length in use, since two resets with an unread instance between them differ by more
+      than one length, and it is reported either way
 - [ ] 8.4 `WINDOW_LENGTH` (`src/capacity.ts:73-76`) becomes the built-in default of a per-seat,
-      per-window length and schedule. Replace the `scheduled-observation` citations on it in
+      per-window length and schedule: five hours from first use for the session, seven days on a
+      fixed schedule for the week. Replace the `scheduled-observation` citations on it in
       `src/capacity.ts` and `test/capacity.test.ts` with this change's requirement
 - [ ] 8.5 Change `resetAnchor` (`src/capacity.ts:223-233`), `instanceBounds` (`:93`) and
       `currentInstance` (`:360`) so they tile instances only on a measured fixed schedule, and
@@ -417,8 +435,8 @@
       follows and before the probe measures nothing, and the next reset's probe is still due;
       a post-reset probe skipped by
       the hourly limit or the line; a longer length measured after a reset is used; a longer
-      passive one is not; a shorter passive one is; before any measurement the built-in length
-      and fixed schedule are used and reported as built-in
+      passive one is not; a shorter passive one is; two resets seconds apart count as one; before
+      any measurement each window's built-in length and schedule are used and reported as built-in
 - [ ] 8.7 Test that a long gap between readings raises nothing and records nothing for the gap
 
 ## 9. Withdrawing `igor observe` (phase two)
@@ -437,10 +455,8 @@
       assert the old text
 - [ ] 9.4 Leave `Observation.source`'s `'usage'` member in place, and test that a `usage` row is
       still read while nothing writes one
-- [ ] 9.5 Remove the two passages of `docs/deployment.md` that send an operator to `igor
-      observe` (under its seat rows and its token step), and verify that `README.md`,
-      `docs/deployment.md` and `docs/seats.md` then name no `igor observe` command and no
-      `capacity_estimate`
+- [ ] 9.5 Verify that `README.md`, `docs/deployment.md` and `docs/seats.md` name no `igor
+      observe` command and no `capacity_estimate`
 
 ## 10. Docs
 

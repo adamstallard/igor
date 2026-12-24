@@ -1467,7 +1467,8 @@ can be back later than the crossing, never earlier (#74).
 
 **Window length is measured, not assumed.** A probe placed just after a known reset measures the
 window's length. It also shows whether windows run on a fixed schedule or start at first use.
-Until that is measured, the built-in 5 hours and 7 days stand.
+Until that is measured, the lengths and schedules the provider publishes stand: a session lasts 5
+hours from its first use, and a week lasts 7 days on a fixed schedule.
 
 **What losing the stream costs.** A seat whose reserve is 0 is admitted with no reading, so if
 the `rate_limit_event` stops arriving, only reserved seats stop. A refusal is still recorded from

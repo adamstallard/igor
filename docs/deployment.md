@@ -187,9 +187,8 @@ Four steps, once a colleague has sent you a token ([`seats.md`](seats.md) is wha
 4. **Check `igor budget`.** The seat should print its windows — read live where the credential
    answers with them, derived from observation and record where it does not. A seat whose
    variable is unset reports its credential unreadable and is skipped, never substituted with
-   whatever login is ambient. That is a different row from a seat nobody has observed, which
-   wants `igor observe` run on the owner's machine, and from a seat that has run out, which
-   wants waiting.
+   whatever login is ambient. A seat no run or probe has read is reported as unread; `igor
+   serve` probes it. A seat that has run out is reported as spent, and needs only waiting.
 
 `igor budget` reading a seat is necessary and not sufficient. Reading inherits this process's
 environment, so an ambient login or a keychain can answer for a seat that names no token source
@@ -241,9 +240,8 @@ laptop. Under a service the variable comes from the unit rather than a shell, an
 earns its place there.
 
 Whichever source names it, **do not set `CLAUDE_CODE_OAUTH_TOKEN` yourself.** That is the
-variable `claude` itself reads, so it authenticates everything igor spawns rather than the seat
-you named — and `igor observe`, which has to read a window under your own login, gets the seat's
-credential instead and reports that it carries no subscription.
+variable `claude` itself reads, so every `claude` that igor spawns would run on that token instead
+of the token of the seat you named.
 
 This does not remove the token from the `igor` process or the worker it spawns, which is where
 it has to be. It removes it from everything else you run.
@@ -313,8 +311,7 @@ docker compose -f deploy/docker-compose.yml up -d
 
 ## macOS
 
-`launchd` works and the shape is the same, with two traps worth knowing because both fail
-quietly:
+`launchd` runs `igor serve` much as systemd does, with three traps that are easy to miss:
 
 **A launchd job does not follow the code.** `ProgramArguments` and `WorkingDirectory` are
 absolute paths, and moving or renaming the repository leaves them pointing at nothing. The
@@ -329,6 +326,16 @@ lsof -a -p $(lsof -ti :PORT) -d cwd -Fn | grep ^n
 **A launchd job inherits no shell**, so `PATH` must be spelled out. If `node` came from a
 version manager, that path may contain a per-shell directory with a process id in its name,
 which disappears when the manager cleans up. Point at a stable interpreter.
+
+**A launchd job has no state directory outside your home.** Without `STATE_DIRECTORY`, Igor keeps
+its state in `~/.local/state/igor`. Igor probes a seat from a directory in there, and makes no
+probe where a directory above it holds a `.claude`, as your home does once you have used Claude
+Code. Until a run reads it, a seat with a reserve then stays unused. Create a directory outside
+your home, and set `STATE_DIRECTORY` to it under the job's `EnvironmentVariables`:
+
+```bash
+sudo install -d -o "$(id -un)" -m 0755 /var/db/igor
+```
 
 ## Checking on it
 
