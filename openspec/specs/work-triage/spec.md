@@ -1,7 +1,13 @@
 # work-triage Specification
 
 ## Purpose
-TBD - created by archiving change core-igor-loop. Update Purpose after archive.
+Decide which candidate items an Igor takes, cheaply enough to run every cycle. Triage filters in
+three stages, cheapest first: the tracker's own query, which discovery runs, then declarative
+lane predicates over the normalized item, then a model call for only the items left. The outcome
+is proceed or skip, with no confidence score, and every decision records its reason. This spec
+also covers the skips every role applies (an item closed, held by someone else, with work
+already in flight, or handed back by an Igor and not yet answered by anyone) and a cycle in which
+no seat can pay for the model call.
 ## Requirements
 ### Requirement: Triage runs in three stages, cheapest first
 
@@ -45,16 +51,9 @@ lane and worth doing. The system MUST NOT compute, store, or act on a confidence
 ### Requirement: Every decision records its reason, including skips
 
 Triage SHALL record, for each candidate, the outcome, the stage that decided it, and a
-human-readable reason. Skips MUST be recorded as fully as proceeds.
-
-A cycle that decided nothing SHALL write no record. A record is what the Igor decided, and one
-written by a cycle that had no option to act makes the ledger lie about which cycles acted — both
-to somebody asking what an Igor has been doing, and to the skip ratio below, which is a ratio over
-records and would count previews as decisions.
-
-This is about the cycle, not about any candidate within it. Where a cycle acted, every candidate
-it examined is recorded, skips as fully as proceeds, and a candidate the cycle declined to act on
-is a decision like any other.
+human-readable reason. Skips MUST be recorded as fully as proceeds. A cycle that decided nothing,
+such as a preview, SHALL write no record. Where a cycle could have acted, every candidate it
+examined is recorded, and a candidate it decided not to act on is a decision like any other.
 
 #### Scenario: Skip reason recorded
 
@@ -115,11 +114,6 @@ surface-supplied fields exclude it from, nor grant any permission.
 Triage SHALL skip any item the adapter reports as having work already in flight, unless that
 artifact is the Igor's own and cannot merge. This rule is universal and MUST NOT be
 configurable; only its detection is adapter-supplied.
-
-The exception preserves the reason rather than qualifying it. Work in flight is skipped because
-duplicating work in review is never an organizational preference — and an artifact of one's own
-that cannot merge is not duplication, it is the same work, unfinished, which nothing else will
-bring back.
 
 #### Scenario: Item with an open linked artifact skipped
 
@@ -187,17 +181,10 @@ issue every cycle — noise directed at exactly the people a claim exists to inf
 ### Requirement: An item handed back is not re-worked until something answers
 
 Where an Igor has handed an item back rather than producing something, that outcome SHALL be
-recorded, and the item SHALL NOT be worked again while nothing has answered it.
-
-An Igor's own handoff comment moves the item's timestamp past the watermark, so the item looks
-fresh next cycle. Nothing else stops it: the claim was released, no pull request exists, the
-lane still admits it and the model gives the same verdict on the same text. The Igor re-claims
-and re-works it every poll interval, at full worker cost, forever.
-
-An answer is anything that could change the outcome: a reply from anyone other than the Igor,
-or an edit to the item itself. Both are required, because a handoff *invites* a reply — an item
-suppressed until its title or labels change would stay silent precisely where a person supplied
-the missing context in a comment.
+recorded, and the item SHALL NOT be worked again while nothing has answered it. An answer is a
+reply from anyone other than the Igor, or an edit to the item itself. The item SHALL NOT be
+suppressed where the cause was a fact about the Igor rather than the item, such as a seat whose
+token is unset, a command its allowlist refuses, a capacity never observed, or an exhausted budget.
 
 #### Scenario: A handed-back item does not return unanswered
 
@@ -225,8 +212,151 @@ the missing context in a comment.
 - **WHEN** an item was handed back because the budget was exhausted
 - **THEN** it is not suppressed, because nothing about the item produced that outcome
 
+#### Scenario: A seat that could not be read is no more a decision about the item
+
+- **WHEN** an item was handed back because the worker could not start, its seat's token unset
+- **THEN** it is not suppressed, on the same grounds: the Igor's configuration produced that
+  outcome, and the next item would meet it identically
+
 #### Scenario: The record is a cache, not a source of truth
 
 - **WHEN** the record is missing or unreadable
 - **THEN** the item is worked again rather than the cycle failing
+
+### Requirement: The model stage does not run where no seat can pay for it
+
+Triage's model call SHALL be charged to the seat the budget gate chooses for the role, with that
+seat's credential where it names one. Where the gate names no seat, for any reason, the model
+stage SHALL NOT run, and no credential SHALL be substituted. Every earlier stage SHALL run as
+usual: discovery, reading comments, the stop gate, the deferral gate (holding a handed-back item
+until answered), the universal skips and the lane predicates. The gate is consulted at the model
+call, after those.
+
+#### Scenario: A held pool stops the model stage
+
+- **WHEN** candidates survive the earlier stages and no seat in the role's pool has headroom
+- **THEN** no model call is made
+- **AND** no candidate is proposed for claiming from that cycle
+
+#### Scenario: No seat means no credential, not an ambient one
+
+- **WHEN** the gate names no seat for the role
+- **THEN** the model stage does not fall back to whatever login is ambient
+- **AND** no spend is made that no seat can be named for
+
+#### Scenario: A pool that could not be used at all is refused on the same terms
+
+- **WHEN** the role's pool resolves to nothing, or every seat in it is unreadable or has no
+  capacity figure
+- **THEN** the model stage does not run either
+- **AND** the reason recorded is that one, not exhaustion
+
+#### Scenario: An organization with no seats declared still triages
+
+- **WHEN** no seats are declared, so budget is not enforced
+- **THEN** the model stage runs as it did before
+- **AND** this requirement places no condition on it
+
+#### Scenario: Everything before the model call still runs
+
+- **WHEN** a cycle runs while the pool is held
+- **THEN** sources are still polled, comments are still read, and the stop and deferral gates
+  still run
+- **AND** a stop or a reply arriving during the held period is acted on in that cycle
+
+#### Scenario: A cycle with nothing to triage reads no seat
+
+- **WHEN** no candidate survives the stages before the model call
+- **THEN** the budget gate is not resolved for triage
+- **AND** no seat's usage is read on triage's behalf
+
+### Requirement: A candidate left untriaged is not a candidate triage decided about
+
+Where no model call is made about a candidate that reached the model stage, it SHALL be recorded as
+untriaged, with the reason, and SHALL hold its source's watermark back. It MUST NOT be recorded as a
+skip, and MUST NOT be suppressed on any ground. Where a cycle's cap on model calls is the cause, the
+candidates left over SHALL be the newest. A candidate sharing its `updatedAt` with one its own
+source triaged that cycle SHALL be dropped: the mark passes it, and it returns only if it changes.
+
+#### Scenario: Untriaged is not decided
+
+- **WHEN** the pool is held and candidates had survived to the model stage
+- **THEN** each is recorded as untriaged, naming the held pool as the reason
+- **AND** none is recorded as skipped, out of lane, or otherwise decided about
+
+#### Scenario: The watermark waits for them
+
+- **WHEN** a cycle triages nothing because the pool is held
+- **THEN** the source's mark does not advance past the oldest candidate left untriaged
+- **AND** the next cycle with capacity considers that candidate again, unedited
+
+#### Scenario: An untriaged item is not suppressed
+
+- **WHEN** an item is left untriaged because the pool was held
+- **THEN** nothing records it as handed back, deferred or quiet
+- **AND** it needs no reply and no edit to be worked once capacity returns
+
+#### Scenario: The reason the call did not happen does not change the handling
+
+- **WHEN** a candidate reaches the model stage and no call is made about it, because the pool is
+  held, because the seat the gate named has no readable credential, or because the cycle reached
+  its cap on model calls first
+- **THEN** it is recorded as untriaged with that reason and holds its source's mark back
+- **AND** which of those it was makes no difference to whether the item comes back
+
+#### Scenario: The cap falls on the newest, so the mark still moves
+
+- **WHEN** more candidates survive to the model stage than the cycle may triage
+- **THEN** the ones left untriaged are the newest of them
+- **AND** the mark advances past every candidate the cycle did triage, so none is triaged twice
+
+#### Scenario: A tie inside one source is conceded rather than looped on
+
+- **WHEN** a candidate is left untriaged and shares its `updatedAt` with a candidate the same
+  source triaged in that cycle
+- **THEN** the mark is not held below it, since no instant separates the two
+- **AND** that source's decided candidates are not triaged a second time
+
+#### Scenario: A verdict in another source concedes nothing
+
+- **WHEN** a candidate is left untriaged and shares its `updatedAt` only with candidates triaged
+  in a different source
+- **THEN** its own source's mark is held below it
+- **AND** the next cycle considers it again rather than having dropped it
+
+#### Scenario: Nothing is posted to an item nobody claimed
+
+- **WHEN** the model stage is skipped for want of a seat
+- **THEN** no comment is posted to any candidate
+- **AND** the cycle's own report is where the Igor says what happened
+
+### Requirement: A cycle that triaged nothing says why, and when it can resume
+
+Where a cycle makes no triage call because the gate named no seat, it SHALL report that,
+distinguishably from a cycle with nothing to triage, and SHALL say how many candidates were left
+untriaged. The report SHALL distinguish a pool whose seats are spent from a pool that could not
+be used at all (a name resolving to nothing, a seat nothing can read, a seat never observed). Where a reset is known, it SHALL state when capacity returns.
+
+#### Scenario: Silence is explained
+
+- **WHEN** a cycle makes no triage call because the pool is held
+- **THEN** the report says so and states how many candidates were left untriaged
+- **AND** it is distinguishable from a cycle that had nothing to triage
+
+#### Scenario: Spent is told apart from unusable
+
+- **WHEN** the pool could not be used for a reason that is not spend
+- **THEN** the report names that reason
+- **AND** it does not report the budget as exhausted
+
+#### Scenario: The return time is stated
+
+- **WHEN** the seats are spent and a reset time is known
+- **THEN** the report states when capacity is expected to return
+
+#### Scenario: A held pool does not read as a login problem
+
+- **WHEN** every seat is held on a machine with no ambient login
+- **THEN** the cycle reports the held pool
+- **AND** nothing reports the Igor as not logged in
 
