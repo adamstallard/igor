@@ -9,8 +9,9 @@ Every task here is built and pushed on this branch once the specification is app
 ## 2. Serving record and lock
 
 - [ ] 2.1 Add a module for the role's lock: a lock directory beside the lore checkout, holding a
-  random id written once and a lock per role that the operating system releases when its holder
-  ends (an exclusive `flock`, or a listening Unix socket a live holder answers on).
+  random id written once, the start ids noted for each role, and a lock per role that the
+  operating system releases when its holder ends (an exclusive `flock`, or a listening Unix socket
+  a live holder answers on).
 - [ ] 2.2 Write the serving record at `serving/<role>.json` on the state branch: start id,
   counter, host name, process id, lock directory id. Every write is
   conditional on the file's `sha`; a serving write finding the file absent creates it,
@@ -36,11 +37,12 @@ Every task here is built and pushed on this branch once the specification is app
 ## 3. Startup guard and takeover
 
 - [ ] 3.1 Before the first cycle: take the lock or exit 78; read the record; take over at once
-  where it names this lock directory; otherwise watch for 30 minutes, reading every 5, exiting 78
-  when a write lands and 1 when the record disappears.
-- [ ] 3.2 Take over with one write conditional on the record read at start; exit 78
-  where it fails because the record changed, and exit 1 where the record cannot be read or the
-  write gets no answer.
+  where it names this lock directory and a start id noted there; otherwise watch for 30 minutes,
+  reading every 5, exiting 78 when a write lands and 1 when the record disappears.
+- [ ] 3.2 Take over with one write conditional on the record read at start; exit 78 where it fails
+  because another process wrote the record, and exit 1 where a record it had found is gone, the
+  record cannot be read, or the write gets no answer. Once GitHub confirms the write, note this
+  process's start id in the lock directory, and never before.
 - [ ] 3.3 Log a refusal in this form, which may be reworded but must name the other process:
 
   ```text
@@ -61,8 +63,8 @@ Every task here is built and pushed on this branch once the specification is app
   landed write was sent 20 minutes ago or longer. If not, send the next conditional write, unless
   an earlier one is still in flight. A write that fails because the record names another start id
   stops every worker and exits 1.
-- [ ] 4.2 Check the same age before every claim, publication or post, and stand down instead
-  where it is 20 minutes.
+- [ ] 4.2 Check the same age before every claim, publication, post or other write to the state
+  branch, a watermark's included, and stand down instead where it is 20 minutes or more.
 - [ ] 4.3 On a stand-down and every 5 minutes after it, read the serving record. Where it names
   this process's start id, take over again with one conditional write, then run the takeover steps
   of 2.5 and section 5. Read again where the write fails because the record changed; wait for the
@@ -83,10 +85,10 @@ Every task here is built and pushed on this branch once the specification is app
 
 - [ ] 5.1 After taking over and before new claims, list every open item carrying the role's
   label that the Igor's own bot account added, whatever the watermark.
-- [ ] 5.2 For each: where a stop was said since the Igor's latest claim message there, remove the
-  label and post a stop receipt. Where the item has the Igor's open pull request, bring it up to
-  date and give the claim back. Triage any other item again, then work it under a fresh claim
-  message or give the claim back with a comment saying why.
+- [ ] 5.2 For each: where a stop was said since the Igor's latest claim message there, and no
+  later go-ahead lifts it, remove the label and post a stop receipt. Where the item has the Igor's
+  open pull request, bring it up to date and give the claim back. Triage any other item again,
+  then work it under a fresh claim message or give the claim back with a comment saying why.
 - [ ] 5.3 Remove every tree named for the role and this process's lock directory, with its outbox
   and every other directory Igor made beside it, such as #175's `<tree>-git` and `<tree>-prompt`,
   whatever its age; leave every other tree, `igor run`'s included, to the sweep at the
@@ -163,10 +165,13 @@ Every task here is built and pushed on this branch once the specification is app
   - §6.7.1: *"every process of a role can share its App"*;
   - §6.7.2: the age-only sweep, now slot trees at takeover and age for the rest;
   - §6.9: *"instances of a role are interchangeable"*;
-  - §8, item 3: *"per-role instance counts"*.
+  - §8, item 3: *"per-role instance counts"*;
+  - §6.7.2: the caveat about sharing a branch between worktrees, *"Moot for the first Igor, which
+    runs one task at a time"*.
 - [ ] 8.2 `docs/deployment.md`: replace *"Processes of one role share its App."*; describe
   `workers`, the startup watch and its wait, the lock directory, exits 78 and 1, and a process
-  that stays up with its workers stopped. Add, rewordable:
+  that stays up with its workers stopped. Correct *"it will finish the item it holds"* and *"the
+  item in hand finishes"* for several items in hand. Add, rewordable:
 
   ```text
   Do not point `igor run` at a role a process serves: the two claim with the same label and cannot tell their claims apart.

@@ -88,8 +88,10 @@ Each is restated here for one process per role; the number is #179's decision.
     finds the last landed write 20 minutes old stops the workers, which is before a starting
     process's watch can end (decision 17). Stopping the workers without exiting is called a
     *stand-down* here; the process that has stood down is a *stopped process* (decision 30). The
-    process also checks the age of its last landed write before each claim, publication or post,
-    which covers a process resuming from a pause before its timer has fired.
+    process also checks the age of its last landed write before each claim, publication, post or
+    other write to the state branch, which covers a process resuming from a pause before its timer
+    has fired. If state writes were left out of that check, such a process could save an old
+    watermark over the one its replacement saved.
 
 ### Settled by this change
 
@@ -125,11 +127,11 @@ behind it.
     This is the state branch's own compare-and-swap on a file, which the Contents API offers
     through the file's `sha`; it is not a claim, so it does not touch `work-claiming`'s rule that
     claims never depend on a conditional write. *Proof:* TLC, `negative/NoConditionalWrites.cfg`.
-    One case is outside that proof: the late creation described in *Risks*. Separately, a lost
-    record costs a starting process one restart: it exits with status 1, its supervisor starts it
-    again, and it watches again. A live process writes the record again within 5 minutes of the
-    loss, and every 5 minutes after, so the restarted process sees a write during its watch and
-    refuses; with no live process, it takes over when that watch ends.
+    That proof leaves out the two late creations described in *Risks*. Separately, a lost record
+    costs a starting process one restart: it exits with status 1, its supervisor starts it again,
+    and it watches again. A live process writes the record again within 5 minutes of the loss, and
+    every 5 minutes after, so the restarted process sees a write during its watch and refuses;
+    with no live process, it takes over when that watch ends.
 17. **The record's timing is fixed in code, the same for every process, and independent of the
     poll interval: a write every 5 minutes, a stand-down at 20 minutes without a landed write,
     and a watch of 30.** The record carries no interval, and a starting process watches for 30
@@ -157,13 +159,19 @@ behind it.
     - #179 needed per-heartbeat declarations (a heartbeat was its equivalent of a record write) and a stand-down in the shortest interval applied
       (its decisions 49 and 76) because a process's interval could change while it ran; a
       fixed timing needs neither. *Proof:* TLC.
-18. **A starting process takes its role's lock, and a restart from its own checkout takes over
-    at once.** The lock lives in a lock directory beside the process's lore checkout, with a
-    random id written there once, and the operating system releases it when its holder ends.
-    Without it, every restart, including each upgrade, would wait 30 minutes before working. With it, a restart from the same checkout takes over
-    at once, and a second process from that checkout is refused at once. Another checkout has
-    another lock directory and id, so it watches as a process on another host does. *Proof:*
-    TLC, `OneProcessPerRoleSameHost.cfg` and `negative/NoLock.cfg`.
+18. **A starting process takes its role's lock, and a restart from its own checkout takes over at
+    once.** The lock lives in a lock directory beside the process's lore checkout, with a random
+    id written there once, and the operating system releases it when its holder ends. Without it,
+    every restart, including each upgrade, would wait 30 minutes before working. With it, a
+    restart from the same checkout takes over at once, and a second process from that checkout is
+    refused at once. The lock alone does not show that the record's writer was the last to serve:
+    a takeover write that got no answer can land after another process has served. So a process
+    notes its start id in the lock directory once GitHub confirms its takeover, and a restart
+    skips the watch only where the start id in the record is noted there. A crash between the
+    confirmation and the note leaves the id unnoted, so the restart watches. Another checkout has
+    another lock directory and id, so it watches as a process on another host does. *Proof:* TLC,
+    `OneProcessPerRoleSameHost.cfg`, `OneProcessPerRoleLateCreation.cfg`, `negative/NoLock.cfg`
+    and `negative/NoNote.cfg`.
 19. **A displaced process, and a start that cannot reach GitHub, exit with status 1, not 78.** A
     serving or stopped process is displaced when it finds another process's start id in the
     record. #82 keeps 78 for a refusal at start. Status 1 is restarted, and the restart runs the
@@ -275,13 +283,13 @@ behind it.
 ## What the model proves
 
 `model/OneProcessPerRole.tla` models the processes that may be started for one role: the lock, the
-serving record, the watch, the conditional takeover, the record writes, the stand-down, a stopped
-process taking over again, adoption, crashes, restarts, a pause, a lost record, and writes that
-fail, land late or never land. Each process counts ticks itself, with counters that stop at the
-watch and stand-down bounds, so the state space is finite without a time horizon. A running
-process's timer firing is urgent: time does not advance past a firing that is due. A paused
-process does nothing while its counters still advance. The workers inside one process are not
-modelled.
+noted start ids, the serving record, the watch, the conditional takeover, the record writes, the
+stand-down, a stopped process taking over again, adoption, crashes, restarts, a pause, a lost
+record, and writes that fail, land late or never land. Each process counts ticks itself, with
+counters that stop at the watch and stand-down bounds, so the state space is finite without a time
+horizon. A running process's timer firing is urgent: time does not advance past a firing that is
+due. A paused process does nothing while its counters still advance. The workers inside one
+process are not modelled.
 
 | Property | Requirement it proves |
 | --- | --- |
@@ -298,23 +306,26 @@ with no error found:
 
 | Configuration | What it covers | Distinct states |
 | --- | --- | --- |
-| `OneProcessPerRole.cfg` | p1 serves on h1, p2 may start on h2; one pause; 3 starts, counting p1's | 822,863 |
-| `OneProcessPerRoleLostRecord.cfg` | the same, with a lost record instead of a pause | 391,025 |
-| `OneProcessPerRoleSameHost.cfg` | p1 serves, p2 may start from the same checkout; a pause | 75,209 |
-| `OneProcessPerRoleFirstStart.cfg` | no record; both may start at once, on two hosts; a pause | 1,631,359 |
-| `OneProcessPerRoleStale.cfg` | a crash on h1 left the record and claims; a pause | 2,163,756 |
-| `OneProcessPerRoleSlowPollLost.cfg` | p1 polls every 30 minutes, p2 every 10; a lost record | 831,642 |
-| `OneProcessPerRoleMidPollLost.cfg` | p1 polls every 15 minutes, p2 every 10; a lost record | 466,210 |
-| `OneProcessPerRoleSlowPollPause.cfg` | p1 polls every 30 minutes, p2 every 10; a pause | 1,702,904 |
-| `OneProcessPerRoleAllFaults.cfg` | two hosts; a pause and a lost record; 4 starts | 8,587,063 |
-| `OneProcessPerRoleServesAgain.cfg` | p1 serves on h1, p2 may start once on h2; also checks `StoppedServesAgain` | 10,134 |
+| `OneProcessPerRole.cfg` | p1 serves on h1, p2 may start on h2; one pause; 3 starts, counting p1's | 1,704,515 |
+| `OneProcessPerRoleLostRecord.cfg` | the same, with a lost record instead of a pause | 1,185,400 |
+| `OneProcessPerRoleSameHost.cfg` | p1 serves, p2 may start from the same checkout; a pause | 218,312 |
+| `OneProcessPerRoleFirstStart.cfg` | no record; both may start at once, on two hosts; a pause | 6,812,381 |
+| `OneProcessPerRoleStale.cfg` | a crash on h1 left the record and claims; a pause | 7,529,229 |
+| `OneProcessPerRoleSlowPollLost.cfg` | p1 polls every 30 minutes, p2 every 10; a lost record | 2,379,250 |
+| `OneProcessPerRoleMidPollLost.cfg` | p1 polls every 15 minutes, p2 every 10; a lost record | 1,378,758 |
+| `OneProcessPerRoleSlowPollPause.cfg` | p1 polls every 30 minutes, p2 every 10; a pause | 3,430,010 |
+| `OneProcessPerRoleAllFaults.cfg` | two hosts; a pause and a lost record; 4 starts | 49,470,726 |
+| `OneProcessPerRoleLateCreation.cfg` | no record; both may start at once, on two hosts; a lost record | 5,225,114 |
+| `OneProcessPerRoleServesAgain.cfg` | p1 serves on h1, p2 may start once on h2; also checks `StoppedServesAgain` | 12,932 |
 
-Each finishes in under three minutes on a laptop. Each negative configuration removes or changes
-one guard, and TLC finds a violation in it:
+On a laptop, `OneProcessPerRoleAllFaults.cfg` takes seven minutes and each other one about a
+minute or less. Each negative configuration removes or changes one guard, and TLC finds a
+violation in it:
 
 | Negative configuration | Guard removed | Violates |
 | --- | --- | --- |
 | `NoLock.cfg` | the role's lock, while a restart from the same checkout still takes over without watching | `OneProcessWorks` |
+| `NoNote.cfg` | the note; without it, a restart skips the watch for any record that names its lock directory | `OneProcessWorks` |
 | `NoWatch.cfg` | the watch | `OneProcessWorks` |
 | `NoConditionalWrites.cfg` | conditional record writes | `OneProcessWorks` |
 | `NoStandDownTimer.cfg` | the stand-down | `OneProcessWorks` |
@@ -331,12 +342,13 @@ one guard, and TLC finds a violation in it:
 - A resumed process's overdue timer runs before anything else it does. When a suspended host
   resumes, the workers resume at the same moment as the process, but a worker changes only its own
   tree, because the serving process, not the worker, publishes; and that process checks the age
-  before each claim, publication or post.
-- The lock directory is on a local filesystem, where the operating system's lock is exclusive,
-  and its id is unique to it. A copied directory, as from a cloned VM or a restored volume, keeps
-  the id, but its lock is a separate operating-system lock that the original's holder does not
-  hold, so a process using the copy would take over at once beside a live one; nothing in the
-  spec compares the record's host name to rule that out.
+  before each claim, publication, post or write to the state branch.
+- The lock directory is on a local filesystem, where the operating system's lock is exclusive, and
+  its id is unique to it. The model does not cover a copied directory. One made by cloning a VM or
+  restoring a volume keeps the id and the noted start ids, but its lock is a separate
+  operating-system lock that the original's holder does not hold. *Risks* says when a process
+  using the copy takes over beside a live one; nothing in the spec compares the record's host name
+  to rule that out.
 - A paused process's workers do nothing. When only `igor serve` is paused, as by SIGSTOP, its
   workers, each in a process group of its own, keep running. A process on another host then
   takes over after its watch and works their items again while they still spend seats, since
@@ -348,16 +360,21 @@ one guard, and TLC finds a violation in it:
 - A write a process stopped waiting for can still land while the record has not changed since it
   was sent. A write that creates the record is conditional only on there being none, whatever
   happened since it was sent. Such a write can therefore also land after another process has
-  created the record and that record has been lost. The model leaves that case out (*Risks*).
-- A crash ends a process's workers with it. Under systemd or Compose they die with the unit or
-  container; a hand-run process killed with SIGKILL leaves them, and *A process that takes over
-  ends its predecessor's surviving workers* ends them after the takeover write and before the
-  process removes a tree or starts a worker.
+  created the record and that record has been lost. The model lets it land then only if its
+  process has stopped waiting for it, and loses the record at most once in a run. *Risks* gives
+  the two cases this leaves out.
+- A crash ends a process's workers with it. Under systemd or Compose they are expected to die with
+  the unit or container, which is not measured for a worker started through `sudo` (#175's task
+  6.15); a hand-run process killed with SIGKILL leaves them, and *A process that takes over ends
+  its predecessor's surviving workers* ends them after the takeover write and before the process
+  removes a tree or starts a worker.
 
 ## Risks / Trade-offs
 
 - **A restart from another checkout or host, and a role's first start, wait 30 minutes before
-  working.** A restart from the same checkout does not wait.
+  working.** A restart from the same checkout does not wait, unless its predecessor's start id was
+  never noted: its takeover write landed but was not answered, or it crashed before the note. That
+  restart waits 30 minutes too, even with no other process serving.
 - **A GitHub outage of 20 minutes ends every running worker's run**, whatever the poll interval.
   The process stays up, and once GitHub answers, unless another process has taken over, it takes
   over again, adopts the claims and works them again, so the seats pay twice for the same work.
@@ -370,9 +387,9 @@ one guard, and TLC finds a violation in it:
 
   - #106 (`role-keyed-watermark`) modifies *Watermarks reduce reconsideration without governing
     it*.
-  - #173 (`pre-worker-breaker`) modifies that one too, and *Two runs in a row that the surface
-    failed stop a cycle*. It also modifies *A claim that cannot be kept is given back, out loud*,
-    which this change does not.
+  - #173 (`pre-worker-breaker`) modifies *Two runs in a row that the surface failed stop a cycle*.
+    It also modifies *A claim that cannot be kept is given back, out loud*, which this change does
+    not.
   - #257 (`directed-interaction`) modifies *An item held by another party is never a candidate*.
 
   #140 (`directed-interaction`) modifies none of the requirements that this change modifies. #140
@@ -390,15 +407,16 @@ one guard, and TLC finds a violation in it:
   archives, its text and #175's must agree on where a worker may run; the authors of the two
   changes settle that.
 - **A hand-run `igor serve` killed with SIGKILL leaves its workers running.** Each worker is in a
-  process group of its own; under systemd or Compose they die with the unit or container, but by
-  hand they survive. Task 2.5 kills them at takeover. Without it, the restart's fast takeover
-  would remove their trees while they went on spending seats.
+  process group of its own; under systemd or Compose they are expected to die with the unit or
+  container, but by hand they survive. Task 2.5 kills them at takeover. Without it, the restart's
+  fast takeover would remove their trees while they went on spending seats.
 - **A paused `igor serve`'s workers can run beside a process on another host that took over**, each working the same item, until they end (*What the model assumes*).
 - **An `igor run` worker can write the lock directory.** It runs as the Igor's own user, not as a
   worker user, so *A starting process first takes its role's lock* does not keep it out. By
-  changing the directory's id it could make a restart watch for 30 minutes, and leave the trees
-  its predecessor left to the age-based sweep. Decision 3 accepts that, since `igor run` is a dev
-  tool.
+  changing the directory's id it could make a restart watch for 30 minutes, and keep that restart
+  from removing its predecessor's trees, which would then wait for the age-based sweep. By
+  removing a noted start id it could cause the same wait, and by adding one it could make a
+  restart skip a watch it needs. Decision 3 accepts that, since `igor run` is a dev tool.
 - **The takeover kill is by worker user, not by process group.** It reaches every process of the
   role's slot worker users on the host, including the workers of a paused process from another
   checkout on the same host, which is the intent: that process has been replaced. A process group
@@ -412,24 +430,25 @@ one guard, and TLC finds a violation in it:
   another process has (decision 30).
 - **A copied lock directory lets two processes serve for up to 5 minutes,** until the process
   already serving makes its next write and finds itself displaced. A cloned VM or a restored
-  volume keeps the directory's id, so a process using the copy takes over without watching (*What
-  the model assumes*).
-- **A late creation of the record can let two processes serve for up to 5 minutes.** TLC finds
-  this once the model lets such a write land, and *Open Questions* has a fix. It takes these
-  steps:
-  1. With no record on the branch, processes A and B start on two hosts and both watch.
-  2. A sends the write that creates the record, gets no answer, and exits.
-  3. B creates the record and serves.
-  4. The record is lost, and before B writes again, A's write from step 2 lands.
-  5. A is restarted, finds its own lock directory in the record, and takes over without watching.
-     B works on until its next write fails.
+  volume keeps the directory's id and the start ids noted in it. The note does not prevent this
+  where the copy was made after the serving process noted its start id: a process using the copy
+  finds that id noted and takes over without watching. Where the copy was made earlier, as from a
+  backup older than the last restart, the id is missing from it, so a process using the copy
+  watches and is refused.
+- **After the record is lost, a write that creates it late can let two processes serve,** until
+  the one replaced makes its next record write, normally within 5 minutes. Such a write is
+  conditional only on there being no record. The note prevents one such case, a restart that
+  trusts a takeover GitHub never confirmed. It does not prevent the two below. The model as
+  committed leaves them out; TLC finds both in a copy of it changed to let them happen:
+  - *Two creations in flight.* With no record on the branch, processes A and B on two hosts both
+    send the write that creates it. A's lands and A serves. The record is lost, and before A
+    writes again, B's write lands, so B serves too. Neither process restarted, so no note is read.
+  - *Two losses.* A serves with its start id noted. The record is lost, and A sends the write that
+    creates it again, gets no answer, and crashes. B on another host watches, takes over and
+    serves. The record is lost again, and before B writes again, A's write lands. A is restarted,
+    finds its noted start id in the record, and takes over without watching.
 
 ## Open Questions
-
-- Should the late creation in *Risks* be closed? A process would note in its lock directory each
-  start id whose takeover write GitHub confirmed, and a start would skip the watch only where the
-  record names a noted start id. The cost is a 30-minute wait after a takeover write that got no
-  answer and still landed.
 
 Four facts the design relies on are unmeasured, each with a task that measures it before the code
 depends on it:

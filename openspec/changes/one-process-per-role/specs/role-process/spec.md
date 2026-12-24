@@ -78,8 +78,8 @@ process of the role uses the same timings.
 
 - **WHEN** a role file sets every interval it can
 - **THEN** its process still writes the record every 5 minutes, stops its workers 20 minutes after
-  its last landed write, and, unless the record names its own lock directory, watches for 30
-  minutes before it takes over
+  its last landed write, and, unless *A process restarted from its own checkout takes over at
+  once* applies, watches for 30 minutes before it takes over
 
 ### Requirement: A starting process first takes its role's lock
 
@@ -98,7 +98,8 @@ that no worker user can write.
 #### Scenario: A recreated container keeps its lock directory
 
 - **WHEN** the container serving `backend` is recreated with the same volumes, as in an upgrade
-- **THEN** the new process finds the lock directory its predecessor's record names
+- **THEN** the new process finds the lock directory its predecessor's record names, and the start
+  ids noted in it
 
 #### Scenario: A worker cannot change the lock directory
 
@@ -140,9 +141,9 @@ and start id. Where the record disappears, it SHALL exit with status 1.
 
 A starting process SHALL take over its role by writing the serving record with its own start id,
 conditional on the record still being as the process found it when it started, absent included.
-Where the write fails because the record changed, the process SHALL exit with status 78; where it
-cannot read the record, or its write gets no answer, with status 1. It SHALL NOT discover, triage
-or claim before it has taken over.
+Where the write fails because another process wrote the record, the process SHALL exit with status
+78; where a record it had found is gone, the record cannot be read, or the write gets no answer,
+with status 1. It SHALL NOT discover, triage or claim before it has taken over.
 
 #### Scenario: Two processes started together
 
@@ -170,14 +171,15 @@ or claim before it has taken over.
 
 ### Requirement: A process restarted from its own checkout takes over at once
 
-Where the serving record names the starting process's own lock directory, and the process holds
-that directory's role lock, it SHALL take over without watching, because the record's writer
-held that lock while it lived and so has ended.
+Where the serving record names the starting process's own lock directory and a start id noted in
+it, and the process holds that directory's role lock, it SHALL take over without watching, because
+the record's writer held that lock while it lived and so has ended. Where the start id is not
+noted, it SHALL watch, because another process may have served since that id's takeover was sent.
 
 #### Scenario: A crash restarted by systemd
 
-- **WHEN** the process serving `backend` crashes and systemd starts `igor@backend` again on the
-  same host
+- **WHEN** the process serving `backend`, its start id noted, crashes and systemd starts
+  `igor@backend` again on the same host
 - **THEN** the new process takes over before its first cycle, without waiting 30 minutes
 
 #### Scenario: Another checkout on the same host is another lock directory
@@ -187,13 +189,33 @@ held that lock while it lived and so has ended.
 - **THEN** its lock directory differs from the record's, and it watches the record as a process
   on another host does
 
+### Requirement: A process notes its start id once GitHub confirms its takeover
+
+Once GitHub confirms the write by which a starting process takes over its role, the process SHALL
+note its start id in its lock directory. It SHALL NOT note the start id of a takeover write that
+got no answer, because that write can land later, while another process serves the role.
+
+#### Scenario: A takeover write lands but is never answered
+
+- **WHEN** a starting process's takeover write gets no answer, the process exits, and the write
+  lands
+- **THEN** the process its supervisor starts finds a start id in the record that is not noted, and
+  watches for 30 minutes, even if no other process serves the role
+
+#### Scenario: A crash before the note
+
+- **WHEN** GitHub confirms a takeover write, and the process crashes before it notes its start id
+- **THEN** the next process started from that checkout watches for 30 minutes
+
+
+
 ### Requirement: A serving process that cannot rewrite its record stops its workers
 
 Where a serving process's last landed record write was sent 20 minutes ago, it SHALL stop every
 worker at once, post nothing and leave its claims. It SHALL stay up as a *stopped process*,
 keeping its role's lock and its start id. A serving process SHALL check that write's age at every
-timer firing and before every claim, publication or post, on a clock that counts time the host was
-suspended.
+timer firing and before every claim, publication, post or other write to the state branch, on a
+clock that counts time the host was suspended.
 
 #### Scenario: GitHub does not answer for 20 minutes
 
@@ -213,7 +235,8 @@ suspended.
 #### Scenario: A paused process resumes
 
 - **WHEN** a serving process resumes after a pause longer than 20 minutes
-- **THEN** it stops its workers before it claims, publishes or posts anything
+- **THEN** it stops its workers before it claims, publishes or posts anything, or saves the
+  watermark of the cycle the pause interrupted
 - **AND** it reads the record as a stopped process does, and exits with status 1 where another
   process has taken over
 
@@ -243,6 +266,11 @@ another start id, it SHALL exit with status 1.
 - **THEN** it exits with status 1, having claimed, published and posted nothing since it stopped
 - **AND** where its supervisor starts it again while the other process serves, that start is
   refused with status 78
+
+#### Scenario: A stopped process still holds its lock
+
+- **WHEN** a second process is started from the checkout of a stopped process
+- **THEN** it cannot take the role's lock and exits with status 78 at once
 
 #### Scenario: The record is gone
 
@@ -350,6 +378,12 @@ found.
 - **WHEN** a person says stop on an issue carrying the Igor's own `igor:backend` while no process
   serves `backend`, and a process then takes over
 - **THEN** the process does not work the issue, removes `igor:backend` and posts a stop receipt
+
+#### Scenario: A stop that was lifted does not hold the item back
+
+- **WHEN** a person says stop on an issue carrying the Igor's own `igor:backend` while no process
+  serves `backend`, and a go-ahead said after it lifts the stop, before a process takes over
+- **THEN** the process adopts the issue as it does one with no stop
 
 ### Requirement: A role's workers run at once, each in a slot of its own
 
@@ -477,10 +511,10 @@ whole process tree* requires.
 
 On the process's own host, an `igor serve` tree's name SHALL carry its role, slot and lock
 directory id. After taking over, an `igor serve` process SHALL remove every tree named for its
-role and lock directory, with its outbox (for its outgoing work) and every other directory Igor
-made beside it, whatever its age. Every other tree, including those `igor run` made, SHALL be left
-to the sweep at the abandoned-tree threshold; `igor run` SHALL name its trees with no lock
-directory id.
+role and lock directory, with its outbox (its worker's files for the Igor) and every other
+directory Igor made beside it, whatever its age. Every other tree, including those `igor run`
+made, SHALL be left to the sweep at the abandoned-tree threshold; `igor run` SHALL name its trees
+with no lock directory id.
 
 #### Scenario: Trees a crash left are removed at once
 

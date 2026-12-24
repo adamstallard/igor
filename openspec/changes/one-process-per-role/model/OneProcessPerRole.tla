@@ -5,19 +5,26 @@
 (* role.                                                                   *)
 (*                                                                         *)
 (* A process starts, takes its role's lock, reads the role's serving       *)
-(* record on the state branch, and either takes over at once (the record   *)
-(* names its own lock directory, whose lock it now holds) or watches the   *)
-(* record for Watch ticks first. It takes over with one write, conditional *)
-(* on the record not having changed since it read it. A serving process    *)
-(* rewrites the record every WritePeriod ticks, each write conditional on the     *)
-(* record still holding its own last write. Once its last landed write is  *)
-(* StandDown ticks old it stops its workers and stays up, keeping its lock *)
-(* and its start id. It then reads the record at every timer firing. If    *)
-(* the record still names its start id, it takes over again with one       *)
-(* conditional write; if the record names another start id, or is gone,    *)
-(* the process ends.                                                       *)
+(* record on the state branch, and either takes over at once or watches    *)
+(* the record for Watch ticks first. It takes over at once where the       *)
+(* record names its own lock directory, whose lock it now holds, and a     *)
+(* start id noted there. It takes over with one write, conditional on the  *)
+(* record not having changed since it read it, and notes its start id in   *)
+(* its lock directory some time after that write is confirmed. A serving   *)
+(* process rewrites the record every WritePeriod ticks, each write         *)
+(* conditional on the record still holding its own last write. Once its    *)
+(* last landed write is StandDown ticks old it stops its workers and stays *)
+(* up, keeping its lock and its start id. It then reads the record at      *)
+(* every timer firing. If the record still names its start id, it takes    *)
+(* over again with one conditional write; if the record names another      *)
+(* start id, or is gone, the process ends.                                 *)
+(*                                                                         *)
 (* Processes crash, restart, pause and resume; the record can be lost;     *)
-(* reads and writes can fail, and writes land late or never land.          *)
+(* reads and writes can fail, and writes land late or never land. A write  *)
+(* that creates the record is conditional only on there being none, so it  *)
+(* can land after another process created the record and it was lost. The  *)
+(* model allows that only once the write's process has stopped waiting for *)
+(* it.                                                                     *)
 (*                                                                         *)
 (* Time passes in ticks. Each process counts ticks itself, and its         *)
 (* counters stop at the bound that matters (Watch, StandDown), so the      *)
@@ -69,6 +76,8 @@ CONSTANTS
     ConditionalWrites,  \* every record write is conditional on the record its writer expects
     StandDownTimer,     \* a serving process stops once its last landed write is StandDown old
     AdoptClaims,        \* a process that takes over adopts or gives back every labelled item
+    NoteStarts,         \* a restart skips the watch only for a start id noted in its lock
+                        \* directory
     \* How a process that stopped its workers serves again: "record" in the change as specified,
     \* "unchecked" to serve as soon as it likes with no read or write of the record, "never" to
     \* stay stopped.
@@ -85,8 +94,8 @@ MidPoll == [p \in Procs |-> IF p = "p1" THEN 3 ELSE 2]  \* p1 at 15 minutes, p2 
 
 NoRec  == [sid |-> <<"none", 0>>, dir |-> "none"]
 \* A write in flight. `ok`: the record is still the one the write is conditional on, so it can
-\* land.
-NoPend == [kind |-> "none", new |-> NoRec, age |-> 0, ok |-> FALSE]
+\* land. `creates`: the write is conditional on there being no record.
+NoPend == [kind |-> "none", new |-> NoRec, age |-> 0, ok |-> FALSE, creates |-> FALSE]
 Dirs   == {LockDirOf[p] : p \in Procs}
 
 VARIABLES
@@ -105,15 +114,17 @@ VARIABLES
     age,        \* ticks since this process sent its last write that landed, stopping at StandDown
     pend,       \* the write in flight whose answer this process waits for, or NoPend
     late,       \* the writes this process no longer waits for that can still land, each given by
-                \* the start id in it. With conditional writes, a write leaves this set as soon as
-                \* the record changes
+                \* the start id in it and whether it creates the record. With conditional writes,
+                \* a write that does not create the record leaves this set as soon as the record
+                \* changes
+    noted,      \* the start ids noted in each lock directory, once GitHub confirmed their takeover
     workers,    \* items this process's workers are working
     labelled,   \* items carrying the role's `igor:<role>` label
     adopt,      \* items this process took over and has not yet adopted or given back
     cycleIn     \* ticks until this process's next cycle may claim
 
 vars == <<phase, starts, paused, pauses, losses, lock, rec, fast, seen, watched, fireIn,
-          age, pend, late, workers, labelled, adopt, cycleIn>>
+          age, pend, late, noted, workers, labelled, adopt, cycleIn>>
 
 Sid(p)      == <<p, starts[p]>>
 Mine(p)     == [sid |-> Sid(p), dir |-> LockDirOf[p]]
@@ -124,7 +135,8 @@ TotalStarts == LET F[S \in SUBSET Procs] ==
                IN F[Procs]
 Up(x, bound) == IF x < bound THEN x + 1 ELSE bound
 
-\* A serving process may claim, publish or post only while its last landed write is young.
+\* A serving process may claim, publish, post or write other state only while its last landed
+\* write is young.
 CanAct(p) == /\ phase[p] = "serving"
              /\ ~paused[p]
              /\ StandDownTimer => age[p] < StandDown
@@ -162,12 +174,14 @@ Stop(p) ==
 \* whenever it arrives.
 Abandon(p) ==
     /\ pend' = [pend EXCEPT ![p] = NoPend]
-    /\ late' = [late EXCEPT ![p] = IF pend[p] # NoPend /\ (pend[p].ok \/ ~ConditionalWrites)
-                                     THEN @ \cup {pend[p].new.sid} ELSE @]
+    /\ late' = [late EXCEPT ![p] = IF pend[p] # NoPend /\
+                                          (pend[p].ok \/ ~ConditionalWrites)
+                                     THEN @ \cup {<<pend[p].new.sid, pend[p].creates>>} ELSE @]
 
 \* The abandoned writes that can still land once the record has changed. With conditional writes
-\* there are none, since each was conditional on the record before the change.
-LateNow == IF ConditionalWrites THEN [q \in Procs |-> {}] ELSE late
+\* these are the ones that create the record, which can land whenever there is none again. Each
+\* other one was conditional on the record before the change.
+LateNow == IF ConditionalWrites THEN [q \in Procs |-> {x \in late[q] : x[2]}] ELSE late
 
 \* The record changing marks it seen by every process watching or taking over.
 SeenNow == [q \in Procs |-> phase[q] \in {"watching", "taking"} \/ seen[q]]
@@ -189,6 +203,9 @@ Init ==
     /\ age = [p \in Procs |-> 0]
     /\ pend = [p \in Procs |-> NoPend]
     /\ late = [p \in Procs |-> {}]
+    /\ noted = [d \in Dirs |-> IF InitServing /\ d = LockDirOf["p1"] THEN {<<"p1", 1>>}
+                               ELSE IF InitRecord = "stale" /\ d = StaleDir
+                                 THEN {<<"old", 0>>} ELSE {}]
     /\ workers = [p \in Procs |-> IF InitServing /\ p = "p1" THEN Items ELSE {}]
     \* A live process, or a crashed predecessor, holds every item.
     /\ labelled = IF InitServing \/ InitRecord = "stale" THEN Items ELSE {}
@@ -198,7 +215,9 @@ Init ==
 (* A supervisor or a person starts a process. Without the role's lock it refuses
    (exit 78) at once. With it, it reads the record: one naming its own lock
    directory was written by a process that has ended, since that process held
-   the lock while it lived, so this process may take over at once. *)
+   the lock while it lived. This process takes over at once if the start id in
+   the record is also noted in the directory. An id that is not noted may come
+   from a write that landed late, while another process serves. *)
 Start(p) ==
     /\ phase[p] = "down"
     /\ TotalStarts < MaxStarts
@@ -207,7 +226,9 @@ Start(p) ==
          THEN UNCHANGED <<phase, lock, fast>>
          ELSE /\ phase' = [phase EXCEPT ![p] = "watching"]
               /\ lock' = IF TakeLock THEN [lock EXCEPT ![LockDirOf[p]] = p] ELSE lock
-              /\ fast' = [fast EXCEPT ![p] = (rec.dir = LockDirOf[p])]
+              /\ fast' = [fast EXCEPT ![p] =
+                             (rec.dir = LockDirOf[p])
+                               /\ (NoteStarts => rec.sid \in noted[LockDirOf[p]])]
     /\ UNCHANGED <<paused, pauses, losses, rec, seen, watched, fireIn, age, pend, late, workers,
                    labelled, adopt>>
 
@@ -230,7 +251,7 @@ WatchFire(p) ==
            ELSE /\ phase' = [phase EXCEPT ![p] = "taking"]
                 /\ pend' = [pend EXCEPT ![p] =
                               [kind |-> "takeover", new |-> Mine(p), age |-> 0,
-                               ok |-> ~seen[p]]]
+                               ok |-> ~seen[p], creates |-> rec = NoRec /\ ~seen[p]]]
                 /\ UNCHANGED <<fireIn, workers, adopt, paused, fast, seen, watched, age, lock>>
     /\ UNCHANGED <<starts, pauses, losses, rec, labelled, late>>
 
@@ -256,7 +277,7 @@ ServeFire(p) ==
               /\ pend' = IF pend[p] = NoPend
                            THEN [pend EXCEPT ![p] =
                                   [kind |-> "serve", new |-> Mine(p), age |-> 0,
-                                   ok |-> rec = Mine(p)]]
+                                   ok |-> rec = Mine(p), creates |-> FALSE]]
                            ELSE pend
               /\ UNCHANGED late
               /\ UNCHANGED <<phase, workers, adopt, paused, fast, seen, watched, age, lock>>
@@ -277,7 +298,8 @@ StoppedFire(p) ==
               /\ UNCHANGED pend
          ELSE /\ phase' = [phase EXCEPT ![p] = "retaking"]
               /\ pend' = [pend EXCEPT ![p] =
-                            [kind |-> "takeover", new |-> Mine(p), age |-> 0, ok |-> TRUE]]
+                            [kind |-> "takeover", new |-> Mine(p), age |-> 0, ok |-> TRUE,
+                             creates |-> FALSE]]
               /\ UNCHANGED <<fireIn, workers, adopt, paused, fast, seen, watched, age, lock>>
     /\ UNCHANGED <<starts, pauses, losses, rec, labelled, late>>
 
@@ -327,7 +349,7 @@ Others(p) == [q \in Procs |-> IF q = p \/ pend[q] = NoPend THEN pend[q]
      the answer, and goes on when it resumes. A writer that is awake reads the record, and what
      it does depends on what it finds:
        - none: it sends a new write that creates the record, conditional on there still being
-         none. The model has that new write land in this same step;
+         none;
        - one with the writer's own start id, as after an earlier write of the writer's landed
          late: it writes again, conditional on that record;
        - one with another start id: it was displaced, and it stops its workers and exits with
@@ -337,8 +359,7 @@ Land(p) ==
     /\ LET w        == pend[p]
            taking   == phase[p] \in {"taking", "retaking"}
            serving  == phase[p] = "serving" /\ ~paused[p]
-           create   == serving /\ rec = NoRec
-       IN IF ~ConditionalWrites \/ w.ok \/ create
+       IN IF ~ConditionalWrites \/ w.ok
             THEN /\ rec' = w.new
                  /\ IF taking
                       THEN /\ phase' = [phase EXCEPT ![p] = "serving"]
@@ -355,25 +376,37 @@ Land(p) ==
                            /\ phase' = [phase EXCEPT ![p] = "stopped"]
                            /\ fireIn' = [fireIn EXCEPT ![p] = 0]
                            /\ UNCHANGED <<workers, adopt, paused, fast, seen, watched, age, lock>>
-                      [] phase[p] = "taking" \/ (serving /\ rec # Mine(p)) -> End(p)
+                      [] phase[p] = "taking" \/ (serving /\ rec \notin {Mine(p), NoRec}) -> End(p)
                       [] OTHER -> UNCHANGED <<phase, workers, adopt, paused, fast, seen, watched,
                                               fireIn, age, lock>>
                  /\ pend' = [pend EXCEPT ![p] =
-                               IF serving /\ rec = Mine(p)
-                                 THEN [w EXCEPT !.age = 0, !.ok = TRUE] ELSE NoPend]
+                               IF serving /\ rec \in {Mine(p), NoRec}
+                                 THEN [w EXCEPT !.age = 0, !.ok = TRUE, !.creates = rec = NoRec]
+                                 ELSE NoPend]
                  /\ UNCHANGED <<rec, late>>
     /\ UNCHANGED <<starts, pauses, losses, labelled>>
 
 (* An abandoned write lands. Its process had stopped its workers, given up on the write, or
    ended, and may have started again since. *)
-LateLand(p, sid) ==
-    /\ sid \in late[p]
-    /\ rec' = [sid |-> sid, dir |-> LockDirOf[p]]
-    /\ late' = [LateNow EXCEPT ![p] = @ \ {sid}]
+LateLand(p, x) ==
+    /\ x \in late[p]
+    /\ (x[2] /\ ConditionalWrites) => rec = NoRec
+    /\ rec' = [sid |-> x[1], dir |-> LockDirOf[p]]
+    /\ late' = [LateNow EXCEPT ![p] = @ \ {x}]
     /\ pend' = [q \in Procs |-> IF pend[q] = NoPend THEN NoPend ELSE [pend[q] EXCEPT !.ok = FALSE]]
     /\ seen' = SeenNow
     /\ UNCHANGED <<phase, starts, paused, pauses, losses, lock, fast, watched, fireIn, age,
                    workers, labelled, adopt>>
+
+(* A serving process notes its start id in its lock directory, some time after GitHub confirmed
+   its takeover. It can crash or be paused before it does, and the id is then not noted. *)
+Note(p) ==
+    /\ phase[p] = "serving"
+    /\ ~paused[p]
+    /\ Sid(p) \notin noted[LockDirOf[p]]
+    /\ noted' = [noted EXCEPT ![LockDirOf[p]] = @ \cup {Sid(p)}]
+    /\ UNCHANGED <<phase, starts, paused, pauses, losses, lock, rec, fast, seen, watched, fireIn,
+                   age, pend, late, workers, labelled, adopt>>
 
 (* A write the network loses entirely. *)
 Drop(p) ==
@@ -476,14 +509,15 @@ CycleEnd(p) ==
                    fireIn, age, pend, late, workers, labelled, adopt>>
 
 Next ==
-    \/ Tick
-    \/ \E p \in Procs : CycleEnd(p)
-    \/ /\ UNCHANGED cycleIn
+    \/ Tick /\ UNCHANGED noted
+    \/ \E p \in Procs : CycleEnd(p) /\ UNCHANGED noted
+    \/ \E p \in Procs : Note(p) /\ UNCHANGED cycleIn
+    \/ /\ UNCHANGED <<cycleIn, noted>>
        /\ \/ LoseRecord
           \/ \E p \in Procs :
                \/ Start(p) \/ WatchFire(p) \/ TakeTimeout(p) \/ ServeFire(p)
                \/ StoppedFire(p) \/ StoppedNoAnswer(p) \/ RetakeTimeout(p) \/ RetakeUnchecked(p)
-               \/ \E sid \in late[p] : LateLand(p, sid)
+               \/ \E x \in late[p] : LateLand(p, x)
                \/ Land(p) \/ Drop(p) \/ Crash(p) \/ Pause(p) \/ Resume(p)
                \/ \E i \in Items : Claim(p, i) \/ Finish(p, i) \/ AdoptWork(p, i) \/ AdoptGiveBack(p, i)
 
@@ -501,11 +535,12 @@ Spec == Init /\ [][Next]_vars
    abandoned. *)
 FairSpec ==
     /\ Spec
-    /\ WF_vars(Tick)
-    /\ \A p \in Procs : /\ WF_vars((WatchFire(p) \/ ServeFire(p)) /\ UNCHANGED cycleIn)
-                        /\ WF_vars(RetakeTimeout(p) /\ UNCHANGED cycleIn)
-                        /\ SF_vars(StoppedFire(p) /\ UNCHANGED cycleIn)
-                        /\ SF_vars(pend[p].ok /\ pend[p].age = 0 /\ Land(p) /\ UNCHANGED cycleIn)
+    /\ WF_vars(Tick /\ UNCHANGED noted)
+    /\ \A p \in Procs : /\ WF_vars((WatchFire(p) \/ ServeFire(p)) /\ UNCHANGED <<cycleIn, noted>>)
+                        /\ WF_vars(RetakeTimeout(p) /\ UNCHANGED <<cycleIn, noted>>)
+                        /\ SF_vars(StoppedFire(p) /\ UNCHANGED <<cycleIn, noted>>)
+                        /\ SF_vars(pend[p].ok /\ pend[p].age = 0 /\ Land(p)
+                                     /\ UNCHANGED <<cycleIn, noted>>)
 
 -----------------------------------------------------------------------------
 TypeOK ==
@@ -517,8 +552,8 @@ TypeOK ==
     /\ \A p \in Procs : cycleIn[p] \in 0..PollOf[p]
 
 (* Proves role-process, "One process serves a role at a time": at no moment do two
-   processes work the role's items, counting a process that may claim, publish or
-   post, and one whose workers are running. *)
+   processes work the role's items, counting a process that may claim, publish,
+   post or write other state, and one whose workers are running. *)
 OneProcessWorks ==
     \A p, q \in Procs : p # q => ~(Working(p) /\ Working(q))
 
