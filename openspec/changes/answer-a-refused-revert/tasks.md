@@ -1,11 +1,11 @@
 ## 1. The requirement
 
-- [x] 1.1 One added `task-execution` requirement: a person's answer to a refused revert outlives
+- [x] 1.1 Added `task-execution` requirements: a person's answer to a refused revert outlives
       the run that asked, names one artifact, one path and the base state it discards, expires
-      when the base moves, and is matched rather than interpreted
-- [x] 1.2 Added rather than modifying `guard-silent-reverts`' requirement, which is not yet in
-      force — it lands with [#103](https://github.com/adamstallard/igor/pull/103). The two are
-      written to sit beside each other
+      when the base moves, is matched rather than interpreted, takes write access, and is
+      reported with its authoriser
+- [x] 1.2 Leave *A base change is undone only where the resolution says so*, the requirement
+      `guard-silent-reverts` added, unmodified, and write the new ones to sit beside it
 - [x] 1.3 `design.md` argues the injection objection rather than asserting it, and states who may
       authorise and why that bar and not another
 
@@ -22,7 +22,7 @@
       ```
 
 - [ ] 2.2 `discards` takes the base blob, or the word `deleted` where the base deleted the path —
-      the same two values the in-tree declaration takes, so one shape is learned once
+      the same two values the worker's declaration takes
 - [ ] 2.3 Where an authorisation has expired because the base touched the path again, the handoff
       that asks a second time says so rather than repeating itself unchanged. **Carried verbatim,
       may be reworded:**
@@ -80,7 +80,5 @@
 
 ## 8. Boundaries
 
-- [ ] 8.1 Implementable only after [#103](https://github.com/adamstallard/igor/pull/103) lands, and
-      only once its refusal and declaration are in force
-- [ ] 8.2 Confirm this does not weaken the in-tree declaration: a worker's file is still read, and
-      still not durable
+- [ ] 8.1 Confirm this does not weaken the worker's declaration: its file is still read, from the
+      run's outbox, and still not durable
