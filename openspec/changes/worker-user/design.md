@@ -501,7 +501,10 @@ read it some other way.
 
 A worker gets a secret only from the Igor, which registers each one with `rememberSecret`, added
 by #217 (`redact-state-branch`), before handing it over, so credential redaction matches it by
-value in every record, transcript and check output the Igor stores. A secret reaching the worker
+value in every record, transcript and check output the Igor stores. The one exception is the
+user name and password of a proxy URL that only `NO_PROXY` holds. That variable lists the hosts
+reached without a proxy, so it holds a proxy URL only by mistake, and #217 accepts that a password
+in one is not redacted. A secret reaching the worker
 any other way is stored as it stands, unless it has a token shape #217 matches. A secret shorter
 than 8 characters, which `rememberSecret` does not register, is never handed over: a seat token
 that short fails the run, naming its source, and a proxy password that short refuses the start.

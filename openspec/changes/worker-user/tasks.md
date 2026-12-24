@@ -126,9 +126,11 @@
       can read, never directly in `/tmp`, which the workers share with it under the unit. Test: each
       temporary file's directory has mode `0700` and the Igor's owner.
 - [ ] 1.9 Every secret a process running as the worker user gets is registered with
-      `rememberSecret` (#217) before the spawn. Under `serve` those are the seat's token, which
-      #217's `resolveToken` already registers, and a forwarded proxy URL's user info, which
-      #217 registers in `workerEnv`, so only a test is owed for each; #189's checks get no
+      `rememberSecret` (#217) before the spawn, except the user info of a proxy
+      URL that only `NO_PROXY` holds. #217 accepts that this one goes unregistered, and nothing is
+      built here to register it. Under `serve` the registered
+      secrets are the seat's token, which #217's `resolveToken` already registers, and a forwarded
+      proxy URL's user info, which #217 registers in `workerEnv`, so only a test is owed for each; #189's checks get no
       secret except that user info, with the proxy settings (proposal, decisions 41 and 47). Keep
       `SSH_AUTH_SOCK`, `GPG_AGENT_INFO` and any other agent socket variable out of every
       environment the Igor builds for a worker, a model step or a check; `workerEnv` on `main`

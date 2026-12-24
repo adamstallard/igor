@@ -819,6 +819,7 @@ Under `igor serve`, a secret SHALL reach the worker, a model step or a check onl
 The Igor SHALL hand over only two: the seat's token, which a check never gets, and a forwarded
 proxy URL's user info. Under `igor serve` and `igor run` alike, it SHALL register each before
 handing it over, as #217's *Each listed secret is registered before text can hold it* requires.
+The exception, as in #217, is user info that only `NO_PROXY`, a list of hosts, holds by mistake.
 
 #### Scenario: A secret is registered before the worker gets it
 
