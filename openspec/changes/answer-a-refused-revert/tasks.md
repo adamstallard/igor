@@ -5,9 +5,7 @@
       when the base moves, is matched rather than interpreted, takes write access, and is
       reported with its authoriser
 - [x] 1.2 Leave *A base change is undone only where the resolution says so*, the requirement
-      `guard-silent-reverts` added, unmodified, and write the new ones to sit beside it
-- [x] 1.3 `design.md` argues the injection objection rather than asserting it, and states who may
-      authorise and why that bar and not another
+      `guard-silent-reverts` added, unmodified, and state the new rule as an exception to it
 
 ## 2. The channel, and the words it uses
 
@@ -21,8 +19,10 @@
         discards: 9f2c4a1
       ```
 
-- [ ] 2.2 `discards` takes the base blob, or the word `deleted` where the base deleted the path —
-      the same two values the worker's declaration takes
+- [ ] 2.2 `discards` takes the whole id git holds for the path in the base, which the block in 2.1
+      shortens: the blob of a regular file or of a symbolic link, or the commit a submodule names.
+      Where the base deleted the path it takes the word `deleted`. The worker's declaration already
+      takes the same values and needs no change
 - [ ] 2.3 Where an authorisation has expired because the base touched the path again, the handoff
       that asks a second time says so rather than repeating itself unchanged. **Carried verbatim,
       may be reworded:**
@@ -35,29 +35,36 @@
 
 - [ ] 2.4 Parsing is exact and total: anything that is not this shape is not an authorisation, and
       a malformed block is ignored rather than guessed at
+- [ ] 2.5 The block names no artifact: the reply covers the artifact of the item it is posted on
+- [ ] 2.6 No block for a path that one line of text cannot hold exactly, or on an item whose tracker
+      has no repositories. The handoff says to make the revert by hand instead
 
 ## 3. Matching, never interpreting
 
-- [ ] 3.1 The run computes the refusal it would issue — artifact, path, base blob — before any
+- [ ] 3.1 The run computes the refusal it would issue — artifact, path, base state — before any
       authorisation is looked up
-- [ ] 3.2 The lookup is by that triple. No text from the item reaches a branch, and an
-      authorisation matching no computed refusal has no effect of any kind
+- [ ] 3.2 The lookup is by those three. An authorisation that matches no computed refusal authorises
+      nothing
 - [ ] 3.3 Confirm by construction, not by inspection: the matching function takes the computed
       refusal and returns a boolean, and has no access to item text
 
 ## 4. Who may authorise
 
-- [ ] 4.1 Write access to the artifact's repository, asked of the host
+- [ ] 4.1 Write access to the artifact's repository, asked of the host, through the adapter's read of
+      whether a party may write to a repository. If
+      [#140](https://github.com/adamstallard/igor/pull/140), which adds that read, has not merged,
+      add the read here
 - [ ] 4.2 Never read from the comment, and never from configuration
-- [ ] 4.3 An answer from an account without write access authorises nothing, and the refusal stands
+- [ ] 4.3 An answer from an account without write access authorises nothing, and the refusal stands.
+      The same goes for an answer from a bot, and for one whose author's access could not be read
 - [ ] 4.4 The authoriser's identity is carried into what is published and recorded
 
 ## 5. The store
 
-- [ ] 5.1 On the state branch, keyed by artifact, path and base blob
+- [ ] 5.1 On the state branch, keyed by artifact, path and base state
 - [ ] 5.2 Written once when the authorisation is read, not reconstructed from comments each cycle
-- [ ] 5.3 An entry whose base blob no longer matches is inert. Decide whether it is also removed,
-      and record which and why — `design.md` argues the marks case for keeping a dead entry
+- [ ] 5.3 An entry whose base state no longer matches authorises nothing. It is kept, because the
+      handoff in 2.3 needs it to say that an earlier answer has expired
 
 ## 6. Tests
 
