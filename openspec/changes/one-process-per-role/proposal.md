@@ -45,8 +45,9 @@ whose directory, `openspec/changes/concurrent-instances/`, this change deletes. 
 - `role-config`: adds *A role sets how many workers its process runs*; modifies *An Igor holds
   exactly one role*, which called processes of one role interchangeable; adds *A role whose worker
   user names would be too long is refused*.
-- `graceful-handoff`: modifies *An Igor never goes silent on a claimed item*, so a process that
-  stands down leaves its claims silent for the process taking over to answer.
+- `graceful-handoff`: adds *A process that cannot keep its role posts no handoff*, an exception to
+  *An Igor never goes silent on a claimed item*, so that a process that stops its workers says
+  nothing on their items, and whichever process takes over the role next adopts the claims.
 - `work-discovery`: modifies *The cycle repeats without supervision*, so that shutdown now
   finishes every item in hand, not one, and *Watermarks reduce reconsideration without
   governing it*, which keeps the mark below an item left for want of a slot or seat.
