@@ -6,8 +6,8 @@
 with `[redacted]` each value the code registers or matches by value under these requirements, and
 each token of a shape the exact-shape requirement below lists. A value is replaced as written,
 JSON-escaped and URL-encoded, longest first. No value under 8 characters, and none that is itself
-part of the text `[redacted]`, is matched. Registered secrets stay only in memory, never written
-or logged.
+part of the text `[redacted]`, is matched. The Igor keeps its list of registered secrets only in
+memory.
 
 #### Scenario: The longer of two registered secrets is replaced whole
 
@@ -175,11 +175,11 @@ as git prints it in an error.
 
 ### Requirement: A proxy user name with no password is registered only with its host
 
-Where a proxy URL holds user info, these SHALL be registered: its password, its user info where
-that password is not empty, and the whole URL. A user name with no password, or with
-an empty password (`user:`), SHALL be registered only in these forms, never bare: `<user>@<host>`,
-with the name as written, percent-decoded and percent-encoded and the host without its port; where
-the password is empty, also `<user>:@<host>`; and the whole URL.
+Where a proxy URL holds user info, the whole URL SHALL be registered. If the URL holds a password that
+is not empty, these SHALL be too: its user info, and its password as written and percent-decoded. A
+user name with no password, or an empty one (`user:`), SHALL never be registered without its host.
+It is registered as `<user>@<host>`, with no port, as written, percent-decoded and
+percent-encoded, and where the password is empty as `<user>:@<host>` too.
 
 #### Scenario: A proxy's password is redacted
 
@@ -378,6 +378,18 @@ any other.
   run, holds an Anthropic key
 - **THEN** the envelope written to `refusals/` holds `[redacted]` where the key was
 
+### Requirement: Text is redacted before it is cut
+
+Where the Igor shortens a text that it then writes to the state branch or posts, credential
+redaction SHALL run over the whole text before it is cut, because part of a secret matches
+neither by value nor by shape.
+
+#### Scenario: A secret that straddles a cut does not leak its first part
+
+- **WHEN** a text holds a registered secret across the point where the Igor cuts it, such as a
+  worker's summary cut to fit a pull request's body
+- **THEN** what is written or posted holds no part of the secret
+
 ### Requirement: A deferral is looked up by its item's redacted id
 
 An item id is the Igor's name for an issue or pull request, such as `github:adamstallard/igor#12`.
@@ -395,9 +407,9 @@ as written would miss the stored key.
 ### Requirement: A watermark is looked up by its source's redacted key
 
 The Igor SHALL keep a source's watermark in `discovery.json`, and look it up, under the source's
-redacted key: its tracker, its repository and a digest of its query joined by `:`, after credential
-redaction has run over that string. Every key written to the state branch is redacted, so a lookup
-under the key as written would miss the stored watermark.
+redacted key: the text that identifies the source, with credential redaction run over that text.
+Credential redaction runs over every key written to the state branch, so where it changes a key, a
+lookup under the key before redaction would miss the stored watermark.
 
 #### Scenario: A watermark is found for a source whose repository name was redacted
 
