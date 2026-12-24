@@ -569,11 +569,11 @@ later calls*.
 
 ### Requirement: A seat file that drops the role refuses a run's later calls
 
-Once a cycle start applies a commit in which a seat's file no longer lists the role, a run of that
-role under way on the seat SHALL be judged by that file at each later call that #150 admits
-together with the run the call follows, such as a fix round: `seat-budget`'s *Some seats refuse
-even a call admitted with the run before it* refuses each. Nothing else in the run's
-configuration SHALL change.
+#150 admits some later calls of a run, such as a fix round, together with the run before them.
+Once a cycle start applies a commit in which a seat's file no longer lists the role, the seat
+SHALL refuse each such call of a run of that role under way on it, as `two-phase-workflow`'s *Some
+seats refuse even a call admitted with the run before it* says of a seat whose file drops the
+role. The rest of the run's configuration SHALL stay that of the commit its cycle applied.
 
 #### Scenario: A seat that stops listing a role refuses a run's fix round
 
