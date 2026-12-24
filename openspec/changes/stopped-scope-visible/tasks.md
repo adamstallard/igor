@@ -8,9 +8,9 @@
 - [ ] 0.3 This change is archived before #208 (`lore-pull`) is, as issue #204 orders
 - [ ] 0.4 Build section 3 only once the code of #143 and of #171 is built. The seat's line in
       `igor budget` adds to #143's headroom for each window and to #171's unreadable and
-      not-checked lines, and it names #171's read-cleared conditions. Sections 1 and 2 wait for what they name: #171's read-cleared kind, #175's
-      instance condition and start checks, #242's startup refusals, and #174's skills check;
-      a check not yet built is left out of task 1.3's list until it is
+      not-checked lines, and it names #171's read-cleared conditions. Build
+      sections 1 and 2 only once the code they name is built: #171's read-cleared kind, #175's
+      instance condition and start checks, #242's startup refusals, and #174's skills check
 
 ## 1. Running on through every condition
 
@@ -34,8 +34,9 @@
       or a repository the installation does not reach, #175's start checks, and #242's refusal
       beside a live process of the role. Before the first model call: #174's
       check that the pinned skills load. A check that fails because GitHub or the model
-      provider did not answer, or GitHub refused the App's credential, exits 1 instead. The same
-      check failing on a later reread is not a refusal. Nothing but a refusal exits with 78.
+      provider did not answer, or GitHub refused the App's credential, exits 1 instead. A rate
+      limit or a 5xx counts as no answer, as `unanswered` in `src/claiming.ts` has it. A
+      check that fails on a later reread, not at the start, is not a refusal. Nothing but a refusal exits with 78.
       Under `IGOR_REFUSAL_WAIT=1`, a refusal, or a start check that exits 1, logs its reason,
       then waits 30 seconds, then exits with its status. A stop signal ends the wait, and the
       process then exits with the status a running `igor serve` ends with on the same signal
@@ -175,23 +176,26 @@
       requires, #171's unreadable and not-checked lines, and #143's headroom for each window
       all stay as their requirements have them
 - [ ] 3.3 A condition on a role or on the Igor's own App credential puts nothing in the report
-- [ ] 3.4 Four tests of the seat's line, one for each seat of one rendered report: a seat
-      whose refused-credential condition is open; one whose `seat:<id>:decrypt` is open; one
-      with both open; and one whose refused-credential condition is open while the seat has
+- [ ] 3.4 Three tests of the seat's line, one for each seat of one rendered report: a seat
+      whose refused-credential condition is open; one whose `seat:<id>:decrypt` is open; and
+      one whose refused-credential condition is open while the seat has
       headroom in both windows. Further tests: one of what task 3.3 builds, and one for each
       of the two scenarios of *Reading the budget changes no condition*. Each test names its scenario
       with `@scenario seat-budget: <Scenario name>`
 
 ## 4. Documentation
 
-- [ ] 4.1 `docs/deployment.md`'s "Checking on it" gains the conditions listing beside `igor budget`
+- [ ] 4.1 `docs/deployment.md`'s "Checking on it" says what `igor conditions` lists,
+      beside what it says of `igor budget`.
+      It says that a condition on a refused App credential may be missing from the listing, since
+      GitHub can refuse the write that records it, and that the Igor's cycle report names it
 - [ ] 4.2 `docs/deployment.md` says that a unit shown failed refused to start, that `journalctl -u
       igor@<role>` gives the reason, and that a change to the unit's environment file
       takes effect when the operator restarts the unit. It says that a change merged to the lore
       repository reaches the server once a person pulls it into the server's lore checkout, and
-      a file read only at start then needs a restart. It says that under
-      compose, Igor waits 30 seconds before a failed start exits, so a container that restarts about every 30 seconds is
-      probably failing its start, and `docker compose logs` gives the reason. It says that while Igor waits
+      a fix to a file read only at start then takes effect once Igor is restarted. It says that under compose, Igor waits 30
+      seconds before a failed start exits, so a container that restarts about every 30 seconds
+      is probably failing its start, and `docker compose logs` gives the reason. It says that while Igor waits
       before a failed start's exit, the container shows as running in `docker compose ps`, so
       `docker compose ps` alone does not show a failed start. It says that a change to
       `.env` takes effect when `docker compose up -d` recreates the container. The change does

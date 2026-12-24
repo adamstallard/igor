@@ -11,7 +11,15 @@ condition clears: each clears as the requirement defining its kind says.
 
 - **WHEN** a condition naming the Igor's own credential is open
 - **THEN** the service goes on polling
-- **AND** each cycle's report names the cure key and what would cure it
+- **AND** each cycle's report names the cure key and what would cure it, even where GitHub also
+  refused the write that would have recorded the condition in the execution log
+
+#### Scenario: A process that cannot rewrite its serving record logs one line
+
+- **WHEN** a process has stopped its workers because it cannot rewrite its serving record, a file
+  on the state branch, where the execution log that conditions are rebuilt from is kept too
+- **THEN** each cycle's report is only the one line that `role-process`'s *A stopped process logs
+  why at each cycle* requires, and does not list the open conditions
 
 #### Scenario: A stopped role leaves the service running
 
@@ -114,6 +122,13 @@ means only a start's exit with status 78.
   answer it
 - **THEN** the process exits with status 1, not 78
 
+#### Scenario: A rate limit or a server error at a start check exits 1
+
+- **WHEN** GitHub or the model provider answers a start check with a server error (a 5xx) or with
+  a rate limit. GitHub sends a rate limit as a 429, or as a 403 whose message says "rate limit"
+- **THEN** the process exits with status 1, not 78, because an answer of that kind counts as no
+  answer
+
 ### Requirement: The shipped systemd unit restarts a crash and leaves a refusal down
 
 The systemd unit this repository ships SHALL set `Restart=on-failure`, `RestartSec=30s`, and
@@ -164,16 +179,10 @@ status. A crash SHALL NOT wait.
 
 #### Scenario: A crash during a start check's window does not wait
 
-- **WHEN** a process under the shipped compose file has begun its first cycle, has not yet run
-  #174's check, and ends on an uncaught error
+- **WHEN** a process under the shipped compose file ends on an uncaught error in its first cycle,
+  before the one start check that runs after that cycle has begun: #174's check, made before the
+  first model call, that the pinned skills load
 - **THEN** it exits without waiting
-
-#### Scenario: A takeover GitHub does not answer waits
-
-- **WHEN** `igor serve`, run by the shipped compose file, exits with status 1 at start because
-  GitHub does not answer the write by which, under #242, a starting process takes over its
-  role's serving record, which is a start check GitHub did not answer
-- **THEN** it waits as a refusal does before it exits
 
 #### Scenario: Under the shipped unit a refusal exits without waiting
 
@@ -204,9 +213,8 @@ status.
 
 `igor conditions` SHALL take an optional role, and SHALL list every open condition, whatever
 scope it stops, whether or not a role is given. The role SHALL change only the identity the
-command reads the execution log under: the `gh` login of the person who runs it given no role,
-and that role's GitHub App given one. `surface-adapter` states that rule, in the requirement on
-which identity `igor conditions` acts under.
+command reads the execution log under, as `surface-adapter`'s *`igor conditions` acts as a role's
+App only when given the role* says.
 
 #### Scenario: A role-scoped stop is visible to somebody who did not know which role
 
@@ -221,6 +229,13 @@ which identity `igor conditions` acts under.
   conditions backend` is run on the host of `backend`'s Igor by the user its service runs as,
   who has no `gh` login
 - **THEN** the command lists both conditions
+
+#### Scenario: A token the command cannot read does not hide its seat's condition
+
+- **WHEN** the execution log holds an open `seat:<id>:credential`, and `igor conditions` runs on
+  a machine that has no access to that seat's token
+- **THEN** the listing holds the condition, and says that the command could not check whether the
+  seat now has a different credential from the one the provider refused
 
 ### Requirement: The listing shows each condition once and changes nothing
 
