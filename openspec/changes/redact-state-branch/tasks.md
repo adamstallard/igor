@@ -18,12 +18,14 @@
 - [x] 1.6 A credential-named variable whose name ends in `_FILE` or `_PATH`, or that is
       `CREDENTIALS_DIRECTORY`, is not matched by value.
 
-- [ ] 1.7 `redact` reads the proxy variables (`HTTP_PROXY`, `HTTPS_PROXY` and `ALL_PROXY`, each in
-      capitals and in lower case, and not `NO_PROXY`) from the Igor's environment on each call and
-      registers each URL's credentials, so a proxy URL is known before the first worker's
-      environment is built. A value that holds an `@`, and is no bare name ending at it, is
-      also registered whole, as written and with `?` for each control character but tab and
-      newline, which is how git prints it. That covers a value that does not parse.
+- [x] 1.7 `redact` reads the proxy variables (`HTTP_PROXY`, `HTTPS_PROXY` and `ALL_PROXY`, each
+      in capitals and in lower case, and not `NO_PROXY`) from the Igor's environment on each
+      call and registers each URL's password and user info and the URL itself. Because the call
+      reads them itself, it knows a proxy URL even when no worker's environment has been built
+      yet. A value that holds an `@` is also registered whole, unless it is only a name and the
+      `@`, such as `jdoe@`. It is registered as written, and with `?` in place of each control
+      character but tab and newline, since git prints `?` there. Registering the whole value
+      covers a value that does not parse as a URL.
 
 ## 2. Every write
 
@@ -68,25 +70,31 @@
       82-character body is redacted, and neither a shorter one nor one run on into `_` is; an Anthropic key
       of each type is redacted, and one with no version or under 40 characters is not; a token
       straight after `\n` or `%3A` is redacted.
-- [ ] 3.2 By value: a seat token is redacted, whatever the name of the variable it came from; a
-      registered secret as written, JSON-escaped and URL-encoded; a credential-named variable's
-      value, not a 3-character one, not that of a variable whose name holds no credential word,
-      and not that of a variable named `…_FILE`, `…_PATH` or `CREDENTIALS_DIRECTORY`; a seat
-      token of 8 characters, not one of 4; a secret until its expiry; the longer of two secrets
-      whole, where one holds the other; a private key whole, and each line of it behind any
-      prefix; a `BEGIN` line that stands without its key is not redacted. A proxy URL's password
-      under each variable task 1.7 reads is redacted, and one in `NO_PROXY` is not.
-- [ ] 3.3 Registration (`test/redact-registry.test.ts`): the App's key from its file, its JWT, a
-      minted installation token, an ambient login (the host's own Claude login, handed over when
-      a seat names no token) and a forwarded proxy URL's credentials are each redacted with an
-      empty environment, a proxy URL written without a scheme too; a proxy URL with no
-      credentials is not, nor is a value of `NO_PROXY`, which the worker is still given. In
-      `test/redact-proxy-user.test.ts`: a passwordless user name, and one with an empty
-      password, is redacted where text holds it with its host, the name spelt as written,
-      percent-decoded or percent-encoded, and where the host is an IPv6 address, with that host
-      in its brackets (`<user>@[2001:db8::1]`). The bare name is not redacted, even where it is
-      shaped like a token, nor is a login in an item id, nor anything from a passwordless URL
-      naming no host (`http://k4VnB8sXq2@`) passed straight to `rememberUrlCredentials`.
+- [x] 3.2 By value. Each of these is redacted: a seat token, whatever the name of the variable
+      it came from; a registered secret as written, JSON-escaped and URL-encoded; a
+      credential-named variable's value; a seat token of 8 characters; a secret until its
+      expiry; the longer of two secrets whole, where one holds the other; a private key whole,
+      and each line of it, also where other text such as a quote mark or a line number comes
+      before it on the line; a proxy URL's password held in `HTTP_PROXY`, `HTTPS_PROXY` or
+      `ALL_PROXY`, in capitals or in lower case. Each of these is not redacted: a
+      credential-named variable's value of 3 characters; the value of a variable whose name
+      holds no credential word, or that is named `…_FILE`, `…_PATH` or `CREDENTIALS_DIRECTORY`;
+      a seat token of 4 characters; a `BEGIN` line that stands without its key; a proxy URL's
+      password held in `NO_PROXY`.
+- [x] 3.3 Registration (`test/redact-registry.test.ts`): each of these is redacted by a `redact`
+      call that is given an empty environment, so the value is known only because the code that
+      obtained it registered it: the App's key from its file, its JWT, a minted installation
+      token, an ambient login (the host's own Claude login, handed over when a seat names no
+      token) and a forwarded proxy URL's credentials, also where the URL has no scheme. A proxy
+      URL with no credentials is not redacted, and neither is a value of `NO_PROXY`, which the
+      worker is still given. In `test/redact-proxy-user.test.ts`: a passwordless user name, and
+      one with an empty password, is redacted where text holds it with its host, the name spelt
+      as written, percent-decoded or percent-encoded, and where the host is an IPv6 address,
+      with that host in its brackets (`<user>@[2001:db8::1]`). The bare name is not redacted,
+      even where it is shaped like a token, nor, in an item id, is a GitHub login that equals
+      the proxy's user name, nor anything from a passwordless URL naming no host
+      (`http://k4VnB8sXq2@`), where the test calls `rememberUrlCredentials` itself; in a proxy
+      variable, that value is registered whole.
 - [x] 3.4 One test per write site, each with a registered secret and a real-shaped token in an
       error message: a run row's reason, the transcript, the refusal envelope, `deferred.json`,
       triage's `decisions.ndjson`, a capacity observation's reset phrase, and one test each

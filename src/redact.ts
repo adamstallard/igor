@@ -69,19 +69,17 @@ const PATH_VARIABLES: ReadonlySet<string> = new Set(['CREDENTIALS_DIRECTORY'])
 const MIN_VALUE_LENGTH = 8
 /**
  * The variables that set a proxy for the Igor's own `git`, `gh` and `curl`. A proxy's URL can
- * carry the proxy's user name and password, and git quotes the whole URL in an error.
- * `NO_PROXY` sets no proxy: it lists the hosts reached without one, and is read in case a proxy
- * URL was written into it.
+ * carry the proxy's user name and password, and git quotes the whole URL in an error, so
+ * `knownValues` registers the URL each one holds, with its user name and password. `NO_PROXY` is
+ * not in the list: it holds the hosts reached without a proxy.
  */
 const PROXY_VARIABLES = [
   'HTTP_PROXY',
   'HTTPS_PROXY',
   'ALL_PROXY',
-  'NO_PROXY',
   'http_proxy',
   'https_proxy',
   'all_proxy',
-  'no_proxy',
 ] as const
 
 /**

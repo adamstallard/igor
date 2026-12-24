@@ -49,17 +49,32 @@ describe('the Igor registers each secret as it obtains it', () => {
   })
 
   it("a forwarded proxy URL's credentials: the userinfo, the password and the whole URL", async () => {
-    const proxy = 'http://proxyuser:s3cret-proxy-pass@proxy.corp:3128'
-    const env = await workerEnv({}, { PATH: '/bin', HTTPS_PROXY: proxy, CLAUDE_CODE_OAUTH_TOKEN: 'ambient-login-0123456789' })
-    expect(env['HTTPS_PROXY']).toBe(proxy)
-    expect(redact(`curl: (56) via ${proxy}/`, {})).toBe('curl: (56) via [redacted]/')
-    expect(redact('auth proxyuser:s3cret-proxy-pass rejected', {})).toBe('auth [redacted] rejected')
-    expect(redact('password s3cret-proxy-pass rejected', {})).toBe('password [redacted] rejected')
+    // Each variable gets its own password. A registered value stays registered, so with a shared
+    // password the test would pass even if `workerEnv` registered only the first variable's URL.
+    for (const name of ['HTTP_PROXY', 'HTTPS_PROXY', 'http_proxy', 'https_proxy']) {
+      const password = `s3cret-pass-${name}`
+      const proxy = `http://proxyuser:${password}@proxy.corp:3128`
+      const env = await workerEnv({}, { PATH: '/bin', [name]: proxy, CLAUDE_CODE_OAUTH_TOKEN: 'ambient-login-0123456789' })
+      expect(env[name]).toBe(proxy)
+      expect(redact(`curl: (56) via ${proxy}/`, {})).toBe('curl: (56) via [redacted]/')
+      expect(redact(`auth proxyuser:${password} rejected`, {})).toBe('auth [redacted] rejected')
+      expect(redact(`password ${password} rejected`, {})).toBe('password [redacted] rejected')
+    }
   })
 
   it('a proxy URL with no credentials is left out', async () => {
     await workerEnv({}, { PATH: '/bin', HTTP_PROXY: 'http://proxy.example:8080', CLAUDE_CODE_OAUTH_TOKEN: 'ambient-login-0123456789' })
     expect(redact('via http://proxy.example:8080', {})).toBe('via http://proxy.example:8080')
+  })
+
+  // @scenario task-execution: NO_PROXY registers nothing
+  it('a forwarded NO_PROXY is left out, and the worker still gets it', async () => {
+    const list = 'http://svc:left-out-pass@proxy-none.corp:3128'
+    for (const name of ['NO_PROXY', 'no_proxy']) {
+      const env = await workerEnv({}, { PATH: '/bin', [name]: list, CLAUDE_CODE_OAUTH_TOKEN: 'ambient-login-0123456789' })
+      expect(env[name]).toBe(list)
+      expect(redact('password left-out-pass', {})).toBe('password left-out-pass')
+    }
   })
 
   it("a proxy URL's credentials where the URL names no scheme, as gh and git accept", async () => {

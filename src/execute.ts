@@ -830,10 +830,9 @@ const FORWARDED = [
 /**
  * The `FORWARDED` variables that set a proxy. A proxy's URL can carry the proxy's own user name
  * and password, so each of these is passed to `rememberUrlCredentials` before the worker gets
- * it. `NO_PROXY` holds a list of hosts, which registers nothing unless an entry holds an `@`; it
- * is passed too in case one does.
+ * it. `NO_PROXY` is forwarded but not in this set: it lists the hosts reached without a proxy.
  */
-const PROXIES = new Set<string>(['HTTP_PROXY', 'HTTPS_PROXY', 'NO_PROXY', 'http_proxy', 'https_proxy', 'no_proxy'])
+const PROXIES = new Set<string>(['HTTP_PROXY', 'HTTPS_PROXY', 'http_proxy', 'https_proxy'])
 
 /**
  * The worker's whole environment, built from a list rather than inherited: `PATH`, `HOME`, the

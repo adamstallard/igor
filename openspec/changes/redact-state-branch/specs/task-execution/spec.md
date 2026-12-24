@@ -141,7 +141,7 @@ a proxy.
   `http://user:<password>@proxy:3128`, and text holds the password
 - **THEN** credential redaction replaces the password with `[redacted]`
 
-#### Scenario: NO_PROXY is not read
+#### Scenario: NO_PROXY registers nothing
 
 - **WHEN** `NO_PROXY` in the Igor's environment holds `http://user:<password>@proxy:3128`, no other
   variable holds that URL or the password, and text holds the password

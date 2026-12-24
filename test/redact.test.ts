@@ -173,7 +173,7 @@ describe('credential redaction strips a registered secret by value', () => {
   it("a proxy URL in the Igor's environment, with no worker's environment built", () => {
     // Each variable gets its own password. A registered value stays registered, so one shared
     // password, registered for the first variable, would hide a variable the code never reads.
-    for (const name of ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'NO_PROXY', 'http_proxy', 'https_proxy', 'all_proxy', 'no_proxy']) {
+    for (const name of ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'http_proxy', 'https_proxy', 'all_proxy']) {
       const password = `pr0xy-pass-${name}`
       const url = `http://proxyuser:${password}@proxy-start.corp:3128`
       const error = `fatal: unable to access 'https://github.com/o/r.git/': CONNECT tunnel failed via ${url}`
@@ -182,6 +182,14 @@ describe('credential redaction strips a registered secret by value', () => {
       )
       // The password on its own too, which a tool can quote without the rest of the URL.
       expect(redact(`proxy refused ${password}`, { [name]: url })).toBe('proxy refused [redacted]')
+    }
+  })
+
+  // @scenario task-execution: NO_PROXY registers nothing
+  it('not a value of NO_PROXY, which lists the hosts reached without a proxy', () => {
+    for (const name of ['NO_PROXY', 'no_proxy']) {
+      const text = `see http://svc:unread-pass-${name}@proxy-none.corp:3128 and unread-pass-${name}`
+      expect(redact(text, { [name]: `http://svc:unread-pass-${name}@proxy-none.corp:3128` })).toBe(text)
     }
   })
 
