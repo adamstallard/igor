@@ -11,7 +11,8 @@ changes a key, a lookup under the key before redaction would miss the stored wat
 
 - **WHEN** a source's repository name holds a value that credential redaction matches, and a
   role's cycle has stored its watermark for that source
-- **THEN** the same role's next cycle finds the watermark and is not a first run
+- **THEN** the same role's next cycle finds the watermark and is not a first run, which has no
+  watermark and looks back over a bounded window
 
 #### Scenario: A watermark is found for a role whose name was redacted
 

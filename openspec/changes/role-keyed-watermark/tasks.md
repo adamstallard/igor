@@ -8,19 +8,15 @@
 - [x] 1.3 What follows from keying a mark by role, settled in *A role's watermark is its own* and *A cycle changes only
       its own role's watermarks* rather than left to the code: the role is its name, so a rename
       starts with no mark, and a mark that no configured role and source matches is left in place
-- [x] 1.4 Checked for a name collision against the nine in-force `work-discovery` requirements,
-      `concurrent-instances`' two, `preview-persists-nothing`'s two, `structured-failure-record`'s
-      two (PR #99), `triage-needs-a-seat`'s four (PR #70) and `guard-silent-reverts`' one (PR
-      #103), plus every other requirement outside `openspec/changes/archive/`, on 2026-10-11.
-      #70 and #103 have since merged, which moved their requirements into force under the same
-      names, so the check still holds. #242 modifies *Watermarks reduce reconsideration
-      without governing it*, and this change's `MODIFIED` block starts from #242's text (task 1.6). *A cycle changes only its
-      own role's watermarks* has no namesake in `openspec/specs/` or in #173, #217 or #242
+- [x] 1.4 No requirement this change adds shares its name with one in force or in another open change
 - [x] 1.5 One mark per role and source; no mark is kept per process start or per seat
 - [x] 1.6 This change's block is #242's copy of *Watermarks reduce reconsideration without
       governing it*, with the edits proposal decision 6 lists
 - [ ] 1.7 Before archive, compare the two `MODIFIED` blocks with the archived text of #242's and
-      #217's copies, and carry over any difference. Then make #217's Rationale for *A watermark
+      #217's copies, and bring in whatever they changed since this change copied it. #173 and #99 also create
+      `openspec/specs/work-discovery/decisions.md`; where either has reached `main`, keep its entries beside this
+      change's.
+      Then make #217's Rationale for *A watermark
       is looked up by its source's redacted key*, in `openspec/specs/task-execution/decisions.md`,
       say that the key names the role too
 - [x] 1.8 *A role's watermark is its own* states what identifies a mark and the first run of a role
@@ -72,7 +68,8 @@
 - [ ] 4.9 A renamed role is a first run for that role, and every other role's marks on those
       sources are unchanged
 - [ ] 4.10 Each test in this section names the scenario it checks with
-      `@scenario work-discovery: <Scenario name>`, as `AGENTS.md` requires
+      `@scenario work-discovery: <Scenario name>`, or `@scenario task-execution: <Scenario name>` for
+      4.12, as `AGENTS.md` requires
 - [ ] 4.11 A role's cycle that acted, whose lane rejects an item, advances that role's mark past
       the item, as past one triage skipped (*An item a role's lane skipped is passed*)
 - [ ] 4.12 A role whose name holds a value credential redaction matches finds its stored mark on its

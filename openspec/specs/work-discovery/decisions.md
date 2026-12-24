@@ -15,7 +15,7 @@
 
 ## Rationale
 - **Rationale: Watermarks reduce reconsideration without governing it.**
-  A cycle that acted advances a role's mark past an item its lane rejected, as past any item triage skipped, because deciding not to act on an item is still having considered it. Holding the mark below anything a lane rejected would never advance a narrow role's mark: every cycle would re-fetch and re-screen the whole window, and the role whose lane rejects most of what its query returns would hold its mark at the oldest item it ever saw. Another role polling the same source finds the item through its own mark.
+  A cycle that acted advances a role's mark past an item its lane rejected, as past any item triage skipped, because deciding not to act on an item is still having considered it. Holding the mark below anything a lane rejected would leave a narrow role's mark stuck below the first item its lane rejected: every cycle would screen again, and pay to triage again, every item above that mark, and the role whose lane rejects most of what its query returns would pay that most. Another role polling the same source finds the item through its own mark.
   Evidence: a held item pulls its source's mark back below the oldest held item, so a mark held below every lane rejection stops at the oldest one, https://github.com/adamstallard/igor/blob/0c6e9f2/src/discovery.ts#L150-L175
 
 - **Rationale: A role's watermark is its own.**

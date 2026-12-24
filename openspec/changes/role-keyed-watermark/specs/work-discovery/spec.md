@@ -6,7 +6,7 @@ Discovery SHALL keep a watermark per role and source, for efficiency only, so se
 reconsidered forever. A cycle that does not act, such as a preview, SHALL NOT advance it. One that
 acted moves it past skipped items, but SHALL NOT pass an item triage chose and the cycle did not
 take because: budget, worker slots or seats ran out; a condition (a recurring Igor configuration
-fault) stopped the cycle; or the claim got no answer. An item whose claim was
+fault) stopped the cycle; or the claim got no answer. A claim the tracker
 refused SHALL count as taken.
 
 #### Scenario: Seen items not re-triaged
@@ -61,7 +61,8 @@ refused SHALL count as taken.
 A watermark SHALL be identified by the role's name and the source, never by a seat that pays for the
 role's model calls, nor by when the process started. A role with no watermark of its own for a
 source SHALL be on its first run there, which *A first run does not face the whole backlog* bounds,
-even where another role has a watermark for that source.
+even where another role has a watermark for that source. Two roles whose names differ only in text
+that credential redaction replaces SHALL share one per source, an accepted limit of redacted keys.
 
 #### Scenario: One role's lane rejection does not hide the item from another
 

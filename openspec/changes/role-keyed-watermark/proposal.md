@@ -27,8 +27,6 @@ Builds on: one-process-per-role (adamstallard/igor#242)
    - "per source" made "per role and source";
    - "a cycle that decided nothing" made "a cycle that does not act", since the example given, a
      preview, decides what it would claim and only does not act on it;
-   - "a claim the tracker refused" made "an item whose claim was refused", since what counts as
-     taken is the item;
    - the reasons an item is left untaken separated by semicolons;
    - a scenario for an item the role's lane skipped.
 

@@ -36,7 +36,8 @@ Why it modifies the requirement rather than adding one beside it is the proposal
 A `## MODIFIED Requirements` block replaces the whole requirement when the change archives. So the
 block for the watermark requirement carries the text #242 (`one-process-per-role`) gives it, with the
 edits the proposal's decision 6 lists, and the block for `task-execution`'s *A watermark is looked up by its
-source's redacted key* carries #217's text, with the role added to the key.
+source's redacted key* carries #217's text, with the role added to the key and
+a scenario for a role whose name was redacted.
 
 Other in-force texts speak of a source's mark: `work-triage`'s candidate that holds "its source's"
 mark back (`openspec/specs/work-triage/spec.md:276` and `:304`), and `work-discovery`'s *A first run
@@ -81,8 +82,8 @@ should make GitHub refuse that write (*Open Questions*, below). After a refusal,
 applies its own change and writes again, as #242's *A state write refused because the branch moved is
 retried* requires for a changed file as well as a moved branch.
 
-Two neighbouring requirements keep their wording: #99's `structured-failure-record` rule,
-"measured against the source mark", and the in-force `work-triage` rule from #70, "holds its
+Two neighbouring requirements keep their wording: #99's `structured-failure-record`, under which candidates carried to a
+later cycle are kept beside the source's mark, under whatever key the mark has, and the in-force `work-triage` rule from #70, "holds its
 source's mark back". Both stay true under role scoping, because a cycle runs exactly one role,
 and reads that role's one mark per source.
 
@@ -94,9 +95,10 @@ interim workaround, such as scoping roles by query (*Roads not taken*, below).
 
 ## Roads not taken
 
-Holding the mark below anything a lane rejected, scoping roles by query instead of by lane,
-seeding each new role's mark from the old shared entry, and a state file per role are in
-`work-discovery`'s decision record.
+Holding the mark below anything a lane rejected, scoping roles by query instead of by lane, and a
+state file per role are in `work-discovery`'s decision record. Starting each role's mark from the old
+shared entry, when an Igor first runs this change's code, is not done either: that entry has also moved past items the role never considered,
+which is the fault this change fixes.
 
 ## Open Questions
 
