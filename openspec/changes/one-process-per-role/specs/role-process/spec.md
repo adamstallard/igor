@@ -101,6 +101,27 @@ starting process SHALL exit with status 1.
 - **THEN** it goes on serving and writes again at its next 5-minute firing, unless its last landed
   write is by then 20 minutes old
 
+### Requirement: A lost race is told from other refusals by the head
+
+Where GitHub refuses a serving-record write, the process SHALL read the head of the state branch
+again. It SHALL treat the write as refused because another commit landed first only where that
+head is not the commit the write expected. It SHALL NOT decide this from the kind of error,
+because GitHub gives a lost race the type `FORBIDDEN`, which a missing permission can have too.
+
+#### Scenario: A lost race is not a missing permission
+
+- **WHEN** a serving-record write is refused with the type `FORBIDDEN`, and the head read again is
+  another role's commit
+- **THEN** the process tries the write again under *A refused record write is tried again at most
+  four times*, and reports neither a missing permission nor a refused credential
+
+#### Scenario: A refusal on an unmoved branch is not tried again at once
+
+- **WHEN** a serving-record write is refused, and the head read again is still the commit the
+  write expected, as when the App has lost its permission to write
+- **THEN** a serving or stopped process waits for its next 5-minute firing, and a starting process
+  exits with status 1
+
 ### Requirement: A serving process another has replaced stops at once
 
 Where a serving process finds that its role's serving record names another start id, it SHALL stop
@@ -180,7 +201,7 @@ with status 1.
 #### Scenario: A record lost during the watch restarts the watch
 
 - **WHEN** the serving record disappears while a starting process watches it
-- **THEN** the process exits with status 1, not 78, and the exit is not a refusal
+- **THEN** the process exits with status 1, not 78
 - **AND** its supervisor starts it again to watch afresh
 
 ### Requirement: A process takes over its role with one conditional write
@@ -211,8 +232,8 @@ or names its own lock directory. It SHALL NOT discover, triage or claim before i
 
 Where a process with another lock directory has written the serving record since a starting
 process first read it, that starting process SHALL exit with status 78. Where a record it had
-found is gone, the record cannot be read, its write gets no answer, or its last try is refused, it
-SHALL exit with status 1, so that its supervisor starts it again.
+found is gone, the record cannot be read, its takeover write gets no answer, or no further try of
+a refused write is allowed, it SHALL exit with status 1, so that its supervisor starts it again.
 
 #### Scenario: GitHub does not answer a starting process
 
@@ -275,7 +296,7 @@ clock that counts time the host was suspended.
   work) is open on that credential
 - **THEN** the process stops its workers and stays up
 - **AND** it stops them because the record has gone 20 minutes without a landed write, not because
-  the condition is open, since an open condition alone stops only new work
+  the condition is open, since this condition alone stops only new work
 
 #### Scenario: A paused process resumes
 

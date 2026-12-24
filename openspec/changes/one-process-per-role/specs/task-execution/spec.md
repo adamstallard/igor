@@ -4,8 +4,9 @@
 
 Where `igor serve` winds down gracefully, as on SIGINT or SIGTERM, it SHALL leave every running
 worker running until its run ends, as *Igor forwards the termination it is sent* has it leave the
-worker in hand. Where the process exits before those runs end, as when it fails, the workers still
-running SHALL be killed as that requirement says.
+worker in hand, unless `role-process`'s *A process asked to stop exits when it cannot write*
+applies. Where the process exits before those runs end, as when it fails, the workers still
+running SHALL be killed as *Igor forwards the termination it is sent* says.
 
 #### Scenario: Winding down leaves every item in hand running
 

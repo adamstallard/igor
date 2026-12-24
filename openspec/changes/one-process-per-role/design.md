@@ -139,6 +139,21 @@ behind it.
       being no branch, and could land late in the same way. A process that finds no branch creates
       it first, from a new root commit without a record, as Igor's state code does. A write
       conditional on the deleted branch's head then never lands.
+    - *Measured* on 2026-12-24, in a private scratch repository: of several writes that expect the
+      same head, GitHub accepted one and refused the rest. There were 12 rounds with two writers
+      and 12 with four, and in every round all the requests overlapped in time. Exactly one write
+      succeeded each time, and every accepted commit was in the branch's history. Every other
+      state file is written through the Contents API, and tried again when a write is refused. So
+      24 more rounds sent it writes to one file with one `sha`, and again exactly one succeeded
+      each time. All requests came from one machine and one user login, so this shows no double
+      landing but doesn't prove there can't be one. If two takeover writes did both land, the
+      record would name the later one, and the other process would stop its workers at its next
+      write, within 5 minutes.
+    - A refused `createCommitOnBranch` is a GraphQL error of type `FORBIDDEN`, with the message
+      "is at <oid> but expected <oid>". A missing permission can have the same type, and the
+      message is not documented, so the process reads the head again instead: a moved head means
+      another commit landed first. The Contents API refuses a losing write with HTTP 409 and a
+      message of the same form.
     - Another role's commit can refuse a write, so a refused write is tried again up to four times
       at random intervals of a few seconds. Before a stand-down, five tries at each of the firings
       5, 10 and 15 minutes after the last landed write must all fail, 15 in a row. The number is
@@ -383,11 +398,11 @@ violation in it:
   state branch since the process read it. The record is lost when a commit removes its file or the
   whole branch is deleted; the branch is then created again with no record. The model does not set
   the branch back to an earlier commit (*Risks*).
-- A crash ends a process's workers with it. Under systemd or Compose they are expected to die with
-  the unit or container, which is not measured for a worker started through `sudo` (#175's task
-  6.15); a hand-run process killed with SIGKILL leaves them, and *A process that takes over ends
-  its predecessor's surviving workers* ends them after the takeover write and before the process
-  removes a tree or starts a worker.
+- In the model, a crash ends a process's workers with it. Under systemd this is so: a worker dies
+  with the unit, even when it was started through `sudo` (#175's measurement 6.15). Under Compose
+  workers are expected to die with the container. A hand-run process killed with SIGKILL leaves
+  them running, and *A process that takes over ends its predecessor's surviving workers* ends them
+  after the takeover write and before the process removes a tree or starts a worker.
 
 ## Risks / Trade-offs
 
@@ -408,32 +423,29 @@ violation in it:
   - #173 (`pre-worker-breaker`) modifies *Two runs in a row that the surface failed stop a cycle*.
     It also modifies *A claim that cannot be kept is given back, out loud*, which this change does
     not.
-  - #257 (`directed-interaction`) modifies *An item held by another party is never a candidate*.
 
-  #140 (`directed-interaction`) modifies none of the requirements that this change modifies. #140
-  keeps the ids of the mentions still waiting for an answer, and reads each of those comments
-  every cycle. It keeps no watermark for them, so this change's watermark rule does not affect it.
-
-  #150 (`follow-the-two-gate-workflow`) also modifies none of them. It adds `graceful-handoff`
-  requirements that state exceptions to *An Igor never goes silent on a claimed item*. So neither
-  #140 nor #150 has a copy to keep in step with this change.
+  #140 (`directed-interaction`), #257 (`mention-work`) and #150 (`follow-the-two-gate-workflow`)
+  modify none of the requirements that this change modifies, so they have no copy to keep in step
+  with it.
 - **This change archives after #171 and #175.** Its `seat-budget` delta waits for #171 (decision
   27). Task 6.12 lists the eighteen of #175's requirements that are written for the role's one
   worker user. Once #175 is on `main`, this change adds `MODIFIED` copies of them that cover every
-  slot user. #175 also runs `igor serve` workers only on a local host, whereas this change's
-  *Every worker is kept apart and can be ended* allows workers elsewhere. Before this change
-  archives, its text and #175's must agree on where a worker may run; the authors of the two
-  changes settle that.
+  slot user. The two changes agree on where a worker may run: each states properties that any
+  worker must meet, and requires worker users only for workers on the process's host.
 - **A hand-run `igor serve` killed with SIGKILL leaves its workers running.** Each worker is in a
-  process group of its own; under systemd or Compose they are expected to die with the unit or
-  container, but by hand they survive. Task 2.5 kills them at takeover. Without it, the restart's
-  fast takeover would remove their trees while they went on spending seats.
+  process group of its own; under systemd they die with the unit, and under Compose they are
+  expected to die with the container, but by hand they survive. The process that takes over kills
+  them (task 2.5). Without that, the restart's fast takeover would remove their trees while they
+  went on spending seats.
 - **A paused `igor serve`'s workers can run beside a process on another host that took over**, each working the same item, until they end (*What the model assumes*).
 - **An `igor run` worker can write the lock directory.** It runs as the Igor's own user, not as a
   worker user, so *A starting process first takes its role's lock* does not keep it out. By
   changing the directory's id it could make a restart watch for 30 minutes, and keep that restart
-  from removing its predecessor's trees, which would then wait for the age-based sweep. Decision 3
-  accepts that, since `igor run` is a dev tool.
+  from removing its predecessor's trees, which would then wait for the age-based sweep. Such a
+  worker could also replace the lock itself, if the lock is a file, and leave the id. A second
+  process from the same checkout could then lock the new file and take over without watching,
+  beside the live one, until the live one's next write. Decision 3 accepts these risks, since
+  `igor run` is a dev tool.
 - **The takeover kill is by worker user, not by process group.** It reaches every process of the
   role's slot worker users on the host, including the workers of a paused process from another
   checkout on the same host, which is the intent: that process has been replaced. A process group
@@ -460,16 +472,8 @@ violation in it:
 
 ## Open Questions
 
-Three facts the design relies on are unmeasured, each with a task that measures it before the code
+Two facts the design relies on are unmeasured, each with a task that measures it before the code
 depends on it:
 
 - whether the clock behind the age check counts a suspend (task 2.3, decision 21);
-- whether the lock is exclusive on a bind mount and on Docker Desktop's file sharing (task 2.4);
-- whether GitHub lets only one of two concurrent `createCommitOnBranch` calls with the same
-  `expectedHeadOid` land (task 2.7). Its documentation names the expected commit and does not say
-  that the check and the update are one step. If both can land, the record's commit is written
-  with the Git database API and put on the branch by `updateRefs`, whose `beforeOid` is documented
-  as [the value the reference "needs to point to before the
-  update"](https://docs.github.com/en/graphql/reference/git#input-object-refupdate). The same task
-  measures whether two Contents API writes with one `sha` can both land, since every other state
-  file is written that way: if both can land, one role's change to such a file can be lost.
+- whether the lock is exclusive on a bind mount and on Docker Desktop's file sharing (task 2.4).

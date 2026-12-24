@@ -30,13 +30,10 @@ Every task here is built and pushed on this branch once the specification is app
   worker user owns, before removing a tree or starting a worker.
 - [ ] 2.6 For files other than the serving record, after a write refused because the branch moved
   or because the file's `sha` changed, read the file again and re-apply the change.
-- [ ] 2.7 Measure, on a scratch repository with an App token, whether two concurrent
-  `createCommitOnBranch` calls with the same `expectedHeadOid` can both land, and what GitHub
-  answers the refused one, so that it is told apart from an outage. If both can land, build the
-  commit with the Git database API and put it on the branch with `updateRefs`, giving the head
-  that was read as `beforeOid`. Measure too whether two Contents API writes that carry the same
-  file `sha` can both land, since every other state file is written that way (2.6), and #106's
-  task 3.4 uses the answer.
+- [ ] 2.7 After a refused record write, read the head of the branch again. Take the refusal as a
+  lost race only where the head is not the `expectedHeadOid` sent, and never from the error: a
+  lost race is a GraphQL error of type `FORBIDDEN`, as a missing permission can be. Test both: a
+  refusal with a moved head, and one with an unmoved head.
 
 ## 3. Startup guard and takeover
 
@@ -47,7 +44,7 @@ Every task here is built and pushed on this branch once the specification is app
 - [ ] 3.2 Take over with one record write, sent only while the record is the one read at start or
   names this lock directory. Exit 78 where a process with another lock directory has written the
   record, and exit 1 where a record it had found is gone, the record cannot be read, the write
-  gets no answer, or its last try is refused.
+  gets no answer, or 2.2 and 2.7 allow no further try.
 - [ ] 3.3 Log a refusal in this form, which may be reworded but must name the other process:
 
   ```text
@@ -200,3 +197,6 @@ Every task here is built and pushed on this branch once the specification is app
 
 - [ ] 9.1 Tag each test with the scenario it checks, under spec-trace.
 - [ ] 9.2 Keep TLC's configurations passing in CI, and every negative configuration violating.
+- [ ] 9.3 In the commit that archives this change, point `tla-one-process-per-role.yml` at the
+  archived `model/` directory: its `paths` filters, both `working-directory` lines and the paths
+  in its comments. Without that the workflow never runs again, and no check reports it.
