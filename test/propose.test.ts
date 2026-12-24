@@ -89,7 +89,7 @@ describe('pullRequestBody', () => {
 
   it('states the review contract', () => {
     expect(body).toContain('Delete a file')
-    expect(body).toContain('permanent')
+    expect(body).toContain('remembered')
     expect(body).toContain('Merge')
     expect(body).toContain('Close without merging')
   })
@@ -100,7 +100,9 @@ describe('pullRequestBody', () => {
     expect(close).toMatch(/nothing is rejected/i)
 
     const del = body.split('\n').find((l) => l.includes('Delete a file'))!
-    expect(del).toMatch(/permanent/i)
+    expect(del).toMatch(/remembered/i)
+    // Rejection is undone by deleting the record, and the reviewer is told where it lives.
+    expect(del).toContain('`rejected/`')
   })
 
   it('carries the claim, conditions, and every provenance link', () => {
@@ -141,6 +143,7 @@ describe('eligibleToPropose', () => {
     expect(split.inStore).toEqual([])
   })
 
+  // @scenario lore-review: A rejection's record is deleted
   it('proposes it again once a person deletes the rejection record', () => {
     const dir = store()
     const record = writeRejection(dir, { id: 'use-query-hook', by: 'adam', at: '2026-04-01', pr: 7 })
