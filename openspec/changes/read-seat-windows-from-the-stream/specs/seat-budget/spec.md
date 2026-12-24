@@ -608,7 +608,10 @@ Where any of those directories fails the check, the probe SHALL NOT be spawned.
 ### Requirement: A directory that stops a seat probe is named in the log
 
 Where a directory fails the check of *Every directory above a seat probe is checked before it is
-spawned*, the Igor SHALL log that directory and what failed, since a person has to fix it.
+spawned*, the Igor SHALL log that directory and the condition it broke, since a person has to fix
+it. Where the
+probe's own two directories cannot be created, it SHALL log the path it could not create and the
+error.
 
 #### Scenario: A home that holds Claude Code's files is named
 
@@ -616,6 +619,12 @@ spawned*, the Igor SHALL log that directory and what failed, since a person has 
   the home of the Igor's user, and that home holds a `.claude` directory
 - **THEN** no probe is spawned
 - **AND** the log names the home directory and the `.claude` it holds
+
+#### Scenario: A directory that could not be created is named
+
+- **WHEN** the disk is full, so a seat probe's working directory cannot be created
+- **THEN** no probe is spawned
+- **AND** the log names that directory's path and the error
 
 ### Requirement: A seat probe not spawned is recorded as one that errored
 

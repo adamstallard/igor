@@ -303,9 +303,15 @@
       nothing, writes a spend row with cost 0 and no event, marked as not spawned, writes no observation and no
       check row, and logs the directory and the condition it failed. 6.8 treats a refused
       crossing probe as one that recorded nothing.
-      Add `StateDirectory=igor` to `deploy/igor.service`. Where the container image exists (#192, `deploy-image`), its
-      `Dockerfile` creates `/var/lib/igor` owned by the user Igor runs as, mode `0755`, and
-      `deploy/docker-compose.yml` sets `STATE_DIRECTORY=/var/lib/igor`, as #216 also does.
+      Add `StateDirectory=igor` and `StateDirectoryMode=0711` to `deploy/igor.service`; without the
+      second, systemd gives the directory mode `0755`. Where the container image exists (#192,
+      `deploy-image`), have its `Dockerfile` create `/var/lib/igor` with mode `0711`, owned by the
+      user Igor runs as, and have `deploy/docker-compose.yml` set `STATE_DIRECTORY=/var/lib/igor`.
+      #175's task 8.3 keeps that `STATE_DIRECTORY` value and owns the compose setting from then on. Mode `0711` lets every
+      other user pass through the directory but not list it. #175 needs the directory
+      open to passing and closed to listing: its worker users
+      reach their own trees below the directory, and its `igor serve` refuses to start where a
+      worker user can list the directory.
       Tests: both directories are in `<state dir>/probes/<role>`, a start leaves the probe
       directories of a live process alone, of its own role or another, and neither is under the system's
       temporary directory; both are gone after the probe exits, and a start removes ones a crash
@@ -550,10 +556,9 @@ in `openspec/specs/stuck-conditions/spec.md`.
 - [ ] 15.2 `archive/2026-10-24-condition-backoff/design.md` (from #101) and
       `archive/2026-10-10-reset-by-comparison/design.md` link to `docs/architecture.md` §6.3.4 by
       the anchor `#634-…specified-on-143-not-built`. This change renames that heading to
-      "— **built**", so both links are broken on this branch. #82's `stopped-scope-visible` and
-      #75's `triage-refusal-calibrates` designs link to it too, so tell the authors of #82 and
-      #75 that their links break. In phase two (the implementation pushed onto this branch),
-      update the two archived designs to the anchor the renamed heading generates
+      "— **built**", so both links are broken on this branch. In phase two (the
+      implementation pushed onto this branch), change the link in each archived design to
+      the anchor the renamed heading generates
 - [ ] 15.3 The in-force `stuck-conditions` requirement *A condition that recurs stops the affected
       scope from taking new work* says "from pacing" in a scenario, and pacing is withdrawn here; the
       state is "holding back at the line". This change has no block on that requirement, so the
