@@ -12,13 +12,19 @@
       first of them, in storage order, that has not ended by any of the ends *What ends a probe
       row* lists, among them its lapse and its condition clearing other than by a probe run, as
       by a new discriminator. A probe row naming an occurrence row that a later clear another
-      way cleared has ended, whenever it landed, and stays ended though the condition reopens.
+      way cleared has ended, whenever it landed. It stays ended though the condition reopens once a
+      row in the log records the clear. Before that, `conditionOf` on `main` finds a clear
+      by comparing the discriminator the scope yields now, its `current` argument, with the one the
+      condition was observed against, so if the old
+      discriminator returns, read the row as if there had been no clear, and write no row for it.
       Read storage order as each partition's line order, earlier days first, and accept that it
       can differ from the order the store accepted the rows at midnight, where a row stamped
       before midnight can be accepted after a row already in the next day's file. This replaces
       the walk that answers from the newest probe row. Tests: *A probe row holds nothing once its
       condition clears another way*, *A probe row that lands after a clear another way holds
-      nothing*, *A probe row ended by a clear stays ended when its condition reopens* and
+      nothing*, *A probe row ended by a clear stays ended when its condition reopens*,
+      *An old credential returns before any row carries the new one*, *An old credential returns once
+      a row carries the new one* and
       *Storage order, not stamps, picks the deciding row*
 - [ ] 1.2a The lapse 1.2 uses. `probeRunning` reports an unended probe row as stale where its
       newest stamp, the row's own or that of a keepalive row naming it, is more than
@@ -27,10 +33,12 @@
       `src/wiring.ts` reads the log each cycle to see whether a probe is due, whether or not it
       then bids; where that read shows the scope held by a stale row, it appends a void row
       naming that row,
-      unless the row is another Igor's and the clock check of task 2.7 finds the reading Igor's
-      clock more than 2.5 minutes off GitHub's. The row has lapsed once a read shows that void row as its end.
+      except in two cases: this Igor is still
+      working the row's item; or the row is another Igor's, and the clock check of task 2.7 finds
+      this Igor's clock more than 2.5 minutes off GitHub's. The row has lapsed once a read shows that void row as its end.
       `probeRunning` no longer uses `SWEEP_AFTER_MS`, which goes on sizing the tree sweep alone.
-      Tests: *A dead Igor's row lapses once another Igor voids it*, *A stale row holds its scope
+      Tests: *An Igor working a probe item does not void its own row*, *A dead Igor's row lapses once
+      another Igor voids it*, *A stale row holds its scope
       until a void row lands*, *Two Igors void one stale row*, *A row whose keepalives all fail
       lapses while its run goes on*, *A reader's clock within the skew does not lapse a live
       row* and *A role's intervals leave the probe lapse bound unchanged*
@@ -60,14 +68,15 @@
       Tests: *A probe run's later meeting row starts no cooldown* and *A probe run's later row
       filed after a clearing judgement counts as nothing*
 - [ ] 1.3a In `conditionOf`, take a probe row's one end as the first in storage order of a run row filed after the
-      probe row and a void row naming it, whichever Igor appended that void row, unless another
-      end that *What ends a probe row* lists ended the probe row before any such run or void row
-      landed, wherever that other end is filed.
+      probe row and a void row naming it, whichever Igor appended that void row. Keep
+      no record of what an earlier read showed: another end that *What ends a probe row* lists
+      counts only while the log holds neither row, except a clear another way, by task 1.2.
       A run row settles for that probe row, meeting or clearing its condition and counting in its
       cooldown, only where it is that end. No stamp is read to find the end. Tests: *A run row
       after a void row naming its probe row settles nothing*, *A run row that is its probe row's
       end settles*, *A run row after a lapse settles nothing*, *A run row filed late ahead of
-      the void row is its probe row's end* and *A run row that lands before any void row
+      the void row is its probe row's end*, *A run row that lands after another end was read is the
+      end* and *A run row that lands before any void row
       settles*
 - [ ] 1.4 Expose, beside `conditionOf`, which probe row holds the scope, so the caller can tell
       whether it is its own
@@ -126,6 +135,16 @@
       other Igor's row*, *An Igor whose clock is 3 minutes
       ahead judges no cooldown*, *An Igor whose clock steps back during a probe run stops its
       keepalives* and *An Igor whose clock is 1 minute off bids as usual*
+- [ ] 2.8a A run row that lands after its cooldown's judgement row changes no verdict and starts no
+      cooldown, even where it becomes its probe row's end; where two judgement rows differ, take the
+      first in storage order. Tests: *A run row filed late after the judgement changes no verdict* and
+      *Two judgement rows that disagree*
+- [ ] 2.8b When the cooldown passes, choose as the probe the next item the scope would take other than
+      the item in work when the condition opened, which the occurrence row's `item` names. Test: *The
+      probe skips the item in work when the condition opened*
+- [ ] 2.8c An item whose worker has not started when its Igor reads a stop of its scope starts no
+      worker and writes no run row; hand it off, give the claim back and void its probe row if it has
+      one. Test: *An item whose worker has not started has no run under way*
 - [ ] 2.9 Judge a cooldown's probe outcome, once every probe row of that cooldown in the log has ended
       and the wait of tasks 2.10 and 2.12 has passed: the condition clears where at least one probe run counts as clearing and none meets it, and stops the scope
       for the next cooldown, longer than the judged one up to the cooldown ceiling, where one meets it. A meeting run's row that lands
@@ -220,16 +239,15 @@
       run a stop ends waits on no read*
 - [ ] 2.19 In `probeRunning` and `conditionOf`, end a probe row that has no run or void row in the
       log, settling nothing, once the row it names as its occurrence row neither starts a cooldown
-      nor counts in one; a probe row that a run or void row already ended keeps that end, wherever
-      the row filed late that undid its occurrence row lies, and where that run row met the
-      condition, that run row is itself the occurrence that opens the condition, at its own place in
-      storage order, and it starts a new cooldown. Where
-      a probe row ended by losing its occurrence row, its item's run row counts as nothing for the
-      condition if it lands later. Where a meeting
+      nor counts in one; a run or void row of such a probe row is its end, whether it landed before
+      or after a read showed the occurrence row undone. Where that end is a run row that met the
+      condition, it opens the condition at its own place in storage order and starts a new cooldown,
+      unless the condition is already open there, where it counts as nothing. Where a meeting
       row filed late ahead of a probe row's occurrence row takes its place as the occurrence row of
       the cooldown it started, the probe row is not ended: it counts in the replacement's cooldown.
-      Tests: *A probe row ends when a row filed late undoes its occurrence row* and *A meeting probe
-      run row that stands opens the condition again*
+      Tests: *A probe row ends when a row filed late undoes its occurrence row*, *A meeting probe run
+      row that stands opens the condition again*, *A meeting probe run row that lands later opens the
+      condition too*, *One such run row is enough* and *A second meeting run row counts as nothing*
 - [ ] 2.20 Leave the Igor-scoped App-credential condition out of every rule for conditions
       that clear by a probe item, so the `check` row that `appCredential` in `src/wiring.ts`
       writes still clears it. Test: *An accepted App credential
@@ -265,8 +283,3 @@
 - [ ] 4.5 At archive, move this change's `model/` directory to `openspec/specs/stuck-conditions/model/`, where spec-check
       keeps a capability's models, and point `.github/workflows/tla-probe-claim.yml` at it in
       place of the archived change's path it watches today
-- [ ] 4.6 Before archiving this change, check that #175 has not archived first. Both changes carry a
-      `MODIFIED` copy of *A condition clears by not recurring, and a probe is what observes that*,
-      and archiving puts a change's copy in place of the requirement in force. Issue #204 has this
-      change archive before #175. If #175 archived first, add the edits and scenarios of #175's copy
-      to this change's copy first, or archiving this change would drop them

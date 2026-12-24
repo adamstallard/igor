@@ -7,36 +7,47 @@
 # a probe row whose keepalives have stopped, where a row can land long after
 # the time stamped in it.
 #
-# The models allow for two probe items of one cooldown running at once in three ways.
-# First, at midnight a probe row may land late in the earlier day's file, ahead
-# of a probe row that another Igor, a running instance of the agent, already
-# read as deciding who takes the item. Whether such a landing ever lets a second item be
-# taken is unproven, as
-# openspec/specs/stuck-conditions/decisions.md says, so the models allow for
-# it. A probe row whose keepalives all fail lapses while its item still runs,
-# once another Igor voids it as stale.
-# And an Igor may void its probe row and then run its item anyway.
+# The models allow for two probe items of one cooldown running at once in
+# three ways:
+# - At midnight a probe row may land late in the earlier day's file, ahead of
+#   a probe row that another Igor, a running instance of the agent, already
+#   read as deciding who takes the item. Whether such a landing ever lets a
+#   second item be taken is unproven, as
+#   openspec/specs/stuck-conditions/decisions.md says, so the models allow for
+#   it.
+# - A probe row whose keepalives all fail lapses while its item still runs,
+#   once another Igor voids it as stale.
+# - An Igor may void its probe row and then run its item anyway.
 #
-# ProbeClaimMember and ProbeClaimJudge allow for a late midnight row in every
-# configuration. Of their configurations that must pass, only two let a row lapse
-# while its item still runs, ProbeClaimJudgeLapse.cfg and ProbeClaimMemberLapse.cfg;
-# negative configurations may too. ProbeClaim lets a row lapse while its item
-# still runs in ProbeClaimLiveLapse.cfg and ProbeClaimLivenessLiveLapse.cfg. Among the
-# configurations that must pass, only ProbeClaimJudgeLapse.cfg lets
-# an item void its row and then run. Only in ProbeClaimJudgeResidue.cfg can a
-# probe run write a row after its run row, and only there can a residue row
-# land: the row a run wrote before its Igor read that the condition had
-# stopped its scope.
+# ProbeClaimMember and ProbeClaimJudge let a probe row land late in every
+# configuration. Of their configurations that must pass, four let a row lapse
+# while its item still runs: ProbeClaimJudgeLapse.cfg,
+# ProbeClaimJudgeStopped.cfg, ProbeClaimJudgeLateRun.cfg and
+# ProbeClaimMemberLapse.cfg; negative configurations may too. ProbeClaim lets
+# a row lapse while its item still runs in ProbeClaimLiveLapse.cfg and
+# ProbeClaimLivenessLiveLapse.cfg. Among the configurations that must pass,
+# only ProbeClaimJudgeLapse.cfg and ProbeClaimJudgeStopped.cfg let an item
+# void its row and then run. Among those of ProbeClaimJudge, only
+# ProbeClaimJudgeLateRun.cfg lets a run row land ahead of rows already in the
+# log. Only in ProbeClaimJudgeResidue.cfg can a probe run write a row after
+# its run row, and only there can a residue row land: the row a run wrote
+# before its Igor read that the condition had stopped its scope.
 #
-# Items of two cooldowns can also run at once
-# after the condition clears another way than by a probe's run and then
-# reopens. One such clear is a change in what the condition's runs observe, a
-# new discriminator. The configurations of
-# ProbeClaimMember named *Clear* check that case, and ProbeClaimKeysClear.cfg
-# checks that such a clear of one condition leaves an item's probe row for
-# another condition holding. Once the condition reopens, the earlier item's
-# run is a run under way in a stopped scope, so its Igor ends it at its next
-# reread of the log, within a keepalive interval; no model checks that bound.
+# Items of two cooldowns can also run at once, in two ways besides a lapse:
+# - The condition clears another way than by a probe's run and then reopens.
+#   One such clear is a change in what the condition's runs observe, a new
+#   discriminator. The configurations of ProbeClaimMember named *Clear* check
+#   that case, and ProbeClaimKeysClear.cfg checks that such a clear of one
+#   condition leaves an item's probe row for another condition holding. Once
+#   the condition reopens, the earlier item's run is a run under way in a
+#   stopped scope, so its Igor ends it at its next reread of the log, within a
+#   keepalive interval; no model checks that bound.
+# - A row filed late leaves a probe row's occurrence counting in no cooldown,
+#   so the probe row ends while its item runs. ProbeClaimMemberUndo.cfg checks
+#   that case.
+# ProbeClaimMemberRestore.cfg checks that no such overlap comes from a clear
+# that is undone, where the old discriminator comes back before a row carries
+# the new one.
 #
 # - "TLC <config>": each configuration the matrix below lists must pass, so a
 #   failure is a regression in the spec or the model. Most have every rule on.
@@ -59,9 +70,11 @@
 #   wait and the take rule, since either alone keeps JudgedTogether), and may
 #   raise a bound such as MaxLapses or MaxVoidRuns from 0 so the rule has a case
 #   to act on; NoKeepalive.cfg instead lets a working Igor's row lapse as it
-#   would with no keepalives. TLC run with each
+#   would with no keepalives. NoOnTimeRunJudge.cfg turns off no rule: it
+#   shows a cost the decision record accepts. TLC run with each
 #   such file must find a violation, and a file that passes fails the job: the
-#   models would then not show that what the file turns off is needed.
+#   models would then not show that what the file turns off is needed, or that
+#   the accepted cost is real.
 #
 # The models are in openspec/changes/probe-claim/model/ until `openspec archive`
 # moves that directory to openspec/changes/archive/<date>-probe-claim/model/, and
@@ -126,10 +139,13 @@ jobs:
           - ProbeClaimJudgeResidue.cfg
           - ProbeClaimJudgeCheck.cfg
           - ProbeClaimJudgeStopped.cfg
+          - ProbeClaimJudgeLateRun.cfg
 
           - ProbeClaimMemberLapse.cfg
           - ProbeClaimMemberClear.cfg
           - ProbeClaimMemberLivenessClear.cfg
+          - ProbeClaimMemberRestore.cfg
+          - ProbeClaimMemberUndo.cfg
           - ProbeClaimStamp.cfg
           - ProbeClaimStampLive.cfg
           - ProbeClaimStampOnTime.cfg

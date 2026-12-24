@@ -98,6 +98,15 @@
 (* count as nothing; naming the probe row lets a reader tell which run a  *)
 (* later row belongs to.                                                  *)
 (*                                                                        *)
+(* With RunsLate TRUE a probe item's run row may land anywhere in storage *)
+(* order, as one filed late at midnight does, so it can land ahead of the *)
+(* lapse row or void row that ended its probe row and become that row's   *)
+(* end, even after the judgement. A judgement row's verdict stands all    *)
+(* the same, which NeverReopened checks in ProbeClaimJudgeLateRun.cfg for *)
+(* one judging attempt. With two attempts the judgement rows can disagree *)
+(* and the later one be filed ahead, a cost the decision record accepts,  *)
+(* which negative/NoOnTimeRunJudge.cfg shows.                             *)
+(*                                                                        *)
 (* The model has no clock. The variable waited says that a probe settle   *)
 (* interval has passed since the first run row that met the condition or  *)
 (* counted as clearing landed. The spec requires that interval to outlast *)
@@ -157,8 +166,9 @@ CONSTANTS
                      \* after that where the first judgement row in storage
                      \* order lists the check row
     MaxStopped,      \* the most probe items whose run a stop ends
-    StoppedCounts    \* the run row of a run a stop ended counts as what the
+    StoppedCounts,   \* where a stop ended a run, its run row counts as what the
                      \* run observed before it ended
+    RunsLate         \* a run row may land ahead of rows already in the log
 
 Outs == {"met", "clear", "nothing", "void"}
 \* The outcomes of the run row of a run a stop ended: what the run observed
@@ -316,13 +326,17 @@ VoidStray(p) ==
     /\ pc' = [pc EXCEPT ![p] = "voided"]
     /\ UNCHANGED <<waited, jpc, jrow, lapsed, voidran, extra>>
 
+\* Where a run row may land: at the end of the log, or at any position if
+\* RunsLate is TRUE.
+RunAt == IF RunsLate THEN 1..Len(log)+1 ELSE {Len(log)+1}
+
 \* A probe item ends with its run row, or a void row where it ended with no
 \* run row.
 End(p) ==
     /\ pc[p] = "taken"
     /\ \E out \in Outs :
-         log' = Append(log, IF out = "void" THEN Row("void", p, "none", {})
-                                            ELSE Row("run", p, out, {}))
+         IF out = "void" THEN log' = Append(log, Row("void", p, "none", {}))
+         ELSE \E k \in RunAt : log' = Insert(log, k, Row("run", p, out, {}))
     /\ pc' = [pc EXCEPT ![p] = "ended"]
     /\ UNCHANGED <<waited, jpc, jrow, lapsed, voidran, extra>>
 
@@ -349,10 +363,10 @@ VoidRun(p) ==
     /\ voidran' = voidran \cup {p}
     /\ UNCHANGED <<waited, jpc, jrow, lapsed, extra>>
 
-\* That run's row lands, later in storage order than its void row.
+\* That run's row lands, later in storage order than its void row unless RunsLate.
 RunAfterVoid(p) ==
     /\ pc[p] = "voidrunning"
-    /\ \E out \in Outs \ {"void"} : log' = Append(log, Row("run", p, out, {}))
+    /\ \E out \in Outs \ {"void"}, k \in RunAt : log' = Insert(log, k, Row("run", p, out, {}))
     /\ pc' = [pc EXCEPT ![p] = "ended"]
     /\ UNCHANGED <<waited, jpc, jrow, lapsed, voidran, extra>>
 
