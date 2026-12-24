@@ -1465,10 +1465,9 @@ window, and only a reading of 100% waits for the reset. The handoff states that 
 reset, and marks it approximate, because a reading is a lower bound until its reset and the seat
 can be back later than the crossing, never earlier (#74).
 
-**Window length is measured, not assumed.** A probe placed just after a known reset measures the
-window's length. It also shows whether windows run on a fixed schedule or start at first use.
-Until that is measured, the lengths and schedules the provider publishes stand: a session lasts 5
-hours from its first use, and a week lasts 7 days on a fixed schedule.
+**Window lengths are constants.** The provider publishes them: a session lasts 5 hours from its
+first use, and a week lasts 7 days on a fixed schedule. Igor doesn't measure either, so if the
+provider changed one, the line would be wrong until the constant was changed.
 
 **What losing the stream costs.** A seat whose reserve is 0 is admitted with no reading, so if
 the `rate_limit_event` stops arriving, only reserved seats stop. A refusal is still recorded from

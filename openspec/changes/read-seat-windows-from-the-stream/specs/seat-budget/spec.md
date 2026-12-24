@@ -125,9 +125,9 @@ bound its window from below, and SHALL NOT describe a later instance of the wind
 
 A newer reading of the same instance of a window SHALL replace an older one even where it is
 lower, unless the older reading shuts the window: no work starts on the seat until that window
-resets. A refusal shuts it, and so does a reading at 100% that is not of one model's week, under *A
-seat at 100% is spent until its window resets*. So does a reading that reports extra usage, under
-*A seat spending extra usage has no headroom*.
+resets. Any reading at 100% shuts it, a refusal or not, under *A seat at 100% is spent until its
+window resets*. So does a reading that reports extra usage, under *A seat spending extra usage has
+no headroom*.
 
 #### Scenario: A newer, lower reading governs
 
@@ -172,12 +172,13 @@ No other window SHALL be shut on that ground. No configuration SHALL let a seat 
 
 ### Requirement: A refusal the stream reports is not recorded twice
 
-Where a worker run's stream carries a `rejected` event and the run's terminal envelope is also
-recognised as a usage limit, one observation of the refusal SHALL be recorded, from the stream.
+Where the last `rate_limit_event` of a worker run is a `rejected` event that is recorded as a
+refusal, and the run's terminal envelope is also recognised as a usage limit, one observation of the refusal SHALL be recorded, from the stream.
 
 #### Scenario: One refusal, one row
 
-- **WHEN** a run's stream carries a `rejected` event and `usageLimit` also recognises its envelope
+- **WHEN** a run's last event is a `rejected` event that names the session, with its reset, and
+  the run's envelope reports a usage limit too
 - **THEN** exactly one observation of the refusal is recorded, from the stream
 
 ### Requirement: A refusal no stream row records comes from the envelope
@@ -221,9 +222,9 @@ its window and its time, and SHALL NOT change whether work starts on the seat.
 
 ### Requirement: A missing reading closes a reserved seat and changes nothing else
 
-The absence of a `rate_limit_event`, or an event that cannot be read, SHALL record no observation
-from the stream, SHALL leave the run's recording as it would otherwise have been, and SHALL NOT
-fail the run. Its one effect on a budget decision is the one *A seat with no reading is drawn on
+Where a worker run carries no `rate_limit_event`, or one that cannot be read, the Igor SHALL record
+no observation from the stream and SHALL record the run as it would otherwise. That alone
+SHALL NOT fail the run. A missing reading's one effect on a budget decision is the one *A seat with no reading is drawn on
 only where its line is the whole window* states.
 
 #### Scenario: No event, no observation
@@ -259,8 +260,9 @@ probe each seat that names a token and has no unexpired `usage` or `stream` read
 #### Scenario: A seat with an unexpired reading of every window is not probed
 
 - **WHEN** a seat has an unexpired reading of both its windows
-- **THEN** no probe is made on it to read it, though a crossing probe, a post-reset probe or a
-  check of its credential may still probe it
+- **THEN** no probe is made on it to read it, though *A seat is probed at its crossing before it
+  is drawn on again* or *A seat whose credential condition is open is probed hourly* may still have
+  it probed
 
 #### Scenario: A probe never runs on a person's machine
 
@@ -269,30 +271,16 @@ probe each seat that names a token and has no unexpired `usage` or `stream` read
   holds it
 - **AND** nothing is installed anywhere else for it
 
-### Requirement: An expiry at a known reset is read by the post-reset probe
+### Requirement: A seat probe that was held off is made once nothing holds it off
 
-Where a seat's reading expired at a reset with a post-reset probe due, the probe *A seat probe just
-after a reset measures its window* makes, that probe SHALL serve as the one *A seat nothing has
-read is probed on the Igor server with its own token* requires, and no other is made.
+Where a seat is due a probe and a rule of this capability keeps it from being probed, the seat SHALL
+be probed as soon as no such rule applies.
 
-#### Scenario: An expiry at a known reset waits for the post-reset probe
+#### Scenario: The hourly limit only delays a probe
 
-- **WHEN** a seat's session reading expires at its reset, a post-reset probe is due after that
-  reset, and no run is made on the seat
-- **THEN** the seat is probed ten minutes after that reset, once, and that probe also measures the
-  window
-
-### Requirement: A seat with no post-reset probe to wait for is read at once
-
-Where a seat's reading has expired and no post-reset probe is due, or a rule of this capability
-keeps the seat from being probed when one is, the seat SHALL be probed as soon as no such rule
-applies, not at the next reset.
-
-#### Scenario: An excluded post-reset probe does not leave the seat unread
-
-- **WHEN** a seat's session reading expires at a known reset, its post-reset probe is excluded by
-  the hourly limit, and no run is made on the seat
-- **THEN** the seat is probed once the hourly limit allows, without waiting for another reset
+- **WHEN** a seat's session reading expires at its reset, the seat was probed 40 minutes earlier,
+  and no run is made on the seat
+- **THEN** the seat is probed 20 minutes after that reset, once the hourly limit allows
 
 ### Requirement: A seat probe is one minimal call on the seat's own token alone
 
@@ -356,14 +344,13 @@ the seat's credential is a separate row, which carries no cost.
 ### Requirement: A seat is probed at most once an hour, and not for five hours after a probe got no event
 
 A seat SHALL NOT be probed more than once an hour, counted from the most recent probe of it any Igor
-recorded; two Igors starting at once
-may both probe. A probe that receives no readable `rate_limit_event` SHALL record no observation,
-and the seat SHALL NOT be probed again for five hours, unless it was answered with an authentication
-failure or the seat's credential condition is open.
+recorded; two Igors starting at once may both probe. After a probe that receives no readable
+`rate_limit_event`, the seat SHALL NOT be probed again for five hours, unless the probe was answered
+with an authentication failure or the seat's credential condition is open.
 
 #### Scenario: No event, no observation, no loop
 
-- **WHEN** a seat probe's stream carries no `rate_limit_event`
+- **WHEN** a seat probe's stream carries no `rate_limit_event`, and its envelope reports no usage limit
 - **THEN** no observation is recorded
 - **AND** that seat is not probed again for five hours
 
@@ -384,6 +371,24 @@ failure or the seat's credential condition is open.
 - **THEN** no other probe of that seat is made at once
 - **AND** the next waits for the hourly limit and the five-hour back-off
 
+#### Scenario: A probe refused for its credential is followed by another after an hour
+
+- **WHEN** a seat probe is answered with an authentication failure, and the seat's credential
+  condition is not open
+- **THEN** the seat may be probed again once an hour has passed, not after five hours
+
+### Requirement: A probe with no readable event can still record a refusal
+
+A seat probe that receives no readable `rate_limit_event` SHALL record no observation, unless the
+provider refused it for a usage limit. That refusal SHALL be recorded as a worker run's is, under *A
+refusal no stream row records comes from the envelope*.
+
+#### Scenario: A probe refused for a usage limit shuts the window
+
+- **WHEN** a seat probe carries no `rate_limit_event`, and its envelope reports a usage limit
+- **THEN** one observation of the refusal is recorded, from the envelope
+- **AND** the seat is not drawn on until the refusal's reset
+
 ### Requirement: A probe still running on a seat is not doubled
 
 A process SHALL NOT start a probe of a seat while a probe that it started on that seat is still
@@ -396,8 +401,8 @@ running.
 
 ### Requirement: A seat probe's intervals are fixed in code
 
-The seat probe's hourly limit, its five-hour back-off and the delays of its post-reset probe SHALL
-be fixed in code, the same for every seat, and no configuration SHALL set them.
+The seat probe's hourly limit and its five-hour back-off SHALL be fixed in code, the same for every
+seat, and no configuration SHALL set them.
 
 #### Scenario: The seat probe's intervals are not configuration
 
@@ -499,15 +504,16 @@ probe.
 
 ### Requirement: A seat probe checks the seat's credential too
 
-A probe answered with a 401 SHALL be recorded as an execution-log row with the key
-`seat:<id>:credential` and a full hash of the credential. While the seat's credential condition
+A probe answered with a 401 SHALL be recorded in the execution log as a `check` row of
+`seat:<id>:credential` that found the credential refused. The row SHALL carry the credential's full
+hash, which tells a replaced credential from the refused one. While the seat's credential condition
 is open, a probe that gets a `rate_limit_event` SHALL be recorded as a check of that key finding
 the condition not holding.
 
 #### Scenario: A probe the provider refuses for its credential counts toward the condition
 
 - **WHEN** a seat probe is answered with an authentication failure
-- **THEN** it is recorded as a row carrying `seat:<id>:credential`
+- **THEN** it is recorded as a `check` row of `seat:<id>:credential`
 - **AND** the `stuck-conditions` capability decides whether that row counts toward the seat's
   credential condition
 - **AND** no observation is recorded
@@ -618,20 +624,20 @@ spawned*, the Igor SHALL log that directory and what failed, since a person has 
 
 A seat probe that is not spawned, because a directory failed the check of *Every directory above a
 seat probe is checked before it is spawned* or its two directories could not be created, SHALL be
-recorded as one that errored: a spend row with no cost and no event, and no observation or check
+recorded as one that errored: a spend row with cost 0 and no event, and no observation or check
 row.
 
 #### Scenario: A probe the directory check refuses is recorded, and waits
 
 - **WHEN** the directory check refuses a seat probe
 - **THEN** no observation or check row is recorded
-- **AND** a spend row records the probe with no cost and no event
+- **AND** a spend row records the probe with cost 0 and no event
 - **AND** the next attempt waits for the hourly limit and the five-hour back-off
 
 #### Scenario: Directories that cannot be made stop the probe
 
 - **WHEN** a seat probe's two directories cannot be created
-- **THEN** no probe is spawned, and it is recorded as one that errored, with no cost and no event
+- **THEN** no probe is spawned, and it is recorded as one that errored, with cost 0 and no event
 
 ### Requirement: A role has a seat it can spend when the gate would choose one now
 
@@ -654,10 +660,8 @@ passed over for want of a reading. An unread seat can be such a seat, where no r
 ### Requirement: Observations arrive irregularly, and a gap is waiting, not a fault
 
 No behaviour SHALL require that a reading of a seat was taken at a particular time or interval, save
-the post-reset probe, whose skipping only delays measuring a window's length, and the crossing
-probe, which a held seat waits for. A gap between readings SHALL NOT be treated as an error,
-including a gap past a reset that leaves a reserved
-seat waiting for its next reading.
+the crossing probe, which a held seat waits for. A gap between readings SHALL NOT be treated as an
+error, including a gap past a reset that leaves a reserved seat waiting for its next reading.
 
 #### Scenario: A gap is not a fault
 
@@ -681,162 +685,37 @@ observation carries the instant it was taken.
 - **WHEN** a capacity figure is derived from an observation
 - **THEN** the observation's time is available wherever that figure is used
 
-### Requirement: A window's length is measured, and so is whether it starts at first use
+### Requirement: A window's length and schedule are fixed in code
 
-A window's length, and whether its instances run on a fixed schedule or start at the first use
-after a reset, SHALL be measured, never configured. Until measured, the built-in ones stand: a
-session lasts five hours from its first use, and a week seven days on a fixed schedule. A reported
-length or schedule SHALL say whether it is built-in or measured, and how it was measured.
-
-#### Scenario: Before measurement the built-in length stands, and says so
-
-- **WHEN** no post-reset probe has measured a window and fewer than two differing resets have been
-  observed for it
-- **THEN** the window's built-in length and schedule are used
-- **AND** both are reported as built-in rather than measured
+A session SHALL last five hours from its first use, and a week seven days on a fixed schedule, for
+every seat. Neither configuration nor a reading SHALL change a length or a schedule.
 
 #### Scenario: A window's length is not settable
 
 - **WHEN** an operator supplies a window length in configuration
 - **THEN** it is rejected
 
+#### Scenario: Readings do not change a window's length
+
+- **WHEN** the provider, against what it publishes, states two resets of a seat's session that are
+  four hours apart
+- **THEN** the session's length is still five hours
+
 ### Requirement: An instance is placed by its window's schedule
 
-On a fixed schedule, one reset SHALL fix every boundary of the window. Where a window's instances
-start at first use, an instance SHALL be placed only from its own reset: it starts one window
-length before that reset.
+One reset of a seat's week SHALL fix every boundary of that week, since the week runs on a fixed
+schedule. An instance of a session SHALL be placed only from its own reset: it starts five hours
+before that reset.
 
 #### Scenario: One reset places every boundary on a fixed schedule
 
-- **WHEN** a window is measured to run on a fixed schedule, and one reading states its reset
-- **THEN** every boundary of that window's instances is that reset moved by a whole number of
-  window lengths
+- **WHEN** one reading states the reset of a seat's week
+- **THEN** every boundary of the week's instances is that reset moved by a whole number of weeks
 
 #### Scenario: No instance is inferred across a gap at first use
 
-- **WHEN** a window is measured to start at first use
-- **THEN** an instance is placed only from its own reset
-- **AND** no instance is placed from another instance's reset
-
-### Requirement: A seat probe just after a reset measures its window
-
-Per seat and window type, the Igor server SHALL make a seat probe, the *post-reset probe*, ten
-minutes after a reset it knows of: until that type's length and schedule are measured, then about
-weekly. The delay differs only for the second probe that *A reading that matches no known length
-waits for a second probe* requires.
-
-#### Scenario: A post-reset probe keeps the probe's limits
-
-- **WHEN** a seat's session has just reset, and the seat was probed less than an hour ago or its
-  unreset week reading is at or past the week's line
-- **THEN** no post-reset probe is made on it after that reset
-- **AND** the measurement waits for the next reset Igor knows of
-
-#### Scenario: The measurement is repeated
-
-- **WHEN** a window's length and schedule were measured after a reset about a week ago
-- **THEN** a post-reset probe is made after that window's next known reset
-
-### Requirement: A post-reset probe's reading names the length and schedule
-
-From a post-reset probe's reading, the new reset less the old SHALL be taken as the window's length
-on a fixed schedule, and the new reset less the probe's time as its length at first use. Whichever
-is within five minutes of the built-in or last measured length names the schedule, and the built-in
-or last measured length stays in use.
-
-#### Scenario: A post-reset probe finds a fixed schedule
-
-- **WHEN** a session reading reported a reset at 14:00, the log holds no use of the seat since that
-  reset, and a probe at 14:10 reads a new reset at 19:00
-- **THEN** the session's length is five hours, measured after a reset
-- **AND** its instances run on a fixed schedule
-
-#### Scenario: A post-reset probe finds instances starting at first use
-
-- **WHEN** a session reading reported a reset at 14:00, the log holds no use of the seat since that
-  reset, and a probe at 14:10 reads a new reset at 19:10
-- **THEN** the session's length is five hours, measured after a reset
-- **AND** its instances start at first use
-
-#### Scenario: The seconds a probe takes do not hide the schedule
-
-- **WHEN** a session reading reported a reset at 14:00, the log holds no use of the seat since that
-  reset, and a probe whose reading arrives at 14:10:20 reads a new reset at 19:10:00
-- **THEN** the session's instances start at first use
-- **AND** its length is five hours, not twenty seconds less
-
-### Requirement: A reading that matches no known length waits for a second probe
-
-Where neither difference of *A post-reset probe's reading names the length and schedule* is within
-five minutes of the built-in or last measured length, the window's next post-reset probe SHALL be
-made at a delay at least ten minutes longer. Whichever of the two differences is the same, within
-five minutes, after both probes SHALL name the schedule and be the length.
-
-#### Scenario: One probe against no expected length settles nothing
-
-- **WHEN** neither difference a post-reset probe gives is within five minutes of the built-in
-  length or the last measured one
-- **THEN** neither the length nor the schedule in use changes
-- **AND** a post-reset probe after a later reset, at a different delay, settles it
-
-#### Scenario: A second probe at another delay settles the schedule
-
-- **WHEN** a post-reset probe after a later reset, at a different delay, reads its new reset
-- **THEN** a new reset that does not move with the probe's delay names a fixed schedule, and one
-  that moves by the same amount names instances starting at first use
-
-#### Scenario: A longer length measured after a reset is followed
-
-- **WHEN** post-reset probes after two resets, at different delays, measure a session length
-  longer than five hours
-- **THEN** that length is used, and reported as measured after a reset
-
-### Requirement: A post-reset probe counts only where no use is recorded
-
-As an exception to *A post-reset probe's reading names the length and schedule*, a post-reset
-probe's reading SHALL name neither the window's length nor its schedule where the log holds use
-of the seat since the reset the probe follows: a `stream` observation of the seat, or an
-invocation recorded against it, that the log times after that reset and before the probe.
-
-#### Scenario: A post-reset probe on a seat used since the reset names no schedule
-
-- **WHEN** a session reading reported a reset at 14:00, the log holds a worker run on the seat
-  that it times at 14:06, and a post-reset probe at 14:10 reads a new reset at 19:02
-- **THEN** the probe's reading is recorded as a reading of the seat
-- **AND** neither the session's length nor its schedule in use changes
-- **AND** a post-reset probe is still due after the session's next known reset
-
-### Requirement: A shorter window length is also taken from ordinary readings
-
-The smallest positive difference between two differing reset instants among a window's `stream`
-observations is a passive estimate of its length. Resets less than an hour apart SHALL count as one
-reset, not two. The estimate SHALL replace the length in use only where shorter; a longer one SHALL
-be reported and not used.
-
-#### Scenario: Unread instances do not stretch the window
-
-- **WHEN** no post-reset probe has measured a window, and the resets of its observations differ by
-  five hours and by fifteen hours
-- **THEN** its length is five hours
-
-#### Scenario: Two reports of one reset do not shorten the window
-
-- **WHEN** two observations of a session report resets three seconds apart
-- **THEN** they count as one reset, and the session's length does not change
-
-#### Scenario: A shorter passive length replaces the one in use
-
-- **WHEN** the smallest difference between a window's observed resets is shorter than the length
-  in use
-- **THEN** that measured length is used
-- **AND** nothing is configured for it to take effect
-
-#### Scenario: A longer passive length is reported and not used
-
-- **WHEN** no post-reset probe has measured a window, and every difference between its observed
-  resets is longer than its built-in length
-- **THEN** the built-in length is still used
-- **AND** reporting shows the measured length beside it
+- **WHEN** a reading states the reset of one instance of a seat's session
+- **THEN** no other instance of the session is placed from that reset
 
 ### Requirement: Holding back at the line is distinguishable from having nothing to do
 
@@ -871,8 +750,8 @@ window the line shut states its crossing, marked approximate* does for a handoff
 
 ### Requirement: A handoff for a window the line shut states its crossing, marked approximate
 
-Where a window is shut because its reading is at or above the reserve line the gate checks, and the
-reading is below 100%, the hour a handoff states for that window SHALL be the instant the line
+Where a window is shut because its reading is at or above the reserve line the gate checks, the
+reading is below 100% and its reset time could be resolved, the hour a handoff states for that window SHALL be the instant the line
 rises past the reading, not the window's reset, and it SHALL be marked approximate.
 
 #### Scenario: A reserve line's crossing is stated, and hedged
@@ -1044,8 +923,8 @@ A window's reserve line SHALL be:
     remaining = (resetsAt − now) ÷ window length, clamped to [0, 1]
 
 `r` is the larger of the seat's reserve and the role's, as *A role may hold back more of a seat
-than the seat does* states it, `resetsAt` is the checked reading's reset, and the window length is
-the one in use for that window.
+than the seat does* states it, `resetsAt` is the checked reading's reset, and the window length
+is the one *A window's length and schedule are fixed in code* gives.
 
 #### Scenario: The reserve is released toward the reset
 
@@ -1086,7 +965,7 @@ decides only whether work starts.
 
 ### Requirement: The line is checked against the newest unreset reading, a refusal included
 
-The line SHALL be checked against the window's newest unreset all-models reading, of any
+The line SHALL be checked against the window's newest unreset reading that names no model, of any
 source: a `stream` reading, a `usage` row, a live `/usage` read wherever one is made, or a refusal.
 A refusal SHALL count as such a reading whether or not it names a model, and needs no
 `rate_limit_event`.
@@ -1255,7 +1134,7 @@ capacity, and says the record opens and shuts nothing.
 ### Requirement: Limits the provider reports but the loop does not enforce are still shown
 
 Where the provider reports a limit the loop does not act on, such as one model's weekly reading
-that is not a refusal, alongside the overall one, that figure SHALL appear in budget reporting.
+below 100%, alongside the overall one, that figure SHALL appear in budget reporting.
 
 A fleet concentrated on one model can exhaust a limit the headline figures never show, and
 omitting it would make that failure unexplainable.
@@ -1503,7 +1382,7 @@ no unreset reading SHALL be reported as unread, distinct from one at its line or
 
 #### Scenario: A seat whose readings have all reset reads as unread
 
-- **WHEN** every reading of a seat's window has passed its reset, and none was a refusal
+- **WHEN** every reading of a seat's window has passed its reset
 - **THEN** reporting says the window is unread
 - **AND** it does not report the seat as at its line or as refused
 

@@ -63,7 +63,10 @@
       and what a call loads from the directories above it. Task 1.1b's runs repeat the count of
       events in a run. Update each Evidence line to the new release, and report to the owner any
       result that differs
-
+- [ ] 1.9 When a seat on an account with no five-hour limit (Verified Ultra) is available, capture
+      a `rate_limit_event` on it and record in seat-budget's decision record whether it carries a
+      five-hour window. If it carries none, tell Igor's maintainer: with a reserve, such a seat is
+      never drawn on, because its session is never read
 
 ## 2. Parsing, in `src/execute.ts`
 
@@ -197,9 +200,9 @@
       reserve, since a probe is made for no role (the crossing probe of 6.8 checks the role's line
       instead); no probe of it recorded by any Igor in the last hour; no
       probe of it this process started still running; and every probe of it in the last five
-      hours got an event or was answered with an authentication failure. Where a reading expired at a reset the server knows of and 8.1's post-reset
-      probe is due at that reset, the probe is that post-reset probe, not a second one. Where the
-      post-reset probe is excluded, the ordinary probe is made once no exclusion applies. Build
+      hours got an event or was answered with an authentication failure. Where one
+      of these conditions holds a probe off, make the probe as soon as none does (*A seat probe
+      that was held off is made once nothing holds it off*). Build
       the overage exclusion only once 1.4 confirms what `isUsingOverage` means. Until #171's code
       lands, skip a seat that names no token, since the requirement probes only a seat that names
       one. #171's code refuses such a seat, so the
@@ -224,8 +227,8 @@
       condition reader skip a row marked as a seat probe, and test
       that such a row neither opens nor clears any condition. Its `check` row for the credential (6.7) is a
       second row and carries no cost. Record no observation when no event arrived
-- [ ] 6.4 Tests: a reserved seat with no reading is probed once; a seat whose post-reset probe
-      was excluded is probed once no exclusion applies; the probe runs with an empty `HOME`, the
+- [ ] 6.4 Tests: a reserved seat with no reading is probed once; a probe
+      that a limit held off is made as soon as no limit holds it off; the probe runs with an empty `HOME`, the
       cheapest model, the trivial prompt and no tools; a seat with both windows unexpired
       is not probed to read it; a probe this process started and is still running is not doubled; a refused or overage seat is not until the reset; a seat whose week reading is past
       the week's line is not though its session reading has expired, and is once the line has
@@ -239,12 +242,12 @@
       returned nothing, so an operator can tell a probed seat from an unread one. **May be
       reworded**
 - [ ] 6.6 Build the probe's intervals as constants, not configuration (*A seat probe's intervals
-      are fixed in code*): at most one probe per seat per hour, five hours before re-probing
-      after a probe that got no event, and the post-reset probe's ten-minute delay (8.1). Test
+      are fixed in code*): at most one probe per seat per hour, and the
+      five-hour back-off, with its two exceptions (6.7). Test
       that a seat declaring `probe_interval_minutes` is refused as an unknown key
 - [ ] 6.7 A probe answered with an authentication failure (401) appends its row to
-      `executions.ndjson` (a row of its own kind, #101's task 2.3) carrying `seat:<id>:credential`
-      and the credential's full hash. While the condition does not stop the seat, that row counts
+      `executions.ndjson` as a `check` row of `seat:<id>:credential`
+      that found the credential refused, with the credential's full hash. While the condition does not stop the seat, that row counts
       as one occurrence of the seat's credential condition, opening it at #101's recurrence
       threshold; while the condition stops the seat, the row counts as nothing, as #228's *In a
       stopped scope, only probe runs settle its condition* has it. A seat probe appends no probe
@@ -399,45 +402,18 @@
 
 ## 8. Window length and schedule
 
-- [ ] 8.1 The post-reset probe: for each seat, schedule a seat probe ten minutes
-      after each reset a reading has stated, once per window type until measured, then again about
-      weekly. It goes through 6.1's limits and exclusions, but is made even where the seat holds
-      an unexpired reading of every window, where 6.1's ordinary probe would not be. Where one is
-      excluded, its measurement waits for the next known reset, but the seat is still read: it
-      falls to 6.1's ordinary probe as soon as no exclusion applies
-- [ ] 8.2 Where the log holds a `stream` observation of the seat, or an invocation recorded
-      against it, and the row's `at` is after the reset the probe follows and before the probe,
-      record the probe's reading and
-      measure nothing from it (*A post-reset probe counts only where no use is recorded*); the
-      next known reset's post-reset probe is still due. Otherwise take two differences from the
-      probe's reading: new reset less old reset, and new reset less the time the probe's reading
-      arrived. Whichever is within five minutes of the built-in (or last measured) length names
-      the schedule, and the built-in or last measured length stays in use; where neither is, the
-      next post-reset probe for that window uses a delay at least ten minutes longer, and whichever
-      difference is the same, within five minutes, after both probes names the schedule and is the
-      length. Record the measurement as
-      its own row (or as fields on the observation), with the time, so it survives restarts
-- [ ] 8.3 The passive fallback: the smallest positive difference between two differing `resetsAt`
-      among a window's `stream` observations (*A shorter window length is also taken from ordinary
-      readings*), counting resets less than an hour apart as one. It is used only where shorter
-      than the length in use, since two resets with an unread instance between them differ by more
-      than one length, and it is reported either way
-- [ ] 8.4 `WINDOW_LENGTH` (`src/capacity.ts:73-76`) becomes the built-in default of a per-seat,
-      per-window length and schedule: five hours from first use for the session, seven days on a
-      fixed schedule for the week. Replace the `scheduled-observation` citations on it in
-      `src/capacity.ts` and `test/capacity.test.ts` with this change's requirement
-- [ ] 8.5 Change `resetAnchor` (`src/capacity.ts:223-233`), `instanceBounds` (`:93`) and
-      `currentInstance` (`:360`) so they tile instances only on a measured fixed schedule, and
-      place an instance that starts at first use only from its own reset. This affects the reported capacity only
-- [ ] 8.6 Tests: fixed schedule from a probe ten minutes after a reset; first use from the same;
-      a probe whose two differences both miss the known length asks for a second probe at another
-      delay; a post-reset probe on a seat with a run whose row's `at` is after the reset the probe
-      follows and before the probe measures nothing, and the next reset's probe is still due;
-      a post-reset probe skipped by
-      the hourly limit or the line; a longer length measured after a reset is used; a longer
-      passive one is not; a shorter passive one is; two resets seconds apart count as one; before
-      any measurement each window's built-in length and schedule are used and reported as built-in
-- [ ] 8.7 Test that a long gap between readings raises nothing and records nothing for the gap
+- [ ] 8.1 Keep `WINDOW_LENGTH` (`src/capacity.ts:73-76`) as two constants, five hours for the
+      session and seven days for the week (*A window's length and schedule are fixed in code*).
+      Replace the comments that cite the withdrawn change `scheduled-observation` on it in `src/capacity.ts` and
+      `test/capacity.test.ts` with that requirement
+- [ ] 8.2 Change `resetAnchor` (`src/capacity.ts:223-233`), `instanceBounds` (`:93`) and
+      `currentInstance` (`:360`) so that they work out other instances from one reset only for the week, and place
+      an instance of the session only from its own reset (*An instance is placed by its window's
+      schedule*). This affects the reported capacity only
+- [ ] 8.3 Tests: one reset of the week places its other instances; a reset of the session places
+      only its own; session resets four hours apart leave its length at five hours; a window
+      length in configuration is refused
+- [ ] 8.4 Test that a long gap between readings raises nothing and records nothing for the gap
 
 ## 9. Withdrawing `igor observe` (phase two)
 
@@ -593,14 +569,13 @@ in `openspec/specs/stuck-conditions/spec.md`.
       spend with no seat behind it does not happen*, which allows no probe; two `work-triage`
       passages that treat a seat with no capacity figure as unusable; and the `stuck-conditions`
       scenario 15.3 names. Igor's code does not read the specs, so the gap changes no behaviour.
-      #171's `MODIFIED` blocks replace these requirements of this change, so before archiving
-      check that each block carries this change's current text and scenarios for its
-      requirement. Check too that it holds no sentence or scenario this change states under
-      another requirement, which would then be stated twice: *A seat nothing has read is probed on the Igor server with its own token*, *A seat
-      probe is one minimal call on the seat's own token alone*, *A seat is probed at most once an
-      hour, and not for five hours after a probe got no event*, *A seat that could not be used is
-      not probed*, *A role may hold back more of a seat
-      than the seat does*, *Seats are named…* and *`budget_share` is a ceiling…*. Also check that #171
+      `role-config`'s two lists of a role file's keys do not name `reserve` until #153, which
+      adds it to both, archives. A third `work-triage` passage, in *An item handed back is not re-worked until
+      something answers*, says "a capacity never observed". #141 replaces that requirement:
+      before this change archives, check that #141's copy says "a seat nothing has read" there.
+      Before archiving, check too that #171's copies of *Seats are named configuration entities
+      with an owner and a reserve* and *`budget_share` is a ceiling, not a reservation* carry this change's current text, and that no requirement #171 adds repeats or
+      contradicts one of this change's. Also check that #171
       adds `seat` to the commands that take no role in a block on `surface-adapter`'s *A command
       that takes no role is a person's*, the requirement this change modifies. On main, *On
       GitHub, every call an Igor makes acts as its App* lists no commands, so a block there would

@@ -28,6 +28,10 @@ says.
 - **Whether a never-used seat, with no current instance, gets an event** (task 1.1c). If it does
   not, a never-used reserved seat stays unread and is not drawn on, and `igor budget` says that
   nothing has read it.
+- **What an event carries on a seat with no five-hour limit** (task 1.9). The provider says that
+  Verified Ultra accounts have none. If the events of a seat on such an account carry no
+  five-hour window, its session is never read. If a reserve applies to it, it is then never drawn on, and `igor budget` says
+  that nothing has read its session.
 - **The shape of a `rejected` event** (task 1.5), reported by contributors as an event with
   `status: "rejected"` and `utilization: 1`, on a run that exits non-zero (#57, #15), and never
   captured. The parser reads the reported shape. Wherever no stream observation of a refusal is
