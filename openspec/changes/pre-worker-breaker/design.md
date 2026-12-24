@@ -87,10 +87,10 @@ form. Apply to each row the first step that fits it:
    (below); a failure before the worker that `execute` returned, whose run row stays beside its
    `pre-worker` row (below); a catch-up, which merges the base branch into the Igor's own pull
    request, whose merge came out clean; and a run that was stopped before its worker started. What
-   stops such a run is a person, a condition, an exhausted budget, a seat whose capacity was never
-   observed, or its process stopping its workers (#242). Task 4.1 marks the stopped run's row. Under
-   #228 a run that a condition stops then writes no row. A row without the
-   mark started the worker, so a row written before #101 marked rows stops the count. That errs
+   stops such a run is a person, a condition, an exhausted budget, a seat nothing has read, so
+   that its usage is unknown, or its process stopping its workers (#242). The code task 4.1 adds
+   marks the stopped run's row. Under #228 a run that a condition stops then writes no row. A row
+   without the mark started the worker, so a row written before #101 marked rows stops the count. That errs
    toward fewer set-downs (the proposal's decision 21).
 3. Count a `pre-worker` row whose `source` and `fingerprint` match the failure in hand.
 4. Stop at a run row whose run started the worker, including one that recorded a cure key after
@@ -489,8 +489,9 @@ These settle what the proposal's decisions leave open. Each is cheap to reverse.
 - **A11. This change adds to `work-triage` rather than modifying it.** #141 rewrites *An item
   handed back is not re-worked until something answers*, and a modified copy here would have to
   repeat #141's text and follow each change to it. *Another role's successful run lifts a
-  set-down* names that requirement and states the one exception to it, and *Which failures before the worker suppress their item*
-  says which of these failures are facts about the Igor.
+  set-down* states the one exception to *An item handed back is not re-worked until something
+  answers* and to *Only a writer answers a deferral*, and names both. *Which failures before the
+  worker suppress their item* says when a failure before the worker is the Igor's own fault, so that its item is not suppressed.
 - **A12. The role's App-permission cure key is scoped to the role**, for the reason
   `work-claiming`'s decision record gives.
 - **A13. A run that fails before the worker takes its place in the two-in-a-row rules when it
@@ -500,7 +501,6 @@ These settle what the proposal's decisions leave open. Each is cheap to reverse.
   whose failure must not count. The other fix, having the run count and post only after it
   ends, would delay its post and release for no gain. *A run that fails before the worker ends
   when it decides* states it.
-- **A14** is withdrawn.
 - **A15. A thrown failure that records a cure key writes a run row**, for
   the reason `work-claiming`'s decision record gives. A claim-window refusal is not handed off,
   so `stuck-conditions`' recurrence requirement, which speaks of a cure key recorded as the cause

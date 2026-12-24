@@ -117,9 +117,9 @@ and records no deferral, so a later cycle may take the item again.
 ### Requirement: A stopped run did not fail before the worker
 
 A run ended before its worker started by a person's stop, by a `stuck-conditions` condition that
-stops the role, by an exhausted budget, by a seat whose capacity was never observed, or by its process stopping its workers because it cannot
-rewrite its serving record (`role-process`) SHALL NOT count as failing before the worker, because each
-of these is a stop and not a failure.
+stops the role, by an exhausted budget, by a seat nothing has read, so that its usage is
+unknown, or by its process stopping its workers (`role-process`) SHALL NOT count as failing before
+the worker, because in each the Igor ends the run on purpose.
 
 #### Scenario: A run a person stops is not a failure before the worker
 
@@ -132,10 +132,10 @@ of these is a stop and not a failure.
   started
 - **THEN** the run counts toward no item's breaker, and is not one of the two runs that end a cycle
 
-#### Scenario: A run whose seat's capacity was never observed is not a failure
+#### Scenario: A run on a seat nothing has read is not a failure before the worker
 
-- **WHEN** a run claims an item, and before its worker starts finds that its seat's capacity was
-  never observed
+- **WHEN** a run claims an item, finds that nothing has read its seat, so that the seat's usage
+  is unknown, and ends before its worker starts
 - **THEN** the run counts toward no item's breaker, and is not one of the two runs that end a cycle
 
 #### Scenario: A run its process stops is not a failure before the worker
@@ -269,9 +269,10 @@ messages are the same once masked. *A failure's source is where it failed* and
 ### Requirement: A failure's source is where it failed
 
 A failure's source SHALL be the tracker, the code host, the working tree or the Igor's own code. A
-thrown failure SHALL take the source of the call that threw it, except that a clone the tree
-provider can tell the code host did not answer SHALL take the code host. A failure that `execute`, the part
-of a run that does the item's work, returns SHALL take the source of the step that failed. Any failure these leave without a source SHALL take the Igor's own code.
+thrown failure SHALL take the source of the call that threw it, except that a clone that
+*Only a tracker or code host failing counts as the surface failing* counts SHALL take the
+code host. A failure that `execute`, the part of a run that does the item's work, returns SHALL take the source of the step that failed. Any
+failure these leave without a source SHALL take the Igor's own code.
 
 #### Scenario: A returned failure carries its step's source
 
@@ -396,7 +397,7 @@ row is still written.
 ### Requirement: The breaker's row holds no message text
 
 Each failure before the worker that records no cure key SHALL append a row to the execution log
-holding only: the item and the role; the cycle and the time; the row's kind; the source (`tracker`,
+holding only: the item, role and time; the cycle, if any; the row's kind; the source (`tracker`,
 `code-host`, `tree` or `igor`); any HTTP status or exit code; and an unkeyed fingerprint of the
 masked message. Every failure's full message SHALL go to the process's own log after
 *Credential redaction replaces every credential the Igor knows*, and the masks SHALL run on that
@@ -599,10 +600,11 @@ posts or edits SHALL lift it.
 
 ### Requirement: Another role's successful run lifts a set-down
 
-As an exception to `work-triage`'s *An item handed back is not re-worked until something answers*, a
-set-down SHALL also lift when another role's run on the item succeeds, such as one that opened a pull
-request for it. This SHALL apply once a role can tell the post or pull request such a run leaves
-from anything else that other role posts.
+As an exception to `work-triage`'s *An item handed back is not re-worked until something answers* and
+*Only a writer answers a deferral*, a set-down SHALL also lift when another role's run on the item
+succeeds, such as one that opened a pull request for it. This SHALL apply only
+after a way exists for the role that set the item down to tell the post or pull request such a run
+leaves from anything else that other role posts.
 
 #### Scenario: Another role's pull request lifts a set-down
 

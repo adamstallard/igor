@@ -168,7 +168,7 @@
       plain words of 3.2, not the error message (agents' decision A3). *Counting* reads #101's
       `workerless` mark; no second marker is added. Mark `workerless` too the run row
       of a run that ended before its worker started because of a person's stop, a condition's stop,
-      an exhausted budget, a seat whose capacity was never observed or the process stopping its
+      an exhausted budget, a seat nothing has read, so that its usage is unknown, or the process stopping its
       workers (#242). Under #228 a run that a condition stops then writes no run row. None of these stopped
       runs writes a `pre-worker` row (*A stopped run did not fail before the worker*)
 - [ ] 4.2 Each cycle, `serve`'s and `igor run`'s, appends a `kind: 'outage'` row when it ends on
