@@ -2,14 +2,29 @@
 
 ## Rationale
 - **Rationale: A failed worker spawn is a condition on its instance.**
-  A sudoers line belongs to one host and one role's `igor serve`, so the condition is keyed by both. A key scoped to an item counts each item's failures apart, so no condition opens and every item fails in turn. One scoped to the role would also stop a developer's `igor run`, which has no worker user, and would let another host's clean runs and passing checks end the broken host's count and clear its condition. One scoped to the whole Igor clears only when an App token is minted again, which fixing a sudoers line does not do.
-  Evidence: `scopeOf` gives a scope only to `role`, `seat` and `app` keys, and a key of any other shape stops nothing, in `src/conditions.ts` on `main`, so the instance scope is one task 0.3 of the `worker-user` change, #175, adds, https://github.com/adamstallard/igor/blob/b4f8ac0/src/conditions.ts#L66-L77
-  Evidence: an Igor-scoped condition has no cooldown and no probe and stays open until `serve` mints a token again, in `src/conditions.ts` on `main`, https://github.com/adamstallard/igor/blob/b4f8ac0/src/conditions.ts#L225-L228
-- **Rationale: A condition's scope is its cure's scope.**
-  One cure can be met by many Igors, so keying by the process that met it would count one cure once per Igor, back off and clear once per Igor, and leave each Igor to rediscover what the others already recorded. Scoping by cure also keeps the stop as small as it honestly can be: a role refused one command says nothing about any other role. No condition state is stored apart from the log, because a summary beside a log can disagree with it and neither side can then show which is right, while appends from several Igors cannot overwrite each other. A key naming a seat's credential names the seat and not the credential, so one seat's two tokens share a key. One key can also open, clear and reopen several conditions over its life. Without a discriminator, a condition rebuilt from that key cannot say whether it is about the credential resolving now.
-  Evidence: a seat's counting loop that already needed the token's fingerprint beside the cure key to tell two credentials apart, #65
-  Evidence: a cure key opening, clearing and reopening, so that keying on the cure alone answered for a closed occurrence while a fleet sat stopped, #77
-- **Rationale: A condition clears by not recurring, and a probe is what observes that.**
-  The cure is usually a configuration change made on a surface with no channel back to the loop, so nobody announces it, and a stopped scope runs nothing and so can never observe that the condition stopped recurring. One probe item buys that observation, and the cooldown bounds the cost of being wrong. The probe is the next item the scope would take, not the one that met the condition, because the condition is about the cure and that item may be unworkable for its own reasons. A changed discriminator is the cure observed directly, so it clears at once rather than keeping an operator who has already fixed the thing waiting out a lengthening backoff.
-  Evidence: an item parked since a worker that was not logged in exited 1, a day after its cure landed, released only by a person commenting, #22
-  Evidence: a handed-back item suppressed although nothing about the item caused the handoff, #43
+  A sudoers line belongs to one host and one worker user, which one role has, so the cure key names both: the instance is a role's `igor serve` on one host. Failures are counted per key, and a condition opens once a key's count reaches a threshold. A key naming an item would give each item a count of its own, so no condition would open and every item would fail in turn. A key naming only the role would also stop a developer's `igor run`, which has no worker user. It would also let the role's clean runs on another host end the broken host's count, and a passing check of `sudo` there clear its condition. The key for an Igor's App credential would clear only when `serve` mints an App token again, which fixing a sudoers line does not cause.
+  Evidence: `scopeOf` in `src/conditions.ts` reads only keys that start with `role:`, `seat:` or `app:`, and a condition on any other key stops nothing, so an `instance:` key needs a scope of its own, https://github.com/adamstallard/igor/blob/b4f8ac0/src/conditions.ts#L66-L77
+  Evidence: a condition on an `app:` key has no cooldown and no probe item, and stays open until `serve` mints an App token again, in `src/conditions.ts`, https://github.com/adamstallard/igor/blob/b4f8ac0/src/conditions.ts#L225-L228
+- **Rationale: A seat's refused credential is a condition on that seat.**
+  Nothing on the machine separates a revoked credential from a working one, so the record of runs
+  the provider refused is the only account of a refused credential, and a reading of the seat's
+  usage cannot overrule it.
+  Evidence: `claude -p '/usage'` exits zero whatever the token is, and `claude auth status` reports the same fields for a valid `setup-token` and for the string `garbage`, measured in adamstallard/igor#56
+- **Rationale: A credential refusal is the provider's verdict on a run that did not finish.**
+  An authentication error counts as a refusal only where the run did not finish. A run that exited
+  non-zero did not finish. A run that exited zero may have published a pull
+  request, so it counts as unfinished only where its envelope, the JSON result the worker prints
+  as it exits, says it errored. A looser test, which also counts a zero exit whose envelope says
+  nothing either way, suits deciding whether to save a run's envelope as a possible refusal,
+  where a wrong call only saves one envelope too many. When deciding to stop a seat, a wrong call takes a
+  working seat out of use, and does so again each time a finished run repeats an old
+  authentication error in its output.
+  Evidence: a run that finished while repeating a stale 401 stopped a working seat, and the looser test, copied from the check for a usage limit, was wrong for this decision, bug-hunter findings 3 and 5 on adamstallard/igor#65
+- **Rationale: Reporting tells a refused credential from an unreadable one, and clears nothing.**
+  The two are fixed by different people in different places: a token this machine could not read
+  is fixed on the machine, by whoever runs the Igor; a token the provider read and refused is
+  fixed with the provider, by whoever owns the seat. A budget report that merges them sends somebody to
+  check a path or a variable that is correct. Reading the report clears nothing, and no command
+  clears the condition, because a clear on request would serve an operator who believes they
+  fixed the credential and has not, and the seat would go straight back to failing items.
+  Evidence: budget reporting showed a stopped seat as having an unreadable credential when its usage reading failed, bug-hunter finding 1 on adamstallard/igor#65
