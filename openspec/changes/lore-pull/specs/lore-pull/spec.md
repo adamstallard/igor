@@ -946,9 +946,8 @@ requirements after this one name.
 
 ### Requirement: Only a seat id's file, changed or added, gets a seat notice
 
-Only a file named `seats/<id>.yaml` with a seat id's form SHALL get a notice. A deleted file SHALL get none, neither SHALL a file at a new path that git's rename detection pairs
-with a deleted one, and a process
-with no applied ref SHALL compare and post nothing.
+Only a file `seats/<id>.yaml` whose `<id>` has a seat id's form SHALL get a notice. A deleted file
+SHALL get none. A process with no applied ref SHALL compare no seat files and post no notice.
 
 #### Scenario: A deleted seat file gets no notice from Igor
 
@@ -961,11 +960,13 @@ with no applied ref SHALL compare and post nothing.
   `seat-budget`'s *A seat is a file under `seats/`, and its filename is its id* gives a seat id
 - **THEN** Igor posts no notice for it
 
-#### Scenario: A renamed seat file gets no notice
+#### Scenario: A renamed seat file is one removed and one added
 
-- **WHEN** a merged commit renames `seats/bob.yaml` to `seats/robert.yaml` with its content
-  unchanged, which git's rename detection pairs
-- **THEN** Igor posts no notice for either path
+- **WHEN** a maintainer who is not `bob` opens and pushes a pull request that renames
+  `seats/bob.yaml`, whose `owner` is `bob`, to `seats/robert.yaml` with its content unchanged,
+  and it is merged
+- **THEN** the removal of seat `bob` applies, and Igor posts no notice for `seats/bob.yaml`
+- **AND** Igor treats `seats/robert.yaml` as an added file, and its notice mentions `@bob`
 
 #### Scenario: A process with no applied ref posts nothing
 

@@ -208,7 +208,8 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
 ## 5. The seat notice
 
 - [ ] 5.1 When a lore read passes, compare its commit's seat files with those of the commit the
-      applied ref names, before moving the ref; a process with no applied ref compares nothing
+      applied ref names, before moving the ref, path by path with git's rename detection off
+      (`--no-renames`); a process with no applied ref compares nothing
 - [ ] 5.2 Add to `src/state.ts` a create-only write: a Contents API `PUT` without a `sha`, which
       reports whether it created the file, found it existing, or failed otherwise. `writeState`
       cannot serve, since it reads the current `sha` and sends it, so it overwrites. The new
@@ -217,8 +218,8 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
       `redact-state-branch` (#217) adds for every comment Igor posts; #217 comes before #171 in
       the build order, so it is built. Test against GitHub that a `PUT`
       without a `sha` on an existing file is refused
-- [ ] 5.3 For each seat file whose name has a seat id's form, changed and still at the same path
-      or added, never one deleted or renamed, create `notices/seats/<seat-id>/<commit-id>.json`
+- [ ] 5.3 For each `seats/<seat-id>.yaml` changed or added, never one deleted, whose `<seat-id>` has
+      a seat id's form, create `notices/seats/<seat-id>/<commit-id>.json`
       on the state branch with that write, the commit being the file's changing commit. Post
       only where the write created it; retry a write that failed otherwise, and a post that
       failed after its write, at each later passing read while the process runs
