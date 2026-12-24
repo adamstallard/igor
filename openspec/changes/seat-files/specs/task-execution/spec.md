@@ -2,15 +2,15 @@
 
 ### Requirement: The worker is given an explicit environment holding no credential but its seat's token
 
-Execution SHALL build the worker's environment, not inherit the Igor's, carrying no credential but the token of the seat the work is charged to and, where a host proxy URL
-holds user info, that user info. Other seats' tokens and the Igor's surface credential MUST NOT be
-present. Where the chosen seat's token variable (`token_env` or `IGOR_RUN_TOKEN`) is unset or empty, it SHALL fail naming the seat and why, spawning no worker. Only what running a toolchain requires SHALL be passed
-besides.
+Execution SHALL NOT pass the Igor's environment on. It SHALL build the worker's from only the search path, a
+home directory, the host's network settings, the chosen seat's token and, under `igor serve`,
+`GIT_INDEX_FILE`. Only that token and a proxy URL's user info SHALL be credentials in it. Other
+seats' tokens and the Igor's surface credential MUST NOT be in it or the tree.
 
 #### Scenario: The surface credential is absent
 
 - **WHEN** a worker is spawned while the Igor holds a code-host token
-- **THEN** that token is not in the worker's environment
+- **THEN** that token is in neither the worker's environment nor its tree
 
 #### Scenario: No credential for any surface the Igor acts on reaches the worker
 
@@ -18,30 +18,11 @@ besides.
   claims, comments and publishes on
 - **THEN** none of them is in the worker's environment
 
-#### Scenario: Nothing that yields an App token reaches the worker
-
-- **WHEN** a worker is spawned for an Igor acting as a GitHub App
-- **THEN** its environment holds no App token, no `GITHUB_APP_*` variable and no `GIT_CONFIG_*`
-  entry
-- **AND** its working tree holds none of them, and its git config names no credential helper
-
 #### Scenario: Only the chosen seat's token is present
 
 - **WHEN** several seats are declared and one is chosen for an item
 - **THEN** that seat's token is in the worker's environment
 - **AND** no other seat's token is
-
-#### Scenario: A seat whose token variable is unset fails loudly
-
-- **WHEN** the chosen seat names a token variable that is not set
-- **THEN** execution fails naming the seat and the variable, and saying the variable is not set
-- **AND** no worker is spawned
-
-#### Scenario: A seat whose token variable is empty fails loudly
-
-- **WHEN** the chosen seat names a token variable that is set but empty
-- **THEN** execution fails naming the seat and the variable, and saying the variable is empty
-- **AND** no worker is spawned
 
 #### Scenario: A lent seat's worker gets the token decrypted at the last read
 
@@ -71,20 +52,15 @@ besides.
 
 - **WHEN** a worker is spawned
 - **THEN** its environment holds, besides its seat's token, only the search path, a home
-  directory and the network settings the host is configured with, and `GIT_INDEX_FILE` where a worker running as its worker user is given a copy of git's index (below)
+  directory and the network settings the host is configured with, and `GIT_INDEX_FILE` where the worker runs as its worker user
 
 #### Scenario: A proxy URL's user info reaches the worker
 
 - **WHEN** the host's `HTTPS_PROXY` is `http://alice:s3cretpass@proxy.internal:3128`
 - **THEN** the worker's environment holds that `HTTPS_PROXY`, user info included
 - **AND** it holds no other credential but the seat's token
-
-#### Scenario: A proxy URL's user info is registered for redaction
-
-- **WHEN** a network setting passed to the worker is a proxy URL holding user info
-- **THEN** `redact-state-branch`'s (#217) *Credential redaction replaces every credential the
-  Igor knows* registers it: the password and the whole URL, and a user name with no password
-  only as `<user>@<host>`, never on its own
+- **AND** #217's *A proxy URL in the Igor's environment is registered each time credential redaction
+  runs* registers that URL for redaction
 
 #### Scenario: A worker running as its own user is given its index copy
 
@@ -92,6 +68,23 @@ besides.
 - **THEN** `GIT_INDEX_FILE` in its environment names the copy of git's index kept in its outbox, the directory beside its tree where the worker leaves files for the Igor
 - **AND** it lets `git rm` and `git mv` work without write access to the git directory, and is
   not a credential
+
+### Requirement: A seat with no token value spawns no worker
+
+Where the chosen seat's token variable (`token_env` or `IGOR_RUN_TOKEN`) is unset or empty, execution
+SHALL fail, naming the seat and the variable, saying whether it is unset or empty, and SHALL spawn no worker.
+
+#### Scenario: A seat whose token variable is unset fails loudly
+
+- **WHEN** the chosen seat names a token variable that is not set
+- **THEN** execution fails naming the seat and the variable, and saying the variable is not set
+- **AND** no worker is spawned
+
+#### Scenario: A seat whose token variable is empty fails loudly
+
+- **WHEN** the chosen seat names a token variable that is set but empty
+- **THEN** execution fails naming the seat and the variable, and saying the variable is empty
+- **AND** no worker is spawned
 
 ## REMOVED Requirements
 
@@ -107,4 +100,7 @@ rule and scenario. #175's code builds that rule, after this change's code.
 It has a scenario for a lent seat's decrypted token in place of the dropped one.
 
 **Migration**: *The worker is given an explicit environment holding no credential but its seat's
-token*, which keeps every other rule and scenario.
+token* and *A seat with no token value spawns no worker*, which keep every other rule. The scenario
+*Nothing that yields an App token reaches the worker*, which #175's text repeats, is not repeated
+here: it is in force under *An Igor acting as a GitHub App gives its worker nothing that yields an App
+token*.

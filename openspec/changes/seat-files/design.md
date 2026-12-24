@@ -85,13 +85,10 @@ operator must get right:
   the file, as when the lender re-lends. The condition stops no role: a role with no other
   usable seat hands off rather than stops. Its handoff is a condition handoff, naming the
   condition and its cure, with no return time, since no reset brings the seat back. A condition handoff is not a budget handoff, so graceful-handoff's rule that a
-  budget handoff states when capacity returns does not reach it. The `stuck-conditions` delta
-  carries both rules. The delta's `MODIFIED` block on #101's *A condition that recurs stops the
-  affected scope from taking new work* says this condition opens on its first occurrence and clears on a good read, not by #101's probe item, the one work item a stopped scope lets through after a cooldown (proposal, decision 32). Its block on *A condition's scope is its
-  cure's scope* says the condition stops no role. Both cite the delta's definition of a
-  read-cleared condition, the kind this is. The delta's third block, on #101's *A condition
-  clears by not recurring, and a probe is what observes that*, exempts that kind from the probe
-  item.
+  budget handoff states when capacity returns does not reach it. In the
+  `stuck-conditions` delta, *A read-cleared condition opens on a failing read and clears on a passing
+  one* says how it opens and clears, and *A seat's condition spares a role with another seat* says it
+  stops no role that another seat serves.
 
 - **A process with no token for an eligible seat reads its file first**.
   A condition is shared by every Igor process, each rebuilding it from the one execution log,
@@ -578,12 +575,12 @@ rules, or because it is cheap to reverse.
   unused without worker users* and *Without worker users, a removal kills the worker's process
   group*. They sat in `ADDED` requirements, which are not in force until this change archives, so dropping them removes nothing anyone relies on.
 - **Requirement titles stay as they are.** *The worker is given an explicit environment holding no
-  credential but its seat's token* and *A seat probe is one minimal call on the seat's own token
-  alone* say less than their bodies, which also allow the proxy URL's user info. A title names a
+  credential but its seat's token* denies something its body
+  allows, the proxy URL's user info. A title names a
   requirement and its body states the rule. Renaming one would change #216's task 5.1 and other
   changes' citations for no gain in correctness, and a later rename costs no more.
 - **Decision 80 and choices 47 to 56 no longer wait for Adam's approval.** The proposal listed them as awaiting it. Decision 80 follows from decision 79, as the proposal says. Each of 47 to 56 is a detail inside rules already decided, none narrows another decision, and each can change at gate two, the review of the implementation, without touching another change.
-- **Decision records are left to spec-check's archive pass**, as #143 leaves its own. A decision record is a capability's `decisions.md`, holding the reasoning behind its requirements; at archive, spec-check moves such reasoning out of `design.md` into it. This file no longer repeats the reasoning for *A condition clears by not recurring, and a probe is what observes that* and *A condition's scope is its cure's scope*: #175 creates the `stuck-conditions` decision record holding it, and #175 archives before this change.
+- **Decision records are left to spec-check's archive pass**, as #143 leaves its own. A decision record is a capability's `decisions.md`, holding the reasoning behind its requirements; at archive, spec-check moves such reasoning out of `design.md` into it. `design.md` does not give the reasoning for *A condition clears by not recurring, and a probe is what observes that* and *A condition's scope is its cure's scope*: the `stuck-conditions` decision record is where it belongs.
 
 ## Reasoning the requirements do not carry
 
@@ -635,13 +632,6 @@ names one, because spending early is not waste when the work is there. At 1 the 
 held back just after its reset and released evenly across its length, so the window is spent
 evenly.
 
-**A role may hold back more of a seat than the seat does.** A role's reserve gives roles sharing a
-seat a priority without coordinating them: every Igor compares the same whole-seat reading with its
-own line, so once the reading passes a higher-reserve role's line, only roles with a lower one take
-items there. It is a priority, not a guaranteed share: a lower-reserve role that always has work
-can hold the seat at the higher-reserve role's line and crowd it out. Nothing is added against
-that; the remedies are choosing which roles a seat serves, and adding seats.
-
 **`budget_share` is a ceiling, not a reservation.** The reading counts the owner's use too, so on a
 shared seat a role reaches its ceiling sooner than its own spend alone would carry it, which errs
 toward holding the role back. Reservations are rejected: they idle capacity a quiet role is not
@@ -649,17 +639,13 @@ using, and adding a role would mean editing every other role to make room. A cei
 inherits monotonically like every other permission, and needs no coordination when the fleet
 changes.
 
-**A seat nothing has read is probed on the Igor server with its own token.** `igor run` makes no
-probe because it spends only its own token and decrypts no lent seat (*`igor run` spends its own
+**`igor run` probes no seat.** It never spends a seat file's seat, so it needs no
+reading of one, and its own seat, at reserve 0, may be spent with no reading (*No reserve holds back the implicit seat of `igor run`*, *`igor run` spends its own
 token as an implicit local seat*, *A lent seat is decrypted only where the worker has a user of its
 own*).
 
-**A seat that could not be used is not probed.** The line that stops a probe uses the seat's own
-reserve, not any role's, because a probe is made on no role's behalf: its consumption is Igor's,
-and a reading at that line says the seat has no headroom left for Igor. A seat whose token Igor
-could not decrypt, or whose file is malformed, is under a read-cleared condition that only a later
-lore read of its file clears, and no run may use it, so a probe would read a seat nothing can
-spend.
+**A seat whose file Igor cannot use is not probed.** Only a later lore read of the file clears its
+condition, and until then seat choice never picks the seat, so a probe would read a seat nothing can spend.
 
 **A read-cleared condition opens on a failing read and clears on a passing one.** A read is its
 own observation of the cure. A probe item takes work to find out whether a fault recurs; a file
@@ -672,25 +658,6 @@ hands back every poll interval, and each attempt notifies a person who cannot ac
 App credential opens at once because an Igor whose App is refused can do nothing on GitHub, so no
 item it takes could find the cure.
 
-**A seat's refused credential is a condition on that seat.** Nothing on the machine separates a
-revoked credential from a working one: `/usage` exits zero for either, and `claude auth status`
-reports the same fields for a valid `setup-token` and for a garbage string. The record of refused
-runs is the only account of a refused credential, so the seat's own reading cannot overrule it.
-The looser test for whether a run is worth recording is wrong here: permissiveness there costs a
-spurious capture, here a working seat, repeatedly. The hash is a full SHA-256 because execution
-records are committed, a few characters of a token are credential material, and a short digest is
-cheap to collide, where a collision reads as "the same credential resolved", which clears the
-condition.
-
-**Reporting tells a refused credential from an unreadable one, and clears nothing.** The two are
-fixed by different people in different places: a token this machine could not read, against one
-the provider read and refused. Merged, the report would send somebody to check a correct
-`IGOR_SEAT_<ID>` variable or `seatKey` file. The line is the seat's, not a window's, because a
-refused credential is true of both windows and of a seat with no window figures. There is no reset
-command because replacing a revoked credential means presenting a different string, and the next
-resolution's hash is that fact; a reset would clear the condition for an operator who believed
-they had fixed it and had not.
-
 **The worker is given an explicit environment holding no credential but its seat's token.** The
 worker edits files in a disposable tree; claiming, commenting, branching and publishing happen in
 the loop afterwards with the loop's credentials, so an inherited environment is credentials
@@ -698,8 +665,8 @@ nothing in the worker uses, one shell command from a worker an item's text has s
 search path and home directory hold no credential, and a missing toolchain variable shows as a
 toolchain error, never as the worker authenticating as something else. A proxy URL's user info is
 passed because a proxy that needs it is the worker's only way to the network, and it opens only
-that proxy, none of the Igor's surfaces; it is registered for redaction so a worker that prints
-the URL leaks nothing into what the Igor stores or posts.
+that proxy, none of the Igor's surfaces. #217 registers it for redaction, so a worker that
+prints the URL leaks nothing into what the Igor stores or posts.
 
 **Triage's model call is made only where a seat can pay for it.** The boundary sits at the model
 call because no earlier place works. Comments are fetched per discovered candidate, and triage's stop and deferral checks, which come before the model call, both read that fetch. An Igor that stopped discovering while out of
@@ -735,36 +702,6 @@ candidate's own source's verdicts because marks advance per source; a comparison
 source's verdicts concedes candidates their own source could have held cleanly. A call that was
 made and failed is a different fact, since the item was examined and paid for, and is #78's
 matter.
-
-**One command writes the files a lore repository needs.** The configuration goes at the
-repository root because the store is at its repository's root and a destination resolving below
-it is refused; a config written into the working directory would, from a subdirectory, produce a
-repository whose own config the loader rejects. Placeholders are commented rather than plausible
-because a name nobody chose is worse than a blank the operator has to fill, and no default tracker
-query is guessable. The command that wrote the reconciliation workflow alone is retired because
-two ways to write one file is one too many. The org role's `commands` are the action space a
-worker cannot otherwise reach: `git rm` and `git mv` are the only way to remove or rename a
-tracked file, since no file tool deletes, and `git mv` stages both sides so the change reads as a
-rename; `git log`, `git show` and `git blame` say why the code is as it is. Unscoped `rm` reaches
-outside the repository, which `git rm` cannot. `git commit` and `git push` are excluded because
-the design is *worker edits, Igor publishes*, and a worker that can push routes around every check
-the publishing path makes. `node`, bare `npx`, `curl`, `sh` and `bash` execute whatever they are
-handed while the seat's token is in the worker's environment. `cat`, `grep` and `find` are left out
-because `commands` governs Bash alone and the worker keeps its own read, edit, write, grep and glob
-tools, so such entries grant nothing while reading as though they do. A setup command that reports
-success without saying its result is not yet runnable leaves the operator to find out by watching
-nothing happen.
-
-**Initialization writes files and touches nothing outside them.** Creating repositories would make
-`init` a different and more dangerous tool, and is already a command of the code host's. A config
-resolving inside Igor's installation is refused whether or not a file is there, so writing one
-there produces a repository that cannot load its configuration, and it leaves one team's files in
-a tool every team shares. Branch protection, rulesets and bypass lists are outward-facing settings,
-and a command whose job is writing files must not change who may push to the default branch.
-Skipping existing files makes a second run, after a role is added, safe. A force option with no
-target is refused because replacing all five files `init` writes is starting over, which is a deletion followed
-by a plain run. Naming targets without the force option could only write missing targets, which
-the plain run already does.
 
 **The check says whether the server's key matches the committed one.** A mismatched key fails
 silently: every token encrypted from then on is unreadable on the server, and nothing says so until

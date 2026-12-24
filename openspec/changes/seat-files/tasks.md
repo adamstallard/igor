@@ -89,7 +89,6 @@ contradicts it, and then `design.md` records the measurement.
       the org base*; no `seats/` refuses each role at load (4.1's third refusal);
       `recipient.txt` is not read as a seat
 
-
 ## 3. The token: ciphertext in the file, or the seat's own variable
 
 - [ ] 3.1 `TokenSource` becomes `encryptedToken` or `tokenEnv`. `resolveToken` loses the
@@ -245,6 +244,10 @@ contradicts it, and then `design.md` records the measurement.
       failure passes the seat over for this process only and appends no condition row. Test: *A process with no token for an
       eligible seat reads its file first*
 
+- [ ] 3.9b *A failing process does not reopen a condition another cleared*: the process keeps in
+      memory, for each seat, whether its last read failed. When another process's read clears the condition,
+      a process whose last read failed opens nothing until one of its own reads passes. Tests: its two scenarios
+
 - [ ] 3.10 No model call Igor makes, under `igor serve` or `igor run`, is given a stored Claude
       login in place of a seat's token (proposal, decision 36; *A spend with no seat behind it is
       not made*).
@@ -258,17 +261,18 @@ contradicts it, and then `design.md` records the measurement.
       not prefer a stored login over the token in the environment. Were a version to, a call would
       spend the developer's own login, which is accepted (proposal, decision 45), and nothing works
       around it
-- [ ] 3.11 #143's probe skips a seat whose condition `seat:<id>:decrypt` is open, and `igor run`
-      makes no seat probe (proposal, decision 41; the `MODIFIED` block on #143's *A seat nothing
-      has read is probed on the Igor server with its own token*). Tests: *An undecryptable seat
-      is not probed* and *`igor run` probes no seat*
+- [ ] 3.11 #143's probe skips a seat whose condition `seat:<id>:decrypt` or `seat:<id>:file` is
+      open, `igor run` makes no seat probe, and a probe's environment carries the user info of the
+      host's proxy URL (proposal, decisions 41 and 80). Tests: the scenarios of *`igor run` probes
+      no seat*, *A seat whose file Igor cannot use is not probed* and *A seat probe carries the
+      host proxy's user info*
 - [ ] 3.12 Confirm, on a server set up by the operator guide, that the service user's home holds
       no stored Claude login, so that under `igor serve` none exists (proposal, decisions 45 and
       68). Do it before gate two. If one can exist there, that goes back to Adam
 
 ## 4. Which seats a role draws on
 
-- [ ] 4.1 `src/role.ts` `checkSeat` (`:533`): a role's seats are the seat files listing it;
+- [ ] 4.1 `src/role.ts` `checkSeat` (`:531`): a role's seats are the seat files listing it;
       `seat:` narrows to one, which must list the role. Refusals, worded so:
 
       ```
@@ -281,7 +285,8 @@ contradicts it, and then `design.md` records the measurement.
 - [ ] 4.2 `poolFor` is replaced by a function returning the seats serving a role, and `budgetGate`
       (`src/budget.ts:1024`) uses it. The fallback to `org.pools[0]` (`:1042`) goes
 - [ ] 4.3 `igor role explain` shows the seats a role draws on, each with the file that lists it
-- [ ] 4.4 Tests: each scenario of *A role's seats are the seats whose files list it*
+- [ ] 4.4 Tests: each scenario of *A role's seats are the seats whose files list it* and *A role no
+      seat file serves is refused at load*
 
 ## 5. Choosing a seat by headroom
 
@@ -683,9 +688,14 @@ leaks.
                   range=(refs/igor/before refs/igor/head)
                 fi
                 git diff --name-only --no-renames -z "${range[@]}" -- seats/ > "$RUNNER_TEMP/paths"
+                # A push that merges the default branch brings in other people's seat-file
+                # changes, so a path counts only where the pull request changes it too.
+                git diff --name-only --no-renames -z refs/igor/base...refs/igor/head -- seats/ \
+                  > "$RUNNER_TEMP/changed"
                 lines=()
                 while IFS= read -r -d '' path; do
                   [[ "$path" =~ ^seats/[a-z0-9][a-z0-9-]*\.yaml$ ]] || continue
+                  grep -qxzF -- "$path" "$RUNNER_TEMP/changed" || continue
                   owner=$(gh api "repos/$REPO/contents/$path?ref=$DEFAULT" --jq .content 2>/dev/null \
                     | base64 -d | yq -r '.owner // ""') || continue
                   [[ "$owner" =~ ^[A-Za-z0-9](-?[A-Za-z0-9])*$ ]] || continue
@@ -713,24 +723,17 @@ leaks.
       `github.event.pull_request.head`
 - [ ] 10.4 Tests of the script, run under bash with `gh` faked and a local repository standing in
       for GitHub's: each scenario of *A pull request that changes a seat file mentions that seat's
-      owner* and of the notice requirements split from it (the four whose titles begin *The seat-notice workflow* or *A seat-file notice*); and a path such as `seats/$(touch x).yaml` or one containing a space, a newline or
+      owner* and of the notice requirements split from it (the four whose titles begin *The seat-notice workflow* or *A seat-file notice*, and *A push changes a seat file only where the pull request does*); and a path such as `seats/$(touch x).yaml` or one containing a space, a newline or
       `*`, which is neither run nor expanded; a pull request of 3,101 files whose seat file sorts
       after the first 3,000; a push whose earlier head cannot be fetched, which falls back to the
       base; and an earlier comment shaped like the notice, from any author, which changes nothing
 - [ ] 10.5 In `adamstallard/igor-lore`, with task 6.1: add `.github/workflows/seat-notice.yml`
       from the template
-- [x] 10.6 ~~Measure whether a push through the Actions bypass runs `seat-notice.yml`~~ Moot:
-      the workflow's `push` trigger is dropped (proposal, decision 26), so no
-      push runs it
 - [x] 10.7 Measure whether GitHub starts a `pull_request_target` workflow filtered on
       `seats/**` for a pull request that changes more than 300 files, one of them a seat file.
       Measured 2026-10-19: it ran at 351 files, and at 3,101 files missed a seat file sorting after
       the first 3,000. `design.md`, *The lender hears about a change to their seat file*, records
       it. Adam dropped the filter (decision 46)
-- [x] 10.8 ~~Run the shipped `seat-notice.yml` on a 3,101-file pull request~~ Dropped (proposal, decision 62): `git diff --name-only` with a `seats/` pathspec never
-      pages through the pull request's files, and the 3,000-file limit belongs only to GitHub's
-      `paths:` filter and files API. 10.4's local test covers *A seat file in a very large pull
-      request is still noticed*
 - [ ] 10.8a Igor's own notice is built with `lore-pull` (#208). Before archiving, check that #208's
       notice carries *A seat file added back also tells the owner it last named*: on an added seat
       file whose id an earlier default-branch commit removed, it mentions the owner the removed
@@ -746,8 +749,8 @@ leaks.
 
 ## 11. Matching condition-backoff (#101)
 
-#101 is in force before this change is built, and the `stuck-conditions` delta here restates five
-of its requirements. Build each against #101's code:
+#101 is in force before this change is built. The `stuck-conditions` delta here modifies three of
+its requirements and adds requirements that except four others. Build each against #101's code:
 
 - [ ] 11.1 *A seat's refused credential is a condition on that seat*: the hash is of the decrypted
       token of a lent seat, never the ciphertext, and the ambient-credential case goes, since
@@ -756,12 +759,16 @@ of its requirements. Build each against #101's code:
 - [ ] 11.2 *Reporting tells a refused credential from an unreadable one, and clears nothing*: the
       report's remedy for an unreadable seat names the seat's `IGOR_SEAT_<ID>` variable or the
       private key file that `seatKey` names, never a token file path
-- [ ] 11.3 *A condition's scope is its cure's scope*: an unreadable seat, including one whose token
+- [ ] 11.3 *A seat's condition spares a role with another seat*: an unreadable seat, including one whose token
       cannot be decrypted, is taken out of every role's choice, and a role stops where every seat
       serving it is under an open condition that is not read-cleared; a seat
       whose file Igor could not decrypt, or whose file is malformed, stops no role (3.9, 2.2a). A role with no eligible seat
       where only some seats are under conditions, and the rest are at their lines, hands off
-      rather than stops, naming each condition in the handoff. Test each of its seat scenarios
+      rather than stops, naming each condition in the handoff. Test each
+      scenario of *A seat's condition spares a role with another seat* and of `seat-budget`'s *A
+      handoff for want of a seat names each open condition*, and the scenario *A refused seat whose
+      file no longer decrypts names both* of *A seat refused
+      and unreadable at once is reported as both*
 
 - [ ] 11.4 *A condition that recurs stops the affected scope from taking new work*, in the
       exception to recurrence it states: a seat file Igor fails to decrypt opens the seat's
@@ -773,10 +780,12 @@ of its requirements. Build each against #101's code:
       it, how many failing reads in a row open it, one by default. Tests: the first failed read
       opens it; with a count of three, the third failed read in a row opens it and the first two
       do not; a good read clears it; no probe item is ever taken for it; it stops no scope by
-      itself
-- [ ] 11.5 *A condition clears by not recurring, and a probe is what observes that*: a read-cleared
+      itself; and the scenario of *A read-cleared condition's count is fixed by its rule*
+- [ ] 11.5 *A read-cleared condition opens on a failing read and clears on a passing one*: a read-cleared
       condition takes no probe item and waits for no cooldown; it clears only on a passing read
-      (proposal, decision 38). Test: the scenario *A read-cleared condition takes no probe item*
+      (proposal, decision 38). Test: the scenario *A passing read clears it, with no
+      probe*
+
 ## 12. Publishing to npm as `igor-agent`
 
 - [ ] 12.1 `main` already builds to `dist/` with `tsc`, `prepack` runs the build, `bin.igor` is
@@ -789,8 +798,6 @@ of its requirements. Build each against #101's code:
       ```
       AI teammates that find their own work, claim it in the open, and draw on what the team has already learned.
       ```
-
-      Add `engines`, set to `node >= 26`
 - [ ] 12.2a A licence check, run by 12.3 before publishing: the package's own `license` field and
       every dependency's licence are each on an allowlist kept in the repository, and any that is
       not fails the release, naming the package and its licence. The
@@ -841,10 +848,6 @@ of its requirements. Build each against #101's code:
       (proposal, decision 32). Archive this change in its own commit, not in #143's (proposal, decision 82); in-force text
       that contradicts #143 between the two archives, which #143's decision 16 lists, needs no
       action
-- [ ] 13.2 #99 (`structured-failure-record`, its task 8.1) rewrites the same pointer in
-      `work-triage`'s *A candidate left untriaged is not a candidate triage decided about*,
-      "what becomes of it is #78". Whichever of the two archives second merges the two texts by
-      hand
 - [ ] 13.3 spec-trace is in force on main (`.github/workflows/spec-trace.yml`), and its CI fails
       each scenario with neither a tagged test nor a line in `openspec/spec-trace-baseline.txt`.
       Tag a test for each scenario this change adds, and remove the baseline lines for scenarios

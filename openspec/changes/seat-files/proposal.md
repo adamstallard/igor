@@ -1,5 +1,9 @@
 Builds on: read-seat-windows-from-the-stream (adamstallard/igor#143)
 Builds on: check-a-lore-repository (adamstallard/igor#113)
+Builds on: worker-user (adamstallard/igor#175)
+
+The lines above give the order the specs archive in. The code of #175 is built after this change's
+(decision 11).
 
 ## Decisions
 
@@ -77,14 +81,11 @@ Builds on: check-a-lore-repository (adamstallard/igor#113)
     the whole rule for a role with no eligible seat, as it and decisions 25, 31 and 33 settle it: the
     role stops, as #101 says (task 11.3), only when every seat serving it is under an open
     condition and none of those is a read-cleared condition, such as a seat whose file Igor could
-    not decrypt. In every other case it hands off each item, naming each condition. A stopped
+    not decrypt. In every other case it hands off any item it holds, naming each condition. A stopped
     role's process keeps running (decision 33).
 16. **The `dedicated` seat key is dropped**. After #143 any seat may keep a
-    reserve, and choice by most headroom already spends a reserve-0 seat first. This change
-    restates #143's *A role may hold back more of a seat than the seat does* to say "a seat at
-    reserve 0" where #143 says "a seat no person uses". Its scenario keeps the title *A role reserve
-    with a dedicated seat is valid*, because openspec will not rename an in-force scenario, and
-    reads "dedicated" as plain English for a seat no person uses.
+    reserve, and a reserve lowers a seat's headroom,
+    so of two equally used seats choice by most headroom spends the one with no reserve first.
 17. **Nothing keeps running on a seat holder's machine**: no runner, daemon or
     scheduled job. This rules out a runner per lender, which `design.md` rejects for delivering
     the token, and allows `igor seat add`, a one-off command the lender chooses to run.
@@ -149,15 +150,12 @@ Builds on: check-a-lore-repository (adamstallard/igor#113)
     *Rejected:* #101's way of opening and clearing a seat condition, from recurring handoffs and
     from #143's probe, which never reach a seat that is never picked or probed.
 
-32. **This change amends #101 (`condition-backoff`) through its own delta**.
-    #101 merges as it is, and this change archives after it, in the order issue #204 holds,
-    the one place the archive order across the open changes is stated. This change's `stuck-conditions` delta therefore carries a `MODIFIED` block on
-    #101's *A condition that recurs stops the affected scope from taking new work*, written from
-    that requirement's text on #101's branch. #101 lets one condition open on its first
-    occurrence, a refused GitHub App credential. The block adds decision 31's condition as a
-    second, which clears on a good read of the seat file rather than on a probe item.
-    *Rejected:* editing #101's own branch, which already carries #101's implementation and is
-    to merge as it is.
+32. **This change amends `stuck-conditions` through its own delta**, archiving in the order issue
+    #204 holds, the one place the archive order across the open changes is stated. Its `MODIFIED`
+    block on *A condition that recurs stops the affected scope from taking new work* adds
+    decision 31's condition as a second exception to recurrence, beside a refused GitHub App
+    credential. Where another open change also modifies a requirement, this
+    change leaves it alone, and states its exception in a new requirement that names it.
 33. **`igor serve` never exits at runtime because of a condition**, whether it
     is on a seat, on the role (such as a command the role's `commands` refused, under #101), or
     on the Igor's GitHub App credential. #82 (`stopped-scope-visible`) specifies this. A role
@@ -204,8 +202,9 @@ Builds on: check-a-lore-repository (adamstallard/igor#113)
     once, in *A read-cleared condition opens on a failing read and clears on a passing one*.
     `lore-pull` (#208) cites it for a configuration that fails the startup checks on a running
     process's lore read, and #82 (`stopped-scope-visible`) lists a passing read among the ways a
-    condition clears. This change's block on #101's *A condition clears by not recurring, and a
-    probe is what observes that* exempts the kind from the probe item. Decision 31's condition,
+    condition clears. Every read-cleared
+    condition is an exception to *A condition clears by not recurring, and a probe is what observes
+    that*, and takes no probe item. Decision 31's condition,
     on a seat, has the cure key `seat:<id>:decrypt`. Each rule that uses the kind says how many
     failing reads in a row open its condition. A decrypt failure opens it on
     the first. #208's lore read that fails on one server, from a git lock or a full disk rather
@@ -229,14 +228,9 @@ Builds on: check-a-lore-repository (adamstallard/igor#113)
     any seat it cannot decrypt. Ciphertext copied into another seat file, with other roles and
     `reserve: 0`, then spends nothing. Carried by *A seat's token travels as ciphertext in its file* and *`igor seat add` lends a seat in one step*; tasks 3.3 and 7.2. *Rejected:* refusing two seats
     whose tokens decrypt equal, which catches a copy only while the original file still exists.
-41. **This change carries #143's probe exclusions**, as `MODIFIED` blocks on #143's four probe
-    requirements (#143's decision 18 names them), copied from #143's text at `f30e0ae` with
-    their scenarios kept. It also adds two scenarios #143 left to these blocks: a probe's
-    environment holds no credential but the seat's token (in *A seat probe is one minimal call on
-    the seat's own token alone*), and a probe that exits with an error is not retried at once (in
-    *A seat is probed at most once an hour, and not for five hours after a probe got no event*). The probe skips a seat Igor could not decrypt,
-    and `igor run` makes no probe. This change archives after #143 (decision 32), so the blocks
-    apply to #143's requirements once they are in force. Task 3.11.
+41. **This change states its exceptions to #143's probe rules in requirements of its own**: *`igor
+    run` probes no seat*, *A seat whose file Igor cannot use is not probed* and *A seat probe
+    carries the host proxy's user info*. Task 3.11.
 42. **#174's startup skills check is charged like a probe when it is one, and otherwise spends a
     seat through the gate**. The
     gate is the budget check that chooses which seat a model call is charged to. Under `igor
@@ -341,7 +335,8 @@ Answers to the questions this change left open:
 65. **`igor run` refuses to start where it can read the file `seatKey` names**, since its worker
     runs as the same user and could read every lent token without Igor. *A lent seat is decrypted
     only where the worker has a user of its own*; task 3.8a.
-66. **The notice workflow mentions an owner on every push that changes their seat file.** The
+66. **The notice workflow mentions an owner on every push that changes their seat file.** A push that
+    only merges in another pull request's change to the file does not count. The
     once-per-pull-request rule goes, and with it the check of earlier comments for the workflow's
     marker, which a writer's own `pull_request` workflow, posting as `github-actions[bot]` from a
     branch of the lore repository, could forge. *A pull request that changes a seat file mentions
@@ -395,7 +390,7 @@ Further answers:
     branch has no copy. After the merge, Igor's notice treats the file as added and mentions the
     `owner` the added file names, which whoever adds the file writes, and the owner the removed file last named (decision 84). #208's own decision 38 already
     mentions the added file's owner, replacing its rule that an added seat file gets no notice;
-    mentioning the removed file's last owner is #208's to add (task 10.8a).
+    and it mentions the removed file's last owner too.
 76. **`igor doctor` reports a pull-request rule that administrators can bypass** (#113's
     decision 12). With `enforce_admins` off, an administrator can push a seat-file change straight
     to the default branch, with no notice before it, so #113 reports that rather than reporting
@@ -417,10 +412,9 @@ Further answers:
 79. **A proxy URL's user info is the one credential besides the seat's token that the worker
     gets**. `task-execution`'s requirement *The
     worker is given an explicit environment holding no credential but its seat's token* said no
-    network setting is a credential. But #217 registers a forwarded proxy URL's password and
-    whole URL as credentials to redact, and a user name with no password as `<user>@<host>`,
-    never on its own. That requirement now says a network setting can carry this user info,
-    which #217 registers. Its title is unchanged (`design.md`, *Settled by the agents*).
+    network setting is a credential. But a proxy URL can hold a user name and password, which #217
+    redacts as it does a credential. The `task-execution` requirement now says a network setting can
+    carry this user info. Its title is unchanged (`design.md`, *Settled by the agents*).
 80. **A seat probe's environment carries the proxy URL's user info too**, which follows from decision 79. The probe's
     environment is built as a worker's, and on a host whose proxy needs the user info, a probe
     without it could not reach Anthropic, so the seat would never be read. *Rejected:* keeping the
@@ -466,11 +460,7 @@ Further answers:
   next edits this change. A read-cleared condition that opens only after several failing reads
   writes no row to the execution log for the reads before the one that opens it, so its count
   lives only in memory and resets on restart, against the rule that a condition is rebuilt from
-  the log. `igor run`'s implicit seat has no
-  file, against two unqualified rules that every seat is a file and every role spends only from
-  seats whose files list it. Two servers whose reads of the same seat file disagree for good,
-  such as servers without the same `seatKey`, open and clear its condition every cycle, and
-  nothing says every server must hold the same key. Until #175's code lands, the operator and lender guides
+  the log. Until #175's code lands, the operator and lender guides
   invite lending a seat that serves nothing. `igor budget` under #82 (`stopped-scope-visible`)
   shows a malformed-file seat as stopped, though its condition stops nothing. When the last seat
   file serving a role is removed, the role hands its item back to the tracker with no handoff
@@ -481,13 +471,7 @@ Further answers:
   holder's GitHub credentials has no scenario.
 - **Findings of the consistency read of 2026-10-21's last round, for whoever next edits this
   change.** None is decided, and each says what is wrong, not which way to fix it. The worker-environment requirement this change removes is
-  still cited by name by #175 and #189, and its re-added copy drops two things #216 adds: the rule that each worker run's Claude state is private to it, and the `IGOR_RUN` variable. A push that merges the base
-  branch into a pull request names seat files other pull requests changed, so their owners are
-  mentioned. The read-cleared kind's fixed counts are
-  neither configurable nor provisional, as #101's *No recurrence count or cooldown is fixed
-  here* asks. A condition handoff defers for a reason other than budget, against the in-force
-  *Busy is not a reason*. With no eligible seat, triage claims nothing, so no handoff names the
-  condition. #75's scenario on a triage call with no seat can no longer occur. #188's
+  still cited by name by #175 and #189, and its re-added copy drops two things #216 adds: the rule that each worker run's Claude state is private to it, and the `IGOR_RUN` variable. #75's scenario on a triage call with no seat can no longer occur, since triage makes no call without a seat to pay for it. #188's
   `token_file` item is stale. `docs/deployment.md` step 2 and *When a seat token expires*,
   README's `seat: pool:engineering` example, and `docs/architecture.md`'s npm passages are left
   out of tasks 9.3, 9.9 and 9.10.
@@ -502,10 +486,9 @@ Further answers:
   - **Against #208 (`lore-pull`),** four rules differ: the notice for a seat file pushed with
     no pull request, when a removed seat file takes effect, whether a restart that removes a
     role's last seat still starts, and which reads clear a read-cleared condition.
-  - **Against #101 and #143.** A read-cleared condition opens on its first failing read and
-    stops nothing, and #101's *Conditions are counted, not graded*, which this change does not
-    modify, forbids both. #143's scenario refusing `capacity_estimate`, and its reserve rules
-    that always use the role's reserve, stay unmodified here too.
+  - **Against #143.** #143's scenario *A configured capacity is refused* refuses the whole
+    configuration for a `capacity_estimate` key. In a seat file, this change refuses only that file
+    (*A malformed seat file takes only its own seat out*), and no requirement here names the exception.
   - **Against #216.** The worker-environment requirement this change re-adds drops the
     `IGOR_RUN` variable #216 adds to it.
   - **Task 3.4** quotes the found id in double quotes, where the spec requires a code span.
@@ -611,7 +594,6 @@ from [#147](https://github.com/adamstallard/igor/issues/147).
   `docs/seats.md`, which says what a lender trusts the operator with and that revoking the token
   is how they withdraw or object. The lender guide documents one path, `npx igor-agent@<version> seat add`.
 
-
 ## Capabilities
 
 ### New Capabilities
@@ -623,8 +605,8 @@ it archives first.
 
 - `seat-budget`: seats come from seat files, the token from ciphertext in the file or the seat's
   own variable. Pools and the budget mapping's key checks are removed. Seat choice is by headroom.
-  #143's role-reserve requirement is restated without the `dedicated` key, and #143's probe
-  requirement skips an undecryptable seat and makes no probe under `igor run`. `igor run` spends
+  New requirements exempt an undecryptable or malformed seat, and `igor run`, from #143's seat probe, let a probe carry the host proxy's
+  user info, and hold no reserve against `igor run`'s seat. `igor run` spends
   only `IGOR_RUN_TOKEN`, as an implicit local seat, and a lent ciphertext is bound to its seat. The spend requirement
   is removed and re-added under a new name, without its scenario of a seat naming no token or
   its exemption for an organization with no seats, because openspec will not apply a `MODIFIED`
@@ -642,17 +624,17 @@ it archives first.
   and re-added under its full name, "…but its seat's token" (the in-force name stops at "its
   seat's"), because openspec will not apply a `MODIFIED` block that drops an in-force scenario,
   and the file-and-command scenario must go.
-- `lore-store`: `igor init` also writes the seat-notice workflow, and its force option counts
-  five targets.
+- `lore-store`: `igor init` also writes the seat-notice workflow, a target its force option can
+  name, and names the seat files and the server's key among what it leaves undone.
 - `surface-adapter`: `doctor` and `seat` join the commands that take no role and keep the person's own `gh`
-  login, in *On GitHub, every call an Igor makes acts as its App*. The block is written over
-  #143's, which drops `observe` from the same list.
+  login, in *A command that takes no role is a person's*. The block starts from #143's text, and #143 has already dropped `observe` from that list.
 - `stuck-conditions` (#101's, in force first): a new requirement defines the read-cleared
   condition, opened by a failing read and cleared by a passing one (decision 38); a seat file Igor
   fails to decrypt opens such a condition on its first occurrence, beside #101's refused GitHub App credential, and the
   condition clears on a good read and stops no role (decisions 31 and 32); an unreadable seat
   is passed over by a role with another eligible seat; a lent seat's credential is its decrypted token, and no credential is a stored login; the report's remedy
-  names the seat's `IGOR_SEAT_<ID>` variable or the private key file that `seatKey` names.
+  names the seat's `IGOR_SEAT_<ID>` variable or the private key file that `seatKey` names. A seat
+  whose credential was refused and whose file cannot be read is reported as both.
 
 ## Impact
 
@@ -678,9 +660,8 @@ it archives first.
   decision 30). Build order and archive order differ for
   #175 and #174: each is built after this change but archives before it. The archive order is the
   one issue #204 holds (decision 32). Each change archives in its own commit (decision 82). #204's archive order places seven changes between #143 and this change (#75, #120, #137, #217, #175, #174 and #113), and while they archive an in-force requirement names `capacity_estimate`, which #143 removes; that affects no running code. Once this change archives, no in-force requirement names `capacity_estimate` or `dedicated`. The word
-  "dedicated" survives only as plain English in two in-force scenario titles, which openspec
-  will not rename: *A role reserve with a dedicated seat is valid* (decision 16) and #143's *A
-  dedicated seat runs uncalibrated*. #143 also withdraws the open changes
+  "dedicated" survives only as plain English in two scenario titles of #143's: *A role reserve with
+  a dedicated seat is valid* and *A dedicated seat runs uncalibrated*. #143 also withdraws the open changes
   `scheduled-observation` and `budget-pacing`, which keep a job on a lender's machine and pool
   order; this change depends on that. The `MODIFIED` blocks here are
   written against #143's text where #143 modifies the same requirement.
