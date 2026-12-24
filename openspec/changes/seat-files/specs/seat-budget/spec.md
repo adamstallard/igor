@@ -1230,8 +1230,7 @@ As an exception to *A seat nothing has read is probed on the Igor server with it
 
 No seat probe SHALL be made on a seat whose file was malformed, or whose token Igor could not
 decrypt, when Igor last read it. This is an exception to every requirement that has a seat probed,
-such as *A seat nothing has read is probed on the Igor server with its own token* and *A seat whose
-credential condition is open is probed hourly*.
+such as *A seat nothing has read is probed on the Igor server with its own token*.
 
 #### Scenario: An undecryptable seat is not probed
 
