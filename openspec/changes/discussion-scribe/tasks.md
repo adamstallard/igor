@@ -8,8 +8,8 @@
 - [ ] 0.3 Decide how the index file is stored and named, and whether records are written by
       pull request or by direct commit, which needs a new role action. If by pull request,
       decide whether approval in the discussion or the merge makes a MADR `accepted`
-- [ ] 0.4 Decide how a person's approval is recognised on the first surface, building on pull
-      request #140's matched answers and #160's mapping from a Discord user id to a GitHub login
+- [ ] 0.4 Decide how a person's approval is recognised on Slack and on Linear, before the scribe
+      watches either. On Discord it is a reply naming an option the scribe recorded (3.3a)
 - [ ] 0.5 Decide how often the scribe summarises, and whether summaries draw on
       `directed-interaction`'s fraction of cycle budget, on the role's `budget_share`, or on a
       seat paid by a Max plan's API credits
@@ -66,6 +66,8 @@
       the team's lore repository
 - [ ] 3.3 Mark a MADR `accepted` only on approval by a person with authority over its
       repository, and record who approved
+- [ ] 3.3a On Discord, ask for an approval or a confirmation by posting a numbered question with
+      lettered options. Record the question and its options, and match a reply against that record
 - [ ] 3.4 Supersede an accepted MADR once its reversal is accepted, and point the old one at it
 - [ ] 3.5 Refuse to write a record from a discussion not declared public into a public
       repository, and say so in the discussion

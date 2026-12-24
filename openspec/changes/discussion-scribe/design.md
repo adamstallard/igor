@@ -71,12 +71,12 @@ repository the work concerns, whichever tracker the issue is filed on. An issue 
 usually lands in that repository anyway. An issue filed on Linear lands in no repository at
 all, so only the work can say which repository's write access counts.
 
-**How an approval is expressed is open.** Pull request #140, which extends
-`directed-interaction`, matches a reply against numbered options an Igor recorded when it asked,
-and never reads them back from editable text. That is the closest precedent. But #140 accepts
-such a reply only on a pull request the Igor authored, and treats a reply anywhere else as an
-ordinary mention, which may only be answered. Whether a question the scribe posts in a channel
-can count the same way is part of the open question.
+**On Discord, an approval is a reply that names the approving option.** Under
+`directed-interaction`, as pull request #257 extends it, an Igor that asks a numbered question
+records its options, and matches a reply against that record rather than against text someone can
+edit. That rule covers only a question in the description of an artifact the Igor authored. The
+scribe matches replies the same way for a question it posts on Discord. How a person approves on
+Slack or Linear is open.
 
 ### A personal agent's post is told apart only by its marking
 
@@ -132,8 +132,9 @@ refusal to put an entry citing a private repository into a public store applies 
 The proposal's *Still open* list is the whole of it. Two of those questions decide most of the
 build:
 
-- **How an approval is recognised off GitHub.** Without it the scribe can draft records on
-  Discord, Slack or Linear but cannot mark one `accepted` or dispatch anything there.
+- **How an approval is recognised on Slack and on Linear.** Until that is decided, the
+  scribe can record a decision from a Slack or Linear discussion only as `proposed`, and can file
+  no work from one.
 - **How records are written.** A pull request per record puts a person's review between the
   scribe and the repository, as lore has. A direct commit is faster, but writes to the default
   branch with no review, and needs a role action that does not exist.

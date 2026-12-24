@@ -126,6 +126,9 @@ questions under *Still open* need answers before gate two builds anything.
     was read.
 23. **Approving a MADR takes authority over the repository holding it,** not over the
     discussion's home repository, because the MADR is a file in that repository.
+24. **On Discord, a person approves by a reply that names the approving option.** The scribe
+    asks for an approval with a numbered question whose options are lettered. It records the
+    question and its options, and matches a reply such as `2b` against that record.
 
 **Still open:**
 
@@ -147,10 +150,8 @@ questions under *Still open* need answers before gate two builds anything.
   of `role-config`'s closed set names them. The set includes `send`, but `role-config` does not
   say what it sends, so it cannot be assumed to post in a discussion. Until they are named,
   a scenario that says which action the role lacks has nothing to name.
-- **How a person's approval is recognised on each surface.** On GitHub, pull request #140
-  matches a reply against options an Igor recorded, but only on an artifact the Igor authored,
-  and a discussion is not one. #160's mapping says who a Discord user is, not how they approve.
-  Slack and Linear have neither.
+- **How a person's approval is recognised on Slack and on Linear.** Decision 24 covers Discord
+  only.
 - **How often the scribe summarises, and what budget it draws on.** `directed-interaction`
   charges talking to a fraction of cycle budget, and `seat-budget` bounds a role by
   `budget_share`. Which of them a summary draws on is undecided. A third option, which Adam

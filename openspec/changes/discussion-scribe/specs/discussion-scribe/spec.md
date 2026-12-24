@@ -54,7 +54,7 @@ time, and later summaries keep their schedule.
 
 The scribe SHALL NOT post in response to an individual message that does not address it. It
 posts in the discussion only its summaries, its answers to people who address it, and the
-suggestions and notices other requirements here call for.
+questions, suggestions and notices other requirements here call for.
 
 #### Scenario: A busy discussion is summarised, not answered message by message
 
@@ -206,6 +206,44 @@ approves it, and SHALL record who approved.
 
 - **WHEN** a person without authority over that repository approves a `proposed` MADR
 - **THEN** its status stays `proposed`
+
+### Requirement: On Discord the scribe asks for approval as a numbered question
+
+On Discord, the scribe SHALL post a numbered question with lettered options whenever it needs a
+person to approve a MADR or to confirm that suggested work may be filed. It SHALL record the
+question and its options when it posts them.
+
+#### Scenario: A drafted decision is put to the discussion
+
+- **WHEN** the scribe drafts a MADR from a discussion on Discord
+- **THEN** it posts a numbered question asking whether to accept the MADR, with a lettered option
+  that approves it
+- **AND** it holds a record of that question and its options
+
+### Requirement: On Discord a person approves by a reply naming an option
+
+On Discord, a person SHALL approve a MADR or confirm suggested work only by a reply that names the
+option that does so, such as `2b`. The scribe SHALL match the reply against the options it
+recorded, and never against the question's text on Discord, which can be edited. A
+reply SHALL count only when its author has the authority that *A MADR is accepted only on approval*
+or *Confirming work takes authority over its repository* requires.
+
+#### Scenario: A reply names the approving option
+
+- **WHEN** the scribe's question 2 offers option b, which accepts a MADR, and a person with
+  authority over the repository holding that MADR replies `2b`
+- **THEN** the MADR's status becomes `accepted`
+
+#### Scenario: A reply that names no option approves nothing
+
+- **WHEN** a person with authority replies "sounds good" to the scribe's question
+- **THEN** nothing is accepted and nothing is filed
+
+#### Scenario: An option the scribe did not record approves nothing
+
+- **WHEN** a reply names an option the scribe has no record of, though the question's text on
+  Discord shows it
+- **THEN** nothing is accepted and nothing is filed
 
 ### Requirement: A reversal takes effect only once accepted
 
