@@ -33,10 +33,8 @@
 - [ ] 0.12 If Linear comes first, measure whether a document can be read incrementally, from
       the last position handled, and whether anything can be pinned
 - [ ] 0.13 Decide who builds an OpenSpec change the scribe files, or give that change an issue
-- [ ] 0.13a Decide the other questions under the proposal's *Still open*: a private discussion that
-      reverses a public MADR, which repositories have the right readers for a discussion, a pasted
-      password or key, whether the scribe may have a seat paid by API credits, which messages stop
-      the scribe, and a question longer than Discord's 2,000 characters
+- [ ] 0.13a Decide whether the scribe's role may have a seat paid by API credits, the question the
+      proposal's *Still open* describes
 - [ ] 0.14 Record each answer in `proposal.md` under Decisions, and amend the spec to match
 
 ## 1. A discussion surface
@@ -56,8 +54,9 @@
       summarising when the role's budget is spent
 - [ ] 2.4 Name the messages whose content the surface withheld, and say content may be missing
       where that cannot be told
-- [ ] 2.4a Stop on a stop posted in the discussion, from anyone, and resume after the cooldown
-      or on a go-ahead from a person with authority
+- [ ] 2.4a Stop on a message from anyone that mentions the scribe and says "stop", or that replies
+      to it and opens with "stop", and resume after the cooldown
+      or on a go-ahead that a person with authority addresses to it
 - [ ] 2.5 Tests: a busy discussion gets one summary; a request without authority gets none; a
       spent budget summarises nothing
 
@@ -67,21 +66,26 @@
       repository, push to that branch directly, pin a link to it
       where the surface allows, and link it from every summary
 - [ ] 3.2 Write one MADR per decision as `proposed`, with context, options, the rejected
-      alternative, outcome, consequences and links, in the repository the decision concerns or
-      the team's lore repository
+      alternative, outcome, consequences and links, in the repository
+      that *A MADR stays home where another repository's readers may differ* gives: home, the
+      repository the decision concerns, or the team's lore repository
 - [ ] 3.3 Mark a MADR `accepted` only on approval by a person with authority over its
-      repository, and record who approved
+      repository, and record who approved. Ask again when the MADR has changed since the question
 - [ ] 3.3a On Discord, ask for an approval or a confirmation by posting a numbered question with
-      lettered options. Record the question and its options, and match a reply against that record
-- [ ] 3.4 Supersede an accepted MADR once its reversal is accepted, and point the old one at it
+      lettered options. Record the question and its options, and match a reply against that record.
+      Post a question too long for one message in parts, and count no option until all are posted
+- [ ] 3.4 Supersede an accepted MADR once its reversal is accepted, and point the old one at it, or
+      mark it `superseded` with no link where its repository is more visible than the new one's
 - [ ] 3.5 Refuse a discussion whose declaration disagrees with its home repository's visibility, or
-      a private one whose lore repository is public. Write a MADR in the home repository where the
-      repository it concerns is more visible
+      a private one whose lore repository is more visible than its home repository
 - [ ] 3.6 Write discussion text so mentions do not notify and markup renders as text, in
       records, summaries, filed issues and pull request bodies
 - [ ] 3.6a In a public discussion, answer and summarise only from public records and a public lore
-      store; in a private one, give another private repository's record only as a link. File work
+      store; in a private one, say of another private repository's record only that
+      it exists. File work
       into a more visible repository with a link to the discussion and only the confirmed text
+- [ ] 3.6b Leave out anything that looks like a password, key or access token, with "credential left
+      out" in its place
 - [ ] 3.7 Accept `record`, `post`, `pin` and `propose-lore` in `allow`, and write records, post and
       pin only where the role lists the action for it
 - [ ] 3.7a Open a pull request for each MADR in the repository that holds it, change the MADR on
@@ -97,9 +101,12 @@
 - [ ] 4.1 Suggest each issue or OpenSpec change in the discussion before filing it
 - [ ] 4.2 File only after a person with authority over each repository the work concerns, and over
       the one it is filed in, confirms, and only with an action the role grants
-- [ ] 4.3 File an issue without claiming it, linking the discussion, after checking for an
-      issue that already links it
-- [ ] 4.4 Open a confirmed OpenSpec change whose entries in `decisions.md` link the MADR
+- [ ] 4.3 File an issue without claiming it, linking the message that confirmed it. Before
+      filing, record the filing intent that #257's *A filing run records its intent before it files*
+      defines, and look for an issue that already links that message
+- [ ] 4.4 Open a confirmed OpenSpec change whose pull request description, and whose entries in
+      `decisions.md`, link the MADR where the spec allows the link; suggest an issue where the
+      repository has no `openspec/`
 - [ ] 4.5 Add each dispatch to the index and the MADR
 - [ ] 4.6 Tests: a confirmed issue is filed; a scribe whose claiming tracker is Linear files none;
       unconfirmed work is not filed; confirmation cannot widen the role

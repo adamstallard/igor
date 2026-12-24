@@ -18,17 +18,19 @@ A decision is recorded once, in its MADR. Everything else points at that MADR.
 | MADR (one per decision) | Context, options, the rejected alternative, outcome, consequences | Anyone asking why | Its status changes |
 | OpenSpec change | The required behaviour the decision changes | Reviewers and implementers | Through the OpenSpec workflow |
 
-**The index is a table of contents, not a summary.** It names each decision in a line and
-links its MADR, so it stays short enough to pin in a channel. Reasoning written into the index
-would have to be kept in step with the MADR, and the two would drift. The index lives in the
-discussion's home repository; a MADR lives in the repository its decision concerns, and the
-index links it there.
+**The index is a table of contents, not a summary.** It names each decision in a line and links its
+MADR, so it stays short enough to pin in a channel. Reasoning written into the index would have to
+be kept in step with the MADR, and the two would drift. The index lives in the discussion's home
+repository; a MADR lives in the repository its decision concerns, or in the
+home repository where the concerned repository's readers may not be the discussion's, and the index
+links it.
 
 **A MADR is the unit of decision.** One file per decision gives each decision a stable link,
 which a lore candidate's provenance, an OpenSpec change and a later MADR can all cite. A
 decision that reverses an earlier one is a new MADR, and once that is accepted, the earlier
-one's status becomes `superseded by NNNN`. So a reader who lands on an old decision is sent to
-the current one, and never to a reversal nobody approved.
+one's status becomes `superseded by NNNN`, or `superseded` alone where a link would tell a wider
+audience of a private decision. So a reader who lands on an old decision learns that it no longer
+holds, and is never sent to a reversal nobody approved.
 
 **An OpenSpec change cites its MADR and does not restate it.** The entries the change adds to a
 capability's `decisions.md` link the MADR, where a reader finds the discussion that led to the
@@ -92,15 +94,19 @@ discovery. Where the work came from chat,
 `work-claiming`'s *An issue created from chat points back to the chat* applies: the issue links
 the message, and the scribe looks for an issue that already links it before filing.
 
-### A private discussion stays out of a public repository
+### A private discussion stays among its own readers
 
 A record quotes arguments and names who made them. Written into a public repository from a
 private channel, that publishes the channel. `lore-review` refuses lore whose provenance cites a
 private repository, but it checks only repositories, and the record reaches a public repository
 before any lore is proposed. So a discussion is
 private unless its role declares it public, and one check compares it with its home repository
-before anything is read or posted. After that check, the home repository's visibility stands for
-the discussion's wherever the scribe writes.
+before anything is read or posted. After that check, the home repository stands for the discussion:
+its readers are the ones the scribe may write for. Two private repositories can have different
+readers, and an Igor cannot tell, so a private
+discussion's record goes to no other private repository. The lore repository is the exception: its
+readers can already read the discussion in the transcripts of the scribe's runs, so a record there
+shows them nothing new.
 
 Text from a discussion is written as data. An `@`-mention copied into a summary, a pull request
 body or a filed issue notifies the person named. `lore-review` forbids mentions in the pull

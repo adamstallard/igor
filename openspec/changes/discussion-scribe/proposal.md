@@ -5,7 +5,7 @@ a decision calls for once a person with authority confirms it. Tracked in #201.
 
 This pull request's phase one is the specification, reviewed before any code is written. Phase two
 is the implementation, on the same branch. Decisions 1 to 9, 24 and 25 are settled. Decisions 10 to
-23 and 26 to 32 are choices made to carry those out, and are for the reviewer to confirm. The
+23 and 26 to 34 are choices made to carry those out, and are for the reviewer to confirm. The
 questions under *Still open* need answers before phase two builds anything.
 
 ## Decisions
@@ -32,23 +32,24 @@ questions under *Still open* need answers before phase two builds anything.
    - The **index** is one living file per discussion, also pinned in the discussion. It lists
      what was decided, each item linking its MADR; the open questions, each with an owner; and
      what was dispatched.
-   - A **MADR** (Markdown Architectural Decision Record), such as
-     `docs/decisions/NNNN-title.md`, records one decision. Its status is `proposed` when
-     drafted, `accepted` once a person with authority approves it, or `superseded by NNNN`.
-     It holds the context, the options considered including any rejected alternative, the
-     outcome, the consequences, and links to the discussion and to what was dispatched.
+   - A **MADR** (Markdown Architectural Decision Record), such as `docs/decisions/NNNN-title.md`,
+     records one decision. Its status is `proposed` when drafted, `accepted` once a person with
+     authority approves it, or superseded once a decision that reverses it is
+     accepted (decision 21). It holds the
+     context, the options considered including any rejected alternative, the outcome, the
+     consequences, and links to the discussion and to what was dispatched.
    - An **OpenSpec change** dispatched from a decision links the MADR in the entries it
      adds to `openspec/specs/<capability>/decisions.md`, instead of repeating it.
 
    *Rejected:* OpenSpec changes alone, which record only decisions that change required
    behaviour and lose the rest. *Also rejected:* MADRs alone, which nothing validates and no
    implementer builds from. `design.md` gives the reasoning for each layer.
-5. **Records live in the repository the decision concerns.** A record that may not go there,
-   because the repository is more visible than the discussion's home repository (the one that holds
-   its index, decision 11), goes in the home repository instead (decision 13). A decision that
-   spans repositories goes in the team's lore repository. `docs/architecture.md` §6.7 makes that
-   repository the home of everything specific to the team, so the scribe has one place to look, and
-   so does the inquisitor (#211): an Igor that asks the team the questions it must decide, and
+5. **Records live in the repository the decision concerns.** A decision that spans repositories
+   goes in the team's lore repository. A record that may not go where these rules put it goes in
+   the discussion's home repository, the one that holds its index (decision 11). Decision 13 says
+   which records those are. `docs/architecture.md` §6.7 makes that repository the home of
+   everything specific to the team, so the scribe has one place to look for such decisions, and so
+   does the inquisitor (#211): an Igor that asks the team the questions the team must decide, and
    searches the scribe's record before asking. A team that works in private repositories keeps its
    lore repository private. Igor refuses to start with a public lore repository when a role's
    repository is private (#212).
@@ -67,9 +68,9 @@ questions under *Still open* need answers before phase two builds anything.
 **Following from those, for the reviewer to confirm:**
 
 10. **A summary is the scribe's own work, not a reply.** Two `directed-interaction` rules govern
-    the scribe's answers and not the summaries its role posts on a schedule: *Authority to instruct
-    is write access on the artifact* and *A mention narrows what an Igor may do*. *Rejected:*
-    summaries only when asked, which would drop the intervals of decision 2.
+    the scribe's answers and not the summaries its role posts on a schedule: *A mention the role
+    would not handle is ignored* and *A mention narrows what an Igor may do*. *Rejected:* summaries
+    only when asked, which would drop the intervals of decision 2.
 11. **Each discussion has a home repository, configured on the role, which holds its index and
     decides who has authority in the discussion.** A person on Discord, Slack or Linear has
     authority only through a configured mapping to a code-host account, as #160 decided for
@@ -81,13 +82,25 @@ questions under *Still open* need answers before phase two builds anything.
 13. **A discussion is private unless its role declares it public, and its home repository must
     match.** A private discussion with a public home repository, or a public one with a private
     home repository, whose index its readers could not open, is refused. So is a private one whose
-    lore repository is public. No record goes to a repository more visible than the home
-    repository: a MADR kept out of the repository it concerns goes in the home repository instead.
-    Work filed somewhere more visible links the discussion, and holds only text shown in the
-    question the person confirmed. A public discussion is answered only from public records, and a
-    private one gets a record from another private repository only as a link. *Rejected:* relying
-    on `lore-review`'s guard, which checks only repositories cited, so a private chat reaches a
-    public repository through a MADR before any lore is proposed.
+    lore repository is more visible than its home repository, because the lore repository receives
+    the transcripts of the scribe's runs. An internal lore repository counts as more visible than a
+    private home, since a whole enterprise can read it. Work filed somewhere more visible links the
+    discussion, and holds only text shown in the question the person confirmed. A public discussion
+    is answered only from public records, and a private one gets nothing of a record from another
+    private repository but that it exists, because a link holds the record's title. *Rejected:*
+    relying on `lore-review`'s guard, which checks only repositories cited, so a private chat
+    reaches a public repository through a MADR before any lore is proposed.
+
+    The scribe writes a MADR in the home repository, except in two cases:
+    - A public discussion's MADR goes in the public repository it concerns. One that concerns a
+      private repository stays home, because the scribe could not quote a record in a private
+      repository back to a public discussion.
+    - A private discussion's MADR goes in the lore repository when the decision spans repositories,
+      because that repository already receives the transcripts. One that concerns another private
+      repository stays home, because an Igor cannot tell whether two private repositories have the
+      same readers. So a team whose repositories are all private finds its decisions in home
+      repositories and the lore repository, not beside the code they concern. *Rejected:* writing it
+      beside that code, which could show the discussion to people outside it.
 14. **A lore candidate's author is the first person who approved the MADR, in one provenance
     item citing it.** `lore-review` routes a candidate to its author, and an approver can
     confirm what was meant. One item means one decision counts as support once, however many
@@ -111,20 +124,27 @@ questions under *Still open* need answers before phase two builds anything.
     govern its records or what it files.** That rule governs pickups of tracker items, and the
     scribe picks up none. *Rejected:* a `work-claiming` delta exempting the scribe, which would
     carve one role out of a rule `work-claiming` declares not configurable.
-18. **Anyone in the discussion can stop the scribe there,** with no authority, as anyone can
-    stop an Igor on an item under `work-claiming`. A stop cannot be posted on the claiming
-    tracker, because the scribe holds no claim there.
-19. **Only a person with authority can lift that stop early, with a go-ahead.** Otherwise the
-    scribe resumes after the role's cooldown. In a channel, anyone could undo a stranger's stop
-    the moment it was posted, and `work-claiming` itself holds that lifting a stop by mistake
-    costs more than leaving one in place. *Rejected:* a go-ahead from anyone, as
-    `work-claiming` allows on a tracker item, where only people who can comment on the item
-    can post one.
+18. **Anyone in the discussion can stop the scribe there,** with no authority, as anyone can stop
+    an Igor on an item under `work-claiming`. A stop cannot be posted on the claiming tracker,
+    because the scribe holds no claim there. The message must mention the scribe or reply to it,
+    and replying "stop" to anything the scribe posted is enough. *Rejected:* `work-claiming`'s rule
+    that a message opening with "stop" stops every Igor when it names none, since "Stop using Redis
+    for this" is ordinary talk in a discussion.
+19. **Only a person with authority can lift that stop early, with a go-ahead that mentions the
+    scribe or replies to it.** Otherwise the scribe resumes after the role's cooldown. In a
+    channel, anyone could undo a stranger's stop the moment it was posted, and `work-claiming`
+    itself holds that lifting a stop by mistake costs more than leaving one in place. *Rejected:* a
+    go-ahead from anyone, as `work-claiming` allows on a tracker item, where only people who can
+    comment on the item can post one.
 20. **A post marked as a personal agent's output never approves a MADR or confirms a
     dispatch.** *Rejected:* letting it approve, which would put one person's agent in the
     place of the person (`design.md`).
-21. **A reversal leaves the earlier MADR `accepted` until the reversal is accepted.** A reader
-    who lands on the old decision is never sent to a reversal nobody approved.
+21. **A reversal leaves the earlier MADR `accepted` until the reversal is accepted.** A reader who
+    lands on the old decision is never sent to a reversal nobody approved. Once it is accepted, the
+    earlier MADR links it, unless the earlier one is in a more visible repository. Then the earlier
+    MADR becomes `superseded` with no link. *Rejected:* a link there, which would tell the public
+    that a private decision exists. *Also rejected:* leaving it `accepted`, which would mislead its
+    readers.
 22. **A summary names the messages it could not read,** and where the scribe cannot tell
     whether content was withheld, says that some may be missing. It never claims every message
     was read.
@@ -160,6 +180,15 @@ questions under *Still open* need answers before phase two builds anything.
     Separate actions let a team allow a scribe to post without letting it write to repositories.
     Pushing the index falls under `record`, because an index is a record. `propose-lore` is the
     action `lore-from-corrections` adds for corrections, used here for accepted decisions too.
+33. **The scribe leaves out anything that looks like a credential, and says that it did.** A record
+    stays in git history, so a password copied into one cannot be taken back. Pull request #217
+    redacts only secrets the Igor itself holds and known token shapes. *Rejected:* relying on that
+    alone. It remains the only protection for the transcripts of the scribe's runs, which hold the
+    messages the scribe read.
+34. **A question longer than one Discord message is posted in parts, and no option counts until
+    every part is posted.** So a person confirms only text they could read in full. *Rejected:* an
+    attached file, which a person can confirm without opening. *Also rejected:* filing nothing,
+    which would leave out most OpenSpec changes, since Discord caps a message at 2,000 characters.
 
 **Still open:**
 
@@ -188,26 +217,11 @@ questions under *Still open* need answers before phase two builds anything.
   four is chosen, a TLA+ model beside this spec checks it.
 - **How a role names the discussion it watches.** In `role-config`, a `sources` entry names a
   tracker and carries its query; a channel or a document is neither.
-- **What happens to an accepted MADR in a public repository when a private discussion reverses it.**
-  The new MADR goes in the home repository (decision 13). Marking the earlier one `superseded by` it
-  would tell the public that a private decision exists; leaving it `accepted` would mislead its
-  readers.
-- **Which repositories have the right readers for a discussion.** The spec compares visibility
-  only. It lets a private discussion's record go to another private repository, whose readers may
-  differ from the discussion's members, and its transcripts go to an internal lore repository,
-  which a whole enterprise can read. It also lets a public discussion's decision be recorded in a
-  private repository, where the scribe may not quote it to that discussion.
-- **What the scribe does with a password or key that someone pastes into the discussion.** Pull
-  request #217 redacts only secrets the Igor itself holds and known token shapes, so any other
-  secret could be committed in a record.
-- **Which messages stop the scribe.** Under `work-claiming`'s rule, a message that opens with "stop"
-  and names no Igor stops every Igor. In a discussion, "Stop using Redis for this" would do it.
 - **What the surfaces can do.** One part is documented: on Discord, a bot without the Message
   Content intent gets empty `content` in messages that neither mention it nor were sent to it
   directly, over HTTP as well as the gateway ([Discord's
   documentation](https://docs.discord.com/developers/events/gateway)). So a scribe's bot needs that
-  intent. Discord also caps a message at 2,000 characters, so a question can be too short to show
-  the full text of the work it asks to file, and this change must say what the scribe does then.
+  intent. 
   Still to measure: whether the bot can tell a withheld message from an empty one, and whether
   Linear lets a document be read from the last position handled, or anything be pinned.
 
@@ -234,9 +248,9 @@ what was decided, and someone to file the follow-up work.
 ### New Capabilities
 
 - `discussion-scribe`: watching a discussion within a budget; a record per discussion, held in
-  repositories as an index and one MADR per decision; keeping a private discussion out of a
-  public repository; filing issues and OpenSpec changes only on confirmation; answering from
-  the record; neutrality; and lore candidates from accepted decisions.
+  repositories as an index and one MADR per decision; keeping a private discussion's records out of
+  repositories that people outside it may read; filing issues and OpenSpec changes only on
+  confirmation; answering from the record; neutrality; and lore candidates from accepted decisions.
 
 ### Modified Capabilities
 
