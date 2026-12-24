@@ -35,7 +35,7 @@
   the index holds only the decomposed name. Turning `core.precomposeunicode` off for the
   status read removes the record on APFS, which returns each name as it was created. On HFS+,
   which returns every name decomposed, the same setting makes status report as untracked a
-  tracked file whose name HEAD holds composed, which is the usual form.
+  tracked file whose name HEAD holds composed.
   On darwin, the composed and the decomposed name reach one file, and `lstat` gives one device
   and inode for both. A separate file has another inode, so comparing the two shows whether
   a name is a tracked file's second name or a separate file's.
@@ -44,7 +44,8 @@
   gives the index a second entry for the same file, and a tree written from that index would
   hold the file twice.
   A file the worker creates under the other form of a tracked name is not taken for the
-  tracked file where the two are separate files. Only git on Mac OS converts names: elsewhere
+  tracked file where the two are separate files. Nor is it where the worker removed the
+  tracked file first: `lstat` then finds no file under the indexed name. Only git on Mac OS converts names: elsewhere
   git compares names as bytes, and a filesystem that does the same holds both forms as two
   files.
   Evidence: on darwin, an edit to a file whose name HEAD holds in decomposed form gave two entries for one file on disk, the decomposed name as modified and the composed name as added, https://github.com/adamstallard/igor/issues/124
@@ -57,8 +58,9 @@
   Evidence: git's documentation says of `core.precomposeUnicode` that "This option is only used by Mac OS implementation of Git", read 2026-12-23, https://git-scm.com/docs/git-config#Documentation/git-config.txt-coreprecomposeUnicode
   Evidence: measured 2026-12-23 on Linux 7.0.14 in three `alpine:3` containers, with the working tree on overlay in one, on ext4 in one and on tmpfs in one, with git 2.56.1 and again with git 2.54.1, for a file whose name HEAD holds decomposed: a fresh clone's config held no `core.precomposeunicode`, and setting it to `true` or to `false` changed no output of status, `ls-files`, `ls-tree` or `add`; status printed nothing for the untouched file and one modified record, under the decomposed name, after an edit; `git add` of the composed name, which named no file, left the index as it was, https://github.com/adamstallard/igor/pull/125
   Evidence: measured 2026-12-23 in the same three containers, with both versions of git, in a clone made as the Igor makes one: `lstat` of the composed name raised `FileNotFoundError` until the measuring script created a file under that name; the two names were then two files, with different inodes and their own contents, on all three filesystems; status printed the composed name as untracked, beside a modified record for the decomposed name once the file under the decomposed name was edited; `git add` of the composed name gave it an index entry of its own, with its own blob, https://github.com/adamstallard/igor/pull/125
+  Evidence: measured 2026-12-24 with git 2.54.1 on Linux 7.0.14 in an `alpine:3` container, on overlay, after a tracked file whose name HEAD holds decomposed was removed and a file was created under the composed name: status printed the decomposed name as deleted and the composed name as untracked, and `lstat` of the decomposed name raised `FileNotFoundError`, https://github.com/adamstallard/igor/pull/125
 
-- **Rationale: An untouched file is not carried, whatever staging stores.**
+- **Rationale: An untouched file keeps the blob the index held.**
   Without this requirement, an artifact can carry a file nobody edited with every line
   changed. Where a `.gitattributes` line such as `* text` arrives after a file was stored with
   CRLF line endings, git can report the file as modified though nobody changed its bytes on
@@ -66,8 +68,13 @@
   such as `* -text` turns off a conversion git made when it checked the file out. Git's
   documentation treats rewriting stored line endings as a step someone takes on purpose,
   with `git add --renormalize`.
-  An untouched file is recognised by comparing its bytes on disk with a record of them made
-  when the worker started. Two cheaper ways were turned down, each on a measurement.
+  The same happens to a file stored with CRLF line endings that the merge brought in from the
+  base branch: staging would rewrite every line of the base branch's version. So the artifact
+  carries the base branch's blob, which the index holds once the merge is made.
+  An untouched file is recognised by comparing its bytes and executable bit on disk with a
+  record of them made before the run's first model session in the working tree starts.
+  The bytes alone would miss a change of the executable bit, which leaves them as they were.
+  Two cheaper ways were turned down, each on a measurement.
   Recording only the files git reports as modified before the worker starts would miss a
   file git reports later: whether git reports such a file changes with the time between the
   checkout and the merge, and with the file's modification time. Comparing the bytes on disk
@@ -76,4 +83,6 @@
   Evidence: measured 2026-12-22 with git 2.56.0: after a merge brought in `* text` or `* text eol=lf`, status printed ` M` for a file stored with CRLF line endings that nobody edited, `git add` staged it with LF line endings, and `git diff --cached --numstat` counted each of its 3 lines as changed; under `* text=auto` and `* text=auto eol=crlf`, status printed nothing for the file and staging kept the stored blob, https://github.com/adamstallard/igor/pull/137
   Evidence: measured 2026-12-23 with git 2.56.0 on macOS 26.6.2 (APFS), in a clone made as the Igor makes one, with `clone --depth 1 --no-checkout` and then `reset --hard`, of a branch holding two files stored with CRLF line endings, which nobody edited: where a merge that brought in `* text` ran straight after the `reset --hard`, status printed ` M` for both files, in each of 3 runs; where that merge ran 3 seconds after the `reset --hard`, status printed nothing for either file, and then printed ` M` for one of them once its modification time alone was changed; where no merge ran, and `* text` was written to an untracked `.gitattributes` 3 seconds after the `reset --hard`, status printed ` M` for both files, https://github.com/adamstallard/igor/pull/125
   Evidence: measured 2026-12-23 with git 2.56.0, in a clone made the same way, of a branch whose `.gitattributes` says `* text eol=crlf` and which holds a file stored with LF line endings: the checkout held the file with CRLF line endings; after a merge brought in `* -text`, status printed ` M` for the file, which nobody had edited, `git hash-object --no-filters` gave its bytes on disk an object id other than the one the index held for it, `git add` staged those bytes, and `git diff --cached --numstat` counted each of the file's 3 lines as changed, https://github.com/adamstallard/igor/pull/125
+  Evidence: measured 2026-12-24 with git 2.56.0 on macOS 26.6.2 (APFS), in a clone made the same way: after a merge that brought in `* text` and, without a conflict, the base branch's change to a file stored with CRLF line endings, status printed `MM` for the file, the index held the base branch's blob, and `git add` replaced it with a blob whose 4 lines all differed from the base branch's, https://github.com/adamstallard/igor/pull/125
+  Evidence: measured 2026-12-24 in another such clone: after `chmod +x` of a file nobody edited, status printed ` M` for it, and `git hash-object --no-filters` gave the same object id as before, https://github.com/adamstallard/igor/pull/125
   Evidence: git's documentation of `git add --renormalize` says it is "useful after changing `core.autocrlf` configuration or the `text` attribute in order to correct files added with wrong CRLF/LF line endings", read 2026-12-23, https://git-scm.com/docs/git-add#Documentation/git-add.txt---renormalize
