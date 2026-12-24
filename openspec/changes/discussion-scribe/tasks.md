@@ -10,10 +10,11 @@
       the merge makes a MADR `accepted`
 - [ ] 0.4 Decide how a person's approval is recognised on Slack and on Linear, before the scribe
       watches either. On Discord it is a reply naming an option the scribe recorded (3.3a)
-- [x] 0.5 Decide how often the scribe summarises: `summary_interval` (decision 29)
+- [x] 0.5 Decide how often the scribe summarises: `summary_hours` (decision 29)
 - [ ] 0.6 Write the marker that a personal agent's post carries in its text, and put it in
       this task word for word, in a fenced block, saying whether it may be reworded
-- [ ] 0.7 Decide whose posts go into the record
+- [x] 0.7 Decide whose posts go into the record: everyone's, each argument under the person who
+      made it (decision 8)
 - [ ] 0.8 Decide through what action the scribe proposes a lore candidate, since
       `lore-from-corrections` defines `propose-lore` for a correction that recurs or contradicts
       the store
@@ -21,13 +22,15 @@
       repository, per `docs/architecture.md` §6.7 (decision 5)
 - [ ] 0.9a Name the `allow` actions that write a record, post in a discussion, pin and propose
       lore, since `role-config`'s closed set names none of them
-- [ ] 0.9b Decide what keeps two processes of the scribe role from numbering two MADRs alike or
-      posting one scheduled summary twice, and check it with a TLA+ model beside this spec
+- [ ] 0.9b Decide what keeps two MADRs in one repository from sharing a number, and a crash from
+      posting one scheduled summary twice, and check it with a TLA+ model beside this spec. Two
+      processes of one role need no rule here, since pull request #242 lets only one serve
 - [ ] 0.10 Decide how a role names the discussion it watches, and its home repository, since a
       `sources` entry names a tracker
-- [ ] 0.11 Measure on Discord whether a bot reads the content of messages that do not mention
-      it, what its Message Content intent changes, and whether a withheld message can be told
-      from an empty one
+- [ ] 0.11 Measure two things on Discord. First, with a bot that has the Message Content intent:
+      whether messages that do not mention the bot arrive with their content. If they do not, stop:
+      the scribe cannot summarise on Discord. Second, with a bot that lacks the intent: whether it
+      can tell a message whose content was withheld from an empty one
 - [ ] 0.12 If Linear comes first, measure whether a document can be read incrementally, from
       the last position handled, and whether anything can be pinned
 - [ ] 0.13 Decide who builds an OpenSpec change the scribe files, or give that change an issue
@@ -43,7 +46,7 @@
 
 ## 2. Watching and summarising
 
-- [ ] 2.1 Summarise every `summary_interval`, and bring the next summary forward when a person
+- [ ] 2.1 Summarise every `summary_hours`, and bring the next summary forward when a person
       with authority asks
 - [ ] 2.2 Post nothing about a message that does not address the scribe
 - [ ] 2.3 Draw summaries on the role's `budget_share`, not on `conversation_share`, and stop
@@ -68,13 +71,14 @@
 - [ ] 3.3a On Discord, ask for an approval or a confirmation by posting a numbered question with
       lettered options. Record the question and its options, and match a reply against that record
 - [ ] 3.4 Supersede an accepted MADR once its reversal is accepted, and point the old one at it
-- [ ] 3.5 Refuse to write a record from a discussion not declared public into a public
-      repository, and say so in the discussion
+- [ ] 3.5 Refuse a discussion whose declaration disagrees with its home repository's visibility, or
+      a private one whose lore repository is public. Write a MADR in the home repository where the
+      repository it concerns is more visible
 - [ ] 3.6 Write discussion text so mentions do not notify and markup renders as text, in
       records, summaries, filed issues and pull request bodies
-- [ ] 3.6a In a public discussion, answer and summarise only from public records and a public
-      lore store; file work into a public repository from a private discussion with a link and
-      no quotes
+- [ ] 3.6a In a public discussion, answer and summarise only from public records and a public lore
+      store; in a private one, give another private repository's record only as a link. File work
+      into a more visible repository with a link to the discussion and only the confirmed text
 - [ ] 3.7 Write records, post and pin only through actions the role grants
 - [ ] 3.8 Recognise the marking chosen in 0.6 on a personal agent's post, and record such a post
       as a proposal that cannot approve
@@ -84,8 +88,8 @@
 ## 4. Dispatching
 
 - [ ] 4.1 Suggest each issue or OpenSpec change in the discussion before filing it
-- [ ] 4.2 File only after a person with authority over the repository the work concerns
-      confirms, and only with an action the role grants
+- [ ] 4.2 File only after a person with authority over each repository the work concerns, and over
+      the one it is filed in, confirms, and only with an action the role grants
 - [ ] 4.3 File an issue without claiming it, linking the discussion, after checking for an
       issue that already links it
 - [ ] 4.4 Open a confirmed OpenSpec change whose entries in `decisions.md` link the MADR

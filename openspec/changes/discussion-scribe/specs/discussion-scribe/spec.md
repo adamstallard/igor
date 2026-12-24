@@ -23,9 +23,14 @@ discussion's index. A person SHALL have authority in the discussion when
 ### Requirement: Authority off the code host is read through a mapped account
 
 On a surface that is not the code host, the scribe SHALL find the person's code-host account
-through a configured mapping from surface accounts to code-host logins. Issue #160 defines that
-mapping for every Igor taking requests on Discord, and the scribe SHALL use one of the same kind
-for each surface it watches.
+through a configured mapping from surface accounts to code-host logins. The mapping SHALL be keyed
+by the surface's permanent account id, such as the numeric Discord user id, and never by a name,
+because a person can change their name.
+
+#### Scenario: A name taken over from someone else gives no authority
+
+- **WHEN** a Discord user takes the display name of a person whose account id is mapped
+- **THEN** the scribe treats them as having no authority
 
 #### Scenario: A person with no mapping
 
@@ -37,7 +42,9 @@ for each surface it watches.
 
 The scribe SHALL summarise the discussion at intervals, and when a person with authority asks.
 A request brings the next scheduled summary forward, so none is posted at that summary's original
-time, and later summaries keep their schedule.
+time, and later summaries keep their schedule. Until that original time has passed, another
+request from a person with authority SHALL bring no further summary forward, and SHALL be answered
+with a link to the latest summary.
 
 #### Scenario: A person with authority asks for a summary
 
@@ -45,28 +52,56 @@ time, and later summaries keep their schedule.
 - **THEN** it summarises the discussion so far, budget permitting, as its next scheduled
   summary would
 
+#### Scenario: A summary brought forward replaces the scheduled one
+
+- **WHEN** summaries are due at 09:00 each day, and a person with authority asks for one at 15:00
+  on Monday
+- **THEN** the scribe posts it on Monday, posts none at 09:00 on Tuesday, and posts the next at
+  09:00 on Wednesday
+
+#### Scenario: A second request before the original time
+
+- **WHEN** a summary was brought forward, and a person with authority asks for another before the
+  time that summary was first scheduled for
+- **THEN** the scribe posts no summary, and answers with a link to the latest one
+
 #### Scenario: A person without authority asks for a summary
 
 - **WHEN** a person without authority asks the scribe for a summary
 - **THEN** no summary is posted on account of the request
 
+### Requirement: An interval with nothing new gets no summary
+
+The scribe SHALL post no scheduled summary when no person has posted in the discussion since its
+last one.
+
+#### Scenario: A silent discussion
+
+- **WHEN** a scheduled summary is due and no person has posted since the last summary
+- **THEN** the scribe posts nothing and spends no model usage on a summary
+
 ### Requirement: A role sets how often its scribe summarises
 
-A role file MAY set `summary_interval`, the time from one scheduled summary to the next. Where
-neither the role file nor a base it extends sets it, 24 hours SHALL apply. It merges by override
-under `role-config`'s *Merge semantics differ by field kind*, so the role file's value replaces a
-base's.
+A role file MAY set `summary_hours`, the hours from one scheduled summary to the next, as a number
+above 0. Any other value SHALL be refused at load, naming it. Where neither the role file nor a
+base it extends sets it, 24 SHALL apply. It merges by override under `role-config`'s *Merge
+semantics differ by field kind*, so the role file's value replaces a base's.
 
 #### Scenario: No interval is set
 
-- **WHEN** neither the scribe's role file nor any base it extends sets `summary_interval`
-- **THEN** the scribe posts a scheduled summary every 24 hours
+- **WHEN** neither the scribe's role file nor any base it extends sets `summary_hours`
+- **THEN** a scheduled summary is due every 24 hours
 
 #### Scenario: A role sets its own interval
 
-- **WHEN** the organization's base sets `summary_interval` to 24 hours and the scribe's role sets
-  it to 4 hours
-- **THEN** the scribe posts a scheduled summary every 4 hours
+- **WHEN** the organization's base sets `summary_hours: 24` and the scribe's role sets
+  `summary_hours: 4`
+- **THEN** a scheduled summary is due every 4 hours
+
+#### Scenario: An interval of 0 is refused
+
+- **WHEN** a role sets `summary_hours: 0`
+- **THEN** the role is refused at load, naming the value
 
 ### Requirement: The scribe posts nothing for a message not addressed to it
 
@@ -212,7 +247,7 @@ The index SHALL NOT restate a decision's reasoning, which belongs to its MADR.
 Each decision SHALL be recorded in its own MADR (Markdown Architectural Decision Record), a
 numbered file such as `docs/decisions/NNNN-title.md`. A MADR SHALL hold:
 
-- a status: `proposed`, `accepted`, or `superseded by NNNN`;
+- a status: `proposed`, `accepted`, or `superseded by NNNN`, linking the MADR it names;
 - the context the decision was made in;
 - the options considered, including any rejected alternative and why it was rejected;
 - the outcome and its consequences;
@@ -246,7 +281,8 @@ approves it, and SHALL record who approved.
 
 On Discord, the scribe SHALL post a numbered question with lettered options whenever it needs a
 person to approve a MADR or to confirm that suggested work may be filed. It SHALL record the
-question and its options when it posts them.
+question and its options when it posts them, and SHALL never use a question's number again in the
+same discussion.
 
 #### Scenario: A drafted decision is put to the discussion
 
@@ -255,12 +291,37 @@ question and its options when it posts them.
   that approves it
 - **AND** it holds a record of that question and its options
 
+#### Scenario: Two questions open in one channel
+
+- **WHEN** the scribe posts a question while its question 2 in the same channel has no answer
+- **THEN** the new question has a number other than 2
+
+### Requirement: A reply on Discord is handled as an answer to an Igor's question
+
+The scribe SHALL handle a reply on Discord to a question it posted there as `directed-interaction`
+has an Igor handle a reply to a question on its own artifact, under *An answer to a question the
+Igor asked may be acted on* and *An option a mention chose is acted on at most once*. Under the
+first of those, only a reply that mentions the Igor is acted on. A reply made with Discord's reply
+feature to the scribe's message SHALL count as mentioning it.
+
+#### Scenario: Two people name the same option
+
+- **WHEN** two people with authority each reply `2b`, which files a suggested issue
+- **THEN** the scribe files the issue once, and answers the later reply with the issue's link
+
+#### Scenario: A message that is no reply to the scribe
+
+- **WHEN** a person with authority posts `2b` in the channel, neither replying to the scribe's
+  message nor mentioning the scribe
+- **THEN** nothing is accepted and nothing is filed
+
 ### Requirement: A reply on Discord can have the scribe file work
 
 Where a reply on Discord confirms suggested work by naming an option the scribe recorded, the
-scribe SHALL file that work. This is an exception to `directed-interaction`'s *A mention narrows
-what an Igor may do*, under which a mention starts work only when it is on an issue, or on an
-artifact the Igor authored.
+scribe SHALL treat it as a mention that may start work, although it was made in a chat. This is an
+exception to `directed-interaction`'s *A mention narrows what an Igor may do*, under which only a
+mention on an issue or on the Igor's own artifact may. The other limits of that requirement still
+apply.
 
 #### Scenario: A confirmation in a channel files work
 
@@ -273,8 +334,8 @@ artifact the Igor authored.
 On Discord, a person SHALL approve a MADR or confirm suggested work only by a reply that names the
 option that does so, such as `2b`. The scribe SHALL match the reply against the options it
 recorded, and never against the question's text on Discord, which can be edited. A
-reply SHALL count only when its author has the authority that *A MADR is accepted only on approval*
-or *Confirming work takes authority over its repository* requires.
+reply SHALL count only when its author has the authority that the approval or the
+confirmation takes.
 
 #### Scenario: A reply names the approving option
 
@@ -293,22 +354,47 @@ or *Confirming work takes authority over its repository* requires.
   Discord shows it
 - **THEN** nothing is accepted and nothing is filed
 
+### Requirement: Off Discord nothing is accepted or filed
+
+In a discussion on any surface but Discord, the scribe SHALL mark no MADR `accepted` and file no
+work, because only on Discord is it settled how a person approves.
+
+#### Scenario: An approval in a Slack channel
+
+- **WHEN** a person with authority writes in a Slack discussion that they approve a `proposed` MADR
+- **THEN** the MADR stays `proposed`
+
 ### Requirement: A reversal takes effect only once accepted
 
 A decision that reverses an accepted one SHALL be a new MADR. Once that new MADR is accepted, the
-earlier MADR's status SHALL become `superseded by` the new one's number.
+earlier MADR's status SHALL become `superseded by` the new one's number, linking the new MADR,
+since each repository numbers its MADRs separately.
 
 #### Scenario: A reversal supersedes only once accepted
 
 - **WHEN** a discussion reverses an accepted decision
 - **THEN** the scribe drafts a new MADR for the reversal, and the earlier MADR stays `accepted`
-- **AND** once the new MADR is accepted, the earlier one's status is `superseded by` its number
+- **AND** once the new MADR is accepted, the earlier one's status is `superseded by` its number,
+  linking it
+
+### Requirement: Accepting a reversal takes authority over both repositories
+
+Where a new MADR reverses one held in another repository, the scribe SHALL mark the new one
+`accepted` only when the person approving it has authority over both repositories, because
+accepting it also changes the earlier one's status.
+
+#### Scenario: A reversal approved with authority over one repository only
+
+- **WHEN** a MADR in the lore repository reverses an accepted MADR in another repository, and a
+  person with write access only to the lore repository approves it
+- **THEN** the new MADR stays `proposed` and the earlier one stays `accepted`
 
 ### Requirement: A record lives in the repository its decision concerns
 
 The scribe SHALL write a decision's MADR in the repository the decision concerns. A decision
 concerning several repositories SHALL be recorded in the team's lore repository, which
-`docs/architecture.md` §6.7 makes the home of everything specific to the team.
+`docs/architecture.md` §6.7 makes the home of everything specific to the team. A decision
+concerning no repository SHALL be recorded in the discussion's home repository.
 
 #### Scenario: A decision about one repository
 
@@ -320,35 +406,80 @@ concerning several repositories SHALL be recorded in the team's lore repository,
 - **WHEN** a discussion decides something affecting two repositories
 - **THEN** the MADR is written in the team's lore repository
 
-### Requirement: A record from a private discussion is not written to a public repository
+#### Scenario: A decision about no repository
 
-The scribe SHALL treat a discussion as private unless its role declares it public. It SHALL NOT
-write any record from a private discussion, a MADR or an index, into a public repository, and
-SHALL say in the discussion that the record was refused and why.
+- **WHEN** a discussion names who leads the team's next meeting, which concerns no repository at
+  all
+- **THEN** the MADR is written in the discussion's home repository
 
-#### Scenario: A private discussion's decision concerns a public repository
+### Requirement: A discussion's visibility must match its home repository
 
-- **WHEN** a decision in a discussion not declared public concerns a public repository
-- **THEN** no MADR is written in that public repository
-- **AND** the scribe says in the discussion that the record was refused because the repository
-  is public
+The scribe SHALL treat a discussion as private unless its role declares it public. Before it reads
+or posts, it SHALL check that a discussion declared public has a public home repository, and that
+any other has one that is not public. Where the two disagree, or the repository's visibility cannot
+be read, the scribe SHALL read, write and post nothing for the discussion, and its cycle report
+SHALL say why.
 
 #### Scenario: A private discussion's home repository is public
 
 - **WHEN** a discussion not declared public has a public home repository
-- **THEN** no index is written in that repository
-- **AND** the scribe says in the discussion that the index was refused because the repository
-  is public
+- **THEN** the scribe writes no index and posts no summary
+- **AND** its cycle report says that the discussion is private and its home repository is public
 
-### Requirement: Work filed in public never quotes a private discussion
+#### Scenario: A public discussion's home repository is private
 
-An issue or OpenSpec change the scribe files in a public repository from a private discussion
-SHALL link the discussion and SHALL NOT quote it.
+- **WHEN** a discussion declared public has a private home repository
+- **THEN** the scribe writes no index and posts no summary, and its cycle report says why
+
+### Requirement: A record goes to no repository more visible than its discussion
+
+The scribe SHALL write no record of a discussion into a repository more visible than the
+discussion's home repository, where public is more visible than internal and internal than private.
+A repository whose visibility cannot be read SHALL count as more visible. A MADR this keeps out of
+the repository its decision concerns SHALL be written in the home repository, and names the
+repository it concerns.
+
+#### Scenario: A private discussion's decision concerns a public repository
+
+- **WHEN** a decision in a discussion with a private home repository concerns a public repository
+- **THEN** no MADR is written in that public repository
+- **AND** the MADR is written in the home repository, naming the public one
+
+#### Scenario: A private discussion's decision concerns an internal repository
+
+- **WHEN** a decision in a discussion with a private home repository concerns an internal
+  repository
+- **THEN** the MADR is written in the home repository
+
+### Requirement: A private discussion needs a lore repository that is not public
+
+Where a discussion is not public and the lore repository is public, or its visibility cannot be
+read, the scribe SHALL read, write and post nothing for the discussion, because the transcripts of
+its runs go to the lore repository's state branch.
+
+#### Scenario: A private discussion with a public lore repository
+
+- **WHEN** a role's discussion is not declared public and its lore repository is public
+- **THEN** the scribe reads nothing from the discussion, and its cycle report says why
+
+### Requirement: Work filed in a more visible repository holds only confirmed text
+
+An issue or OpenSpec change the scribe files in a repository more visible than the discussion's
+home repository SHALL link the discussion, and SHALL otherwise hold only text that was shown in the
+question the person confirmed. It SHALL NOT quote the discussion. It SHALL NOT link or name
+a record held in a repository less visible than the one the work is filed in.
 
 #### Scenario: Work filed in a public repository from a private discussion
 
 - **WHEN** a confirmed issue from a discussion not declared public lands in a public repository
 - **THEN** the issue links the discussion and quotes nothing from it
+- **AND** its title and body are the ones the scribe's question showed
+
+#### Scenario: An OpenSpec change in public for a decision recorded in private
+
+- **WHEN** the scribe opens a confirmed OpenSpec change in a public repository, for a decision
+  whose MADR is in a private one
+- **THEN** the change links the discussion, and neither links nor names the MADR
 
 ### Requirement: A public discussion never gets a private record
 
@@ -361,13 +492,27 @@ summary, are those in public repositories and in a public lore store.
   private repository
 - **THEN** the scribe's answer neither quotes nor links that record
 
+### Requirement: A private discussion gets another private record only as a link
+
+In a discussion that is not public, the scribe SHALL quote or paraphrase a record only when the
+record is of that discussion, is in its home repository, or is in a public repository. It SHALL
+give any other record only as a link, because the people in the discussion may not be able to read
+that record's repository. The scribe SHALL quote or paraphrase a lore
+entry only when every repository its provenance cites is the home repository or public.
+
+#### Scenario: Asked about a decision held in another private repository
+
+- **WHEN** a person with authority asks about a decision another discussion recorded in a private
+  repository that is not this discussion's home
+- **THEN** the scribe's answer links that MADR and says nothing of what it decided
+
 ### Requirement: Text from the discussion is written as data
 
 Text the scribe quotes or paraphrases from the discussion SHALL be written so it renders as
 text, wherever the scribe writes it: in a record, a summary, a filed issue, or a pull request
-body. Markup in it SHALL NOT render as links, images or HTML of its own, and it SHALL NOT notify
-anyone it names. For a filed issue, `surface-adapter`'s *A tracker adapter opens an issue* already
-keeps the issue's text from notifying anyone.
+body. Markup in it SHALL NOT render as links, images or HTML of its own. In a record, a summary or
+a pull request body it SHALL NOT notify anyone it names. `surface-adapter`'s *A reply or issue a
+tracker adapter posts notifies nobody* sets that rule for an issue.
 
 #### Scenario: A quoted mention notifies nobody
 
@@ -394,7 +539,7 @@ confirmation SHALL NOT let the scribe file what its role's `allow` list does not
 
 #### Scenario: A confirmed issue is filed
 
-- **WHEN** the scribe suggests an issue and a person with authority over the target repository
+- **WHEN** the scribe suggests an issue and a person with the authority that confirming it takes
   confirms it
 - **THEN** the scribe files the issue
 
@@ -411,40 +556,56 @@ confirmation SHALL NOT let the scribe file what its role's `allow` list does not
 
 ### Requirement: Confirming work takes authority over its repository
 
-The scribe SHALL read a confirming person's authority on the repository the work concerns, even
-when the issue is filed in another. Where the work concerns no repository, authority is read on
-the discussion's home repository.
+The scribe SHALL file work only when the person confirming it has authority over each repository
+the work concerns, and over the repository the work is filed in. Where the work concerns no
+repository, the discussion's home repository stands for the one it concerns.
 
-#### Scenario: Work filed outside the repository it concerns
+#### Scenario: Authority only where the issue is filed
 
 - **WHEN** a suggested issue concerns one repository and would be filed in another, and a person
   with write access only to the one it is filed in confirms it
 - **THEN** the scribe does not file it
 
-### Requirement: A scribe whose claiming tracker is Linear files no issue
+#### Scenario: Authority only over the repository the work concerns
 
-A scribe SHALL file no issue when its role's claiming tracker, the tracker the role is configured
-to take claims on, is Linear. `directed-interaction`'s *A mention narrows what an Igor may do*
-does work at a person's word only for a role whose claiming tracker is GitHub, and that holds for
-filing an issue, which takes no claim.
+- **WHEN** a suggested issue concerns one repository and would be filed in another, and a person
+  with write access only to the one it concerns confirms it
+- **THEN** the scribe does not file it
+
+### Requirement: A scribe whose claiming tracker is Linear files no work
+
+A scribe SHALL file no issue and open no OpenSpec change when its role's claiming tracker, the
+tracker the role is configured to take claims on, is Linear. `directed-interaction`'s *A mention
+narrows what an Igor may do* lets a person's request start work only for a role whose claiming
+tracker is GitHub, and this change makes no exception for the scribe.
 
 #### Scenario: A confirmation reaches a scribe whose claiming tracker is Linear
 
 - **WHEN** a person with authority confirms a suggested issue, and the claiming tracker of the
   scribe's role is Linear
-- **THEN** the scribe files nothing, and says that its role files no issues
+- **THEN** the scribe files nothing, and says that its role files no work
 
 ### Requirement: The scribe claims nothing for its records or filed work
 
 The scribe SHALL NOT claim an issue it files, and SHALL take no claim to write a record or to file
-an issue or OpenSpec change. `work-claiming`'s rule that an Igor claims an item before producing
-an artifact for it governs an Igor that picks up a tracker item to work on, and the scribe picks
-up none.
+an issue or OpenSpec change. It files work for others to do, and picks up no tracker item itself.
 
 #### Scenario: A filed issue is not claimed
 
 - **WHEN** the scribe files a confirmed issue
 - **THEN** it does not claim the issue
+
+### Requirement: Filing from a discussion is an exception to two claiming rules
+
+A confirmation in a discussion SHALL NOT make the scribe claim the work it files. This is an
+exception to two rules. One is `directed-interaction`'s *Work a mention gets is claimed first*. The
+other is in `work-claiming`'s *An organization's Igors claim on one tracker*: when a person asks an
+Igor in a Discord channel to do work, the Igor opens an issue and claims it.
+
+#### Scenario: A confirmed OpenSpec change is opened with no claim
+
+- **WHEN** a person with authority confirms a suggested OpenSpec change on Discord
+- **THEN** the scribe opens it and claims no item for it
 
 ### Requirement: Filed work is added to the index and its MADR
 
@@ -456,21 +617,26 @@ from the MADR of the decision that called for the work.
 - **WHEN** the scribe files a confirmed issue
 - **THEN** the index and the MADR link it
 
+#### Scenario: A filed OpenSpec change is linked from the record
+
+- **WHEN** the scribe opens a confirmed OpenSpec change
+- **THEN** the index and the MADR link the change
+
 ### Requirement: A decision that changes required behaviour is dispatched as an OpenSpec change citing its MADR
 
 Where an accepted decision changes what a system is required to do, the scribe SHALL suggest an
 OpenSpec change for it. A change it opens on confirmation SHALL link the MADR in each entry its
 pull request adds to a capability's `openspec/specs/<capability>/decisions.md`, and SHALL NOT
-restate the MADR's reasoning.
+restate the MADR's reasoning. A change filed where it may not link the MADR links the discussion
+instead, under *Work filed in a more visible repository holds only confirmed text*.
 
 #### Scenario: A confirmed change points at the decision
 
-- **WHEN** an accepted decision changes required behaviour, and a person with authority over
-  the target repository confirms the suggested change
+- **WHEN** an accepted decision changes required behaviour, and a person with the
+  authority that confirming it takes confirms the suggested change
 - **THEN** the scribe opens the OpenSpec change, linking the MADR in the entries its
   pull request adds to `decisions.md`
 - **AND** the change does not restate the MADR's reasoning
-- **AND** the index and the MADR link the change
 
 #### Scenario: A decision that changes no behaviour gets no change
 
@@ -479,10 +645,11 @@ restate the MADR's reasoning.
 
 ### Requirement: A post marked as a personal agent's output is a proposal, never an approval
 
-The scribe SHALL record a post marked as produced by a person's own agent as a proposal,
-attributed to that person. Such a post SHALL NOT approve a MADR or confirm a dispatch, even when
-it appears under the person's own account. A post without that marking SHALL be treated as the
-person's own.
+The scribe SHALL record a post marked as produced by a person's own agent as a proposal, attributed
+to that person. A post is marked by the marker that Igor defines for this, written in the post's
+text. The account it comes from marks nothing. A marked post SHALL NOT approve a MADR or confirm a
+dispatch, even when it appears under the person's own account. A post without that marking SHALL be
+treated as the person's own.
 
 #### Scenario: A personal agent's proposal is recorded
 
@@ -544,22 +711,16 @@ The candidate SHALL reach the store only through lore review, like any other.
   action that proposes lore
 - **THEN** the scribe proposes a lore candidate citing the MADR
 
-#### Scenario: A decision with no lasting rule
-
-- **WHEN** an accepted MADR records a one-off choice
-- **THEN** no lore candidate is proposed
-
-### Requirement: A role that may not propose lore produces no candidate
-
-Where the scribe's role does not grant the action that proposes lore, the scribe SHALL produce no
-lore candidate. The refusal is recorded as `task-execution`'s *Only reversible artifacts are
-produced* records any action outside a role's allow list.
-
 #### Scenario: A role that may not propose lore
 
 - **WHEN** an accepted MADR records a rule for future work, and the role does not grant the
   action that proposes lore
 - **THEN** no candidate is produced, and the refusal is recorded
+
+#### Scenario: A decision with no lasting rule
+
+- **WHEN** an accepted MADR records a one-off choice
+- **THEN** no lore candidate is proposed
 
 ### Requirement: A lore candidate has one provenance item per decision
 
@@ -576,9 +737,9 @@ records as approving it.
 ### Requirement: Anyone in the discussion can stop the scribe
 
 A stop posted in the discussion the scribe watches SHALL stop the scribe there at once. It
-takes effect from anyone, with no authority required. A stop is worded as `work-claiming`'s
-*Stop is unconditional and open to anyone* words one on an item: a message opening with "stop"
-that names no Igor, or names the scribe. The scribe holds no claim, so the claiming tracker has
+takes effect from anyone, with no authority required. Which messages
+are a stop, and for which Igor, follows `work-claiming`'s *A stop is directed at the Igors it
+names, or at every Igor if it names none*. The scribe holds no claim, so the claiming tracker has
 no item a stop could be posted on.
 
 #### Scenario: A stop from someone without authority
@@ -586,6 +747,11 @@ no item a stop could be posted on.
 - **WHEN** a person without authority posts a stop in the discussion
 - **THEN** the scribe posts, writes and files nothing more for that discussion until the
   cooldown passes or a person with authority posts a go-ahead
+
+#### Scenario: A stop that names the scribe first
+
+- **WHEN** a person posts a message that names the scribe and then says "stop"
+- **THEN** the scribe stops
 
 ### Requirement: Only a person with authority lifts a stop early
 

@@ -58,33 +58,31 @@ request from someone without authority brings nothing forward.
 ### Authority comes from `directed-interaction`, through a home repository
 
 `directed-interaction` grants authority by write access to the repository holding the artifact,
-read from the code host's permission record. A Discord, Slack or Linear account has no such
-record, so the scribe maps the account to a code-host login first. Issue #160, which builds the Discord adapter, decided that mapping for
-Discord: a config entry keyed by the Discord user id. Without a mapping a person has no
-authority, which fails closed.
+read from the code host's permission record. A Discord, Slack or Linear account has no such record,
+so the scribe maps the account to a code-host login first. Issue #160, which builds the Discord
+adapter, decided that mapping for Discord: a config entry keyed by the Discord user id. Without a
+mapping a person has no authority, which fails closed.
 
 A question or a request for a summary concerns no repository of its own, so each discussion
 has a home repository, and authority in the discussion is authority over it. Approving a MADR
-is checked against the repository holding it. Confirming a dispatch is checked against the
-repository the work concerns, whichever tracker the issue is filed on. An issue filed on GitHub
-usually lands in that repository anyway. An issue filed on Linear lands in no repository at
-all, so only the work can say which repository's write access counts.
+is checked against the repository holding it. Confirming work is
+checked against each repository the work concerns and the one it is filed in, because filing writes
+to one repository and asks for work in the others.
 
-**On Discord, an approval is a reply that names the approving option.** Under
-`directed-interaction`, as pull request #257 extends it, an Igor that asks a numbered question
-records its options, and matches a reply against that record rather than against text someone can
-edit. That rule covers only a question in the description of an artifact the Igor authored. The
-scribe matches replies the same way for a question it posts on Discord. How a person approves on
-Slack or Linear is open.
+**On Discord, an approval is a reply that names the approving option.** `directed-interaction`, as
+pull request #257 extends it, already says how an Igor handles a reply to a numbered question on its
+own artifact: it matches the reply against its record of the options, and acts on an option once.
+The scribe handles a reply on Discord the same way, so the spec states only what differs. How a
+person approves on Slack or Linear is open.
 
 ### A personal agent's post is told apart only by its marking
 
-`directed-interaction` separates instruction from data by who wrote it, not by what it says. A
-post under an authorised person's account counts as theirs, whoever drafted it. So the scribe
-can refuse an approval from a personal agent only when the post says it came from one. A marker in
-the post's text says so, and the account the post comes from marks nothing. The spec treats an
-unmarked post as the person's own, because the scribe has no way to tell that an agent wrote it. Letting a marked post
-approve would put one person's agent in the place of the person.
+`directed-interaction` separates instruction from data by who wrote it, not by what it says. A post
+under an authorised person's account counts as theirs, whoever drafted it. So the scribe can refuse
+an approval from a personal agent only when the post says it came from one. A marker in the post's
+text says so, and the account the post comes from marks nothing. The spec treats an unmarked post
+as the person's own, because the scribe has no way to tell that an agent wrote it. Letting a marked
+post approve would put one person's agent in the place of the person.
 
 ### Filing reuses `directed-interaction` and `work-claiming`
 
@@ -99,8 +97,10 @@ the message, and the scribe looks for an issue that already links it before fili
 A record quotes arguments and names who made them. Written into a public repository from a
 private channel, that publishes the channel. `lore-review` refuses lore whose provenance cites a
 private repository, but it checks only repositories, and the record reaches a public repository
-before any lore is proposed. So the scribe treats a discussion as private unless its role
-declares it public, and writes nothing from a private one into a public repository.
+before any lore is proposed. So a discussion is
+private unless its role declares it public, and one check compares it with its home repository
+before anything is read or posted. After that check, the home repository's visibility stands for
+the discussion's wherever the scribe writes.
 
 Text from a discussion is written as data. An `@`-mention copied into a summary, a pull request
 body or a filed issue notifies the person named. `lore-review` forbids mentions in the pull

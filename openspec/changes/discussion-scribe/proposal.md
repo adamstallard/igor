@@ -4,9 +4,9 @@ document. The scribe takes notes, writes each decision into the repository, and 
 a decision calls for once a person with authority confirms it. Tracked in #201.
 
 This pull request's phase one is the specification, reviewed before any code is written. Phase two
-is the implementation, on the same branch. Decisions 1 to 9, 24 and 25 are settled. Decisions 10
-to 23 and 26 to 29 are choices made to carry those out, and are for the reviewer to confirm. The questions under
-*Still open* need answers before phase two builds anything.
+is the implementation, on the same branch. Decisions 1 to 9, 24 and 25 are settled. Decisions 10 to
+23 and 26 to 30 are choices made to carry those out, and are for the reviewer to confirm. The
+questions under *Still open* need answers before phase two builds anything.
 
 ## Decisions
 
@@ -54,8 +54,8 @@ to 23 and 26 to 29 are choices made to carry those out, and are for the reviewer
    files one only after a person with authority confirms it. Authority follows
    `directed-interaction`: an instruction counts only from a person with write access to the
    repository it would change, here the repository the issue or change concerns (decision 16).
-7. **The scribe answers from the written record**, such as "we decided X in #123, because Y", citing the
-   records and lore, the store of lessons every Igor reads.
+7. **The scribe answers from the written record**, such as "we decided X in #123, because Y",
+   citing the records and lore, the store of lessons every Igor reads.
 8. **The scribe stays neutral.** It represents the team, records each argument with who made
    it, and never argues a position.
 9. **Decisions feed lore.** An accepted decision and its reasons become a lore candidate, which
@@ -76,13 +76,15 @@ to 23 and 26 to 29 are choices made to carry those out, and are for the reviewer
     through discovery, as an issue filed on request does under pull request #257. This differs
     from `work-claiming`'s Discord scenario, where the Igor asked for the work claims the issue
     it opens: the scribe files work for others.
-13. **A discussion is private unless its role declares it public, and a private discussion's
-    record is never written to a public repository.** Work filed in a public repository from a
-    private discussion links the discussion and quotes nothing from it. In a public discussion
-    the scribe answers and summarises only from public records and a public lore store. Text
-    from the discussion renders as text and notifies nobody, wherever the scribe writes it: a
-    record, a summary, a filed issue or a pull request body. *Rejected:* relying on
-    `lore-review`'s guard, which checks only repositories cited, so a private chat reaches a
+13. **A discussion is private unless its role declares it public, and its home repository must
+    match.** A private discussion with a public home repository, or a public one with a private
+    home repository, whose index its readers could not open, is refused. So is a private one whose
+    lore repository is public. No record goes to a repository more visible than the home
+    repository: a MADR kept out of the repository it concerns goes in the home repository instead.
+    Work filed somewhere more visible links the discussion, and holds only text shown in the
+    question the person confirmed. A public discussion is answered only from public records, and a
+    private one gets a record from another private repository only as a link. *Rejected:* relying
+    on `lore-review`'s guard, which checks only repositories cited, so a private chat reaches a
     public repository through a MADR before any lore is proposed.
 14. **A lore candidate's author is the first person who approved the MADR, in one provenance
     item citing it.** `lore-review` routes a candidate to its author, and an approver can
@@ -93,15 +95,16 @@ to 23 and 26 to 29 are choices made to carry those out, and are for the reviewer
     the action that proposes lore.
 15. **A request for a summary moves the next scheduled summary earlier, and changes nothing
     else.** The summary is the role's own scheduled work, so a mention asking for it widens
-    nothing, as `directed-interaction` requires of a mention. *Rejected:* answering a request
+    nothing, as `directed-interaction` requires of a mention. Until the moved summary's original
+    time, another request gets a link to the latest one. *Rejected:* answering a request
     with a summary that does not update the index, which would link an index that is out of
     date, against decision 3.
-16. **Confirming filed work takes authority over the repository the work concerns, even when the
-    issue is filed in another.** Where it concerns no repository, authority is read on the
-    discussion's home repository. A scribe files no issue when its role's claiming tracker, the
-    tracker the role is configured to take claims on, is Linear. `directed-interaction` does work
-    at a person's word only for a role whose claiming tracker is GitHub, even where that work
-    takes no claim.
+16. **Confirming filed work takes authority over each repository the work concerns, and over the
+    repository it is filed in.** Where it concerns no repository, the discussion's home repository
+    stands for it. A scribe files no work when its role's claiming tracker, the tracker the role is
+    configured to take claims on, is Linear. Under `directed-interaction`, an
+    Igor acts on a person's request for work only when its role's claiming tracker is GitHub, and
+    this change makes no exception for the scribe.
 17. **The scribe works on no tracker item, so `work-claiming`'s claim-before-work rule does not
     govern its records or what it files.** That rule governs pickups of tracker items, and the
     scribe picks up none. *Rejected:* a `work-claiming` delta exempting the scribe, which would
@@ -141,8 +144,10 @@ to 23 and 26 to 29 are choices made to carry those out, and are for the reviewer
     index a summary links would be out of date until a person merged it. *Also rejected:* a commit
     to the default branch, which holds the team's reviewed code. Where the home repository is the
     team's lore repository, its branch protection would refuse the commit as well.
-29. **`summary_interval` in the role file sets how often the scribe summarises,** 24 hours unless
-    it is set.
+29. **`summary_hours` in the role file sets how often the scribe summarises,** 24 unless it is
+    set. An interval in which nobody posts gets no summary.
+30. **A reversal held in another repository than the decision it reverses takes authority over
+    both,** because accepting it changes the status of a file in each.
 
 **Still open:**
 
@@ -171,31 +176,32 @@ to 23 and 26 to 29 are choices made to carry those out, and are for the reviewer
   spend limit would cap that key's spending. If it were the role's only seat, a busy channel could
   not use up the subscription seat the team's coding work draws on, and the scribe's calls would
   stop from when the credits ran out until the next month.
-- **Whose posts go into the record.** Anyone who can post in a channel can put an argument into
-  a repository file, including someone with no authority.
 - **Through what action the scribe proposes a lore candidate.** `lore-from-corrections`
   defines `propose-lore` for corrections, and proposes one when it recurs or contradicts what
   the store already says. The scribe proposes from one accepted decision that states a rule
   for future work, so that action needs extending, or the scribe needs its own.
-- **What keeps two scribe processes from colliding.** `role-config` makes processes running one
-  role interchangeable, and `concurrent-instances` coordinates them through claims, which the
-  scribe never takes. Two processes could number two MADRs alike, or post the same scheduled
-  summary twice. Once the mechanism is chosen, a TLA+ model beside this spec checks it.
+- **What keeps two MADRs from sharing a number, and a summary from being posted twice.** Pull
+  request #242 keeps a role to one `igor serve` process at a time. That leaves three cases: a crash
+  between posting a summary and recording it, two scribe roles writing MADRs in one repository, and
+  a person adding a MADR by hand. Once the mechanism is chosen, a TLA+ model beside this spec
+  checks it.
 - **How a role names the discussion it watches.** In `role-config`, a `sources` entry names a
   tracker and carries its query; a channel or a document is neither.
-- **What the surfaces can do, measured.** Whether Discord gives a bot the content of messages that
-  do not mention it, which needs its Message Content intent (#160). Whether a Linear document can
-  be read incrementally, from the last position handled, and whether Linear can pin. And on each
-  surface, whether a message whose content was withheld can be told from an empty one.
+- **What the surfaces can do.** One part is documented: on Discord, a bot without the Message
+  Content intent gets empty `content` in messages that neither mention it nor were sent to it
+  directly, over HTTP as well as the gateway ([Discord's
+  documentation](https://docs.discord.com/developers/events/gateway)). So a scribe's bot needs that
+  intent. Still to measure: whether the bot can tell a withheld message from an empty one, and
+  whether Linear lets a document be read from the last position handled, or anything be pinned.
 
 ## Why
 
 In most teams using agents, collaboration runs as "my agent talks to your agent". Igor already
-moves *acting* into the open: Igors take work from the team's tracker and put claims, handoffs
-and pull requests where everyone can see them. *Deciding* was still done privately: before this
-change, both `README.md` and `docs/architecture.md` §0 told each person to brainstorm and decide with their
-own AI. A scribe gives a shared discussion what a private agent gave one person: notes, a
-memory of what was decided, and someone to file the follow-up work.
+moves *acting* into the open: Igors take work from the team's tracker and put claims, handoffs and
+pull requests where everyone can see them. *Deciding* was still done privately: before this change,
+both `README.md` and `docs/architecture.md` §0 told each person to brainstorm and decide with their
+own AI. A scribe gives a shared discussion what a private agent gave one person: notes, a memory of
+what was decided, and someone to file the follow-up work.
 
 ## What Changes
 

@@ -80,6 +80,10 @@ claiming tracker, and the issue's link is posted back in the chat.
 or removes the Igor's `igor:<role>` label or its Linear delegation. Igors already poll that
 tracker, so the stop is seen on the next poll.
 
+The scribe, the Igor that keeps a discussion's record, is stopped in the discussion it watches and
+not on the claiming tracker, because it holds no claim there. It polls that discussion too, so it
+sees the stop on its next poll.
+
 ---
 
 ## 2. Why team memory, not per-agent memory
