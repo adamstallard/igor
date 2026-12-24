@@ -1,17 +1,18 @@
-## 0. Measure, and answer the open questions, before gate two
+## 0. Measure, and answer the open questions, before phase two
 
-- [ ] 0.1 Choose the first surface: Discord, Slack, or Linear documents and comments
+- [x] 0.1 Choose the first surface: Discord (decision 26)
 - [ ] 0.2 Decide whether a discussion is the role Discord already plays as a surface that
       directs work, or a third surface role beside `surface-adapter`'s tracker and code host.
       If a third, amend `surface-adapter`. Decide it for
       the inquisitor (#211) too, which works in the same discussions
-- [ ] 0.3 Decide how the index file is stored and named, and whether records are written by
-      pull request or by direct commit, which needs a new role action. If by pull request,
-      decide whether approval in the discussion or the merge makes a MADR `accepted`
+- [ ] 0.3 Decide whether a MADR reaches its repository by pull request or by direct commit, which
+      needs a new role action. If by pull request, decide whether approval in the discussion or
+      the merge makes a MADR `accepted`
 - [ ] 0.4 Decide how a person's approval is recognised on Slack and on Linear, before the scribe
       watches either. On Discord it is a reply naming an option the scribe recorded (3.3a)
-- [ ] 0.5 Decide how often the scribe summarises
-- [ ] 0.6 Decide how a personal agent's post is marked as a proposal
+- [x] 0.5 Decide how often the scribe summarises: `summary_interval` (decision 29)
+- [ ] 0.6 Write the marker that a personal agent's post carries in its text, and put it in
+      this task word for word, in a fenced block, saying whether it may be reworded
 - [ ] 0.7 Decide whose posts go into the record
 - [ ] 0.8 Decide through what action the scribe proposes a lore candidate, since
       `lore-from-corrections` defines `propose-lore` for a correction that recurs or contradicts
@@ -29,9 +30,7 @@
       from an empty one
 - [ ] 0.12 If Linear comes first, measure whether a document can be read incrementally, from
       the last position handled, and whether anything can be pinned
-- [ ] 0.13 Before building anything that reads mentions on GitHub, take pull request #140's
-      answer to its task 8.9, whether a mention of an Igor App can be found at all, and amend
-      this change to match
+- [ ] 0.13 Decide who builds an OpenSpec change the scribe files, or give that change an issue
 - [ ] 0.14 Record each answer in `proposal.md` under Decisions, and amend the spec to match
 
 ## 1. A discussion surface
@@ -44,7 +43,7 @@
 
 ## 2. Watching and summarising
 
-- [ ] 2.1 Summarise at the chosen interval, and bring the next summary forward when a person
+- [ ] 2.1 Summarise every `summary_interval`, and bring the next summary forward when a person
       with authority asks
 - [ ] 2.2 Post nothing about a message that does not address the scribe
 - [ ] 2.3 Draw summaries on the role's `budget_share`, not on `conversation_share`, and stop
@@ -58,7 +57,8 @@
 
 ## 3. The record
 
-- [ ] 3.1 Keep one index per discussion as a file in its home repository, pin a link to it
+- [ ] 3.1 Keep one index per discussion as a file on the branch `igor-discussions` of its home
+      repository, push to that branch directly, pin a link to it
       where the surface allows, and link it from every summary
 - [ ] 3.2 Write one MADR per decision as `proposed`, with context, options, the rejected
       alternative, outcome, consequences and links, in the repository the decision concerns or
@@ -88,10 +88,10 @@
       confirms, and only with an action the role grants
 - [ ] 4.3 File an issue without claiming it, linking the discussion, after checking for an
       issue that already links it
-- [ ] 4.4 Open a confirmed OpenSpec change whose Decisions section cites the MADR
+- [ ] 4.4 Open a confirmed OpenSpec change whose entries in `decisions.md` link the MADR
 - [ ] 4.5 Add each dispatch to the index and the MADR
-- [ ] 4.6 Tests: an issue from a discussion is filed on the organization's claiming tracker
-      (`work-claiming`); unconfirmed work is not filed; confirmation cannot widen the role
+- [ ] 4.6 Tests: a confirmed issue is filed; a scribe whose claiming tracker is Linear files none;
+      unconfirmed work is not filed; confirmation cannot widen the role
 
 ## 5. Answering, neutrality and lore
 

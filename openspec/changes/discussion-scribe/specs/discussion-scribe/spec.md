@@ -50,6 +50,24 @@ time, and later summaries keep their schedule.
 - **WHEN** a person without authority asks the scribe for a summary
 - **THEN** no summary is posted on account of the request
 
+### Requirement: A role sets how often its scribe summarises
+
+A role file MAY set `summary_interval`, the time from one scheduled summary to the next. Where
+neither the role file nor a base it extends sets it, 24 hours SHALL apply. It merges by override
+under `role-config`'s *Merge semantics differ by field kind*, so the role file's value replaces a
+base's.
+
+#### Scenario: No interval is set
+
+- **WHEN** neither the scribe's role file nor any base it extends sets `summary_interval`
+- **THEN** the scribe posts a scheduled summary every 24 hours
+
+#### Scenario: A role sets its own interval
+
+- **WHEN** the organization's base sets `summary_interval` to 24 hours and the scribe's role sets
+  it to 4 hours
+- **THEN** the scribe posts a scheduled summary every 4 hours
+
 ### Requirement: The scribe posts nothing for a message not addressed to it
 
 The scribe SHALL NOT post in response to an individual message that does not address it. It
@@ -84,8 +102,8 @@ because a summary answers nobody.
 
 A summary is the scribe's own work, posted on its schedule. It SHALL answer nobody, even when a
 request brought it forward. Two `directed-interaction` rules therefore apply to the scribe's
-answers and not to its summaries: the rule that a stranger's mention gets no reply (*A stranger's
-mention changes nothing*), and the rule that a mention narrows what an Igor may do.
+answers and not to its summaries: *Authority to instruct is write access on the artifact*, under
+which a stranger's mention gets no reply, and *A mention narrows what an Igor may do*.
 
 #### Scenario: A summary brought forward is still scheduled work
 
@@ -141,8 +159,17 @@ candidate only where its role grants that action.
 
 ### Requirement: Each discussion has one index, kept as a file and linked from the discussion
 
-The scribe SHALL keep one index per discussion, as a file in the discussion's home repository.
+The scribe SHALL keep one index per discussion, as a file in the discussion's home repository. The
+file SHALL be `discussions/<surface>-<discussion id>.md` on the branch `igor-discussions`, which
+holds nothing but indexes. The scribe SHALL push to that branch directly, with no pull request,
+so that the index a summary links is current when the summary is posted.
 Where the surface allows pinning, the scribe SHALL pin a link to the index in the discussion.
+
+#### Scenario: An update to the index needs no pull request
+
+- **WHEN** the scribe updates a discussion's index
+- **THEN** it commits the file to `igor-discussions` in the home repository and pushes it
+- **AND** it opens no pull request and writes nothing to the default branch
 
 #### Scenario: Someone joining finds the record
 
@@ -227,6 +254,19 @@ question and its options when it posts them.
 - **THEN** it posts a numbered question asking whether to accept the MADR, with a lettered option
   that approves it
 - **AND** it holds a record of that question and its options
+
+### Requirement: A reply on Discord can have the scribe file work
+
+Where a reply on Discord confirms suggested work by naming an option the scribe recorded, the
+scribe SHALL file that work. This is an exception to `directed-interaction`'s *A mention narrows
+what an Igor may do*, under which a mention starts work only when it is on an issue, or on an
+artifact the Igor authored.
+
+#### Scenario: A confirmation in a channel files work
+
+- **WHEN** a person with authority replies on Discord naming the option that files a suggested
+  issue
+- **THEN** the scribe files the issue, though the reply is on no issue or pull request
 
 ### Requirement: On Discord a person approves by a reply naming an option
 
@@ -325,8 +365,9 @@ summary, are those in public repositories and in a public lore store.
 
 Text the scribe quotes or paraphrases from the discussion SHALL be written so it renders as
 text, wherever the scribe writes it: in a record, a summary, a filed issue, or a pull request
-body. It SHALL NOT notify anyone it names, and markup in it SHALL NOT render as links, images
-or HTML of its own.
+body. Markup in it SHALL NOT render as links, images or HTML of its own, and it SHALL NOT notify
+anyone it names. For a filed issue, `surface-adapter`'s *A tracker adapter opens an issue* already
+keeps the issue's text from notifying anyone.
 
 #### Scenario: A quoted mention notifies nobody
 
@@ -338,17 +379,18 @@ or HTML of its own.
 - **WHEN** a recorded message contains raw HTML or an image link
 - **THEN** the record shows it as text
 
-#### Scenario: A mention copied into a summary or a filed issue notifies nobody
+#### Scenario: A mention copied into a summary notifies nobody
 
-- **WHEN** a summary, or an issue the scribe files, quotes a message containing an `@`-mention
+- **WHEN** a summary quotes a message containing an `@`-mention
 - **THEN** it shows the name without notifying its owner
 
 ### Requirement: The scribe files work only after a person with authority confirms it
 
 The scribe SHALL suggest each issue or OpenSpec change in the discussion, and SHALL file it only
-after a person with authority, under `directed-interaction`'s rule, confirms it. Whether the role
-may file at all is decided by the action rules pull request #140 adds to `directed-interaction`
-and by `task-execution`'s allow list, and a confirmation changes neither.
+after a person with authority, under `directed-interaction`'s rule, confirms it. A
+confirmation SHALL NOT let the scribe file what its role's `allow` list does not permit, under
+`directed-interaction`'s *Filing an issue for a mention needs the `issue` action* and
+`task-execution`'s *Only reversible artifacts are produced*.
 
 #### Scenario: A confirmed issue is filed
 
@@ -369,16 +411,28 @@ and by `task-execution`'s allow list, and a confirmation changes neither.
 
 ### Requirement: Confirming work takes authority over its repository
 
-The scribe SHALL read a confirming person's authority on the repository the work concerns,
-whichever tracker the issue is filed on. That holds even when the claiming tracker, where the
-organization's Igors take their claims, is not the code host. Where the work concerns no
-repository, authority is read on the discussion's home repository.
+The scribe SHALL read a confirming person's authority on the repository the work concerns, even
+when the issue is filed in another. Where the work concerns no repository, authority is read on
+the discussion's home repository.
 
-#### Scenario: Work filed on a tracker that is not the code host
+#### Scenario: Work filed outside the repository it concerns
 
-- **WHEN** the claiming tracker is Linear, and a person with write access to the repository the
-  work concerns confirms a suggested issue
-- **THEN** the scribe files the issue on Linear
+- **WHEN** a suggested issue concerns one repository and would be filed in another, and a person
+  with write access only to the one it is filed in confirms it
+- **THEN** the scribe does not file it
+
+### Requirement: A scribe whose claiming tracker is Linear files no issue
+
+A scribe SHALL file no issue when its role's claiming tracker, the tracker the role is configured
+to take claims on, is Linear. `directed-interaction`'s *A mention narrows what an Igor may do*
+does work at a person's word only for a role whose claiming tracker is GitHub, and that holds for
+filing an issue, which takes no claim.
+
+#### Scenario: A confirmation reaches a scribe whose claiming tracker is Linear
+
+- **WHEN** a person with authority confirms a suggested issue, and the claiming tracker of the
+  scribe's role is Linear
+- **THEN** the scribe files nothing, and says that its role files no issues
 
 ### Requirement: The scribe claims nothing for its records or filed work
 
@@ -405,14 +459,16 @@ from the MADR of the decision that called for the work.
 ### Requirement: A decision that changes required behaviour is dispatched as an OpenSpec change citing its MADR
 
 Where an accepted decision changes what a system is required to do, the scribe SHALL suggest an
-OpenSpec change for it. A change it opens on confirmation SHALL cite the MADR by link in its
-Decisions section and SHALL NOT restate the MADR's reasoning.
+OpenSpec change for it. A change it opens on confirmation SHALL link the MADR in each entry its
+pull request adds to a capability's `openspec/specs/<capability>/decisions.md`, and SHALL NOT
+restate the MADR's reasoning.
 
 #### Scenario: A confirmed change points at the decision
 
 - **WHEN** an accepted decision changes required behaviour, and a person with authority over
   the target repository confirms the suggested change
-- **THEN** the scribe opens the OpenSpec change, citing the MADR in its Decisions section
+- **THEN** the scribe opens the OpenSpec change, linking the MADR in the entries its
+  pull request adds to `decisions.md`
 - **AND** the change does not restate the MADR's reasoning
 - **AND** the index and the MADR link the change
 

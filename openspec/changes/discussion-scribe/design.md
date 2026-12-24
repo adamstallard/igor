@@ -30,12 +30,11 @@ decision that reverses an earlier one is a new MADR, and once that is accepted, 
 one's status becomes `superseded by NNNN`. So a reader who lands on an old decision is sent to
 the current one, and never to a reversal nobody approved.
 
-**An OpenSpec change cites its MADR and does not restate it.** The change's Decisions section
-is what a reviewer approves, so it names the decision and links the MADR for the discussion
-behind it. Restating the MADR there would give one decision two texts. This repository already
-keeps decisions in a change's proposal and design. The MADR adds what a change has no place
-for: the discussion the decision came out of, and decisions that change no required
-behaviour.
+**An OpenSpec change cites its MADR and does not restate it.** The entries the change adds to a
+capability's `decisions.md` link the MADR, where a reader finds the discussion that led to the
+decision. Restating the MADR there
+would give one decision two texts. The MADR adds what a change has no place for: the discussion the
+decision came out of, and decisions that change no required behaviour.
 
 **Rejected: OpenSpec changes as the only record.** Most decisions a discussion reaches change
 no required behaviour: an owner chosen, an option ruled out, a question deferred. A record
@@ -82,15 +81,16 @@ Slack or Linear is open.
 
 `directed-interaction` separates instruction from data by who wrote it, not by what it says. A
 post under an authorised person's account counts as theirs, whoever drafted it. So the scribe
-can refuse an approval from a personal agent only when the post says it came from one. How it
-says so is open. Until then the spec treats an unmarked post as the person's own, which keeps
-the rule honest: it promises nothing it cannot see. Letting a marked post approve would put one
-person's agent in the place of the person.
+can refuse an approval from a personal agent only when the post says it came from one. A marker in
+the post's text says so, and the account the post comes from marks nothing. The spec treats an
+unmarked post as the person's own, because the scribe has no way to tell that an agent wrote it. Letting a marked post
+approve would put one person's agent in the place of the person.
 
 ### Filing reuses `directed-interaction` and `work-claiming`
 
-The scribe files an issue as pull request #140 files one: it opens the issue and does not claim
-it, so the issue reaches other roles through discovery. Where the work came from chat,
+The scribe files an issue under the rules pull request #257 adds for an Igor asked to file one:
+the scribe opens the issue and does not claim it, so the issue reaches other roles through
+discovery. Where the work came from chat,
 `work-claiming`'s *An issue created from chat points back to the chat* applies: the issue links
 the message, and the scribe looks for an issue that already links it before filing.
 
@@ -135,6 +135,6 @@ build:
 - **How an approval is recognised on Slack and on Linear.** Until that is decided, the
   scribe can record a decision from a Slack or Linear discussion only as `proposed`, and can file
   no work from one.
-- **How records are written.** A pull request per record puts a person's review between the
-  scribe and the repository, as lore has. A direct commit is faster, but writes to the default
+- **How a MADR reaches its repository.** A pull request puts a person's review between the scribe
+  and the repository, as lore has. A direct commit is faster, but writes to the default
   branch with no review, and needs a role action that does not exist.

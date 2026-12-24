@@ -3,11 +3,10 @@ record of what it decided. People brainstorm and decide together in a shared cha
 document. The scribe takes notes, writes each decision into the repository, and files the work
 a decision calls for once a person with authority confirms it. Tracked in #201.
 
-This change is gate one: the specification, reviewed alone before any code is written. Gate
-two is the implementation, on the same branch. The change is provisional. Decisions 1 to 9 are
-Adam's, as the project's owner (2026-10-16). Decision 5 names the team's lore repository
-because Adam answered that question on 2026-10-19. Decisions 10 to 23 follow from them and are for the reviewer to confirm. The
-questions under *Still open* need answers before gate two builds anything.
+This pull request's phase one is the specification, reviewed before any code is written. Phase two
+is the implementation, on the same branch. Decisions 1 to 9, 24 and 25 are settled. Decisions 10
+to 23 and 26 to 29 are choices made to carry those out, and are for the reviewer to confirm. The questions under
+*Still open* need answers before phase two builds anything.
 
 ## Decisions
 
@@ -38,8 +37,8 @@ questions under *Still open* need answers before gate two builds anything.
      drafted, `accepted` once a person with authority approves it, or `superseded by NNNN`.
      It holds the context, the options considered including any rejected alternative, the
      outcome, the consequences, and links to the discussion and to what was dispatched.
-   - An **OpenSpec change** dispatched from a decision cites the MADR in its Decisions section
-     instead of repeating it.
+   - An **OpenSpec change** dispatched from a decision links the MADR in the entries it
+     adds to `openspec/specs/<capability>/decisions.md`, instead of repeating it.
 
    *Rejected:* OpenSpec changes alone, which record only decisions that change required
    behaviour and lose the rest. *Also rejected:* MADRs alone, which nothing validates and no
@@ -65,16 +64,16 @@ questions under *Still open* need answers before gate two builds anything.
 
 **Following from those, for the reviewer to confirm:**
 
-10. **A summary is the scribe's own work, not a reply.** `directed-interaction`'s scenario *A
-    stranger's mention changes nothing* and its rule that a mention narrows what an Igor may do
-    govern the scribe's answers, not the summaries its role posts on a schedule. *Rejected:*
+10. **A summary is the scribe's own work, not a reply.** Two `directed-interaction` rules govern
+    the scribe's answers and not the summaries its role posts on a schedule: *Authority to instruct
+    is write access on the artifact* and *A mention narrows what an Igor may do*. *Rejected:*
     summaries only when asked, which would drop the intervals of decision 2.
 11. **Each discussion has a home repository, configured on the role, which holds its index and
     decides who has authority in the discussion.** A person on Discord, Slack or Linear has
     authority only through a configured mapping to a code-host account, as #160 decided for
     Discord.
 12. **The scribe does not claim an issue it files.** The issue reaches the role that works it
-    through discovery, as an issue filed on request does under pull request #140. This differs
+    through discovery, as an issue filed on request does under pull request #257. This differs
     from `work-claiming`'s Discord scenario, where the Igor asked for the work claims the issue
     it opens: the scribe files work for others.
 13. **A discussion is private unless its role declares it public, and a private discussion's
@@ -97,12 +96,12 @@ questions under *Still open* need answers before gate two builds anything.
     nothing, as `directed-interaction` requires of a mention. *Rejected:* answering a request
     with a summary that does not update the index, which would link an index that is out of
     date, against decision 3.
-16. **Confirming filed work takes authority over the repository the work concerns, whichever
-    tracker the issue is filed on.** Where it concerns no repository, authority is read on the
-    discussion's home repository. The claiming tracker, where an organization's Igors take their
-    claims (`work-claiming`), may be Linear, and an issue filed there lives in no repository,
-    so the repository has to come from the work. *Rejected:* membership of the
-    Linear team, which `directed-interaction` rejects for organizations as too coarse.
+16. **Confirming filed work takes authority over the repository the work concerns, even when the
+    issue is filed in another.** Where it concerns no repository, authority is read on the
+    discussion's home repository. A scribe files no issue when its role's claiming tracker, the
+    tracker the role is configured to take claims on, is Linear. `directed-interaction` does work
+    at a person's word only for a role whose claiming tracker is GitHub, even where that work
+    takes no claim.
 17. **The scribe works on no tracker item, so `work-claiming`'s claim-before-work rule does not
     govern its records or what it files.** That rule governs pickups of tracker items, and the
     scribe picks up none. *Rejected:* a `work-claiming` delta exempting the scribe, which would
@@ -132,11 +131,21 @@ questions under *Still open* need answers before gate two builds anything.
 25. **Summaries draw on the role's `budget_share`,** the ceiling on what the role may spend of
     its seats. Answers to people stay under `conversation_share`, a fraction of what
     `budget_share` allows.
+26. **Discord is the first surface.** The scribe reads a surface through its adapter, and
+    `docs/architecture.md` §5.1 puts the Discord adapter (#160) next after GitHub's. *Not chosen:*
+    Slack, which has no adapter issue, and Linear, whose adapter (#161) comes third.
+27. **A marker in a post's text marks it as a personal agent's output.** The account the post comes
+    from marks nothing, since an agent may post under its person's own account.
+28. **The index lives on a branch of its own in the discussion's home repository, and the scribe
+    pushes to it directly.** *Rejected:* a pull request for each change to the index, since the
+    index a summary links would be out of date until a person merged it. *Also rejected:* a commit
+    to the default branch, which holds the team's reviewed code. Where the home repository is the
+    team's lore repository, its branch protection would refuse the commit as well.
+29. **`summary_interval` in the role file sets how often the scribe summarises,** 24 hours unless
+    it is set.
 
 **Still open:**
 
-- **Which surface comes first:** Discord, Slack, or Linear documents and comments. Discord
-  already has an adapter issue (#160); Slack and Linear have none.
 - **Whether a discussion is a new surface role.** `surface-adapter` defines two surface roles,
   tracker and code host. `work-claiming` and `docs/architecture.md` also describe Discord as a
   surface that directs work but holds no claim, which neither of those roles covers. A
@@ -144,25 +153,24 @@ questions under *Still open* need answers before gate two builds anything.
   `surface-adapter` unchanged until that is decided. The answer covers more than the scribe:
   the inquisitor (#211), an Igor that asks the team the questions it must decide, and searches
   the scribe's record before asking, works in the same discussions.
-- **How the index file is stored and named, and how records are written.** A record could
-  reach the repository by pull request, as lore does, or by direct commit. No action in a
-  role's closed `allow` list commits to a default branch, so a direct commit needs a new one.
-  By pull request, a decision is approved twice, in the discussion and at merge, and which of
-  the two makes a MADR `accepted` is part of this question.
+- **How a MADR reaches its repository.** It could go by pull request, as lore does, or by direct
+  commit, which needs a new role action. By pull request, a decision is approved twice, in the
+  discussion and at merge, and which of the two makes a MADR `accepted` is part of this question.
+- **Who builds an OpenSpec change the scribe files.** Under pull request #150 a run
+  implements a change only through the issue that tracks it, and a change the scribe files has no
+  issue. Either the filed change gets
+  an issue, or this change says who builds it.
 - **Which `allow` actions write a record, post in a discussion, pin and propose lore.** None
-  of `role-config`'s closed set names them. The set includes `send`, but `role-config` does not
-  say what it sends, so it cannot be assumed to post in a discussion. Until they are named,
-  a scenario that says which action the role lacks has nothing to name.
+  of `role-config`'s closed set names them. None names pushing the index's
+  branch either. Until they are named, a scenario that says which action the role lacks has nothing
+  to name.
 - **How a person's approval is recognised on Slack and on Linear.** Decision 24 covers Discord
   only.
-- **How often the scribe summarises.**
 - **Whether the scribe's role may have a seat paid by API credits.** Such a seat would hold an API
   key whose calls are paid from a Claude Max plan's monthly API credits, and the Claude Console's
   spend limit would cap that key's spending. If it were the role's only seat, a busy channel could
   not use up the subscription seat the team's coding work draws on, and the scribe's calls would
   stop from when the credits ran out until the next month.
-- **How a post from a personal agent is marked as a proposal.** Until it is, the spec treats
-  an unmarked post as the person's own.
 - **Whose posts go into the record.** Anyone who can post in a channel can put an argument into
   a repository file, including someone with no authority.
 - **Through what action the scribe proposes a lore candidate.** `lore-from-corrections`
@@ -175,10 +183,9 @@ questions under *Still open* need answers before gate two builds anything.
   summary twice. Once the mechanism is chosen, a TLA+ model beside this spec checks it.
 - **How a role names the discussion it watches.** In `role-config`, a `sources` entry names a
   tracker and carries its query; a channel or a document is neither.
-- **What the first surface can do, measured.** Whether Discord gives a bot the content of
-  messages that do not mention it, which needs its Message Content intent (#160); whether a
-  Linear document can be read incrementally, from the last position handled, and whether Linear can pin; and whether a mention
-  of an Igor App on GitHub can be found at all (pull request #140, task 8.9). And on each
+- **What the surfaces can do, measured.** Whether Discord gives a bot the content of messages that
+  do not mention it, which needs its Message Content intent (#160). Whether a Linear document can
+  be read incrementally, from the last position handled, and whether Linear can pin. And on each
   surface, whether a message whose content was withheld can be told from an empty one.
 
 ## Why
@@ -213,22 +220,21 @@ None.
 
 ## Dependencies
 
-- **`directed-interaction`** (open change, extended by pull request #140) supplies the
-  authority rule, the mentions source through which a person asks the scribe something, and
-  filing an issue without claiming it.
+- **`directed-interaction`** (pull request #140) supplies the authority rule, the mentions source
+  through which a person asks the scribe something on GitHub, and `conversation_share`. That
+  source works as `surface-adapter`'s *A mention is found by reading the repositories, not by
+  search* says.
+- **`mention-work`** (pull request #257) supplies four rules: what work a mention may start, how an
+  Igor files an issue it does not claim, the `issue` action, and how a reply is matched against an
+  option the Igor recorded.
 - **`lore-from-corrections`** (open change) adds `propose-lore`, the role action that lets an
   Igor submit a lore candidate for review. It covers corrections only today.
-- **#160** builds the Discord adapter, if Discord comes first, and defines the mapping from a
+- **#160** builds the Discord adapter and defines the mapping from a
   Discord account to a code-host login that this change extends to each surface.
 - **Pull request #153** (`signed-publishing`) requires every post a model writes, for a role
   that lists the prose skill, to carry a valid prose footer, and sets rules for every commit
   Igor pushes. Once it lands, the scribe's summaries, filed issues and record commits must meet
   them.
-
-`directed-interaction` states in its proposal that an Igor replies only when addressed, but no
-requirement there states it. This change cites the requirements that do exist: *A mention
-narrows what an Igor may do and claims nothing*, and the scenario *A stranger's mention changes
-nothing*.
 
 ## Impact
 
