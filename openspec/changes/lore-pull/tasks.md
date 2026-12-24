@@ -59,17 +59,23 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
       # within the next poll interval.
       ExecReload=/bin/kill -HUP $MAINPID
       ```
+- [ ] 1.5a A `SIGHUP` that arrives while a fetch runs starts one more fetch as soon as that one ends,
+      however many signals arrived meanwhile
 - [ ] 1.6 Measure on a Linux host: the processes of four roles fetching into their own refs and
       checking out their own worktrees of one repository at the same moment, a hundred times,
       counting lock failures; and how long one fetch of the lore repository takes. Record both figures, with
       the date and the script's commit, in `openspec/specs/lore-pull/decisions.md`: add a
-      Rationale entry *A failed fetch opens no condition* that holds them as its Evidence line
+      Rationale entry *A failed fetch opens no condition* that holds them as its Evidence line.
+      Where one process fails on a lock three times in a row, change the specification before
+      building task 1.3, so that the failing git command is retried before the failure counts
 - [ ] 1.7 Test, with the shipped compose file and #192's image, the scenario *Compose forces a
       fetch the same way*: `docker compose kill -s HUP <service>` reaches `igor serve` through
       `tini`, and `igor serve` fetches and keeps running
-- [ ] 1.8 Pass `-c safe.directory=<checkout>` to every git command in the checkout and the
-      process's worktree, because #192's image sets
-      `safe.directory` in the system-wide git configuration, which these commands do not read. Test it in a checkout owned by another user, and test under the shipped
+- [ ] 1.8 Pass `-c safe.directory=<checkout>` to every git command of tasks 1.3, 2.1 and 2.2, because
+      #192's image sets `safe.directory` in the system-wide git configuration, which those commands
+      do not read, and without it git refuses a checkout that another user owns. Any other git command in the checkout, such as the `rev-parse` that loads the
+      configuration, reads that configuration, as the scenario *A git call in the lore checkout keeps
+      the host's configuration* of `worker-user` (#175) requires. Test the option in a checkout owned by another user, and test under the shipped
       compose file that the image's user can write the checkout's `.git`, and under the shipped
       systemd unit that the service can write it too, with the `ReadWritePaths` that
       `worker-user` (#175) leaves in the unit
@@ -106,9 +112,9 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
       probe fails. Change the decryption code that `seat-files` (#171) builds, which reads the key
       file on each lore read, to use the key held in memory
 - [ ] 2.4 Each cycle report names the commit applied
-- [ ] 2.4a Change the sweep of `one-process-per-role` (#242), which reclaims the working trees a
-      dead process left, so that it skips `.igor/worktrees/<role>`; test that such a worktree, older than the age
-      at which #242's sweep reclaims a tree, survives a start
+- [ ] 2.4a Test that a worktree at `.igor/worktrees/<role>`, older than the age at which the sweep of
+      abandoned worker trees reclaims one, survives a start. The sweep removes only directories
+      named with the prefix of a worker's tree, so it needs no change
 - [ ] 2.5 Tests: the scenarios of every requirement from *A process applies one lore commit at a
       time, whole* through *A stuck working tree is tried again at each cycle start*
 
@@ -125,8 +131,8 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
       check, the process exits with status 1, which the supervisor restarts, not with 78, the
       status of a refused start
 - [ ] 3.1a Until the process has taken over its role, which `one-process-per-role` (#242, built
-      before this change) specifies, write no row of `lore:config:<role>` or `lore:read:<role>`
-      to the execution log, post no seat notice and create no notice record. Keep in memory
+      before this change) specifies, write no condition row to the execution log, not even
+      for a seat's `seat:<id>:decrypt`, move no `applied` ref, post no seat notice and create no notice record. Keep in memory
       what its reads would have written until then, and write it at the first cycle start as
       the serving process. A
       process that never takes over writes none of it. Tests: the scenarios of *A process
@@ -141,7 +147,8 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
       on the applied commit with no condition. A passing
       read moves `applied` to it. A refused read keeps the commit `applied` names, with the seats
       task 4.1 leaves out, and opens `lore:config:<role>` where it is not open. Its report
-      names the commit, the file and the check and quotes no value from the file, and its row in
+      names the commit, the check, and the file or, for the App check, the repository that failed it,
+      and quotes no value from a file, and its row in
       the execution log records the refused commit. A passing read clears it in two cases. One: the commit read is the
       refused one or descends from it (`git merge-base --is-ancestor <refused> <read>`). Two: the
       commit read is the process's fetched head, the fetch that brought it started after the
@@ -183,6 +190,13 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
       ```
 
       Tests: the scenarios of `lore-store`'s *The lore destination is configured and bounded*
+- [ ] 3.5b Cap the number of workers run at once at the `workers` the process started with, until it
+      restarts. While the applied commit's `workers` is higher, each cycle report says so, in these
+      words, which may be reworded:
+
+      ```text
+      workers is now <new>, but this Igor started with <old> and runs at most that many at once until it is restarted.
+      ```
 - [ ] 3.6 Tests: the scenarios of every requirement from *`igor serve` starts on the newest commit
       that passes* through *`lore:read:<role>`'s report quotes nothing from the
       server*, and of *Processes apply new
@@ -279,7 +293,8 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
       user must be able to write the lore checkout's `.git`, that local edits on the server are
       not applied by `igor serve`, and that `igor run` on the server reads the shared checkout,
       which nothing updates, so a person pulls it before a run by hand. It says that a new key put
-      in the file `seatKey` names is read only when the Igor restarts. Remove every sentence
+      in the file `seatKey` names is read only when the Igor restarts, and that a raised `workers`
+      takes effect only then. Remove every sentence
       saying that a lore change reaches the server only once a person pulls it, or needs a
       restart; a change to the unit's environment file still needs a restart
 - [ ] 6.3 In `docs/deployment.md`, replace the sentence `seat-files` (#171) writes, that a seat

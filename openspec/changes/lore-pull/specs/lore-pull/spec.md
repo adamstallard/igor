@@ -17,10 +17,8 @@ its configuration, role files, seat files and lore entries. One commit holds the
 and lore entries, is always the root of the lore checkout, as `lore-store`'s *The lore destination
 is configured and bounded* requires. A *pull* is a fetch and the lore read that follows it. The *configuration in
 force* is the one the process's last passing lore read loaded, without any seat whose file a commit fetched since then deletes or lacks; the requirement *A
-removed seat stays out until a passing read holds it* says how long such a seat stays out. The *startup checks* are the checks a starting `igor serve` makes on
-what a commit's files say: validation of the configuration, role and seat files, and the check
-that the role's App can act on every repository those files have the role work and, by a
-requirement of this capability, on the lore repository. A cycle start is a *local fault* where
+removed seat stays out until a passing read holds it* says how long such a seat stays out. The *startup checks* are the checks a commit must pass to be applied, listed in *The startup checks are the checks a lore
+read makes*. A cycle start is a *local fault* where
 its lore read fails for a local reason, as *A read failed by git or the filesystem refuses no
 commit* defines that, or where the process's own working tree cannot be made to match the applied commit
 again after a read that was refused or failed. The *state branch* is the branch of the lore repository that holds Igor's
@@ -65,8 +63,8 @@ serving record, the record `role-process` has a serving process keep.
 ### Requirement: Each process keeps a fetched ref and an applied ref
 
 Each process SHALL keep two refs of its own in the lore checkout, named by its role, that survive a
-restart: the *fetched* ref, which each fetch moves, and the *applied* ref, which names the last
-commit whose lore read passed.
+restart: the *fetched* ref, which each fetch moves, and the *applied* ref, which
+a passing lore read moves to the commit it read.
 
 #### Scenario: The refs survive a restart
 
@@ -127,7 +125,8 @@ fetched ref, and change no file in any working tree.
 
 A fetch still running when the next is due SHALL be ended and count as failed. While no
 configuration is in force, as before a start's first lore read, a fetch SHALL be ended once it
-has run for the default poll interval, the one a role gets that sets none.
+has run for the interval `--poll` gives, or, where that option is not set, for the default poll
+interval, which a role has when its file sets no interval.
 
 #### Scenario: A hung fetch is ended when the next is due
 
@@ -137,20 +136,26 @@ has run for the default poll interval, the one a role gets that sets none.
 #### Scenario: A hung fetch at start is ended
 
 - **WHEN** the fetch a starting process makes before its first lore read gets no answer
-- **THEN** the process ends it after the default poll interval and counts it as failed, and the
+- **THEN** the process ends it after the interval `--poll` gives, or else the default poll interval, and counts it as failed, and the
   start goes on to its first lore read
 
 ### Requirement: A failed fetch opens no condition
 
-A fetch that fails, for any reason, SHALL open no condition; the process SHALL stay on the commit its applied ref names and SHALL fetch again when the next fetch is due. Each cycle report made after a
+A fetch that fails, for any reason, SHALL open no condition and leave the fetched ref where it was,
+and the process SHALL fetch again when the next fetch is due. Each cycle report made after a
 failed fetch, until a fetch succeeds, SHALL say how long ago the process's last successful fetch
-was, or "none since start" where none has.
+was, or "none since start" where none has succeeded.
 
 #### Scenario: A failed fetch keeps the process on the commit it has
 
 - **WHEN** fetches fail because GitHub does not answer, for three poll intervals
 - **THEN** the process keeps applying the commit it applied before, opens no condition, and each
   cycle report until a fetch succeeds says when its last fetch succeeded, or "none since start"
+
+#### Scenario: A commit fetched before a failed fetch is still applied
+
+- **WHEN** one fetch brings a commit that passes, and the next fetch fails before a cycle starts
+- **THEN** the next cycle start applies that commit
 
 ### Requirement: `igor serve` refuses an upstream not on GitHub over HTTPS
 
@@ -362,11 +367,11 @@ on the commit it applied, open no condition for the read and read again at the n
 - **AND** it takes no new item until Igor can mint an App token again, as the scenario *A credential refused mid-run stops new work and
   recovers* of `surface-adapter`'s *An Igor that cannot act as its App does not start* says
 
-### Requirement: A start whose App check GitHub does not complete exits 1
+### Requirement: A start ended by an outage does not fall back
 
-At start, where a startup check cannot finish because GitHub did not answer it, or refused the
-App's credential, the process SHALL exit with status 1, with no fallback to the applied commit, as
-`stuck-conditions`' *A start failed by an outage or a refused credential exits 1* says.
+Where `stuck-conditions`' *A start failed by an outage or a refused credential exits 1* ends a
+start because GitHub did not complete a startup check, the process SHALL exit without
+trying the applied commit, because GitHub would not complete that commit's check either.
 
 #### Scenario: A start GitHub does not answer exits 1, with no fallback
 
@@ -424,9 +429,9 @@ of use, as *A seat removal holds across a restart* says.
 ### Requirement: A process records nothing until it serves its role
 
 Until a starting process has taken over its role, as `role-process`'s *A process takes over its
-role with one conditional write* has it do, it SHALL NOT open or clear `lore:config:<role>` or
-`lore:read:<role>`, post a seat notice or create a notice record, because it may yet stand aside
-for another server's process of the role. 
+role with one conditional write* has it do, it SHALL NOT open or clear any condition, move its
+applied ref, post a seat notice or create a notice record, because it may yet stand aside for
+another server's process of the role.
 
 #### Scenario: A process that stands aside has written nothing
 
@@ -435,11 +440,17 @@ for another server's process of the role.
 - **THEN** it has opened no `lore:config:backend`, posted no seat notice and created no notice
   record
 
+#### Scenario: A process that stands aside opens no seat condition
+
+- **WHEN** a `backend` process on a second server cannot decrypt `seats/bob.yaml` at its first
+  lore read, and never takes over because another server's process serves `backend`
+- **THEN** it has not opened `seat:bob:decrypt`
+
 ### Requirement: A process that starts serving writes what it held back
 
 A process's first cycle start as the serving process of its role SHALL write, in the order
-they arose, every condition opening or clearing, seat notice and notice record it held back since
-it started.
+they arose, every condition opening or clearing, seat notice, notice record and move of its applied
+ref that it held back since it started.
 
 #### Scenario: A refusal at start is recorded once the process serves
 
@@ -448,12 +459,19 @@ it started.
 - **THEN** its first cycle start as the serving process opens `lore:config:<role>`, naming the
   refused commit
 
+#### Scenario: A process that dies before it serves loses no seat notice
+
+- **WHEN** a starting process's first lore read passes a commit that changes `seats/bob.yaml`, and
+  the process crashes before it takes over its role
+- **THEN** the applied ref still names the commit before that change, and the next process of the
+  role that starts from the same checkout and serves posts the notice of the change
+
 ### Requirement: A seat removal holds across a restart
 
-Whichever commit a starting process starts on, every seat whose file a fetched commit deletes or
-lacks SHALL stay
-out of the configuration in force, as *A removed seat stays out until a passing read holds it*
-says of a running process.
+Whichever commit a starting process starts on, every seat whose file its fetched commit lacks, or
+a commit between its applied and its fetched commit deletes, SHALL stay out of the
+configuration in force until a passing read holds that file, as *A removed seat stays out until a
+passing read holds it* says of a running process.
 
 #### Scenario: A restart whose fetch fails keeps a seat removal
 
@@ -533,33 +551,58 @@ configuration and SHALL NOT exit.
 
 - **WHEN** the App is uninstalled from a repository the role works, at a commit that passed
   before, while GitHub still accepts the App's credential
-- **THEN** the next cycle start's read is refused, and `lore:config:backend` opens
+- **THEN** the next cycle start's read is refused, and `lore:config:backend` opens, its report
+  naming the repository
 - **AND** once the App is installed on the repository again, the next read of that commit passes
   and clears the condition
 
-### Requirement: A cycle start repeats only the startup checks
+### Requirement: The startup checks are the checks a lore read makes
 
-A cycle start's lore read SHALL make the startup checks and no other check that a starting `igor
-serve` makes: no check of the server itself or of a seat's token, and none that makes a model
-call.
+Each lore read, at start and at each cycle start, SHALL make the *startup checks*, which are these
+two and no others:
+
+- the commit's configuration, role and seat files pass the validation that loading them makes;
+- the role's App can act on every repository the role works and on the lore repository, as
+  `surface-adapter`'s *An Igor that cannot act as its App does not start* judges it.
 
 #### Scenario: A cycle start makes no model call to check its configuration
 
 - **WHEN** a process whose start made a check that spends a model call starts a later cycle
 - **THEN** that cycle start's lore read makes no model call
 
-### Requirement: The App's access to the lore repository is a startup check
-
-The startup checks SHALL include that the role's App can read the lore repository, judged as
-`surface-adapter`'s *An Igor that cannot act as its App does not start* judges a repository the
-role works, so that an App removed from the lore repository shows as a condition, which its
-failing fetches alone would not open.
-
 #### Scenario: An App that lost the lore repository refuses the read
 
 - **WHEN** the App is uninstalled from the lore repository while GitHub still accepts its
   credential
 - **THEN** the next cycle start's read is refused, and `lore:config:<role>` opens
+
+### Requirement: Any other start check refuses a start with no fallback
+
+A check that refuses a start and is not one of the startup checks, such as a check of the server
+or `visibility-guard`'s comparison of the repositories' visibility, SHALL be made only at start.
+Where it fails, the process SHALL NOT fall back to the applied commit.
+
+#### Scenario: A private source beside a public lore repository refuses a restart
+
+- **WHEN** a running process applies a commit that adds a private repository to the role's
+  sources, the lore repository is public, and the process then restarts
+- **THEN** the restarted process refuses to start, as `visibility-guard`'s *A role whose sources
+  name a private repository does not start against a public store* says, and does not fall back
+
+### Requirement: A raised `workers` adds slots only at the next start
+
+Where a commit applied by a running process raises the role's `workers` above the number the
+process started with, the process SHALL keep to the number it started with until it restarts,
+because only a start checks a worker slot's Unix user. This is an exception to
+`role-process`'s *A role's workers run at once, each in a slot of its own*. Until then,
+each cycle report SHALL say that the raise waits for a restart.
+
+#### Scenario: A raise waits for a restart
+
+- **WHEN** a process started with `workers: 1` applies a commit that sets `workers: 3`
+- **THEN** it goes on running one worker at a time, and each cycle report says that the raise
+  waits for a restart
+- **AND** once restarted, with its start checks passed, it runs up to three at once
 
 ### Requirement: A worker's run keeps the commit its cycle applied
 
@@ -624,10 +667,11 @@ commit it names.
 - **THEN** the process's refused read of the later commit opens `lore:config:backend`, and the
   condition names the later commit
 
-### Requirement: `lore:config:<role>`'s report names commit, file and check
+### Requirement: `lore:config:<role>`'s report says what failed
 
-The report of `lore:config:<role>` SHALL name the refused commit, the file whose content failed a
-check and that check, and SHALL quote no value from the file.
+The report of `lore:config:<role>` SHALL name the refused commit, the startup check it failed and
+what failed it: the file, or, for the App check, the repository the App cannot act on. It SHALL
+quote no value from a file.
 
 #### Scenario: The report quotes no value from the refused file
 
@@ -896,10 +940,16 @@ as it applies any fetch. The signal SHALL NOT end the process or interrupt a wor
 
 #### Scenario: A SIGHUP during start does not end the process
 
-- **WHEN** `igor serve` receives `SIGHUP` after it has installed its handler and before its first
-  cycle
-- **THEN** it keeps starting; the fetch its start makes anyway answers the signal, and no second
-  fetch is required
+- **WHEN** `igor serve` receives `SIGHUP` after it has installed its handler and before the
+  fetch its start makes has begun
+- **THEN** it keeps starting, and that fetch answers the signal, so no second fetch is required
+
+#### Scenario: A SIGHUP during a fetch is answered by a new fetch
+
+- **WHEN** a commit is merged after a fetch began, and the process receives `SIGHUP` while that
+  fetch still runs
+- **THEN** the process fetches again as soon as the running fetch ends, and that fetch brings the
+  commit
 
 #### Scenario: A SIGHUP forces a fetch
 
@@ -1030,10 +1080,10 @@ that is another person.
 
 ### Requirement: An added seat file's notice mentions the owner it names
 
-For an added file Igor SHALL mention the owner the file names. Where the file is added back at a
-path a removed seat file held, Igor SHALL also mention the owner the removed file last named, as
-`seat-budget`'s *A seat file added back also tells the owner it last named* requires, and SHALL
-mention both even where *A notice skips an owner who opened and pushed the change* would skip one.
+For an added file Igor SHALL mention the owner the file names. Where `seat-budget`'s *A seat file
+added back also tells the owner it last named* applies, Igor SHALL mention both the added
+file's owner and the removed file's last owner, and *A notice skips an owner who opened and pushed
+the change* SHALL skip neither.
 
 #### Scenario: A seat file added back from history is announced
 

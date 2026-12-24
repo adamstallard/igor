@@ -12,9 +12,8 @@
   container reaches `igor serve` only if that init passes it on, which `tini` does.
   Evidence: tini's README says "All Tini does is spawn a single child (Tini is meant to be run in a container), and wait for it to exit all the while reaping zombies and performing signal forwarding", read on 2026-12-23, https://github.com/krallin/tini
 - **Rationale: A seat notice goes where its change landed.**
-  Igor keeps no record of which pull request brought which commit. It asks GitHub for the pull
-  requests associated with the changing commit, and a commit GitHub associates with none gets
-  the notice as a commit comment.
+  Igor keeps no record of which pull request brought which commit, so it asks
+  GitHub, which can answer that for any commit.
   Evidence: GitHub's REST documentation of "List pull requests associated with a commit" says the endpoint "Lists the merged pull request that introduced the commit to the repository", read on 2026-12-23, https://docs.github.com/en/rest/commits/commits
 - **Rationale: A state-branch record keeps a seat notice from posting twice.**
   The record is created by a write that sends no `sha`, the parameter naming the version of the
