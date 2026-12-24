@@ -263,8 +263,6 @@ the command SHALL report that role's App check as unchecked.
 
 - **WHEN** a role's App is not installed on a repository the role works or on the lore repository
 - **THEN** it is reported as a finding naming that role and that repository
-- **AND** where *A public log does not name a private repository* applies, the finding gives the
-  repository's position instead of its name
 
 #### Scenario: A role's App lacks a permission
 
@@ -327,32 +325,6 @@ whose token cannot be read, the report SHALL name the command that covers it, he
 
 - **WHEN** a seat names a token source
 - **THEN** the report says the token was not checked and names `igor budget`, which reads it
-
-### Requirement: A public log does not name a private repository
-
-Where the command runs in CI, which a set `CI` variable shows, and the lore repository is public, the
-report SHALL refer to a private repository a role works by the position of the role's first `sources`
-entry that names it, never by its name, because anyone can read the log.
-
-#### Scenario: A finding about a private repository in a public log
-
-- **WHEN** the command runs in CI on a public lore repository, and a role's App is not installed on a
-  private repository, which the role's second `sources` entry names and its first does not
-- **THEN** the finding names the role and says that the repository is the one in its second `sources`
-  entry
-- **AND** no line of the report holds that repository's name, not even a line quoting another check's
-  message
-
-#### Scenario: A repository whose visibility cannot be read
-
-- **WHEN** the command runs in CI, and it cannot read whether a repository a role works is private
-- **THEN** the report treats that repository as private
-- **AND** where it cannot read whether the lore repository is public, it treats it as public
-
-#### Scenario: A log that is not public
-
-- **WHEN** the command runs outside CI, or the lore repository is private
-- **THEN** a finding names the repository
 
 ### Requirement: Report text cannot start a workflow command
 

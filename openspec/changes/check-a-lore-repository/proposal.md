@@ -78,12 +78,14 @@ the executable half executable, and says which half is not — see *What this do
 ## What Changes
 
 **One new command, `igor doctor`, and one new capability, `setup-check`.** The command reports
-on a configured lore repository and changes nothing. Fifteen requirements: one for the command,
+on a configured lore repository and changes nothing. Fourteen requirements: one for the command itself, which
+reports everything in one run over one checkout,
 seven for what it checks (roles, direct pushes to the default branch, required approvals, the
 reconciliation workflow, the state branch, whether each role can push to it, and each role's App),
-three more rules, and one for each of the four constraints issue #110 states. The three rules are
-that the command invokes Igor's existing checks and validates without reading a secret, that a
-public log names no private repository, and that report text cannot start a workflow command. The four constraints are described below: it never repairs, every
+two more rules, and one for each of the four constraints issue #110 states. The two rules are
+that the command invokes Igor's existing checks, validating the configuration without reading the
+value of any secret it names, and that no line of the report can be taken by GitHub Actions for one
+of its `::` commands, which a crafted file name in a CI log could otherwise inject. The four constraints are described below: it never repairs, every
 finding names its remedy, a check that cannot be made is skipped, and the exit status tells a
 finding from a clean run.
 

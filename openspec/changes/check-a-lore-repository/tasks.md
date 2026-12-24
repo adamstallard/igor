@@ -1,10 +1,11 @@
 ## 1. The agreement (gate one — this pull request)
 
-- [x] 1.1 Fifteen `setup-check` requirements: the command; one for each thing it checks (roles,
+- [x] 1.1 Fourteen `setup-check` requirements: the command; one for each thing it checks (roles,
       direct pushes, required approvals, the reconciliation workflow, the state branch, whether each
-      role can push to it, and each role's App); three further rules (existing checks invoked,
-      validating with no secret read; no private repository named in a public log; report text that
-      cannot start a workflow command); and the four constraints:
+      role can push to it, and each role's App); two further rules (existing checks invoked, with
+      the configuration validated and no secret's value read; no report line that GitHub Actions would
+      run as one of its `::` commands); and the four
+      constraints:
       the command changes nothing, every finding names its remedy and who performs it, a check that
       cannot be made is skipped and said, and the exit status tells a finding from a clean run
 - [x] 1.2 Say which rows of `docs/deployment.md`'s "When something is wrong" table become
@@ -117,12 +118,6 @@
 - [ ] 3.8 Every credentialled check degrades individually: one unreadable endpoint skips one
       check, not the run. Test: *The code host does not answer a check* and *A check that depends on a failed
       one*
-- [ ] 3.9 Where the `CI` variable is set and the lore repository is public or its visibility cannot be
-      read, hide private repositories' names in every line of the report. That covers each
-      repository a role works that is private or whose visibility cannot be read: write the position of
-      the role's first `sources` entry that names it instead of its name. `isPublic` in
-      `src/github.ts` reads a repository's visibility. Test: each scenario of *A public log does not
-      name a private repository*
 
 ## 4. The report and the exit status
 
