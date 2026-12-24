@@ -1,3 +1,10 @@
+## Purpose
+
+Let a team brainstorm and decide together in a shared discussion while the scribe keeps the record.
+The scribe is an Igor, an AI teammate with one configured role. It summarises the discussion,
+writes each decision into a repository, answers from that record, and suggests the work a decision
+calls for. It files a piece of work once a person with authority confirms that work.
+
 ## ADDED Requirements
 
 ### Requirement: A discussion has a home repository, which decides who has authority in it
@@ -7,15 +14,18 @@ Each discussion SHALL have a home repository, which the role configures and whic
 discussion's index. A person SHALL have authority in the discussion when
 `directed-interaction`'s authority rule grants them authority over that home repository.
 
-On a surface that is not the code host, the scribe SHALL find the person's code-host account
-through the configured mapping from surface accounts to code-host logins that #160 defines for
-every Igor taking requests on Discord, extended to each surface the scribe watches.
-
 #### Scenario: Authority in a discussion is authority over its home repository
 
 - **WHEN** a person has write access to a discussion's home repository and asks the scribe for
   a summary
 - **THEN** the scribe treats them as having authority in the discussion
+
+### Requirement: Authority off the code host is read through a mapped account
+
+On a surface that is not the code host, the scribe SHALL find the person's code-host account
+through a configured mapping from surface accounts to code-host logins. Issue #160 defines that
+mapping for every Igor taking requests on Discord, and the scribe SHALL use one of the same kind
+for each surface it watches.
 
 #### Scenario: A person with no mapping
 
@@ -23,30 +33,11 @@ every Igor taking requests on Discord, extended to each surface the scribe watch
   summary
 - **THEN** the scribe treats them as having no authority
 
-### Requirement: A scribe summarises a discussion at intervals or when asked, within a declared budget
+### Requirement: A scribe summarises a discussion at intervals or when asked
 
 The scribe SHALL summarise the discussion at intervals, and when a person with authority asks.
-A request moves the next scheduled summary earlier. That summary is the one the schedule would
-have produced, and later summaries keep their schedule. The scribe SHALL NOT post in response
-to an individual message that does not address it. It posts in the discussion only its
-summaries, its answers to people who address it, and the notices other requirements here call
-for. Its summaries SHALL draw on a budget declared for them, and SHALL stop when that
-budget is spent.
-
-A summary is the scribe's own work, posted on its schedule. `directed-interaction`'s rule that
-a stranger's mention gets no reply (*A stranger's mention changes nothing*) and its rule that a
-mention narrows what an Igor may do govern the scribe's answers to people. Neither governs a
-summary, which answers nobody, even when a request brought it forward.
-
-A summary SHALL say which messages it could not read, where the surface withheld their content.
-Where the scribe cannot tell whether content was withheld, the summary SHALL say that some
-content may be missing, and SHALL NOT say that every message was read.
-
-#### Scenario: A busy discussion is summarised, not answered message by message
-
-- **WHEN** many messages arrive in a watched discussion between two summaries
-- **THEN** the scribe posts nothing in response to them individually
-- **AND** its next summary covers them
+A request brings the next scheduled summary forward, so none is posted at that summary's original
+time, and later summaries keep their schedule.
 
 #### Scenario: A person with authority asks for a summary
 
@@ -59,10 +50,46 @@ content may be missing, and SHALL NOT say that every message was read.
 - **WHEN** a person without authority asks the scribe for a summary
 - **THEN** no summary is posted on account of the request
 
+### Requirement: The scribe posts nothing for a message not addressed to it
+
+The scribe SHALL NOT post in response to an individual message that does not address it. It
+posts in the discussion only its summaries, its answers to people who address it, and the
+suggestions and notices other requirements here call for.
+
+#### Scenario: A busy discussion is summarised, not answered message by message
+
+- **WHEN** many messages arrive in a watched discussion between two summaries
+- **THEN** the scribe posts nothing in response to them individually
+- **AND** its next summary covers them
+
+### Requirement: Summaries draw on a declared budget
+
+The scribe's summaries SHALL draw on a budget declared for them, and SHALL stop when that
+budget is spent.
+
 #### Scenario: Budget spent
 
 - **WHEN** the budget declared for summaries is spent
-- **THEN** the scribe posts no further summary until the budget allows
+- **THEN** the scribe posts no further summary until that budget has room again
+
+### Requirement: A summary is the scribe's own work and answers nobody
+
+A summary is the scribe's own work, posted on its schedule. It SHALL answer nobody, even when a
+request brought it forward. Two `directed-interaction` rules therefore apply to the scribe's
+answers and not to its summaries: the rule that a stranger's mention gets no reply (*A stranger's
+mention changes nothing*), and the rule that a mention narrows what an Igor may do.
+
+#### Scenario: A summary brought forward is still scheduled work
+
+- **WHEN** a person with authority mentions the scribe to ask for a summary, and it posts the
+  next scheduled summary early
+- **THEN** the rule that a mention narrows what an Igor may do does not limit that summary
+
+### Requirement: A summary says what it could not read
+
+A summary SHALL say which messages it could not read, where the surface withheld their content.
+Where the scribe cannot tell whether content was withheld, the summary SHALL say that some
+content may be missing, and SHALL NOT say that every message was read.
 
 #### Scenario: Unreadable messages are named
 
@@ -108,9 +135,22 @@ candidate only where its role grants that action.
 
 The scribe SHALL keep one index per discussion, as a file in the discussion's home repository.
 Where the surface allows pinning, the scribe SHALL pin a link to the index in the discussion.
-The index SHALL list:
 
-- each decision, in one line linking its MADR, wherever that MADR lives;
+#### Scenario: Someone joining finds the record
+
+- **WHEN** a person joins a discussion on a surface that allows pinning
+- **THEN** the pinned link leads to the index
+
+#### Scenario: A surface without pinning
+
+- **WHEN** the surface does not allow pinning
+- **THEN** the index is reached through the link in the latest summary
+
+### Requirement: An index lists decisions, open questions and dispatched work
+
+A discussion's index SHALL list:
+
+- each decision, in one line linking its MADR, the file that records it, wherever that MADR lives;
 - each open question, with the person who owns it, or a note that nobody owns it yet;
 - each issue or OpenSpec change dispatched, with its link.
 
@@ -127,22 +167,12 @@ The index SHALL NOT restate a decision's reasoning, which belongs to its MADR.
 - **WHEN** the scribe records an open question
 - **THEN** the index names the person who owns it, or says that nobody owns it yet
 
-#### Scenario: Someone joining finds the record
-
-- **WHEN** a person joins a discussion on a surface that allows pinning
-- **THEN** the pinned link leads to the index
-
-#### Scenario: A surface without pinning
-
-- **WHEN** the surface does not allow pinning
-- **THEN** the index is reached through the link in the latest summary
-
 #### Scenario: A decision recorded in another repository
 
 - **WHEN** a discussion's decision is recorded in a repository other than its home repository
 - **THEN** the index line links the MADR in that other repository
 
-### Requirement: Each decision is one MADR, accepted only on approval
+### Requirement: Each decision has a MADR of its own
 
 Each decision SHALL be recorded in its own MADR (Markdown Architectural Decision Record), a
 numbered file such as `docs/decisions/NNNN-title.md`. A MADR SHALL hold:
@@ -153,18 +183,18 @@ numbered file such as `docs/decisions/NNNN-title.md`. A MADR SHALL hold:
 - the outcome and its consequences;
 - links to the discussion and to whatever was dispatched from it.
 
-The scribe SHALL write a MADR as `proposed`. It SHALL mark the MADR `accepted` only when a person
-with authority over the repository holding the MADR, under `directed-interaction`'s rule,
-approves it, and SHALL record who approved. A decision that reverses an accepted one SHALL be a
-new MADR. Once that new MADR is accepted, the earlier MADR's status SHALL become `superseded by`
-the new one's number.
-
 #### Scenario: A drafted decision is proposed, with every part
 
 - **WHEN** the scribe records a decision the discussion reached
 - **THEN** its MADR has status `proposed`
 - **AND** it holds the context, the options with any rejected alternative and why, the outcome,
   the consequences, and a link to the discussion
+
+### Requirement: A MADR is accepted only on approval
+
+The scribe SHALL write a MADR as `proposed`. It SHALL mark the MADR `accepted` only when a person
+with authority over the repository holding the MADR, under `directed-interaction`'s rule,
+approves it, and SHALL record who approved.
 
 #### Scenario: Approval accepts a decision
 
@@ -176,6 +206,11 @@ the new one's number.
 
 - **WHEN** a person without authority over that repository approves a `proposed` MADR
 - **THEN** its status stays `proposed`
+
+### Requirement: A reversal takes effect only once accepted
+
+A decision that reverses an accepted one SHALL be a new MADR. Once that new MADR is accepted, the
+earlier MADR's status SHALL become `superseded by` the new one's number.
 
 #### Scenario: A reversal supersedes only once accepted
 
@@ -205,11 +240,6 @@ The scribe SHALL treat a discussion as private unless its role declares it publi
 write any record from a private discussion, a MADR or an index, into a public repository, and
 SHALL say in the discussion that the record was refused and why.
 
-An issue or OpenSpec change the scribe files in a public repository from a private discussion
-SHALL link the discussion and SHALL NOT quote it. In a discussion declared public, the scribe
-SHALL answer and summarise only from records in public repositories and from a public lore
-store.
-
 #### Scenario: A private discussion's decision concerns a public repository
 
 - **WHEN** a decision in a discussion not declared public concerns a public repository
@@ -224,10 +254,20 @@ store.
 - **AND** the scribe says in the discussion that the index was refused because the repository
   is public
 
+### Requirement: Work filed in public never quotes a private discussion
+
+An issue or OpenSpec change the scribe files in a public repository from a private discussion
+SHALL link the discussion and SHALL NOT quote it.
+
 #### Scenario: Work filed in a public repository from a private discussion
 
 - **WHEN** a confirmed issue from a discussion not declared public lands in a public repository
 - **THEN** the issue links the discussion and quotes nothing from it
+
+### Requirement: A public discussion never gets a private record
+
+In a discussion declared public, the only records the scribe SHALL draw on, for an answer or a
+summary, are those in public repositories and in a public lore store.
 
 #### Scenario: A public discussion asks about a private record
 
@@ -260,32 +300,33 @@ or HTML of its own.
 ### Requirement: The scribe files work only after a person with authority confirms it
 
 The scribe SHALL suggest each issue or OpenSpec change in the discussion, and SHALL file it only
-after a person with authority, under `directed-interaction`'s rule, confirms it. Authority is
-read on the repository the work concerns, whichever tracker the issue is filed on. That holds
-when the claiming tracker, where the organization's Igors take their claims, is not the code
-host. Where the work concerns no repository, authority is read on the discussion's home
-repository. Whether the role
+after a person with authority, under `directed-interaction`'s rule, confirms it. Whether the role
 may file at all is decided by the action rules pull request #140 adds to `directed-interaction`
 and by `task-execution`'s allow list, and a confirmation changes neither.
-
-The scribe SHALL NOT claim an issue it files. Once filed, the dispatch SHALL be added to the
-index and to the MADR it came from.
-
-The scribe's records, and the issues and OpenSpec changes it files, are not work on a tracker
-item. `work-claiming`'s rule that an Igor claims an item before producing an artifact for it
-governs pickups of tracker items, and the scribe picks up none.
 
 #### Scenario: A confirmed issue is filed
 
 - **WHEN** the scribe suggests an issue and a person with authority over the target repository
   confirms it
-- **THEN** the scribe files the issue without claiming it
-- **AND** the index and the MADR link it
+- **THEN** the scribe files the issue
 
 #### Scenario: Unconfirmed work is not filed
 
 - **WHEN** the scribe has suggested an issue and nobody with authority has confirmed it
 - **THEN** nothing is filed
+
+#### Scenario: Confirmation cannot widen the role
+
+- **WHEN** a person with authority confirms a dispatch whose filing action the scribe's role
+  does not grant
+- **THEN** the scribe does not file it, and says which action its role lacks
+
+### Requirement: Confirming work takes authority over its repository
+
+The scribe SHALL read a confirming person's authority on the repository the work concerns,
+whichever tracker the issue is filed on. That holds even when the claiming tracker, where the
+organization's Igors take their claims, is not the code host. Where the work concerns no
+repository, authority is read on the discussion's home repository.
 
 #### Scenario: Work filed on a tracker that is not the code host
 
@@ -293,11 +334,27 @@ governs pickups of tracker items, and the scribe picks up none.
   work concerns confirms a suggested issue
 - **THEN** the scribe files the issue on Linear
 
-#### Scenario: Confirmation cannot widen the role
+### Requirement: The scribe claims nothing for its records or filed work
 
-- **WHEN** a person with authority confirms a dispatch whose filing action the scribe's role
-  does not grant
-- **THEN** the scribe does not file it, and says which action its role lacks
+The scribe SHALL NOT claim an issue it files, and SHALL take no claim to write a record or to file
+an issue or OpenSpec change. `work-claiming`'s rule that an Igor claims an item before producing
+an artifact for it governs an Igor that picks up a tracker item to work on, and the scribe picks
+up none.
+
+#### Scenario: A filed issue is not claimed
+
+- **WHEN** the scribe files a confirmed issue
+- **THEN** it does not claim the issue
+
+### Requirement: Filed work is added to the index and its MADR
+
+Once the scribe files an issue or OpenSpec change, it SHALL link what it filed from the index, and
+from the MADR of the decision that called for the work.
+
+#### Scenario: A filed issue is linked from the record
+
+- **WHEN** the scribe files a confirmed issue
+- **THEN** the index and the MADR link it
 
 ### Requirement: A decision that changes required behaviour is dispatched as an OpenSpec change citing its MADR
 
@@ -376,11 +433,7 @@ whoever made them. It SHALL NOT add arguments of its own, rank options, or recom
 ### Requirement: An accepted decision that states a lasting rule becomes a lore candidate
 
 Where an accepted MADR states a rule for future work, and the scribe's role grants the action
-that proposes lore, the scribe SHALL propose a lore candidate for it. Where the role does not
-grant it, no candidate is produced, and the refusal is recorded as `task-execution`'s *Only
-reversible artifacts are produced* records any action outside a role's allow list. The
-candidate's provenance SHALL be one item. That item cites the MADR, and its author is the
-first person the MADR records as approving it, so one decision counts as support once.
+that proposes lore, the scribe SHALL propose a lore candidate for it.
 The candidate SHALL reach the store only through lore review, like any other.
 
 #### Scenario: A decision with a lasting rule
@@ -388,7 +441,17 @@ The candidate SHALL reach the store only through lore review, like any other.
 - **WHEN** an accepted MADR records a rule that applies to future work, and the role grants the
   action that proposes lore
 - **THEN** the scribe proposes a lore candidate citing the MADR
-- **AND** its provenance is one item, whose author is the MADR's first approver
+
+#### Scenario: A decision with no lasting rule
+
+- **WHEN** an accepted MADR records a one-off choice
+- **THEN** no lore candidate is proposed
+
+### Requirement: A role that may not propose lore produces no candidate
+
+Where the scribe's role does not grant the action that proposes lore, the scribe SHALL produce no
+lore candidate. The refusal is recorded as `task-execution`'s *Only reversible artifacts are
+produced* records any action outside a role's allow list.
 
 #### Scenario: A role that may not propose lore
 
@@ -396,10 +459,17 @@ The candidate SHALL reach the store only through lore review, like any other.
   action that proposes lore
 - **THEN** no candidate is produced, and the refusal is recorded
 
-#### Scenario: A decision with no lasting rule
+### Requirement: A lore candidate has one provenance item per decision
 
-- **WHEN** an accepted MADR records a one-off choice
-- **THEN** no lore candidate is proposed
+The provenance of a lore candidate the scribe proposes SHALL be one item. `lore-store` counts a
+lesson's support by its provenance items, so an item for each approver would count one decision
+several times. That item cites the MADR, and its author is the first person the MADR
+records as approving it.
+
+#### Scenario: A decision several people approved
+
+- **WHEN** the scribe proposes a lore candidate from a MADR that two people approved
+- **THEN** the candidate's provenance is one item, whose author is the MADR's first approver
 
 ### Requirement: Anyone in the discussion can stop the scribe
 
@@ -409,14 +479,17 @@ takes effect from anyone, with no authority required. A stop is worded as `work-
 that names no Igor, or names the scribe. The scribe holds no claim, so the claiming tracker has
 no item a stop could be posted on.
 
-The scribe SHALL resume after the role's cooldown, or earlier on a go-ahead posted in the
-discussion by a person with authority. A go-ahead from anyone else SHALL NOT lift the stop.
-
 #### Scenario: A stop from someone without authority
 
 - **WHEN** a person without authority posts a stop in the discussion
 - **THEN** the scribe posts, writes and files nothing more for that discussion until the
   cooldown passes or a person with authority posts a go-ahead
+
+### Requirement: Only a person with authority lifts a stop early
+
+A stopped scribe SHALL resume after its role's cooldown, the time `role-config` keeps a stopped
+item out of work, or earlier on a go-ahead posted in the discussion by a person with authority. A
+go-ahead from anyone else SHALL NOT lift the stop.
 
 #### Scenario: A go-ahead from someone without authority
 
