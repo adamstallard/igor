@@ -310,6 +310,16 @@ export function redact(text: string, env: NodeJS.ProcessEnv = process.env): stri
 }
 
 /**
+ * The first `limit` characters of `text` after redaction. Use this, never a bare `slice`, on text
+ * that may be written to the state branch or posted: part of a secret matches neither by value nor
+ * by shape, so when a cut splits a secret, the part before the cut would stay readable. Code that
+ * shortens a text another way, such as at a sentence's end, calls `redact` on the whole text first.
+ */
+export function redactedStart(text: string, limit: number): string {
+  return redact(text).slice(0, limit)
+}
+
+/**
  * The form `value` takes on the state branch and in a text the Igor posted: the value after
  * credential redaction. Code that compares a value it reads back from either with one it holds
  * as written compares against this form, since the copy it reads was redacted when it was written.

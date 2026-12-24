@@ -268,6 +268,26 @@ describe('triage spends the seat the gate chose, not whatever is ambient', () =>
   })
 })
 
+describe("a failed triage call's message in the cycle's record", () => {
+  // @scenario task-execution: A secret that straddles a cut does not leak its first part
+  it('is redacted before it is cut to the length a failure keeps', async () => {
+    stored.clear()
+    const secret = 'Zk4registered-value-in-a-triage-error'
+    rememberSecret(secret)
+    const message = `${'x'.repeat(65)} ${secret} and more`
+    const failing: typeof triageBatch = async (cs) => ({
+      results: [],
+      failures: cs.map((candidate) => ({ candidate, error: new Error(message) })),
+      costUsd: 0,
+      costUnreported: 0,
+    })
+    const report = await planCycle(deps([candidate(7, 40)], none), role(), {
+      now: NOW, identity: 'igor-bot', triage: failing,
+    })
+    expect(report.failures).toEqual([`7: ${'x'.repeat(65)} [redacted] and`])
+  })
+})
+
 describe('an item nobody examined holds the mark below it', () => {
   const source = (repo: string): Source => ({ tracker: 'github', repo, query: 'is:issue' }) as Source
   const stop = (minutes: number) => ({ author: 'alice', at: ago(minutes), body: 'stop' })

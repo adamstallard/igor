@@ -48,16 +48,16 @@
       `conditionOf` and `roleConditions` in `src/conditions.ts`, the callbacks that find a seat's
       reading by a condition's seat in `src/wiring.ts` and `src/cli.ts`, `appKeyFor` in
       `src/wiring.ts`, and `findLinking` in `src/github-adapter.ts` compare against it.
-- [ ] 2.7 Redact each text the Igor cuts before that text is written to the state branch or
-      posted, and only then cut it. Add `redactedStart` to `src/redact.ts`, which redacts a text
-      and returns the first characters of the result, and call `redact` on the whole text where
-      code does not simply keep the first characters, such as a cut at a sentence's end. The texts are a worker's reason for doing nothing, its summary
-      in a pull request's body, a refused tool call's command and tool name, a worker's error
-      output, a triage reply quoted in the error for a reply with no usable verdict, the
-      message of a triage call that failed, and a `gh` reply that is not JSON. Make that triage error quote the
-      start of the redacted reply, not the JSON object found in it or the JSON parser's message:
-      each of those is a piece of the reply taken before redaction, so it could hold part of a
-      secret.
+- [x] 2.7 Redact each text the Igor cuts before that text is written to the state branch or posted,
+      and only then cut it. Add `redactedStart` to `src/redact.ts`, which redacts a text and returns
+      the first characters of the result, and call `redact` on the whole text where code does not
+      simply keep the first characters, such as a cut at a sentence's end. The texts are a worker's
+      reason for doing nothing, its summary in a pull request's body, a refused tool call's command
+      and tool name, a worker's error output, a triage reply that holds no usable
+      verdict, which an error quotes, the message of a triage call that failed, and a `gh` reply that is not JSON.
+      Make that error quote the start of the redacted reply. Leave out of it the JSON object found
+      in the reply, and the JSON parser's message, which quotes a few characters of that object:
+      both hold a piece of the reply taken before redaction, which could hold part of a secret.
 
 ## 3. Tests
 
@@ -132,6 +132,7 @@
       redacted, and each test fails without task 2.6: a seat's spend; its capacity observation
       and its refusal; a condition on it, as `chooseSeat`, `renderBudget` and
       `renderCredentials` read it; and an issue made from a chat message. A text redacted twice, with a variable holding `redacted`, is redacted once.
-- [ ] 3.13 Test each text task 2.7 names, in `test/redact-before-cut.test.ts`, except the
-      message of a triage call that failed, which is tested in `test/plan-cycle.test.ts`: put a registered secret across the cut, and check
-      that the shortened text holds no part of the secret.
+- [x] 3.13 Test each text task 2.7 names: put a registered secret across the cut, and check that the
+      shortened text holds no part of the secret. The test for the message of a triage call that
+      failed is in `test/plan-cycle.test.ts`, and the others are in
+      `test/redact-before-cut.test.ts`.

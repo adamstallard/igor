@@ -12,6 +12,7 @@ import {
 import { handOffFrom, type HandoffReason } from './handoff.js'
 import type { Role } from './role.js'
 import type { ChangedFile, TreeProvider } from './worktree.js'
+import { redact, redactedStart } from './redact.js'
 import { appendRecord } from './state.js'
 import {
   advance, discover, EMPTY_STATE, freshCandidates, heldBelow, loadDiscoveryState, saveDiscoveryState,
@@ -40,7 +41,8 @@ import { systemPrompt, triageBatch, TRIAGE_MODEL } from './triage.js'
  * detail the transcript keeps.
  */
 export function declineReason(transcript: string, limit = 400): string {
-  const cleaned = transcript
+  // Redacted before anything is cut from it: `redactedStart` says why.
+  const cleaned = redact(transcript)
     .split('\n')
     .filter((l) => !/^\s*(#|\*\*Why:\*\*\s*$)/.test(l))
     .join('\n')
@@ -1154,7 +1156,7 @@ export async function planCycle(
           if (verdict.outcome === 'proceed') report.toClaim.push({ candidate, reason: verdict.reason })
         }
         for (const { candidate, error } of batch.failures) {
-          report.failures.push(`${candidate.native}: ${error.message.slice(0, 80)}`)
+          report.failures.push(`${candidate.native}: ${redactedStart(error.message, 80)}`)
         }
       }
     }

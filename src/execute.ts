@@ -7,7 +7,7 @@ import type { Artifact, Candidate, ClaimVerdict, CodeHost, InFlight, Tracker } f
 import {
   AMBIENT_TOKENS, credentialCure, credentialFingerprint, resolveToken, type TokenSource, type Window,
 } from './budget.js'
-import { rememberSecret, rememberUrlCredentials } from './redact.js'
+import { redact, redactedStart, rememberSecret, rememberUrlCredentials } from './redact.js'
 import { recordObservation, WINDOW_LENGTH } from './capacity.js'
 import type { Action, Role } from './role.js'
 import {
@@ -388,14 +388,16 @@ export const DENIED_COMMAND_LIMIT = 200
 /**
  * Flattens worker text to one bounded line with nothing in it a terminal acts on. A denial's
  * tool name and command are the worker's own text, and a worker can be steered by an item
- * anyone can write. Both reach a log whose reporter prefixes only the first line, and a ledger
- * meant to be read whole.
+ * anyone can write. Both reach a ledger meant to be read whole, and a log whose reporter prefixes
+ * only the first line, so a second line could pass for one of the log's own.
  *
  * Don't narrow the pattern to `\s`. ESC is not whitespace, and left in, a denial can repaint
  * the lines above it: erase the real warning and write a forged one with the reporter's prefix.
+ *
+ * The text is redacted before it is cut: `redactedStart` says why.
  */
 function oneLine(text: string): string {
-  const flat = text.replace(/[\p{Cc}\p{Cf}\s]+/gu, ' ').trim()
+  const flat = redact(text).replace(/[\p{Cc}\p{Cf}\s]+/gu, ' ').trim()
   return flat.length <= DENIED_COMMAND_LIMIT ? flat : `${flat.slice(0, DENIED_COMMAND_LIMIT - 1)}…`
 }
 
@@ -1115,7 +1117,7 @@ export function claudeWorker(command = 'claude'): WorkerRunner {
           return reject(new ExecutionError(said || err.trim() || `worker exited ${code}`, final))
         }
         if (final === undefined) {
-          return reject(new ExecutionError(`worker produced no result: ${(err.trim() || pending).slice(0, 200)}`))
+          return reject(new ExecutionError(`worker produced no result: ${redactedStart(err.trim() || pending, 200)}`))
         }
         resolve(final)
       })
@@ -1197,7 +1199,8 @@ export function prBody(
   candidate: Candidate,
   store?: TranscriptStore,
 ): string {
-  const summary = stripLinkage(transcript, linkage)
+  // The transcript is redacted before the summary is cut from it: `redactedStart` says why.
+  const summary = redact(stripLinkage(transcript, linkage))
   if (summary.length <= PR_BODY_LIMIT) {
     return summary === '' ? linkage : `${linkage}\n\n${summary}`
   }

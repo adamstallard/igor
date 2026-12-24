@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process'
+import { redactedStart } from './redact.js'
 
 /**
  * One wrapper around the `gh` CLI, so every call goes through one place.
@@ -115,7 +116,7 @@ export async function gh<T = unknown>(args: readonly string[], input?: string): 
   try {
     return JSON.parse(stdout) as T
   } catch {
-    throw new GhError(`gh returned unparseable output: ${stdout.slice(0, 200)}`)
+    throw new GhError(`gh returned unparseable output: ${redactedStart(stdout, 200)}`)
   }
 }
 
