@@ -6,7 +6,7 @@ A read-cleared condition SHALL be a condition on something Igor reads, such as a
 open on the number of failing reads in a row that the rule using it sets, or on the first where
 that rule sets none, and SHALL stop nothing by itself. As an exception to *A condition clears by
 not recurring, and a probe is what observes that*, it SHALL clear only when a later read passes,
-never by a probe item, and with no cooldown.
+never by a probe item or after a cooldown.
 
 #### Scenario: A failing read opens the condition at once
 
@@ -46,7 +46,21 @@ never by a probe item, and with no cooldown.
 
 - **WHEN** a rule opens a condition of this kind
 - **THEN** it cites this requirement and states only what is read, what counts as failing, how
-  many failing reads in a row open the condition, and what the condition is on
+  many failing reads in a row open the condition, what the condition is on and, where it is not
+  every passing read, which later reads clear it
+
+### Requirement: A rule may name the reads that clear its read-cleared condition
+
+As an exception to *A read-cleared condition opens on a failing read and clears on a passing one*,
+where the rule using such a condition names the later reads that clear it, the condition SHALL clear
+on those reads alone. The rule may leave out some passing reads, and may include one that does not
+pass.
+
+#### Scenario: A passing read the rule leaves out does not clear the condition
+
+- **WHEN** a rule says that a read of an older commit than the refused one does not clear its
+  condition, and such a read passes
+- **THEN** the condition stays open
 
 ### Requirement: A read-cleared condition's count is fixed by its rule
 

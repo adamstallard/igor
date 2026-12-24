@@ -101,6 +101,5 @@ It has a scenario for a lent seat's decrypted token in place of the dropped one.
 
 **Migration**: *The worker is given an explicit environment holding no credential but its seat's
 token* and *A seat with no token value spawns no worker*, which keep every other rule. The scenario
-*Nothing that yields an App token reaches the worker*, which #175's text repeats, is not repeated
-here: it is in force under *An Igor acting as a GitHub App gives its worker nothing that yields an App
+*Nothing that yields an App token reaches the worker* is not repeated here: it is in force under *An Igor acting as a GitHub App gives its worker nothing that yields an App
 token*.

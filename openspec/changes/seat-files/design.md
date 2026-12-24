@@ -38,7 +38,8 @@ a fork.
 2. The holder runs `claude setup-token`, encrypts the token to that public key, and opens a pull
    request adding `seats/<id>.yaml` with the ciphertext in it. `igor seat add` does all of it.
 3. Once the pull request merges and the server's lore checkout has it, Igor decrypts the token
-   with the private key on each lore read: at start, and at each cycle start where `lore-pull`
+   with the private key, which it holds in memory, on each lore read: at start, and at each cycle
+   start where `lore-pull`
    (#208) makes its lore read. A worker or a probe gets the plaintext Igor holds from that read, and
    starting one decrypts nothing.
 
@@ -287,8 +288,14 @@ repository.
 Three details follow from the rule rather than being stated in it:
 - `igor run` draws on no seat file's seat, `token_env` seats included, so one rule says what it
   spends.
-- The implicit seat's id is `_run`. A seat file's id holds only lowercase letters, digits and
-  hyphens, so no seat file can be `_run`. A condition is recorded under its cure key, such as
+- The implicit seat's id is `_run-` and the full SHA-256 hash of its token. Every developer's run
+  records its usage readings on the one shared state branch, under the seat's id. With one id for
+  all of them, a reading of one developer's spent subscription would hold back another developer's
+  run. The hash tells them apart and names nobody, and the state branch already holds the same kind
+  of hash for a token the provider refused. A developer's new token starts with no reading, and
+  is spent all the same, since only a seat with a reserve above 0 waits for one. A seat file's id
+  holds only lowercase letters, digits and hyphens, so no seat file can have an id that starts with
+  `_`. A condition is recorded under its cure key, such as
   `seat:<id>:decrypt`, so a condition on the implicit seat can never be taken for, or clear, a
   seat file's.
 - Its reserve is 0, and the role's own `reserve` does not apply to it. `igor run` makes no probe,

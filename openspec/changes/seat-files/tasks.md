@@ -106,8 +106,9 @@ contradicts it, and then `design.md` records the measurement.
       seats/<id>.yaml: encrypted_token is not an age ciphertext. If it is a token, it is now in this repository's history: revoke it at Anthropic, then run `igor seat add <id>` with a new one.
       ```
 
-- [ ] 3.3 Add the `age-encryption` dependency. Decrypt each seat's `encryptedToken` with the
-      identity at `seatKey` on each lore read, at start and at each cycle start where
+- [ ] 3.3 Add the `age-encryption` dependency. Read the key file `seatKey` names at
+      start and when `seatKey`'s path changes, and hold its identity in memory. Decrypt each seat's
+      `encryptedToken` with that identity on each lore read, at start and at each cycle start where
       `lore-pull` (#208) makes its lore read, and hold the plaintext in memory until the next lore read; `resolveToken` returns the held value and
       never decrypts. Nothing is decrypted when a worker or a probe starts (proposal, decision 37).
       The plaintext is `<id>:<token>`: split it at the first colon, and fail decryption where
@@ -134,8 +135,8 @@ contradicts it, and then `design.md` records the measurement.
       process, and 3.7b does not unregister it. Test: a seat token quoted in an error message
       that the state branch records has the literal text `[redacted]` in its place there.
 - [ ] 3.3b Register the `age` identity that `seatKey` names with credential redaction (proposal,
-      decision 77). Every lore read reads the key file to decrypt the seats (3.3); at each one,
-      pass each `AGE-SECRET-KEY-1…` line of the file, trimmed, to `rememberSecret`. Test: the identity
+      decision 77). The key file is read at start and when `seatKey`'s path changes (3.3); at
+      each such read, pass each `AGE-SECRET-KEY-1…` line of the file, trimmed, to `rememberSecret`. Test: the identity
       quoted in an error message that the state branch records has the literal text `[redacted]`
       in its place there.
 - [ ] 3.4 Decryption failures report the seat unreadable, worded so, after the existing `seat
@@ -143,10 +144,10 @@ contradicts it, and then `design.md` records the measurement.
 
       ```
       carries an encrypted token, and igor.config.yaml names no seatKey to decrypt it with.
-      carries an encrypted token, and the key at <path> could not be read: <reason>
+      carries an encrypted token, and the key at <path> could not be read: <reason>. Once the file can be read, restart the Igor.
       carries a token encrypted to a different key from the one at <path>. Its holder re-encrypts it to seats/recipient.txt with `igor seat add <id>`.
       carries an encrypted token that could not be decrypted: <reason>
-      carries a token encrypted for seat "<found>", not for this seat. Only a token encrypted for this seat by `igor seat add <id>` is used.
+      carries a token encrypted for seat `<found>`, not for this seat. Its holder encrypts a token for this seat with `igor seat add <id>`.
       carries an encrypted token with no seat id before it. Its holder re-encrypts it with `igor seat add <id>`.
       ```
 
@@ -170,18 +171,22 @@ contradicts it, and then `design.md` records the measurement.
 - [ ] 3.7b When a pull of the lore checkout (#176) removes a seat file, apply the removal even
       where the rest of the pull is refused: drop the token from memory, give the seat to no new
       worker, kill each worker using it (the `claude -p` child and every process its worker user
-      owns), and hand off its item, with the Igor process still running. Where no seat file then
+      owns), and hand off its item, with the Igor process still
+      running. Ending a later step hands no item off by itself (*A removed seat need not end a run
+      whose worker is done*). Where no seat file then
       lists a role, as after removing the last one, the role has no usable seat: it hands off
       what its workers held, takes no new item, and makes no model call on a stored login. Tests:
-      the scenarios of *A removed seat file always takes effect*. This task needs the pull that
-      `lore-pull` (#208) builds, and #208 archives after this change, so before this change
-      archives, file an issue for this task and tick it with a pointer to the issue
-- [ ] 3.8 Under `igor run`, the only seat is the implicit local seat `_run`, whose token is
-      `IGOR_RUN_TOKEN`'s value, with reserve 0 and no role reserve applied (proposal, decision 39). No seat file's seat is drawn on, and no `encrypted_token` is decrypted. No seat file
+      the scenarios of *A removed seat file always takes effect*, *A removed
+      seat need not end a run whose worker is done* and *A handoff after a removed seat's later step defers nothing*. This task needs the pull that
+      `lore-pull` (#208) builds, and #208 archives after this change, so this task is not built here: #208's
+      task 4.2 builds it. Before this change archives, tick this task with a pointer to #176, #208's
+      issue
+- [ ] 3.8 Under `igor run`, the only seat is the implicit local seat, whose token is
+      `IGOR_RUN_TOKEN`'s value and whose id is `_run-` and that token's hash, the one 3.5 takes, with reserve 0 and no role reserve applied (proposal, decision 39). No seat file's seat is drawn on, and no `encrypted_token` is decrypted. No seat file
       needs to list the role. At start Igor prints, worded so:
 
       ```
-      igor run spends the token in IGOR_RUN_TOKEN, as seat "_run". It draws on no seat under seats/.
+      igor run spends the token in IGOR_RUN_TOKEN, as seat "_run-<hash>". It draws on no seat under seats/.
       ```
 
       Where the variable is unset or empty, `igor run` refuses before any model call, worded so:
@@ -193,7 +198,8 @@ contradicts it, and then `design.md` records the measurement.
         3. Copy the token it prints, set IGOR_RUN_TOKEN to it, and run igor run again.
       ```
 
-      Tests: the scenarios of *`igor run` spends its own token as an implicit local seat* and
+      Tests: the scenarios of *`igor run` spends its own token as an implicit local seat*, *The
+      implicit seat of `igor run` has an id for each token* and
       *A lent seat is decrypted only where the worker has a user of its own*
 - [ ] 3.8a Where the configuration names a `seatKey` and `igor run` can read the file at that
       path, `igor run` refuses to start before any model call (proposal, decision 65), worded so:
@@ -338,7 +344,7 @@ contradicts it, and then `design.md` records the measurement.
       may reword it:
 
       ```
-      Reserve: the share of each usage window Igors leave for you, from 0 to 1. 0 lets Igors use the whole window; 0.5 keeps half of it for you.
+      Reserve: the share of each usage window Igors leave for you, from 0 to 1. 0 lets Igors use the whole window; 0.5 keeps half of it for you. The one exception: a run that has done its work may use some of your share to fix problems a check finds in that work, and to check the fix.
       Reserve:
       ```
 
@@ -377,7 +383,8 @@ contradicts it, and then `design.md` records the measurement.
       # To withdraw, or to stop any use you did not agree to, revoke the token at Anthropic,
       # which stops the seat. See docs/seats.md.
       owner: <login>
-      # The share of each window Igors leave for you, from 0 to 1.
+      # The share of each window Igors leave for you, from 0 to 1. A run that has done its work
+      # may use some of it to fix problems a check finds in that work, and to check the fix.
       reserve: <r>
       # The roles that may draw on this seat.
       roles: [<roles>]
@@ -598,7 +605,7 @@ leaks.
       token mechanisms becomes `encrypted_token` and `token_env`. §6.7.1's "One secret store for
       seat tokens, on the server" describes a lent token as ciphertext in its seat file. §6.6,
       "Distribution: public repository now, npm later", loses its **planned** marker and its
-      "when a second adopter appears" rule, and says Igor is published to npm as `igor-agent`
+      "when a second adopter appears" rule, and says Igor is published to npm as `igor-agent`; §8's list of deferred work loses publishing to npm
       (proposal, decision 19)
 - [ ] 9.11 `igor.config.example.yaml`: `budget` goes, replaced by a comment pointing at `seats/`
       and `seatKey`:
@@ -707,7 +714,7 @@ leaks.
                 done < "$RUNNER_TEMP/paths"
                 [[ ${#lines[@]} -eq 0 ]] && exit 0
                 body="$(printf '%s\n' "${lines[@]}")"$'\n\n'
-                body+="Your seat serves the roles and keeps the reserve its file states. "
+                body+="Your seat serves the roles and keeps the reserve its file states, except that a run that has done its work may use some of the reserve to fix problems a check finds in that work, and to check the fix. "
                 body+="If you don't agree to this change, say so here. "
                 body+="To stop your seat being used at all, revoke its token at Anthropic, whatever this change does."
                 gh api "repos/$REPO/issues/$PR/comments" -f body="$body" > /dev/null
@@ -755,7 +762,9 @@ its requirements and adds requirements that except four others. Build each again
       condition open
 - [ ] 11.2 *Reporting tells a refused credential from an unreadable one, and clears nothing*: the
       report's remedy for an unreadable seat names the seat's `IGOR_SEAT_<ID>` variable or the
-      private key file that `seatKey` names, never a token file path
+      private key file that `seatKey` names, or says to have the lender lend the seat again; *A
+      decryption condition's report names the cure, not the lender* says which fault gets which. It
+      never names a token file path
 - [ ] 11.3 *A seat's condition spares a role with another seat*: an unreadable seat, including one whose token
       cannot be decrypted, is taken out of every role's choice, and a role stops where every seat
       serving it is under an open condition that is not read-cleared; a seat
@@ -779,9 +788,10 @@ its requirements and adds requirements that except four others. Build each again
       do not; a good read clears it; no probe item is ever taken for it; it stops no scope by
       itself; and the scenario of *A read-cleared condition's count is fixed by its rule*
 - [ ] 11.5 *A read-cleared condition opens on a failing read and clears on a passing one*: a read-cleared
-      condition takes no probe item and waits for no cooldown; it clears only on a passing read
-      (proposal, decision 38). Test: the scenario *A passing read clears it, with no
-      probe*
+      condition takes no probe item and waits for no cooldown; it clears only on a passing
+      read, or on the reads the rule using it names instead (*A rule may name the reads that clear its
+      read-cleared condition*; proposal, decision 38). Tests: the scenarios *A passing read clears it,
+      with no probe* and *A passing read the rule leaves out does not clear the condition*
 
 ## 12. Publishing to npm as `igor-agent`
 

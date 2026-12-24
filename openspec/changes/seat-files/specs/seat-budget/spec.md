@@ -466,16 +466,17 @@ any model call, naming the path.
 
 ### Requirement: `igor run` spends its own token as an implicit local seat
 
-Under `igor run`, Igor SHALL spend only from an implicit local seat, `_run`, and from no seat file's
-seat. `_run` has no file and nothing in the lore repository, and its token is `IGOR_RUN_TOKEN` in the
-environment `igor run` started in. No seat file need list the run's role. Where the variable
+Under `igor run`, Igor SHALL spend only from an implicit local seat, and from no seat file's seat.
+The implicit seat has no file and nothing in the lore repository, and its token is `IGOR_RUN_TOKEN`
+in the environment `igor run` started in. No seat file need list the run's role. Where the variable
 is unset or empty, `igor run` SHALL refuse to start.
 
 #### Scenario: A run spends its own token
 
 - **WHEN** a developer runs `igor run generalist` with `IGOR_RUN_TOKEN` set, and seat files list
   `generalist`
-- **THEN** every model call the run makes uses that token, and is charged to the seat `_run`
+- **THEN** every model call the run makes uses that token, and is charged to the implicit
+  seat
 - **AND** no seat file's seat is drawn on
 - **AND** Igor says, when the run starts, that it spends the token in `IGOR_RUN_TOKEN`
 
@@ -491,6 +492,29 @@ is unset or empty, `igor run` SHALL refuse to start.
 - **THEN** `igor run` refuses before any model call, naming `IGOR_RUN_TOKEN` and printing the
   steps for creating a token with `claude setup-token`
 - **AND** no stored Claude login and no seat file's seat is used in its place
+
+### Requirement: The implicit seat of `igor run` has an id for each token
+
+The implicit seat SHALL have a separate id for each token, because one developer's readings and
+conditions would otherwise hold back another's runs. The id is `_run-` and the token's full SHA-256
+hash, made as *A seat's refused credential is a condition on that seat* makes one.
+
+#### Scenario: One developer's reading does not hold back another's run
+
+- **WHEN** a run on Alice's `IGOR_RUN_TOKEN` records a reading that shows her seat's window spent,
+  and Bob then runs `igor run generalist` with a token of his own
+- **THEN** the gate does not apply Alice's reading to Bob's run, and the run starts
+
+#### Scenario: One developer's refused token does not stop another's run
+
+- **WHEN** the provider has refused Alice's token, so a condition is open on her implicit seat, and
+  Bob then runs `igor run generalist` with a token of his own
+- **THEN** Bob's run starts
+
+#### Scenario: The implicit seat's id names nobody
+
+- **WHEN** a run's record on the state branch names the implicit seat
+- **THEN** the id is `_run-` and the token's hash, with no name, login or part of the token in it
 
 ### Requirement: A spend with no seat behind it is not made
 
@@ -579,7 +603,7 @@ the token. This covers what Igor writes, not what a worker does with the token.
 ### Requirement: A removed seat file always takes effect
 
 When a pull of the lore checkout (`lore-pull`, #208) removes a seat file, the removal SHALL apply
-at the next cycle start's lore read, even where the startup checks refuse the rest of the pull.
+as soon as a fetch brings it, even where the startup checks refuse the rest of the pull.
 Igor SHALL drop its token from memory, give the seat to no new worker, end every worker
 using it and all it started, but no other, hand off their items, and keep running. A host running workers itself meets this by killing the `claude -p` child and every process its #175 worker user owns.
 
@@ -588,6 +612,11 @@ using it and all it started, but no other, hand off their items, and keep runnin
 - **WHEN** a pull removes `seats/bob.yaml` while a worker is using `bob`
 - **THEN** Igor kills that worker and every process its worker user owns, and hands off its item
 - **AND** no new worker is given `bob`, and the Igor process keeps running
+
+#### Scenario: A removal does not wait for the next cycle
+
+- **WHEN** a fetch made while workers run brings the removal of `seats/bob.yaml`
+- **THEN** Igor ends the worker using `bob` then, not at the next cycle's start
 
 #### Scenario: A removal reaches no other worker
 
@@ -620,6 +649,34 @@ using it and all it started, but no other, hand off their items, and keep runnin
 - **WHEN** a pull removes `seats/bob.yaml` and also brings a role file that fails validation
 - **THEN** the role file is refused and the last configuration that passed is kept
 - **AND** the removal of `bob` still takes effect
+
+### Requirement: A removed seat need not end a run whose worker is done
+
+As an exception to *A removed seat file always takes effect*, where a run makes further model
+calls after its worker has done the item's work, such as one that checks the work, ending one of
+those *later steps* because its seat was removed SHALL NOT by itself end the run or hand its item
+off.
+
+#### Scenario: A removal during a later step does not by itself hand the item off
+
+- **WHEN** a pull removes `seats/bob.yaml` while a run whose worker has done the item's work makes
+  a further model step on `bob`
+- **THEN** Igor ends that step and every process it started
+- **AND** the run may go on with another of the role's seats, and its item is not handed off because
+  of the removal alone
+
+### Requirement: A handoff after a removed seat's later step defers nothing
+
+Where a run that had a later step ended as *A removed seat need not end a run whose worker is done*
+says then ends without publishing, the handoff the Igor posts SHALL NOT make the item
+wait for a person's answer, whatever `work-triage`'s *An item handed back is not re-worked until
+something answers* says, because the removed seat is no fault of the item's.
+
+#### Scenario: A handoff after such a run defers nothing
+
+- **WHEN** a run that lost its seat in a later model step ends without publishing, and the Igor
+  hands its item off
+- **THEN** a later cycle can take the item up with nobody having answered
 
 ### Requirement: A seat file accepts only `owner`, `reserve`, `roles` and a token key
 
@@ -816,12 +873,11 @@ read.
 
 ### Requirement: A lent seat a process holds no token for is read again before use
 
-Where the gate would choose a lent seat the process holds no plaintext for, as when another
-process's passing read cleared a condition this one's failing read opened, the process SHALL first
-read that one seat file again, from the commit it last applied, at most once a cycle; that read is not a
-lore read. If it decrypts, the process may use the seat. Where it fails, the process
-SHALL pass the seat over for itself only, and SHALL NOT reopen the condition or append a condition
-row.
+As an exception to *A seat's token is decrypted only on a lore read*, where the only thing
+that keeps the gate from choosing a lent seat is that this process holds no token for it, the
+process SHALL read and decrypt that one seat file again, from the commit it last applied, at most
+once a cycle; that read is not a lore read. Where it fails, the process SHALL pass the seat over for
+itself only, and SHALL neither open `seat:<id>:decrypt` nor append a condition row.
 
 #### Scenario: A process with no token for an eligible seat reads its file first
 
@@ -831,6 +887,12 @@ row.
 - **THEN** that process reads `seats/bob.yaml` again before using `bob`
 - **AND** it uses `bob` only where that read decrypts the file; otherwise it passes `bob` over
   for itself, and `seat:bob:decrypt` stays clear for the other processes
+
+#### Scenario: The file is read again at most once a cycle
+
+- **WHEN** a process holds no token for `bob`, it has read `seats/bob.yaml` once this cycle besides
+  the lore read and failed to decrypt it, and another of the cycle's items comes to the gate
+- **THEN** the process does not read the file again until its next cycle
 
 ### Requirement: A failing process does not reopen a condition another cleared
 
@@ -927,6 +989,18 @@ declared or the key file cannot be read, the report SHALL name the key.
 - **WHEN** a seat file carries `encrypted_token`, `seatKey` names `/etc/igor/seat.key`, and Igor
   cannot read that file
 - **THEN** the report of the seat's `seat:<id>:decrypt` names `/etc/igor/seat.key`
+
+### Requirement: An unreadable key's report says to restart the Igor
+
+Where the key file `seatKey` names cannot be read, the report of `seat:<id>:decrypt` SHALL also
+say to restart the Igor once the file can be read, because a running Igor does not read the file
+again at the same path.
+
+#### Scenario: An unreadable key file's report asks for a restart
+
+- **WHEN** `seatKey` names a file the Igor cannot read, and a seat file carries `encrypted_token`
+- **THEN** the report of that seat's `seat:<id>:decrypt` says to restart the Igor once the file
+  can be read
 
 ### Requirement: A decryption report shows a found id only in a seat id's form
 
@@ -1034,9 +1108,8 @@ role is at its line, it SHALL be a budget handoff, which states when capacity re
 
 Where a seat serving the role is under an open condition and none is at its line, a handoff for want
 of an eligible seat SHALL be a *condition handoff*: it gives the condition as its reason, names each
-condition and its cure, and states no return time. As an exception to `graceful-handoff`'s *A budget
-handoff states when capacity returns*, which makes budget the only reason to defer, an Igor
-MAY defer an item because of such a condition.
+condition and its cure, and states no return time. This is an exception to `graceful-handoff`'s
+*A budget handoff states when capacity returns*, which makes budget the only reason to defer.
 
 #### Scenario: A role whose only seat is undecryptable hands off rather than stops
 
@@ -1178,14 +1251,12 @@ the added file, and the `owner` the removed file last named, each where it has a
 
 ### Requirement: The lore repository's default branch requires a pull request before merging
 
-
-
-
 The lore repository's default branch SHALL require a pull request before merging, because only a
 pull request's notice reaches the lender before the change lands. As `check-a-lore-repository`
 (#113) requires, `igor doctor` reports a default branch that does not require one, or whose rule
-administrators can bypass, through its check that direct pushes are prevented. The GitHub Actions
-bypass that lore setup grants is expected, and is not reported.
+administrators can bypass, through its check that direct pushes are prevented. `igor doctor` names
+the bypass that setting up a lore repository gives GitHub Actions, and does not count it as a
+finding.
 
 #### Scenario: A branch that accepts direct pushes is reported
 
@@ -1207,14 +1278,20 @@ single hyphens. It checks the form only, not that the login exists; `igor doctor
 ### Requirement: No reserve holds back the implicit seat of `igor run`
 
 As an exception to *A role may hold back more of a seat than the seat does*, the reserve that the
-gate checks on `_run`, the implicit seat of `igor run`, SHALL be 0 whatever reserve the role
-declares. Every other rule of the gate SHALL apply to `_run`.
+gate checks on the implicit seat of `igor run` SHALL be 0 whatever reserve the role declares. Every
+other rule of the gate SHALL apply to that seat.
 
 #### Scenario: A role's reserve does not hold back the run's seat
 
-- **WHEN** `generalist` declares `reserve: 0.3`, and a developer runs `igor run generalist` with no
-  reading yet of `_run`, which a seat with a reserve above 0 would need before being spent
-- **THEN** the run draws on `_run`
+- **WHEN** `generalist` declares `reserve: 0.3`, and a developer runs `igor run generalist` with its
+  implicit seat not yet read, though a seat with a reserve above 0 is not spent before a reading
+- **THEN** the run draws on its implicit seat
+
+#### Scenario: A spent window still holds back the run's seat
+
+- **WHEN** the last reading of the run's implicit seat shows a window spent, and that window has
+  not reset
+- **THEN** the gate does not choose the seat
 
 ### Requirement: `igor run` probes no seat
 

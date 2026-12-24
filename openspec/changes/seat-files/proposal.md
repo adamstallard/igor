@@ -171,8 +171,8 @@ The lines above give the order the specs archive in. The code of #175 is built a
     using it, the `claude -p` child and every process its worker user owns, handing off each
     item. The Igor process keeps running. Igor cannot recall copies: a worker that held the
     token could have saved or sent it, and the encrypted file stays in git history. So the
-    lender guide says that revoking the token is the only real withdrawal. The removal applies at
-    the next cycle start's read. Until `lore-pull` (#208) pulls the checkout, a seat file leaves
+    lender guide says that revoking the token is the only real withdrawal. The removal applies as
+    soon as a fetch brings it. Until the code of `lore-pull` (#208), which pulls the checkout, is built, a seat file leaves
     the checkout only when someone updates it by hand. Decision 36 covers removing the last seat file.
 35. **A decrypted seat token never touches the server's disk**. It is held in
     Igor's memory only, and reaches a worker only through that worker's environment; no log,
@@ -217,7 +217,10 @@ The lines above give the order the specs archive in. The code of #175 is built a
     start, naming it. Requirement *`igor run` spends its own token as an implicit
     local seat*; task 3.8.
     Three details follow from the rule rather than being stated in it: `igor run` draws on
-    no `token_env` seat either; the implicit seat's id is `_run`, which no seat file can have;
+    no `token_env` seat either; the implicit seat's id is `_run-` and the
+    SHA-256 hash of its token, which keeps one developer's readings from holding back another's. No
+    seat file can have that id, since a seat file's id has no `_` (*The implicit seat of
+    `igor run` has an id for each token*);
     and its reserve is 0, with no role's `reserve` applied under `igor run`.
     *Rejected:* a `token_env` seat file of the developer's own, either in the shared lore
     repository, where every reader sees it, or in a lore repository of the developer's own, which
@@ -308,7 +311,7 @@ Answers to the questions this change left open:
 
 57. **A lore read at every cycle start is approved, through #208's rule.** Decision 37 limits
     decryption to lore reads, and #208 makes one at every cycle start, even with no new commit,
-    so a repaired key file clears its condition within a cycle. This change keeps citing #208
+    so a seat lent again clears its condition within a cycle. This change keeps citing #208
     for it.
 58. **A lender's login appears only in `igor doctor` and `igor budget`.** Handoffs and condition
     reports on items name only the seat id, even where the lore repository is private, since a
