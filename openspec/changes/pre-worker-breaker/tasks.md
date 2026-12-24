@@ -1,23 +1,14 @@
 ## 0. Before building
 
 - [ ] 0.1 Capture real failure messages, each twice on separate runs: a clone on a full disk, a
-      clone whose token the code host refuses, a catch-up merge that fails, and a tracker call answered 5xx.
-      Check that each pair gives one signature after `design.md`'s masks and that different
-      causes give different ones, and record the captures in `design.md`. If a pair does not
-      match, change the masks; a breaker whose signatures never match never trips, and every
-      failure is retried as in the in-force code.
-      Check too that a tracker call answered 404 and one answered 500 give different
-      signatures. Also capture a 403 for a permission the App lacks, such as on adding the claim
-      label, and record which field of the response, other than its message, tells it from any
-      other 403 (`proposal.md`, decision 32), so that 3.4a can record its cure key. Also capture a clone whose token mint the code host refuses because the App's
-      credential is refused. Record whether, during the run of the item whose clone failed, the
-      failure reaches #101's App condition and so records a cure key. Also capture a clone the
-      code host does not answer, and record how the tree provider can tell it from a clone the
-      code host refused, since git exits 128 for both. Git's error text may not be used to tell
-      them apart (*Only a tracker or code host failing counts as the surface failing*); where nothing else
-      tells them apart, the clone is a failure of the working tree. Capture each failure on two different
-      items too, to check that the masks make them identical, and capture a 429 and a 403 for a
-      rate limit, which the outage rule counts. Each capture feeds a mask or a tag above
+      clone whose token the code host refuses, a catch-up merge that fails, and a tracker call
+      answered 5xx. Check that each pair gives one signature after `design.md`'s masks and that
+      different causes give different ones, and record the captures in `design.md`. If a pair does
+      not match, change the masks; a breaker whose signatures never match never trips, and every
+      failure is retried as in the in-force code. Check too that a tracker call answered 404 and one
+      answered 500 give different signatures. Capture each failure on two different items too, to
+      check that the masks make them identical, and capture a 429 and a 403 for a rate limit, which
+      the outage rule counts. The other captures check the masks in `design.md`
 - [ ] 0.2 Sections 2 to 4 build on `condition-backoff` (#101), which is in force, and wait until the
       code of #217 (#213's redaction function), #242 (worker slots, and the order runs end in),
       #228 (which row ends a probe) and #141 (who answers a deferral) has merged. Tasks 3.1
@@ -52,8 +43,17 @@
       that tag an error thrown out of any call with `tracker`, `code-host` or `tree`, and with
       its HTTP status or exit code and whether the surface answered, as `unanswered` in
       `src/claiming.ts` reads a status (`design.md`). An untagged error is `igor`. A clone the code host did not answer is
-      tagged `code-host`, by what task 0.1 finds; a token mint inside a clone that gets no answer
+      tagged `code-host`, by git's trace (2.1a); a token mint inside a clone that gets no answer
       is tagged `code-host`, and a refused one stays `tree`
+- [ ] 2.1a In `CloneProvider.provision`, run the clone with `GIT_TRACE_CURL` naming a file beside
+      the tree, under a name that the sweep of abandoned trees at startup deletes after a crash,
+      `GIT_TRACE_CURL_NO_DATA=1`, `GIT_TRACE_REDACT=1`, `http.lowSpeedLimit=1` and
+      `http.lowSpeedTime=60`; on a failure, report with it whether the code host answered the last
+      request, read from the trace (`design.md`); and delete the file on every path. Tests against a
+      local server that refuses the connection, hangs after accepting, closes without replying,
+      never finishes TLS, and answers 403, 404, 429 and 503, through a proxy that answers only
+      `CONNECT`, and a clone onto an unwritable tree: one per scenario in *A clone's answer is read
+      from git's trace* and *A clone that hears nothing is ended*
 - [ ] 2.2 `execute` reports, with a failure it returns rather than throws, the source of the step
       that failed: `tracker`, `code-host`, `tree` or `igor`. A returned failure with no source is
       `igor`
@@ -99,77 +99,84 @@
       cycle", and where the run records a cure key they also name what would cure the fault. For the other sources, the plain words are "A call to the
       tracker failed (HTTP 403)", "A call to the code host failed (HTTP 502)" and "Igor met an
       internal error". These examples may be reworded
-- [ ] 3.3 On the third identical failure in the claim window, whichever message `takeClaim`
-      posts carries the same sentence: `claimWithdrawn`, right after "Nothing was done, so there
-      is nothing to clean up.", or `claimStuck`, where the release did not clear the label, right
-      after "Nothing was done.". Either way it comes before a directed claim's relabel sentence.
-      Post it even where the claim message never landed, and remove the role's label, save a
-      person's label that releasing a catch-up's claim leaves. Before a
-      set-down, a claim-window refusal's `claimWithdrawn` or `claimStuck` names the failure in the
-      plain words of 3.2 and, unless the claim is directed, says it will try again next cycle. Where the set-down's post fails,
-      refuse the run instead of deferring it (`design.md`, agents' decision A1). Tests for each
-      case, and for a set-down posted where the claim message never landed
+- [ ] 3.3 On the third identical failure in the claim window, whichever message `takeClaim` posts
+      carries the same sentence: `claimWithdrawn`, right after "Nothing was done, so there is
+      nothing to clean up.", or `claimStuck`, where the release did not clear the label, right after
+      "Nothing was done.". Either way it comes before a directed claim's relabel sentence. Post it
+      even where the claim message never landed, and remove the role's label, save a person's label
+      that releasing the claim leaves. Where the claim message was never sent and the run sets
+      nothing down, post nothing if the release confirms the label is off, and `claimStuck` if it
+      does not; the in-force code posts nothing in either case. Test each scenario of *A claim
+      nobody was told of is given back silently*. Before a set-down, a claim-window refusal's
+      `claimWithdrawn` or `claimStuck` names the failure in the plain words of 3.2 and, unless the
+      claim is directed, says it will try again next cycle. Where the set-down's post fails, refuse
+      the run instead of deferring it (`design.md`, agents' decision A1). Tests for each case, and
+      for a set-down posted where the claim message never landed
 - [ ] 3.4 In `runItem`, on a failure before the worker (a refused claim window, a throw raised
       before `execute` spawned the worker, or a failure `execute` returns before spawning it;
       #101's `workerless` mark on a run row tells that last kind apart from a worker that
-      started and produced nothing): build the signature, ask the count reader for the
-      trailing count, and on a count of 3 or more including this one,
-      unless 4.5's function says this run is the second of two that end the cycle, and unless the failure
-      records a cure key, return `handed-off` with `handoff: 'failure'` and the set-down tail.
-      Otherwise refuse: give the claim back with the refusal. This turns a failure `execute`
-      returns, which the in-force code hands off and defers at once, into a refusal (the
-      proposal's decision 25). A count reader that throws or is absent counts as 0, and the
-      `pre-worker` row is still written. Before
-      posting a set-down, read the item's record in `deferred.json`; where it holds a set-down by
-      this role that has not lifted, post no set-down, and give the claim back with the refusal,
-      leaving out its "It will try again next cycle". Key a set-down's record in `deferred.json`
-      by item and role, so a second role's set-down does not replace the first's (`design.md`,
-      agents' decision A2)
-- [ ] 3.4a A call the tracker or code host refuses because the GitHub App lacks a permission
-      records a cure key under #101's mechanism, naming the permission, once task 0.1 has found
-      how to tell such a 403, so the breaker does not count it (proposal,
-      decision 32). Test: *A missing App permission sets no item down*
+      started and produced nothing): build the signature, ask the count reader for the trailing
+      count, and on a count of 3 or more including this one, unless 4.5's function says this run is
+      the second of two that end the cycle, and unless the failure records a cure key, return
+      `handed-off` with `handoff: 'failure'` and the set-down tail. Otherwise refuse: give the claim
+      back with the refusal. This turns a failure `execute` returns, which the in-force code hands
+      off and defers at once, into a refusal (the proposal's decision 25). A count reader that
+      throws or is absent counts as 0, and the `pre-worker` row is still written. Before posting a
+      set-down, read the item's record in `deferred.json`; where it holds a set-down by this role
+      that has not lifted, post no set-down, and give the claim back with the refusal, leaving out
+      its "It will try again next cycle"
+- [ ] 3.4a Where a run fails before the worker on a tracker or code-host call refused with a 403
+      that is not for a rate limit, or a 404, call `InstallationTokens.renew()` and compare the new
+      token's `permissions` with `REQUIRED` in `src/app.ts`. Record one cure key under #101's
+      mechanism for each permission missing, scoped to the role, so the breaker does not count the
+      failure (proposal, decision 32); where none is missing, or the mint fails, record none. Tests:
+      *A missing App permission sets no item down* and each scenario of *A missing App permission is
+      read from the installation*
 - [ ] 3.4b Give a thrown failure its cure key: where a throw out of a claimed run comes from a
       fault #101 keys a condition on, the handler records that cure key on the run row, as it
       does for a result `execute` returns, so 3.4 does not count it. Test: a throw that
       carries a cure key writes a run row with it, marked `workerless`, writes no `pre-worker` row,
       and counts toward no item's breaker
+- [ ] 3.4c In `src/deferred.ts`, keep every deferral under the item's redacted id and then the role,
+      and have `dropDeferred` and `noteHandoff` read and write only the deferrals of the role the
+      Igor runs. Tests: one per scenario of `work-triage`'s *Each role has its own deferral of an
+      item*
 - [ ] 3.5 The threshold is a named constant, 3, with a comment saying why three
 - [ ] 3.6 Tests, one per scenario in *A failure before the worker that repeats sets the item
       down*, including a restart (a fresh loop reading the same rows) and a deferral lifted by
       a reply followed by an identical failure
-- [ ] 3.7 A set-down's record in `deferred.json` says it is a set-down. #141's check of who replied or
-      edited decides whether a set-down has lifted, as for any deferral; for a set-down, another
-      role's successful run on the item, such as a pull request that role opened for it, lifts it
-      too. Another role's successful run leaves a post or a pull request: find how a role
-      distinguishes that from anything else the other role posts, and record it in `design.md`; until then no post of another role lifts a set-down. Tests: one per scenario
-      in *What lifts a set-down*
+- [ ] 3.7 A set-down's record in `deferred.json` says it is a set-down. #141's check of who replied
+      or edited decides whether a set-down has lifted, as for any deferral. For a set-down, also
+      read `executions.ndjson` and lift it where a run row of another role, for the same item in its
+      redacted form, dated after the set-down, has `outcome` `produced` and no `workerless` mark; a
+      log that cannot be read lifts nothing. Tests: one per scenario in *What lifts a set-down* and
+      *Another role's successful run lifts a set-down*
 - [ ] 3.8 Reword `docs/architecture.md`'s account of `deferred.json`, which says what answers an item
-      handed back, to add that another role's successful run lifts a set-down
+      handed back, to add that another role's successful run lifts a set-down, and that each role has
+      its own deferral of an item
 
 ## 4. The record
 
 - [ ] 4.1 Append a `kind: 'pre-worker'` row for each failure before the worker that records no cure
-      key, with `item`, `role` and `cycle`, the cycle the run counts toward, named by the process's start id and a
-      count of its cycles, the next count where the run ends between cycles, `source`, `httpStatus` or
-      `exitCode`, and the fingerprint of 3.1, and no message text, wherever a run is
-      recorded (an `igor run --claim` row, which runs outside any cycle, has no `cycle`):
-      `serve`'s event handler, and the two loops of `igor
-      run`'s cycle in `src/cli.ts`, over the items it claims and over its catch-ups, and
-      `igor run --claim`'s catch-up path, which must also defer a set-down item. Write the full
-      message, after #213's redaction, to the process's own log. Tests check that no part of the
-      message reaches the row, and that a seat's token does not reach the log. A
-      failure that records one of #101's cure keys writes only its ordinary run row, with its
-      `cures`, from which #101 builds its conditions. A failure
-      `execute` returns that records no cure key keeps its run row too, which #101's code marks `workerless`, so #101's
-      probe, the one item it lets through to test whether a fault has cleared, still ends on
-      it. The run row of a thrown failure that records a cure key is marked `workerless` too
+      key, with `item`, `role` and `cycle`, the cycle the run counts toward, named by the process's
+      start id and a count of its cycles, the next count where the run ends between cycles,
+      `source`, `httpStatus` or `exitCode`, and the fingerprint of 3.1, and no message text,
+      wherever a run is recorded (an `igor run --claim` row, which runs outside any cycle, has no
+      `cycle`): `serve`'s event handler, and the two loops of `igor run`'s cycle in `src/cli.ts`,
+      over the items it claims and over its catch-ups, and `igor run --claim`'s catch-up path, which
+      must also defer a set-down item. Write the full message, after #213's redaction, to the
+      process's own log. Tests check that no part of the message reaches the row, and that a seat's
+      token does not reach the log. A failure that records one of #101's cure keys writes only its
+      ordinary run row, with its `cures`, from which #101 builds its conditions. A failure `execute`
+      returns that records no cure key keeps its run row too, which #101's code marks `workerless`,
+      so #101's probe, the one item it lets through to test whether a fault has cleared, still ends
+      on it. The run row of a thrown failure that records a cure key is marked `workerless` too
       (agents' decision A4). The run row's `reason` and the set-down's deferral record carry the
       plain words of 3.2, not the error message (agents' decision A3). *Counting* reads #101's
-      `workerless` mark; no second marker is added. Mark `workerless` too the run row
-      of a run that ended before its worker started because of a person's stop, a condition's stop,
-      an exhausted budget, a seat nothing has read, so that its usage is unknown, or the process stopping its
-      workers (#242). Under #228 a run that a condition stops then writes no run row. None of these stopped
+      `workerless` mark; no second marker is added. Mark `workerless` too the run row of a run that
+      ended before its worker started because of a person's stop, an exhausted budget, or a seat
+      nothing has read, so that its usage is unknown. A run that a condition stops (#228) or its
+      process stops (#242) before its worker starts writes no run row to mark. None of these stopped
       runs writes a `pre-worker` row (*A stopped run did not fail before the worker*)
 - [ ] 4.2 Each cycle, `serve`'s and `igor run`'s, appends a `kind: 'outage'` row when it ends on
       two surface failures, with four fields and no message text: `role`; `cycle`, the cycle's name of
@@ -232,8 +239,12 @@
 ## 6. Close
 
 - [ ] 6.1 `npm test` passes; `openspec validate pre-worker-breaker --strict` passes
-- [ ] 6.2 Gate two closes #155
-- [ ] 6.3 In the commit that archives this change, point
+- [ ] 6.2 Before archiving, make the edits to this change's specs that issue #155 lists under *What
+      the change still owes before it archives*: how the breaker counts a resume for a read, a step
+      that sent no completed report and a failed finishing step (#150), and that a probe item's run
+      goes on appending keepalive rows (#228)
+- [ ] 6.3 The pull request that carries the implementation, gate two, closes #155 when it merges
+- [ ] 6.4 In the commit that archives this change, point
       `.github/workflows/tla-pre-worker-breaker.yml`'s paths and working directory at the
       archived change's `model/`, or the archive's push runs the workflow against a directory
       that no longer exists

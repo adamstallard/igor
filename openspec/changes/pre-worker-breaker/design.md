@@ -33,13 +33,16 @@ says what the rule matches. #217 builds the rule's function, `redact`, before th
 A *cure key* is the name #101 records for a fault in the Igor's own setup, saying what would fix it,
 such as `seat:<id>:token` for a seat whose token is unset. A failure that records one never counts,
 so it writes no `pre-worker` row. It writes only its ordinary run row in the execution log, the row
-without a `kind`, whose `cures` field lists the cure keys. #101
-builds its *conditions*, its records of a fault that stops a role or seat, from those run rows. For a thrown failure that records a cure key,
-the in-force code writes no run row, so this change writes one. Nothing in the in-force code gives a
-throw a cure key: the handler takes cures only from a result `execute` returned
-(`cures: ran?.cures ?? []` in `src/loop.ts`), and `standIn`, which builds the result of a run that threw after reaching the worker or the
-host, carries none by design. Task 3.4b gives a thrown failure its cure key.
-Whether a refused token mint inside a clone records one at all is unmeasured (task 0.1).
+without a `kind`, whose `cures` field lists the cure keys. #101 builds its *conditions*, its records
+of a fault that stops a role or seat, from those run rows. For a thrown failure that records a cure
+key, the in-force code writes no run row, so this change writes one. Nothing in the in-force code
+gives a throw a cure key: the handler takes cures only from a result `execute` returned (`cures:
+ran?.cures ?? []` in `src/loop.ts`), and `standIn`, which builds the result of a run that threw
+after reaching the worker or the host, carries none by design. Task 3.4b gives a thrown failure its
+cure key. A refused token mint inside a clone records none: the token source throws, and the throw
+carries no cure. `serve` tries to mint a token at each cycle's start, and where GitHub refuses, that
+attempt opens #101's condition for the App's credential. So the role stops at the cycle after the
+failed clone.
 
 Three places could hold the count: memory, `deferred.json` and the log. `work-claiming`'s decision
 record turns down the first two.
@@ -82,16 +85,18 @@ form. Apply to each row the first step that fits it:
 1. Skip a `pre-worker` row that an `outage` row excludes (below). The `outage` row is looked up
    by role, cycle and item wherever it sits in the log, not met in the walk, since rows can
    land in any order.
-2. Skip a run row marked `workerless`: its run started no worker. Four kinds of run
-   start none: a failure before the worker that recorded a cure key, whose row carries `cures`
-   (below); a failure before the worker that `execute` returned, whose run row stays beside its
-   `pre-worker` row (below); a catch-up, which merges the base branch into the Igor's own pull
-   request, whose merge came out clean; and a run that was stopped before its worker started. What
-   stops such a run is a person, a condition, an exhausted budget, a seat nothing has read, so
-   that its usage is unknown, or its process stopping its workers (#242). The code task 4.1 adds
-   marks the stopped run's row. Under #228 a run that a condition stops then writes no row. A row
-   without the mark started the worker, so a row written before #101 marked rows stops the count. That errs
-   toward fewer set-downs (the proposal's decision 21).
+2. Skip a run row marked `workerless`: its run started no worker. Four kinds of run start none: a
+   failure before the worker that recorded a cure key, whose row carries `cures` (below); a failure
+   before the worker that `execute` returned, whose run row stays beside its `pre-worker` row
+   (below); a catch-up, which merges the base branch into the Igor's own pull request, whose merge
+   came out clean; and a run that was stopped before its worker started. What stops such a run is a
+   person, a condition, an exhausted budget, a seat nothing has read, so that its usage is unknown,
+   or its process stopping its workers (#242). The code task 4.1 adds marks the row of a run stopped
+   by a person, a budget or an unread seat. A run that a condition stops before its worker starts
+   writes no row (#228), and neither does one its process stops, because that process writes nothing
+   more to the state branch (#242). A row without the mark started the worker, so a row written
+   before #101 marked rows stops the count. That errs toward fewer set-downs (the proposal's
+   decision 21).
 3. Count a `pre-worker` row whose `source` and `fingerprint` match the failure in hand.
 4. Stop at a run row whose run started the worker, including one that recorded a cure key after
    the worker started, or at a `pre-worker` row that does not match.
@@ -142,31 +147,45 @@ passes `execute` its tracker, code host and tree provider through thin wrappers 
 error thrown out of a call with the surface's name. An error with no tag is `igor`: a bug, or
 something no surface raised.
 
-**Only a call that got no answer is a surface failure** (the proposal's
-decision 4). The wrapper also records whether the surface answered, by the response's status, as
-`unanswered` in `src/claiming.ts` does for a claim: no status at all, a 5xx, a 408, a 429, or a 403 whose
-message says it is a rate limit is no answer. GitHub can answer a rate limit with a 403, so a 403
-needs its message read (`work-claiming`'s decision record). Only a `tracker` or
-`code-host` failure with no answer sets `surfaceFailed`, the mark on a run that the outage rule
-counts. A refused call, such as a 404 for an item deleted since discovery, counts toward its own
-item's breaker and toward nothing else (the proposal's decision 31). A 403 for a permission the
-App lacks counts toward nothing at all, since its run records a cure key (decision 32). Two
-identical refused calls on different items do not end the cycle under the identical-failure rule
-either, so the in-force scenario *A refusal about the item does not stop the cycle* holds. Since a refused
-call never ends a cycle, it leaves no item unreached on its account. So decision 12, which holds the discovery watermark below the items an early-ended cycle never
-reached, never holds it back for a refused call. A refused call whose run records a cure key, such
-as a missing App permission, holds the watermark back at its own item instead, as the
-`work-discovery` delta says.
+**Only a call that got no answer is a surface failure** (the proposal's decision 4). The wrapper
+also records whether the surface answered, by the response's status, as `unanswered` in
+`src/claiming.ts` does for a claim: no status at all, a 5xx, a 408, a 429, or a 403 whose message
+says it is a rate limit is no answer. GitHub can answer a rate limit with a 403, so a 403 needs its
+message read (`work-claiming`'s decision record). Only a `tracker` or `code-host` failure with no
+answer sets `surfaceFailed`, the mark on a run that the outage rule counts. A refused call, such as
+a 404 for an item deleted since discovery, counts toward its own item's breaker and toward nothing
+else (the proposal's decision 31). A 403 for a permission the App lacks counts toward nothing at
+all, since its run records a cure key (decision 32). The Igor recognises a 403 caused by a missing
+permission by minting a new token, whose response lists the installation's permissions, and
+comparing them with those the start-up check requires. Two identical refused calls on different
+items do not end the cycle under the identical-failure rule either, so the in-force scenario *A
+refusal about the item does not stop the cycle* holds. Since a refused call never ends a cycle, it
+leaves no item unreached on its account. So decision 12, which holds the discovery watermark below
+the items an early-ended cycle never reached, never holds it back for a refused call. A refused call
+whose run records a cure key, such as a missing App permission, holds the watermark back at its own
+item instead, as the `work-discovery` delta says.
 
-**A clone is the one working-tree call whose failure can be tagged as the code host's.** A clone that fails because
-the code host did not answer is tagged `code-host`, with no answer, so two in a row end the cycle
-as an outage. The tree provider also mints its git token through the code host's credential. A
-mint inside a clone that gets no answer is tagged `code-host` with no answer too (the proposal's
-decision 17); a refused mint stays `tree`, and counts as a working-tree failure, unless it
-records a cure key (task 0.1 measures whether it does). A clone token the code host refuses fails
-every item that way, and the identical-failure rule catches it (*A failure every item meets ends
-the cycle*, below). git exits 128 for most failures, so how the tree provider tells that the code
-host did not answer a clone is unmeasured (task 0.1).
+**A clone is the one working-tree call whose failure can be tagged as the code host's.** A clone
+that fails because the code host did not answer is tagged `code-host`, with no answer, so two in a
+row end the cycle as an outage. The tree provider also mints its git token through the code host's
+credential. A mint inside a clone that gets no answer is tagged `code-host` with no answer too (the
+proposal's decision 17); a refused mint stays `tree`, and counts as a working-tree failure. A token
+that mints and that the code host then refuses in the clone fails every item that way, and the
+identical-failure rule catches it (*A failure every item meets ends the cycle*, below). git exits
+128 for most failures, so the exit code tells nothing.
+
+**The tree provider reads git's HTTP trace to tell an unanswered clone.** It sets `GIT_TRACE_CURL`
+to a file of its own outside the tree, `GIT_TRACE_CURL_NO_DATA=1` and `GIT_TRACE_REDACT=1`, takes
+from the file each attempt to connect, each request sent and each `HTTP/<version> <status>` line
+received, and deletes the file. An attempt or a request with no status line after it got no answer,
+and neither did one answered with a 5xx, a 408 or a 429. The trace is the transport's own record of
+the exchange, not the error's wording. A clone that stalls after a 200 counts as a working-tree
+failure, because its trace looks like that of a clone whose disk filled during the transfer. Through
+a proxy, the trace also holds the proxy's reply to `CONNECT`, which the provider skips.
+`work-claiming`'s decision record holds the measurements.
+
+git waits without limit on a host that accepted the connection and then goes silent, so the provider
+also passes `http.lowSpeedLimit=1` and `http.lowSpeedTime=60` (agents' decision A18).
 
 **The message is masked before comparing**. The masks run on the message after
 credential redaction, never on the raw one: replacing digit and hexadecimal runs first
@@ -293,18 +312,20 @@ as a failure that is not identical does.
 
 ## Where the set-down is said
 
-**The set-down post names the failure and quotes none of it** (the proposal's
-decision 29). The item may be public. In the in-force code a failure handoff posts the raw error
-message; a set-down's post instead says in plain words where the run failed, from the row's
-`source`, and gives its HTTP status or exit code, such as "Setting up the working tree failed
-(exit code 128)". The full message is in the process's log. A *refused run* is one that gives
-its claim back and records no deferral, as the two failures before a set-down do, so the next
-cycle may claim the item if discovery offers it. A refused run's post, the *refusal post*, gives the same plain words in place of the raw message,
-followed by "It will try again next cycle" (the proposal's decision 29). On the
-first two failures, a run whose claim label the tracker refuses posts nothing, since its claim
-message was never sent. Discovery then offers the item again only once something updates it, because
-the watermark, the update time up to which discovery treats items as seen, passes it, unless the run
-records a cure key (A9).
+**The set-down post names the failure and quotes none of it** (the proposal's decision 29). The item
+may be public. In the in-force code a failure handoff posts the raw error message; a set-down's post
+instead says in plain words where the run failed, from the row's `source`, and gives its HTTP status
+or exit code, such as "Setting up the working tree failed (exit code 128)". The full message is in
+the process's log. A *refused run* is one that gives its claim back and records no deferral, as the
+two failures before a set-down do, so the next cycle may claim the item if discovery offers it. A
+refused run's post, the *refusal post*, gives the same plain words in place of the raw message,
+followed by "It will try again next cycle" (the proposal's decision 29). On the first two failures,
+a run whose claim label the tracker refuses posts nothing, since its claim message was never sent.
+Discovery then offers the item again only once something updates it, because the watermark, the
+update time up to which discovery treats items as seen, passes it, unless the run records a cure key
+(A9). Such a run does post `claimStuck` where the release could not confirm that the claim label is
+off the item, as this change's *A claim nobody was told of is given back silently* requires; the
+in-force code posts nothing there.
 
 **A failure after the claim** is given back through `handOffFrom`, as in the in-force code. On
 the third identical failure, its `failure` reason carries `next: 'set-down'`. An undirected
@@ -313,16 +334,17 @@ directed handoff, whose tail is its relabel sentence alone, gets the set-down se
 keeps the relabel sentence after it. Adding the label again is an edit that lifts the deferral,
 so the relabel sentence already says what brings the item back.
 
-**A failure in the claim window** is given back by `takeClaim`, and counts like any other
-failure before the worker (the proposal's decision 22). On the first two failures, what it posts depends on the claim message. Where the message may have
-landed, it posts `claimWithdrawn`, or `claimStuck` if the release did not clear the label; where
-the message cannot have landed, it posts nothing. Either post names
-the failure in plain words, as a refusal post does. For an item the Igor's own search found, it also
-says it will try again next cycle; a directed claim has its relabel sentence instead. On the
-third identical failure, it always posts one of the two, with the set-down sentence in it, and
-removes the role's label, even where the claim message never landed, because that is the only
-word the item gets about being set down (the proposal's decision 23). A set-down whose post fails
-is refused instead of deferred (agents' decision A1).
+**A failure in the claim window** is given back by `takeClaim`, and counts like any other failure
+before the worker (the proposal's decision 22). On the first two failures, what it posts depends on
+the claim message. Where the message may have landed, it posts `claimWithdrawn`, or `claimStuck` if
+the release did not clear the label; where the message was never sent, it posts `claimStuck` if the
+claim label may still be on the item, and otherwise nothing. Each of these posts names the failure
+in plain words, as a refusal post does. For an item the Igor's own search found, it also says it
+will try again next cycle; a directed claim has its relabel sentence instead. On the third identical
+failure, it always posts one of the two, with the set-down sentence in it, and removes the role's
+label, even where the claim message never landed, because that is the only word the item gets about
+being set down (the proposal's decision 23). A set-down whose post fails is refused instead of
+deferred (agents' decision A1).
 
 **One set-down per deferral** (the proposal's decision 27). `igor run --claim` can claim an item
 its role has set down. Before it posts a set-down, the run reads the item's record in `deferred.json`, and asks
@@ -352,8 +374,20 @@ for every deferral, with *Only a writer answers a deferral*. It reads who made e
 from GitHub's records, and accepts none made by a bot account. An Igor acts as a GitHub App, which
 is a bot account. So a set-down is not lifted when another role adds its label, or when the
 set-down itself removes its own role's label. This change adds only the second half: a set-down's record in `deferred.json` says it is
-a set-down, so that another role's successful run lifts it. How a role tells such a run from the
-other role's other posts is task 3.7's to find.
+a set-down, so that another role's successful run lifts it.
+
+**The execution log shows that success, not the item.** Every run row already carries the item, the
+role, its time, its `outcome` and the `workerless` mark, and `outcome` is `produced` only where the
+run left an artifact. So the role that set the item down looks for a run row of another role, for
+that item, later than its set-down, with `outcome` `produced` and no `workerless` mark. It reads no
+post, and so cannot take another role's comment or set-down for a success.
+
+**A role's own later success does not lift its set-down.** `igor run --claim` can work an item its
+role has set down. If that run opens a pull request, the set-down makes no difference: while the
+pull request is open the item is work in flight, and if it is closed without merging, #141 defers
+the item until a writer answers, which lifts the set-down too. `work-triage` already lifts a
+deferral only on a writer's answer, and in the TLA+ model a run that starts its worker leaves an
+existing set-down in place.
 
 ## What the model proves
 
@@ -461,9 +495,9 @@ These settle what the proposal's decisions leave open. Each is cheap to reverse.
 - **A1. A set-down whose post fails is refused, not deferred.** A deferred item nobody was told
   about waits for a person who has no reason to look. Refused, the item comes back next cycle, and
   its next identical failure, at a count already past three, sets it down again and posts again.
-- **A2. A set-down's record in `deferred.json` is keyed by item and role.** One record per item
-  would let a second role's set-down replace the first's, and one set-down per deferral checks
-  the item's record for its own role.
+- **A2. A deferral is keyed by item and role** (`work-triage`'s *Each role has its own deferral of
+  an item*). One record per item would let a second role's set-down replace the first's, and one
+  set-down per deferral checks the item's record for its own role.
 - **A3. The run row and deferral record of a failure before the worker carry the plain words its
   post uses, not the error message.** `work-claiming`'s *A failure's run row and deferral record
   hold no message text* states it; the reason is that those records are on the state branch, which may be public, and
@@ -509,12 +543,14 @@ These settle what the proposal's decisions leave open. Each is cheap to reverse.
 - **A16. The missing-permission scenarios start from a permission lost while serving.**
   `surface-adapter` refuses to start without Issues write, so a claim label refused for a missing
   permission can only follow a permission revoked after the start-up check.
-- **A17. Until a permission 403 can be told from others, a claim refused for one passes the
-  watermark**, as any refused claim does: without a cure key the item counts as a refused call.
-  If the permission is then granted, the item returns only when something updates it. Holding
-  the mark on every 403 to the claim label instead would hold it for refusals about the item
-  too. Task 0.1 measures how to tell the 403 apart, and `work-discovery`'s decision record states
-  the rule as it holds once the 403 can be told apart.
+- **A17. A missing permission is read from a new token's permissions, not from the 403.** GitHub's
+  403 says that a permission is missing in two places: its message, which the Igor would have to
+  match by wording, and a header, which `gh`'s error leaves out. A new token's response lists what
+  the installation holds, which the start-up check already reads. A 404 is checked the same way,
+  since GitHub can answer one for a missing permission.
+- **A18. A clone that hears nothing for 60 seconds is ended.** git's server sends a keepalive every
+  5 seconds while it prepares a pack, so a minute of silence means that the connection is dead, not
+  that the clone is slow. The number is one constant.
 
 ## Open Questions
 
@@ -522,11 +558,7 @@ All are for gate two, the implementation, which is pushed onto this change's bra
 specification, gate one, is approved; none needs an answer before then.
 
 - **Facts that tasks measure.** Task 0.1: whether real repeated failures give one signature
-  after the masks; which field of a 403 tells a missing App permission from other 403s; whether
-  a refused App credential inside a clone reaches #101's App condition; and how a clone tells
-  that the code host did not answer. Task 0.3: whether #242's retry covers appends to
-  `executions.ndjson`. Task 3.7: how a role tells another role's successful run from its other
-  posts. Each requirement built on one of these says what holds until it is measured.
+  after the masks. Task 0.3: whether #242's retry covers appends to `executions.ndjson`.
 
 - **Three is unmeasured.** Decision 1 fixes the breaker's threshold at three identical failures in
   a row, by reasoning (one trips on a blip, two can be coincidence), not by a measurement of how

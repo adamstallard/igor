@@ -145,7 +145,7 @@ Builds on: one-process-per-role (adamstallard/igor#242)
     first.
 23. **A withdrawal is posted on the third identical failure in the claim window even where the
     claim message never landed.** It is the only word the item gets about being set down, and it
-    removes the role's label, save a person's label that releasing a catch-up's claim leaves.
+    removes the role's label, unless a person added that label and releasing the claim leaves it on.
     This change carries a `MODIFIED` copy of #242's *A claim that cannot be kept is given back,
     out loud* whose scenario lets that third failure set the item down. If the tracker is still failing, the post fails too, and the item is
     then refused rather than deferred (`design.md`, agents' decision A1), so the next identical
@@ -203,15 +203,9 @@ Builds on: one-process-per-role (adamstallard/igor#242)
 
 **Still open.** Each item names who answers it.
 
-- **Unmeasured, for task 0.1 at gate two.** That real repeated failures give one signature after
-  the masks, on one item and across items; which field of a 403 for a missing App permission
-  tells it from other 403s, without which decision 32's cure key cannot be recorded and such a
-  403 counts per item as decision 31 has it; whether a refused App credential inside a clone
-  reaches #101's App condition; and how a clone tells that the code host did not answer, since
-  git exits 128 for most failures; whether #242's retry covers appends to `executions.ndjson`
-  (task 0.3), which decides whether a refused append is lost (decision 19); and how a role tells another role's successful run from its other posts, without
-  which no post of another role lifts a set-down (task 3.7). Each requirement built on one of these says what
-  holds until it is measured.
+- **Unmeasured, for gate two.** That real repeated failures give one signature after the masks, on one
+  item and across items (task 0.1); and whether #242's retry covers appends to `executions.ndjson`
+  (task 0.3), which decides whether a refused append is lost (decision 19).
 - **#99 (`structured-failure-record`), for #99.** Decision 15 is this change's answer to #99's
   record of a cycle's faults: structured fields on the state branch and the message in the
   process's own log.
@@ -330,7 +324,10 @@ None.
 - Readers of `executions.ndjson`: #101's `stuck-conditions` requires every reader that counts
   runs to skip rows carrying a `kind`, and its task 2.3 makes the readers do so. The two kinds
   added here rely on that rule.
-- `src/deferred.ts`: a deferral record says whether it is a set-down, and the check that decides
-  whether a deferral has lifted applies decision 8's rule to one that is.
+- `src/deferred.ts`: a deferral is kept per item and role, and its record says whether it is a
+  set-down; the check that decides whether a deferral has lifted applies decision 8's rule to a
+  set-down.
+- `src/worktree.ts`: a clone runs with git's HTTP trace on and a limit on silence, and its failure
+  says whether the code host answered.
 - The Igor process's own log: the full message of each failure before the worker, after #213's
   redaction.
