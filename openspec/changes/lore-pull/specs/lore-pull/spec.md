@@ -13,8 +13,9 @@ directory or given as a path, The *lore repository* is the GitHub repository tha
 tracks, and the lore checkout's *branch* is the branch it tracks in that repository. A
 *fetch* downloads that branch's new commits. A *lore read* is a process loading, from one commit,
 its configuration, role files, seat files and lore entries. One commit holds them all:
-`destination`, the `igor.config.yaml` key naming the repository that holds roles, seats and lore
-entries, names the lore repository and no other. A *pull* is a fetch and the lore read that follows it. The *configuration in
+`destination`, the `igor.config.yaml` key giving the path of the checkout that holds roles, seats
+and lore entries, is always the root of the lore checkout, as `lore-store`'s *The lore destination
+is configured and bounded* requires. A *pull* is a fetch and the lore read that follows it. The *configuration in
 force* is the one the process's last passing lore read loaded, without any seat whose file a commit fetched since then deletes or lacks; the requirement *A
 removed seat stays out until a passing read holds it* says how long such a seat stays out. The *startup checks* are the checks a starting `igor serve` makes on
 what a commit's files say: validation of the configuration, role and seat files, and the check
@@ -514,6 +515,13 @@ configuration and SHALL NOT exit.
 - **AND** `lore:config:backend` opens, naming the commit, `igor.config.yaml` and the check it
   failed, and quoting no value from the file
 
+#### Scenario: A commit that moves the destination elsewhere is refused
+
+- **WHEN** a running process fetches a commit that changes `destination` to a path other than
+  the lore checkout's root, so that its configuration fails to load, as `lore-store`'s *The lore
+  destination is configured and bounded* requires
+- **THEN** its next cycle start refuses the commit, and `lore:config:<role>` opens
+
 #### Scenario: A check that would refuse a start ends no running process
 
 - **WHEN** a running process's cycle-start read fails a check whose failure at a start would exit
@@ -539,25 +547,6 @@ call.
 
 - **WHEN** a process whose start made a check that spends a model call starts a later cycle
 - **THEN** that cycle start's lore read makes no model call
-
-### Requirement: A `destination` not at the lore repository's root fails
-
-The startup checks SHALL include that `destination` resolves to the root of the repository
-holding `igor.config.yaml`. A configuration whose `destination` names any other place, a
-folder below that root included, fails them, because roles, seats and lore entries are read at
-the root of the commit a fetch brings.
-
-#### Scenario: A start refuses a destination in another repository
-
-- **WHEN** `igor serve` starts on a commit whose `igor.config.yaml` sets `destination` to a path
-  outside the repository holding `igor.config.yaml`, and the process has no applied ref
-- **THEN** it refuses to start, naming `destination`
-
-#### Scenario: A commit that moves the destination elsewhere is refused
-
-- **WHEN** a running process fetches a commit that changes `destination` to a path outside the
-  repository holding `igor.config.yaml`
-- **THEN** its next cycle start refuses the commit, and `lore:config:<role>` opens
 
 ### Requirement: The App's access to the lore repository is a startup check
 

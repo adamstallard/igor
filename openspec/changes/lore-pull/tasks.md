@@ -170,9 +170,19 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
       builds nothing of that refusal;
       test that #150's seat gate reads the seat file of the commit the newest cycle start
       applied, not that of the run's own cycle
-- [ ] 3.5a Add to the validation of `igor.config.yaml` that `destination` resolves to the root of
-      the repository holding the file, so that a commit naming another place fails the startup
-      checks (*A `destination` not at the lore repository's root fails*)
+- [ ] 3.5a In `loadConfig` in `src/config.ts`, refuse a `destination` that does not resolve to the
+      root of the git checkout holding the config file. Where a process reads a commit in its
+      own worktree, `destination` still resolves against the lore checkout (task 2.3), so compare
+      it with the lore checkout's root, not the worktree's. In
+      `igor.config.example.yaml`, replace the two-line comment above `destination` with this one,
+      which may be reworded:
+
+      ```yaml
+      # Where entries are written, relative to this config file. It must be the root of the
+      # repository this file is in; any other path is refused.
+      ```
+
+      Tests: the scenarios of `lore-store`'s *The lore destination is configured and bounded*
 - [ ] 3.6 Tests: the scenarios of every requirement from *`igor serve` starts on the newest commit
       that passes* through *`lore:read:<role>`'s report quotes nothing from the
       server*, and of *Processes apply new
