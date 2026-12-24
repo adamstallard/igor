@@ -464,15 +464,14 @@ Further answers:
     Consumer Terms on sharing an account and say that the reading is Igor's own and unconfirmed: the guide in
     its opening paragraph, the command before it asks for the token. *A lender is told
     that Anthropic has not confirmed lending*; tasks 7.2, 9.3, 9.4 and 9.10a. *Rejected:*
-    holding lending back until Anthropic answers, and giving up lending, so that Igor runs only on
-    the operator's own seats.
+    holding lending back until Anthropic confirms the reading, which it may never do; and giving up
+    lending, which leaves a team only the operator's own seats. If Anthropic says that lending is
+    not allowed, people stop it by hand, and no code is added for it. The operator removes the lent
+    seats' files, and `seats/recipient.txt`, without which `igor seat add` refuses to lend a seat. A
+    removed seat file stops its seat when the server's lore checkout next updates. A lender can also
+    revoke their token; how soon Anthropic then refuses it is not measured yet (task 1.3).
 
 **Still open.** `design.md`'s *Settled by the agents* records what the agents settled after the consistency reads, among them choices 47 to 56, decision 80 and the requirement titles. What remains open is listed below:
-
-- **What happens to lent seats if Anthropic says lending is not allowed.** Nothing here decides it.
-  The operator can already stop every lent seat by removing its file, and a lender can stop theirs by
-  revoking its token.
-
 
 - **Findings of a further consistency read on 2026-10-21, new and not fixed here,** for whoever
   next edits this change. A read-cleared condition that opens only after several failing reads
@@ -560,8 +559,8 @@ speaks of a team that runs its own server on seats its members lend, or says whe
 is one of the developers the legal and compliance page means. This change
 is built on Igor's own reading, that lending is allowed: a lender who directs their seat is
 directing their own agent. The roles in their seat file are its standing instructions, so the use is still the
-lender's, even where a teammate opened the issue being worked on. Anthropic has not confirmed that reading. If it is wrong, enforcement would fall on the lender's Claude account, and could reach whoever runs the server, so a
-lender is told all this before handing over a token
+lender's, even where a teammate opened the issue being worked on. Anthropic has not confirmed that reading. If it is wrong, enforcement would fall on the lender's Claude account, and could reach whoever runs the server, so before handing
+over a token a lender is told that the reading is unconfirmed and that their account bears the risk
 (decision 86).
 
 The reading rests on two things, and neither needs GitHub to require anyone's review of a seat file:

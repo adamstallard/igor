@@ -547,8 +547,8 @@ leaks.
   - **The first seat, for an organization with no lenders:** Igor never uses a stored Claude
     login, so nothing runs until a seat file lists each role. The operator creates a token from
     the organization's own subscription and declares it by hand, as above, or lends it with
-    `igor seat add` like any lender. With no seat file, a first start refuses each
-    role; a later one falls back to the last commit that passed (#208)
+    `igor seat add` like any lender. Until the lore repository holds its first seat file, `igor serve` refuses to
+    start, naming each role that no seat serves
   - **What to show a lender first:** before taking a token from a person who does not run
     `igor seat add`, the operator shows that person the lender guide's paragraph on Anthropic's
     terms (9.4)

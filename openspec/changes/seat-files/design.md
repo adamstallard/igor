@@ -154,8 +154,9 @@ server holds, which can be a pay-per-use API key. *Rejected:* allowing such a fi
 the operator sets.
 
 Igor never uses a stored Claude login at all, and no organization is exempt
-from that rule. One that declares no seats gives no role a seat, so its configuration fails
-validation and `igor serve` refuses to start. An organization with no
+from that rule. Where no seat is
+declared, no role has a seat, so the configuration fails validation, and `igor serve` refuses to
+start unless `lore-pull` (#208) gives it an earlier commit that passed to start on. An organization with no
 lenders declares one seat from its own token, with `claude setup-token` and either `igor seat add`
 or a `token_env` seat file, and the operator guide gives those steps. When Igor pulls its lore checkout
 (`lore-pull`, #208) and the pull removes the last seat file serving a role, it leaves the role with no usable
