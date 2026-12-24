@@ -43,16 +43,9 @@ validation and SHALL NOT check again.
 
 Where the lore repository has a seat file, `igor doctor` SHALL report a finding where the default
 branch carries no `.github/workflows/seat-notice.yml`, naming `igor init` as the remedy. Where
-the file is present, it SHALL report a finding where the workflow is disabled or Actions are off,
-and one where its most recent run failed, naming that run and what to do about it. It SHALL report
-the check as unchecked where it cannot read the workflow's state or runs, or it has never run.
-
-#### Scenario: A failing notice workflow is reported
-
-- **WHEN** the lore repository has seat files, and the most recent run of `seat-notice.yml` failed
-- **THEN** it is reported as a finding, naming that run
-- **AND** the finding tells the operator to run it again on GitHub, which mentions the owners it
-  missed, after fixing any seat file that its log says is not valid YAML
+the file is present, it SHALL report a finding where the workflow is disabled or Actions are off.
+It SHALL report the check as unchecked where it cannot read the workflow's state or runs, or the
+workflow has never run, since nothing then shows that it works.
 
 #### Scenario: The workflow's state cannot be read
 
@@ -121,6 +114,34 @@ other form to `gh api`. Where the check cannot reach GitHub, the owner check is 
 
 - **WHEN** `gh api users/<owner>` fails for a reason other than the user not existing
 - **THEN** the owner check is reported as unchecked, with the reason, and not as passing
+
+### Requirement: A failed seat-notice run is reported while it can be re-run
+
+Where the lore repository has a seat file, `igor doctor` SHALL report a finding for each run of the
+notice workflow created in the last 30 days whose latest attempt finished without succeeding, naming
+the run and what to do about it. After 30 days GitHub no longer lets a person run it again.
+
+#### Scenario: A failing notice workflow is reported
+
+- **WHEN** the lore repository has seat files, and a run of `seat-notice.yml` two days ago failed
+- **THEN** it is reported as a finding, naming that run
+- **AND** the finding tells the operator to run it again on GitHub, which mentions each owner it
+  missed whom the default branch still names, after fixing there any seat file that its log says is
+  not valid YAML
+- **AND** where the pull request has merged and removed the seat file or changed its `owner`, the finding
+  tells the operator to contact the earlier owner directly, since a re-run reads the default branch
+  as it now is
+
+#### Scenario: A later run that passes does not hide a failed one
+
+- **WHEN** a run of `seat-notice.yml` on a pull request that changes `seats/bob.yaml` failed two
+  days ago, and a later run on another pull request passed
+- **THEN** the failed run is still reported as a finding
+
+#### Scenario: A failed run that passes when run again is no longer reported
+
+- **WHEN** a run of `seat-notice.yml` failed, and its latest attempt, a re-run, passed
+- **THEN** that run is not reported
 
 ### Requirement: The check says whether the notice workflow is the one `igor init` writes
 

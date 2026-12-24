@@ -37,7 +37,7 @@ token.
 #### Scenario: No seat files means no role can spend
 
 - **WHEN** the lore repository has no `seats/` directory, or one holding no seat file, and `igor
-  serve` starts
+  serve` starts for the first time, with no earlier commit that passed at load to fall back to
 - **THEN** each role is refused at load, saying a seat file must list it, and `igor serve`
   refuses to start
 - **AND** nothing runs on a stored Claude login in a seat's place
@@ -439,6 +439,18 @@ its `encrypted_token`. The token SHALL reach no disk, argument list or process e
 - **THEN** the command refuses before asking for the token, saying the operator commits the
   server's public key there
 
+### Requirement: A lender is told that Anthropic has not confirmed lending
+
+Before it reads a token, `igor seat add` SHALL quote what Anthropic's terms say about sharing account
+credentials, with a link. It SHALL say that lending a seat rests on Igor's own reading of those
+terms, that Anthropic has not confirmed that reading, and that any enforcement would fall on the
+account of the subscription being lent.
+
+#### Scenario: The lender sees it before pasting a token
+
+- **WHEN** a holder runs `igor seat add bob`, for a new seat or to rotate its token
+- **THEN** the quotation, its link and the statement are printed before the token is asked for
+
 ### Requirement: A lent seat is decrypted only where the worker has a user of its own
 
 No worker of a process decrypting `encrypted_token` SHALL be able to read the key `seatKey`
@@ -634,6 +646,16 @@ using it and all it started, but no other, hand off their items, and keep runnin
   worker is using `bob`
 - **THEN** Igor kills that worker and hands off its item
 - **AND** the process takes no new item, keeps running, and makes no model call on a stored login
+
+#### Scenario: A restart after a role's last seat is removed starts without the seat
+
+- **WHEN** a merged commit removes `seats/bob.yaml`, the only seat file listing `generalist`, and
+  `generalist`'s `igor serve` then restarts
+- **THEN** that commit is refused, since no seat serves `generalist`, and the process starts on the
+  last commit that passed, as `lore-pull`'s (#208) *A start falls back to the applied commit* says,
+  leaving out `bob`, whose file the newer commit removed
+- **AND** as it would without a restart, that process gives `bob` to no worker, takes no new item, and
+  makes no model call on a stored login
 
 #### Scenario: A removal that leaves a role no seat keeps the last configuration that passed
 

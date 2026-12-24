@@ -366,9 +366,14 @@ contradicts it, and then `design.md` records the measurement.
       <owner> is not a GitHub login, so no change to seats/<id>.yaml could mention you.
       ```
 - [ ] 7.2 Read `seats/recipient.txt` from the lore repository's default branch with `gh api`. Then
-      print the steps for creating a token, worded so. Adam may reword this text as he chooses:
+      print this text, for a new seat and for a rotation. The first paragraph may be reworded only if
+      it still says all that *A lender is told that Anthropic has not confirmed lending* requires:
 
       ```
+      Anthropic's Consumer Terms (effective October 8, 2025), which cover Free, Pro, Max and Ultra plans, say: "You may not share your Account login information, Anthropic API key, or Account credentials with anyone else. You also may not make your Account available to anyone else." Igor is built on its own reading that lending a seat to your team's Igor server is still your own use of that seat. Anthropic has not confirmed that reading, and any enforcement would fall on your Claude account. The terms:
+        https://www.anthropic.com/legal/consumer-terms
+        https://code.claude.com/docs/en/legal-and-compliance
+
       To lend your seat, create a token for it:
         1. In another terminal, run: claude setup-token
         2. Sign in with the Claude account whose subscription you are lending.
@@ -377,8 +382,8 @@ contradicts it, and then `design.md` records the measurement.
       ```
 
       Read the token with echo off. Encrypt `<id>:<token>` with `age-encryption`, base64 on one
-      line (proposal, decision 40). Test: the ciphertext decrypts to the seat id, a colon and the
-      token
+      line (proposal, decision 40). Tests: the ciphertext decrypts to the seat id, a colon and the
+      token; and the scenario of *A lender is told that Anthropic has not confirmed lending*
 - [ ] 7.3 A new seat: write `seats/<id>.yaml`. The file it writes:
 
       ```yaml
@@ -446,8 +451,9 @@ first.
       is reported unchecked with the reason, the way `check-a-lore-repository` reports a check it
       cannot make
 - [ ] 8.2 The notice workflow, per *The check says whether seat owners are told of changes to
-      their seat files*, read from the default branch the way the reconciliation-workflow check
-      reads its file, with a test for each of its scenarios. The finding, worded so:
+      their seat files* and *A failed seat-notice run is reported while it can be re-run*,
+      with a test for each scenario of both. Read the workflow file from the default branch,
+      the way #113's reconciliation-workflow check reads its file. The finding, worded so:
 
       ```
       .github/workflows/seat-notice.yml is missing from <branch>, so no lender is told when a pull request changes their seat file, and revoking their token is their only veto. Run `igor init` to write it.
@@ -455,15 +461,17 @@ first.
 
       Where the file is present, read the workflow's state and whether Actions are enabled for
       the repository; a disabled workflow, or Actions off, is a finding, and an unreadable state
-      is unchecked. Read the workflow's most recent run; a failed run is a finding,
-      worded so (may be reworded):
+      is unchecked. Read the workflow's runs created in the last 30 days, since GitHub
+      allows no re-run after that. Each whose latest attempt has completed with a conclusion other than `success` is a finding, worded so (may be reworded):
 
       ```
-      The seat notice failed: <run URL>. A lender may not have been told that a pull request changes their seat file. The run's log names each seat file it could not read. Fix on <branch> any it says is not a seat file, then choose "Re-run jobs" on that run, which mentions the owners it missed.
+      The seat notice failed: <run URL>. A lender may not have been told that a pull request changes their seat file. The run's log names each seat file it could not read. Fix on <branch> any it says is not valid YAML, then choose "Re-run jobs" on that run, which mentions each owner it missed whom <branch> still names. If the pull request has merged and removed a seat file or changed its owner, tell the earlier owner yourself: the re-run reads <branch> as it is now, which no longer names them.
+
       ```
 
-      Tests: *A disabled notice workflow*, *A failing notice workflow is reported* and *The
-      workflow's state cannot be read*
+      These scenarios need the workflow's state or runs faked: *A disabled notice workflow*, *A failing notice workflow is reported*, *A later run that
+      passes does not hide a failed one*, *A failed run that passes when run again is no longer
+      reported* and *The workflow's state cannot be read*
 - [ ] 8.2a The notice workflow's content, per *The check says whether the notice workflow is the
       one `igor init` writes*: compare the default branch's `seat-notice.yml` with the file this
       version's `igor init` writes, byte for byte. The finding, which may be reworded:
@@ -539,7 +547,11 @@ leaks.
   - **The first seat, for an organization with no lenders:** Igor never uses a stored Claude
     login, so nothing runs until a seat file lists each role. The operator creates a token from
     the organization's own subscription and declares it by hand, as above, or lends it with
-    `igor seat add` like any lender. With no seat file, each role is refused at start
+    `igor seat add` like any lender. With no seat file, a first start refuses each
+    role; a later one falls back to the last commit that passed (#208)
+  - **What to show a lender first:** before taking a token from a person who does not run
+    `igor seat add`, the operator shows that person the lender guide's paragraph on Anthropic's
+    terms (9.4)
   - **What the lender keeps:** they can revoke their token at any time, which stops the seat, and
     that is how they answer an edit to their seat file they did not agree to. The
     `seat-notice.yml` workflow mentions them on any pull request changing their file; keep it
@@ -558,12 +570,19 @@ leaks.
   - Every passage saying that a seat may name no token, or that a login on the server can answer
     for a seat, goes, such as step 4's sentence that "an ambient login or a keychain can answer
     for a seat that names no token source"
-- [ ] 9.4 `docs/seats.md`, the lender guide, rewritten around the file. **Before lending:** you
-      choose the roles your seat serves and the reserve it keeps, in your own pull request; you
-      trust the server's operator, who can use your token within your subscription and can edit
-      your seat file after it merges; what the operator does to protect the token (the server's
-      private key; it travels encrypted in a file anyone may be able to read, and only that key
-      opens it); what bounds that trust (a `setup-token` only makes model requests (task 9.4a measures this first); the reserve limits Igor's share; you can watch your usage at claude.ai); that you are mentioned on each
+- [ ] 9.4 `docs/seats.md`, the lender guide, rewritten around the seat file. The guide opens with this
+      paragraph, which may be reworded only if it keeps all it says:
+
+      ```markdown
+      Anthropic's [Consumer Terms](https://www.anthropic.com/legal/consumer-terms) (effective October 8, 2025), which cover Free, Pro, Max and Ultra plans, say: "You may not share your Account login information, Anthropic API key, or Account credentials with anyone else. You also may not make your Account available to anyone else." Igor is built on its own reading that lending a seat to your team's Igor server is still your own use of that seat. Anthropic has not confirmed that reading, and any enforcement would fall on your Claude account. Read those terms and Claude Code's [legal and compliance page](https://code.claude.com/docs/en/legal-and-compliance) before you lend.
+      ```
+
+      The rest of this task lists what the guide covers, not its wording.
+
+      **Before lending:** you choose the roles your seat serves and the reserve it keeps,
+      in your own pull request; you trust the server's operator, who can use your token within your
+      subscription and can edit your seat file after it merges; what the operator does to protect the token (the token travels encrypted in a file anyone may be able to read, and only the server's
+      private key opens it); what bounds that trust (a `setup-token` only makes model requests (task 9.4a measures this first); the reserve limits Igor's share; you can watch your usage at claude.ai); that you are mentioned on each
       push to a pull request that changes your seat file, as long as `owner` is your GitHub login;
       and **revoking the token at Anthropic, through the claude.ai web interface, is how you
       withdraw or object to anything: it stops the seat, whatever any file says**. The guide
@@ -616,6 +635,43 @@ leaks.
       "Distribution: public repository now, npm later", loses its **planned** marker and its
       "when a second adopter appears" rule, and says Igor is published to npm as `igor-agent`; §8's list of deferred work loses publishing to npm
       (proposal, decision 19)
+- [ ] 9.10a `docs/architecture.md` §6.8, *Igor is necessarily self-hosted*: replace its first
+      paragraph and the second paragraph's first sentence, "This is a consequence of the auth model
+      rather than a preference, and it has two effects.", with this text, which may be reworded:
+
+      ```markdown
+      An Igor runs on Claude subscription seats, and Anthropic does not let an outside vendor run
+      Igors for other people on their seats. Claude Code's
+      [legal and compliance page](https://code.claude.com/docs/en/legal-and-compliance)
+      does not permit third-party developers "to route requests through Free, Pro, Max, or Ultra
+      plan credentials on behalf of their users", and says that developers "may not collect, store,
+      or intermediate Claude.ai credentials or session tokens". The page does
+      let a platform host Claude Code where each user signs in with their own subscription, but an Igor runs unattended, on a token the subscription's owner handed over. So there is no managed-service version
+      of Igor, and every team runs its own.
+
+      Whether a team may run Igors on its own server, on seats its members lend, is not settled.
+      Anthropic's [Consumer Terms](https://www.anthropic.com/legal/consumer-terms) say: "You may
+      not share your Account login information, Anthropic API key, or Account credentials with
+      anyone else. You also may not make your Account available to anyone else." Neither those terms nor
+      the legal and compliance page speaks of a team's own server. Igor is built on its own reading that a lent seat is still
+      its owner's own use. Anthropic has not confirmed that reading, and if it is wrong,
+      enforcement would fall on the lender's account, and could reach whoever runs the
+      server.
+
+      That no vendor runs Igors for others follows from the legal and compliance page and is not a
+      preference. It has two effects.
+      ```
+
+      `docs/deployment.md`'s first paragraph also says that no vendor can run Igors for others;
+      replace it with this, which may
+      be reworded:
+
+      ```markdown
+      Igor is self-hosted, and not by preference. An Igor runs on Claude subscription seats, and
+      Anthropic does not let an outside vendor run Igors for you on yours. Every team runs its own.
+      [§6.8](architecture.md#68-igor-is-necessarily-self-hosted--constraint) quotes the terms, and
+      says what they leave open about seats lent to a team's own server.
+      ```
 - [ ] 9.11 `igor.config.example.yaml`: `budget` goes, replaced by a comment pointing at `seats/`
       and `seatKey`:
 

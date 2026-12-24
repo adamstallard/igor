@@ -305,7 +305,7 @@ Smaller choices, which no longer wait for Adam's approval (`design.md`, *Settled
     which remote it came from where it inferred it, so a clone whose `upstream` points elsewhere
     does not receive the token unnoticed.
 56. **`igor doctor` reports an `owner` that is an organization**, whose mention notifies nobody,
-    and a notice workflow whose most recent run failed.
+    and each notice-workflow run of the last 30 days whose latest attempt failed.
 
 Answers to the questions this change left open:
 
@@ -457,7 +457,22 @@ Further answers:
     publish a release a lender then runs unreviewed. Tasks 12.3a, 12.3b, 12.3c and 9.6. `igor doctor`
     does not check the ruleset, since doctor reads the lore repository and the ruleset lives on Igor's source repository.
 
+86. **Lending goes ahead on Igor's own reading of Anthropic's terms, and the docs say so.** Known:
+    what the Consumer Terms and the legal and compliance page say, quoted under *Why*. Not known:
+    whether Anthropic applies either to a team that runs its own server on seats its members lend.
+    Anthropic has not confirmed Igor's reading. The lender guide and `igor seat add` both quote the
+    Consumer Terms on sharing an account and say that the reading is Igor's own and unconfirmed: the guide in
+    its opening paragraph, the command before it asks for the token. *A lender is told
+    that Anthropic has not confirmed lending*; tasks 7.2, 9.3, 9.4 and 9.10a. *Rejected:*
+    holding lending back until Anthropic answers, and giving up lending, so that Igor runs only on
+    the operator's own seats.
+
 **Still open.** `design.md`'s *Settled by the agents* records what the agents settled after the consistency reads, among them choices 47 to 56, decision 80 and the requirement titles. What remains open is listed below:
+
+- **What happens to lent seats if Anthropic says lending is not allowed.** Nothing here decides it.
+  The operator can already stop every lent seat by removing its file, and a lender can stop theirs by
+  revoking its token.
+
 
 - **Findings of a further consistency read on 2026-10-21, new and not fixed here,** for whoever
   next edits this change. A read-cleared condition that opens only after several failing reads
@@ -486,10 +501,6 @@ Further answers:
   - **Against #228 (`probe-claim`),** whose *A due probe is eventually taken* covers every
     condition: a read-cleared condition takes no probe item, so #228's requirement should except
     it (reported to #228).
-  - **Against #208 (`lore-pull`),** one rule differs. Where a new commit deletes the
-    last seat file listing a role, #208 lets a restarting `igor serve` start on the
-    last commit that passed its checks, giving that seat to no worker; this change refuses the
-    role at load.
   - **Against #143.** #143's scenario *A configured capacity is refused* refuses the whole
     configuration for a `capacity_estimate` key. In a seat file, this change refuses only that file
     (*A malformed seat file takes only its own seat out*), and no requirement here names the exception.
@@ -504,10 +515,6 @@ Further answers:
     showing a lent seat as "not checked" (decision 51) while `seat:<id>:decrypt` is open on it.
   - Rationale and rejected alternatives sit inside `seat-budget` requirement text, such as why
     the variable name is fixed; they belong in `design.md`.
-  - `igor doctor`'s check that the notice workflow's most recent run passed says little about
-    whether lenders are told. Nearly every run is on a pull request with no seat file, which
-    passes having mentioned nobody, so the next such pull request hides a failed run on a
-    seat-file one.
   - On a push, the notice workflow compares the pull request's head before the push with its
     head after it. Nobody has measured whether it can fetch the head before the push of a
     pull request from a fork. If it never can, every push to such a pull request compares
@@ -531,13 +538,33 @@ pulls the checkout, the seat files change only when someone updates the checkout
 
 ## Why
 
-A seat is someone's Claude subscription. Whether lending one to a team's Igors fits Anthropic's
-terms turns on whether usage on the seat stays its owner's, directed by them, or is someone else
-driving it (`code.claude.com/docs/en/legal-and-compliance`). Directing your seat is like directing
-your own agent to work on what your teammates file: the use is still yours, set by standing
-instructions.
+A seat is someone's Claude subscription. Anthropic's [Consumer Terms](https://www.anthropic.com/legal/consumer-terms),
+effective October 8, 2025, which cover the Free, Pro, Max and Ultra plans, say: "You may not share your Account login
+information, Anthropic API key, or Account credentials with anyone else. You also may not make your
+Account available to anyone else." Claude Code's
+[legal and compliance page](https://code.claude.com/docs/en/legal-and-compliance)
+says: "Anthropic does not permit third-party developers to offer Claude.ai login into their own
+applications, or to route requests through Free, Pro, Max, or Ultra plan credentials on behalf of
+their users. Moreover, developers may not collect, store, or intermediate Claude.ai credentials or
+session tokens". It also says that advertised plan limits "assume ordinary, individual usage of
+Claude Code and the Agent SDK".
 
-Two things make that true here, and neither depends on a review rule:
+Read literally, the Consumer Terms count against lending: the operator's server holds a credential
+of the lender's account. The same terms also bar access "through automated or non-human means" except with an
+API key or "where we otherwise explicitly permit it". Claude Code's
+[authentication page](https://code.claude.com/docs/en/authentication) offers `claude setup-token`
+for "CI pipelines, scripts, or other environments where interactive browser login isn't available",
+but does not mention a server that works for a team. Team and Enterprise plans come under the
+[Commercial Terms](https://www.anthropic.com/legal/commercial-terms) instead. No text quoted here
+speaks of a team that runs its own server on seats its members lend, or says whether such a team
+is one of the developers the legal and compliance page means. This change
+is built on Igor's own reading, that lending is allowed: a lender who directs their seat is
+directing their own agent. The roles in their seat file are its standing instructions, so the use is still the
+lender's, even where a teammate opened the issue being worked on. Anthropic has not confirmed that reading. If it is wrong, enforcement would fall on the lender's Claude account, and could reach whoever runs the server, so a
+lender is told all this before handing over a token
+(decision 86).
+
+The reading rests on two things, and neither needs GitHub to require anyone's review of a seat file:
 
 - **The lender states the terms themselves, in a pull request of their own.** It adds
   `seats/<id>.yaml`, which names the roles their seat serves and the `reserve` it keeps. The

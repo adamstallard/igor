@@ -195,8 +195,11 @@ Refusing the whole configuration instead would stop every role at start, and und
 (#208) refuse the whole pull, for one file.
 
 A plain token pasted into `encrypted_token` stays a refusal of the whole configuration. That
-refusal is the only place anybody tells its holder that the token is now in git history and must
-be revoked; a condition on one seat is too easy to miss.
+refusal tells its holder that the token is now in git history and must be revoked, and a condition
+on one seat is too easy to miss. Where
+`token_env` may hold a pasted token, the refusal says the same but takes only that seat out: Igor
+cannot tell a pasted token from a mistyped variable name, and stopping every role over a typo costs
+too much.
 
 The condition's report names the file and says it is malformed, and quotes nothing else from it,
 since a handoff may carry it to a public issue. The refusal's own text, which names the key or
@@ -366,6 +369,11 @@ lender first. What stops a use the lender did not agree to is revoking the token
 which ends the seat, wherever the token is and whatever any file says. A veto is only as
 good as the lender's chance to use it, so a pull request changing their file mentions them
 (*The lender hears about a change to their seat file* below).
+
+**Whether Anthropic's terms allow lending is not known.** The proposal's *Why* quotes what
+Anthropic's terms say and gives Igor's own reading of them. That reading
+is that a lent seat's use stays its lender's own, since the lender states the terms and can revoke
+the token. Neither control confirms the reading.
 
 **Rejected: a CODEOWNERS line per seat file, with code-owner review required.** It made the lender
 approve every change to their file. It needs settings only an administrator controls and that an
