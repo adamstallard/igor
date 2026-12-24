@@ -50,21 +50,22 @@ a second one out, including across a crash and a restart.
 
 Each is restated here for one process per role; the number is #179's decision.
 
-5. **A second process is detected as a start id other than one's own, whose counter rises**
-   (from #179's decision 63, which was Adam's, and its decision 72). The serving record holds
-   the writer's start id, picked at random at each start, and a counter it raises at each write.
-   #179 kept a record per rank and watched for a rank's; here there is one record per role: the
-   starting process watches it, and any write that lands on it means another live process. A
-   record that disappears means nothing about liveness, so the watcher exits with status 1 and
-   its supervisor starts it again to watch afresh.
+5. **A second process is detected as a start id other than one's own, whose counter rises** (from
+   #179's decision 63, which was Adam's, and its decision 72). The serving record holds the
+   writer's start id, picked at random at each start, and a counter it raises at each write. #179
+   kept a record per rank and watched for a rank's; here there is one record per role: the
+   starting process watches it, and it takes any write that lands on the record to mean another
+   live process. A late write from a process that has already stood down makes it refuse too,
+   which is safe. A record that disappears means nothing about liveness, so the watcher exits with
+   status 1 and its supervisor starts it again to watch afresh.
 6. **Host names and process ids go on the state branch, even where it is public** (from #179's
    decision 74, Adam's). The serving record carries them so the operator can find the other
    process a refusal names.
 7. **A stop said while the holder cannot answer is answered by whoever next holds the item**
    (from #179's decision 75, Adam's). Here that is the process taking over, at adoption.
 8. **Where a claim is left on an item with the Igor's open pull request, the pull request is
-   brought up to date and the claim released** (from #179's decision 15, Adam's). Adoption covers only labels the Igor's own bot account
-   added, so a person's label is never given back by it.
+   brought up to date and the claim released** (from #179's decision 15, Adam's). Adoption covers
+   only labels the Igor's own bot account added, so adoption never gives back a person's label.
 9. **A retried state write discards nothing** (from #179's decision 21, Adam's). Roles still
    share the state branch, and a write conflicts on the branch's ref whichever path it writes,
    so a refused write re-applies its own change to what the branch now holds.
@@ -96,13 +97,14 @@ behind it.
     `igor.config.yaml`. A role file already holds the role's other settings, and the most
     specific level winning lets an org base set a default that roles override. No upper bound:
     seats bound it (decision 15). *Cheap to reverse.*
-14. **Items go to free slots in the order the cycle would claim them; a new claim waits
-    for the next cycle.** Today's claim order is kept, and the poll interval bounds the wait for
-    a slot freed mid-interval. An adopted item, already claimed, starts as soon as a slot and a seat are free. Starting a cycle early when a slot frees is an optimisation for later. Leaving an item
-    unclaimed for want of a slot is not the deferral graceful-handoff's *Busy is not a reason*
-    forbids: that scenario is about a claimed item handed off, and nothing here is claimed. An
-    adopted item is already claimed, so it is never given back for want of a slot or seat: it
-    stays claimed and is worked before any new item, each as a slot and a seat free. *Cheap to reverse.*
+14. **Items go to free slots in the order the cycle would claim them; a new claim waits for the
+    next cycle.** Today's claim order is kept, and the poll interval bounds the wait for a slot
+    freed mid-interval. Starting a cycle early when a slot frees is an optimisation for later.
+    Leaving an item unclaimed for want of a slot is not the deferral graceful-handoff's *Busy is
+    not a reason* forbids: that scenario is about a claimed item handed off, and nothing here is
+    claimed. An adopted item is already claimed, so it is never given back for want of a slot or
+    seat: it stays claimed and is worked before any new item, each as a slot and a seat free.
+    *Cheap to reverse.*
 15. **No two running workers of a process share a seat, and nothing opts in to sharing.** Igor
     sees its own spend on a seat only at the next reading, so each worker running on a seat can
     carry it past its reserve line by up to one run (`docs/architecture.md` §6.3.4); with one
@@ -112,35 +114,37 @@ behind it.
     gate takes the first seat in a pool's order, as `seat-budget` has it now, or the one with the
     most headroom, as #171 proposes. An opt-in can be added once someone needs one. *Can wait.*
 16. **The serving record is one file per role, and every write to it is conditional on what its
-    writer last read or wrote.** Per-process files were rejected for two reasons. Two processes starting
-    together would each see the other's file rise and both refuse. And a serving process would
-    have to stop whenever another process's file rose, since that could be a second server; so a
-    late write landing in the file of a process that had already stood down would stop the
-    process that replaced it. With one conditional
-    file, one of two simultaneous starters wins. This is the state branch's own compare-and-swap
-    on a file, which the Contents API offers through the file's `sha`; it is not a claim, so it
-    does not touch `work-claiming`'s rule that claims never depend on a conditional write. *Proof:*
-    TLC, `negative/NoConditionalWrites.cfg`. A lost
-    record costs a starting process one restart: it exits with status 1, which its supervisor
-    restarts, unlike status 78, and on its next watch a live process has written the record
-    again, within 5 minutes of the loss; with no live process, the next watch takes over.
+    writer last read or wrote.** Per-process files were rejected for two reasons. Two processes
+    starting together would each see the other's file rise and both refuse. And a serving process
+    would have to stop whenever another process's file rose, since that could be a second server;
+    so a late write landing in the file of a process that had already stood down would stop the
+    process that replaced it. With one conditional file, one of two simultaneous starters wins.
+    This is the state branch's own compare-and-swap on a file, which the Contents API offers
+    through the file's `sha`; it is not a claim, so it does not touch `work-claiming`'s rule that
+    claims never depend on a conditional write. *Proof:* TLC, `negative/NoConditionalWrites.cfg`.
+    A lost record costs a starting process one restart: it exits with status 1, which its
+    supervisor restarts, unlike status 78, and on its next watch a live process has written the
+    record again, within 5 minutes of the loss; with no live process, the restarted process takes
+    over when its next watch ends.
 17. **The record's timing is fixed in code, the same for every process, and independent of the
     poll interval: a write every 5 minutes, a stand-down at 20 minutes without a landed write,
     and a watch of 30.** The record carries no interval, and a starting process watches for 30
     minutes whether or not a record exists.
-    - Timing tied to each process's poll interval is unsafe. With the record lost, a starter has
-      no declared interval and watches three of its own. A live process whose interval is 1.5
-      times the starter's or more, and whose writes stop landing, stands down only at two of its
-      own intervals, which is three or more of the starter's: at or after the watch's end, so
-      both serve. TLC
-      finds exactly that, at 3 times and at 1.5 times: `model/rejected/IntervalTimed.tla` is
-      that timing, and its configurations `SlowPollLost.cfg` and `MidPollLost.cfg` violate
-      `OneProcessWorks`. Waiting three of a 30-minute maximum poll interval, which #228 proposes, is safe, but makes every
-      first start wait 90 minutes.
+    - Timing tied to each process's poll interval is unsafe. In that design each record would
+      declare its writer's poll interval, and a starting process would watch for three of those
+      intervals. With the record lost, the starting process would have no declared interval and
+      would watch for three of its own. A live process whose interval is 1.5 times the starter's
+      or more, and whose writes stop landing, stands down only at two of its own intervals, which
+      is three or more of the starter's: at or after the watch's end, so both serve. TLC finds
+      exactly that, at 3 times and at 1.5 times: `model/rejected/IntervalTimed.tla` is that
+      timing, and its configurations `SlowPollLost.cfg` and `MidPollLost.cfg` violate
+      `OneProcessWorks`. Watching for three times the longest poll interval any role may set would
+      be safe, but if that were 30 minutes, every first start would wait 90.
     - A fixed timing leaves no mismatch to bound: every process writes, stands down and watches
-      alike, the case the main configurations check. `OneProcessPerRoleSlowPollLost.cfg`,
-      `OneProcessPerRoleMidPollLost.cfg` and `OneProcessPerRoleSlowPollPause.cfg` give the two
-      processes poll intervals of 30 or 15 minutes against 10, and pass.
+      alike, which is the case the passing configurations under *What the model proves* check.
+      `OneProcessPerRoleSlowPollLost.cfg`, `OneProcessPerRoleMidPollLost.cfg` and
+      `OneProcessPerRoleSlowPollPause.cfg` give the two processes poll intervals of 30 or 15
+      minutes against 10, and pass.
     - The values match what interval-tied timing gave a process polling every 10 minutes: the same
       write load, 12 writes an hour per role, against a REST limit of 5,000 requests an hour; the
       same tolerance, three writes that fail in a row before a stand-down; and a first start
@@ -157,19 +161,19 @@ behind it.
     another lock directory and id, so it watches as a process on another host does. *Proof:*
     TLC, `OneProcessPerRoleSameHost.cfg` and `negative/NoLock.cfg`.
 19. **A stand-down, a displaced process, and a start that cannot reach GitHub exit with status 1,
-    not 78.** #82 keeps 78 for a refusal at start. Status 1 is restarted, and the restart runs
-    the startup guard, which either takes over (nobody else did) or refuses (somebody did).
-    *One good option.*
+    not 78.** #82 keeps 78 for a refusal at start. Status 1 is restarted, and the restart runs the
+    startup guard (the lock, the watch and the conditional takeover), which either takes over
+    (nobody else did) or refuses (somebody did). *One good option.*
 20. **A refused start opens no condition.** #241 recommended one, naming both hosts. A
     condition, in `stuck-conditions`, is a recorded fault that stops a role, a seat or an Igor
     from taking new items, and the refused process is not running to take any; its log
     names both processes' hosts, and #82 leaves the unit failed. *Cheap to reverse.*
-21. **The age check uses a clock that counts time the host was suspended.** On Linux,
-    `CLOCK_MONOTONIC`, which Node's monotonic timers read, does not count a suspend
-    ([clock_gettime(2)](https://man7.org/linux/man-pages/man2/clock_gettime.2.html)), which
-    would let a host resumed after a long suspend act on an age that is too young. The
-    implementation takes the larger of the elapsed monotonic and elapsed wall-clock times.
-    *One good option.*
+21. **A process measures the age of its last landed record write on a clock that counts time the
+    host was suspended.** On Linux, `CLOCK_MONOTONIC`, which Node's monotonic timers read, does
+    not count a suspend
+    ([clock_gettime(2)](https://man7.org/linux/man-pages/man2/clock_gettime.2.html)), which would
+    let a host resumed after a long suspend act on an age that is too young. The implementation
+    takes the larger of the elapsed monotonic and elapsed wall-clock times. *One good option.*
 22. **Two surface failures in a row still stop a cycle, counted in the order runs end.**
     `work-claiming` stops a cycle at two runs in a row that a surface did not answer. Runs now
     end in any order, some after the cycle that claimed them; a run counts toward whichever cycle
@@ -191,19 +195,26 @@ behind it.
     sweep of slot trees reads no age. The ceiling still bounds the age at which `igor run`'s
     crashed trees are swept, and `igor run` gains nothing here (decision 3), so removing the
     ceiling needs its own change with a sweep for those trees. *Can wait.*
-25. **Left to the changes that own them:** the probe keepalive and the 30-minute maximum poll
-    interval go to #228 (`probe-claim`); the reply giving a seat's reset time goes to #140
-    (`directed-asks`); the reread of the configuration at each cycle goes to #208
-    (`lore-pull`). None of them is needed for one process per role. *Can wait.*
-26. **The in-force text that assumed one item at a time is modified here, compacted to fit.**
-    `work-claiming`'s *A claim is verified after a settle interval* and *A claim that cannot be
-    kept is given back, out loud*, and `work-discovery`'s *Watermarks reduce reconsideration
-    without governing it*, now state decisions 14 and 22. Refinements added beside them would
-    leave contradicting text in force. Each was over OpenSpec's 500-character limit, so each is
-    compacted in #232's order: cut, then move detail into scenarios, then split. Only the
-    give-back requirement needed a split, into *Two runs in a row that the surface failed stop a
-    cycle* and *A write says what the surface recorded*; every in-force scenario stays under its
-    old name. The reasons cut are in the archived changes that added them. *Cheap to reverse.*
+25. **Three neighbouring rules are left to the changes that own them,** since one process per role
+    needs none of them:
+    - #228 (`probe-claim`) keeps a probe's log row alive while the probe runs. A probe is the one
+      item let through to test whether a recurring fault has cleared.
+    - #140 (`directed-asks`) has a reply to a person say when a seat's usage limit resets.
+    - #208 (`lore-pull`) has a serving process read its configuration again at each cycle.
+
+    *Can wait.*
+26. **In-force text that contradicts workers running at once is modified; the rest is left
+    alone.** `work-claiming`'s *Two runs in a row that the surface failed stop a cycle* and
+    `work-discovery`'s *Watermarks reduce reconsideration without governing it* now state
+    decisions 14 and 22, since a refinement added beside either would leave contradicting text in
+    force. The first one's rule on what a surface answers moves into *A write says what the
+    surface recorded*, to keep each requirement under OpenSpec's 500 characters. Two requirements
+    that other open changes rewrite get no `MODIFIED` copy, which would have to be kept in step
+    with theirs. *The serving record's timings are fixed in code* is an exception to
+    `role-config`'s *Timing values are configurable with stated defaults*, which #228 rewrites.
+    `task-execution`'s *Igor forwards the termination it is sent*, which #175 rewrites, speaks of
+    the one worker in hand, and *A graceful wind-down leaves every running worker running* extends
+    it to several. *Cheap to reverse.*
 27. **`seat-budget` gets no delta here.** #171, which archives first, removes *A pool is an
     ordered list of seats…* and adds *A role draws on the seat with the most headroom*, and
     spec-check simulates the archive against `main`, where #171's requirement is not yet in
@@ -270,7 +281,7 @@ guard, and TLC finds a violation in it:
 
 | Negative configuration | Guard removed | Violates |
 | --- | --- | --- |
-| `NoLock.cfg` | the role's lock, with the restart shortcut kept | `OneProcessWorks` |
+| `NoLock.cfg` | the role's lock, while a restart from the same checkout still takes over without watching | `OneProcessWorks` |
 | `NoWatch.cfg` | the watch | `OneProcessWorks` |
 | `NoConditionalWrites.cfg` | conditional record writes | `OneProcessWorks` |
 | `NoStandDownTimer.cfg` | the stand-down | `OneProcessWorks` |
@@ -282,10 +293,10 @@ guard, and TLC finds a violation in it:
 **What the model assumes:**
 - A process's poll interval spaces only the claims its cycles make. The record's timing reads
   no poll interval, in the model as in the spec.
-- A resumed process's overdue timer runs before anything else it does. A real process resumes
-  its workers at the same moment, but a worker changes only its own tree, because the serving
-  process, not the worker, publishes; and that process checks the age before each claim,
-  publication or post.
+- A resumed process's overdue timer runs before anything else it does. When a suspended host
+  resumes, the workers resume at the same moment as the process, but a worker changes only its own
+  tree, because the serving process, not the worker, publishes; and that process checks the age
+  before each claim, publication or post.
 - The lock directory is on a local filesystem, where the operating system's lock is exclusive,
   and its id is unique to it. A copied directory, as from a cloned VM or a restored volume, keeps
   the id, but its lock is a separate operating-system lock that the original's holder does not
@@ -313,38 +324,32 @@ guard, and TLC finds a violation in it:
   the price of never letting a process work after it may have been replaced.
 - **An upgrade or a crash interrupts all N workers together**, and the process taking over works
   again each item without a pull request (#241's accepted costs).
-- **Open pull requests overlap this change.** #140 (`directed-asks`)
-  also modifies work-triage's *An item held by another party is never a candidate*. Its copy of
-  *Items with work already in flight are skipped*, a requirement this change does not modify,
-  lets a process carry on the claim of a rank that has gone; that rule rests on ranks, which
-  this change removes, and competes with this change's adoption rule. #175
-  (`worker-user`) modifies task-execution's *Igor forwards the termination it is sent*: in #175's
-  copy, a kill under `igor serve` reaches every process the worker user owns, where this change's
-  copy kills each worker's process group, so the merged text needs both. Whichever archives second
-  carries the other's text; #204 orders the archives. #106 (`role-keyed-watermark`) archives
-  after this change and modifies *Watermarks reduce reconsideration without governing it*, so
-  its copy must carry this change's text. #173 (`pre-worker-breaker`) adds requirements about
-  surface failures beside *Two runs in a row that the surface failed stop a cycle*; neither
-  modifies the other's, so nothing is merged by hand, but #173's rules have to read the count in
-  the order runs end. This change
-  archives after #171, and its `seat-budget` delta waits for #171 (decision 27). It also
-  archives after #175, four of whose requirements name the role's one worker user: one for the
-  kill, the release and the startup sweep, one for the start check, and two for the sudoers
-  condition. Once #175 is on `main`, this change adds `MODIFIED` copies of those four that cover
-  every slot user (task 6.12). #204 archives #175 first, so this
-  change's copy of *Igor forwards the termination it is sent* is the one left in force and must
-  carry #175's kill by worker user (task 6.12). #175 also runs `igor serve` workers only on a
-  local host, whereas this change's *Every worker is kept apart and can be ended* allows workers
-  elsewhere. #175 is being reworded, by its own author, to state its guarantees as properties
-  too (decision 29); until it is, the two disagree on where a worker may run, and they must agree
-  before this change archives.
-- **The open change `directed-interaction` on `main` assumes one item at a time.** Its proposal
-  reasons from ranks, and says *"a process already working an item is not planning a cycle"*,
-  which is false once a cycle runs while workers run.
+- **Open pull requests overlap this change.** #204 orders the archives. The pull requests below
+  archive after this change, so each one's copy of a shared requirement must carry this change's
+  text:
+  - #257 (`mention-work`) modifies work-triage's *An item held by another party is never a
+    candidate*.
+  - #150 (`follow-the-two-gate-workflow`) modifies graceful-handoff's *An Igor never goes silent
+    on a claimed item*.
+  - #106 (`role-keyed-watermark`) modifies *Watermarks reduce reconsideration without governing
+    it*.
+  - #173 (`pre-worker-breaker`) modifies that one too, and *Two runs in a row that the surface
+    failed stop a cycle*. It also modifies *A claim that cannot be kept is given back, out loud*,
+    which this change does not.
+
+  #140 (`directed-asks`) modifies no requirement this change does. Its mentions source keeps the
+  mentions still waiting for an answer, and reads each by id every cycle.
+- **This change archives after #171 and #175.** Its `seat-budget` delta waits for #171 (decision
+  27). Five of #175's requirements name the role's one worker user: one for the kill, the release
+  and the startup sweep, one for the start check, two for the sudoers condition, and *The worker
+  runs as a separate, unprivileged user*. Once #175 is on `main`, this change adds `MODIFIED`
+  copies of those five that cover every slot user (task 6.12). #175 also runs `igor serve` workers
+  only on a local host, whereas this change's *Every worker is kept apart and can be ended* allows
+  workers elsewhere. The two must agree on where a worker may run before this change archives.
 - **A hand-run `igor serve` killed with SIGKILL leaves its workers running.** Each worker is in a
-  process group of its own; under systemd or Compose they die with the unit or container, but
-  by hand they survive, and the restart's fast takeover removes their trees while they spend
-  seats. Task 2.5 kills them at takeover.
+  process group of its own; under systemd or Compose they die with the unit or container, but by
+  hand they survive. Task 2.5 kills them at takeover. Without it, the restart's fast takeover
+  would remove their trees while they went on spending seats.
 - **A paused `igor serve`'s workers can run beside a process on another host that took over**, each working the same item, until they end (*What the model assumes*).
 - **A worker that could write the lock directory could delay a restart.** By changing the
   directory's id, it would make a restart from that checkout watch for 30 minutes instead of
@@ -357,9 +362,8 @@ guard, and TLC finds a violation in it:
   role's slot worker users on the host, including the workers of a paused process from another
   checkout on the same host, which is the intent: that process has been replaced. A process group
   kill would miss commands Claude Code starts in new sessions, as #175 measured. The kill at
-  shutdown in this change's copy of *Igor forwards the termination it is sent* is still by
-  process group, and #175's copy extends it to every process of the worker user; whichever
-  archives second carries both.
+  shutdown is the one *Igor forwards the termination it is sent* makes, which #175 extends to
+  every process of the worker user.
 
 - **A refused App credential stands every process down after 20 minutes.** Every state-branch
   write then fails, so the process stops its workers and exits, and on restart the startup guard's first
@@ -377,6 +381,6 @@ before the code depends on it:
 - whether the clock behind the age check counts a suspend (task 2.3, decision 21);
 - whether the lock is exclusive on a bind mount and on Docker Desktop's file sharing (task 2.4);
 - whether the Contents API answers *branch moved* differently from *file changed* (task 2.6). If
-  it does not, a refused write other than the serving record's is read again and re-applied in
-  either case. That is safe for any file, since the change is re-applied to what the file now
-  holds; it costs only a read.
+  it does not, then after either refusal the process reads the file again and re-applies its
+  change, except for the serving record. That is safe for any file, since the change is re-applied
+  to what the file now holds; it costs only a read.

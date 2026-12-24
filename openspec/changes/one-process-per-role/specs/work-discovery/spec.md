@@ -29,11 +29,12 @@ single cycle invoked by hand is the unit that process repeats, not a substitute 
 
 ### Requirement: Watermarks reduce reconsideration without governing it
 
-Discovery SHALL keep a watermark per source, an efficiency measure only. A cycle that decided
-nothing SHALL NOT advance it. A cycle that acted SHALL advance it past items triage skipped, but
-not past an item it chose and did not take: for want of budget, a free worker slot or a free
-seat, because a condition stopped it, or because the tracker gave no answer to its claim. A claim
-the tracker answered with a refusal SHALL advance it, as for an item taken.
+Discovery SHALL keep a watermark per source, for efficiency only, so seen items are not
+reconsidered forever. A cycle that decided nothing, such as a preview, SHALL NOT advance it. One
+that acted moves it past skipped items, but SHALL NOT pass an item triage chose and the cycle did
+not take because budget, worker slots or seats ran out, a condition (a recurring Igor
+configuration fault) stopped the cycle, or the claim got no answer. A claim the tracker refused
+SHALL count as taken.
 
 #### Scenario: Seen items not re-triaged
 
@@ -53,8 +54,8 @@ the tracker answered with a refusal SHALL advance it, as for an item taken.
 
 #### Scenario: An item chosen and never taken is seen again
 
-- **WHEN** a cycle decides to work two items and stops after the first, because its budget ran
-  out or a condition stopped its scope
+- **WHEN** a cycle decides to work two items and stops after the first, because its budget ran out
+  or a condition stopped the cycle
 - **THEN** the next cycle reconsiders the second
 
 #### Scenario: An item whose claim got no answer is seen again
@@ -67,7 +68,8 @@ the tracker answered with a refusal SHALL advance it, as for an item taken.
 
 - **WHEN** a cycle decides to work an item and the tracker answers its claim with a refusal: it
   rejects the request, or accepts it and the claim is not on the item when read back
-- **THEN** the watermark advances past that item as past one the cycle took
+- **THEN** the watermark advances past that item as past one the cycle took, since a retry would
+  be refused the same way until the item or the Igor's permission changed
 
 #### Scenario: An item left for want of a slot or seat is seen again
 

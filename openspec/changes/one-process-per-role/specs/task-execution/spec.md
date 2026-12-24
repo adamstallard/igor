@@ -1,12 +1,27 @@
+## ADDED Requirements
+
+### Requirement: A graceful wind-down leaves every running worker running
+
+Where `igor serve` winds down gracefully, as on SIGINT or SIGTERM, it SHALL leave every running
+worker running until its run ends, as *Igor forwards the termination it is sent* has it leave the
+worker in hand. Where the process exits before those runs end, as when it fails, the workers still
+running SHALL be killed as that requirement says.
+
+#### Scenario: Winding down leaves every item in hand running
+
+- **WHEN** `igor serve` is sent SIGTERM while three workers run
+- **THEN** each worker keeps running, and each item is completed or handed off as it would be
+- **AND** the process exits after the last of the three runs ends
+
 ## MODIFIED Requirements
 
 ### Requirement: The abandoned-tree threshold derives from the worker's longest possible life
 
 The sweep that reclaims trees left by a dead process covers every working tree that a starting
-`igor serve` does not remove at once (`role-process`), such as one `igor run` made or one another
-checkout's process left. For those trees, the sweep SHALL use a threshold above the longest a tree can be in use: the absolute ceiling plus the provisioning and publication either side of the
-worker. The margin SHALL be additive, because what a tree outlives its worker by is a clone and
-a push rather than a share of the run.
+`igor serve` does not remove at once (`role-process`). For those trees, it SHALL use a threshold
+above the longest a tree can be in use: the absolute ceiling plus the provisioning and publication
+either side of the worker. The margin SHALL be additive, because the clone before a worker and the
+push after it do not take longer when the worker does.
 
 #### Scenario: A tree in use by the longest possible worker is not swept
 
@@ -17,25 +32,3 @@ a push rather than a share of the run.
 
 - **WHEN** the absolute ceiling changes
 - **THEN** the sweep threshold changes with it
-
-### Requirement: Igor forwards the termination it is sent
-
-Where a process with no graceful shutdown is signalled, execution SHALL kill the group of every
-worker it spawned. Where it winds down gracefully instead, as `igor serve` does on SIGINT or
-SIGTERM, every running worker SHALL be left running, and SHALL be killed when the process exits. A worker in its own group is outside the group a terminal
-signals, so nothing but Igor will reach it.
-
-#### Scenario: An interrupted process takes the worker with it
-
-- **WHEN** a process with no graceful shutdown is sent SIGINT or SIGTERM while a worker runs
-- **THEN** the worker's process group is killed before the process exits
-
-#### Scenario: Winding down leaves the item in hand running
-
-- **WHEN** a process that winds down gracefully is signalled while its workers run
-- **THEN** each worker keeps running, and each item is completed or handed off as it would be
-
-#### Scenario: No worker outlives the process
-
-- **WHEN** the process exits with a worker still running
-- **THEN** that worker's process group is killed

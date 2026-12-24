@@ -27,11 +27,11 @@ different hosts.
 
 ### Requirement: A serving process rewrites its serving record every 5 minutes
 
-A serving process SHALL keep its role's serving record on the state branch: a start id picked
-at random at each start, a counter, its host name and process id, and its lock directory's id.
-It SHALL rewrite it, raising the counter, every 5 minutes, from a timer that runs whatever the
-poll interval, cycle and workers. Each write SHALL be conditional on the record it last read or
-wrote, or on its absence, and a failed one that finds its own start id SHALL be sent again.
+A serving process SHALL keep its role's serving record on the state branch: a start id picked at
+random at each start, a counter, its host name and process id, and its lock directory's id. It
+SHALL rewrite it, raising the counter, every 5 minutes, from a timer that runs whatever the poll
+interval, cycle and workers. Each write SHALL be conditional on the record it last read or wrote,
+or on its absence.
 
 #### Scenario: The record is rewritten while a long worker runs
 
@@ -59,6 +59,20 @@ wrote, or on its absence, and a failed one that finds its own start id SHALL be 
 - **WHEN** a serving process finds its role's serving record absent, as after the state branch
   was lost
 - **THEN** it writes the record again, conditional on its still being absent
+
+### Requirement: The serving record's timings are fixed in code
+
+The 5 minutes between serving-record writes, the 20 minutes without a landed write after which a
+serving process stops, and the 30 minutes a starting process watches SHALL be fixed in code. No
+role file or other configuration SHALL set them, an exception to `role-config`'s *Timing values
+are configurable with stated defaults*, because the startup guard is safe only where every process
+of the role uses the same timings.
+
+#### Scenario: A role cannot change the serving record's timings
+
+- **WHEN** a role file sets every interval it can
+- **THEN** its process still writes the record every 5 minutes, stops 20 minutes after its last
+  landed write, and watches for 30 minutes before it takes over from another checkout
 
 ### Requirement: A starting process refuses to start beside a live process of its role
 
@@ -96,15 +110,16 @@ record disappears.
 #### Scenario: A record lost during the watch restarts the watch
 
 - **WHEN** the serving record disappears while a starting process watches it
-- **THEN** the process exits with status 1, and its supervisor starts it again to watch afresh
+- **THEN** the process exits with status 1, not 78, and the exit is not a refusal
+- **AND** its supervisor starts it again to watch afresh
 
 ### Requirement: A process takes over its role with one conditional write
 
 A process SHALL take over its role by writing the serving record with its own start id,
-conditional on the record still holding what the process read when it started. Where the
-write fails because the record changed, the process SHALL exit with status 78; where it cannot
-read the record, or its write gets no answer, with status 1. It SHALL NOT discover, triage or
-claim before it has taken over.
+conditional on the record still being as the process found it when it started, absent included.
+Where the write fails because the record changed, the process SHALL exit with status 78; where it
+cannot read the record, or its write gets no answer, with status 1. It SHALL NOT discover, triage
+or claim before it has taken over.
 
 #### Scenario: Two processes started together
 
@@ -157,6 +172,15 @@ starting process watches for 30 minutes, so this process stops first.
 - **THEN** the process stops all three workers, leaves their items labelled with nothing posted,
   and exits with status 1
 
+#### Scenario: A process that cannot rewrite its serving record still stops
+
+- **WHEN** GitHub has refused the Igor's own credential for 20 minutes, so every write of the
+  serving record has failed, and a condition (`stuck-conditions`' record of a fault that stops new
+  work) is open on that credential
+- **THEN** the process stops its workers and exits with status 1
+- **AND** the cause of that exit is the unwritten record, not the open condition, so a rule
+  against exiting on an open condition does not forbid it
+
 #### Scenario: A paused process resumes
 
 - **WHEN** a serving process resumes after a pause longer than 20 minutes
@@ -171,10 +195,10 @@ starting process watches for 30 minutes, so this process stops first.
 ### Requirement: A process that takes over adopts or gives back every claim of its role
 
 After taking over, before new claims, the process SHALL treat every item whose holder entry the
-Igor itself set as its predecessor's claim, whatever the discovery watermark. It
-SHALL catch up an item with the Igor's open pull request, then give the claim back, and triage
-any other again, working it under a fresh claim message or giving the claim back out loud. An
-entry a person set is not adopted: it directs the Igor as any hand-over does.
+Igor itself set as its predecessor's claim, whatever the discovery watermark. Where the item has
+the Igor's open pull request, it SHALL bring that up to date and give the claim back. It SHALL
+triage any other again, then work it under a fresh claim message or give the claim back with a
+comment. An entry a person set is a hand-over, and is not adopted.
 
 #### Scenario: A claimed item with no pull request is worked again
 
@@ -210,9 +234,10 @@ entry a person set is not adopted: it directs the Igor as any hand-over does.
 ### Requirement: A stop said while no process served the role is answered at adoption
 
 Where a stop directed at the Igor was said on an adopted item after the latest claim message the
-Igor posted there, and no go-ahead lifts it as `work-claiming` allows for an item the Igor found itself, the process SHALL NOT work
-the item. It SHALL remove its holder entry and post
-a stop receipt, as for a stop said while no run is active.
+Igor posted there, and no go-ahead said after the stop lifts it, the process SHALL NOT work the
+item. It SHALL remove its holder entry and post a stop receipt. Which comments are a stop, and
+which go-aheads lift one, SHALL be as `work-claiming` has them for an item the Igor's own search
+found.
 
 #### Scenario: A stop said while the role was down
 
@@ -326,7 +351,7 @@ whole process tree* requires.
 - **WHEN** the process ends a worker's run while a build the worker started is still running
 - **THEN** the worker and the build both end, and the role's other workers go on
 
-### Requirement: A worker slot's number names what the slot owns
+### Requirement: A tree's name carries its role, slot and lock directory
 
 On the process's own host, a working tree's name SHALL carry its role, its worker slot and its process's lock directory id.
 After taking over, an `igor serve` process SHALL remove every tree named for its role and lock
@@ -360,11 +385,11 @@ threshold; `igor run` SHALL name its trees with no lock directory id.
 
 ### Requirement: On its own host, each worker slot runs as a worker user of its own
 
-An `igor serve` worker on the process's own host SHALL meet *Every worker is kept apart and can
-be ended* this way. Slot 1 SHALL run as #175's `igor-worker-<role>` and
-slot `k`, for `k` of 2 and above, as `igor-worker-<role>-<k>`, created by the same setup with the
-same rights and checks, the Unix user `igor serve` runs as holding every slot's group. Each slot's tree and outbox SHALL
-take that slot user's group, and a kill by worker user SHALL reach only that slot's processes.
+An `igor serve` worker on the process's own host SHALL meet *Every worker is kept apart and can be
+ended* this way. Slot 1 SHALL run as #175's `igor-worker-<role>` and slot `k`, for `k` of 2 and
+above, as `igor-worker-<role>-<k>`, created by #175's setup with slot 1's rights and checks, the
+Unix user `igor serve` runs as holding every slot's group. Each slot's tree and outbox SHALL take
+that slot user's group, and a kill by worker user SHALL reach only that slot's processes.
 
 #### Scenario: Two slots run as two users
 
@@ -379,11 +404,10 @@ take that slot user's group, and a kill by worker user SHALL reach only that slo
 
 ### Requirement: A process that takes over ends its predecessor's surviving workers
 
-After taking over, and before removing any tree or starting a worker, the process SHALL end
-every worker of its role still running on its host, with everything that worker started, by killing every process of
-each slot's worker user. A
-predecessor killed without its unit, as by SIGKILL on a hand-run `igor serve`, leaves its
-workers running and spending seats.
+After taking over, and before removing any tree or starting a worker, the process SHALL end every
+worker of its role still running on its host, with everything that worker started, by killing
+every process of each slot's worker user. Where only the predecessor's own process was killed, as
+by SIGKILL on a hand-run `igor serve`, its workers go on running and spending seats.
 
 #### Scenario: Workers a killed process left are ended
 

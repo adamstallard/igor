@@ -1,11 +1,10 @@
-Every task here is gate two: it is built and pushed on this branch once the specification is
-approved.
+Every task here is built and pushed on this branch once the specification is approved.
 
 ## 1. Role configuration
 
-- [ ] 1.1 Read `workers` in role files and bases: a whole number of at least 1, default 1, most
-  specific level wins; refuse any other value, naming it. Report it, with its level, in
-  `igor role explain`.
+- [ ] 1.1 Read `workers` in role files and bases: a whole number of at least 1, default 1, merged
+  as an override setting (the most specific level wins); refuse any other value, naming it. Report
+  it, with its level, in `igor role explain`.
 
 ## 2. Serving record and lock
 
@@ -16,8 +15,8 @@ approved.
   counter, host name, process id, lock directory id. Every write is
   conditional on the file's `sha`; a serving write finding the file absent creates it,
   conditional on its absence.
-- [ ] 2.3 Measure the record's age on the larger of elapsed monotonic and elapsed wall-clock
-  time, and test it across a suspend on the target hosts.
+- [ ] 2.3 Measure the age of the process's last landed record write on the larger of elapsed
+  monotonic and elapsed wall-clock time, and test it across a suspend on the target hosts.
 - [ ] 2.4 Keep the lock directory on storage that outlives a restart: beside the lore clone on a
   host, and on the bind-mounted volume under Compose. Measure that the lock is exclusive on each
   shipped deployment (local disk, a bind mount, Docker Desktop file sharing); where it is not,
@@ -25,8 +24,9 @@ approved.
 - [ ] 2.5 At takeover, on the process's host, kill every process of each of the role's slot worker users, through #175's
   kill by worker user, before removing a tree or starting a worker.
 - [ ] 2.6 Measure how the Contents API answers a write refused because the branch moved and one
-  refused because the file's `sha` changed, and retry only the first for files other than the
-  serving record.
+  refused because the file's `sha` changed, and, for files other than the serving record, retry
+  only the first. Where the API answers both alike, after either refusal read the file again and
+  re-apply the change.
 
 ## 3. Startup guard and takeover
 
@@ -45,9 +45,10 @@ approved.
 ## 4. Serving
 
 - [ ] 4.1 Run the record timer every 5 minutes, independent of the poll interval, the cycle and
-  the workers: stand down (stop every worker, post nothing, exit 1) once the last landed write
-  was sent 20 minutes ago; send no new write while one is in flight; otherwise send the next conditional write. A write that fails because the
-  record names another start id stops every worker and exits 1.
+  the workers: at each firing, stand down (stop every worker, post nothing, exit 1) if the last
+  landed write was sent 20 minutes ago or longer. If not, send the next conditional write, unless
+  an earlier one is still in flight. A write that fails because the record names another start id
+  stops every worker and exits 1.
 - [ ] 4.2 Check the same age before every claim, publication or post, and stand down instead
   where it is 20 minutes.
 - [ ] 4.3 Define the 5-minute write period, the 20-minute stand-down and the 30-minute watch as
@@ -57,10 +58,10 @@ approved.
 
 - [ ] 5.1 After taking over and before new claims, list every open item carrying the role's
   label that the Igor's own bot account added, whatever the watermark.
-- [ ] 5.2 For each: a stop said since the Igor's latest claim message there removes the label
-  and posts a stop receipt; an item with the Igor's open pull request is caught up and its claim
-  given back, keeping a person's label; any other is triaged again, then worked under a fresh
-  claim message or given back out loud.
+- [ ] 5.2 For each: where a stop was said since the Igor's latest claim message there, remove the
+  label and post a stop receipt. Where the item has the Igor's open pull request, bring it up to
+  date and give the claim back, keeping a person's label. Triage any other item again, then work
+  it under a fresh claim message or give the claim back with a comment saying why.
 - [ ] 5.3 Remove every tree named for the role and this process's lock directory, with its
   outbox, whatever its age; leave every other tree, `igor run`'s included, to the sweep at the
   abandoned-tree threshold.
@@ -76,8 +77,8 @@ approved.
   running worker of the process.
 - [ ] 6.4 Count surface failures in the order runs end, each toward the cycle running when it
   ends, or the next; two in a row stop that cycle, as `work-claiming` has it.
-- [ ] 6.5 On SIGTERM, claim nothing more, leave every running worker to complete or hand off,
-  and exit after the last ends.
+- [ ] 6.5 On SIGINT or SIGTERM, claim nothing more, leave every running worker to complete or hand
+  off, and exit after the last ends.
 - [ ] 6.6 Name trees `igor-tree-<role>-<slot>-<lock directory id>-<random>`, and `igor run`'s
   with no lock directory id; leave every tree not named for this
   process's role and lock directory to the age sweep.
@@ -104,9 +105,6 @@ approved.
     on a passing check at a cycle's start* (the sudoers condition);
   - *The worker runs as a separate, unprivileged user*, whose isolation this change's *Every
     worker is kept apart and can be ended* extends, and which names the one worker user.
-
-  Also rewrite this change's copy of *Igor forwards the termination it is sent* to start from
-  #175's, keeping #175's kill of every process the worker user owns.
 
 ## 7. `igor run`
 
