@@ -80,18 +80,22 @@ the executable half executable, and says which half is not — see *What this do
 ## What Changes
 
 **One new command, `igor doctor`, and one new capability, `setup-check`.** The command reports
-on a configured lore repository and changes nothing. Seven requirements: one for the command and
-what it inspects, two more rules for it (it invokes Igor's existing checks and validates without
-reading a secret; report text cannot start a workflow command), and one for each of the four
-constraints issue #110 states.
+on a configured lore repository and changes nothing. Thirteen requirements: one for the command,
+six for what it checks (roles, direct pushes to the default branch, required approvals, the
+reconciliation workflow, the state branch and each role's App), two more rules, and one for each
+of the four constraints issue #110 states. The first of the two rules is that the command invokes
+Igor's existing checks and validates without reading a secret, and the second that report text
+cannot start a workflow command. The four constraints are described below: it never repairs, every
+finding names its remedy, a check that cannot be made is skipped, and the exit status tells a
+finding from a clean run.
 
-*Setup is reported by one command, over what the configuration alone cannot show.* The command
-inspects the destination and its repository:
+The command inspects the destination and its repository:
 
 - The destination resolves, is inside a git repository, and has an `origin` remote naming a
   GitHub repository — what `repoFromCheckout` throws on, surfaced before a run rather than
   during one.
-- Every role file resolves, and every role names at least one `sources` entry. A role
+- Every role file resolves, and every role has at least one `sources` entry, except a base: `org`,
+  or a file that another file extends. A role
   with none discovers nothing, forever, quietly: `role.ts` prints `(none)` under `sources:` and no
   path refuses it.
 - Every role has a seat to spend from, whether or not any seat is declared (decision 2).

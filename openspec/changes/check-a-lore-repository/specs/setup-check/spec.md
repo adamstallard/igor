@@ -7,18 +7,88 @@ its configuration alone cannot show, and changes nothing.
 
 ### Requirement: Setup is reported by one command, over what configuration alone cannot show
 
-A single command SHALL report whether a configured lore repository is wired to work. It SHALL
-inspect at least the destination, every role file, each role's sources, seat and effective
-`commands`, the default branch's protection and required approvals, the reconciliation workflow and
-its push, the state branch, and each role's GitHub App, read with that App's own key. *The
-credential* is the code-host credential the command runs with, such as a person's `gh` login or a CI
-token.
+A single command SHALL report whether a configured lore repository is wired to work, checking the
+destination, every role, the default branch, the reconciliation workflow, the state branch and
+each role's GitHub App. *The credential* is the code-host credential the command runs with, such
+as a person's `gh` login or a CI token.
 
 #### Scenario: The credential and the App keys
 
 - **WHEN** a check reads a repository setting or the state branch
 - **THEN** it reads it with the code-host credential the command runs with
 - **AND** a role's App check reads that App with the App's own key, never with the credential
+
+#### Scenario: A destination that does not resolve
+
+- **WHEN** the configured `destination` does not resolve
+- **THEN** it is reported as a finding
+
+#### Scenario: A destination that is not a git repository
+
+- **WHEN** the destination is not inside a git repository, or has no `origin` remote naming a
+  repository on the code host
+- **THEN** it is reported as a finding naming what is missing
+
+#### Scenario: A clean setup says what it checked
+
+- **WHEN** every check passes
+- **THEN** the report says so, naming what was checked rather than printing nothing
+
+### Requirement: Each role is checked, and a base is not
+
+The command SHALL check that every file under the destination's `roles/` resolves. For each role, it
+SHALL also check its sources, its seat and its effective `commands`. A base is not a role: it is
+`org`, or a file that another file's `extends` names.
+
+#### Scenario: A base is not checked as a role
+
+- **WHEN** `roles/org.yaml`, or a file that another role extends, names no source, or no seat, or
+  neither
+- **THEN** that is not a finding, and the report names the file as a base
+
+#### Scenario: A role names no source
+
+- **WHEN** a role names no source
+- **THEN** it is reported as a finding, because such a role discovers nothing and says nothing
+
+#### Scenario: A role that does not resolve
+
+- **WHEN** a role file fails to resolve, such as by naming a seat nobody declared
+- **THEN** it is reported as a finding naming that role
+- **AND** the remaining roles are still checked
+
+#### Scenario: A role's seat is the one `igor serve` would spend
+
+- **WHEN** the command decides whether a role has a seat
+- **THEN** it resolves the seats the role draws on, as `seat-budget` defines them
+- **AND** the role has a seat if at least one of them is declared, whether or not that seat has
+  budget left, and has none otherwise
+- **AND** a role that also names a seat nobody declared is reported as not resolving
+
+#### Scenario: A role with no seat
+
+- **WHEN** a role has no seat to spend from, whether or not the configuration declares any seat
+- **THEN** it is reported as a finding naming that role, once
+- **AND** the remaining roles are still checked
+
+#### Scenario: A role with no seat that also fails to resolve
+
+- **WHEN** the configuration declares seats and a role has none, which the loader refuses, so
+  resolving that role fails too
+- **THEN** the role is reported once, not once under each check
+
+#### Scenario: Removals are not permitted
+
+- **WHEN** a role's effective `commands` list, after what it inherits from `roles/org.yaml` and any
+  narrowing of its own, permits no removal of a tracked file
+- **THEN** it is reported as a finding naming that role
+- **AND** the finding states that the role's worker cannot delete a file, and that without this
+  check the worker's `git rm` would be refused only after the work is paid for
+
+### Requirement: The default branch is checked for direct pushes
+
+The command SHALL report a finding where the default branch accepts a push without a pull request,
+whether from everyone with write access or only from administrators.
 
 #### Scenario: Direct pushes to the default branch are possible
 
@@ -28,22 +98,19 @@ token.
 
 #### Scenario: Administrators can push past the pull-request rule
 
-- **WHEN** the default branch requires a pull request before merging
-- **AND** administrators may bypass that rule, as with `enforce_admins` off
-- **THEN** it is reported as a finding, and the report does not call the branch protected
-  against direct pushes
-- **AND** the finding states that an administrator can push straight to the default branch
-- **AND** where the reconciliation workflow is present, the check that its actor may bypass the
-  protection still runs
+- **WHEN** the default branch requires a pull request before merging, and administrators may bypass
+  that rule, as with `enforce_admins` off in classic branch protection or the administrator role in
+  a ruleset's bypass list
+- **THEN** it is reported as a finding, which states that an administrator can push straight to the
+  default branch
+- **AND** the report does not call the branch protected against direct pushes
 
-#### Scenario: Either kind of administrators' bypass is named as one
+### Requirement: Required approvals are checked against who could give them
 
-- **WHEN** administrators may bypass the default branch's pull-request rule, through classic
-  branch protection with `enforce_admins` off or a ruleset whose bypass list holds the
-  administrator role
-- **THEN** it is reported as a finding
-- **AND** the report says that administrators can bypass the rule, not that the branch is
-  protected against direct pushes
+Where the destination requires N approving reviews on a pull request, the command SHALL report a
+finding unless at least N + 1 people have write access: the author and N others who can approve.
+Where it requires a code owners' review, the command SHALL report a finding for each path whose code
+owners include fewer than two people with write access.
 
 #### Scenario: Approvals are required
 
@@ -67,6 +134,18 @@ token.
 - **THEN** it is reported as a finding naming that path, since that person's own pull requests
   touching it can never merge
 
+#### Scenario: Approvals that cannot be graded
+
+- **WHEN** the destination requires an approving review, and the list of people who could
+  approve cannot be read
+- **THEN** the approval check is reported as unchecked, with the reason
+
+### Requirement: The reconciliation workflow is checked
+
+The command SHALL report a finding where the default branch carries no reconciliation workflow, where
+that branch's reconciliation workflow does not run on a push to it, and where a rule on that branch
+blocks direct pushes and the actor the workflow pushes as is not allowed to bypass it.
+
 #### Scenario: The reconciliation workflow is absent
 
 - **WHEN** the default branch carries no merge-triggered reconciliation workflow
@@ -74,61 +153,50 @@ token.
 - **AND** the finding states that promotion then depends on someone running reconciliation by
   hand
 
+#### Scenario: The reconciliation workflow never runs
+
+- **WHEN** the default branch carries the workflow, and one of these holds: the workflow is disabled,
+  Actions are off for the repository, or the workflow runs only on a push to another branch, as one
+  naming `main` does where the default branch is `trunk`
+- **THEN** it is reported as a finding, stating that no merge is reconciled until that is changed
+
 #### Scenario: The workflow's actor cannot bypass the protection
 
-- **WHEN** the default branch is protected, the workflow is present, and the actor it pushes as
-  is not permitted to bypass the protection
+- **WHEN** a rule on the default branch blocks a direct push, as one requiring a pull request does,
+  the workflow is present, and the actor the workflow pushes as is not allowed to
+  bypass that rule
 - **THEN** it is reported as a finding
 - **AND** the finding states that the workflow's own push is blocked by the rule it exists to
   work around
 
-#### Scenario: A role's App cannot label the repository it claims on
+#### Scenario: An administrators' bypass does not let the workflow push
 
-- **WHEN** a role's App is not installed on a repository the role works or on the lore repository,
-  or its installation lacks a permission surface-adapter's start-up check requires there
-- **THEN** it is reported as a finding naming that role, the repository and what is missing
-- **AND** the finding says the role's App cannot label or comment on items there
+- **WHEN** a rule on the default branch blocks a direct push, and only administrators may bypass it
+- **THEN** whether the workflow's actor may bypass that rule is still checked
 
-#### Scenario: A role that claims on GitHub is checked by the start-up check
+### Requirement: The state branch is checked
 
-- **WHEN** a role claims on GitHub
-- **THEN** the command invokes the check `igor run` and `igor serve` make before discovery,
-  surface-adapter's *An Igor that cannot act as its App does not start*, for that role's App,
-  its identity under work-claiming's *On GitHub, an Igor is a GitHub App and claims with its
-  role's label*
-- **AND** each refusal that check names is reported as a finding, except a refusal only for
-  credential variables missing from the command's environment, which is reported as unchecked
-
-#### Scenario: A role names no source
-
-- **WHEN** a role under the destination names no source
-- **THEN** it is reported as a finding, because such a role discovers nothing and says nothing
-
-#### Scenario: A role that does not resolve
-
-- **WHEN** a role file fails to resolve, such as by naming a seat nobody declared
-- **THEN** it is reported as a finding naming that role
-- **AND** the remaining roles are still checked
-
-#### Scenario: A destination that does not resolve
-
-- **WHEN** the configured `destination` does not resolve
-- **THEN** it is reported as a finding
-
-#### Scenario: A destination that is not a git repository
-
-- **WHEN** the destination is not inside a git repository, or has no `origin` remote naming a
-  repository on the code host
-- **THEN** it is reported as a finding naming what is missing
+The command SHALL report a finding in either of two cases: the state branch exists and reading it
+fails for a reason other than the credential or GitHub not answering; or the credential's permission
+does not allow pushing to it.
 
 #### Scenario: An unreachable state branch
 
-- **WHEN** the state branch exists and cannot be read
+- **WHEN** the credential may read the repository, GitHub's list of its branches includes the state
+  branch, and a read of the state branch's files returns an error that is not about the credential
 - **THEN** it is reported as a finding
+
+#### Scenario: A state branch the credential cannot see
+
+- **WHEN** GitHub does not answer, or the credential is not allowed to read the repository, which
+  GitHub can report as the repository not being found
+- **THEN** the state-branch check is reported as unchecked, with the reason, and the report does not
+  say that the branch is not yet created
 
 #### Scenario: A state branch not yet created
 
-- **WHEN** the state branch does not exist, as before any Igor has run against the repository
+- **WHEN** the credential may read the repository and the state branch does not exist, as before any
+  Igor has run against the repository
 - **THEN** it is not a finding, and the report says it is created when first needed
 
 #### Scenario: A credential that cannot push to the state branch
@@ -137,59 +205,42 @@ token.
   branch
 - **THEN** it is reported as a finding naming the permission it lacks
 
-#### Scenario: A role's App is read before any claim
+### Requirement: Each role's App is checked by the start-up check
 
-- **WHEN** the command runs before any item has been claimed
-- **THEN** each role's App installation and permissions are still reported
+For every role, the command SHALL invoke the check that `igor run` and `igor serve` make before they
+look for work, which surface-adapter's *An Igor that cannot act as its App does not start* and *An
+Igor's access is its installation's permissions* define. Where that check refuses because the App
+cannot act, the command SHALL report a finding. Where it refuses only because it could not be made,
+the command SHALL report that role's App check as unchecked.
+
+#### Scenario: A role's App lacks an installation or a permission
+
+- **WHEN** a role's App is not installed on a repository the role works or on the lore repository,
+  or its installation lacks a permission the start-up check requires
+- **THEN** it is reported as a finding naming that role, the repository, and what is missing there
 
 #### Scenario: A role whose App key is not available
 
-- **WHEN** the command's environment does not hold a role's App key
+- **WHEN** the command's environment holds no App credentials for a role, or only another role's, or
+  names a key file the person running the command cannot read
 - **THEN** that role's App check is reported as unchecked, naming what is missing
+
+#### Scenario: GitHub does not answer the start-up check
+
+- **WHEN** GitHub cannot be reached, or answers the start-up check with a server error
+- **THEN** that role's App check is reported as unchecked, with the reason
+
+#### Scenario: A warning from the start-up check is not a finding
+
+- **WHEN** the start-up check passes and warns that the installation lacks Workflows write
+- **THEN** the report shows the warning beside that role's passing check
+- **AND** the warning does not make the exit status non-zero
 
 #### Scenario: A role that claims only on Linear
 
 - **WHEN** a role claims only on Linear
 - **THEN** its App check still runs, on the repositories it works and on the lore repository, since
   it acts on GitHub as its App
-
-#### Scenario: Approvals that cannot be graded
-
-- **WHEN** the destination requires an approving review, and the list of people who could
-  approve cannot be read
-- **THEN** the approval check is reported as unchecked, with the reason
-
-#### Scenario: A role's seat is the one `igor serve` would spend
-
-- **WHEN** the command decides whether a role has a seat
-- **THEN** it resolves the seat the role references, directly or through a pool, as `seat-budget`
-  defines that reference
-- **AND** the role has a seat if that yields at least one declared seat, whether or not that
-  seat has budget left, and has none otherwise
-
-#### Scenario: A role with no seat
-
-- **WHEN** a role has no seat to spend from, whether or not the configuration declares any seat
-- **THEN** it is reported as a finding naming that role, once
-- **AND** the remaining roles are still checked
-
-#### Scenario: A role with no seat that also fails to resolve
-
-- **WHEN** seats are declared and a role has no seat, so resolving that role also fails
-- **THEN** the role is reported once, not once under each check
-
-#### Scenario: Removals are not permitted
-
-- **WHEN** a role's effective `commands` list, after what it inherits from `roles/org.yaml` and any
-  narrowing of its own, permits no removal of a tracked file
-- **THEN** it is reported as a finding naming that role
-- **AND** the finding states that the worker cannot delete a file and that the refusal would
-  otherwise arrive after the work is paid for
-
-#### Scenario: A clean setup says what it checked
-
-- **WHEN** every check passes
-- **THEN** the report says so, naming what was checked rather than printing nothing
 
 ### Requirement: The check invokes Igor's existing checks and validates without reading a secret
 
@@ -203,15 +254,9 @@ a seat whose token cannot be read, the report SHALL name the command that covers
 #### Scenario: A configuration that fails to load
 
 - **WHEN** the configuration fails the loader's validation
-- **THEN** each failure is reported as a finding, named with its source
+- **THEN** each failure is reported as a finding, named with its source, and no key file or token is
+  read to produce it
 - **AND** the checks that do not need the loaded configuration still run
-
-#### Scenario: The loader's validation is invoked, not re-implemented
-
-- **WHEN** the configuration's validation finds a problem, such as a role naming a seat nobody
-  declared
-- **THEN** the report shows that finding, naming the validation as its source
-- **AND** no key file or token is read to produce it
 
 #### Scenario: A condition another command already reports
 
@@ -221,9 +266,9 @@ a seat whose token cannot be read, the report SHALL name the command that covers
 ### Requirement: Report text cannot start a workflow command
 
 Text the report takes from repository files or from the code host, such as a file name, a key or a
-seat's owner, SHALL be printed so that it cannot act as a GitHub Actions workflow command: no line
-of the report SHALL begin with `::` or `##[` because of such text, whether or not leading whitespace
-comes first.
+seat's owner, SHALL be printed so that it cannot act as a GitHub Actions workflow command. Such text
+SHALL NOT cause a line of the report to begin with `::`, whether or not whitespace comes first, or to
+contain `##[` anywhere.
 
 #### Scenario: A file name cannot inject a workflow command
 
@@ -233,7 +278,7 @@ comes first.
 #### Scenario: The older command form cannot be injected either
 
 - **WHEN** a role file is named `##[warning]x.yaml`
-- **THEN** no line of the report begins with `##[`, with or without leading whitespace
+- **THEN** no line of the report contains `##[`, at its start or after other text
 
 ### Requirement: The check reports and never repairs
 

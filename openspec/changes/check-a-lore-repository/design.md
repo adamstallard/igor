@@ -121,9 +121,10 @@ the bypass is administrators' alone, so the rule still blocks the workflow's act
 
 ## A role's seat is the one `igor serve` spends, and every role is checked
 
-In `seat-budget`, a role references a seat, or a pool of seats in order. The seat check resolves
-that reference, and a role has a seat when it yields at least one declared seat, with budget left
-or not. A seat is a subscription a role's model calls are charged to, and what `igor serve` spends.
+The `seat-budget` spec defines which seats a role draws on. The seat check
+looks those seats up in the configuration, and a role has a seat when at least one of them is
+declared, with budget left or not. A seat is a
+subscription a role's model calls are charged to, and what `igor serve` spends.
 
 Where seats are declared, a role with no seat also fails the check that each role resolves. The
 report names that role once, not under both the seat check and the resolution check.
@@ -141,9 +142,17 @@ not supported. Two checks change.
 `igor serve` make: the App is installed on every repository the role works and on the lore
 repository, with Contents, Issues and Pull requests read and write. A role that claims on Linear
 still acts on GitHub as its App, for its pull requests, clones and the state branch, so its App is
-checked the same way. Where that check refuses only because the App's credential variables are
-missing from `doctor`'s environment, the role's App check is unchecked, naming them; every other
-refusal is a finding.
+checked the same way. The start-up check reads an installation's permissions with the App's
+own key. `doctor` invokes that check rather than reading them another way, so a person's `gh` login
+or a CI token cannot stand in for the key.
+
+A refusal of that check is a finding only where it shows that the App cannot act. Where it shows
+that the check could not be made, the role's App check is unchecked: the credential variables are
+missing or belong to another role's App, the person running `doctor` cannot read the key file, or
+GitHub does not answer. A run with one role's environment file therefore reports the other roles'
+Apps as unchecked. Where the installation lacks only
+Workflows write, `igor run` and `igor serve` warn and start, so `doctor` shows the warning and
+reports no finding.
 
 **"Another account could approve" means another person.** An Igor's approval never counts for a
 person's (#156), and every Igor pull request needs a person's. An App's bot also reads
@@ -159,7 +168,27 @@ check would be code that supports no user.
 
 `entries/` and the state branch are created when first needed, so right after `igor init` there
 is no state branch. That is reported as not yet created, not as a finding, or `doctor` would fail
-the setup it is meant to confirm. A state branch that exists and cannot be read is a finding.
+the setup it is meant to confirm. GitHub answers 404 both for a branch that does not exist and
+for a private repository the credential cannot see, so `doctor` calls the branch not yet created
+only where the credential may read the repository. Where it may not, the check is unchecked. Where
+the branch exists and reading it fails for any reason but the credential or GitHub not answering,
+that is a finding.
+
+## What the Actions runner reads as a command
+
+The runner reads two forms, `::name::` and the older `##[name]`. It trims leading whitespace and
+then requires a line to start with `::`, but it finds `##[` anywhere in a line, so
+`role ##[warning]x: names no source` runs as a command
+([ActionCommand.cs](https://github.com/actions/runner/blob/55f52e57985ab40b2bce0e5747564787525abaae/src/Runner.Common/ActionCommand.cs),
+`TryParseV2` and `TryParse`, read 2026-12-24). So text taken from a repository may start no line
+with `::` and may put `##[` nowhere.
+
+## A base is not a role
+
+`roles/org.yaml` and any file another role extends hold what roles share, so they rightly name no
+source and often no seat. Checked as roles, they would make `doctor` report every lore repository
+that has a base. They are checked only for whether they resolve. The report lists them
+as bases, so an operator can see where a file meant to run as a role was taken for a base.
 
 ## Open Questions
 
@@ -174,21 +203,20 @@ For Adam, each with a recommendation:
   since #171 and #175 already decided that Igor never runs on a stored login.
 - **How `doctor` reads every role's App.** A role's App key is read only from the environment of
   the process running that role, such as its environment file `/etc/igor/<role>.env`, so one
-  `doctor` process holds at most one role's key. Whether any other
-  credential, such as an organization owner's token, can read every installation's permissions
-  is unmeasured (task 3.7). *Recommended, if only the App's own key can:* on the host where
-  `igor serve` runs, run `doctor` once per role with that role's environment file
-  (`/etc/igor/<role>.env`); elsewhere each App check is unchecked, naming the missing key.
+  `doctor` process holds at most one role's key, and no other credential can read that App's
+  installation for the check. *Recommended:*
+  on the host where `igor serve` runs, run `doctor` once per role with that role's environment
+  file; elsewhere each App check is unchecked, naming the missing key.
 - **App keys in CI.** Running the App check in CI would put every role's private key in the lore
   repository's Actions secrets, where repository code can reach them. *Recommended:* place no
   App key in CI; there the App checks are reported unchecked.
 - **Which principal the state-branch check reads.** An Igor pushes to the state branch as its App
-  (surface-adapter), so the permission of a person's `gh` login or a CI token, which the spec
-  calls the credential, says little; in CI, `GITHUB_TOKEN` reads as having no push permission, so
+  (surface-adapter), but the check reads the permission of *the credential*, a person's `gh`
+  login or a CI token, which says little about the App's; in CI, `GITHUB_TOKEN` reads as having no push permission, so
   the check would always fail there. A person's permission matters only to `igor observe`, the
   one command that writes the state branch as the person. Until this is decided, the spec reads
-  the credential. *Recommended:* the state-branch check reads each role's App's permission instead, with the App
-  check.
+  the credential. *Recommended:* the state-branch check reads whether each role's App may push, from the
+  permissions the App check already reads, instead of the credential's.
 - **A lore repository used only through `igor run`.** Under #171, `igor run` spends a token from
   the developer's own environment and needs no seat file, but this change reports every role with
   no seat, so `doctor` always exits non-zero there. *Recommended:* keep the finding; such a
@@ -202,18 +230,14 @@ For Adam, each with a recommendation:
   *Recommended:* when the run is in CI and the lore repository is public, refer to a private
   repository by its position in the role's list, not by its name.
 
-For other changes' authors:
-
-- **Which identity `doctor` acts as.** surface-adapter lists the commands that take no role and
-  act as a person, and the list does not include `doctor`; #171's `surface-adapter` delta adds it. #171 builds after
-  this change, so until it lands no requirement names `doctor`'s identity. Whether this change
-  adds `doctor` to that list, or #171 alone does, is for this change's authors and #171's.
-- **#150's task 2.5** relies on `doctor` reporting a role whose identity is not an App, which
-  the proposal's decision 1 rules out. #150 is to drop or replace it.
+- **A role that cannot remove a file on purpose.** `role-config` lets a role narrow the `commands`
+  it inherits, and a role whose `allow` is only `[comment]` publishes no file change. Either may
+  permit no removal by design, and `doctor` would then always exit non-zero, with no remedy but
+  widening the role. Options: every role that permits no removal is a finding; or only a role whose
+  `allow` includes `pr` or `draft-pr` is. *Recommended:* the second, since only such a role
+  publishes a removal. A role that opens pull requests and drops `git rm` on purpose would still be
+  a finding.
 
 Facts not yet measured, each with a task:
 
 - Which endpoints answer with which permission (task 3.1).
-- Where an installation's permissions can be read, and with which credential (task 3.7).
-- Which report lines the Actions runner parses as workflow commands, with leading whitespace and
-  in the `##[` form (task 2.9).

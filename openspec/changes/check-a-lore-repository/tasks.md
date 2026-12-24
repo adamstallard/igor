@@ -1,14 +1,16 @@
 ## 1. The agreement (gate one — this pull request)
 
-- [x] 1.1 Seven `setup-check` requirements: the command and what it inspects, its two
-      further rules (existing checks invoked, validating with no secret read; report text that
-      cannot start a workflow command), and the four constraints — read-only, remedy and
-      actor, degrade rather than fail, exit status
+- [x] 1.1 Thirteen `setup-check` requirements: the command; one for each thing it checks (roles,
+      direct pushes, required approvals, the reconciliation workflow, the state
+      branch and each role's App); two further rules (existing checks invoked, validating with no
+      secret read; report text that cannot start a workflow command); and the four constraints:
+      the command changes nothing, every finding names its remedy and who performs it, a check that
+      cannot be made is skipped and said, and the exit status tells a finding from a clean run
 - [x] 1.2 Say which rows of `docs/deployment.md`'s "When something is wrong" table become
       checks and which stay prose, and why each one that dissolves does
 - [x] 1.3 Say that the nested-store check is dissolved by
       [#111](https://github.com/adamstallard/igor/pull/111) rather than omitted
-- [x] 1.4 `design.md` for the six choices: the name; the refusal of
+- [x] 1.4 `design.md` for the choices with alternatives: the name; the refusal of
       `--fix` and its consequence for writability; the three-outcome exit semantics, with
       approvals graded on who could approve; protection read across two API surfaces; the App
       check; and the seat definition the seat check borrows from `seat-budget`, with why each
@@ -24,7 +26,10 @@
       table's undeclared-seat row for roles nobody ran, and a role with no seat where seats are
       declared, since resolving it fails
 - [ ] 2.3 Every role names at least one source, since nothing else refuses a role with none;
-      each role naming none is a finding
+      each role naming none is a finding. A base (`org`, or a file another file's `extends` names)
+      gets the resolution check of task 2.2 and no other: skip it here and in tasks 2.4 (removals),
+      2.6 (seats) and 3.7 (the App check), and name it as a base in the report. `listRoles` returns
+      bases among the roles, so filter them out. Test: *A base is not checked as a role*
 - [ ] 2.4 Every role's effective `commands` list, after what it inherits from `roles/org.yaml`
       and any narrowing of its own, permits removing a tracked file; a role whose list does not is
       a finding naming it. Igor publishes a change
@@ -41,13 +46,13 @@
       key file and no token, and report each finding it makes, named with its source (proposal,
       decision 3). Where the validation has no such mode, add one rather than re-implementing a
       check. A configuration that fails to load is a finding, and the checks that do not need it
-      still run. Test: the scenarios *The loader's validation is invoked, not re-implemented*
-      and *A configuration that fails to load*
+      still run. Test: *A configuration that fails to load*
 - [ ] 2.8 Print text taken from repository files or the code host so that no report line begins
-      with `::` or `##[`, with or without leading whitespace, which GitHub Actions may read as a
-      workflow command. Test: *A file name cannot inject a workflow command* and *The older
-      command form cannot be injected either*
-- [ ] 2.9 Measure which lines the Actions runner parses as workflow commands, with leading
+      with `::`, with or without leading whitespace, or contains `##[` anywhere, the two forms the
+      GitHub Actions runner reads as a workflow command (`design.md`, *What the Actions runner reads
+      as a command*). Test: *A file name cannot inject a workflow command* and *The older command
+      form cannot be injected either*
+- [x] 2.9 Establish which lines the Actions runner parses as workflow commands, with leading
       whitespace and in the `##[` form, and record the result in `design.md`
 
 ## 3. The credentialled half
@@ -65,20 +70,33 @@
       requiring N, since an Igor's approval never counts; a code owners' rule is graded per path;
       unchecked where the account list cannot be read
 - [ ] 3.4 The reconciliation workflow is present **on the default branch**, not merely in the
-      working tree — an uncommitted workflow never runs
-- [ ] 3.5 The workflow's actor may bypass the protection, checked only where the branch is
-      protected and the workflow is present, and reported unchecked where the bypass list is
-      administrative and the credential is not
-- [ ] 3.6 The state branch is reachable, or reported as not yet created where it does not exist,
-      and the credential holds the write permission pushing to it needs, read from the permission,
-      never by writing
-- [ ] 3.7 Invoke, for every role, the check `igor run` and `igor serve` make before
-      discovery (surface-adapter's *An Igor that cannot act as its App does not start*). That
-      check verifies the role's App is installed where the role works, with the permissions it
-      needs; it has to work on a repository where nothing has been claimed yet. A role whose App credential variables are not in the
-      environment is unchecked; every other refusal is a finding. A role that claims only on
-      Linear is checked the same way, since it acts on GitHub as its App. Confirm against the live
-      API where an installation's permissions can be read, and record it in `design.md`
+      working tree, since an uncommitted workflow never runs. Its `on: push` matches the default
+      branch, whether by name, by pattern or by having no branch filter; it is not disabled; and
+      Actions are on. The template `igor init` copies, `templates/reconcile-on-merge.yml`, names only
+      `main`, so it never runs where the default branch has another name. Test: *The reconciliation workflow is absent*
+      and *The reconciliation workflow never runs*
+- [ ] 3.5 The workflow's actor may bypass whichever rule on the default branch blocks a direct push,
+      such as one requiring a pull request. A rule that forbids only deleting the branch or force
+      pushing to it does not block a direct push. Checked only where such a rule exists and the workflow is present, and reported
+      unchecked where reading the bypass list needs administrative permission that the credential
+      lacks. Test: *The
+      workflow's actor cannot bypass the protection* and *An administrators' bypass does not let the
+      workflow push*
+- [ ] 3.6 The state branch is read, or reported as not yet created where the credential may read the
+      repository and the branch does not exist. GitHub answers 404 both for a branch that does not
+      exist and for a private repository the credential cannot see, so read the repository first,
+      and report the check as unchecked where the repository cannot be read. The credential holds the write permission pushing
+      to the branch needs, read from the permission, never by writing. Test: *An unreachable state
+      branch*, *A state branch the credential cannot see* and *A state branch not yet created*
+- [ ] 3.7 Invoke, for every role, the check `igor run` and `igor serve` make before discovery
+      (surface-adapter's *An Igor that cannot act as its App does not start* and *An Igor's access is
+      its installation's permissions*), `startApp` in `src/app.ts`. `startApp`
+      needs no claimed item, so `doctor` can call it before any Igor has run. A role that claims only on Linear is checked the same way.
+      Unchecked: credential variables that are missing or belong to another role's App, a key file
+      that cannot be read, and GitHub unreachable or answering with a server error. Every other
+      refusal is a finding. A warning is printed, and is not a finding. `AppError` does not tell these
+      apart by type, so give it a reason `doctor` can read rather than matching its message. Test:
+      each scenario of *Each role's App is checked by the start-up check*
 - [ ] 3.8 Every credentialled check degrades individually: one unreadable endpoint skips one
       check, not the run
 
