@@ -128,13 +128,14 @@
 - [ ] 1.9 Every secret a process running as the worker user gets is registered with
       `rememberSecret` (#217) before the spawn, except the user info of a proxy
       URL that only `NO_PROXY` holds. #217 accepts that this one goes unregistered, and nothing is
-      built here to register it. Under `serve` the registered
+      built here to register it. Test: the scenario *A password that only `NO_PROXY` holds is not
+      registered*. Under `serve` the registered
       secrets are the seat's token, which #217's `resolveToken` already registers, and a forwarded
       proxy URL's user info, which #217 registers in `workerEnv`, so only a test is owed for each; #189's checks get no
       secret except that user info, with the proxy settings (proposal, decisions 41 and 47). Keep
       `SSH_AUTH_SOCK`, `GPG_AGENT_INFO` and any other agent socket variable out of every
       environment the Igor builds for a worker, a model step or a check; `workerEnv` on `main`
-      already passes neither of those two. A secret shorter than 8 characters fails the run,
+      already passes neither of those two. A seat token shorter than 8 characters fails the run,
       naming its source, and nothing is spawned. If #217 has not merged, stop and ask Adam: this
       task calls its code. Tests: with `SSH_AUTH_SOCK` and `GPG_AGENT_INFO` set in the Igor's
       environment, neither is in the environment of a worker, a model step or a check, in either
@@ -528,7 +529,7 @@
       `fs.suid_dumpable` reads 2; `run` on a platform with no binary starts, `run` on Linux x64 or
       arm64 makes the call and reads back 0, and `run` starts where an injected addon fails.
 - [ ] 5.7 `serve` and `run` refuse to start, exiting 78, where a proxy URL the Igor would pass on
-      from its own environment holds a password of 1 to 7 characters, counted after
+      from its own environment, in a variable other than `NO_PROXY`, holds a password of 1 to 7 characters, counted after
       percent-decoding (proposal, decisions 48 and 49). The message names each variable that holds
       such a URL. The message, which may be reworded so long as it names the variable and never
       the password or the URL:
@@ -920,7 +921,7 @@ file in the service user's home. Each holds a random string and nothing else. Ne
 - [ ] 9.1 `docs/architecture.md` §6.3.2 gains this paragraph after its second (may be reworded):
 
       ```markdown
-      The environment is not the only barrier. A worker runs as a separate Unix user,
+      Limiting the worker's environment is not all that keeps the Igor's secrets from it. Under `igor serve`, a worker runs as a separate Unix user,
       `igor-worker-<role>`, which cannot read the Igor's env files, keys or `/proc/<pid>/environ`:
       an allowed `npm test` runs whatever the worker wrote, and Claude Code's path checks do not
       reach it (#163). The Igor reads the worker's changes without following links, and runs no

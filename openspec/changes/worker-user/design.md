@@ -507,7 +507,8 @@ reached without a proxy, so it holds a proxy URL only by mistake, and #217 accep
 in one is not redacted. A secret reaching the worker
 any other way is stored as it stands, unless it has a token shape #217 matches. A secret shorter
 than 8 characters, which `rememberSecret` does not register, is never handed over: a seat token
-that short fails the run, naming its source, and a proxy password that short refuses the start.
+that short fails the run, naming its source, and a proxy password that short
+refuses the start. One that only `NO_PROXY` holds is passed on as it stands, whatever its length.
 
 Under `serve` the Igor hands over two secrets: the seat's token, which the worker and every later
 model step get; and the user info, the `user:password@` part, of a proxy URL the Igor passes on
@@ -549,8 +550,9 @@ user. It is the fallback on a distribution whose `sudo` moves the worker out of 
 
 **The `gh` and `git` children get a list too** (proposal, decision 44). They hold no worker
 secret, but on `main` they inherit the Igor's whole environment, every seat token from
-`/etc/igor/env` among them. Each gets `PATH`, `HOME`, the same network settings the worker gets,
-and its own token, and nothing else.
+`/etc/igor/env` among them. The variables each gets are those
+*The gh and git children get an environment built from a list* names. A child gets a token only
+where its call needs one.
 
 **Lore picks a seat, never its secret** (proposal, decision 45). Only the Igor's code and the
 server's own configuration decide which secret goes to which process; a seat file in lore that

@@ -830,8 +830,8 @@ The exception, as in #217, is user info that only `NO_PROXY`, a list of hosts, h
 
 #### Scenario: Under `igor run`, the worker can use its person's own credentials
 
-- **WHEN** under `igor run` the person's home holds `~/.netrc`, and a test the worker wrote reads
-  it
+- **WHEN** under `igor run` the person's home holds `~/.netrc`, no proxy URL in the Igor's
+  environment holds user info, and a test the worker wrote reads `~/.netrc`
 - **THEN** the test reads it, since the worker runs as the person's own user
 - **AND** the Igor handed the worker no secret but the run's token, which it registered first
 
@@ -841,11 +841,21 @@ The exception, as in #217, is user info that only `NO_PROXY`, a list of hosts, h
   URL in the Igor's environment holds user info
 - **THEN** the check's environment holds no seat token and no other secret the Igor holds
 
+#### Scenario: A password that only `NO_PROXY` holds is not registered
+
+- **WHEN** under `igor serve` or `igor run`, `NO_PROXY` in the Igor's environment holds
+  `http://alice:<password>@proxy.internal:3128`, and no other proxy variable holds that password
+- **THEN** the worker gets `NO_PROXY` as the Igor's environment holds it, and the password is not
+  registered
+- **AND** the Igor neither refuses to start nor fails a run because of the password, however short
+  it is
+
 ### Requirement: A secret too short to register is never handed over
 
 In both modes, the Igor SHALL fail the run rather than hand the worker, a model step or a check
-a secret shorter than 8 characters, which #217 cannot redact. A proxy user name with no password
-is exempt, since #217 redacts it as `<user>@<host>`, not alone.
+a secret shorter than 8 characters, which #217 cannot redact. Two are exempt: a proxy user name
+with no password, since #217 redacts it as `<user>@<host>`, not alone, and a proxy password that
+only `NO_PROXY` holds, which is there by mistake.
 
 #### Scenario: A secret too short to register is not handed over
 
@@ -865,10 +875,9 @@ names an agent's socket, such as `SSH_AUTH_SOCK` or `GPG_AGENT_INFO`.
 
 ### Requirement: A proxy password too short to register refuses the start
 
-Where a proxy URL the Igor would pass on from its own environment holds a password of 1 to 7
-characters, counted after percent-decoding, `igor serve` and `igor run` SHALL refuse to start
-and exit with status 78, naming each variable that holds such a URL, never the password or the
-URL. A user name with no password, or with an empty one (`user:@host`), SHALL NOT refuse the
+Where a proxy variable of the Igor's own environment other than `NO_PROXY` holds a URL whose
+password has 1 to 7 characters, counted after percent-decoding, `igor serve` and `igor run` SHALL
+refuse to start and exit with status 78, naming each such variable, never the password or the URL. A user name with no password, or with an empty one (`user:@host`), SHALL NOT refuse the
 start, however short.
 
 #### Scenario: A short proxy password refuses the start
