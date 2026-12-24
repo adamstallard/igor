@@ -90,7 +90,7 @@ count as answered and refused.
 
 ### Requirement: A clone's answer is read from git's trace
 
-The tree provider SHALL run each clone with git's HTTP trace on, credentials redacted in it, and read
+The Igor SHALL run each clone with git's HTTP trace on, credentials redacted in it, and read
 from it the HTTP status of the clone's last request to the code host. A failed clone got no answer
 where git tried to connect and that request got no status, or got a 5xx, a 408 or a 429. A
 clone that fails with any other status, or before git tries to connect, SHALL count as a failure of
@@ -108,6 +108,16 @@ the working tree.
 - **THEN** the clone counts as a failure of the working tree, although a tracker call with the same
   answer counts as unanswered, because the trace does not say what the 403 is for
 
+#### Scenario: A clone the code host is too busy to serve got no answer
+
+- **WHEN** a clone's last request to the code host is answered with a 503, a 408 or a 429
+- **THEN** the clone counts as a call the code host did not answer
+
+#### Scenario: The trace holds no credential
+
+- **WHEN** a clone sends a token to the code host, and the clone fails
+- **THEN** the trace the Igor reads does not hold the token
+
 #### Scenario: A clone that cannot connect got no answer
 
 - **WHEN** a clone fails because the code host's name does not resolve, or its port refuses the
@@ -123,7 +133,7 @@ the working tree.
 
 ### Requirement: A clone that hears nothing is ended
 
-The tree provider SHALL end a clone that has finished connecting, TLS handshake included, and then
+The Igor SHALL end a clone that has finished connecting, TLS handshake included, and then
 receives nothing for 60 seconds. A clone that cannot finish connecting SHALL be left to git's own
 limit on connecting, because that limit ends it too.
 
@@ -294,16 +304,23 @@ failure*), the post SHALL also name what would cure the fault. The post SHALL NO
 ### Requirement: A claim nobody was told of is given back silently
 
 As an exception to *A claim that cannot be kept is given back, out loud* and `graceful-handoff`'s
-*An Igor never goes silent on a claimed item*, a run that fails before it sends its claim message
-SHALL say nothing on the item where a read of the item then shows that it does not name the Igor as
-its holder, unless the run sets the item down. Nobody was told of that claim, so there is nothing to
-withdraw.
+*An Igor never goes silent on a claimed item*, a run that makes a new claim and fails before it
+sends its claim message SHALL say nothing on the item where a read of the item then finds no claim
+label of the role on it, unless the run sets the item down. Nobody was told of that claim, so there
+is nothing to withdraw.
 
 #### Scenario: A refused claim label leaves no comment
 
 - **WHEN** the tracker refuses the call that adds the claim label, the item's first such failure, and
   the label is not on the item afterwards
 - **THEN** the run posts nothing on the item
+
+#### Scenario: A claim left by an earlier process is given back with a comment
+
+- **WHEN** a process that takes over works an item its predecessor had claimed, and the run fails
+  before it sends its fresh claim message
+- **THEN** the run gives the claim back with a comment, since the item already says that the Igor
+  holds it
 
 #### Scenario: The Igor says so where its claim label may remain
 
@@ -584,8 +601,8 @@ says when a permission is missing.
 
 ### Requirement: A missing App permission is read from the installation
 
-Where the tracker or code host refuses a call with a 403 that is not for a rate limit, or a 404, and
-that ends a run before the worker, the Igor SHALL mint a new token and read the installation's
+Where the tracker or code host refuses a call, a clone included, with a 403 not known to be for a
+rate limit, or a 404, and that ends a run before the worker, the Igor SHALL mint a new token and read the installation's
 permissions from it. The App lacks a permission where that token lacks one that `surface-adapter`'s
 *An Igor's access is its installation's permissions* requires. Where the token lacks none, or none can
 be minted, the failure SHALL count toward the item's breaker.
@@ -607,6 +624,12 @@ be minted, the failure SHALL count toward the item's breaker.
 - **WHEN** adding the claim label is refused with a 403, and a new token's permissions lack Issues
   write
 - **THEN** the run records a cure key naming Issues write, scoped to the role
+
+#### Scenario: A clone refused for a lost permission is not the item's failure
+
+- **WHEN** the code host answers a clone with a 403, and a new token's permissions lack Contents read
+- **THEN** the run records a cure key naming Contents read, and the failure counts toward no item's
+  breaker
 
 #### Scenario: A refusal is a refused call where no token can be minted
 
@@ -638,7 +661,8 @@ would otherwise open no condition.
 
 - **WHEN** the run of a probe item (*A breaker row takes no part in a probe*) fails before the worker
   and records the condition's cure key
-- **THEN** the probe ends on the run row, and counts as the condition's fault recurring
+- **THEN** the run row names the item's probe rows and ends the probe, and the failure counts as the
+  condition's fault recurring
 
 ### Requirement: A breaker row takes no part in a probe
 
@@ -736,6 +760,24 @@ set-down.
 - **WHEN** one role has set an item down, another role's run on it has opened a pull request, and the
   execution log cannot be read
 - **THEN** the set-down stays until a cycle reads the log
+
+### Requirement: A lifted set-down brings its item back to discovery
+
+Where another role's successful run lifts a set-down, the role that set the item down SHALL consider
+the item in its next cycle whatever discovery's watermark says, because a row in the execution log
+changes nothing on the item that discovery would see.
+
+#### Scenario: The watermark has already passed the item
+
+- **WHEN** a role's cycle skips an item it has set down and moves its watermark past it, and the
+  row of another role's run that opened a pull request for the item then lands in the log
+- **THEN** the first role's next cycle considers the item, although nothing has updated it since
+
+#### Scenario: A log that becomes readable again
+
+- **WHEN** another role's run has succeeded on an item that a role set down, the role's cycle cannot read
+  the execution log and so skips the item, and its next cycle can read the log
+- **THEN** that next cycle considers the item
 
 ### Requirement: Two identical failures before the worker on different items end the cycle
 
@@ -861,11 +903,12 @@ its place in the order is settled first.
 
 ### Requirement: Two runs in a row that the surface failed stop a cycle
 
-A run that ends because a tracker or code host did not answer, as *Only a tracker or code host
-failing counts as the surface failing* defines, SHALL be distinguishable from a refusal about the
-item. Each run SHALL count when it ends, toward the cycle then running or, where none is, the
-next. Two such runs in a row SHALL stop the cycle from attempting its remaining items. A cycle that
-meets no two such runs in a row SHALL NOT be recorded as failed for them.
+A run that ends because a tracker or code host did not answer (*Only a tracker or code host failing
+counts as the surface failing*), or that finished but whose release got no answer, SHALL be told
+apart from a refusal about the item, which does not count. Each such run SHALL count when it ends,
+toward the cycle then running or, where none is, the next. Two such runs in a row SHALL stop the
+cycle from attempting its remaining items. A cycle that meets no two such runs in a row SHALL NOT be
+recorded as failed for them.
 
 #### Scenario: A cycle stops when the surface stops answering
 

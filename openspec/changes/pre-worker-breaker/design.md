@@ -17,8 +17,7 @@ decision 15). The state branch is as visible as its repository, so on a public r
 can read the row.
 
 - `source` is which surface's call threw: `tracker`, `code-host`, `tree` or `igor`.
-- `httpStatus` or `exitCode` holds the failure's status, where it has one. #99
-  (`structured-failure-record`) asks for that status to be readable apart from the message.
+- `httpStatus` or `exitCode` holds the failure's status, where it has one.
 - `fingerprint` is an unkeyed SHA-256 of the failure's masked message (*What "identical" means*,
   below). It exists to match repeats, and does not hide a message from anyone who can guess it:
   the limit the proposal's decision 33 accepts, stated in `work-claiming`'s decision record.
@@ -48,8 +47,10 @@ Three places could hold the count: memory, `deferred.json` and the log. `work-cl
 record turns down the first two.
 
 - **Chosen: rows in the log.** An append sends the version of the file it read, so that the code
-  host can refuse it where another process has written since. Whether GitHub refuses every such write is
-  unmeasured; #242's task 2.7 measures it. A refused append is then lost unless
+  host can refuse it where another process has written since. In #242's
+  measurement of 2026-12-24, of several writes naming one version of a file, GitHub accepted one and
+  refused the rest in each of 24 rounds. All were sent from one machine, so this does not prove that
+  it always does. A refused append is then lost unless
   something retries it, and in the in-force code nothing does. #242 (`one-process-per-role`),
   which archives before this change, adds a retry: *A state write refused because the branch
   moved is retried*, re-applying the write on what the branch now holds. Task 0.3 checks that
@@ -169,9 +170,12 @@ item instead, as the `work-discovery` delta says.
 that fails because the code host did not answer is tagged `code-host`, with no answer, so two in a
 row end the cycle as an outage. The tree provider also mints its git token through the code host's
 credential. A mint inside a clone that gets no answer is tagged `code-host` with no answer too (the
-proposal's decision 17); a refused mint stays `tree`, and counts as a working-tree failure. A token
-that mints and that the code host then refuses in the clone fails every item that way, and the
-identical-failure rule catches it (*A failure every item meets ends the cycle*, below). git exits
+proposal's decision 17); a refused mint stays `tree`, and counts as a working-tree failure. Where the
+code host refuses the clone itself with a 403 or a 404, the Igor checks for a missing permission, as
+it does for a tracker or code-host call refused with either status (agents' decision A17). Where none
+is missing, the refused clone counts as a working-tree failure. So, unlike a refused call, it can be
+one of the two failures of the identical-failure rule, which ends the cycle where every item's clone
+is refused (*A failure every item meets ends the cycle*, below). git exits
 128 for most failures, so the exit code tells nothing.
 
 **The tree provider reads git's HTTP trace to tell an unanswered clone.** It sets `GIT_TRACE_CURL`
@@ -238,9 +242,8 @@ failure, which counts like any run's (the proposal's decision 30). Its
                "fingerprint": "…"}]}
 ```
 
-Each entry of `failures` carries the fields of the failure's `pre-worker` row, and no message
-text. The row is the cycle's record of its fault for #99 (`structured-failure-record`): it says
-what failed and where, with the status readable apart from any message.
+Each entry of `failures` holds the failure's item, source, status and fingerprint, and no message
+text. The row itself holds the role and the cycle once.
 
 Where the outage rule ended the cycle, `items` names every item whose failure in it writes a
 `pre-worker` row, because the spec excludes every failure in a cycle the outage rule ended. Where one of the two surface failures
@@ -378,7 +381,10 @@ a set-down, so that another role's successful run lifts it.
 
 **The execution log shows that success, not the item.** Every run row already carries the item, the
 role, its time, its `outcome` and the `workerless` mark, and `outcome` is `produced` only where the
-run left an artifact. So the role that set the item down looks for a run row of another role, for
+run left an artifact. #150 (`follow-the-two-gate-workflow`), which archives before this change, asks
+more of its two-phase runs, those that publish a specification first and its implementation later:
+under *An outcome row says `produced` only for published work*, such a run must have pushed its
+worker's work onto a pull request. So the role that set the item down looks for a run row of another role, for
 that item, later than its set-down, with `outcome` `produced` and no `workerless` mark. It reads no
 post, and so cannot take another role's comment or set-down for a success.
 
@@ -483,8 +489,10 @@ refused call's signatures are `RefusalSigs`.
 share nothing; `Lift` and `OtherPost` stand for what another role does on the item. Also a
 claim-window failure that records a cure key: the count treats a cured failure the same wherever
 it happens, so a cured failure after verification stands for it. Also failures
-after the worker; the masks, since a signature is a model value; a read of the count that fails,
-since the spec has it count nothing and post no set-down, which can only remove set-downs; a run
+after the worker; the masks, since a signature is a model value; a read of the count that
+fails, since a run whose read failed counts nothing and posts no set-down, which can only remove
+set-downs; a set-down whose post fails (A1), so what the model proves about a repeated failure
+covers only posts that succeed; a run
 that ends between cycles, and so a pair of unanswered runs on one item, which only such a run makes
 possible and which the outage rule counts; the role's label; and the discovery watermark.
 
@@ -551,6 +559,11 @@ These settle what the proposal's decisions leave open. Each is cheap to reverse.
 - **A18. A clone that hears nothing for 60 seconds is ended.** git's server sends a keepalive every
   5 seconds while it prepares a pack, so a minute of silence means that the connection is dead, not
   that the clone is slow. The number is one constant.
+- **A19. A set-down lifted by another role's run brings its item back whatever the watermark says.**
+  A person's reply or edit updates the item, so discovery finds it again. Another role's run row
+  does not, so without *A lifted set-down brings its item back to discovery* the item would wait
+  until something else updated it. The cost is one read of the execution log in each cycle for which
+  the role has a set-down recorded.
 
 ## Open Questions
 

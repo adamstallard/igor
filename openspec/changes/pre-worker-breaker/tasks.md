@@ -69,7 +69,9 @@
       GitHub API error is not a surface failure; a code-host failure after the worker ran
       counts; `igor run` stops on two tracker failures with different messages; two clones the code host did not answer
       end the cycle;
-      two failed token mints inside clones do not
+      two
+      refused token mints inside clones, with different messages, do not end it; and two token mints
+      that got no answer do end it
 
 ## 3. The breaker
 
@@ -151,6 +153,11 @@
       redacted form, dated after the set-down, has `outcome` `produced` and no `workerless` mark; a
       log that cannot be read lifts nothing. Tests: one per scenario in *What lifts a set-down* and
       *Another role's successful run lifts a set-down*
+- [ ] 3.7a At the start of a cycle, where `deferred.json` holds set-downs by this role, read
+      `executions.ndjson`, and find the set-downs that another role's run has lifted. Add the item of
+      each to the cycle's candidates, whatever the watermark says. Reading an item by its id needs a
+      new method on `Tracker`, unless another change has added one. Remove the set-down once a cycle
+      has screened the item, whether or not it then takes it. Tests: one per scenario in *A lifted set-down brings its item back to discovery*
 - [ ] 3.8 Reword `docs/architecture.md`'s account of `deferred.json`, which says what answers an item
       handed back, to add that another role's successful run lifts a set-down, and that each role has
       its own deferral of an item
@@ -240,9 +247,11 @@
 
 - [ ] 6.1 `npm test` passes; `openspec validate pre-worker-breaker --strict` passes
 - [ ] 6.2 Before archiving, make the edits to this change's specs that issue #155 lists under *What
-      the change still owes before it archives*: how the breaker counts a resume for a read, a step
-      that sent no completed report and a failed finishing step (#150), and that a probe item's run
-      goes on appending keepalive rows (#228)
+      the change still owes before it archives*: how the breaker counts a resume for a read and a
+      failed late finish (#150), and that a probe item's run goes on
+      appending keepalive rows and names its probe rows in its run row (#228). In a
+      *resume for a read*, a cycle takes up an open pull request only to run its consistency read. In
+      a *late finish*, a later cycle makes the writes that a run killed after its push left unmade
 - [ ] 6.3 The pull request that carries the implementation, gate two, closes #155 when it merges
 - [ ] 6.4 In the commit that archives this change, point
       `.github/workflows/tla-pre-worker-breaker.yml`'s paths and working directory at the

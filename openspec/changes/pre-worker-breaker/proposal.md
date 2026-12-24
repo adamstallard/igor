@@ -99,8 +99,8 @@ Builds on: one-process-per-role (adamstallard/igor#242)
     - the HTTP status or exit code;
     - an unkeyed fingerprint of the masked message, for matching repeats.
 
-    Each failure an `outage` row names carries the same fields, so its status and exit codes are
-    readable as #99 (`structured-failure-record`) asks. The full message, after #213's credential
+    An `outage` row holds the role and the cycle, and for each failure it lists, the item, where it
+    failed, the status and the fingerprint. The full message, after #213's credential
     redaction, goes to the Igor process's own log on its server. *Rejected:* the masked message as
     readable text, which can carry a private repository's text onto a branch that may be public;
     and the raw message, which carries the same text and, where it names the working tree's
@@ -206,12 +206,6 @@ Builds on: one-process-per-role (adamstallard/igor#242)
 - **Unmeasured, for gate two.** That real repeated failures give one signature after the masks, on one
   item and across items (task 0.1); and whether #242's retry covers appends to `executions.ndjson`
   (task 0.3), which decides whether a refused append is lost (decision 19).
-- **#99 (`structured-failure-record`), for #99.** Decision 15 is this change's answer to #99's
-  record of a cycle's faults: structured fields on the state branch and the message in the
-  process's own log.
-  #99's requirement asks the entry to hold no less than printing the caught fault to a console;
-  whether the process's log line meets that, with no message text on the state branch, is #99's
-  to say.
 - **#106 (`role-keyed-watermark`), for #106.** Both #106 and this change create
   `openspec/specs/work-discovery/decisions.md`, which is not on `main`. #106 archives second, so its
   branch must keep the two Rationale entries this change writes there.
