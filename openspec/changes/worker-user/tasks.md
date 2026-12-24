@@ -779,14 +779,17 @@ file in the service user's home. Each holds a random string and nothing else. Ne
         and write 8.1's `Defaults` line and each role's sudoers line to
         `/etc/sudoers.d/igor` in the form 8.1 shows, naming `node`, the user #192's image runs
         Igor as, where 8.1's lines name `igor`. Create
-        `/var/lib/igor/trees`, owned by `node`, and put `claude` where the worker user can
-        run it. Install `procps`, which holds `pkill`, which the kill (4.1) and start check 4
-        need.
+        `/var/lib/igor/trees`, and `/var/lib/igor` where #143's task has not already created it.
+        Set both to owner `node` and mode `0711` (2.4b), even where they exist, since
+        the start check refuses a start where the role's worker user can list either directory.
+        Leave `claude` in `/usr/local/bin`, where #192's image installs it and the worker user can
+        run it. Install `procps` for its `pkill`, with which the Igor kills a worker's processes
+        (4.1) and which start check 4 runs.
       - `deploy/docker-compose.yml`: each service sets a stable `hostname:`, `igor-<role>`, so the
         `<host>` of the sudoers condition's key (0.3) survives a new container. This change owns
-        the file's `STATE_DIRECTORY` setting and its trees volume, which a later change edits by
-        citing this task. Each service runs `igor serve <role>`, one container per role, so each
-        container's worker user is `igor-worker-<role>`. The trees volume mounts at
+        the file's trees volume and its `STATE_DIRECTORY` setting, which stays `/var/lib/igor`, as
+        #143 sets it. A later change edits either by citing this task. Each service
+        runs `igor serve <role>`, one container per role, so each container's worker user is `igor-worker-<role>`. The trees volume mounts at
         `/var/lib/igor/trees` instead of `/tmp` (the proposal's decision 19). The header comment
         says the image holds `sudo`, the worker users and their sudoers lines. A mounted key is
         owned by the uid the image runs Igor as, with mode `0600`, as #192's comment already says.

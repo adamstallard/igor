@@ -755,7 +755,9 @@ and `openspec/specs/stuck-conditions/decisions.md`. These have none beyond the r
 - *Isolation is proved before any work is taken.* A worker user that can read the Igor's
   credentials protects nothing, and nothing else would notice. Only the Igor knows where they are,
   so the Igor checks, before its first cycle. Where the check fails, the Igor exits with status 78,
-  which means a setup a person must fix, and systemd leaves the unit down. Docker Compose restarts
+  which means a setup a person must fix, and systemd leaves the unit down. The Igor does
+  not retry a start that a broken sudoers line refused: fixing the line takes root on that host,
+  so whoever fixes it can also start the unit again. Docker Compose restarts
   the container anyway, so under the shipped compose file, which turns the wait on with
   `IGOR_REFUSAL_WAIT=1`, the Igor waits 30 seconds before this exit, to keep the restarts from
   following each other at once (#82's *Under the shipped compose file, a failed start waits before
