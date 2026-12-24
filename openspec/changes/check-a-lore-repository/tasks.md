@@ -10,66 +10,73 @@
       checks and which stay prose, and why each one that dissolves does
 - [x] 1.3 Say that the nested-store check is dissolved by
       [#111](https://github.com/adamstallard/igor/pull/111) rather than omitted
-- [x] 1.4 `design.md` for the choices with alternatives: the name; the refusal of
-      `--fix` and its consequence for writability; the three-outcome exit semantics, with
-      approvals graded on who could approve; protection read across two API surfaces; the App
-      check; and the seat definition the seat check borrows from `seat-budget`, with why each
-      per-role check covers every role
+- [x] 1.4 `design.md` for the open questions, and `openspec/specs/setup-check/decisions.md` for the
+      evidence behind the requirements
 
 ## 2. The local half — no credential needed
 
-- [ ] 2.1 The destination resolves, is inside a git repository, and has an `origin` remote
-      naming a GitHub repository. Reuse the failures `repoFromCheckout` already words rather
+- [ ] 2.1 The destination has an `origin` remote naming a GitHub repository. Do not check
+      that it exists or is in a git repository: the loader refuses it otherwise, and task 2.7 reports
+      what the loader refuses. Reuse the failures `repoFromCheckout` already words rather
       than wording them twice
 - [ ] 2.2 Every role under the destination resolves: call the same resolution `loadRole` makes,
       catch per role, report the role that failed and keep going. This covers the deployment
       table's undeclared-seat row for roles nobody ran, and a role with no seat where seats are
-      declared, since resolving it fails
+      declared, since resolving it fails. Resolve a base with `resolveRole`, which leaves out the
+      seat check `loadRole` adds, so a base with no seat is no finding
 - [ ] 2.3 Every role names at least one source, since nothing else refuses a role with none;
       each role naming none is a finding. A base (`org`, or a file another file's `extends` names)
       gets the resolution check of task 2.2 and no other: skip it here and in tasks 2.4 (removals),
       2.6 (seats) and 3.7 (the App check), and name it as a base in the report. `listRoles` returns
       bases among the roles, so filter them out. Test: *A base is not checked as a role*
-- [ ] 2.4 Every role's effective `commands` list, after what it inherits from `roles/org.yaml`
-      and any narrowing of its own, permits removing a tracked file; a role whose list does not is
-      a finding naming it. Igor publishes a change
+- [ ] 2.4 For every role whose effective `allow` includes `pr` or `draft-pr`, the effective
+      `commands` list, after what it inherits from `roles/org.yaml` and any narrowing of its own,
+      permits removing a tracked file; a role whose list does not is a finding naming it. `git rm:*` and
+      any broader entry such as `git:*` permit it. A role with
+      neither action publishes no file change, so skip it. Test: *Removals are not permitted*, *Which
+      entries permit a removal* and *A role that opens no pull request needs no removal*. Igor publishes a change
       made only of removals ([#88](https://github.com/adamstallard/igor/pull/88)), so an Igor that
       cannot run `git rm` fails work it would otherwise publish
 - [ ] 2.5 The report renders with no credential present: every credentialled check unchecked
-      with its reason, the local half run, exit zero
-- [ ] 2.6 Every role has a seat to spend from, whether or not any seat is declared (proposal,
-      decision 2). A role with none is a finding naming the role, once: where seats are declared
+      with its reason, every check that needs no credential made, exit zero where
+      those pass, and a line saying that nothing on the code host
+      was checked
+- [ ] 2.6 Every role has a seat to spend from, whether or not any seat is declared. A role with none is a finding naming the role, once: where seats are declared
       2.2 reports it as a role that does not resolve and 2.6 does not report it again; where none
       are, 2.6 reports it. Test: the
       scenario *A role with no seat*, with seats declared and with none
 - [ ] 2.7 Invoke the configuration loader's validation in a mode that reads no secret, no private
-      key file and no token, and report each finding it makes, named with its source (proposal,
-      decision 3). Where the validation has no such mode, add one rather than re-implementing a
-      check. A configuration that fails to load is a finding, and the checks that do not need it
-      still run. Test: *A configuration that fails to load*
+      key file and no token, and report the failure it stops at, naming the
+      configuration file and setting. Where the validation has no such mode, add one rather than re-implementing a
+      check. A configuration that fails to load is a finding, and every other check is then unchecked. Test: *A configuration that fails to load*
 - [ ] 2.8 Print text taken from repository files or the code host so that no report line begins
       with `::`, with or without leading whitespace, or contains `##[` anywhere, the two forms the
-      GitHub Actions runner reads as a workflow command (`design.md`, *What the Actions runner reads
-      as a command*). Test: *A file name cannot inject a workflow command* and *The older command
+      GitHub Actions runner reads as a workflow command. Test: *A file name cannot inject a workflow command* and *The older command
       form cannot be injected either*
 - [x] 2.9 Establish which lines the Actions runner parses as workflow commands, with leading
-      whitespace and in the `##[` form, and record the result in `design.md`
+      whitespace and in the `##[` form, and record the result in
+      `openspec/specs/setup-check/decisions.md`
 
 ## 3. The credentialled half
 
 - [ ] 3.1 Confirm against the live API which endpoints answer with which permission: effective
       branch rules, classic protection, ruleset definitions with their bypass actors, and
-      repository permission for the authenticated account. Record what the reading actually
-      said in `design.md`, including where it contradicts what that file assumed
+      repository permission for the authenticated account. Include whether a ruleset read
+      without administrative access omits its bypass list with no error, since an omitted list must
+      read as unchecked and never as empty. Record what the readings said in
+      `openspec/specs/setup-check/decisions.md`
 - [ ] 3.2 Direct pushes to the default branch are prevented — a pull request is required, and
       administrators cannot bypass it: classic protection has `enforce_admins` on, and no ruleset
       lists the administrator role among its bypass actors. Where they can, the finding says that
-      an administrator can push straight to the default branch. Test: *Direct pushes to the
-      default branch are possible* and *Administrators can push past the pull-request rule*
+      an administrator can push straight to the default branch. Name any other actor that may bypass
+      the rule, with no finding. Test: *Direct pushes to the default branch are possible*,
+      *Administrators can push past the pull-request rule* and *Another account can push past the
+      pull-request rule*
 - [ ] 3.3 Approvals are graded on whether N + 1 people with write access could approve a rule
-      requiring N, since an Igor's approval never counts; a code owners' rule is graded per path;
+      requiring N, since an Igor's approval never counts; a code owners' rule is graded per path,
+      where a path with fewer than two owners who have write access is a finding and a path that no code-owners rule names is left out;
       unchecked where the account list cannot be read
-- [ ] 3.4 The reconciliation workflow is present **on the default branch**, not merely in the
+- [ ] 3.4 The reconciliation workflow, `.github/workflows/reconcile-on-merge.yml`, is present **on the default branch**, not merely in the
       working tree, since an uncommitted workflow never runs. Its `on: push` matches the default
       branch, whether by name, by pattern or by having no branch filter; it is not disabled; and
       Actions are on. The template `igor init` copies, `templates/reconcile-on-merge.yml`, names only
@@ -92,24 +99,27 @@
       (surface-adapter's *An Igor that cannot act as its App does not start* and *An Igor's access is
       its installation's permissions*), `startApp` in `src/app.ts`. `startApp`
       needs no claimed item, so `doctor` can call it before any Igor has run. A role that claims only on Linear is checked the same way.
-      Unchecked: credential variables that are missing or belong to another role's App, a key file
-      that cannot be read, and GitHub unreachable or answering with a server error. Every other
-      refusal is a finding. A warning is printed, and is not a finding. `AppError` does not tell these
+      Unchecked: an environment with no App credentials or only another role's, a key file that
+      exists and may not be read, a role that did not resolve, and GitHub unreachable or answering with a rate
+      limit or a server error. Every other refusal is a finding. So where `GITHUB_APP_IDENTITY`
+      names the role, a missing App ID or key, a key file that does not exist and both key variables
+      being set are findings. A warning is printed, and is not a finding. `AppError` does not tell these
       apart by type, so give it a reason `doctor` can read rather than matching its message. Test:
       each scenario of *Each role's App is checked by the start-up check*
 - [ ] 3.8 Every credentialled check degrades individually: one unreadable endpoint skips one
-      check, not the run
+      check, not the run. Test: *The code host does not answer a check* and *A check that depends on a failed
+      one*
 
 ## 4. The report and the exit status
 
 - [ ] 4.1 Three states per check — pass, finding, unchecked — visually distinct, with unchecked
       never rendering as a pass
-- [ ] 4.2 Every finding carries its remedy and who performs it: a command to run, or a setting
-      on the code host that is the operator's to change
-- [ ] 4.3 Where a condition belongs to another command — a seat token that cannot be read —
-      name that command rather than reading it here
-- [ ] 4.4 Non-zero with any finding, zero otherwise; an all-unchecked run exits zero and says
-      nothing was checked rather than reporting a clean setup
+- [ ] 4.2 Every finding carries its remedy and who performs it: a command to run, a setting
+      on the code host that is the operator's to change, or a file or environment variable to edit
+- [ ] 4.3 `igor budget` reports whether a seat's token can be read. Say that `doctor` did not check
+      it, and name that command
+- [ ] 4.4 Non-zero with any finding, zero otherwise; a run that skipped every check of
+      the code host says that nothing there was checked rather than reporting a clean setup
 - [ ] 4.5 Tests: a clean setup, each finding in isolation, a run with no credential, a run whose
       credential reads some endpoints and not others, and the exit status of each
 
@@ -128,10 +138,3 @@
       than documentation — produced a setup check, naming where it is documented. The list of
       two stays two, because both of those are about a role's effective behaviour and this is
       about a repository's wiring
-
-## 6. At archive
-
-- [ ] 6.1 Move into `openspec/specs/setup-check/decisions.md` each rejection or reason in
-      `design.md` that has evidence of the kind a decision record requires (a failure, a
-      measurement or an outside fact), such as the measurement that an
-      App's bot reads `push: false` on the collaborator-permission endpoint

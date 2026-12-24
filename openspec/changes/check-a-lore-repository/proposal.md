@@ -99,8 +99,8 @@ The command inspects the destination and its repository:
   with none discovers nothing, forever, quietly: `role.ts` prints `(none)` under `sources:` and no
   path refuses it.
 - Every role has a seat to spend from, whether or not any seat is declared (decision 2).
-- Every role's effective `commands` list, after what it inherits from `roles/org.yaml`, permits a
-  removal: a list with no `git rm` matcher is an Igor that cannot delete a file, and the refusal
+- Where a role may open pull requests (`pr` or `draft-pr` in its effective `allow`), its effective
+  `commands` list, after what it inherits from `roles/org.yaml`, permits a removal: an Igor whose list has no entry permitting `git rm` cannot delete a file, and the refusal
   arrives after the worker has been paid.
 - The four repository settings above.
 - The state branch is reachable, or not yet created, and the code-host credential `doctor` runs
