@@ -153,11 +153,12 @@ file the worker could write.
 
 ### Requirement: Nothing the worker writes is executed by the Igor
 
-The Igor SHALL run git in a tree with hooks, fsmonitor and submodule recursion off, and run its
-git commands for a tree, and prose's and bug-hunter's scripts, with `GIT_CONFIG_NOSYSTEM=1` and
-`GIT_CONFIG_GLOBAL=/dev/null`. Under `igor serve` it SHALL NOT run as its own user any program
-the worker could have written or named. It SHALL run no git command inside a submodule or a
-nested repository; #137 says when a nested repository stops the run.
+Git the Igor runs on a worker's tree SHALL have hooks, fsmonitor and submodule recursion off.
+That git, and prose's and bug-hunter's scripts, SHALL get `GIT_CONFIG_NOSYSTEM=1` and
+`GIT_CONFIG_GLOBAL=/dev/null`. Under `igor serve`, where the worker is another user, the Igor
+SHALL NOT execute as itself a program the worker wrote or named in git's configuration. A
+changed nested repository with working content SHALL stop a run that holds its claim. A changed
+gitlink SHALL be published as a gitlink.
 
 #### Scenario: A hook the worker left is not run
 
@@ -187,27 +188,43 @@ nested repository; #137 says when a nested repository stops the run.
 
 #### Scenario: A nested repository's filter is not run
 
-- **WHEN** a worker creates a nested repository with working content in its tree, whose own
+- **WHEN** a worker creates a nested repository in its tree with working content, meaning a file
+  its checked-out commit lacks or holds differently, whose own
   configuration defines a filter, and the worker's `.gitattributes` names that filter for a file
 - **AND** the Igor reads the tree's changes after the worker exits, holding the claim
 - **THEN** the filter does not run
 - **AND** the run stops, and its reason names the nested repository, as #137's *A path the Igor
   must not stage stops a run holding its claim* requires
 
-#### Scenario: A moved submodule pointer is read without entering the submodule
+#### Scenario: A nested repository does not stop a run that lost its claim
+
+- **WHEN** a run that lost its claim changed a nested repository with working content
+- **THEN** the run publishes a draft of the rest of its work without the repository, as #137's *A
+  path the Igor must not stage is never published* has it
+- **AND** stopping would save nothing, since the worker's tree is discarded whether or not a draft is
+  published
+
+#### Scenario: Under igor run, a filter the worker sets can run
+
+- **WHEN** under `igor run`, where the worker runs as the Igor's own user, the worker sets a filter
+  in the tree's git configuration
+- **THEN** this requirement does not bar the Igor's git from running it, since the worker could run
+  it as that user itself
+
+#### Scenario: A moved submodule pointer is published as a pointer
 
 - **WHEN** a run's changes move a submodule's gitlink to another commit
 - **THEN** the Igor runs no git command inside the submodule's directory
-- **AND** the artifact carries the gitlink as #137 has it
+- **AND** the artifact carries the gitlink naming that commit
 
 ### Requirement: The Igor reads no file on the worker's behalf through a link
 
-The Igor SHALL read a worker's changes only after every model step in its tree has exited, and
-against its own index, never one the worker could write. Neither it nor a process it runs as the
-service user SHALL follow a symbolic link or read through a linked directory. A changed path
-beneath a link, or with more than one hard link, SHALL stop the run, naming the path and
-publishing nothing, even after a lost claim: an exception to *Work finished before a claim is
-lost is offered, not discarded*.
+The Igor SHALL read a worker's changes only after every model step in the tree has exited,
+against the Igor's index. Neither the Igor nor a process it runs as itself SHALL follow a
+symbolic link, file or directory. A changed path beneath a link, or with more than one hard
+link, SHALL stop the run, naming the path. After a lost claim it SHALL publish no draft: an
+exception to *Work finished before a claim is lost is offered, not discarded*. A changed
+symbolic link SHALL be published as a link.
 
 #### Scenario: A link to a credential is published as a link
 
@@ -240,7 +257,8 @@ lost is offered, not discarded*.
 
 - **WHEN** a changed file in the tree has a link count of 2
 - **THEN** the run stops naming the file
-- **AND** nothing is published, whether the run still holds its claim or has lost it
+- **AND** nothing is published, whether the run still holds its claim or has lost it, since the file
+  could be a credential linked into the tree
 
 #### Scenario: An index the worker edited hides nothing
 
