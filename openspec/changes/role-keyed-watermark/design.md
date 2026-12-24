@@ -78,8 +78,8 @@ fetches the file's
 another role saves between the read and that request is written over with its older value, and the
 write is accepted, since the `sha` is current. Sending the `sha` that came with the content instead
 should make GitHub refuse that write (*Open Questions*, below). After a refusal, the cycle reads the file again,
-applies its own change and writes again. #242's *A state write refused because the branch moved is
-retried* sets those steps for a moved branch, and this change extends them to a changed file.
+applies its own change and writes again, as #242's *A state write refused because the branch moved is
+retried* requires for a changed file as well as a moved branch.
 
 Two neighbouring requirements keep their wording: #99's `structured-failure-record` rule,
 "measured against the source mark", and the in-force `work-triage` rule from #70, "holds its
@@ -101,7 +101,7 @@ seeding each new role's mark from the old shared entry, and a state file per rol
 ## Open Questions
 
 - **Whether GitHub refuses every write that carries an old `sha`.** The save relies on it, and
-  GitHub's documentation does not say it outright. #242's tasks 2.6 and 2.7 measure it for the
-  same API. If two writes with one `sha` can both land, the save pushes a
+  GitHub's documentation does not say it outright. #242's task 2.7 measures it, for the
+  GitHub API that this save uses too. If two writes with one `sha` can both land, the save pushes a
   commit instead (task 3.4), which is safe because GitHub refuses a push that is not a fast-forward.
   #242 has the same fallback for its own record of which process serves a role.

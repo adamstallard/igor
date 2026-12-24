@@ -96,9 +96,9 @@ even where another role has a watermark for that source.
 
 A cycle that saves watermarks SHALL change only the running role's, and keep every other one in
 `discovery.json`, even one that no configured role and source uses. Its write SHALL be conditional on
-the file still being as the cycle read it. Where the file has changed, the cycle SHALL
-read it again, apply its change and write again, the steps `role-process`' *A state write
-refused because the branch moved is retried* sets for a moved branch.
+the file still being as the cycle read it. Where GitHub refuses the write,
+because the file changed or the branch moved, the cycle SHALL do what `role-process`' *A state write
+refused because the branch moved is retried* says for either.
 
 #### Scenario: Two roles save their watermarks at once
 

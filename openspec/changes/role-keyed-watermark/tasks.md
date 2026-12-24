@@ -42,13 +42,12 @@
       already holds `role.name`
 - [ ] 3.3 Nothing prunes an entry the running role's sources do not resolve to: `advance` keeps every stored mark rather than rebuilding from the
       running role's sources
-- [ ] 3.4 First read what #242's tasks 2.6 and 2.7 measured. If two writes that carry the same `sha`
+- [ ] 3.4 First read what #242's task 2.7 measured. If two writes that carry the same `sha`
       can both land, save `discovery.json` by pushing a commit instead of what follows. Reading
       `discovery.json` returns its `sha` with its content, from one request, and the
       save sends that `sha`, or none where the file was absent. Where GitHub refuses the write,
       because the file changed or because the branch moved, read it again, `advance` it with the
-      running role's marks and save again. #242's task 6.7 adds the retry for a moved branch;
-      extend it to a changed file for `discovery.json`. What the watermark block computes
+      running role's marks and save again, through the retry #242's tasks 2.6 and 6.7 add. What the watermark block computes
       (`src/loop.ts:1200-1222`) stays as it is
 
 ## 4. Tests
