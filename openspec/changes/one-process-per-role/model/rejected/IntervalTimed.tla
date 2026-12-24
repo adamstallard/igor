@@ -5,8 +5,10 @@
 (* interval, and stands down at StandDown of those; the record declares   *)
 (* the writer's interval; a starting process watches Watch halves of the  *)
 (* longer of its own and the declared interval, or of its own where no    *)
-(* record exists. Otherwise it is OneProcessPerRole.tla. Every file in    *)
-(* this directory must violate OneProcessWorks.                           *)
+(* record exists. In this model every process's record writes are         *)
+(* conditional on the record alone, not on the head of the state branch,   *)
+(* and a process that stops its workers ends. Every configuration in this  *)
+(* directory must violate OneProcessWorks.                                 *)
 (***************************************************************************)
 EXTENDS Naturals, FiniteSets
 

@@ -9,13 +9,15 @@ Every task here is built and pushed on this branch once the specification is app
 ## 2. Serving record and lock
 
 - [ ] 2.1 Add a module for the role's lock: a lock directory beside the lore checkout, holding a
-  random id written once, the start ids noted for each role, and a lock per role that the
-  operating system releases when its holder ends (an exclusive `flock`, or a listening Unix socket
-  a live holder answers on).
+  random id written once and a lock per role that the operating system releases when its holder
+  ends (an exclusive `flock`, or a listening Unix socket a live holder answers on, whichever 2.4
+  shows to be exclusive on every shipped deployment).
 - [ ] 2.2 Write the serving record at `serving/<role>.json` on the state branch: start id,
-  counter, host name, process id, lock directory id. Every write is
-  conditional on the file's `sha`; a serving write finding the file absent creates it,
-  conditional on its absence.
+  counter, host name, process id, lock directory id. Read the commit at the head of the branch and
+  the record in that commit, then write the record with `createCommitOnBranch`, giving that commit
+  as `expectedHeadOid`. Where the branch is gone, create it first with `ensureStateBranch`, whose
+  root commit holds no record. After a refusal because another commit landed first, read again and
+  try again up to four times, each after a random wait of a few seconds.
 - [ ] 2.3 Measure the age of the process's last landed record write on the larger of elapsed
   monotonic and elapsed wall-clock time, and test it across a suspend on the target hosts.
 - [ ] 2.4 Keep the lock directory on storage that outlives a restart: beside the lore clone on a
@@ -27,22 +29,25 @@ Every task here is built and pushed on this branch once the specification is app
   users that exist, slots above the current `workers` included, as #175 kills every process a
   worker user owns, before removing a tree or starting a worker.
 - [ ] 2.6 For files other than the serving record, after a write refused because the branch moved
-  or because the file's `sha` changed, read the file again and re-apply the change. Measure how
-  the Contents API answers each, since a serving-record write is made again only where the record
-  itself is unchanged; where it answers both alike, read the record to tell which.
-- [ ] 2.7 Measure whether two concurrent Contents API writes with the same `sha`, or two creations
-  of one file, can both land. If they can, write the serving record by pushing a commit instead,
-  since GitHub refuses a push that is not a fast-forward.
+  or because the file's `sha` changed, read the file again and re-apply the change.
+- [ ] 2.7 Measure, on a scratch repository with an App token, whether two concurrent
+  `createCommitOnBranch` calls with the same `expectedHeadOid` can both land, and what GitHub
+  answers the refused one, so that it is told apart from an outage. If both can land, build the
+  commit with the Git database API and put it on the branch with `updateRefs`, giving the head
+  that was read as `beforeOid`. Measure too whether two Contents API writes that carry the same
+  file `sha` can both land, since every other state file is written that way (2.6), and #106's
+  task 3.4 uses the answer.
 
 ## 3. Startup guard and takeover
 
 - [ ] 3.1 Before the first cycle: take the lock or exit 78; read the record; take over at once
-  where it names this lock directory and a start id noted there; otherwise watch for 30 minutes,
-  reading every 5, exiting 78 when a write lands and 1 when the record disappears.
-- [ ] 3.2 Take over with one write conditional on the record read at start; exit 78 where it fails
-  because another process wrote the record, and exit 1 where a record it had found is gone, the
-  record cannot be read, or the write gets no answer. Once GitHub confirms the write, note this
-  process's start id in the lock directory, and never before.
+  where it names this lock directory, at this or any later read; otherwise watch for 30 minutes,
+  reading every 5, exiting 78 when a write from another lock directory lands and 1 when the record
+  disappears.
+- [ ] 3.2 Take over with one record write, sent only while the record is the one read at start or
+  names this lock directory. Exit 78 where a process with another lock directory has written the
+  record, and exit 1 where a record it had found is gone, the record cannot be read, the write
+  gets no answer, or its last try is refused.
 - [ ] 3.3 Log a refusal in this form, which may be reworded but must name the other process:
 
   ```text
@@ -67,9 +72,12 @@ Every task here is built and pushed on this branch once the specification is app
   branch, a watermark's included, and stand down instead where it is 20 minutes or more.
 - [ ] 4.3 On a stand-down and every 5 minutes after it, read the serving record. Where it names
   this process's start id, take over again with one conditional write, then run the takeover steps
-  of 2.5 and section 5. Read again where the write fails because the record changed; wait for the
-  next try where the read or the write fails for any other reason, such as no answer or a refused
-  credential; exit 1 where the record is gone or names another start id. Keep the lock throughout.
+  of 2.5 and section 5. Read again at once where the write is refused because another commit
+  landed first, up to four times; wait for the next try where the read or the write fails for any
+  other reason, such as no answer or a refused credential; exit 1 where the record is gone or
+  names another start id. Keep the lock throughout. Where the process has been asked to stop, exit
+  on the stand-down instead, and exit at once if asked while stopped; until its last run ends, a
+  process asked to stop goes on running the record timer.
 - [ ] 4.4 While stopped, have each cycle discover, triage and claim nothing. Emit the existing
   `credential-refused` event where the credential is refused, and otherwise the existing
   `cycle-failed` event with this error, which may be reworded:
@@ -102,8 +110,8 @@ Every task here is built and pushed on this branch once the specification is app
 - [ ] 6.2 Keep the set of items workers are working. Before triage, skip those items and every
   adopted item waiting for a slot or a seat. Leave a stop on an item being worked to its run, and
   post no receipt for it from the cycle. Answer a stop on a waiting item at once.
-- [ ] 6.3 Make the budget gate choose, per item, the first seat in order with headroom and no
-  running worker of the process.
+- [ ] 6.3 Make the budget gate choose, per item, a seat as it otherwise would, from those no
+  running worker of the process holds.
 - [ ] 6.4 Count surface failures in the order runs end, each toward the cycle running when it
   ends, or the next; two in a row stop that cycle, as `work-claiming` has it.
 - [ ] 6.5 On SIGINT or SIGTERM, claim nothing more, leave every running worker to complete or hand

@@ -17,12 +17,13 @@ workers already hold. A stop on an item reaches the worker working it.
 the state branch and rewrites it every 5 minutes. A starting process takes its role's lock, which
 is kept beside its lore checkout, then watches the record for 30 minutes. It exits with status 78
 if a write lands on it, and otherwise takes over. These timings are fixed in code, whatever each
-process's poll interval. A restart from the same lore checkout takes over at once where its own
-lock is free and the record names that lock's directory and a start id noted in that directory. A
-process notes its start id in its lock directory once GitHub confirms its takeover. A serving
-process that cannot rewrite its record for 20 minutes stops its workers, so they have stopped
-before anyone else could take over. It stays up, says why in each cycle's log, and takes over
-again once it can write, unless another process has taken over.
+process's poll interval. A restart from the same lore checkout, which finds its own lock free and
+the record naming that lock, takes over at once. Every write of the record is conditional on the
+whole state branch being as the process read it, so a write that arrives late cannot land after
+another process's. A serving process that cannot rewrite its record for 20 minutes stops its
+workers, so they have stopped before anyone else could take over. It stays up, logs in each cycle
+why its workers are stopped, and takes over again once it can write, unless another process has
+taken over.
 
 **A process that takes over adopts or gives back every claim under its role's label.** Where an
 item has the Igor's open pull request, the process brings that pull request up to date and gives

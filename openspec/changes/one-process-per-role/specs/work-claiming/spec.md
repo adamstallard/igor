@@ -11,6 +11,19 @@ cannot tell *this did not happen* from *this happened and the answer was lost*.
 - **WHEN** the Igor releases a claim and the answer is lost after GitHub removed the label
 - **THEN** what the Igor acts on says the label is gone, and it does not report the claim as held
 
+### Requirement: A replaced or cut-off process keeps its workers' claims
+
+As an exception to *A claim that cannot be kept is given back, out loud*, a serving process that
+stops its workers because it cannot rewrite its serving record, or because another process wrote
+it, SHALL leave their claims in place and say nothing on their items. Another process may already
+be working them. The next process to take over the role adopts the claims (`role-process`).
+
+#### Scenario: Workers stopped for an unwritten record keep their claims
+
+- **WHEN** a serving process stops three workers because its last landed record write is 20
+  minutes old
+- **THEN** the three items keep the role's label, and the process posts nothing on them
+
 ## MODIFIED Requirements
 
 ### Requirement: Two runs in a row that the surface failed stop a cycle

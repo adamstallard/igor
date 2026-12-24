@@ -3,9 +3,11 @@
 # - "TLC <config>": the change as specified. Each configuration the matrix
 #   below lists must pass, so a failure is a regression in the spec or the
 #   model. A configuration added to model/ runs only once it is listed.
-# - "TLC negative configurations": each guard of the change is a TRUE or
-#   FALSE constant in the model. Each file in model/negative/ sets one FALSE,
-#   with three exceptions:
+# - "TLC negative configurations": each file in model/negative/ weakens one
+#   guard of the change. Most set the guard's constant FALSE. The others:
+#   - NoConditionalWrites.cfg makes writes of the serving record conditional
+#     on nothing, and the two FileWrite files make them conditional on the
+#     record's file instead of the head of the state branch;
 #   - LateStandDown.cfg sets two times equal: how long a serving process goes
 #     without writing its record before it stops its workers, and how long a
 #     starting process watches that record;
@@ -16,7 +18,7 @@
 #   TLC must find a violation in every file in model/negative/. One that
 #   passes means the model does not show that the guard it changes is
 #   needed.
-#   The same step runs each file in model/rejected/ against IntervalTimed.tla
+#   The same step runs each .cfg file in model/rejected/ on IntervalTimed.tla
 #   and requires a violation too. That model ties the record's timing to the
 #   poll interval, a design the change rejects.
 #
@@ -60,7 +62,8 @@ jobs:
           - OneProcessPerRoleMidPollLost.cfg
           - OneProcessPerRoleSlowPollPause.cfg
           - OneProcessPerRoleAllFaults.cfg
-          - OneProcessPerRoleLateCreation.cfg
+          - OneProcessPerRoleFirstStartLost.cfg
+          - OneProcessPerRoleTwoLosses.cfg
           - OneProcessPerRoleServesAgain.cfg
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

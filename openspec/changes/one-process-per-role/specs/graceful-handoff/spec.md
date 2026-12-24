@@ -30,7 +30,7 @@ the claims (`role-process`).
 - **WHEN** execution fails in a way the Igor cannot recover from
 - **THEN** it posts a handoff rather than leaving the claim silent
 
-#### Scenario: A stand-down leaves its claims to the next process
+#### Scenario: Workers stopped for an unwritten record leave their claims
 
 - **WHEN** a serving process stops its workers because it cannot rewrite its serving record, with
   three items claimed, each of which the Igor labelled itself (where a person added the label, the

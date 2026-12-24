@@ -118,20 +118,39 @@ behind it.
     seats. The rule filters the seats the budget gate chooses among, so it holds whether the
     gate takes the first seat in a pool's order, as `seat-budget` has it now, or the one with the
     most headroom, as #171 proposes. An opt-in can be added once someone needs one. *Can wait.*
-16. **The serving record is one file per role, and every write to it is conditional on what its
-    writer last read or wrote.** Per-process files were rejected for two reasons. Two processes
+16. **The serving record is one file per role, and every write to it is a commit conditional on
+    the head of the state branch.** Per-process files were rejected for two reasons. Two processes
     starting together would each see the other's file rise and both refuse. And a serving process
     would have to stop whenever another process's file rose, since that could be a second server;
     so a late write landing in the file of a process that had already stood down would stop the
     process that replaced it. With one conditional file, one of two simultaneous starters wins.
-    This is the state branch's own compare-and-swap on a file, which the Contents API offers
-    through the file's `sha`; it is not a claim, so it does not touch `work-claiming`'s rule that
-    claims never depend on a conditional write. *Proof:* TLC, `negative/NoConditionalWrites.cfg`.
-    That proof leaves out the two late creations described in *Risks*. Separately, a lost record
-    costs a starting process one restart: it exits with status 1, its supervisor starts it again,
-    and it watches again. A live process writes the record again within 5 minutes of the loss, and
-    every 5 minutes after, so the restarted process sees a write during its watch and refuses;
-    with no live process, it takes over when that watch ends.
+    - The process reads the commit at the head of the branch and the record in that commit, then
+      commits the new record with GitHub's `createCommitOnBranch` mutation. Its `expectedHeadOid`
+      is documented as [the commit "expected at the head of the branch prior to the
+      commit"](https://docs.github.com/en/graphql/reference/commits#input-object-createcommitonbranchinput).
+      Any other commit makes the write fail, as it makes a push fail: [Git refuses a push that is
+      not a
+      fast-forward](https://docs.github.com/en/get-started/using-git/dealing-with-non-fast-forward-errors).
+    - The Contents API's condition, the file's `sha`, was rejected. A write that creates the file
+      carries no `sha`, so it can land whenever there is no record, however late. TLC finds two
+      processes serving that way, without a restart in `negative/FileWriteTwoCreations.cfg` and
+      after one in `negative/FileWriteTwoLosses.cfg`.
+    - A record write never creates the branch. One that did would be conditional only on there
+      being no branch, and could land late in the same way. A process that finds no branch creates
+      it first, from a new root commit without a record, as Igor's state code does. A write
+      conditional on the deleted branch's head then never lands.
+    - Another role's commit can refuse a write, so a refused write is tried again up to four times
+      at random intervals of a few seconds. Before a stand-down, five tries at each of the firings
+      5, 10 and 15 minutes after the last landed write must all fail, 15 in a row. The number is
+      *cheap to reverse*.
+    - The write is not a claim, so it does not touch `work-claiming`'s rule that claims never
+      depend on a conditional write. *Proof:* TLC, `negative/NoConditionalWrites.cfg` and the two
+      above.
+
+    Separately, a lost record costs a starting process one restart: it exits with status 1, its
+    supervisor starts it again, and it watches again. A live process writes the record again
+    within 5 minutes of the loss, and every 5 minutes after, so the restarted process sees a write
+    during its watch and refuses; with no live process, it takes over when that watch ends.
 17. **The record's timing is fixed in code, the same for every process, and independent of the
     poll interval: a write every 5 minutes, a stand-down at 20 minutes without a landed write,
     and a watch of 30.** The record carries no interval, and a starting process watches for 30
@@ -164,14 +183,12 @@ behind it.
     id written there once, and the operating system releases it when its holder ends. Without it,
     every restart, including each upgrade, would wait 30 minutes before working. With it, a
     restart from the same checkout takes over at once, and a second process from that checkout is
-    refused at once. The lock alone does not show that the record's writer was the last to serve:
-    a takeover write that got no answer can land after another process has served. So a process
-    notes its start id in the lock directory once GitHub confirms its takeover, and a restart
-    skips the watch only where the start id in the record is noted there. A crash between the
-    confirmation and the note leaves the id unnoted, so the restart watches. Another checkout has
-    another lock directory and id, so it watches as a process on another host does. *Proof:* TLC,
-    `OneProcessPerRoleSameHost.cfg`, `OneProcessPerRoleLateCreation.cfg`, `negative/NoLock.cfg`
-    and `negative/NoNote.cfg`.
+    refused at once. A write the predecessor sent just before it ended can land after the restart
+    has read the record, and then the restart's own write is refused. The restart reads the record
+    again, finds its own lock directory in it, and takes over, where a refusal with status 78
+    would leave the role down. Another checkout has another lock directory and id, so it watches
+    as a process on another host does. *Proof:* TLC, `OneProcessPerRoleSameHost.cfg` and
+    `negative/NoLock.cfg`.
 19. **A displaced process, and a start that cannot reach GitHub, exit with status 1, not 78.** A
     serving or stopped process is displaced when it finds another process's start id in the
     record. #82 keeps 78 for a refusal at start. Status 1 is restarted, and the restart runs the
@@ -266,14 +283,18 @@ behind it.
     open condition never ends a running service* both have it stay up. The rest is this change's:
     - The stopped process keeps its lock and its start id, and reads the record every 5 minutes.
       If the record still names its start id, no other process has served since, so it takes the
-      role back with one conditional write and no watch, as a restart from its own checkout does.
-      If the write is refused because the record changed after the read, the process reads the
-      record again at once. If the read or the write fails for any other reason, such as a refused
-      credential, it reads the record again 5 minutes later. Each read decides afresh what it
-      does.
+      role back with one record write and no watch, as a restart from its own checkout does. If
+      the write is refused because another commit landed first, the process reads the record again
+      at once, up to four times (decision 16). If the read or the write fails for any other
+      reason, such as a refused credential, it reads the record again 5 minutes later. What the
+      process does next depends only on its latest read.
     - If the record names another start id, or is gone, it exits with status 1 and its supervisor
       starts it again: the start's own checks then refuse it, or have it watch. Watching inside
       the stopped process would build the startup guard twice.
+    - Where a process that was asked to stop has to stop its workers for an unwritten record, it
+      exits instead of staying up. A stopped process exits as soon as it is asked to stop. Staying
+      up is for serving again, which a process asked to stop must not do. The model has both exits
+      as a crash of a stopped process. *One good option.*
     - A person learns that the workers are stopped from the line each cycle already logs when it
       takes no work: the one naming the refused identity, or the one giving a failed cycle's
       error. A refused credential also opens its condition, as `stuck-conditions` has it.
@@ -283,13 +304,13 @@ behind it.
 ## What the model proves
 
 `model/OneProcessPerRole.tla` models the processes that may be started for one role: the lock, the
-noted start ids, the serving record, the watch, the conditional takeover, the record writes, the
-stand-down, a stopped process taking over again, adoption, crashes, restarts, a pause, a lost
-record, and writes that fail, land late or never land. Each process counts ticks itself, with
-counters that stop at the watch and stand-down bounds, so the state space is finite without a time
-horizon. A running process's timer firing is urgent: time does not advance past a firing that is
-due. A paused process does nothing while its counters still advance. The workers inside one
-process are not modelled.
+serving record, the watch, the conditional takeover, the record writes, the stand-down, a stopped
+process taking over again, adoption, crashes, restarts, a pause, a lost record, a deleted state
+branch, other commits on that branch at any time, and writes that fail, land late or never land.
+Each process counts ticks itself, with counters that stop at the watch and stand-down bounds, so
+the state space is finite without a time horizon. A running process's timer firing is urgent: time
+does not advance past a firing that is due. A paused process does nothing while its counters still
+advance. The workers inside one process are not modelled.
 
 | Property | Requirement it proves |
 | --- | --- |
@@ -299,24 +320,25 @@ process are not modelled.
 
 Every configuration has two processes and two items, except that
 `OneProcessPerRoleServesAgain.cfg` has one item. Only that configuration checks
-`StoppedServesAgain`, which assumes that GitHub in the end answers. A tick is 5 minutes: a record
-write every tick, a stand-down at 4 ticks (20 minutes) and a watch of 6 (30). Poll intervals are 2
-ticks (10 minutes) unless a configuration says otherwise. TLC 2.19 (tla2tools v1.7.4) ran each
-with no error found:
+`StoppedServesAgain`, which assumes that GitHub in the end answers and that other commits do not
+refuse every try for ever. A tick is 5 minutes: a record write every tick, a stand-down at 4 ticks
+(20 minutes) and a watch of 6 (30). Poll intervals are 2 ticks (10 minutes) unless a configuration
+says otherwise. TLC 2.19 (tla2tools v1.7.4) ran each with no error found:
 
 | Configuration | What it covers | Distinct states |
 | --- | --- | --- |
-| `OneProcessPerRole.cfg` | p1 serves on h1, p2 may start on h2; one pause; 3 starts, counting p1's | 1,704,515 |
-| `OneProcessPerRoleLostRecord.cfg` | the same, with a lost record instead of a pause | 1,185,400 |
-| `OneProcessPerRoleSameHost.cfg` | p1 serves, p2 may start from the same checkout; a pause | 218,312 |
-| `OneProcessPerRoleFirstStart.cfg` | no record; both may start at once, on two hosts; a pause | 6,812,381 |
-| `OneProcessPerRoleStale.cfg` | a crash on h1 left the record and claims; a pause | 7,529,229 |
-| `OneProcessPerRoleSlowPollLost.cfg` | p1 polls every 30 minutes, p2 every 10; a lost record | 2,379,250 |
-| `OneProcessPerRoleMidPollLost.cfg` | p1 polls every 15 minutes, p2 every 10; a lost record | 1,378,758 |
-| `OneProcessPerRoleSlowPollPause.cfg` | p1 polls every 30 minutes, p2 every 10; a pause | 3,430,010 |
-| `OneProcessPerRoleAllFaults.cfg` | two hosts; a pause and a lost record; 4 starts | 49,470,726 |
-| `OneProcessPerRoleLateCreation.cfg` | no record; both may start at once, on two hosts; a lost record | 5,225,114 |
-| `OneProcessPerRoleServesAgain.cfg` | p1 serves on h1, p2 may start once on h2; also checks `StoppedServesAgain` | 12,932 |
+| `OneProcessPerRole.cfg` | p1 serves on h1, p2 may start on h2; one pause; 3 starts, counting p1's | 1,686,380 |
+| `OneProcessPerRoleLostRecord.cfg` | the same, with a lost record instead of a pause | 1,261,655 |
+| `OneProcessPerRoleSameHost.cfg` | p1 serves, p2 may start from the same checkout; a pause | 126,588 |
+| `OneProcessPerRoleFirstStart.cfg` | no record; both may start at once, on two hosts; a pause | 5,074,257 |
+| `OneProcessPerRoleStale.cfg` | a crash on h1 left the record and claims; a pause | 5,493,721 |
+| `OneProcessPerRoleSlowPollLost.cfg` | p1 polls every 30 minutes, p2 every 10; a lost record | 2,452,302 |
+| `OneProcessPerRoleMidPollLost.cfg` | p1 polls every 15 minutes, p2 every 10; a lost record | 1,471,188 |
+| `OneProcessPerRoleSlowPollPause.cfg` | p1 polls every 30 minutes, p2 every 10; a pause | 3,189,381 |
+| `OneProcessPerRoleAllFaults.cfg` | two hosts; a pause and a lost record; 4 starts | 31,472,619 |
+| `OneProcessPerRoleFirstStartLost.cfg` | no record; both may start at once, on two hosts; a lost record | 3,697,560 |
+| `OneProcessPerRoleTwoLosses.cfg` | p1 serves on h1, p2 may start on h2; the record lost twice | 2,771,996 |
+| `OneProcessPerRoleServesAgain.cfg` | p1 serves on h1, p2 may start once on h2; also checks `StoppedServesAgain` | 16,840 |
 
 On a laptop, `OneProcessPerRoleAllFaults.cfg` takes seven minutes and each other one about a
 minute or less. Each negative configuration removes or changes one guard, and TLC finds a
@@ -325,7 +347,8 @@ violation in it:
 | Negative configuration | Guard removed | Violates |
 | --- | --- | --- |
 | `NoLock.cfg` | the role's lock, while a restart from the same checkout still takes over without watching | `OneProcessWorks` |
-| `NoNote.cfg` | the note; without it, a restart skips the watch for any record that names its lock directory | `OneProcessWorks` |
+| `FileWriteTwoCreations.cfg` | writes conditional on the branch, replaced by writes conditional on the record's file; one loss of the record, no restart | `OneProcessWorks` |
+| `FileWriteTwoLosses.cfg` | the same replacement; two losses of the record and a restart | `OneProcessWorks` |
 | `NoWatch.cfg` | the watch | `OneProcessWorks` |
 | `NoConditionalWrites.cfg` | conditional record writes | `OneProcessWorks` |
 | `NoStandDownTimer.cfg` | the stand-down | `OneProcessWorks` |
@@ -345,10 +368,9 @@ violation in it:
   before each claim, publication, post or write to the state branch.
 - The lock directory is on a local filesystem, where the operating system's lock is exclusive, and
   its id is unique to it. The model does not cover a copied directory. One made by cloning a VM or
-  restoring a volume keeps the id and the noted start ids, but its lock is a separate
-  operating-system lock that the original's holder does not hold. *Risks* says when a process
-  using the copy takes over beside a live one; nothing in the spec compares the record's host name
-  to rule that out.
+  restoring a volume keeps the id, but its lock is a separate operating-system lock that the
+  original's holder does not hold. A process using the copy takes over at once beside a live one
+  (*Risks*); nothing in the spec compares the record's host name to rule that out.
 - A paused process's workers do nothing. When only `igor serve` is paused, as by SIGSTOP, its
   workers, each in a process group of its own, keep running. A process on another host then
   takes over after its watch and works their items again while they still spend seats, since
@@ -357,12 +379,10 @@ violation in it:
 - A write's age is counted from when it was sent, so a write that lands late makes its process
   stand down sooner, never later; *A serving process that cannot rewrite its record stops its
   workers* says so.
-- A write a process stopped waiting for can still land while the record has not changed since it
-  was sent. A write that creates the record is conditional only on there being none, whatever
-  happened since it was sent. Such a write can therefore also land after another process has
-  created the record and that record has been lost. The model lets it land then only if its
-  process has stopped waiting for it, and loses the record at most once in a run. *Risks* gives
-  the two cases this leaves out.
+- A write a process stopped waiting for can still land while no other commit has landed on the
+  state branch since the process read it. The record is lost when a commit removes its file or the
+  whole branch is deleted; the branch is then created again with no record. The model does not set
+  the branch back to an earlier commit (*Risks*).
 - A crash ends a process's workers with it. Under systemd or Compose they are expected to die with
   the unit or container, which is not measured for a worker started through `sudo` (#175's task
   6.15); a hand-run process killed with SIGKILL leaves them, and *A process that takes over ends
@@ -372,9 +392,7 @@ violation in it:
 ## Risks / Trade-offs
 
 - **A restart from another checkout or host, and a role's first start, wait 30 minutes before
-  working.** A restart from the same checkout does not wait, unless its predecessor's start id was
-  never noted: its takeover write landed but was not answered, or it crashed before the note. That
-  restart waits 30 minutes too, even with no other process serving.
+  working.** A restart from the same checkout does not wait.
 - **A GitHub outage of 20 minutes ends every running worker's run**, whatever the poll interval.
   The process stays up, and once GitHub answers, unless another process has taken over, it takes
   over again, adopts the claims and works them again, so the seats pay twice for the same work.
@@ -414,9 +432,8 @@ violation in it:
 - **An `igor run` worker can write the lock directory.** It runs as the Igor's own user, not as a
   worker user, so *A starting process first takes its role's lock* does not keep it out. By
   changing the directory's id it could make a restart watch for 30 minutes, and keep that restart
-  from removing its predecessor's trees, which would then wait for the age-based sweep. By
-  removing a noted start id it could cause the same wait, and by adding one it could make a
-  restart skip a watch it needs. Decision 3 accepts that, since `igor run` is a dev tool.
+  from removing its predecessor's trees, which would then wait for the age-based sweep. Decision 3
+  accepts that, since `igor run` is a dev tool.
 - **The takeover kill is by worker user, not by process group.** It reaches every process of the
   role's slot worker users on the host, including the workers of a paused process from another
   checkout on the same host, which is the intent: that process has been replaced. A process group
@@ -430,35 +447,29 @@ violation in it:
   another process has (decision 30).
 - **A copied lock directory lets two processes serve for up to 5 minutes,** until the process
   already serving makes its next write and finds itself displaced. A cloned VM or a restored
-  volume keeps the directory's id and the start ids noted in it. The note does not prevent this
-  where the copy was made after the serving process noted its start id: a process using the copy
-  finds that id noted and takes over without watching. Where the copy was made earlier, as from a
-  backup older than the last restart, the id is missing from it, so a process using the copy
-  watches and is refused.
-- **After the record is lost, a write that creates it late can let two processes serve,** until
-  the one replaced makes its next record write, normally within 5 minutes. Such a write is
-  conditional only on there being no record. The note prevents one such case, a restart that
-  trusts a takeover GitHub never confirmed. It does not prevent the two below. The model as
-  committed leaves them out; TLC finds both in a copy of it changed to let them happen:
-  - *Two creations in flight.* With no record on the branch, processes A and B on two hosts both
-    send the write that creates it. A's lands and A serves. The record is lost, and before A
-    writes again, B's write lands, so B serves too. Neither process restarted, so no note is read.
-  - *Two losses.* A serves with its start id noted. The record is lost, and A sends the write that
-    creates it again, gets no answer, and crashes. B on another host watches, takes over and
-    serves. The record is lost again, and before B writes again, A's write lands. A is restarted,
-    finds its noted start id in the record, and takes over without watching.
+  volume keeps the directory's id, so a process using the copy takes over without watching (*What
+  the model assumes*).
+- **Setting the state branch back to an earlier commit can let two processes serve,** until the
+  one already serving makes its next record write, normally within 5 minutes. Nothing in Igor does
+  this; a person can, with a force-push or by restoring the deleted branch. TLC found this in a
+  copy of the model changed to set the branch back; that copy is not kept. For example, A serves
+  on one host and crashes, and B on another host takes over. A person sets the branch back to a
+  commit whose record is A's. A is started again, finds its own lock directory in the record, and
+  takes over without watching, while B still works. Deleting the branch does not have this effect:
+  a new branch holds no record, so a starting process watches.
 
 ## Open Questions
 
-Four facts the design relies on are unmeasured, each with a task that measures it before the code
+Three facts the design relies on are unmeasured, each with a task that measures it before the code
 depends on it:
 
 - whether the clock behind the age check counts a suspend (task 2.3, decision 21);
 - whether the lock is exclusive on a bind mount and on Docker Desktop's file sharing (task 2.4);
-- whether the Contents API lets only one of two concurrent writes with the same `sha`, or of two
-  creations of one file, land (task 2.7). If both can, the serving record is written instead by
-  pushing a commit, since GitHub refuses a push that is not a fast-forward;
-- whether the Contents API answers *branch moved* differently from *file changed* (task 2.6). It
-  matters only for the serving record, whose write is made again only where the record itself is
-  unchanged; if the answers are alike, the process reads the record to tell. For every other file
-  the process re-applies its change to what the file now holds after either refusal.
+- whether GitHub lets only one of two concurrent `createCommitOnBranch` calls with the same
+  `expectedHeadOid` land (task 2.7). Its documentation names the expected commit and does not say
+  that the check and the update are one step. If both can land, the record's commit is written
+  with the Git database API and put on the branch by `updateRefs`, whose `beforeOid` is documented
+  as [the value the reference "needs to point to before the
+  update"](https://docs.github.com/en/graphql/reference/git#input-object-refupdate). The same task
+  measures whether two Contents API writes with one `sha` can both land, since every other state
+  file is written that way: if both can land, one role's change to such a file can be lost.

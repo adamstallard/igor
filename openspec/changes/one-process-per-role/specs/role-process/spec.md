@@ -30,8 +30,7 @@ different hosts.
 A serving process SHALL keep its role's serving record on the state branch: a start id picked at
 random at each start, a counter, its host name and process id, and its lock directory's id. It
 SHALL rewrite it, raising the counter, every 5 minutes, from a timer that runs whatever the poll
-interval, cycle and workers. Each write SHALL be conditional on the record it last read or wrote,
-or on its absence.
+interval, cycle and workers.
 
 #### Scenario: The record is rewritten while a long worker runs
 
@@ -47,13 +46,60 @@ or on its absence.
 
 - **WHEN** a serving process's conditional write fails, and the record still names its own start
   id, as after an earlier write of its own landed late
-- **THEN** it writes again, conditional on the record it now reads, and goes on serving
+- **THEN** it writes again and goes on serving
 
 #### Scenario: A record that is gone is written again
 
-- **WHEN** a serving process finds its role's serving record absent, as after the state branch
-  was lost
-- **THEN** it writes the record again, conditional on its still being absent
+- **WHEN** a serving process finds its role's serving record absent, as after the state branch was
+  deleted
+- **THEN** it writes the record again and goes on serving
+
+### Requirement: A record write lands only on the branch as it was read
+
+A process SHALL write the serving record as a commit that GitHub accepts only while the head of
+the state branch is still the commit at which the process read the record. The write SHALL NOT
+create the branch: where the branch is gone, the process SHALL first create it from a new root
+commit that holds no serving record. A write that lands late could otherwise put an ended process
+back in the record while another serves.
+
+#### Scenario: A write that creates the record does not land late
+
+- **WHEN** a process sends the write that creates its role's serving record and gets no answer,
+  another process writes the record, and the record is then lost
+- **THEN** GitHub refuses the first write whenever it arrives
+
+#### Scenario: Two processes create the record
+
+- **WHEN** two processes that found no record both send the write that creates it, one write
+  lands, and the record is lost before the other arrives
+- **THEN** GitHub refuses the other write
+
+#### Scenario: A deleted branch does not let an old write land
+
+- **WHEN** the state branch is deleted and created again while a record write is on its way
+- **THEN** GitHub refuses that write
+
+### Requirement: A refused record write is tried again at most four times
+
+Where GitHub refuses a serving-record write because another commit landed first, the process SHALL
+read the branch again. Where the record still allows the write under this capability's other
+requirements, it SHALL send a new one after a short random wait, up to four times. If the last is
+refused too, a serving or stopped process SHALL try again at its next 5-minute firing, and a
+starting process SHALL exit with status 1.
+
+#### Scenario: Another role's push comes first once
+
+- **WHEN** another role's commit lands between a serving process's read of the branch and its
+  record write, which is refused
+- **THEN** the process reads the branch again and writes again, without waiting for its next
+  5-minute firing
+
+#### Scenario: Other pushes come first every time
+
+- **WHEN** a serving process's record write and its four further tries are all refused because
+  other commits landed first
+- **THEN** it goes on serving and writes again at its next 5-minute firing, unless its last landed
+  write is by then 20 minutes old
 
 ### Requirement: A serving process another has replaced stops at once
 
@@ -98,8 +144,7 @@ that no worker user can write.
 #### Scenario: A recreated container keeps its lock directory
 
 - **WHEN** the container serving `backend` is recreated with the same volumes, as in an upgrade
-- **THEN** the new process finds the lock directory its predecessor's record names, and the start
-  ids noted in it
+- **THEN** the new process finds the lock directory its predecessor's record names
 
 #### Scenario: A worker cannot change the lock directory
 
@@ -109,9 +154,10 @@ that no worker user can write.
 ### Requirement: A starting process refuses to start beside a live process of its role
 
 Before its first cycle, a starting process SHALL watch the serving record for 30 minutes, unless
-*A process restarted from its own checkout takes over at once* applies. Where another process
-rewrites or creates the record, it SHALL exit with status 78, naming the writer's host, process id
-and start id. Where the record disappears, it SHALL exit with status 1.
+*A process restarted from its own checkout takes over at once* applies. Where a process with
+another lock directory rewrites or creates the record, the starting process SHALL exit with status
+78, naming the writer's host, process id and start id. Where the record disappears, it SHALL exit
+with status 1.
 
 #### Scenario: A live process on another host is found by its record
 
@@ -139,11 +185,9 @@ and start id. Where the record disappears, it SHALL exit with status 1.
 
 ### Requirement: A process takes over its role with one conditional write
 
-A starting process SHALL take over its role by writing the serving record with its own start id,
-conditional on the record still being as the process found it when it started, absent included.
-Where the write fails because another process wrote the record, the process SHALL exit with status
-78; where a record it had found is gone, the record cannot be read, or the write gets no answer,
-with status 1. It SHALL NOT discover, triage or claim before it has taken over.
+A starting process SHALL take over its role by writing the serving record with its own start id.
+It SHALL send that write only while the record is as it found it when it started, absent included,
+or names its own lock directory. It SHALL NOT discover, triage or claim before it has taken over.
 
 #### Scenario: Two processes started together
 
@@ -156,7 +200,19 @@ with status 1. It SHALL NOT discover, triage or claim before it has taken over.
 
 - **WHEN** a takeover write is refused because another role's process wrote to the state branch,
   and the role's own record is unchanged
-- **THEN** the process makes the write again, on the same condition
+- **THEN** the process reads the branch again and tries the takeover again
+
+#### Scenario: Nothing is claimed during the watch
+
+- **WHEN** a starting process is watching the record
+- **THEN** it runs no discovery, triage or claim
+
+### Requirement: A process that cannot take over exits
+
+Where a process with another lock directory has written the serving record since a starting
+process first read it, that starting process SHALL exit with status 78. Where a record it had
+found is gone, the record cannot be read, its write gets no answer, or its last try is refused, it
+SHALL exit with status 1, so that its supervisor starts it again.
 
 #### Scenario: GitHub does not answer a starting process
 
@@ -164,23 +220,32 @@ with status 1. It SHALL NOT discover, triage or claim before it has taken over.
   no answer
 - **THEN** it exits with status 1, and its supervisor starts it again
 
-#### Scenario: Nothing is claimed during the watch
+#### Scenario: Other pushes come first at every try of a takeover
 
-- **WHEN** a starting process is watching the record
-- **THEN** it runs no discovery, triage or claim
+- **WHEN** a starting process's takeover write and its four further tries are all refused because
+  other roles' commits landed first
+- **THEN** it exits with status 1, not 78, and its supervisor starts it again
 
 ### Requirement: A process restarted from its own checkout takes over at once
 
-Where the serving record names the starting process's own lock directory and a start id noted in
-it, and the process holds that directory's role lock, it SHALL take over without watching, because
-the record's writer held that lock while it lived and so has ended. Where the start id is not
-noted, it SHALL watch, because another process may have served since that id's takeover was sent.
+Where the serving record names the starting process's own lock directory, and the process holds
+that directory's role lock, it SHALL take over without watching, because the record's writer held
+that lock while it lived and so has ended. This SHALL hold at every read before it takes over, so
+a record its predecessor wrote late does not make it refuse.
 
 #### Scenario: A crash restarted by systemd
 
-- **WHEN** the process serving `backend`, its start id noted, crashes and systemd starts
-  `igor@backend` again on the same host
+- **WHEN** the process serving `backend` crashes and systemd starts `igor@backend` again on the
+  same host
 - **THEN** the new process takes over before its first cycle, without waiting 30 minutes
+
+#### Scenario: A crashed process's last write lands after its restart
+
+- **WHEN** a process crashes with a record write on its way, and that write lands after the
+  process restarted from the same checkout has read the record
+- **THEN** the restarted process reads the record again, finds its own lock directory in it, and
+  takes over
+- **AND** it does not exit with status 78
 
 #### Scenario: Another checkout on the same host is another lock directory
 
@@ -188,26 +253,6 @@ noted, it SHALL watch, because another process may have served since that id's t
   serves `backend` from the first
 - **THEN** its lock directory differs from the record's, and it watches the record as a process
   on another host does
-
-### Requirement: A process notes its start id once GitHub confirms its takeover
-
-Once GitHub confirms the write by which a starting process takes over its role, the process SHALL
-note its start id in its lock directory. It SHALL NOT note the start id of a takeover write that
-got no answer, because that write can land later, while another process serves the role.
-
-#### Scenario: A takeover write lands but is never answered
-
-- **WHEN** a starting process's takeover write gets no answer, the process exits, and the write
-  lands
-- **THEN** the process its supervisor starts finds a start id in the record that is not noted, and
-  watches for 30 minutes, even if no other process serves the role
-
-#### Scenario: A crash before the note
-
-- **WHEN** GitHub confirms a takeover write, and the process crashes before it notes its start id
-- **THEN** the next process started from that checkout watches for 30 minutes
-
-
 
 ### Requirement: A serving process that cannot rewrite its record stops its workers
 
@@ -248,9 +293,9 @@ clock that counts time the host was suspended.
 ### Requirement: A stopped process serves again only through its record
 
 When it stops, and every 5 minutes after, a stopped process SHALL read its serving record. Where
-the record names its own start id, it SHALL take over at once, with one write conditional on that
-record, and then do what any process that has taken over does. Where the record is gone or names
-another start id, it SHALL exit with status 1.
+the record names its own start id, it SHALL take over at once, with one record write, and then do
+what any process that has taken over does. Where the record is gone or names another start id, it
+SHALL exit with status 1.
 
 #### Scenario: GitHub answers again and nobody took over
 
@@ -282,8 +327,8 @@ another start id, it SHALL exit with status 1.
 
 A stopped process whose read of the serving record or takeover write fails SHALL stay stopped
 until its next 5-minute try, whether GitHub does not answer, refuses the App's credential, or
-gives any other error but one. The exception is a write refused because the record changed: the
-process SHALL then read the record again at once and act on what it now holds.
+gives any other error but one. The exception is a write refused because another commit landed
+first, which *A refused record write is tried again at most four times* covers.
 
 #### Scenario: GitHub does not answer a try, or refuses the credential
 
@@ -300,7 +345,8 @@ process SHALL then read the record again at once and act on what it now holds.
 
 #### Scenario: The record changes between the read and the write
 
-- **WHEN** a stopped process's takeover write fails because the record changed since it read it
+- **WHEN** a stopped process's takeover write is refused because the commit that landed first
+  changed the record
 - **THEN** the process reads the record again at once, and acts on what it now holds
 
 ### Requirement: A stopped process logs why at each cycle
@@ -324,6 +370,25 @@ serving record cannot be rewritten, and the error the last try ended with.
 - **WHEN** a process is stopped because GitHub does not answer
 - **THEN** each cycle logs that the workers are stopped, that the serving record cannot be
   rewritten, and the error GitHub's last read or write ended with
+
+### Requirement: A process asked to stop exits when it cannot write
+
+A process asked to stop SHALL go on rewriting its serving record until its last run ends. Where it
+stops its workers meanwhile because it cannot rewrite the record, it SHALL exit instead of staying
+up as a stopped process, because it was asked to end. A stopped process that is asked to stop
+SHALL exit at once.
+
+#### Scenario: GitHub does not answer during a shutdown
+
+- **WHEN** `igor serve` is sent SIGTERM while two workers run, and every record write then fails
+  for 20 minutes
+- **THEN** the process stops both workers, posts nothing, leaves their claims, and exits
+- **AND** the next process to take over the role adopts those claims
+
+#### Scenario: A stopped process is asked to stop
+
+- **WHEN** a stopped process is sent SIGTERM
+- **THEN** it exits at once, without trying to take over again
 
 ### Requirement: A process that takes over adopts or gives back every claim of its role
 
@@ -468,9 +533,8 @@ its seat with busy seats included.
 
 Where the state branch refuses a write because the branch or the file it writes has changed, the
 process SHALL read what the branch now holds, apply its own change to that, and write again. It
-SHALL NOT send again content built from what it read before. A serving-record write is instead
-made again unchanged, and only while the record is still the one it is conditional on. Once the
-record has changed, the requirements on the serving record say what the process does.
+SHALL NOT send again content built from what it read before. A serving-record write is tried again
+as *A refused record write is tried again at most four times* says instead.
 
 #### Scenario: Two roles write state at once
 
