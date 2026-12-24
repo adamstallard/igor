@@ -90,15 +90,14 @@ by reading it. The cycles whose evidence would settle the question are the ones 
 **A recorded failure carries what a reader who was not there can act on.** Requirements added to
 `work-discovery` say so. Separately readable from the sentence, the entry carries whatever
 machine-readable identity the fault arrived with — an error code, a response status, an exit status —
-and the origin of the fault: where it was raised, and the messages that the code added around the
-original error on its way to the record. It holds no less than printing the caught fault to a console
-would have shown, except where a limit on its length cuts it.
+and the origin of the fault: where it was raised, and each place that re-threw it on its way to the
+record.
 
-**Naming the property rather than a field list is the point.** "The stack" alone is the obvious
-answer and is wrong on its own: a code is what a later reader can *act* on, and an origin is what
-tells them *where to look*. The requirement also says structure explicitly, because the cheapest way
-to satisfy a vaguer version is to stringify a stack into the same `string` and change nothing a
-reader can match, count or compare across entries.
+**The entry holds a sentence, the identity and the origin, and nothing else.** A code is what a later
+reader can *act* on, and an origin is what tells them *where to look*. An error's own message and the
+rest of the error object can quote an item's text or a role's instructions, and anyone who can read
+the repository can read the state branch. So Igor writes the sentence itself. The message goes only to
+the line shown to whoever watches Igor run, which is never on the state branch.
 
 **It says a fault must reach the record with its origin intact**, because the record can hold only
 what reached it. A wrap that keeps the prose and drops the object has already decided what the
@@ -110,21 +109,18 @@ entry straight into a terminal line (`src/cli.ts:370` and `src/cli.ts:660`). Wid
 mandating that a watching operator now be shown objects. The structured parts are for the record and
 the sentence is for whoever is watching the run; widening one must not cost the other.
 
-**It bounds honestly.** The identity and the origin survive whatever bound the record applies, and
-the fuller trace is what gets shortened — otherwise the requirement silently mandates an unbounded
-stack per failure in an ndjson file people read with `git`.
-
 **A failed triage call leaves the candidate in the pool.** More requirements added to
 `work-discovery` say so. The cycle records that it reached no verdict on that candidate and why. The
 candidate stays reachable by a later cycle unless the limit on how many are kept, described below,
 drops it, and the failure entry is not the only record the cycle leaves of it.
 
-**The candidate is carried by id, and the mark advances normally.** The alternative, holding the
+**Where another call about the same source's candidates returned a verdict in that cycle, the failed
+candidate is carried by id, and the mark advances normally.** The alternative, holding the
 source's mark below the failed candidate, would make later cycles triage decided candidates again.
 Triage takes candidates oldest first, so the ones decided after the failed one are newer than it, and
 a mark below the failed candidate would be below those too.
 
-So the mark advances over everything the cycle examined, and the candidate is carried **by id** in
+So where the source had a verdict, the mark advances over everything the cycle examined, and the candidate is carried **by id** in
 the discovery state beside the marks, re-offered next cycle regardless of the mark and cleared once
 a cycle claims it, or skips it for good rather than only to wait. This is the shape `reconcile`
 already uses for unfinished pull requests in `pending`, and `docs/architecture.md` §5.0.2
@@ -133,6 +129,12 @@ not a correctness mechanism."* The same section rejects a held floor for exactly
 mark has here: it *"abandons nothing while re-reading everything newer, every run, forever"*, where
 carrying by number is *"the same standing condition at a constant price rather than at the price of
 the bound."*
+
+**Where every call for a source failed, its mark stays where it is.** That is what an outage of the
+model provider looks like. An outage then loses no candidate, and no candidate is triaged twice, since
+none was decided. The design has one cost, outside an outage: if as many candidates as a cycle may ask
+about all fail every time because of their own content, no cycle gets past them until one is edited or
+closed. Each cycle's record names them.
 
 **The carried record is bounded, and the requirement says what happens at the bound.** Without one,
 a candidate that fails deterministically — its own content is what the call chokes on — never
@@ -284,12 +286,13 @@ Nothing else is carrying this. If #98 is closed unfixed, half of what #90 decide
 ### Modified Capabilities
 
 - `work-discovery`: a failure a cycle writes to the state branch carries, separately from the
-  sentence, the fault's machine-readable identity and its origin; a fault reaches the record with
-  its origin intact rather than replaced by a description of it; and the entry still renders as one
-  line for somebody watching the run.
+  sentence, the fault's machine-readable identity and its origin, and holds none of the fault's own
+  message; a fault reaches the record with its origin intact rather than replaced by a description of
+  it; and the entry still renders as one line for somebody watching the run.
 - `work-discovery`: a candidate whose triage call failed is recorded as one the cycle reached no
   verdict on and is carried by id past the mark, so a later cycle asks about it again while the
-  candidates beside it that got verdicts are not asked twice; the carried record is bounded, what it
+  candidates beside it that got verdicts are not asked twice; where every call for a source failed,
+  its mark is held instead and nothing is lost; the carried record is bounded, what it
   sheds is reported, and carried candidates never crowd out candidates nothing has triaged.
 - `work-triage`: every decision a cycle records carries the candidate's age and its idleness as
   they stood at the moment of the decision, as numbers readable separately from the reason, on
@@ -308,7 +311,8 @@ Nothing else is carrying this. If #98 is closed unfixed, half of what #90 decide
   for the candidate besides `report.failures`, and `DiscoveryState` gains a bounded per-source list
   of carried candidate ids written in the same document as the marks. The cycle
   records the candidate as untriaged, with a new reason saying that its call failed. The source's
-  mark still advances past it, as it does past a candidate that got a verdict.
+  mark still advances past it, as it does past a candidate that got a verdict, unless every call for
+  that source failed.
 - A question `src/adapter.ts:40` deferred to observation becomes answerable from the record. Every
   entry in the `decisions` array gains two numbers, the item's age and its idleness. Each site in
   `recordDecisions` that builds an entry already holds the whole candidate, so nothing extra is
