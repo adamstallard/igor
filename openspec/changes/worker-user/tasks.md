@@ -87,19 +87,20 @@
 - [ ] 1.3 Under `run`, the spawn is what it is today, as the Igor's own user, with the token in
       `IGOR_RUN_TOKEN` as the seat's token in the worker's environment (proposal, decision 24;
       #171 defines the seat).
-- [ ] 1.4 Every other `claude -p` the Igor starts with a tree as its working directory goes
-      through 1.2's spawn, with the same environment rules. So does each of #153's model steps
-      that has no tree, such as one writing a pull request description or a reply: it runs as the
-      worker user in an empty directory the Igor makes under `/var/lib/igor/trees/<role>`, named
-      `igor-step-<id>`, with its system prompt file in its `-prompt` sibling, and the Igor removes
-      both when it exits (proposal, decision 58). Triage and #174's startup skills check do not;
-      they run as the Igor with a seat's token in their environment (proposal, decision 21) and
-      take their prompt as 1.7 says. Build one wrapper, `runAsWorker(argv, env, cwd)`, that every
-      process run as the worker user goes through, #189's checks included: it runs 5.8's check,
-      then `sudo … -- /usr/bin/env PATH=<path> <argv>`, and returns the exit status, or
-      `not-found` where `env` exits 127 because the command does not exist, so #189 can tell a
-      missing command from a failing check. Tests: a tree-less step's argv and directory; 127 is
-      `not-found`, any other status is returned as it is.
+- [ ] 1.4 Every other `claude -p` the Igor starts with a tree as its working directory goes through
+      1.2's spawn, with the same environment rules. So does each of #153's model steps that has no
+      tree, such as one writing a pull request description or a reply: it runs as the worker user in
+      an empty directory the Igor makes under `/var/lib/igor/trees/<role>`, named `igor-step-<id>`,
+      with its system prompt file in its `-prompt` sibling and its outbox, with the worker's group
+      and mode `2770`, in its `-outbox` sibling. The Igor removes all three when the step's last
+      call, resumed calls included, has exited (proposal, decision 58). Triage and #174's startup
+      skills check do not go through 1.2's spawn; they run as the Igor with a seat's token in their
+      environment (proposal, decision 21) and take their prompt as 1.7 says. Build one wrapper,
+      `runAsWorker(argv, env, cwd)`, that every process run as the worker user goes through, #189's
+      checks included: it runs 5.8's check, then `sudo … -- /usr/bin/env PATH=<path> <argv>`, and
+      returns the exit status, or `not-found` where `env` exits 127 because the command does not
+      exist, so #189 can tell a missing command from a failing check. Tests: a tree-less step's argv
+      and directory; 127 is `not-found`, any other status is returned as it is.
 - [ ] 1.5 Tests (with an injected command, no real `sudo`): the argv for each mode; the seat token
       in no argv element; `--preserve-env` naming exactly `workerEnv`'s keys less `PATH` and
       `HOME`; no prompt text in any argv element; `run` spawning without `sudo` even where a user
@@ -160,9 +161,10 @@
       index is not copied.
 - [ ] 2.4 The sweep's name rule, which decides which sibling paths belong to a tree, takes
       `<tree>-git` and `<tree>-prompt` as it takes `<tree>-outbox`, and also a tree-less model
-      step's `igor-step-<id>` directory and its `-prompt` sibling (1.4), and the startup sweep
-      removes every system prompt file 1.7 left, beside a tree or in 1.7's directory only the Igor
-      can read. Test: a system prompt file left by a crash is gone after the next start.
+      step's `igor-step-<id>` directory and its `-prompt` and `-outbox` siblings (1.4), and the
+      startup sweep removes every system prompt file 1.7 left, beside a tree or in 1.7's directory
+      only the Igor can read. Test: a system prompt file left by a crash is gone after the next
+      start.
 - [ ] 2.4a Under `serve`, provision every tree, outbox and `<tree>-git` under
       `/var/lib/igor/trees/<role>`, never under the unit's `/tmp`, with 2.1's groups and modes,
       and have the startup sweep look only in that directory. Test: a sweep of role `dev` leaves
@@ -221,10 +223,11 @@
       `<path>` is a nested repository, and Igor reads none a worker made, so nothing was published
       ```
 
-      A changed gitlink is published as the commit it names, read the way #137 reads it, from
-      `git diff --raw` against the Igor's index, with no git command run inside the submodule's
-      directory, on #137's code (0.4). Test: a moved gitlink appears in the status read and the
-      artifact.
+      A changed path the Igor's index holds as a gitlink is a submodule, not a nested repository: it
+      never stops the run, whatever its directory holds. It is published as the commit it names,
+      read the way #137 reads it, from `git diff --raw` against the Igor's index, with no git
+      command run inside the submodule's directory, on #137's code (0.4). Test: a moved gitlink
+      appears in the status read and the artifact.
 - [ ] 3.2 Before every read or staging of the tree, the Igor waits for every model step started so
       far to exit, and then kills every process the worker user owns (4.1). It then runs 3.3's
       checks and stages the changed paths in its own index. After the last model step and the last
@@ -513,16 +516,15 @@
 - [ ] 5.6 A native addon makes the Igor not dumpable (proposal, decision 43; design, *The Igor
       cannot be dumped*). It exports one function that calls `prctl(PR_SET_DUMPABLE, 0)` and
       `setrlimit(RLIMIT_CORE, 0)`, then returns what `prctl(PR_GET_DUMPABLE)` reads. Build it in
-      Rust through `napi-rs` (proposal, decision 43), with prebuilt binaries
-      for Linux on x64 and arm64, each for glibc and for musl, in the package, so it loads on
-      Alpine as on Debian. `serve` and `run` call it
-      first in `src/cli.ts`, before anything reads a credential. Under `serve`, an addon that
-      will not load, a call that fails or a read-back other than 0 is 5.1's dumpable refusal.
-      Under `run` on a platform the addon has no binary for, such as macOS, Igor starts without
-      it and says nothing. Build after 6.16. Tests: the read-back is 0 after the call on Linux;
-      `serve` refuses, with status 78, where an injected addon fails to load, or where
-      `fs.suid_dumpable` reads 2; `run` on a platform with no binary starts, and `run` on
-      Linux x64 or arm64 makes the call and reads back 0.
+      Rust through `napi-rs` (proposal, decision 43), with prebuilt binaries for Linux on x64 and
+      arm64, each for glibc and for musl, in the package, so it loads on Alpine as on Debian.
+      `serve` and `run` call it first in `src/cli.ts`, before anything reads a credential. Under
+      `serve`, an addon that will not load, a call that fails or a read-back other than 0 is 5.1's
+      dumpable refusal. Under `run` on a platform the addon has no binary for, such as macOS, Igor
+      starts without it and says nothing. Build after 6.16. Tests: the read-back is 0 after the call
+      on Linux; `serve` refuses, with status 78, where an injected addon fails to load, or where
+      `fs.suid_dumpable` reads 2; `run` on a platform with no binary starts, `run` on Linux x64 or
+      arm64 makes the call and reads back 0, and `run` starts where an injected addon fails.
 - [ ] 5.7 `serve` and `run` refuse to start, exiting 78, where a proxy URL the Igor would pass on
       from its own environment holds a password of 1 to 7 characters, counted after
       percent-decoding (proposal, decisions 48 and 49). The message names each variable that holds
@@ -660,11 +662,13 @@ file in the service user's home. Each holds a random string and nothing else. Ne
 - [x] 6.17 With a private CA, record which of `SSL_CERT_FILE`, `SSL_CERT_DIR`, `GIT_SSL_CAINFO`
       and `GIT_SSL_CAPATH` lets a fetch succeed. Done 2026-12-24 on Debian 12, Debian 13 and Ubuntu
       24.04: the two `GIT_SSL_*` variables do, and the other two do not (`design.md`).
-- [ ] 6.18 Before 8.2 ships, under the shipped unit: remove the worker user's group, then
-      separately its home, and start the unit. Record whether systemd fails the unit before Igor
-      runs (on `SupplementaryGroups=` and `ReadWritePaths=`), with what status and journal line,
-      and whether Igor's start check ever runs. Record the result in `design.md`, and have 8.7's
-      table name systemd's message for each.
+- [ ] 6.18 Before 8.2 ships, under the shipped unit: remove the worker user's group, then separately
+      its home, and start the unit. Record whether systemd fails the unit before Igor runs (on
+      `SupplementaryGroups=` and `ReadWritePaths=`), with what status and journal line, and whether
+      Igor's start check ever runs. Where systemd fails the unit first, add that status
+      (systemd.exec(5) gives 216 for a group, 226 for a path) to 8.2's `RestartPreventExitStatus=`,
+      so the unit stays failed instead of restarting every 30 seconds. Record the result in
+      `design.md`, and have 8.7's table name systemd's message for each.
 - [x] 6.19 Record what `sudo -n -l` prints, and its exit status, for a worker user with no sudoers
       entry, for one whose rule needs a password, and for the service user under 8.1's file, and
       whether a run mails root. Done 2026-12-24 (`design.md`): with no entry it exits 1 and lists
@@ -797,12 +801,12 @@ file in the service user's home. Each holds a random string and nothing else. Ne
         record the result in `design.md`. On the Claude Code version the image pins, repeat 6.2's
         kill of a running `npm test` and 6.9's stdin forms, since both were measured on
         2.1.303.
-- [ ] 8.4 `docs/deployment.md`: add this section after *Before it can run*, add a fourth item
-      to *Before it can run*'s numbered list that points to it, and change that list's opening
-      line to say four things. May be reworded; the commands may not change without
-      re-measuring them. Section 6's host ran them as written on 2026-10-18, before they copied
-      the `Defaults` line, and they made each user, home and sudoers line (`design.md`,
-      *Measurements*); 6.12 re-runs them as they stand.
+- [ ] 8.4 `docs/deployment.md`: add this section after *Before it can run*, add a fourth item to
+      *Before it can run*'s numbered list that points to it, and change that list's opening line to
+      say four things. May be reworded; the commands may not change without re-measuring them.
+      Section 6's host ran an earlier version on 2026-10-18, which made each user, home and sudoers
+      line (`design.md`, *Measurements*). That version did not copy the `Defaults` line or run
+      `chmod 700` on `/srv/igor/lore`; 6.12 runs the version below.
 
       ````markdown
       ## A separate user for the worker
@@ -832,7 +836,9 @@ file in the service user's home. Each holds a random string and nothing else. Ne
         echo "igor ALL=($u) NOPASSWD: ALL"
       done; } > igor.sudoers
       sudo visudo -cf igor.sudoers && sudo install -m 440 igor.sudoers /etc/sudoers.d/igor
-      sudo chown -R igor:igor /etc/igor && sudo chmod 700 /etc/igor /home/igor
+      sudo chown -R igor:igor /etc/igor
+      # /srv/igor/lore is the lore repository's checkout, as igor.service names it.
+      sudo chmod 700 /etc/igor /home/igor /srv/igor/lore
       ```
 
       **`claude` has to be somewhere both users can run it.** The worker cannot enter
@@ -844,8 +850,9 @@ file in the service user's home. Each holds a random string and nothing else. Ne
       ```
 
       Then restart the Igors. Each one checks the arrangement as it starts and refuses, naming
-      the path, if the worker can read a credential or write the lore checkout. To see it for
-      yourself, `sudo -u igor-worker-maintenance cat /etc/igor/env` must say `Permission denied`.
+      the path, if the worker can read a credential or the lore checkout. To see for yourself that
+      the worker is shut out, run `sudo -u igor-worker-maintenance cat /etc/igor/env`, which must
+      say `Permission denied`.
 
       **Put no credential in a worker user's home, and add it to no `docker` group.** A
       registry token in `~/.npmrc` or a key under `~/.ssh` there reaches whatever the worker

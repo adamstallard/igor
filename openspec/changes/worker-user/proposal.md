@@ -540,13 +540,13 @@ Terms used below:
     endpoint, the probe adds at most 4 seconds per route (2 seconds for each of the two
     addresses), direct and through each proxy; task 6.15 times it.
 58. **#153's model steps that have no tree run as the worker user too.** A step writing a pull
-    request description, a reply or another post runs as the worker user in an empty directory
-    the Igor makes under `/var/lib/igor/trees/<role>`, named `igor-step-<id>`, with its system
-    prompt file in `igor-step-<id>-prompt` beside it. Both go when it exits, and after a crash the
-    startup sweep removes them by that name. Such a step reads the item's text, as the worker
-    does, so it runs with no more access than the worker. One wrapper runs every process as
-    the worker user, #189's checks included, and reports a command that does not exist as
-    not found (task 1.4).
+    request description, a reply or another post runs as the worker user in an empty directory the
+    Igor makes under `/var/lib/igor/trees/<role>`, named `igor-step-<id>`, with its system prompt
+    file in `igor-step-<id>-prompt` and its outbox in `igor-step-<id>-outbox` beside it. All three
+    go when the step ends, and after a crash the startup sweep removes each by its name. Such a step
+    reads the item's text, as the worker does, so it runs with no more access than the worker. One
+    wrapper runs every process as the worker user, #189's checks included, and reports a command
+    that does not exist as not found (task 1.4).
 
 **Still open:** each item names who settles it: another change's authors, or the task whose
 measurement settles it.
@@ -668,22 +668,22 @@ None.
 
 ### Modified Capabilities
 
-- `task-execution`: thirty-one requirements added. The worker, and every model step in its tree,
-  runs as a separate user. That user can write nothing the Igor depends on, and can read neither
-  the lore nor the Igor's state directory. The Igor runs nothing the worker writes, follows no
-  link, and publishes the tree it recorded before #189's checks. It runs every signing script
-  itself and stages only after the kill and the checks. A kill and a release reach what the worker
-  owns. A start check proves the isolation before any work, in one general requirement and four
-  that list what it proves. Every `claude -p` takes its prompt on stdin. Secrets reach the worker
-  only as decisions 41 and 45 say. `gh` and `git` get environments built from a list, and the
-  Igor's memory is never dumped. And `serve` always has a worker user, while `run` never does.
-  Three are modified: *The worker is given an explicit environment holding no credential but its
-  seat's* also passes `GIT_INDEX_FILE`, naming the worker's index copy, and keeps out the Igor's
-  code-host and tracker credentials; *A kill reaches the worker's whole process tree* and *Igor
-  forwards the termination it is sent* kill by worker user under `serve`. *A declaration is read
-  only from a directory the run owns* is modified and renamed *A declaration is read only from the
-  run's own outbox*, and leaves what the outbox holds to the added *What the outbox holds when a
-  worker starts* (decision 36).
+- `task-execution`: thirty-two requirements added. The worker, every model step in its
+  tree and #153's steps with no tree run as a separate user. That user can write nothing the Igor depends on, and can
+  read neither the lore nor the Igor's state directory. The Igor runs nothing the worker writes,
+  follows no link, and publishes the tree it recorded before #189's checks. It runs every signing
+  script itself and stages only after the kill and the checks. A kill and a release reach what the
+  worker owns. A start check proves the isolation before any work, in one general requirement and
+  four that list what it proves. Every `claude -p` takes its prompt on stdin. Secrets reach the
+  worker only as decisions 41 and 45 say. `gh` and `git` get environments built from a list, and the
+  Igor's memory is never dumped. And `serve` always has a worker user, while `run` never does. Three
+  are modified: *The worker is given an explicit environment holding no credential but its seat's*
+  also passes `GIT_INDEX_FILE`, naming the worker's index copy, and keeps out the Igor's code-host
+  and tracker credentials; *A kill reaches the worker's whole process tree* and *Igor forwards the
+  termination it is sent* kill by worker user under `serve`. *A declaration is read only from a
+  directory the run owns* is modified and renamed *A declaration is read only from the run's own
+  outbox*, and leaves what the outbox holds to the added *What the outbox holds when a worker
+  starts* (decision 36).
 - `stuck-conditions`: adds *A failed worker spawn is a condition on its instance*, *A sudoers
   condition clears only on a passing check at a cycle's start* and *A cycle-start check is logged
   only where it clears the condition* (decision 31).

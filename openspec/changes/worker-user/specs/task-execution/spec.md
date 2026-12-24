@@ -2,12 +2,11 @@
 
 ### Requirement: The worker runs as a separate, unprivileged user
 
-Under `igor serve`, the worker, every other *model step* (#174's term: a `claude -p` call) in
-its tree and every process they start SHALL be unable to read any credential the Igor holds
-beyond what it hands them, or reach another role's worker or its files. The seat token SHALL be
-in no process's arguments. On a *local host*, where `igor serve` runs, the worker and those
-steps SHALL run as the *worker user* `igor-worker-<role>`, never root or the unit's `User=`, the
-*service user*.
+Under `igor serve`, the worker, every other *model step* (a `claude -p` call or session) in its tree
+and every process they start SHALL be unable to read any credential the Igor holds beyond what it
+hands them, or reach another role's worker or its files. The seat token SHALL be in no process's
+arguments. On a *local host*, where `igor serve` runs, the worker and those steps SHALL run as the
+*worker user* `igor-worker-<role>`, never root or the unit's `User=`, the *service user*.
 
 #### Scenario: Code an allowed command runs cannot read the Igor's credentials
 
@@ -57,10 +56,10 @@ steps SHALL run as the *worker user* `igor-worker-<role>`, never root or the uni
 ### Requirement: A sudo that passes a secret is preceded by a check that passes none
 
 Before each `sudo` that passes the worker user a secret, the Igor SHALL run `sudo -n -u <worker
-user> true`, which passes none: sudo can write the variables of a command it refuses to the
-journal or root's mail. Where that check is refused, the Igor SHALL NOT run the `sudo` that
-passes the secret, and SHALL fail the run, if there is one. `stuck-conditions`' *A failed worker
-spawn is a condition on its instance* says how the refusal is recorded.
+user> true`, which passes none: sudo can write the variables of a command it refuses to the journal
+or root's mail. Where that check is refused, the Igor SHALL NOT run the `sudo` that passes the
+secret, and SHALL fail the run, if there is one, as a failed spawn. `stuck-conditions`' *A failed
+worker spawn is a condition on its instance* says how the refusal is recorded.
 
 #### Scenario: Four calls pass a secret
 
@@ -109,12 +108,12 @@ which holds the Igor, can read the outbox.
 
 ### Requirement: The worker can write its tree and outbox and nothing the Igor depends on
 
-Under `igor serve`, the worker SHALL be able to create, edit and remove files in its working
-tree, write its outbox, and run the role's allowed commands. It SHALL NOT be able to write the
-tree's git directory (`<tree>-git`, beside the tree), the lore checkout or a worktree the Igor
-reads configuration from, the Igor's installation, #174's `skills_dir`, the Igor's home or
-credential files. The Igor SHALL write its records only through the code host, never to a local
-file the worker could write.
+Under `igor serve`, the worker SHALL be able to create, edit and remove files in its working tree,
+write its outbox, and run the role's allowed commands. It SHALL NOT be able to write the tree's git
+directory (`<tree>-git`, beside the tree), the lore checkout or a worktree the Igor reads
+configuration from, the Igor's installation, #174's `skills_dir`, the Igor's home or credential
+files. The Igor SHALL keep no record, such as the execution log, in a local file the worker could
+write.
 
 #### Scenario: The worker edits and removes files in its tree
 
@@ -125,8 +124,8 @@ file the worker could write.
 #### Scenario: The worker's git trusts the tree
 
 - **WHEN** a worker runs `git status` in its tree, which the Igor owns
-- **THEN** it succeeds, because the start check set `safe.directory=*` in the worker user's own
-  `~/.gitconfig`
+- **THEN** it succeeds, through `safe.directory=*` in the worker user's own `~/.gitconfig`, which
+  the start check sets where it is missing
 - **AND** the worker's environment holds no `GIT_CONFIG_*` entry
 
 #### Scenario: The tree's git directory is not writable by the worker
@@ -201,8 +200,6 @@ gitlink SHALL be published as a gitlink.
 - **WHEN** a run that lost its claim changed a nested repository with working content
 - **THEN** the run publishes a draft of the rest of its work without the repository, as #137's *A
   path the Igor must not stage is never published* has it
-- **AND** stopping would save nothing, since the worker's tree is discarded whether or not a draft is
-  published
 
 #### Scenario: Under igor run, a filter the worker sets can run
 
@@ -213,18 +210,19 @@ gitlink SHALL be published as a gitlink.
 
 #### Scenario: A moved submodule pointer is published as a pointer
 
-- **WHEN** a run's changes move a submodule's gitlink to another commit
+- **WHEN** a run's changes move a submodule's gitlink to another commit, with or without edits to
+  files in the submodule's directory
 - **THEN** the Igor runs no git command inside the submodule's directory
 - **AND** the artifact carries the gitlink naming that commit
 
 ### Requirement: The Igor reads no file on the worker's behalf through a link
 
-The Igor SHALL read a worker's changes only after every model step in the tree has exited,
-against the Igor's index. Neither the Igor nor a process it runs as itself SHALL follow a
-symbolic link, file or directory. A changed path beneath a link, or with more than one hard
-link, SHALL stop the run, naming the path. After a lost claim it SHALL publish no draft: an
-exception to *Work finished before a claim is lost is offered, not discarded*. A changed
-symbolic link SHALL be published as a link.
+The Igor SHALL compare the worker's tree with its own index only after every model step started so
+far has exited. Neither the Igor nor a process it runs as itself SHALL follow a symbolic link,
+file or directory. A changed path beneath a link, or with more than one hard link, SHALL stop the
+run, naming it. It SHALL then publish no draft, even after a lost claim: an exception to
+*Work finished before a claim is lost is offered, not discarded*. A changed symbolic link SHALL
+be published as a link.
 
 #### Scenario: A link to a credential is published as a link
 
@@ -329,9 +327,9 @@ anywhere the Igor writes.
 ### Requirement: The Igor publishes the tree it recorded before the checks
 
 After the last staging of the changed paths into its own index, the Igor SHALL record the staged
-tree as a tree object in its own git directory, which the worker user cannot write. The worked
-repository's checks (#189), which run as the worker user, SHALL run only after that record, and
-the Igor SHALL publish the recorded tree.
+tree as a tree object in its own git directory, which under `igor serve` the worker user cannot
+write. The worked repository's checks (#189) SHALL run only after that record, and the Igor SHALL
+publish the recorded tree.
 
 #### Scenario: A check cannot change the recorded tree
 
@@ -398,11 +396,6 @@ what the worker created and `<tree>-prompt`, the tree's system prompt directory.
 worker the kill is by worker user, and releasing and the sweep SHALL act as that user where the
 Igor cannot write.
 
-#### Scenario: A killed worker's subprocess dies with it
-
-- **WHEN** a worker running as the worker user is killed while a test it started is running
-- **THEN** neither the worker nor the test outlives the kill
-
 #### Scenario: A command still running after the last model step is killed before the read
 
 - **WHEN** the last model step exits while a command it started in its own session is still
@@ -449,12 +442,10 @@ go only to standard error.
 
 ### Requirement: Under serve, a role's trees sit in its own directory of the state directory
 
-Under `igor serve` on a local host, each tree, its outbox and `<tree>-git` SHALL sit side by
-side in `/var/lib/igor/trees/<role>`, never in the unit's private `/tmp`. The tree and the
-outbox SHALL have the worker's group and mode `2770`, and `<tree>-git` SHALL be read-only to the
-worker. Each process's startup sweep SHALL look only in its own role's directory. A model step
-of #153's with no tree SHALL run as the worker user in an empty directory there, removed when it
-exits.
+Under `igor serve` on a local host, each tree, its outbox and `<tree>-git` SHALL sit side by side in
+`/var/lib/igor/trees/<role>`, never in the unit's private `/tmp`. The tree and the outbox SHALL have
+the worker's group and mode `2770`, and `<tree>-git` SHALL be read-only to the worker. Each
+process's startup sweep SHALL look only in its own role's directory.
 
 #### Scenario: Trees are in the role's directory
 
@@ -464,18 +455,26 @@ exits.
 - **AND** the tree and the outbox have the worker's group and mode `2770`, and the worker user
   cannot write `<tree>-git`
 
-#### Scenario: A model step with no tree runs as the worker user
-
-- **WHEN** #153 runs a model step that writes a pull request description, which has no tree
-- **THEN** it runs as the worker user, in an empty directory under `/var/lib/igor/trees/<role>`
-- **AND** that directory and its system prompt file are gone once it exits, and after a crash
-  the next start's sweep removes them
-
 #### Scenario: A sweep leaves another role's trees alone
 
 - **WHEN** the `igor serve` process of role `dev` starts on a host where role `docs` has trees
   under `/var/lib/igor/trees/docs`
 - **THEN** its startup sweep removes nothing under `/var/lib/igor/trees/docs`
+
+### Requirement: A model step with no tree runs as the worker user
+
+Under `igor serve` on a local host, a model step of #153's with no tree SHALL run as the worker
+user, in an empty directory in `/var/lib/igor/trees/<role>` with an outbox beside it. When the
+step's last call, resumed calls included, has exited, the Igor SHALL remove both and the step's
+system prompt file.
+
+#### Scenario: A model step with no tree runs as the worker user
+
+- **WHEN** #153 runs a model step that writes a pull request description, which has no tree
+- **THEN** it runs as the worker user, in an empty directory under `/var/lib/igor/trees/<role>`
+- **AND** a call that resumes the step's session runs in the same directory, with the same outbox
+- **AND** the directory, its outbox and its system prompt file are gone once the step's last call
+  has exited, and after a crash the next start's sweep removes them
 
 ### Requirement: Under serve, the worker cannot read the lore or the Igor's state
 
@@ -544,11 +543,11 @@ be a failure. A file it has no path for SHALL be reported as not checked, never 
 
 ### Requirement: The start check proves what the worker user cannot read
 
-The start check SHALL prove that the worker user cannot read the Igor's environment, the
-App's key, the key `seatKey` names, an environment file `IGOR_ENV_FILES` names or a canary file
-only the Igor can read; cannot read or enter the Igor's home, the lore checkout or a worktree of
-it, or an entry of the state directory other than `trees`; and cannot list the state directory
-or `trees`. It SHALL also prove that that user's home holds no common credential file.
+The start check SHALL prove that the worker user cannot read the Igor's environment, the App's key,
+the key `seatKey` names, an environment file `IGOR_ENV_FILES` names or a canary file only the Igor
+can read; cannot read or enter the Igor's home, the lore checkout or a worktree of it, or an entry
+of the state directory other than `trees`; cannot list the state directory or `trees`; and has a
+home holding none of the files the scenario on a credential file names.
 
 #### Scenario: The worker user can read the App's key
 
@@ -673,11 +672,12 @@ worker is given. Another address a cloud serves credentials at is not checked.
 
 ### Requirement: The start check proves the host can run a separate worker
 
-The start check SHALL prove that the worker user exists and is neither root nor the Igor's own
-user; that the Igor is in the worker user's group, and can start a process as the worker user
-through sudo without a password; that the worker user can run `claude` and `pkill`; that sudo
-logs no command it allows the service user; that `fs.protected_hardlinks` is `1`; and that the
-Igor's process is not dumpable and `fs.suid_dumpable` is 0.
+The start check SHALL prove that the worker user exists and is neither root nor the Igor's own user;
+that the Igor is in the worker user's group, and can start a process as the worker user through sudo
+without a password; that the worker user can run `claude` and `pkill`; that sudo logs none of the
+service user's commands; that the worker's git trusts the Igor's trees; that
+`fs.protected_hardlinks` is `1`; and that the Igor's process is not dumpable and `fs.suid_dumpable`
+is 0.
 
 #### Scenario: The worker user is the Igor's own user
 
@@ -1000,9 +1000,8 @@ its credential helper, the variable that helper reads the token from, and
 Under `igor serve`, before reading any credential, the Igor SHALL make its process not dumpable
 and set its core-file limit to 0. On a systemd host the unit SHALL also set `LimitCORE=0`; in
 #192's container the Igor's own limit stands alone. Where either call fails, or the start check
-finds it dumpable or `fs.suid_dumpable` not 0, the start SHALL be refused with status 78.
-`igor run` SHALL make both calls first where Igor ships native code for them, and start without
-them elsewhere.
+finds it dumpable or `fs.suid_dumpable` not 0, the start SHALL be refused with status 78. `igor run`
+SHALL try both as early, where Igor ships native code for them, and start even if one fails.
 
 #### Scenario: The Igor under serve is not dumpable
 

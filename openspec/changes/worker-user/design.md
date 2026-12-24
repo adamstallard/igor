@@ -248,8 +248,9 @@ affects only the worker.
 
 #153's model steps that have no tree, such as one writing a pull request description, run as the
 worker user too, in an empty directory the Igor makes under `/var/lib/igor/trees/<role>`, named
-`igor-step-<id>`, with the system prompt file in `igor-step-<id>-prompt` beside it; the startup
-sweep finds both by that name after a crash (proposal, decision 58).
+`igor-step-<id>`, with the system prompt file in `igor-step-<id>-prompt` and its outbox in
+`igor-step-<id>-outbox` beside it; after a crash the startup sweep finds each of the three by its
+name (proposal, decision 58).
 
 ### Every model step in the tree runs as the worker, and checks run on a recorded tree
 
@@ -258,12 +259,12 @@ which edit the tree and write the commit message and the pull request text. Bug-
 `npm test`, repository code that as the Igor could read the Igor's credentials, so every
 `claude -p` the Igor starts in the tree goes through the worker's `sudo` spawn.
 
-The link checks below and the Igor's read of the tree wait until the worker and the last model
-step have exited and the Igor has killed every process the worker user owns (*Kill, release and
-sweep*). The Igor then records the tree it read: it stages the changed paths in its own index and
-writes the index's tree object (`git write-tree`) into its own git directory, which the worker
-user cannot write. It makes #153's trailers, the commit-message lines `Prose:` and `Bug-hunter-Tree:`
-that bind a tree, against that tree (below) and publishes from it.
+The link checks below and the Igor's read of the tree wait until the worker and every model step
+started so far have exited and, under `igor serve`, the Igor has killed every process the worker
+user owns (*Kill, release and sweep*). The Igor then records the tree it read: it stages the changed
+paths in its own index and writes the index's tree object (`git write-tree`) into its own git
+directory, which the worker user cannot write. It makes #153's trailers, the commit-message lines
+`Prose:` and `Bug-hunter-Tree:` that bind a tree, against that tree (below) and publishes from it.
 
 #189 (`loop-verifies-commands`) then runs the worked repository's checks, such as its tests,
 declared for it in the `repos` map in `roles/org.yaml`, as the worker user. Because the Igor
@@ -375,11 +376,8 @@ change publishes links and gitlinks as #137 does, and the spec names no stop for
 - **Kill:** `sudo -n -u <worker> -- pkill -KILL -u <worker>`, which kills every process the worker
   user owns (proposal, decision 27); the Igor cannot signal them itself. Why a kill of `sudo`'s
   process group is not enough is in the decision record, under *A kill reaches the worker's whole
-  process tree*. The Igor makes it each time it ends a worker, before every reset of the worker's
-  home (#174's decision 13), after model steps in a tree exit, before each read or staging of the
-  tree, after
-  #189's checks, and before a release, as decision 27 and *A kill, a release and a sweep reach
-  what the worker owns* list.
+  process tree*. The Igor kills by worker user whenever *A kill, a release and a sweep reach what
+  the worker owns* says, and before every reset of the worker's home, as #174's decision 13 says.
 
   Each kill first runs `sudo -n -u <worker> true` (proposal, decision 53), because a refused
   `sudo` and a `pkill` that found no process both exit with status 1. A refused check fails the
@@ -470,8 +468,10 @@ Before the first cycle, `serve` checks in this order, stopping at the first fail
     a password is not found, and cannot be used, since the worker user has no password; and, as
     the worker, `test -w` fails on `/run/docker.sock`, `/var/run/docker.sock`,
     `/run/podman/podman.sock` and `/run/containerd/containerd.sock`.
-11. The Igor's own process is not dumpable: the native addon's read of `PR_GET_DUMPABLE`
-    returns 0, and `/proc/sys/fs/suid_dumpable` reads 0 (*The Igor cannot be dumped*).
+11. The Igor's own process is not dumpable. Before check 1, `serve` asks the kernel for this through
+    the native addon, and refuses to start if the addon will not load or the request fails. This
+    check confirms the result: the native addon's read of `PR_GET_DUMPABLE` returns 0, and
+    `/proc/sys/fs/suid_dumpable` reads 0 (*The Igor cannot be dumped*).
 12. As the worker, none of `~/.npmrc`, `~/.netrc`, `~/.git-credentials`, `~/.docker/config.json`,
     `~/.aws/credentials` and `~/.config/gh/hosts.yml` exists in its home, as a file or a link,
     checked with `test -e` or `test -L`, so a dangling link counts (proposal, decision 54). Each
@@ -703,10 +703,10 @@ below. The exceptions are listed here. In each, the requirements before "beside"
 their own and rest on the reasons for the one after it, given in *Reasons* or, where it has no
 bullet there, in the decisions above:
 
-- *A sudo that passes a secret is preceded by a check that passes none*, beside *The worker runs
-  as a separate, unprivileged user*.
-- *Under serve, a role's trees sit in its own directory of the state directory*, beside *A kill,
-  a release and a sweep reach what the worker owns*.
+- *A sudo that passes a secret is preceded by a check that passes none* and *A model step with no
+  tree runs as the worker user*, beside *The worker runs as a separate, unprivileged user*.
+- *Under serve, a role's trees sit in its own directory of the state directory*, beside *A kill, a
+  release and a sweep reach what the worker owns*.
 - *A proxy password too short to register refuses the start*, *A secret too short to register is
   never handed over* and *No agent socket reaches what the Igor starts for a worker*, beside *A
   worker gets a secret only through the Igor, which registers it*.

@@ -11,12 +11,11 @@ stop SHALL name the worker user's sudoers line and the host.
 
 #### Scenario: A recurring spawn failure stops only its instance
 
-- **WHEN** role `dev`'s `igor serve` fails to spawn its worker through `sudo` as many times as
-  #101's recurrence threshold
-- **THEN** a condition opens on `instance:dev@host-a:sudoers`, a key #101's code reads as naming
-  the instance, `dev`'s `igor serve` on `host-a` takes no new item, every other role goes on
-  taking items, and the stop names the host `host-a` and the sudoers line for
-  `igor-worker-dev`
+- **WHEN** role `dev`'s `igor serve` on `host-a` fails to spawn its worker through `sudo` as many
+  times as #101's recurrence threshold
+- **THEN** a condition opens on `instance:dev@host-a:sudoers`, `dev`'s `igor serve` on `host-a`
+  takes no new item, every other role goes on taking items, and the stop names the host `host-a` and
+  the sudoers line for `igor-worker-dev`
 - **AND** `igor serve` does not exit
 - **AND** an `igor run` of `dev` is not stopped by it
 
