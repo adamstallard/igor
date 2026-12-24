@@ -111,7 +111,7 @@
       the item on, so a stranger's mention never brings an item to triage
 - [ ] 1.2c The reply that answers a mention is one from the role's bot account linking it. Three
       replies the mentions source posts while a mention waits do not count as that reply: one giving only the hour a seat returns, one saying only that the role is paused, and
-      one saying only that the answer waits for `conversation_share` or `requester_share`, all from 1.2h. At each cycle the mentions source hands on no mention that *An answered mention is not answered again* counts as answered, and none that a run of the `igor serve` process serving the role is answering (3.3's in-memory check). Being answered ends the mention's wait for good; a run under way answering it only keeps it from being handed on a second time. A stop here is a `work-claiming` stop aimed at the Igor: a comment, or the removal of its `igor:<role>` label. A stop that ends the mention's own run ends the mention's wait for good, whoever said it, since the stop tells the Igor to leave the item's work, answering included; a stop said while the mention is held, with no run, holds it until the item is eligible again (1.2f, *A held mention is held for the highest-ranked of its causes*). A stop only withholds work and so needs no authority, so a person without write access can end a writer's mention's wait by stopping a run already answering it, and the writer is not told: an accepted cost. A run that a `stuck-conditions` condition ended writes no run row, so its mention keeps waiting, and once the condition clears a new run can answer it
+      one saying only that the answer waits for `conversation_share` or `requester_share`, all from 1.2h. At each cycle the mentions source leaves out two kinds of mention: one already answered, as *An answered mention is not answered again* has it, and one that a run of the `igor serve` process serving the role is answering now (3.3's in-memory check). Being answered ends the mention's wait for good; while a run is answering it, the source does not hand it on again. In the rest of this task, a stop is a `work-claiming` stop aimed at the Igor: a comment, or the removal of its `igor:<role>` label. Where a run is answering the mention when someone says stop, the run finds the stop in its one read just before posting and posts nothing, and the mention's wait ends for good, whoever said it, since it tells the Igor to leave the item's work, answering included. Where no run is answering it, the stop holds the mention until the item is eligible again (1.2f, *A held mention is held for the highest-ranked of its causes*). A stop only withholds work and so needs no authority, so a person without write access can stop a run answering a mention, which ends that mention's wait, and the mention's author is not told: an accepted cost. A run that a `stuck-conditions` condition ended records the mention waiting in its run row (3.3f), and once the condition clears a new run can answer it
 - [ ] 1.2d Read a comment that is a stop under `work-claiming` as a stop, never as a request, and
       a go-ahead that lifts a stop in force as a go-ahead, never as a request. A go-ahead where no
       stop is in force is an ordinary mention
@@ -154,10 +154,12 @@
       causes get no reply. None of these replies answers the mention. Write nothing more to the
       execution log for this: the cycle report names the cause, and where the rule is a condition,
       the run rows that opened it already hold it in full.
-- [ ] 1.2i Where a stuck condition holds a mention, once the condition's probe is
-      due, make the condition's probe item the earliest-posted held mention that passes two
-      tests: nothing holds it but the condition and the lack of seat the condition makes, and its
-      run could hit the condition's fault (an unset seat token, for one). Take it under `stuck-conditions`' rules for a
+- [ ] 1.2i Where stuck conditions hold mentions, choose the conditions' probe item among the held
+      mentions as *A held mention probes the condition that paused its role* says: the
+      earliest-posted one that passes two tests on some one seat: (a) only conditions whose probes are due,
+      and the lack of seat they make, keep its run from starting there; (b) that run could hit each
+      of those conditions' faults (an unset seat token, for one). A condition on another
+      seat does not count against the mention. Take it under `stuck-conditions`' rules for a
       probe item as they stand, with no claim where its run is answer-only (*An answer-only probe
       item is taken without a claim*). Where no held mention could probe the condition, the condition waits for a discovered
       item to probe it. Have `observes` and `conditionOf` in `src/conditions.ts` skip, for every
@@ -259,12 +261,14 @@
       describe a longer one; reply on the item with no claim (no `igor:<role>` label), no claim
       message and no claim settle interval. Run the worker in a checkout of the item's repository,
       at a pull request's head or else at the default branch, set up as any worker run's is. The
-      run's row names the mention and records it answered, unanswerable or waiting, as *An
-      answer-only run's run row says how it ended* says. A run that `stuck-conditions` ends writes none. Before starting a run, check
+      run's row names the mention and records it answered, unanswerable or waiting, as *How
+      an answer-only run ends* says. Before starting a run, check
       the process's own runs in memory, those going and those ended since the cycle read the
       mention, and start none for a mention one of them answered or is answering; one process
-      serves a role under #242, and a displaced process stops its workers before any of them
-      posts, so this check alone keeps a mention to one run, even across a lost state branch
+      serves a role under #242, and a process that another has replaced, or that cannot rewrite its
+      serving record, stops its workers before the loop posts any of their replies.
+      So no other process can answer the mention, and the check of the process's own runs in memory
+      needs no record on the state branch to keep a mention to one run, even when that branch is lost
       (`model/negative/NoInMemoryCheck.cfg`). Have the run take a free worker slot and a seat as
       any worker run does under #242's `role-process`, and leave the mention waiting where no
       free slot or no seat is available for its run, with the reply 1.2h gives for want of a
@@ -299,12 +303,14 @@
       ```
 - [ ] 3.3f Hold an answer-only run to `stuck-conditions`' rules for a run under way, as
       *A run that claims nothing is held to every condition but a refused command's* says: reread the log as *A run under
-      way rereads the log once per keepalive interval* says, recheck before posting its reply as
-      *A run rechecks the stop just before each write outside the execution log* says, and end it
-      as *A stop ends the runs under way in its scope, unpublished, and they start over* says, save
-      for a refused-command condition, which ends no answer-only run. Reuse the code that does
-      this for a claimed run rather than writing a second path. An ended run posts nothing and
-      writes no run row, so its mention keeps waiting for a new run (1.2c)
+      way rereads the log once per keepalive interval* says, read the log
+      again for a condition's stop just before posting its reply or its failure reply as
+      *A run rechecks the stop just before each write that publishes its work* says, and end it
+      as *A stop ends the runs under way in its scope as handoffs* says, but with no handoff. A refused-command condition ends no
+      answer-only run. Reuse the code that rereads, rechecks and ends
+      a claimed run rather than writing a second path. An ended run posts nothing, and its run row, marked as ended
+      by a stop (a condition's, not a person's), records its cost and its mention waiting for a new run (1.2c), as *A mention whose
+      run a condition ends waits for a new run* says
 - [ ] 3.3c When a run's reply fails, for any reason, mark the run's row unanswerable. 1.2c skips such a mention, it stops waiting (1.1), and the
       cycle's report names it
 - [ ] 3.3d `igor run` takes, triages and replies to no mention; under `--plan` it lists the
@@ -447,9 +453,10 @@
 
 ## 9. Archiving
 
-- [ ] 9.0 At each review round, list every bullet of #228's task 4.4 addressed to this change,
-      and check against #228's current head that each bullet still asks only for what this change
-      has done, so a duty #228 adds or rewords reaches this change before archiving
+- [ ] 9.0 At each review round, read the section *What the change still owes before it archives* in
+      the body of [#265](https://github.com/adamstallard/igor/issues/265), this change's tracking
+      issue, and do or check each thing it lists, so that a duty another change places on this one
+      is met before archiving
 - [ ] 9.1 This change's *A held mention is told why it waits, once for each cause* and *How a
       held mention's causes are read* use #143's phrase *a seat it can spend*, written against
       main as it will stand once the changes before this one in
@@ -464,18 +471,12 @@
       [#204](https://github.com/adamstallard/igor/issues/204)'s order. Its *Exactly one Igor
       takes a due probe, decided by the log after it writes* takes an item only where its claim
       holds, and an answer-only run takes none. This change leaves that rule untouched and adds,
-      in `stuck-conditions`, *An answer-only probe item is taken without a claim*, with its two
-      scenarios, from #228's task 4.4: #228 supplies the words because the requirement sets aside
-      a clause of #228's rule, whose wording #228 owns. The requirement and its scenarios are
-      #228's task 4.4 text at commit 37b5fcf7 of #228's branch, adapted to this change's terms as
-      that task allows: the reread of the log in the first scenario of *An answer-only probe item is taken without a
-      claim* names probe run rows from the
-      condition's current cooldown, while #228's first scenario names run rows of the cooldown. The adaptation narrows #228's wording to probe
-      run rows; before archiving, confirm that #228 still allows it. Add the
-      requirement's Rationale entry, also from #228's task 4.4, to
-      `openspec/specs/stuck-conditions/decisions.md`. Just before archiving, check that the added
-      requirement still says what #228's text says at that time, including the names the added requirement gives #228's *Exactly one Igor takes a due probe,
-      decided by the log after it writes* and the claim clause the added requirement sets aside
+      in `stuck-conditions`, *An answer-only probe item is taken without a claim*, whose Rationale
+      entry is in `openspec/specs/stuck-conditions/decisions.md`. Just before archiving, read
+      #228's rule as it then stands, and check three things: the added requirement still cites
+      that rule by its title; it sets aside only that rule's claim clause; and its scenario of a
+      probe item that is taken checks the log for the same probe run rows as that rule does: those from the condition's current cooldown that met the condition
+      again or counted as clearing
 - [ ] 9.2 When archiving, move this change's `model/` directory to
       `openspec/specs/directed-interaction/model/`, where spec-check keeps a capability's models,
       as #228 does for its own. Point `.github/workflows/tla-directed-interaction.yml` there,

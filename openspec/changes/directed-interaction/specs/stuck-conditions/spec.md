@@ -45,6 +45,18 @@ condition* says how such a run's fault counts toward a condition.
   with write access mentions the Igor
 - **THEN** no answer-only run starts for the mention while the condition is open
 
+### Requirement: An answer-only run rechecks the log before it posts
+
+The read of the log that *A run rechecks the stop just before each write that publishes its work*
+requires SHALL be made just before an answer-only run's reply, and just before the failure reply it
+posts where it could not answer. Where the read shows a condition's stop, neither SHALL be posted.
+
+#### Scenario: A stop read just before a failure reply keeps it from being posted
+
+- **WHEN** an answer-only run has failed because its seat's token is unset, and its read of the log
+  just before its failure reply shows a condition stopping that seat
+- **THEN** the run posts no reply, and its mention waits to be answered later
+
 ### Requirement: A claimless run's fault counts toward its condition
 
 A cure-key fault other than a refused command's that a run claiming no item meets, even before
@@ -61,10 +73,10 @@ exception to *A condition that recurs stops the affected scope from taking new w
 ### Requirement: A refused-command condition does not govern a run that claims nothing
 
 A refused-command condition SHALL neither stop a run that claims no item from starting nor end one
-under way, an exception to this capability's *A stop ends the runs under way in its scope, unpublished,
-and they start over*, *A run under way rereads the log once per keepalive interval* and *A run
-rechecks the stop just before each write outside the execution log*: such a run still rereads and
-rechecks, but a refused-command condition it finds neither stops nor ends it.
+under way, an exception to this capability's *A stop ends the runs under way in its scope as
+handoffs*, *A run under way rereads the log once per keepalive interval* and *A run rechecks the
+stop just before each write that publishes its work*: such a run still rereads and rechecks, but a
+refused-command condition it finds neither stops nor ends it.
 
 #### Scenario: An answer under way when a refused-command condition opens is posted
 

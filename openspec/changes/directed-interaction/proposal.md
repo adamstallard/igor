@@ -1,25 +1,22 @@
 Builds on: probe-claim (adamstallard/igor#228)
+Builds on: read-seat-windows-from-the-stream (adamstallard/igor#143)
 Builds on: redact-state-branch (adamstallard/igor#217)
 Builds on: worker-user (adamstallard/igor#175)
 Builds on: pinned-skills (adamstallard/igor#174)
-Builds on: one-process-per-role (adamstallard/igor#242)
-Builds on: read-seat-windows-from-the-stream (adamstallard/igor#143)
 Builds on: check-a-lore-repository (adamstallard/igor#113)
 Builds on: seat-files (adamstallard/igor#171)
+Builds on: one-process-per-role (adamstallard/igor#242)
 Builds on: stopped-scope-visible (adamstallard/igor#82)
 Builds on: visibility-guard (adamstallard/igor#220)
 Builds on: provenance-names-its-source (adamstallard/igor#100)
 
-Every change listed archives before this one, in the order #204 sets. The list follows that order
-save for #242: #204 places it after #143, #113 and #171, and the list places it before all three,
-because #242's texts apply only before #143's, and #113's and #171's build on #143's. #242's copy of *Timing values
-are configurable with stated defaults* lacks #143's scenarios, and `openspec archive` refuses a copy
-that drops a scenario already in force, so #242 applies only before #143. #204 asks #242 to carry
-those scenarios; once it does, the list gives the two in #204's order.
+Every change listed archives before this one, and the list follows the archive order
+that issue #204 sets.
 
 #228, #174, #242, #143, #171, #220 and #100 add or rewrite requirements, terms or fields this change
-cites or copies. #217 is listed because its *Every write to the state branch, and every text the Igor posts to a tracker or code host, is redacted* covers an answer's reply: the worker that drafts the reply holds the seat's token, and #217 keeps that token out of the posted text. #175 is listed because #242, listed above, extends its requirements and needs them applied first, #113 because #171 builds on
-it, and #82 because #220 does.
+cites or copies. #217 is listed because its *Every write to the state branch, and every text the Igor posts to a tracker or code host, is redacted* covers the reply that answers a mention: the worker that drafts the reply holds the seat's token, and #217 keeps that token out of the posted text. The other three
+are listed because another listed change needs them applied first: #175 for #242, #113 for #171,
+and #82 for #220.
 
 ## Why
 

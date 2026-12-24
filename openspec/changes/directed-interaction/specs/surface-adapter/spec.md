@@ -92,8 +92,8 @@ that cycle: for a comment, a line comment or a body, its `updated_at`; for a rev
 A tracker adapter for a surface with repositories SHALL find a mention by listing the items, in the
 repositories its caller gives, last updated after the time its caller gives, and reading
 their changed comments, reviews and bodies, matching each as *What counts as a mention of the
-Igor* says. It SHALL NOT use the surface's search, which, when measured, returned none of the
-comments mentioning an App's bot account.
+Igor* says. It SHALL NOT use the surface's search, which finds
+no mention of an App's bot account.
 
 #### Scenario: A mention of an App's account is found
 

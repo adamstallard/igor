@@ -154,11 +154,10 @@ the highest-ranked of its causes* holds it; and otherwise the handed-on path.
 ### Requirement: A waiting mention no run can answer is released
 
 Unless an earlier path takes it, a waiting, unanswered mention no run is answering SHALL take the
-released path, marked unanswerable in execution log and cycle report, once a read shows its
-author lacks write access, or that the mention no longer names the Igor, is a stop or go-ahead, or
-is on an open seat-file pull request, or once one read has failed 24 hours straight: of the
-mention by id (a redirect fails); of its author's access; or, with a private store, of its
-repository's visibility.
+released path, marked unanswerable in log and cycle report, where a read shows that its author
+lacks write access or that it no longer names the Igor, is a stop, is a go-ahead lifting one, or is
+on an open seat-file pull request. It also SHALL once every read of one kind, of it by id, its
+author's access or, with a private store, its repository's visibility, has failed for 24 hours.
 
 #### Scenario: A held mention whose issue was transferred is released
 
@@ -519,11 +518,15 @@ reply `igor serve` would post, posting nothing and writing no record.
 ### Requirement: A run a mention starts ends with a reply
 
 A run a mention starts SHALL end with the role's bot account replying, linking the mention, except
-in these cases: a stop ends it, or its read for a stop fails, as *An answer-only run reads for a
-stop once, just before posting* says; its process dies or loses its role to another;
-`stuck-conditions` ends it; its seat's budget runs out; or, as a condition's probe item, it meets
-that condition's fault. Where posting fails, its row SHALL mark the mention unanswerable, even if
-a retry could succeed.
+where *How an answer-only run ends* has the run post nothing. Where posting
+fails, the run's row SHALL mark the mention unanswerable, even if a retry could succeed.
+
+#### Scenario: A run whose process stops its workers leaves the mention waiting
+
+- **WHEN** a run is answering a mention, and the serving process stops its workers because it
+  cannot rewrite its serving record, by which it shows that it still serves the role
+- **THEN** the run posts nothing, and a new run answers the mention once this process, or another
+  that takes over the role, serves again
 
 #### Scenario: A finished run replies
 
@@ -538,11 +541,8 @@ a retry could succeed.
 
 ### Requirement: An answer-only run's run row says how it ended
 
-An answer-only run's row SHALL name its mention and record it in one of three states: answered,
-where the run posted its reply or a failure reply, or a `work-claiming` stop told it to leave the
-work; unanswerable, where posting either reply failed; or waiting, where the run posted nothing,
-either because *A failed answer-only run says so* gives its failure no reply, as for a seat's
-budget running out, or because its read for a stop failed.
+An answer-only run's row SHALL name the run's mention and record the state that *How an answer-only
+run ends* gives the mention. A run whose process died or stopped its workers may write no row.
 
 #### Scenario: An answer-only run's row names its mention
 
@@ -550,18 +550,58 @@ budget running out, or because its read for a stop failed.
 - **THEN** the run's row names the mention and records the mention answered
 - **AND** spend attribution counts the run once, from that row
 
+### Requirement: How an answer-only run ends
+
+What ended an answer-only run SHALL decide what it posts and its mention's state:
+
+|What ended the run|Posts|Mention|
+|-|-|-|
+|its process ending, or stopping it|nothing|waiting|
+|a `work-claiming` stop|nothing|answered|
+|a condition's stop, or a failed read for any stop|nothing|waiting|
+|its seat's budget running out|nothing|waiting|
+|a condition's fault, met by its probe|nothing|waiting|
+|another failure|failure reply|answered|
+|its answer|answer|answered|
+|a failed post|nothing|unanswerable|
+
+#### Scenario: A stop said before the answer is posted
+
+- **WHEN** someone stops the Igor on an item while a run answering a mention there has not yet
+  posted its reply
+- **THEN** the run posts nothing, and the mention counts as answered, since the stop tells the Igor
+  to leave the item's work, answering included
+
+- **AND** the run's row records the mention answered
+
+#### Scenario: A failed read for a stop leaves the mention waiting
+
+- **WHEN** an answer-only run's read of its item for a stop, just before it posts its reply, fails
+- **THEN** the run posts nothing and writes a run row recording the mention waiting; the row counts
+  the run's spend, and a new run answers the mention later
+
 ### Requirement: A mention whose run a condition ends waits for a new run
 
-An answer-only run that `stuck-conditions` ends writes no run row, as that capability's *A stop
-ends the runs under way in its scope, unpublished, and they start over* says, and its mention,
-which stays in the waiting set while the run is under way, SHALL wait there for a new run.
+Where a condition's stop, or a failed read of the execution log for
+such a stop, ends an answer-only run, the
+run SHALL post nothing, an exception to the handoff of `stuck-conditions`' *A stop ends the runs under way in its scope as handoffs*, since the run holds no
+claim to give back. Its run row SHALL be marked as ended by a stop, so that it counts toward no
+condition, as *A run row marked as ended by a stop counts as nothing* says. The mention SHALL wait for a new run.
 
 #### Scenario: An answer under way when a seat condition opens is answered later
 
 - **WHEN** an answer-only run is under way, and a condition about an unset seat token then stops
   the seat it runs on
-- **THEN** the run ends, posts nothing and writes no run row, and a new run answers the mention
-  once the seat takes work again
+- **THEN** the run ends and posts neither an answer nor a handoff
+- **AND** its run row, marked as ended by a stop, records its cost and the mention waiting, and a
+  new run answers the mention once the seat takes work again
+
+#### Scenario: An answer whose last read of the log fails is answered later
+
+- **WHEN** an answer-only run has its reply ready, and the read of the execution log that
+  `stuck-conditions` requires just before the reply is posted fails
+- **THEN** the run ends and posts nothing, and a new run answers the mention later
+- **AND** its run row records the mention waiting, marked as if a condition's stop had ended the run
 
 ### Requirement: An answered mention is not answered again
 
@@ -597,15 +637,12 @@ mention no run can answer is released* released it. The Igor SHALL NOT answer it
 
 ### Requirement: A failed answer-only run says so
 
-Where an answer-only run fails, it SHALL reply that it could not answer and that the person may
-mention the Igor again once the cause is fixed. Where the run failed because its seat's budget ran
-out, or where the run is a condition's probe and failed on that condition's fault, it SHALL instead post nothing,
-and its mention SHALL wait and be answered later.
+The failure reply that *How an answer-only run ends* gives a failed run SHALL say that the Igor could not answer and that the person may mention it again once the cause is fixed.
 
 #### Scenario: A failed run says so once
 
-- **WHEN** a run answering a mention fails for any reason but a spent seat budget, and is not the
-  probe item of a condition on its fault
+- **WHEN** a run answering a mention fails for a reason other than its seat's spent budget or the
+  fault of a condition it is probing, and neither a stop nor a condition ends it before it replies
 - **THEN** it replies, linking the mention, that it could not answer and that the person may
   mention the Igor again once the fault is fixed
 - **AND** its run row records the mention answered, and no later cycle runs for the mention again
@@ -696,25 +733,6 @@ its claim, though it may; that is an exception to that rule.
 - **THEN** the run's read just before posting does not count that stop, and the run posts its
   reply
 
-### Requirement: What an answer-only run's stop read decides
-
-On a stop its read finds, an answer-only run SHALL post nothing, and its row SHALL record the
-mention answered, since the stop tells the Igor to leave the item's work, answering included.
-Where the read fails, the run SHALL post nothing, and its row SHALL record the mention waiting.
-
-#### Scenario: A stop said before the answer is posted
-
-- **WHEN** someone stops the Igor on an item while a run answering a mention there has not yet
-  posted its reply
-- **THEN** the run posts nothing, and the mention counts as answered
-- **AND** the run's row records the mention answered
-
-#### Scenario: A failed read for a stop leaves the mention waiting
-
-- **WHEN** an answer-only run's read of its item for a stop, just before it posts its reply, fails
-- **THEN** the run posts nothing and writes a run row recording the mention waiting; the row counts
-  the run's spend, and a new run answers the mention later
-
 ### Requirement: A held mention is held for the highest-ranked of its causes
 
 The source SHALL hold back each mention the role would handle while one of these causes holds it,
@@ -787,25 +805,9 @@ causes.
 
 ### Requirement: A held mention is told why it waits, once for each cause
 
-Where a held mention's author has write access, the source SHALL reply once for each cause it is
-held for, linking it, with that cause's reply: for a rule stopping the role or every seat it could
-answer on, that the role is paused, naming the condition's fault kind, or the rule where it is no
-condition; for no seat, the hour one returns, marked approximate where a `seat-budget` handoff
-would mark it, or nothing where none can be stated; for a spent share, that it waits.
-
-#### Scenario: A paused role names the kind of fault
-
-- **WHEN** a condition other than a refused-command one, which stops no answer-only run, pauses
-  the role, and someone with write access mentions the Igor
-- **THEN** the mentions source replies once, linking the mention, that the role is paused and the
-  kind of fault that stops it, naming no cure key, as *A fixed-text reply names no cure key* says
-
-#### Scenario: A role stopped by another rule says why
-
-- **WHEN** a rule in force that is not a stuck condition stops the role's new runs, and someone
-  with write access mentions the Igor
-- **THEN** the mentions source replies once, linking the mention, that the role is paused and the
-  cause that rule gives
+Where a held mention's author has write access, and *What each wait reply says* gives a reply for the
+cause the mention is held for, the source SHALL post that reply, linking the mention, once for each
+such cause.
 
 #### Scenario: The hour a seat is back is given
 
@@ -819,23 +821,6 @@ would mark it, or nothing where none can be stated; for a spent share, that it w
   in the cycle that holds the mention back
 - **THEN** the Igor posts the reply in that cycle, once, an exception to `work-triage`'s ban on
   commenting on a candidate while the role has no seat
-
-#### Scenario: No hour, no reply
-
-- **WHEN** every seat of the role is spent and no seat's return hour can be stated
-- **THEN** the mention is held back and nothing is posted
-
-#### Scenario: An uncertain reset time is marked approximate
-
-- **WHEN** every seat of the role is spent and the hour a seat returns is one a `seat-budget`
-  handoff would mark approximate
-- **THEN** the reply marks the hour approximate
-
-#### Scenario: The wait for the share is told
-
-- **WHEN** someone with write access mentions the Igor after answering has spent the role's
-  `conversation_share`
-- **THEN** the Igor replies, linking the mention, that the answer waits until the share allows
 
 #### Scenario: The share's wait reply spends nothing of the share
 
@@ -881,6 +866,45 @@ would mark it, or nothing where none can be stated; for a spent share, that it w
   fails at a cycle
 - **THEN** nothing is posted on the mention that cycle
 
+### Requirement: What each wait reply says
+
+For a condition or other rule that stops the role or every seat it could answer on, the reply SHALL
+say that the role is paused and why: a condition's kind of fault, or what the rule stops the role
+for. Where the role has no seat it can spend, it SHALL give the hour one returns, marked
+approximate where a `seat-budget` handoff would mark it; where no hour can be stated, nothing SHALL
+be posted. Where one of its answering shares is spent, it SHALL say that the answer waits for the
+share.
+
+#### Scenario: A paused role names the kind of fault
+
+- **WHEN** a condition that is not about a refused command pauses the role, and someone with write access mentions the Igor
+- **THEN** the mentions source replies once, linking the mention, that the role is paused and the
+  kind of fault that stops it, naming no cure key, as *A fixed-text reply names no cure key* says
+
+#### Scenario: A role stopped by another rule says why
+
+- **WHEN** a rule in force that is not a stuck condition stops the role's new runs, and someone
+  with write access mentions the Igor
+- **THEN** the mentions source replies once, linking the mention, that the role is paused and what
+  that rule stops it for
+
+#### Scenario: No hour, no reply
+
+- **WHEN** every seat of the role is spent and no seat's return hour can be stated
+- **THEN** the mention is held back and nothing is posted
+
+#### Scenario: An uncertain reset time is marked approximate
+
+- **WHEN** every seat of the role is spent and the hour a seat returns is one a `seat-budget`
+  handoff would mark approximate
+- **THEN** the reply marks the hour approximate
+
+#### Scenario: The wait for the share is told
+
+- **WHEN** someone with write access mentions the Igor after answering has spent the role's
+  `conversation_share`
+- **THEN** the Igor replies, linking the mention, that the answer waits until the share allows
+
 ### Requirement: Some held causes get no reply
 
 A held mention SHALL get no reply for a rule that holds only its item, such as a stop on it, since
@@ -895,11 +919,11 @@ name them; nor for runs filling every worker slot or spendable seat, which soon 
 
 ### Requirement: A held mention probes the condition that paused its role
 
-Once a pausing `stuck-conditions` condition's probe is due, the earliest-posted mention held only
-by that condition and the lack of seat it makes, and whose own run could meet the condition's
-fault, SHALL be the condition's next probe item, ahead of any discovered item, taken as
-`stuck-conditions` takes a probe item. A run that reads a seat's token, for one, can meet a token
-fault.
+A held mention can probe the conditions pausing its role or a seat where three things hold for one
+seat: only those conditions, and the lack of seat they make, keep the mention's run from starting
+on it; each condition's probe is due; and the run could meet each condition's fault. The
+earliest-posted such mention SHALL be the next probe item of those conditions, ahead of any
+discovered item, taken as `stuck-conditions` takes a probe item.
 
 #### Scenario: A held mention is the condition's probe
 
@@ -908,6 +932,21 @@ fault.
 - **THEN** the earliest mention held for it whose run could hit the condition's fault, such as an
   unset seat token, is the condition's probe item, ahead of a discovered item the role would take
   that cycle
+
+#### Scenario: A mention two conditions hold probes both
+
+- **WHEN** a condition on the role and a condition on its one seat both hold a mention, both probes
+  are due, and the mention's run could meet either fault
+- **THEN** the mention is the probe item of both, and its Igor writes a probe row for each, in turn, as
+  `stuck-conditions`' *An item that would probe several conditions bids for them one at a time* says
+
+#### Scenario: A mention probes one of two stopped seats
+
+- **WHEN** a mention is held because each of its role's two seats is stopped by its own unset-token
+  condition, and the probe of
+  the first seat's condition is due while the second's is not
+- **THEN** the mention's run on the first seat is that condition's probe, though the second seat
+  stays stopped
 
 ### Requirement: A fixed-text reply names no cure key
 
@@ -979,12 +1018,10 @@ since either could act on every Igor on the item.
 
 ### Requirement: An answer runs no commands on code from a fork or a bot
 
-A run that answers a mention on a pull request SHALL NOT run the role's `commands` on its head
-where the pull request is from a fork, holds more commits than the 250 GitHub lists, or holds a
-commit whose author or committer is neither the Igor's own App nor an account a read shows has
-write access, a failed read counting as no access, save a commit the App authored and `web-flow`
-committed. Such code may come from someone without write access, and could read the seat's
-token.
+A run that answers a mention on a pull request SHALL NOT run the role's `commands` on the pull
+request's head where the pull request is from a fork, holds more commits than the 250 GitHub lists, or holds a commit that
+*Which commits an answer trusts* does not trust. Such code may come from someone without write
+access, and could read the seat's token.
 
 #### Scenario: A fork's pull request is answered without running its code
 
@@ -999,6 +1036,18 @@ token.
 - **THEN** the Igor answers from reading the code, and runs none of the role's `commands` on the
   pull request's head
 
+#### Scenario: A pull request with more commits than GitHub lists runs no commands
+
+- **WHEN** a run answers a mention on a pull request that is not from a fork and holds 300 commits
+- **THEN** the run executes none of the role's `commands`, since the commits past the 250 GitHub
+  lists go unchecked
+
+### Requirement: Which commits an answer trusts
+
+An answer SHALL trust a commit whose author and committer are each the Igor's own App or an account a
+read shows has write access, a failed read counting as no access. It SHALL also trust a commit the App authored and `web-flow` committed, since GitHub
+names its own `web-flow` account as committer of the commits the App makes through its API. It SHALL trust no other commit.
+
 #### Scenario: A commit linked to no account is treated as a bot's
 
 - **WHEN** someone with write access asks the Igor why a test fails on a pull request holding a
@@ -1006,8 +1055,6 @@ token.
   commits under a name of its own
 - **THEN** the Igor answers from reading the code, and runs none of the role's `commands` on the
   pull request's head
-
-
 
 #### Scenario: Commands may run on the Igor's own pushed commits
 
@@ -1022,12 +1069,6 @@ token.
   write access and committed by GitHub's `web-flow` account, as a merge made in GitHub's web
   interface is
 - **THEN** the run executes none of the role's `commands`, since the committer has no write access
-
-#### Scenario: A pull request with more commits than GitHub lists runs no commands
-
-- **WHEN** a run answers a mention on a pull request that is not from a fork and holds 300 commits
-- **THEN** the run executes none of the role's `commands`, since the commits past the 250 GitHub
-  lists go unchecked
 
 ### Requirement: Authority to instruct is write access on the artifact
 
@@ -1127,11 +1168,11 @@ SHALL start on a seat where answering runs have used, in the seat's window, the 
 with `budget_share` unset, use measured as `seat-budget` measures a role's. Runs under way may pass the share.
 A mention SHALL wait for room while every seat the role can spend has reached it.
 
-#### Scenario: A run a condition ends counts nothing toward the share
+#### Scenario: A run a condition ends counts toward the shares
 
-- **WHEN** a condition ends an answering run before it writes a run row
-- **THEN** that run's spend counts toward neither `conversation_share` nor `requester_share`, and
-  the run that answers the mention later counts in full
+- **WHEN** a condition ends an answering run, whose run row records its cost
+- **THEN** that spend counts toward `conversation_share` and `requester_share`, as does the spend
+  of the run that answers the mention later
 
 #### Scenario: Talking cannot starve work
 
@@ -1270,11 +1311,11 @@ budget, because a count bounds only a proxy for that spend.
 
 ### Requirement: A public store's mention of unknown visibility is kept off the state branch
 
-With the lore store, and so the state branch, public, a mention whose repository's
-visibility read fails SHALL take the kept-off path: a new one SHALL not join the waiting set, and
-the watermark SHALL stay below its time; a waiting one SHALL stay waiting, unhanded, until the dropped path takes it. After 24 hours of failed reads, counted in memory since
-a count on the branch would publish the mention, the source SHALL move the watermark past a new
-one, naming it in the cycle report.
+Where the lore store is public, so is the state branch, which is in the same repository. There, a
+mention whose repository's visibility read fails SHALL take the kept-off path. On it, a mention not yet in the waiting set SHALL not join it, and the
+watermark SHALL stay below the mention's time. After 24 hours of failed reads, counted in memory
+since a count on the branch would publish the mention, the source SHALL move the watermark past the
+new mention, naming it in the cycle report.
 
 #### Scenario: A mention whose visibility cannot be read holds the watermark on a public store
 
@@ -1289,6 +1330,11 @@ one, naming it in the cycle report.
   for 24 hours
 - **THEN** the watermark moves past the mention, no execution-log record names it, and the cycle
   report names it
+
+### Requirement: A waiting mention on the kept-off path stays waiting
+
+A mention that already waits when it takes the kept-off path SHALL stay waiting and SHALL NOT be
+handed on that cycle. The next cycle SHALL choose its path afresh.
 
 #### Scenario: A waiting mention of unknown visibility stays waiting
 
