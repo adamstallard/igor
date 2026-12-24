@@ -1454,7 +1454,8 @@ stream reading, it needs no `rate_limit_event`.
 credential counts toward it too. A probe that gets a 401 counts as one occurrence, and the
 condition opens once occurrences reach the recurrence threshold of #101 (`condition-backoff`, the
 rules for stuck conditions), provisionally 3. A probe that succeeds clears it at once. Probes are
-made on seats nothing has read and on seats whose credential condition is open, so a revoked seat
+made on seats with no unexpired reading, on seats whose line has risen past their last reading, and on seats
+whose credential condition is open, so a revoked seat
 no run reaches is still reported out of rotation, and clearing it takes no work item, unlike the
 usual route, which lets one work item through after a cooldown to test the condition.
 

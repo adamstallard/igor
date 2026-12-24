@@ -168,12 +168,13 @@ No other window SHALL be shut on that ground. No configuration SHALL let a seat 
 #### Scenario: Extra usage cannot be opted into
 
 - **WHEN** a seat declares `allow_overage: true`
-- **THEN** configuration is refused, naming the key, as any key nobody reads is
+- **THEN** the seat's configuration is refused, naming the key, as any key Igor does not read is
 
 ### Requirement: A refusal the stream reports is not recorded twice
 
 Where the last `rate_limit_event` of a worker run is a `rejected` event that is recorded as a
-refusal, and the run's terminal envelope is also recognised as a usage limit, one observation of the refusal SHALL be recorded, from the stream.
+refusal, and the run's terminal envelope is also recognised as a usage limit, one observation of the
+refusal SHALL be recorded, from the stream.
 
 #### Scenario: One refusal, one row
 
@@ -190,13 +191,13 @@ nor the week, the refusal SHALL be recorded from the envelope.
 #### Scenario: An unreadable rejected event leaves the envelope to record the refusal
 
 - **WHEN** a run's stream carries a `rejected` event missing fields the parser needs, and
-  `usageLimit` recognises its envelope
+  its envelope reports a usage limit
 - **THEN** one observation of the refusal is recorded, from the envelope
 
 #### Scenario: A refusal of a window the stream does not record is recorded from the envelope
 
 - **WHEN** a run's stream carries a `rejected` event naming a window that is neither the session
-  nor the week, and `usageLimit` recognises its envelope
+  nor the week, and its envelope reports a usage limit
 - **THEN** the refusal is recorded from the envelope, so the seat is held as for any refusal
 
 #### Scenario: No event, the envelope still records
@@ -223,9 +224,9 @@ its window and its time, and SHALL NOT change whether work starts on the seat.
 ### Requirement: A missing reading closes a reserved seat and changes nothing else
 
 Where a worker run carries no `rate_limit_event`, or one that cannot be read, the Igor SHALL record
-no observation from the stream and SHALL record the run as it would otherwise. That alone
-SHALL NOT fail the run. A missing reading's one effect on a budget decision is the one *A seat with no reading is drawn on
-only where its line is the whole window* states.
+no observation from the stream and SHALL record the run as it would otherwise. That alone SHALL NOT
+fail the run. A missing reading's one effect on a budget decision is the one *A seat with no reading
+is drawn on only where its line is the whole window* states.
 
 #### Scenario: No event, no observation
 
@@ -242,7 +243,13 @@ only where its line is the whole window* states.
 ### Requirement: A seat nothing has read is probed on the Igor server with its own token
 
 In a deployment that declares seats, the server running the Igors, and no other machine, SHALL
-probe each seat that names a token and has no unexpired `usage` or `stream` reading of a window.
+probe a seat whose token it holds when any of these is true:
+
+- either of its windows has no unexpired `usage` or `stream` reading;
+- its line has risen past its last reading, so that the gate holds it for the probe of *A seat is
+  probed at its crossing before it is drawn on again*;
+- its credential condition is open, which makes a probe due once an hour, whether or not it has an
+  unexpired reading.
 
 #### Scenario: A reserved seat with no reading is probed
 
@@ -259,10 +266,9 @@ probe each seat that names a token and has no unexpired `usage` or `stream` read
 
 #### Scenario: A seat with an unexpired reading of every window is not probed
 
-- **WHEN** a seat has an unexpired reading of both its windows
-- **THEN** no probe is made on it to read it, though *A seat is probed at its crossing before it
-  is drawn on again* or *A seat whose credential condition is open is probed hourly* may still have
-  it probed
+- **WHEN** a seat has an unexpired reading of both its windows, neither has a line that has risen
+  past its last reading, and the seat has no open credential condition
+- **THEN** no probe is made on it
 
 #### Scenario: A probe never runs on a person's machine
 
@@ -271,10 +277,19 @@ probe each seat that names a token and has no unexpired `usage` or `stream` read
   holds it
 - **AND** nothing is installed anywhere else for it
 
+#### Scenario: A seat with an open credential condition is probed hourly
+
+- **WHEN** a seat's credential condition is open and it was probed less than an hour ago
+- **THEN** it is not probed again
+- **AND** once an hour has passed it is probed again, even where the last probe exited with an
+  error, getting neither a `rate_limit_event` nor an authentication failure
+
 ### Requirement: A seat probe that was held off is made once nothing holds it off
 
 Where a seat is due a probe and a rule of this capability keeps it from being probed, the seat SHALL
-be probed as soon as no such rule applies.
+be probed as soon as no such rule applies. Two requirements hold such rules: *The hourly limit and
+the five-hour back-off hold a seat probe off* and *A shut window, or a seat at its own line, holds a
+seat probe off*.
 
 #### Scenario: The hourly limit only delays a probe
 
@@ -285,10 +300,9 @@ be probed as soon as no such rule applies.
 ### Requirement: A seat probe is one minimal call on the seat's own token alone
 
 A seat probe SHALL be one minimal `claude -p` call with the seat's own token, run from the
-directories *A seat probe runs where only the Igor can write* places, its environment set
-explicitly, as task-execution requires of a worker's, holding no other credential. Its
-`rate_limit_event` SHALL be recorded as a `stream` reading of the seat, exactly as a worker run's
-is.
+directories *A seat probe runs where only the Igor can write* places. The probe's environment SHALL
+be set explicitly, as task-execution requires of a worker's environment, and SHALL hold no other
+credential.
 
 #### Scenario: A probe loads no project's settings
 
@@ -322,9 +336,9 @@ reporting SHALL count that row, and spend attribution between roles SHALL NOT.
 
 ### Requirement: The probe limits are computed from the recorded probes
 
-Any Igor, after a restart too, SHALL compute the hourly limit and the five-hour back-off of *A seat
-is probed at most once an hour, and not for five hours after a probe got no event* from the spend
-rows recorded for seat probes.
+Any Igor, after a restart too, SHALL work out whether a seat is held off by the limits of *The
+hourly limit and the five-hour back-off hold a seat probe off* from the spend rows recorded for seat
+probes.
 
 #### Scenario: A restart keeps the probe limits
 
@@ -341,18 +355,20 @@ the seat's credential is a separate row, which carries no cost.
 - **WHEN** a seat probe is recorded on a spend row
 - **THEN** that row neither opens nor clears any condition on the seat, nor counts toward one
 
-### Requirement: A seat is probed at most once an hour, and not for five hours after a probe got no event
+### Requirement: The hourly limit and the five-hour back-off hold a seat probe off
 
 A seat SHALL NOT be probed more than once an hour, counted from the most recent probe of it any Igor
 recorded; two Igors starting at once may both probe. After a probe that receives no readable
 `rate_limit_event`, the seat SHALL NOT be probed again for five hours, unless the probe was answered
-with an authentication failure or the seat's credential condition is open.
+with an authentication failure or the seat's credential condition is open. A process SHALL NOT start
+a probe of a seat while one that it started on that seat is still running.
 
 #### Scenario: No event, no observation, no loop
 
-- **WHEN** a seat probe's stream carries no `rate_limit_event`, and its envelope reports no usage limit
+- **WHEN** a seat probe receives no `rate_limit_event`, whether or not it exits with an error, and
+  is answered with neither a usage limit nor an authentication failure
 - **THEN** no observation is recorded
-- **AND** that seat is not probed again for five hours
+- **AND** that seat is not probed again for five hours, unless its credential condition is open
 
 #### Scenario: Probes are rate-limited
 
@@ -364,56 +380,27 @@ with an authentication failure or the seat's credential condition is open.
 - **WHEN** another Igor recorded a probe of a seat less than an hour ago
 - **THEN** this Igor does not probe it
 
-#### Scenario: A failed probe is not retried at once
-
-- **WHEN** a seat probe that was not answered with an authentication failure ends in an error exit,
-  having received no `rate_limit_event`
-- **THEN** no other probe of that seat is made at once
-- **AND** the next waits for the hourly limit and the five-hour back-off
-
 #### Scenario: A probe refused for its credential is followed by another after an hour
 
 - **WHEN** a seat probe is answered with an authentication failure, and the seat's credential
   condition is not open
 - **THEN** the seat may be probed again once an hour has passed, not after five hours
 
-### Requirement: A probe with no readable event can still record a refusal
-
-A seat probe that receives no readable `rate_limit_event` SHALL record no observation, unless the
-provider refused it for a usage limit. That refusal SHALL be recorded as a worker run's is, under *A
-refusal no stream row records comes from the envelope*.
-
-#### Scenario: A probe refused for a usage limit shuts the window
-
-- **WHEN** a seat probe carries no `rate_limit_event`, and its envelope reports a usage limit
-- **THEN** one observation of the refusal is recorded, from the envelope
-- **AND** the seat is not drawn on until the refusal's reset
-
-### Requirement: A probe still running on a seat is not doubled
-
-A process SHALL NOT start a probe of a seat while a probe that it started on that seat is still
-running.
-
 #### Scenario: A probe still running is not doubled
 
 - **WHEN** a probe this process started on a seat has not yet returned
 - **THEN** this process starts no other probe of that seat
 
-### Requirement: A seat probe's intervals are fixed in code
+### Requirement: A shut window, or a seat at its own line, holds a seat probe off
 
-The seat probe's hourly limit and its five-hour back-off SHALL be fixed in code, the same for every
-seat, and no configuration SHALL set them.
+No seat probe SHALL be made on a seat:
 
-#### Scenario: The seat probe's intervals are not configuration
-
-- **WHEN** a seat declares `probe_interval_minutes: 30`
-- **THEN** configuration is refused, naming the key, as an unknown key is
-
-### Requirement: A seat that could not be used is not probed
-
-No seat probe SHALL be made on a seat while an unexpired refusal, an observation at 100% of a
-window, holds it, until its stated reset; nor while its unexpired reading reports extra usage, until
-the window that reading's `rateLimitType` names resets.
+- while an unexpired observation at 100% of a window, a refusal or not, holds the seat, until the
+  reset that observation states;
+- while its unexpired reading reports extra usage, until the window that reading's `rateLimitType`
+  names resets;
+- while its most recent unexpired reading of any window is at or past the seat's *own line*, which is
+  that window's line computed with the seat's reserve, not a role's, since no role asks for a probe.
 
 #### Scenario: A refused seat is not probed
 
@@ -425,17 +412,21 @@ the window that reading's `rateLimitType` names resets.
 - **WHEN** a seat's unexpired reading reports extra usage being spent
 - **THEN** it is not probed until the window the reading's `rateLimitType` names resets
 
-### Requirement: A seat at or past its own line is not probed
-
-No seat probe SHALL be made on a seat while its most recent unreset reading of any window is at or
-past that window's line. That line SHALL be computed with the seat's own reserve, not a role's,
-since a probe is made on no role's behalf.
-
 #### Scenario: A seat past its line is not probed
 
 - **WHEN** a seat's session reading has expired, and its most recent unreset week reading is at or
   past the week's line
 - **THEN** it is not probed while that remains so
+
+### Requirement: A seat probe's intervals are fixed in code
+
+The seat probe's hourly limit and its five-hour back-off SHALL be fixed in code, the same for every
+seat, and no configuration SHALL set them.
+
+#### Scenario: The seat probe's intervals are not configuration
+
+- **WHEN** a seat declares `probe_interval_minutes: 30`
+- **THEN** the seat's configuration is refused, naming the key, as an unknown key is
 
 ### Requirement: A seat is probed at its crossing before it is drawn on again
 
@@ -464,7 +455,7 @@ Until the probe is made, the seat stays held, reported as holding back.
 
 ### Requirement: A crossing probe that reads nothing leaves the old reading
 
-Where the crossing probe records no observation, or the seat names no token to probe with, the
+Where the crossing probe records no observation, or the seat has no token to probe with, the
 gate SHALL decide on the reading it has, without waiting for another probe. A probe of the seat
 made within the hour before its crossing that recorded no observation SHALL count as the crossing
 probe.
@@ -474,13 +465,13 @@ probe.
 - **WHEN** a seat was probed less than an hour before its line rose past its newest reading, and
   that probe recorded no observation
 - **THEN** at the crossing the gate decides on the reading it already had, and waits for no probe
-- **AND** the seat is not probed again until five hours after that probe, as after any probe that
-  got no event, and is not held for them
+- **AND** where the five-hour back-off follows that probe, the gate does not hold the seat until
+  that back-off ends
 
 #### Scenario: An earlier probe that read nothing is not the crossing probe
 
 - **WHEN** a seat was probed more than an hour and less than five hours before its line rose
-  past its newest reading, and that probe recorded no observation
+  past its newest reading, and the five-hour back-off after that probe has not ended
 - **THEN** the seat stays held, as holding back at the line, until five hours after that probe,
   when the crossing probe is made
 
@@ -491,7 +482,7 @@ probe.
 
 #### Scenario: A seat naming no token is not held at its crossing
 
-- **WHEN** a seat that names no token reaches a crossing
+- **WHEN** a seat reaches a crossing, and it names no token, or one that is not available
 - **THEN** no probe is made on it
 - **AND** the gate decides on the reading it already had, which the line has risen past, so work
   may start on the seat
@@ -502,13 +493,31 @@ probe.
   directory above a seat probe is checked before it is spawned*
 - **THEN** the gate decides on the reading it already had
 
+### Requirement: A seat probe records what its answer shows
+
+By the answer a seat probe gets, it SHALL record:
+
+- for a readable `rate_limit_event`: a `stream` reading of the seat, exactly as a worker run's is;
+- for a usage-limit refusal with no readable event: the refusal, as a worker run's is, under *A
+  refusal no stream row records comes from the envelope*;
+- for an authentication failure: a check of the seat's credential, under *A seat probe checks the
+  seat's credential too*, and no observation;
+- for any other answer: no observation.
+
+#### Scenario: A probe refused for a usage limit shuts the window
+
+- **WHEN** a seat probe carries no `rate_limit_event`, and its envelope reports a usage limit
+- **THEN** one observation of the refusal is recorded, from the envelope
+- **AND** the seat is not drawn on until the refusal's reset
+- **AND** the five-hour back-off follows, unless the seat's credential condition is open
+
 ### Requirement: A seat probe checks the seat's credential too
 
-A probe answered with a 401 SHALL be recorded in the execution log as a `check` row of
-`seat:<id>:credential` that found the credential refused. The row SHALL carry the credential's full
-hash, which tells a replaced credential from the refused one. While the seat's credential condition
-is open, a probe that gets a `rate_limit_event` SHALL be recorded as a check of that key finding
-the condition not holding.
+A probe answered with an authentication failure (a 401) SHALL be recorded in the execution log as a
+`check` row, which records a test of a condition. The row SHALL be of `seat:<id>:credential`, SHALL
+find the credential refused, and SHALL carry the credential's full hash, which tells a replaced
+credential from the refused one. While the seat's credential condition is open, a probe that gets a
+`rate_limit_event` SHALL be recorded as a check of that key finding the condition not holding.
 
 #### Scenario: A probe the provider refuses for its credential counts toward the condition
 
@@ -525,24 +534,6 @@ the condition not holding.
   holding
 - **AND** the probe's reading is recorded as usual
 
-### Requirement: A seat whose credential condition is open is probed hourly
-
-While a seat's credential condition is open, a seat that names a token SHALL be probed once an
-hour, whether or not it has an unexpired reading, unless *A seat that could not be used is not
-probed* or *A seat at or past its own line is not probed* keeps it from being probed.
-
-#### Scenario: A stopped credential is checked hourly
-
-- **WHEN** a seat's credential condition is open and it was probed less than an hour ago
-- **THEN** it is not probed again
-- **AND** once an hour has passed it is probed again, with no five-hour back-off
-
-#### Scenario: A stopped credential's probe that gets no event waits only the hour
-
-- **WHEN** a seat's credential condition is open, and a probe of it exits with an error, getting
-  neither a `rate_limit_event` nor an authentication failure
-- **THEN** the seat is probed again once an hour has passed, not after five hours
-
 ### Requirement: A seat probe runs where only the Igor can write
 
 For each seat probe the Igor SHALL create two new, empty directories of mode `0700`, the probe's
@@ -557,6 +548,12 @@ each with a new name that begins with the id and start time of the process makin
   `<state dir>/probes/<role>`, which under the shipped unit is in `/var/lib/igor/probes`
 - **AND** the name of each begins with the id and start time of that `igor serve` process
 - **AND** neither is under the system's temporary directory
+
+### Requirement: The state directory is found from the environment
+
+Igor SHALL find its state directory from its environment, with a default under the user's home where
+the environment names none. The shipped systemd unit and container image SHALL each provide the
+directory.
 
 #### Scenario: The state directory is found from the environment
 
@@ -624,14 +621,14 @@ spawned*, the Igor SHALL log that directory and what failed, since a person has 
 
 A seat probe that is not spawned, because a directory failed the check of *Every directory above a
 seat probe is checked before it is spawned* or its two directories could not be created, SHALL be
-recorded as one that errored: a spend row with cost 0 and no event, and no observation or check
-row.
+recorded as one that errored: a spend row with cost 0 and no event, marked as not spawned, and no
+observation or check row.
 
 #### Scenario: A probe the directory check refuses is recorded, and waits
 
 - **WHEN** the directory check refuses a seat probe
 - **THEN** no observation or check row is recorded
-- **AND** a spend row records the probe with cost 0 and no event
+- **AND** a spend row records the probe with cost 0 and no event, marked as not spawned
 - **AND** the next attempt waits for the hourly limit and the five-hour back-off
 
 #### Scenario: Directories that cannot be made stop the probe
@@ -751,8 +748,9 @@ window the line shut states its crossing, marked approximate* does for a handoff
 ### Requirement: A handoff for a window the line shut states its crossing, marked approximate
 
 Where a window is shut because its reading is at or above the reserve line the gate checks, the
-reading is below 100% and its reset time could be resolved, the hour a handoff states for that window SHALL be the instant the line
-rises past the reading, not the window's reset, and it SHALL be marked approximate.
+reading is below 100% and its reset time could be resolved, the hour a handoff states for that
+window SHALL be the instant the line rises past the reading, not the window's reset, and it SHALL be
+marked approximate.
 
 #### Scenario: A reserve line's crossing is stated, and hedged
 
@@ -790,7 +788,7 @@ figure, and neither a usage figure nor a capacity SHALL be configured.
 #### Scenario: A configured capacity is refused
 
 - **WHEN** a seat declares `capacity_estimate`
-- **THEN** configuration is refused, naming the key, as any key nobody reads is
+- **THEN** the seat's configuration is refused, naming the key, as any key Igor does not read is
 
 ### Requirement: A seat whose token is missing is reported unreadable
 
@@ -985,8 +983,9 @@ A refusal SHALL count as such a reading whether or not it names a model, and nee
 ### Requirement: A reading that shuts its window is the one checked until the reset
 
 As an exception to *The line is checked against the newest unreset reading, a refusal included*,
-where a reading shuts its window until the window resets, as *A newer reading of an instance
-replaces an older one* says, the line SHALL be checked against that reading until then.
+where a reading, one model's included, shuts its window until the window resets, as *A newer reading
+of an instance replaces an older one* says, the reading SHALL count as 100%, and SHALL be the one
+checked against the line until that reset.
 
 #### Scenario: A lower reading after a refusal admits no work
 

@@ -14,8 +14,9 @@
       run, right after the first call's response, and none after later calls. Each worker's
       overshoot is therefore about two runs: the item the gate admits, and nearly all of the run
       before it, spent after its only reading, as seat-budget's decision record says under *The
-      reserve is untouchable*. The captures keep only their events and five `init` fields, so
-      this task, not the captures, records when each event arrived. Ordinary worker runs are 1.1b
+      reserve is untouchable*. Each capture keeps only its events and five `init` fields; the
+      three-call one's `capture_note` line also says when its event arrived. Task 1.1b measures
+      ordinary worker runs
 - [ ] 1.1b On several ordinary worker runs, including one that crosses a warning threshold
       mid-run, record how many `rate_limit_event`s arrive and when. If a run carries an event
       after its first call, correct the overshoot figure in seat-budget's decision record, under
@@ -42,8 +43,8 @@
       built, file *A seat spending extra usage has no headroom* as a follow-up issue, move the
       requirement out of this change's `seat-budget` delta, and tick 4.2 and this task with a
       pointer to the issue. Move to that issue, too, what other requirements say about extra usage: in
-      `seat-budget`, *A newer reading of an instance replaces an older one*, *A seat that could
-      not be used is not probed* and *A role has a seat it can spend when the gate would choose
+      `seat-budget`, *A newer reading of an instance replaces an older one*, *A shut window, or a
+      seat at its own line, holds a seat probe off* and *A role has a seat it can spend when the gate would choose
       one now*
 - [ ] 1.5 Capture a `rejected` event from a real refusal (#57), worker run and triage call, and
       check *A refusal the stream reports is not recorded twice*, *A refusal no stream row records
@@ -203,11 +204,11 @@
       hours got an event or was answered with an authentication failure. Where one
       of these conditions holds a probe off, make the probe as soon as none does (*A seat probe
       that was held off is made once nothing holds it off*). Build
-      the overage exclusion only once 1.4 confirms what `isUsingOverage` means. Until #171's code
-      lands, skip a seat that names no token, since the requirement probes only a seat that names
-      one. #171's code refuses such a seat, so the
-      skip never fires after that. The change that removes the live read also removes this skip,
-      and task 16.4's issue names it
+      the overage exclusion only once 1.4 confirms what `isUsingOverage` means. Skip a seat
+      whose token is not available. Until #171's code lands, also skip a seat that names no
+      token. #171's code refuses such a seat, so this second skip never fires after that. #175's
+      task 1.10, which removes the live `/usage` read, removes this second skip too; task 16.4
+      checks that it does
 - [ ] 6.2 Spawn the probe with the environment written out as `claudeWorker` writes a
       worker's (§6.3.2), as the Igor's own Unix user, not through #175's worker user: `sudo` to the
       worker user resets `HOME` to that user's home, which would undo the empty `HOME` below,
@@ -238,8 +239,9 @@
       this one off; the probe's cost appears in `igor budget`'s spend; the probe runs from an
       empty directory, and refuses one with a `.claude` directory above it (6.9 tests the rest of
       the directory check)
-- [ ] 6.5 `igor budget` names a figure that came from a probe, or says a seat was probed and
-      returned nothing, so an operator can tell a probed seat from an unread one. **May be
+- [ ] 6.5 `igor budget` marks a figure that came from a probe as such, says that a seat was probed and
+      returned nothing, or says that its probe was not spawned and that the log names the cause, so
+      an operator can tell these from a seat nothing has read. **May be
       reworded**
 - [ ] 6.6 Build the probe's intervals as constants, not configuration (*A seat probe's intervals
       are fixed in code*): at most one probe per seat per hour, and the
@@ -269,7 +271,7 @@
       reading, and that reading was at or past the line when taken, it starts no work on the seat
       and selects it for a probe (6.1); the next gate call decides on the probe's reading. A probe
       made at the crossing that records nothing leaves the gate deciding on the old reading,
-      without waiting for another probe. A seat that names no token gets no probe, and the gate decides on its old reading too.
+      without waiting for another probe. A seat that names no token, or one that is not available, gets no probe, and the gate decides on its old reading too.
       A probe made within the hour before the crossing that recorded an observation leaves the
       seat held, not drawn on, until the hourly limit (6.6) allows the crossing probe. One that
       recorded no observation counts as the crossing probe: at the crossing the gate decides on
@@ -283,7 +285,7 @@
       each probe, make two new directories of mode `0700` with `mkdtemp`, each name prefixed with
       the process's id and start time, in `<state dir>/probes/<role>`. The start time lets a
       container whose `igor serve` is always PID 1 tell its own probes from a crashed start's. `<state dir>` is the state directory as the
-      scenario *The state directory is found from the environment* finds it, as #216
+      requirement *The state directory is found from the environment* finds it, as #216
       (`lore-search`) also defines it in `graceful-handoff`, and `<role>` is the role of the `igor serve` process making the probe, though
       the probe is made for no role. Until #175's code runs workers as a separate Unix user, a
       worker runs as the Igor's user and could plant a file in any directory the check walks,
@@ -298,7 +300,7 @@
       user, has the group or other write bit set, or holds an entry named `.claude`,
       `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md` or `.mcp.json`. Refuse the probe too where its own two
       directories cannot be made. A refused probe spawns
-      nothing, writes a spend row with cost 0 and no event (6.3), writes no observation and no
+      nothing, writes a spend row with cost 0 and no event, marked as not spawned, writes no observation and no
       check row, and logs the directory and the condition it failed. 6.8 treats a refused
       crossing probe as one that recorded nothing.
       Add `StateDirectory=igor` to `deploy/igor.service`. Where the container image exists (#192, `deploy-image`), its

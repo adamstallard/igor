@@ -2,10 +2,11 @@
 
 ### Requirement: A seat probe counts toward its seat's credential condition, and clears it when it gets an event
 
-A seat probe refused for authentication SHALL count as one recorded occurrence of
-`seat:<id>:credential`, as a refused run does, only while the seat's credential condition does not
-stop the seat. A seat probe that gets a `rate_limit_event` SHALL clear the seat's open credential
-condition at once, with no cooldown or item to test it.
+While a seat's credential condition does not stop the seat, a seat probe refused for authentication
+SHALL count as one recorded occurrence of `seat:<id>:credential`, as a refused run does. It counts
+even though other occurrences are causes of a handoff and a probe hands nothing off. A seat probe
+that gets a `rate_limit_event` SHALL clear the seat's open credential condition at once, with no
+cooldown or item to test it.
 
 #### Scenario: A seat probe's refusal counts as a refused run
 
@@ -32,8 +33,9 @@ condition at once, with no cooldown or item to test it.
 ### Requirement: An open credential condition's next test may be a seat probe
 
 While a seat's credential condition is open, a report of when it is next tested SHALL name the end
-of its cooldown. Where `seat-budget`'s *A seat whose credential condition is open is probed hourly*
-has the seat probed before the cooldown ends, the report SHALL name that probe instead.
+of its cooldown. Where `seat-budget`'s *A seat nothing has read is probed on the Igor server with
+its own token* makes a probe of the seat due for that condition before the cooldown ends, the report
+SHALL name that probe instead.
 
 #### Scenario: The next test reported is the sooner of the probe and the cooldown
 
