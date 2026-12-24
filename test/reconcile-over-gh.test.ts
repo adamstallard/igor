@@ -1254,6 +1254,22 @@ describe('a quiet proposal is nudged once per quiet spell', () => {
     ])
   })
 
+  // @scenario lore-review: A bot's label is activity
+  it('nudges again once a bot labels the pull request and it goes quiet again', async () => {
+    const dir = store()
+    quietProposal(5, '2026-01-05T10:00:00Z')
+
+    await runAt(dir, '2026-02-01T09:00:00Z')
+    // A label adds no comment: all the list of pull requests shows is a later `updated_at`.
+    for (const pull of pulls) pull.updated_at = '2026-02-03T08:00:00Z'
+    await runAt(dir, '2026-02-05T09:00:00Z')
+    expect(nudges()).toHaveLength(1)
+    await runAt(dir, '2026-02-20T09:00:00Z')
+
+    expect(nudges()).toHaveLength(2)
+    expect(nudges()[1]?.body).toContain('quiet-since=2026-02-03')
+  })
+
   // @scenario lore-review: Ignored forever
   it('never nudges again a proposal nobody answers, and goes on reporting it', async () => {
     const dir = store()

@@ -70,6 +70,11 @@ Explicitly out of scope:
 - **Reaching a store reviewer who is not subscribed to the pull request.** The nudge names them;
   it cannot notify them without an @mention, which `lore-review` forbids for good reason.
 - **Re-nudging a proposal nobody ever answers.** Deliberate, and the honest cost of not muting.
+- **Making a deleted rejection record stay deleted in every case** —
+  [#270](https://github.com/adamstallard/igor/issues/270). The nudge tells a reviewer that deleting
+  the record lets the candidate be proposed again. Reconciliation can still write a deleted record
+  back when it rereads the merged pull request that rejected the candidate. It rereads one until a run
+  has seen the record in place and has saved a note that this pull request is finished.
 
 ## Capabilities
 

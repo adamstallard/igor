@@ -6,6 +6,15 @@
   to need `issues: write`, which would also let the job open issues. It does not:
   `pull-requests: write` governs a comment on a pull request.
   Evidence: a workflow holding only `contents: write` and `pull-requests: write` posted the nudge on a private repository, measured with the template on 2026-10-12, [31a5ddad](https://github.com/adamstallard/igor/commit/31a5ddad)
+- **Rationale: A nudge is recognized by its content, not its author.**
+  Whoever runs reconciliation posts the nudge under their own account, the merge-triggered job or a
+  person, so matching on one account would miss a nudge that another posted, and the proposal would get
+  a second one. A nudge starts with a marker, a hidden line holding the day the proposal went quiet, and
+  anyone who can comment can post a comment that starts with one. Reconciliation then takes that comment for its nudge: it
+  posts none for that quiet spell, so the assignees miss one reminder, and its stale line gives the day
+  the marker names. New activity starts another quiet spell, which gets a nudge of its own.
+  Evidence: the merge-triggered job posted the nudge as `github-actions[bot]`, measured on 2026-10-12, [31a5ddad](https://github.com/adamstallard/igor/commit/31a5ddad)
+  Evidence: a run by a person posts through `gh` with that person's own login, [src/gh.ts](../../../src/gh.ts)
 - **Rationale: A nudge is not activity on the proposal.**
   A proposal nudged within the window looks active by its date. Reconciliation still finds it, with
   one read of the repository's comments. The read starts at the oldest `updated_at` among the open

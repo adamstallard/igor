@@ -5,8 +5,6 @@
 Where reconciliation finds an open proposal that has gone quiet past the window, it SHALL post a
 comment on that pull request saying so, called its *nudge*. It SHALL do so whether the destination's
 merge-triggered job or a person runs it, because the assignees are owed the same notice either way.
-The window is measured from the instant of the proposal's last activity, not from the start of that
-day.
 
 #### Scenario: Quiet proposal reached from the merge-triggered job
 
@@ -17,15 +15,10 @@ day.
 
 #### Scenario: Quiet proposal reached from a terminal
 
-- **WHEN** a person runs reconciliation and it finds the same quiet proposal
+- **WHEN** a person runs reconciliation, and it finds an open proposal that is quiet past the window
+  and carries no nudge
 - **THEN** the comment is posted just as the job would have posted it
 - **AND** the stale line is still printed to stdout
-
-#### Scenario: Activity late in a day counts from its instant
-
-- **WHEN** a proposal's last activity was late in a day, and less than the window has passed since
-  that instant
-- **THEN** no comment is posted, though the window has passed since the start of that day
 
 ### Requirement: Reconciliation opens nothing to report a quiet proposal
 
@@ -38,11 +31,11 @@ further permission that would let the job open items.
 
 - **WHEN** the template's permissions are read
 - **THEN** they allow commenting on a pull request
-- **AND** grant nothing that would let the job open an issue
+- **AND** grant nothing that would let the job open an issue or a discussion
 
 ### Requirement: The nudge mentions nobody
 
-The comment MUST NOT @mention anyone, as a proposal's pull request body MUST NOT. The assignees need
+The comment MUST NOT @mention anyone. The assignees need
 no mention, because assignment already subscribes them to the pull request and its comments.
 
 #### Scenario: Nobody is mentioned
@@ -75,10 +68,9 @@ the comment serves the assignees.
 
 ### Requirement: One nudge per quiet spell, and the comment is the record
 
-A quiet spell starts at the proposal's last activity. Reconciliation SHALL comment at most once per
-quiet spell, though it runs on every merge and whenever a person invokes it, because people come to
-ignore an announcement that repeats. *Runs that overlap may each nudge* and *A deleted nudge counts
-as never posted* are the exceptions. Whether it has already commented SHALL be read back from the
+Reconciliation SHALL comment at most once per quiet spell, though it runs on every merge and whenever
+a person invokes it, because people come to ignore an announcement that repeats. The requirement
+*Runs that overlap may each nudge* gives the one exception. Whether it has already commented SHALL be read back from the
 pull request's own comments, not from a note kept anywhere else.
 
 #### Scenario: Many runs, one comment
@@ -90,19 +82,6 @@ pull request's own comments, not from a note kept anywhere else.
 
 - **WHEN** a person reconciles after the merge-triggered job has already nudged a proposal
 - **THEN** no second comment is posted
-
-### Requirement: A deleted nudge counts as never posted
-
-Where somebody deletes a nudge, reconciliation SHALL treat it as never posted, because no comment
-shows it. Posting that nudge had moved the pull request's last update, so the proposal then counts as
-quiet from when the nudge was posted, and reconciliation nudges again once the window has passed from
-that time.
-
-#### Scenario: The nudge was deleted
-
-- **WHEN** somebody deletes the nudge from the pull request, and the window passes, counted from when
-  that nudge was posted, with no further activity
-- **THEN** a later run posts a nudge
 
 ### Requirement: Runs that overlap may each nudge
 
@@ -132,10 +111,17 @@ actor and a person's local invocation comments as that person.
 
 ### Requirement: A nudge is not activity on the proposal
 
-Posting a nudge moves the pull request's activity timestamp, but reconciliation SHALL NOT count a
-nudge as activity on the proposal. The report SHALL go on treating the proposal as quiet, and SHALL
-state when it went quiet, never when it was nudged. While a nudge is still on the pull request, no
-quiet spell SHALL be measured from it.
+A proposal's *last activity* SHALL be the instant GitHub gives for its pull request's last update.
+Posting a nudge is such an update, so where the newest nudge still there was posted at that instant,
+the last activity SHALL be the one before that nudge, whose day the nudge states. The last activity
+starts a *quiet spell* and the window, and the report SHALL give its day as the day the proposal went
+quiet.
+
+#### Scenario: Activity late in a day counts from its instant
+
+- **WHEN** a proposal's last activity was late in a day, and less than the window has passed since
+  that instant
+- **THEN** no comment is posted, though the window has passed since the start of that day
 
 #### Scenario: A nudge does not make a proposal look active
 
@@ -143,12 +129,26 @@ quiet spell SHALL be measured from it.
 - **THEN** the run still reports it as quiet
 - **AND** states the date it went quiet, not the date of the nudge
 
+#### Scenario: The nudge was deleted
+
+- **WHEN** somebody deletes the nudge from the pull request, and the window then passes from the last
+  update GitHub gives
+- **THEN** a later run posts a nudge, because no nudge is left to show that the update was not activity
+
+### Requirement: Any update but a nudge is activity
+
+Whatever moves the time GitHub gives for the pull request's last update SHALL count as activity, except
+a nudge. A bot's label counts too, because GitHub's list of pull requests does not say who acted.
+
+#### Scenario: A bot's label is activity
+
+- **WHEN** a bot labels a quiet proposal that was nudged, and the window passes from that label
+- **THEN** a run posts a second nudge
+
 ### Requirement: A second nudge needs a new quiet spell
 
-A second nudge SHALL follow only where the pull request has been active at an instant strictly later
-than the last nudge's, and has then gone quiet past the window again. Apart from a nudge, activity is
-anything that moves the time GitHub gives for the pull request's last update, such as a bot's label,
-because GitHub's list of pull requests does not say who acted.
+Where a proposal carries a nudge, another SHALL follow only where the proposal's last activity is
+strictly later than the newest one, and the window has passed since that activity.
 
 #### Scenario: Answered, then quiet again
 
@@ -158,7 +158,7 @@ because GitHub's list of pull requests does not say who acted.
 
 #### Scenario: Ignored forever
 
-- **WHEN** nobody responds to a nudge for a year
+- **WHEN** nothing but the nudge has updated the pull request for a year
 - **THEN** no further comment is ever posted
 - **AND** the proposal continues to be reported to stdout on every run
 
