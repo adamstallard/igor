@@ -114,13 +114,12 @@ the sentence is for whoever is watching the run; widening one must not cost the 
 candidate stays reachable by a later cycle unless the limit on how many are kept, described below,
 drops it, and the failure entry is not the only record the cycle leaves of it.
 
-**Where another call about the same source's candidates returned a verdict in that cycle, the failed
-candidate is carried by id, and the mark advances normally.** The alternative, holding the
-source's mark below the failed candidate, would make later cycles triage decided candidates again.
-Triage takes candidates oldest first, so the ones decided after the failed one are newer than it, and
-a mark below the failed candidate would be below those too.
+**Where another candidate of the same source, updated at the same time or later, got a verdict in that
+cycle, the failed candidate is carried by id, and the source's mark advances normally.** The alternative, holding
+the source's mark below the failed candidate, would make later cycles triage the decided one again,
+since a mark below the failed candidate is below everything newer.
 
-So where the source had a verdict, the mark advances over everything the cycle examined, and the candidate is carried **by id** in
+So in that case the mark advances over everything the cycle examined, and the candidate is carried **by id** in
 the discovery state beside the marks, re-offered next cycle regardless of the mark and cleared once
 a cycle claims it, or skips it for good rather than only to wait. This is the shape `reconcile`
 already uses for unfinished pull requests in `pending`, and `docs/architecture.md` §5.0.2
@@ -130,19 +129,24 @@ mark has here: it *"abandons nothing while re-reading everything newer, every ru
 carrying by number is *"the same standing condition at a constant price rather than at the price of
 the bound."*
 
-**Where every call for a source failed, its mark stays where it is.** That is what an outage of the
-model provider looks like. An outage then loses no candidate, and no candidate is triaged twice, since
-none was decided. The design has one cost, outside an outage: if as many candidates as a cycle may ask
-about all fail every time because of their own content, no cycle gets past them until one is edited or
-closed. Each cycle's record names them.
+**Where the failed candidate is newer than every candidate of its source that got a verdict, the mark
+stays below it instead.** Holding the mark there makes no cycle triage a decided candidate again. An outage of the model provider
+falls in this case: triage takes the oldest first, so once calls start to fail, every failed candidate is
+newer than those already decided. So an outage that lasts to the end of the cycle loses no candidate.
+
+The design has two costs. One is a shorter outage, after which later calls of the same cycle return
+verdicts: its failed candidates are carried, and the limit below drops and reports any beyond it. The
+other is outside an outage. A cycle asks about a limited number of candidates, the oldest first. If that
+many of the oldest all fail every time because of their own content, no cycle gets past them until one is
+edited or closed. Each cycle's record names them.
 
 **The carried record is bounded, and the requirement says what happens at the bound.** Without one,
 a candidate that fails deterministically — its own content is what the call chokes on — never
 clears, and those accumulate one per broken item into state that only grows, while the cycle's
 triage capacity fills with candidates that will fail again. The requirement bounds both: how many
 are carried, and how much of a cycle they may take, so a cycle still reaches candidates it has never
-triaged. What is shed is what has been carried longest, and the cycle reports what it stopped
-carrying where a person sees it — a candidate that quietly stops being retried is
+triaged. What is shed is what has been carried longest, and the cycle reports what it
+stopped carrying, both where a person sees it and in the cycle's own record — a candidate that quietly stops being retried is
 [#78](https://github.com/adamstallard/igor/issues/78) again with more steps. The numbers are
 provisional and live in `tasks.md`, because no data yet shows how common a candidate that always
 fails is.
@@ -291,8 +295,8 @@ Nothing else is carrying this. If #98 is closed unfixed, half of what #90 decide
   it; and the entry still renders as one line for somebody watching the run.
 - `work-discovery`: a candidate whose triage call failed is recorded as one the cycle reached no
   verdict on and is carried by id past the mark, so a later cycle asks about it again while the
-  candidates beside it that got verdicts are not asked twice; where every call for a source failed,
-  its mark is held instead and nothing is lost; the carried record is bounded, what it
+  candidates beside it that got verdicts are not asked twice; where the failed candidate is newer than every candidate of its source
+  that got a verdict, the mark is held instead; the carried record is bounded, what it
   sheds is reported, and carried candidates never crowd out candidates nothing has triaged.
 - `work-triage`: every decision a cycle records carries the candidate's age and its idleness as
   they stood at the moment of the decision, as numbers readable separately from the reason, on
@@ -311,8 +315,8 @@ Nothing else is carrying this. If #98 is closed unfixed, half of what #90 decide
   for the candidate besides `report.failures`, and `DiscoveryState` gains a bounded per-source list
   of carried candidate ids written in the same document as the marks. The cycle
   records the candidate as untriaged, with a new reason saying that its call failed. The source's
-  mark still advances past it, as it does past a candidate that got a verdict, unless every call for
-  that source failed.
+  mark still advances past it, as it does past a candidate that got a verdict, unless the failed candidate is newer than
+  every candidate of its source that got one.
 - A question `src/adapter.ts:40` deferred to observation becomes answerable from the record. Every
   entry in the `decisions` array gains two numbers, the item's age and its idleness. Each site in
   `recordDecisions` that builds an entry already holds the whole candidate, so nothing extra is

@@ -31,5 +31,7 @@
 - **Rationale: A failed candidate is carried by its id.**
   The alternative is to hold the source's mark below the failed candidate. Triage takes
   candidates oldest first, so those decided after the failed one are newer than it, and a mark below
-  it is below them too. The next cycle would then triage them again, which uses up its calls.
+  it is below them too. The next cycle would then triage them again, which uses up its
+  calls. Where no candidate decided in the cycle is as new as the failed one, holding the mark has no such
+  cost, so in that case the mark is held and the candidate is not carried.
   Evidence: a mark held below candidates already decided cost every cycle as many triage calls as it is allowed, and the backlog never drained, measured in the comment above `survivors.sort(byAge)` in [src/loop.ts](../../../src/loop.ts)

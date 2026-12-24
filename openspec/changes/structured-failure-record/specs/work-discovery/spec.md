@@ -5,13 +5,20 @@
 Where a cycle records a failure of its own to the state branch, the entry SHALL carry whatever
 machine-readable identity the fault arrived with, such as an error code, a response status or an
 exit status, and the origin of the fault: where it was raised, and each place where code re-threw it
-before it was recorded. Both SHALL be readable separately from the sentence a person reads.
+before it was recorded. Both SHALL be readable separately from the sentence a person reads. The
+entry SHALL NOT give a fault an identity it did not arrive with.
 
 #### Scenario: A fault carrying a code
 
 - **WHEN** a cycle records a failure whose fault carried a machine-readable identity
 - **THEN** that identity is readable from the entry on its own
 - **AND** reading it does not require parsing the sentence
+
+#### Scenario: A fault carrying no code
+
+- **WHEN** a cycle records a failure whose fault carried no machine-readable identity
+- **THEN** the entry is still recorded, with the origin of the fault
+- **AND** no identity is invented for it
 
 #### Scenario: A cycle's own faults are what is governed
 
@@ -47,9 +54,9 @@ nothing else.
 ### Requirement: Igor writes a failure entry's sentence itself
 
 The sentence SHALL say what Igor was doing when the fault arrived and name what it was doing it to,
-such as a source, a seat or an item's id. It SHALL NOT hold any of the fault's own message, because a
-message can quote an item's text or a role's instructions, and anyone who can read the repository can
-read the state branch.
+such as a source, a seat or an item's id. It SHALL NOT hold any of the fault's own message, because
+a message can quote an item's text or a role's instructions, and anyone who can read the repository
+can read the state branch.
 
 #### Scenario: A model's answer cannot be read
 
@@ -87,17 +94,6 @@ unknown.
 - **AND** where code wrapped the string in an error, the entry does not give that code's place as where
   the fault was raised
 
-### Requirement: A fault with no identity is recorded without one
-
-Where a cycle records a fault that arrived with no machine-readable identity, the entry SHALL still
-carry the fault's origin, and SHALL NOT give the fault an invented identity.
-
-#### Scenario: A fault carrying no code
-
-- **WHEN** a cycle records a failure whose fault carried no machine-readable identity
-- **THEN** the entry is still recorded, with the origin of the fault
-- **AND** no identity is invented for it
-
 ### Requirement: A fault reaches the record with its origin intact
 
 A fault SHALL reach the record with its origin intact. Where it is re-thrown or re-described on the
@@ -107,7 +103,7 @@ record can hold only what reached it.
 #### Scenario: A fault wrapped before it was recorded
 
 - **WHEN** a fault is re-thrown or re-described between where it was raised and where it is recorded
-- **THEN** the entry names where it was raised, not only where it was last re-thrown
+- **THEN** the entry names where it was raised, and every place that re-threw it
 - **AND** the identity the original carried is readable from the entry
 
 ### Requirement: A recorded failure still yields one line for a live reader
@@ -124,8 +120,8 @@ prints as it runs is not on the state branch.
 ### Requirement: A failed triage call leaves the candidate in the pool
 
 Where a cycle makes a triage call about a candidate and that call fails, the candidate SHALL remain
-among those a later cycle triages, though nothing about the item has changed. This is an exception to
-*Watermarks reduce reconsideration without governing it*, under which an item seen once is not
+among those a later cycle triages, though nothing about the item has changed. This is an exception
+to *Watermarks reduce reconsideration without governing it*, under which an item seen once is not
 triaged again until it changes. *The number of carried candidates is bounded* and *A run that looks
 back leaves carrying alone* limit it.
 
@@ -150,22 +146,37 @@ back leaves carrying alone* limit it.
 - **AND** it is recorded as untriaged and holds its source's mark back, as *A candidate left untriaged
   is not a candidate triage decided about* requires
 
+### Requirement: A failed candidate is carried by its id
+
+Where a source's watermark, its *mark*, advances past a candidate whose triage call failed, the
+candidate SHALL be *carried*: the cycle SHALL keep its id on the state branch beside the source's
+mark, under the same key, which is what tells one source's mark from another's there. The cycle
+SHALL change no candidate carried under a key that belongs to none of its own sources.
+
+#### Scenario: Another source's carried candidates are left alone
+
+- **WHEN** a cycle saves the marks of its own sources, and candidates are carried under a key that is
+  not one of theirs
+- **THEN** those candidates are still carried afterwards
+
 ### Requirement: A failed triage call is recorded as no verdict
 
 Where a triage call about a candidate fails, the cycle SHALL record that it reached no verdict on
-that candidate, with a reason that holds none of the fault's message. The failure entry MUST NOT be the only record the cycle leaves of
-that candidate, and the candidate MUST NOT be recorded as decided about.
+that candidate, with a reason that holds none of the fault's message. The failure entry MUST NOT be
+the only record the cycle leaves of that candidate, and the candidate MUST NOT be recorded as
+decided about.
 
 #### Scenario: The failure entry is not the whole record
 
 - **WHEN** a candidate's triage call fails
 - **THEN** the cycle records that no verdict was reached on that candidate, and why
+- **AND** that reason holds no part of the fault's message
 - **AND** nothing records it as skipped, out of lane, or otherwise decided about
 
 ### Requirement: A preview keeps no candidate for a later cycle
 
-A preview, which is a cycle run only to show what it would claim, SHALL store no carried candidate and
-clear none, and SHALL write no failed triage call to the state branch.
+A preview, which is a cycle run only to show what it would claim, SHALL store no carried candidate
+and clear none.
 
 #### Scenario: A triage call fails in a preview
 
@@ -179,8 +190,8 @@ clear none, and SHALL write no failed triage call to the state branch.
 
 ### Requirement: A run that looks back leaves carrying alone
 
-A run told to look back a number of days, instead of from the stored marks, saves no mark, so it SHALL
-store no carried candidate and clear none.
+A run told to look back a number of days, instead of from the stored marks, saves no mark, so it
+SHALL store no carried candidate and clear none, because the two are saved in one write.
 
 #### Scenario: A triage call fails in a run that looks back
 
@@ -188,32 +199,40 @@ store no carried candidate and clear none.
 - **THEN** its record holds the failure
 - **AND** the marks and the carried candidates are as they were before the run
 
-### Requirement: The source mark advances past a failed triage call
+### Requirement: A failed candidate older than a decided one is passed
 
-Where a triage call failed in a cycle that saves its marks, and another call about a candidate of
-the same source returned a verdict, the source's watermark, its mark, SHALL advance as though the
-failed call had returned a verdict too, so no candidate the cycle decided about is asked about a
-second time.
+Where a triage call failed in a cycle that saves its marks, and another candidate of the same
+source, updated at the same time or later, got a verdict, the source's mark SHALL advance as though
+the failed call had returned a verdict too, so that no candidate the cycle decided about is asked
+about a second time.
 
 #### Scenario: The mark still advances over a cycle that had a failure
 
-- **WHEN** a source's triage calls in a cycle include one that failed and one that returned a verdict,
-  and nothing else holds that source's mark back
+- **WHEN** a source's triage calls in a cycle include one that failed and one about a newer candidate that returned a
+  verdict, and nothing else holds that source's mark back
 - **THEN** the mark advances over everything the cycle examined, the failed candidate included
 - **AND** that candidate is the only one the next cycle triages again because of the failure
 
-### Requirement: A source whose triage calls all failed keeps its mark
+### Requirement: A failed candidate newer than any decided one holds the mark
 
-Where every triage call that a cycle made about a source's candidates failed, and the cycle saves its
-marks, the source's mark SHALL stay below each of those candidates that was not already carried, and the cycle
-SHALL NOT start to carry them, because an outage of the model provider can fail more candidates than
-may be carried.
+Where a triage call failed in a cycle that saves its marks, and no candidate of the same source
+updated at the same time or later got a verdict, the source's mark SHALL stay below the failed
+candidate, unless that candidate was already carried. The cycle SHALL NOT start to carry that
+candidate, because an outage of the model provider can fail more candidates than may be carried.
 
 #### Scenario: The model provider is down
 
 - **WHEN** every triage call a cycle makes fails, and more fail than the bound on carried candidates
   keeps
 - **THEN** the next cycle offers every one of those candidates again
+- **AND** no candidate is shed
+
+#### Scenario: The model provider goes down partway through a cycle
+
+- **WHEN** a cycle's first triage call about a source's candidates returns a verdict, and every later
+  one fails, more of them than the bound on carried candidates keeps
+- **THEN** the next cycle again offers every candidate whose call failed, and not the one that got the
+  verdict
 - **AND** no candidate is shed
 
 #### Scenario: Another source got a verdict
@@ -237,24 +256,11 @@ may be carried.
   in the order or stops its call failing, or one of them is closed or no longer returned by its
   source's query
 
-### Requirement: A failed candidate is carried by its id
-
-Where a source's mark advances past a candidate whose triage call failed, the candidate SHALL be
-*carried*: the cycle SHALL keep its id on the state branch beside the source's mark, under the same
-key, which is what tells one source's mark from another's there. The cycle SHALL change no candidate
-carried under another key.
-
-#### Scenario: Another source's carried candidates are left alone
-
-- **WHEN** a cycle saves the marks of its own sources, and candidates are carried under a key that is
-  not one of theirs
-- **THEN** those candidates are still carried afterwards
-
 ### Requirement: A carried candidate is offered from its source's query
 
 Where a source's query returns a carried candidate, the cycle SHALL offer it to triage although the
-mark has passed it. Where the query succeeds and does not return it, the cycle SHALL stop carrying it,
-because the query says which items the source offers.
+mark has passed it. Where the query's result is complete and the candidate is not in it, the cycle
+SHALL stop carrying it, because the source no longer offers the item.
 
 #### Scenario: A carried candidate is offered although the mark has passed it
 
@@ -273,13 +279,18 @@ because the query says which items the source offers.
 - **WHEN** a source's query fails in a cycle
 - **THEN** every candidate carried for that source is still carried
 
+#### Scenario: The tracker cuts the result off
+
+- **WHEN** more items match a source's query than the tracker returns for one search, and a carried
+  candidate is not among those returned
+- **THEN** the candidate is still carried
+
 ### Requirement: A carried candidate never holds the source mark
 
 A carried candidate SHALL NOT hold its source's mark back, whatever keeps a cycle from triaging or
-claiming it, because pulling the mark back below it would make later cycles triage again every item decided since
-then.
-This is an exception to *A candidate left untriaged is not a candidate triage decided about* and to
-*Watermarks reduce reconsideration without governing it*.
+claiming it, because pulling the mark back below it would make later cycles triage again every
+decided item that is newer than it. This is an exception to *A candidate left untriaged is not a
+candidate triage decided about* and to *Watermarks reduce reconsideration without governing it*.
 
 #### Scenario: No seat can pay when a carried candidate is offered
 
@@ -295,9 +306,8 @@ This is an exception to *A candidate left untriaged is not a candidate triage de
 ### Requirement: Losing the carried record loses its candidates
 
 Losing the record of carried candidates from the state branch SHALL cost no more than those
-candidates, each of which no cycle triages again until its item changes. This is an exception to
-*State is a cache and correctness never depends on it*, under which losing state costs only repeated
-calls.
+candidates, each of which might not be triaged again until its item changes. This is an exception to
+*State is a cache and correctness never depends on it*.
 
 #### Scenario: All discovery state is lost
 
@@ -307,10 +317,10 @@ calls.
 
 ### Requirement: A carried candidate clears once a cycle decides about it
 
-A candidate SHALL stop being carried as soon as a cycle claims it, the tracker refuses the claim, or
-triage decides to skip it. It SHALL stop too where one of the checks a cycle makes before triage skips the
-candidate for a reason that would not hold the mark back for a candidate that is not carried, such
-as the item being closed.
+A candidate SHALL stop being carried as soon as a cycle claims it, triage decides to skip it, or the
+tracker refuses the claim, unless a refusal of that kind, for any candidate, holds the source's
+mark. It SHALL stop too where one of the checks a cycle makes before triage skips the candidate for
+a reason that never holds a mark back, such as the item being closed.
 
 #### Scenario: A carried candidate clears when something is decided about it
 
@@ -321,8 +331,9 @@ as the item being closed.
 
 #### Scenario: The tracker refuses the claim
 
-- **WHEN** triage chooses a carried candidate, and the tracker refuses the claim
-- **THEN** the candidate stops being carried, as the mark passes any item whose claim was refused
+- **WHEN** triage chooses a carried candidate, the tracker refuses the claim, and a refusal
+  of that kind does not hold a source's mark
+- **THEN** the candidate stops being carried
 
 #### Scenario: A carried candidate is chosen and not claimed
 
@@ -340,31 +351,38 @@ as the item being closed.
 
 The number of candidates carried SHALL be bounded, because a candidate whose own content reproduces
 the fault never reaches a decision. Where the bound sheds a candidate, it SHALL shed the one carried
-longest, rather than one whose call began failing recently.
+longest and, among those first carried in the same cycle, the one whose item was updated longest
+ago.
 
 #### Scenario: The bound sheds what has been carried longest
 
 - **WHEN** more candidates would be carried than the bound allows
 - **THEN** what is shed is what has been carried longest, not what failed most recently
 
+#### Scenario: More calls fail in one cycle than the bound keeps
+
+- **WHEN** one cycle would start to carry more candidates than the bound allows
+- **THEN** those it sheds are the ones whose items were updated longest ago
+
 ### Requirement: A candidate the bound sheds is reported
 
 Where the bound on carried candidates sheds one, that candidate is lost, because its source's mark
-has already passed it. The cycle SHALL report what it stopped carrying where a person watching the
-run sees it, and SHALL NOT write it only to the cycle's record on the state branch.
+has already passed it. The cycle SHALL report what it stopped carrying both where a person watching
+the run sees it and in the cycle's record on the state branch.
 
 #### Scenario: A shed candidate is reported to whoever watches the run
 
 - **WHEN** the bound sheds a carried candidate
 - **THEN** the cycle reports that it stopped carrying it where a person watching the run sees it
+- **AND** its record on the state branch names the candidate
 
 ### Requirement: Carried candidates do not starve fresh ones
 
 Carried candidates SHALL NOT prevent a cycle reaching candidates it has never triaged. A cycle that
 is offered more carried candidates than its cap on model calls allows SHALL still triage fresh ones,
-though that leaves older carried ones untriaged. This is an exception to *A candidate left untriaged is not a
-candidate triage decided about*, under which a cycle that reaches its cap leaves the newest
-candidates untriaged.
+though that leaves carried ones with older updates untriaged. This is an exception to *A candidate
+left untriaged is not a candidate triage decided about*, under which a cycle that reaches its cap
+leaves the newest candidates untriaged.
 
 #### Scenario: Carried candidates do not starve fresh ones
 
