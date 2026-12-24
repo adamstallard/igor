@@ -56,40 +56,26 @@ force has such a run post.
   hour the run waits
 - **THEN** the claim is released, and no message about the release is posted on the item
 
-### Requirement: Only a hand-over after the merge, by a person with write access, builds a spec merged unapproved
+### Requirement: A hand-over made before a two-phase artifact's merge starts nothing
 
-Where an Igor's phase-one artifact (`two-phase-workflow`) merged carrying no actionable
-approval, a hand-over of its item SHALL direct the Igor to build only where a person with write
-access to the repository made it after the merge, whatever *A person can direct an Igor through
-the holder field* and *A hand-over that waited for work in flight takes effect once it closes*
-say.
+Once an Igor's own two-phase artifact for an item has merged, a hand-over made before
+the merge SHALL direct the Igor to nothing. A later one SHALL direct it as `two-phase-workflow`'s
+*A hand-over is the go for a spec merged unapproved* and *An item whose implementation merged
+starts again only on a new hand-over* have it. Both hold whatever *A person can direct an Igor through the holder field* and *A hand-over
+that waited for work in flight takes effect once it closes* say.
 
 #### Scenario: A hand-over that waited for the spec pull request does not start the build
 
 - **WHEN** a person added the Igor's label while the Igor's phase-one pull request was open,
   and that pull request then merged carrying no actionable approval
 - **THEN** the hand-over does not start phase two, and the Igor asks on the item whether to
-  build the merged specification, as `two-phase-workflow` has it
-
-### Requirement: A hand-over from before an implementation merged does not start the item again
-
-Once an Igor's phase-two artifact for an item has merged, a hand-over of
-that item made before the merge SHALL NOT restart it, an exception to *A
-hand-over that waited for work in flight takes effect once it closes*. One made after the
-merge, by adding the Igor's label on GitHub, SHALL direct the Igor as *A person can
-direct an Igor through the holder field* has it, requiring its maker's write access only where *A hand-over from before a close does not restart a closed pull request's item* does.
+  build the merged specification
 
 #### Scenario: A label that outlived the implementation starts nothing
 
 - **WHEN** a person added the Igor's label to an item, the Igor's implementation for it merged
   after that, and the item is still open with that label
 - **THEN** the Igor does not claim the item
-
-#### Scenario: A label added after the implementation merged directs the Igor
-
-- **WHEN** a person adds the Igor's label to an item after the Igor's implementation for it
-  merged
-- **THEN** the Igor claims the item on the next cycle that finds it, and starts work
 
 ### Requirement: A two-phase reply or review request the loop makes itself needs no claim
 

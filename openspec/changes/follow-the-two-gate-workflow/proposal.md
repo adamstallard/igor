@@ -109,9 +109,9 @@ change builds on it. Four of the ten, as examples:
 
 - This change relies on #120's rules for a file in a run's tree that the run cannot read once it
   has lost its claim: such a run leaves the file out and names it in the comment it posts.
-- This change's `seat-budget` delta states an exception to #143's *`budget_share` is a ceiling,
-  not a reservation* and *The reserve is untouchable*, and this change's `two-phase-workflow`
-  delta states an exception to #143's *Reaching the line ends no worker run under way*.
+- This change's `two-phase-workflow` delta states exceptions to three requirements, in the wording
+  #143 gives them: *`budget_share` is a ceiling, not a reservation*, *The reserve is untouchable* and
+  *Reaching the line ends no worker run under way*.
 - This change's `stuck-conditions` delta relies on #82's *The listing shows each condition as
   its kind defines it* and *An open condition never ends a running service*. This change adds
   two conditions, each the record of a fault that stops an Igor taking work: one for a host
@@ -199,9 +199,6 @@ must fail.
   publishing, because its consistency read (spec-check's read of the change against the other
   specs) waited past its hour for budget or could not be made, ends with no handoff, save one
   `seat-budget` or `stuck-conditions` requires, or, for a seat file a person removed, #171.
-- `seat-budget`: a consistency read's fix round, the archive step, the read after either, and a model call of
-  a step that another change puts before the push, may spend into a seat's reserve and past a
-  role's `budget_share`, so that work already done is not discarded.
 - `stuck-conditions`: each time spec-check's script cannot run, that counts toward a stuck
   condition as a handoff's cause does, though no handoff is posted, so that the Igor stops
   taking items and names the cure; it clears at the start of a cycle that finds the script.
@@ -209,8 +206,8 @@ must fail.
   the first such handoff starts no first run until its role file changes, as when a person
   adds `pr` to its `allow`, or makes drafts available and then edits the file. It still revises open pull requests, and builds merged specifications outside the repositories it recorded under the condition. Neither the
   spec-check nor the drafts condition takes a probe run.
-- `role-config`: a role may declare `workflow: two-phase`, in the key list and as an overriding
-  setting.
+- `role-config`: a role may declare `workflow: two-phase`, a setting that overrides what the role
+  inherits.
 - `surface-adapter`: each tracker adapter supplies a non-closing reference beside its linkage.
 
 ## Impact

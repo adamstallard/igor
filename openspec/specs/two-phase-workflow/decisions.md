@@ -5,7 +5,7 @@
   GitHub accepts an approving review on a draft pull request, so a phase-one pull request can be approved while it is a draft. Every pull request of a role that
   may open only drafts is one, and a role that allows only `draft-pr` can use the workflow. This entry is evidence for the
   draft half of the requirement only.
-  Evidence: on 2026-10-04, in `adamstallard/igor-throwaway-tests`, the App `igor-generalist` opened draft pull request #10; a person's `POST /pulls/10/reviews` with `event=APPROVE` returned `state: APPROVED`, and read back as the App, REST gave one review by a `User` with state `APPROVED` while GraphQL gave `isDraft: true` and `reviewDecision: APPROVED`, [adamstallard/igor-throwaway-tests#10](https://github.com/adamstallard/igor-throwaway-tests/pull/10)
+  Evidence: on 2026-10-04, in `adamstallard/igor-throwaway-tests`, the App `igor-generalist` opened draft pull request #10; a person's `POST /pulls/10/reviews` with `event=APPROVE` returned `state: APPROVED`, and when the App then read the pull request, REST gave it one review by a `User` with state `APPROVED` while GraphQL gave `isDraft: true` and `reviewDecision: APPROVED`, in a private repository, [adamstallard/igor-throwaway-tests#10](https://github.com/adamstallard/igor-throwaway-tests/pull/10)
 - **Rationale: A phase-one artifact says it is a specification and closes nothing.**
   A non-closing mention of an issue in an open pull request's body creates the
   `CROSS_REFERENCED_EVENT` that `inFlightFrom` reads (the adapter function that decides whether
@@ -20,7 +20,8 @@
   and branch* keeps the issue counted as in flight under either.
   Evidence: on 2026-09-28, issue #139 carried a `CROSS_REFERENCED_EVENT` from open pull request #140, which mentions it and holds no closing keyword for it, [adamstallard/igor#139](https://github.com/adamstallard/igor/issues/139)
   Evidence: GitHub's documentation says that merging a linked pull request into the default branch closes its linked issue, [Linking a pull request to an issue](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue)
-  Evidence: on 2026-12-05, merging pull request #25, whose body holds the line `Answers #24`, did not close issue #24: its closed event, 77 seconds later, names no closer, so a person closed it by hand; the pull request's `closingIssuesReferences` was empty before the merge, and the reference made a `CrossReferencedEvent` with `willCloseTarget: false`, [adamstallard/igor-throwaway-tests#25](https://github.com/adamstallard/igor-throwaway-tests/pull/25)
+  Evidence: on 2026-12-05, merging pull request #25, whose body holds the line `Answers #24`, left issue #24 open: a person closed it 77 seconds later, and
+  its closed event names no closer, though the closed event of an issue that a merge closes names the pull request as closer; the pull request's `closingIssuesReferences` was empty before the merge, and the reference made a `CrossReferencedEvent` with `willCloseTarget: false`, in a private repository, [adamstallard/igor-throwaway-tests#25](https://github.com/adamstallard/igor-throwaway-tests/pull/25)
 - **Rationale: The archive is a second step, after the consistency read.**
   The archive comes after the read because spec-check reads an open change: once the change
   is archived, a read finds no change to cover, and a fix round has no deltas to correct.
@@ -39,7 +40,8 @@
   An approval from a person with authority that was current and unanswered at the merge is the
   same go signal that would have started phase two had the artifact stayed open. A question
   would ask for a go that such a person already gave.
-  Evidence: the spec-check skill's `SKILL.md` says, under *The two-phase workflow*, "Merging the spec's pull request before its code, which leaves the base branch with a spec its code does not meet yet, is an exception; the archive still goes in the pull request that completes the code", [shared-skills: spec-check/SKILL.md](https://github.com/adamstallard/shared-skills/blob/main/.agents/skills/spec-check/SKILL.md#the-two-phase-workflow)
+  Evidence: the spec-check skill's `SKILL.md` says, under *The two-phase workflow*, that a build comes by default before the spec's
+  pull request merges, and that "Merging the spec's pull request before its code is allowed as an exception to that default, though the base branch then holds a spec its code does not meet; the archive still goes in the pull request that completes the code", [shared-skills: spec-check/SKILL.md](https://github.com/adamstallard/shared-skills/blob/main/.agents/skills/spec-check/SKILL.md#the-two-phase-workflow)
 - **Rationale: A decision record counts as a path under the specification path.**
   The spec-check skill keeps a capability's decision record outside `openspec/changes/`, and
   has the pull request that proposes a spec edit that record. A phase one confined to
@@ -47,7 +49,7 @@
   pushed such an edit onto a spec pull request, the loop would list the record as a file
   outside the specification and answer an approval with a reply and no build. So a decision
   record counts as part of the specification.
-  Evidence: the spec-check skill's `SKILL.md` says, under *Decision records*, "The record is at `openspec/specs/<capability>/decisions.md`" and "Edit it in the pull request. A pull request that adds or changes decision records (for capabilities it concerns) makes each open change with a delta spec for those capabilities due for a consistency read before review", [shared-skills: spec-check/SKILL.md](https://github.com/adamstallard/shared-skills/blob/main/.agents/skills/spec-check/SKILL.md#decision-records)
+  Evidence: the spec-check skill's `SKILL.md` says, under *Decision records*, "By default a record is `openspec/specs/<capability>/decisions.md`" and "Edit it in the pull request", [shared-skills: spec-check/SKILL.md](https://github.com/adamstallard/shared-skills/blob/main/.agents/skills/spec-check/SKILL.md#decision-records)
 - **Rationale: Work a change leaves undone becomes an issue before the archive.**
   An archived change is no longer listed among the open changes, so a task left unticked in it
   reminds nobody. Filing each such task as an issue, and ticking the task with a pointer to
@@ -57,12 +59,12 @@
   The loop can tell a merge of the base that needed no conflict resolved from one that did, so
   a clean catch-up with the base need not cost the reviewer a second approval. This entry is
   evidence for the merge half of the requirement only.
-  Evidence: on 2026-12-05, with git 2.56.0, in a repository made for the test and since deleted, so that the result is checked by repeating the steps given here, `git merge-tree --write-tree <parent 1> <parent 2>` gave the merge commit's own tree for a clean merge, and a different tree for a merge whose conflict a person had resolved. The repository held two files: one branch changed line 2 of the first, `main` changed the second and was merged cleanly, then `main` changed line 2 of the first and was merged with the conflict resolved by hand, [git-merge-tree](https://git-scm.com/docs/git-merge-tree)
+  Evidence: on 2026-12-24, with git 2.56.0, in a repository made for the test (it is deleted; to check the result, repeat the steps below), `git merge-tree --write-tree <parent 1> <parent 2>` gave the merge commit's own tree for a clean merge, and a different tree for a merge whose conflict a person had resolved. The repository held two files: one branch changed line 2 of the first, `main` changed the second and was merged cleanly, then `main` changed line 2 of the first and was merged with the conflict resolved by hand, [git-merge-tree](https://git-scm.com/docs/git-merge-tree)
 - **Rationale: A revision after the archive says that no read covers it.**
   spec-check's script names what is due a read: an open change, or a decision record. After
   the archive there is no open change, so the script never names an edited capability's spec,
   and nothing would start a read of it.
-  Evidence: on 2026-12-05, on the branch of pull request #150, a read of the change `follow-the-two-gate-workflow` was recorded and `openspec archive` then run, which wrote that change's requirements into the specs of eight capabilities; `spec_check.py sign --read subagent` on that tree printed a value naming `openspec/specs/two-phase-workflow/decisions.md` and none of those specs, and the skill's `SKILL.md` says of that command "it names them, or says `no read due`", [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150)
+  Evidence: on 2026-12-24, in a scratch clone of the branch of pull request #150, a read of the change `follow-the-two-gate-workflow` was recorded and `openspec archive` then run, which wrote that change's requirements into the specs of eight capabilities; `spec_check.py sign --read subagent` on that tree printed a value naming the two decision records the branch edits, `openspec/specs/two-phase-workflow/decisions.md` and `openspec/specs/stuck-conditions/decisions.md`, and none of those specs, [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150)
 - **Rationale: A read follows the archive wherever spec-check's script reports one due.**
   A read recorded before the archive names the change. The archive removes the change. The
   script then asks, for each decision record the branch edits, whether a read was recorded
@@ -70,7 +72,7 @@
   skill's CI check on a pull request runs the same script, so a pull request that carries an
   archive, on a branch that edits a decision record, would fail that check without a second
   read.
-  Evidence: the same run on 2026-12-05 as in the entry above: after a recorded read and then `openspec archive`, the script's value named `openspec/specs/two-phase-workflow/decisions.md` as still to be read, [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150)
+  Evidence: the same run on 2026-12-24 as in the entry above: after a recorded read and then `openspec archive`, the script's value named the two decision records the branch edits as still to be read, [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150)
 - **Rationale: A two-phase run holds back its texts until its last model step.**
   A two-phase run goes on past its first worker to a read, a fix round and, at phase two, an
   archive step. Under #216, any of them can flag the run, and a flagged run's texts are then
@@ -95,7 +97,7 @@
   then start no revision, and nobody would be told. The loop asks the reviewer again and says why, as it does for an approval
   that a read's commit ended.
   Rejected: acting on the review first, which needs a second run beside the one under way.
-  Evidence: the same read on 2026-12-05 found that an archive commit made after a run's push lands after a review submitted meanwhile, and that the change's own rule on when a review is current then leaves a change request that starts no revision ([adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150), the same unpublished report).
+  Evidence: a consistency read of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) on 2026-12-05, whose report is not published, found that a run's archive commit lands after a review submitted meanwhile, and that a change request so ended starts no revision.
 - **Rationale: The steps that follow a mention's run are answering too.**
   A mention started them, so the bounds on what answering mentions may spend cover them,
   up to the run's end.
@@ -293,8 +295,8 @@
   sweep for abandoned branches.
   Evidence: the root-cause review of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150)'s rounds 59 to 61, at d0c8372e, traced about seventeen of their findings to that window; the earlier reads, at 7ad5939c and 971a78a7, found a start-over trigger catching a lost-claim phase two and a killed run's own push ending its approval.
 - **Rationale: A follow-up issue notifies nobody and is filed once.**
-  The run record lists the follow-up issues, and the loop files them only after the run's push,
-  when the flag is final and the run has pushed, logging each against the record; the
+  The run record lists the follow-up issues, and the loop files them only after the run's push, when #216
+  (`lore-search`) can no longer flag the run and so withhold its texts. The loop logs each issue it files as a row of the record; the
   commit linking them in the archived tasks follows, pushed on its own. A run that ends without
   publishing files none, and a run killed between filings leaves the rest to a later cycle's
   late finish, which files only the issues the record lists with no URL logged. So each issue is
@@ -348,18 +350,16 @@
 - **Rationale: A run whose texts may not be kept writes its record without them.**
   Where a run's texts draw on a source more private than the state branch's readers, its record
   still names the commit, the phase and whom to ask, which the phase test and the late request
-  need. Without the texts no late finish can make the writes, so where the run is killed after
-  its push, its item is started over.
+  need. Without the texts no late finish can make the writes that need them, and the
+  item cannot start over either: the push already ended the review the run answered, and a phase two's push put its
+  artifact past phase one. So a person is told which writes are left.
   Rejected: such a run writing no record, which would leave the phase unknown after its push
   where the run was killed or lost its claim.
   Evidence: the split read of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at 55c00240 found #216's private-answer runs writing records without their content.
 - **Rationale: A two-phase run records each model step's cost as the step ends.**
   `seat-budget` charges spend to the seat and the window it was spent in, and the gate admits a
-  run's later steps against what is already recorded. A row per step, written as it ends with
-  its own seat and time, gives both; a kill loses only the step under way. A run's outcome row
-  names the seat of its first worker step, the seat the gate admitted the run on, while a
-  condition row about a seat names the seat its step ran on, since `stuck-conditions` counts a
-  seat's occurrences from rows that name that seat.
+  run's later steps against what is already recorded. A row per step, written as the step ends with its own seat and time, lets spend be
+  charged and the gate see it at once; a kill loses only the step under way.
   Rejected: one write of the run's cost as it ends, which charges every step to one seat and
   time, leaves the gate blind to the run's spend while it goes on, and loses a killed run's
   spend.
@@ -393,3 +393,19 @@
   Rejected: handing the item back and deferring it until a person answers, though no person is
   needed.
   Evidence: at commit [9594a11b](https://github.com/adamstallard/igor/pull/150/commits/9594a11b) of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150), the change's requirement *A run whose text its step refuses has failed before it published* has a run whose step "cannot be run" push nothing and its item deferred, and at that commit a step the gate refused counted as one that cannot be run.
+- **Rationale: A call admitted with the run before it may spend into the reserve.**
+  A refused fix round discards its read, and the run, or its start-over, makes the read again,
+  so a seat that admits a read and then refuses the fix round spends a read on every try and
+  never finishes one. Likewise, a step that runs after the worker and before the push makes
+  model calls of its own, and a gate that admitted the worker and then refuses the step leaves
+  finished work that cannot be published, so a later cycle runs the whole worker again to get
+  back to the same step. The gate therefore admits such a call on any seat with headroom, as it does any call, and where
+  there is none, on the seat of the model run before it (for the read after a fix round,
+  the seat of the read before that fix round). There the call can spend into the reserve and past the role's `budget_share`. The archive step and the read after
+  the archive are admitted the same way, so a reserve the fix round spent into does not then
+  refuse them and throw the run's finished work away. A seat at 100% of a window still refuses,
+  since the gate treats such a seat as spent until its window resets.
+  Rejected: leaving the repeated reads, and letting the gate refuse one of these calls as it refuses
+  any other, which repeats the worker's run.
+  Evidence: at commit [bd6239e6](https://github.com/adamstallard/igor/pull/150/commits/bd6239e6) of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150), the change's requirement *A read the budget does not admit waits, with nothing posted* has the loop "discard the attempt, with any edit the fix round made" where the gate refuses a fix round.
+  Evidence: at commit [9594a11b](https://github.com/adamstallard/igor/pull/150/commits/9594a11b) of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150), the change's requirement *A run whose text its step refuses has failed before it published* has a run whose step "cannot be run" push nothing, and at that commit a step the gate refused counted as one that cannot be run.

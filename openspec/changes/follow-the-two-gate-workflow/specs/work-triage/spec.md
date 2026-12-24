@@ -44,23 +44,11 @@ is not re-worked until something answers* lists as answers.
 
 ### Requirement: The question about a merged specification is answered only with write access
 
-Where an item is deferred by the Igor's question whether to build a specification merged
-without an approval (`two-phase-workflow`), *Only a writer answers a deferral* SHALL say whose reply lifts the deferral, and the reply's
-words SHALL NOT be read. No edit SHALL lift it, whatever that requirement says of an edit,
-with one exception: the hand-over that `two-phase-workflow`'s *A hand-over is the go for a
-spec merged unapproved* counts.
-
-#### Scenario: A comment with write access lifts the deferral
-
-- **WHEN** the Igor has asked whether to build a merged specification, and a person with write
-  access to the repository comments on the item
-- **THEN** the item is no longer deferred
-
-#### Scenario: A comment without write access leaves the question standing
-
-- **WHEN** the Igor has asked whether to build a merged specification, and a person without
-  write access comments on the item
-- **THEN** the item stays deferred
+Where an item is deferred by the Igor's question whether to build a specification merged without
+an approval, three requirements of `two-phase-workflow` SHALL say what lifts the deferral: *Only
+a person with write access restarts an item whose spec merged unapproved*, *Neither a stop nor
+an edit restarts an item whose spec merged unapproved* and *A hand-over is the go for a spec
+merged unapproved*. They hold whatever *Only a writer answers a deferral* says of an edit.
 
 #### Scenario: An edit to the item leaves the question standing
 

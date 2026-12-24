@@ -19,16 +19,6 @@
   a draft, so in that fallback, in a repository without drafts, each of the role's first runs
   fails after a worker's whole run, and nothing stops the role's next first run.
 
-### For a person to decide
-
-- **A refused draft: one outcome or two?** Where the code host refuses a draft because the
-  repository offers none, this change's *A role that may open only drafts hands off where the host
-  offers none* pushes the branch, hands off on the item naming that branch, and opens the
-  drafts condition, a stuck condition that stops the role. #189's `task-execution` (at its current head) instead opens the pull request ready
-  where the role's `allow` lists `pr`, and otherwise publishes nothing and hands off, saying a
-  check failed. One event then has two outcomes, two wordings and two records. Recommended: keep
-  this change's rule for a draft-only role, and have #189 cite it rather than state its own.
-
 ## What a change that adds a publishing step has to provide
 
 No change in force gives a role's publishing a step that can refuse text, so the
@@ -57,10 +47,10 @@ to publish signed text, #153 has to provide these:
   a person, since otherwise each further item costs a worker's whole run before it is
   deferred;
 - every model call it makes between the worker's end and the push, the signing of a
-  commit included, passed to the budget gate as a call made with the latest model run before it (the read, fix
-  round, archive step or worker's run, whichever came last), so that the gate admits it on that
-  run's seat as
-  `seat-budget`'s *A call admitted with the run before it may spend into the reserve* has it;
+  commit included, passed to the budget gate as a call that follows the latest model run before it (the read, fix
+  round, archive step or worker's run, whichever came last). Where no seat has headroom, the gate
+  can then admit the call on that model run's seat, under this change's *A call admitted with the
+  run before it may spend into the reserve*;
 - where a provider refuses a call of its step for a limit, a record that the seat is at
   100% of a window, as the loop records one for a worker's run that a provider refuses
   for a limit, so that the gate stops admitting calls on that seat;
