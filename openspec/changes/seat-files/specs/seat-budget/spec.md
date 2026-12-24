@@ -273,7 +273,7 @@ request they opened.
 #### Scenario: A new seat file mentions nobody
 
 - **WHEN** a pull request adds `seats/carol.yaml`, which the default branch does not have
-- **THEN** no one is mentioned for it
+- **THEN** no one is mentioned for it, and the workflow's run passes
 
 #### Scenario: The lender's own pull request does not mention them
 
@@ -748,6 +748,20 @@ holds a plain token the operator put in the server's environment.
 
 - **WHEN** `seats/fleet-1.yaml` declares `token_env: IGOR_SEAT_FLEET_1`
 - **THEN** it is accepted
+
+### Requirement: A `token_env` that may be a token is not repeated
+
+As an exception to *A seat's `token_env` is fixed by its id*, where `token_env` holds any character
+other than a letter, a digit or `_`, its refusal SHALL NOT repeat the value. A token from
+`claude setup-token` begins `sk-ant-`, so the value may be one pasted there by mistake. The refusal
+SHALL say that a token pasted there must be revoked.
+
+#### Scenario: A token pasted into `token_env` is not printed
+
+- **WHEN** `seats/bob.yaml` gives a token as its `token_env`, and the operator runs `igor budget`
+- **THEN** the refusal names the file and `IGOR_SEAT_BOB`, and says that a token pasted there must
+  be revoked
+- **AND** the token is not printed
 
 ### Requirement: A malformed seat file's condition quotes nothing from it
 
@@ -1263,6 +1277,25 @@ finding.
 - **WHEN** the lore repository has seat files and its default branch does not require a pull
   request before merging
 - **THEN** `igor doctor` reports it, by `check-a-lore-repository`'s check of direct pushes
+
+### Requirement: The seat-notice workflow fails on an unreadable seat file
+
+Where the workflow cannot fetch or parse the default branch's copy of a seat file the event changes,
+its run SHALL fail, naming the file, after posting any mentions the other files call for. A 404 from
+GitHub SHALL NOT fail the run: the default branch has no such file, so it names no owner to tell.
+
+#### Scenario: A failed GitHub call fails the run
+
+- **WHEN** a pull request changes `seats/bob.yaml` and `seats/dana.yaml`, and GitHub answers the
+  read of `seats/bob.yaml` with a server error
+- **THEN** `@dana` is mentioned
+- **AND** the run fails, naming `seats/bob.yaml`
+
+#### Scenario: A copy that does not parse fails the run
+
+- **WHEN** a pull request changes `seats/bob.yaml`, whose copy on the default branch is not valid
+  YAML
+- **THEN** no one is mentioned for it, and the run fails, naming `seats/bob.yaml`
 
 ### Requirement: The seat-notice workflow mentions only an owner in a GitHub login's form
 

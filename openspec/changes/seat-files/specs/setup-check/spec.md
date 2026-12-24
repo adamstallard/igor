@@ -44,13 +44,15 @@ validation and SHALL NOT check again.
 Where the lore repository has a seat file, `igor doctor` SHALL report a finding where the default
 branch carries no `.github/workflows/seat-notice.yml`, naming `igor init` as the remedy. Where
 the file is present, it SHALL report a finding where the workflow is disabled or Actions are off,
-and one where its most recent run failed, naming that run. It SHALL report the check as
-unchecked where it cannot read that state or the workflow has never run.
+and one where its most recent run failed, naming that run and what to do about it. It SHALL report
+the check as unchecked where it cannot read the workflow's state or runs, or it has never run.
 
 #### Scenario: A failing notice workflow is reported
 
 - **WHEN** the lore repository has seat files, and the most recent run of `seat-notice.yml` failed
 - **THEN** it is reported as a finding, naming that run
+- **AND** the finding tells the operator to run it again on GitHub, which mentions the owners it
+  missed, after fixing any seat file that its log says is not valid YAML
 
 #### Scenario: The workflow's state cannot be read
 

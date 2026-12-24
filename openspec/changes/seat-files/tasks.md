@@ -49,7 +49,7 @@ contradicts it, and then `design.md` records the measurement.
       seats/<file>: the filename is the seat's id, so a seat file does not declare `id`
       seats/<file>: a seat's id is lowercase letters, digits and hyphens, starting with a letter or digit
       seats/<id>.yaml: `roles` is required: the list of roles this seat serves, which may be empty
-      seats/<id>.yaml lists a role, entry <n> of `roles`, that has no file under roles/. Roles: <names>
+      seats/<id>.yaml lists role "<role>", which has no file under roles/. The roles that have one: <names>
       seats/<id>.yaml lists "<role>", the org base, which is not a role a seat serves. Roles: <names>
       ```
 
@@ -102,7 +102,8 @@ contradicts it, and then `design.md` records the measurement.
       seats/<id>.yaml names `token_file`. A seat file names its token only with encrypted_token, the token encrypted to seats/recipient.txt, or token_env: IGOR_SEAT_<ID>, a variable in the server's environment.
       seats/<id>.yaml names no token. A seat file names its token with encrypted_token, the token encrypted to seats/recipient.txt, or token_env: IGOR_SEAT_<ID>, a variable in the server's environment.
       seats/<id>.yaml names both encrypted_token and token_env. Keep one.
-      seats/<id>.yaml names a token_env other than IGOR_SEAT_<ID>. A seat's token variable is IGOR_SEAT_ plus its id.
+      seats/<id>.yaml names token_env: <given>. The token variable of seat "<id>" must be IGOR_SEAT_<ID>.
+      seats/<id>.yaml: token_env does not hold a variable's name. If it holds a token, that token is now in this repository's history: revoke it at Anthropic. The token variable of seat "<id>" must be IGOR_SEAT_<ID>.
       seats/<id>.yaml: encrypted_token is not an age ciphertext. If it is a token, it is now in this repository's history: revoke it at Anthropic, then run `igor seat add <id>` with a new one.
       ```
 
@@ -154,8 +155,10 @@ contradicts it, and then `design.md` records the measurement.
 - [ ] 3.5 #101's credential digest is taken of the decrypted token, without the seat id before it.
       Test: the same token encrypted twice yields one digest
 - [ ] 3.6 Tests: each scenario of *A seat file names its token only by ciphertext or its own
-      variable*, *A seat's `token_env` is fixed by its id*, *A seat's token travels as ciphertext
-      in its file* and the requirements split from it, every requirement in `seat-budget` from *A plain token in a seat file fails the configuration* to *A command a person runs checks seat files without a lore read*; the plaintext appears in
+      variable*, *A seat's `token_env` is fixed by its id*, *A `token_env` that may be a token is
+      not repeated*, *A seat's token travels as ciphertext in its file*, and every requirement that stands in the `seat-budget` delta from *A plain token in a
+      seat file fails the configuration* to *A command a person runs checks seat files without a
+      lore read*; the plaintext appears in
       no record, transcript or handoff; the existing `token_file` and `token_command` tests in
       `test/budget.test.ts` are removed with the code they test
 - [ ] 3.7 `src/execute.ts`'s worker environment: a lent seat's worker gets the plaintext held
@@ -452,7 +455,13 @@ first.
 
       Where the file is present, read the workflow's state and whether Actions are enabled for
       the repository; a disabled workflow, or Actions off, is a finding, and an unreadable state
-      is unchecked. Read the workflow's most recent run; a failed run is a finding naming it.
+      is unchecked. Read the workflow's most recent run; a failed run is a finding,
+      worded so (may be reworded):
+
+      ```
+      The seat notice failed: <run URL>. A lender may not have been told that a pull request changes their seat file. The run's log names each seat file it could not read. Fix on <branch> any it says is not a seat file, then choose "Re-run jobs" on that run, which mentions the owners it missed.
+      ```
+
       Tests: *A disabled notice workflow*, *A failing notice workflow is reported* and *The
       workflow's state cannot be read*
 - [ ] 8.2a The notice workflow's content, per *The check says whether the notice workflow is the
@@ -700,11 +709,22 @@ leaks.
                 git diff --name-only --no-renames -z refs/igor/base...refs/igor/head -- seats/ \
                   > "$RUNNER_TEMP/changed"
                 lines=()
+                failed=0
                 while IFS= read -r -d '' path; do
                   [[ "$path" =~ ^seats/[a-z0-9][a-z0-9-]*\.yaml$ ]] || continue
                   grep -qxzF -- "$path" "$RUNNER_TEMP/changed" || continue
-                  owner=$(gh api "repos/$REPO/contents/$path?ref=$DEFAULT" --jq .content 2>/dev/null \
-                    | base64 -d | yq -r '.owner // ""') || continue
+                  if ! copy=$(gh api "repos/$REPO/contents/$path?ref=$DEFAULT" --jq .content 2> "$RUNNER_TEMP/err"); then
+                    # On a 404 the default branch has no such file, so it names no owner to tell.
+                    grep -qF '(HTTP 404)' "$RUNNER_TEMP/err" && continue
+                    echo "::error::Could not read the default branch's $path, so its owner was not mentioned."
+                    failed=1
+                    continue
+                  fi
+                  if ! owner=$(base64 -d <<<"$copy" | yq -r '.owner // ""' 2>/dev/null); then
+                    echo "::error::The default branch's $path is not a seat file yq can read, so its owner was not mentioned."
+                    failed=1
+                    continue
+                  fi
                   [[ "$owner" =~ ^[A-Za-z0-9](-?[A-Za-z0-9])*$ ]] || continue
                   me=$(tr A-Z a-z <<<"$owner")
                   # The owner's own push to their own pull request needs no notice; anyone
@@ -712,12 +732,13 @@ leaks.
                   [[ "$me" == "$(tr A-Z a-z <<<"$AUTHOR")" && "$me" == "$(tr A-Z a-z <<<"$SENDER")" ]] && continue
                   lines+=("- @$owner: this pull request changes your seat file, \`$path\`.")
                 done < "$RUNNER_TEMP/paths"
-                [[ ${#lines[@]} -eq 0 ]] && exit 0
+                [[ ${#lines[@]} -eq 0 ]] && exit "$failed"
                 body="$(printf '%s\n' "${lines[@]}")"$'\n\n'
                 body+="Your seat serves the roles and keeps the reserve its file states, except that a run that has done its work may use some of the reserve to fix problems a check finds in that work, and to check the fix. "
                 body+="If you don't agree to this change, say so here. "
                 body+="To stop your seat being used at all, revoke its token at Anthropic, whatever this change does."
                 gh api "repos/$REPO/issues/$PR/comments" -f body="$body" > /dev/null
+                exit "$failed"
       ```
 
 - [ ] 10.2 `src/init.ts`: `igor init` installs `seat-notice.yml` beside `reconcile-on-merge.yml`,
@@ -729,9 +750,11 @@ leaks.
       `uses:` step and no `actions/checkout`; and no expression in it reads
       `github.event.pull_request.head`
 - [ ] 10.4 Tests of the script, run under bash with `gh` faked and a local repository standing in
-      for GitHub's: each scenario of *A pull request that changes a seat file mentions that seat's
-      owner* and of the notice requirements split from it (the four whose titles begin *The seat-notice workflow* or *A seat-file notice*, and *A push changes a seat file only where the pull request does*); and a path such as `seats/$(touch x).yaml` or one containing a space, a newline or
-      `*`, which is neither run nor expanded; a pull request of 3,101 files whose seat file sorts
+      for GitHub's: each scenario of three groups of requirements: *A pull request that
+      changes a seat file mentions that seat's owner*; *A push changes a seat file only where the
+      pull request does*; and every one whose title begins *The seat-notice workflow* or *A
+      seat-file notice*. Test too a path such as `seats/$(touch x).yaml` or one containing a space,
+      a newline or `*`, which is neither run nor expanded; a pull request of 3,101 files whose seat file sorts
       after the first 3,000; a push whose earlier head cannot be fetched, which falls back to the
       base; and an earlier comment shaped like the notice, from any author, which changes nothing
 - [ ] 10.5 In `adamstallard/igor-lore`, with task 6.1: add `.github/workflows/seat-notice.yml`

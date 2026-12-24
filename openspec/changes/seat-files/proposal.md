@@ -486,15 +486,15 @@ Further answers:
   - **Against #228 (`probe-claim`),** whose *A due probe is eventually taken* covers every
     condition: a read-cleared condition takes no probe item, so #228's requirement should except
     it (reported to #228).
-  - **Against #208 (`lore-pull`),** four rules differ: the notice for a seat file pushed with
-    no pull request, when a removed seat file takes effect, whether a restart that removes a
-    role's last seat still starts, and which reads clear a read-cleared condition.
+  - **Against #208 (`lore-pull`),** one rule differs. Where a new commit deletes the
+    last seat file listing a role, #208 lets a restarting `igor serve` start on the
+    last commit that passed its checks, giving that seat to no worker; this change refuses the
+    role at load.
   - **Against #143.** #143's scenario *A configured capacity is refused* refuses the whole
     configuration for a `capacity_estimate` key. In a seat file, this change refuses only that file
     (*A malformed seat file takes only its own seat out*), and no requirement here names the exception.
   - **Against #216.** The worker-environment requirement this change re-adds drops the
     `IGOR_RUN` variable #216 adds to it.
-  - **Task 3.4** quotes the found id in double quotes, where the spec requires a code span.
 
 
 - **Findings of a consistency read after decision 77, still open.** None is fixed here, and none blocks approving the rules above.

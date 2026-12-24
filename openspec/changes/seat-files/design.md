@@ -471,6 +471,9 @@ So this workflow takes only the names of changed paths from the head, and runs n
   Usually its author is the lender, or an operator declaring a seat by hand. Where it is a copy
   of another seat's ciphertext, as in the `eve.yaml` attack above, the notice does not catch it:
   the seat id bound inside the ciphertext does, and Igor refuses the copy.
+- **Only a missing default-branch copy is passed over.** GitHub answers 404 where the default branch
+  has no such file, so no lender is on record there to tell. On any other error from GitHub, or a
+  copy that does not parse as YAML, the run fails, because a run that passed would hide that a lender was not told.
 - **The token is scoped** to `contents: read` and `pull-requests: write`.
 - **No earlier comment decides a mention.** Every workflow of the lore repository posts as
   `github-actions[bot]`, and a writer's pull request from a branch of the lore repository can
