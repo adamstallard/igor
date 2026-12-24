@@ -143,6 +143,7 @@ describe('eligibleToPropose', () => {
     expect(split.inStore).toEqual([])
   })
 
+  // @scenario lore-review: A rejection's record is deleted
   it('proposes it again once a person deletes the rejection record', () => {
     const dir = store()
     const record = writeRejection(dir, { id: 'use-query-hook', by: 'adam', at: '2026-04-01', pr: 7 })

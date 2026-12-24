@@ -88,7 +88,7 @@ Explicitly out of scope:
 - Each quiet proposal costs one more request per run — reading its comments back — on top of the
   one or two `isProposal` already costs it. Only proposals already past the window pay it.
   Finding a proposal nudged within the window costs one more read per run for the whole
-  destination; `design.md` says why.
+  destination, because the nudge makes its pull request look active.
 - `src/github.ts` reads a pull request's comments, reads the destination's recent comments,
   and posts a comment.
 - Implementation lands in `src/reconcile.ts`, which [#71](https://github.com/adamstallard/igor/pull/71)

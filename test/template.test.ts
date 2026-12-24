@@ -57,12 +57,14 @@ describe('the merge-triggered workflow', () => {
     expect(reconcileStep?.env?.['GH_TOKEN']).toBe('${{ secrets.GITHUB_TOKEN }}')
   })
 
+  // @scenario lore-review: The template opens nothing
   it('may comment on a pull request and may open nothing', () => {
     // Exactly these two: `issues: write` would let the job open an issue, and a quiet
     // proposal's comment is governed by `pull-requests` without it.
     expect(workflow.permissions).toEqual({ contents: 'write', 'pull-requests': 'write' })
   })
 
+  // @scenario lore-review: A nudge fails in the job
   it('commits what reconcile wrote even when reconcile fails', () => {
     // A nudge that cannot be posted fails the reconcile step after promotions and rejections
     // are written. The default `success()` would skip the commit and discard them with the

@@ -1142,6 +1142,8 @@ describe('a quiet proposal is nudged once per quiet spell', () => {
 
   const nudges = (): RawComment[] => conversation.filter((c) => c.body.startsWith('<!-- igor:'))
 
+  // @scenario lore-review: Quiet proposal reached from the merge-triggered job
+  // @scenario lore-review: Many runs, one comment
   it('posts one nudge across five runs in a day', async () => {
     const dir = store()
     quietProposal(5, '2026-01-05T10:00:00Z')
@@ -1154,6 +1156,7 @@ describe('a quiet proposal is nudged once per quiet spell', () => {
     expect(nudges()[0]?.issue_url).toMatch(/\/issues\/5$/)
   })
 
+  // @scenario lore-review: A local sweep adds nothing to what the job said
   it('adds nothing on a person’s local run after the job nudged', async () => {
     const dir = store()
     quietProposal(5, '2026-01-05T10:00:00Z')
@@ -1165,6 +1168,52 @@ describe('a quiet proposal is nudged once per quiet spell', () => {
     expect(local.nudged).toEqual([])
   })
 
+  // @scenario lore-review: Two overlapping runs each nudged
+  it('adds no third nudge after two overlapping runs each posted one', async () => {
+    const dir = store()
+    quietProposal(5, '2026-01-05T10:00:00Z')
+    await runAt(dir, '2026-02-01T09:00:00Z')
+    // Stands in for a person's run that overlapped the job's: it read the comments before the
+    // job's nudge landed, and posted a nudge of its own.
+    const [first] = nudges()
+    postComment(5, first?.body ?? '', '2026-02-01T09:00:02Z', 'sarah')
+
+    const soon = await runAt(dir, '2026-02-01T10:00:00Z')
+    const later = await runAt(dir, '2026-03-01T10:00:00Z')
+
+    expect(nudges()).toHaveLength(2)
+    for (const run of [soon, later]) {
+      expect(run.nudged).toEqual([])
+      expect(run.stale).toEqual([expect.objectContaining({ pr: 5, lastActivity: '2026-01-05' })])
+    }
+  })
+
+  // @scenario lore-review: The nudge was deleted
+  it('nudges again once the nudge is deleted, keeping no other note of it', async () => {
+    const dir = store()
+    quietProposal(5, '2026-01-05T10:00:00Z')
+    await runAt(dir, '2026-02-01T09:00:00Z')
+    conversation.splice(0)
+
+    const next = await runAt(dir, '2026-03-01T09:00:00Z')
+
+    expect(next.nudged).toEqual([{ pr: 5, assignees: ['sarah'] }])
+    expect(nudges()).toHaveLength(1)
+  })
+
+  // @scenario lore-review: Quiet proposal reached from a terminal
+  it('nudges on a person’s run as on the job’s, and still prints the stale line', async () => {
+    const dir = store()
+    quietProposal(5, '2026-01-05T10:00:00Z')
+
+    const local = await runAt(dir, '2026-02-01T09:00:00Z', 'sarah')
+
+    expect(local.nudged).toEqual([{ pr: 5, assignees: ['sarah'] }])
+    expect(nudges()).toHaveLength(1)
+    expect(renderReconciliation(local, [])).toMatch(/^stale .*#5/m)
+  })
+
+  // @scenario lore-review: A person's run posted the nudge
   it('recognizes a nudge a person’s own run posted as ours', async () => {
     const dir = store()
     quietProposal(5, '2026-01-05T10:00:00Z')
@@ -1175,6 +1224,7 @@ describe('a quiet proposal is nudged once per quiet spell', () => {
     expect(nudges().map((c) => c.user.login)).toEqual(['sarah'])
   })
 
+  // @scenario lore-review: A nudge does not make a proposal look active
   it('still reports a proposal whose only activity is the nudge, from when it went quiet', async () => {
     const dir = store()
     quietProposal(5, '2026-01-05T10:00:00Z')
@@ -1185,6 +1235,7 @@ describe('a quiet proposal is nudged once per quiet spell', () => {
     expect(next.stale).toEqual([expect.objectContaining({ pr: 5, lastActivity: '2026-01-05' })])
   })
 
+  // @scenario lore-review: Answered, then quiet again
   it('nudges again once somebody replies and the proposal goes quiet again', async () => {
     const dir = store()
     quietProposal(5, '2026-01-05T10:00:00Z')
@@ -1203,6 +1254,7 @@ describe('a quiet proposal is nudged once per quiet spell', () => {
     ])
   })
 
+  // @scenario lore-review: Ignored forever
   it('never nudges again a proposal nobody answers, and goes on reporting it', async () => {
     const dir = store()
     quietProposal(5, '2026-01-05T10:00:00Z')
@@ -1224,6 +1276,7 @@ describe('a quiet proposal is nudged once per quiet spell', () => {
     }
   })
 
+  // @scenario lore-review: Nobody is assigned
   it('posts where nobody is assigned, and says nobody was notified', async () => {
     const dir = store()
     quietProposal(5, '2026-01-05T10:00:00Z', [])
@@ -1237,6 +1290,7 @@ describe('a quiet proposal is nudged once per quiet spell', () => {
     )
   })
 
+  // @scenario lore-review: The stale line is printed beside the nudge
   it('keeps the stale line exactly as it was', async () => {
     const dir = store()
     quietProposal(5, '2026-01-05T10:00:00Z')
@@ -1267,6 +1321,7 @@ describe('a nudge that cannot be posted fails the run', () => {
     landed.set(number, touched(`${ENTRIES_DIR}/other-${number}.md`))
   }
 
+  // @scenario lore-review: The job's token may not comment
   it('still promotes, and names the missing permission', async () => {
     const dir = store()
     writeEntry(dir, entry('use-query-hook'))
@@ -1289,6 +1344,7 @@ describe('a nudge that cannot be posted fails the run', () => {
     expect(renderReconciliation(result, [])).toMatch(/^unnudged {2}#5 — not permitted to comment/m)
   })
 
+  // @scenario lore-review: The next run tries again
   it('posts on the next run once the permission is granted', async () => {
     const dir = store()
     quietProposal(5)
@@ -1305,6 +1361,7 @@ describe('a nudge that cannot be posted fails the run', () => {
     expect(conversation).toHaveLength(1)
   })
 
+  // @scenario lore-review: One quiet proposal's comments cannot be read
   it('posts nothing where it cannot read whether it already nudged', async () => {
     const dir = store()
     quietProposal(5)
@@ -1336,6 +1393,24 @@ describe('a nudge that cannot be posted fails the run', () => {
     expect(result.unnudged.map((u) => u.pr)).toEqual([5])
   })
 
+  // @scenario lore-review: The recent comments cannot be read
+  it('says a nudged proposal may be missing when the recent comments cannot be read', async () => {
+    const dir = store()
+    quietProposal(5)
+    clock = '2026-02-01T09:00:00Z'
+    await reconcile(config(dir), { now: new Date(clock) })
+
+    refuseCommentRead = true
+    clock = '2026-02-03T09:00:00Z'
+    const result = await reconcile(config(dir), { now: new Date(clock) })
+
+    expect(conversation).toHaveLength(1)
+    expect(result.unnudged).toEqual([
+      { reason: expect.stringContaining('missing from the stale lines') },
+    ])
+  })
+
+  // @scenario lore-review: GitHub refuses the comment for another reason
   it('says what GitHub said when a refusal is not a missing permission', async () => {
     const dir = store()
     quietProposal(5)
@@ -1411,6 +1486,7 @@ describe('the window is measured from the instant of the last activity', () => {
     landed.set(5, touched(path))
   }
 
+  // @scenario lore-review: Activity late in a day counts from its instant
   it('leaves alone a proposal touched late on a day, a minute short of the window', async () => {
     const dir = store()
     proposal('2026-01-29T23:59:00Z')

@@ -11,12 +11,13 @@
 ## 2. The nudge itself
 
 - [x] 2.1 The body: how long quiet and since when, the assignees by plain name, the store
-      reviewers or that none are configured, and all three endings with the permanence of
-      rejection stated
+      reviewers or that none are configured, and all three endings, saying that rejection is
+      remembered and how to undo it
 - [x] 2.2 A marker the next run recognizes, carried in the body and not depending on who posted
       it
-- [x] 2.3 Tests over the text itself: all three endings present and distinguished, permanence
-      stated, deferral stated as reversible, no `@` mention anywhere in it
+- [x] 2.3 Tests over the text itself: all three endings present and distinguished, rejection stated
+      as remembered with how to undo it, deferral stated as reversible, no `@` mention anywhere in
+      it
 
 ## 3. Nudging once per quiet spell
 
@@ -43,7 +44,7 @@
 - [x] 5.1 `templates/reconcile-on-merge.yml` takes `pull-requests: write` in place of
       `pull-requests: read`, with the comment saying why it is not `issues: write`
 - [x] 5.2 Confirm on a real destination that `pull-requests: write` is sufficient to comment on
-      a pull request through the issues-comments endpoint — the one claim in `design.md` that is
-      documentation rather than measurement (measured on `adamstallard/igor-throwaway-lore`;
-      results in `design.md`, "Measured on a real destination")
+      a pull request through the issues-comments endpoint — a claim that otherwise rests
+      on documentation alone (measured; results in
+      `openspec/specs/lore-review/decisions.md`)
 - [x] 5.3 `docs/` says what a destination sees on a proposal that goes quiet
