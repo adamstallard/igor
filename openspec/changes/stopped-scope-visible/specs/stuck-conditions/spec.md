@@ -144,15 +144,15 @@ the unit inactive.
 The shipped compose file SHALL set `restart: unless-stopped` and `IGOR_REFUSAL_WAIT=1` on each
 Igor's service. A *failed start* is a refusal, or an exit to which *A start failed by an outage
 or a refused credential exits 1* gives status 1. Only with `IGOR_REFUSAL_WAIT` set to `1`
-SHALL a failed start wait: the process SHALL log its reason, wait as *A failed start's wait
-doubles, up to 30 minutes* says, then exit with its status. A crash SHALL NOT wait.
+SHALL a failed start wait: the process SHALL log its reason, wait 30 seconds, then exit with its
+status. A crash SHALL NOT wait.
 
-#### Scenario: Compose retries a refusal more slowly each time
+#### Scenario: Compose retries a refusal slowly
 
 - **WHEN** `igor serve`, run by the shipped compose file, refuses to start each time compose
   starts it
-- **THEN** each attempt logs its reason, and waits longer than the one before it, before it
-  exits with status 78
+- **THEN** each attempt, the first and every later one, logs its reason and waits 30 seconds
+  before it exits with status 78
 - **AND** compose restarts it after each exit, and `docker compose logs` holds every attempt's
   reason
 
@@ -160,8 +160,7 @@ doubles, up to 30 minutes* says, then exit with its status. A crash SHALL NOT wa
 
 - **WHEN** `igor serve`, run by the shipped compose file, exits with status 1 at each start
   because GitHub refuses the App's credential
-- **THEN** each attempt waits longer than the one before it, at most 30 minutes, before it exits
-  with status 1
+- **THEN** each attempt waits 30 seconds before it exits with status 1
 
 #### Scenario: A crash during a start check's window does not wait
 
@@ -188,51 +187,18 @@ doubles, up to 30 minutes* says, then exit with its status. A crash SHALL NOT wa
   serving record it watched disappeared
 - **THEN** it exits without waiting
 
-### Requirement: A failed start's wait doubles, up to 30 minutes
-
-Under the shipped compose file, a failed start's wait SHALL last 30 seconds at the first failed
-start in a row and twice as long at each further one, up to 30 minutes. The count of failed
-starts in a row SHALL be kept when the container restarts and lost when it is recreated. A
-start that passes every start check SHALL reset the count.
-
-#### Scenario: A first refusal waits 30 seconds
-
-- **WHEN** a container under the shipped compose file refuses a start, after a start that passed
-- **THEN** the process waits 30 seconds after logging its reason, then exits with status 78
-
-#### Scenario: The wait doubles until it reaches 30 minutes
-
-- **WHEN** a container under the shipped compose file refuses its second, its third and its
-  seventh start in a row
-- **THEN** the process waits 60 seconds at the second, 120 seconds at the third, and 30 minutes
-  at the seventh, where doubling alone would give 32
-
-#### Scenario: A start that passes resets the wait
-
-- **WHEN** a container under the shipped compose file has refused three starts in a row, and
-  the next start passes every check
-- **THEN** a later refusal of that container waits as long as a first refusal does
-
-#### Scenario: The count of failed starts is kept off every volume
-
-- **WHEN** a container under the shipped compose file has refused twice in a row, and the
-  operator removes it and creates it again, its volumes kept
-- **THEN** the new container's first refusal waits as long as a first refusal does
-
 ### Requirement: A stop signal ends a failed start's wait
 
 A stop signal during a failed start's wait SHALL end the wait at once. The process SHALL then
 exit with the status a serving process gives the same signal, not with the failed start's
-status. The stopped start SHALL stay counted, so that the same container's next failed start
-in a row waits the next longer interval.
+status.
 
 #### Scenario: A stop signal ends the wait
 
 - **WHEN** a container under the shipped compose file is waiting after a refusal, and an operator
   runs `docker compose stop`
-- **THEN** the process stops at once, without waiting out the interval, and exits as it does on
-  a stop signal at any other time
-- **AND** the refusal still counts as a failed start in a row
+- **THEN** the process exits at once, without waiting out the 30 seconds, and its exit status is
+  the one a running `igor serve` ends with when the same command stops it, not 78
 
 ### Requirement: Every open condition is listed, role given or not
 

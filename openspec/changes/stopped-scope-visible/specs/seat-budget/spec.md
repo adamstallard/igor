@@ -62,20 +62,12 @@ credential, SHALL NOT appear in budget reporting.
 ### Requirement: Reading the budget changes no condition
 
 Reading budget reporting SHALL open no condition, clear none, and leave each open condition's
-recurrence count and cooldown as they were. The reads the command itself makes of a seat's
-file or token SHALL NOT count as reads that open or clear a condition.
+recurrence count and cooldown as they were.
 
 #### Scenario: The report does not clear what it reports
 
 - **WHEN** the budget has been read while conditions are open
 - **THEN** each open condition's recurrence count and cooldown are unchanged
-
-#### Scenario: The command's own failed read opens no condition
-
-- **WHEN** an operator who cannot read the key file that decrypts seat files runs `igor
-  budget`, and no condition is open
-- **THEN** no condition is open afterwards, and the command has appended no row to the
-  execution log, the record that conditions are rebuilt from
 
 #### Scenario: The command's own passing read clears no condition
 

@@ -9,4 +9,4 @@ empty queue to anyone who does not read the execution log.
   stated where its reader looks: by `igor serve` in its cycle report, and by the commands `igor
   budget` and `igor conditions`. A start that fails a check on its setup exits with status 78.
   The shipped systemd unit leaves that exit down and restarts a crash. The shipped compose file
-  restarts every exit, and a start that fails waits longer each time before it exits.
+  restarts every exit, and a start that fails waits 30 seconds before it exits.

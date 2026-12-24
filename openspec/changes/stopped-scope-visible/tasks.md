@@ -37,13 +37,8 @@
       provider did not answer, or GitHub refused the App's credential, exits 1 instead. The same
       check failing on a later reread is not a refusal. Nothing but a refusal exits with 78.
       Under `IGOR_REFUSAL_WAIT=1`, a refusal, or a start check that exits 1, logs its reason,
-      then waits 30 seconds after the first such start in a row, doubling with each further one,
-      at most 30 minutes, then exits with its status. The count lives in a file in the
-      container's own filesystem, outside every volume and so not under `/tmp`, where the
-      shipped compose file mounts the shared trees volume. The starting process removes that
-      file once the last check that refuses a start has passed, #174's before the first model
-      call included. A stop signal ends the wait, and the process then exits as it does on a
-      stop signal at any other time
+      then waits 30 seconds, then exits with its status. A stop signal ends the wait, and the
+      process then exits with the status a running `igor serve` ends with on the same signal
 - [ ] 1.4 Tests, one for each scenario of the requirements that section 1 builds:
       - an open condition on the Igor's own credential, on the role this process serves, or on
         every seat that serves the role leaves the loop running, which are the three scopes the
@@ -56,11 +51,10 @@
         failed by an outage or a refused credential exits 1* requires;
       - a process that an uncaught error ends exits with a status that is not 78, which is all
         the scenario *A crash is restarted* asserts, and does not wait;
-      - with `IGOR_REFUSAL_WAIT=1` set, refusals in a row wait 30 s, 60 s, 120 s and so on up
-        to 30 minutes; a start check that exits 1 adds to the same count of failed starts as a
-        refusal; a start that passes every start check resets that count; and a stop signal
-        ends the wait at once, after which the process exits with the status a serving
-        process gives that signal, not with the failed start's status;
+      - with `IGOR_REFUSAL_WAIT=1` set, a refusal and a start check that exits 1 each wait 30
+        seconds before they exit, and a stop signal ends the wait at once, after which the
+        process exits with the status a serving process gives that signal, not with the failed
+        start's status;
       - with `IGOR_REFUSAL_WAIT` unset, a refusal exits as soon as it has logged its reason
 - [ ] 1.5 In `deploy/igor.service`, `Restart=always` becomes `Restart=on-failure`,
       `RestartSec=30` becomes `RestartSec=30s`, and the unit gains `RestartPreventExitStatus=78`,
@@ -90,10 +84,10 @@
       # Compose restarts every exit, a crash included, after a delay of Docker's own. Measured,
       # that delay doubled from a tenth of a second to one minute while each run ended at once
       # or after 5 seconds, and stayed at about a tenth of a second while each run lasted 12
-      # seconds. A process that refuses to start (status 78, EX_CONFIG) waits before it exits,
-      # longer after each refusal in a row, so a bad setup retries slowly: fix what `docker
-      # compose logs` names. A start GitHub or the model provider did not answer, or where
-      # GitHub refused the App's credential, exits 1 and waits the same way.
+      # seconds. A process that refuses to start (status 78, EX_CONFIG) waits 30 seconds before
+      # it exits, so a bad setup is retried about every 30 seconds: fix what `docker compose
+      # logs` names. A start that fails because GitHub or the model provider did not answer, or
+      # because GitHub refused the App's credential, waits the same way and exits 1.
       ```
 
       The wait itself is task 1.3's
@@ -103,8 +97,7 @@
       policy takes effect only after 10 seconds of running does not stop a quick refusal from
       being retried; the count of three never resets while the container
       exists, so a container that has refused three times in its life is left down for good,
-      which is why the shipped compose file keeps `unless-stopped` and task 1.3's wait slows
-      the retries of a refusal;
+      which is why the shipped compose file keeps `unless-stopped`;
       and a running container comes back after its daemon restarts, recorded in
       `stuck-conditions`' decision record
 - [x] 1.9 Measure under the shipped compose file that a restart by `unless-stopped` after a crash
@@ -121,26 +114,16 @@
       tenth and was 60 seconds from the eleventh on; a container that ran 5 seconds got the
       same delays, and one that ran 12 seconds was restarted about 0.1 seconds later every
       time. Recorded in `stuck-conditions`' decision record, in the Rationale entries for *A
-      fix the process does not reread takes effect at a start*, *Under the shipped compose
-      file, a failed start waits before it exits* and *A failed start's wait doubles, up to 30
-      minutes*
-- [ ] 1.10 Measure under the shipped compose file what task 1.9 did not, with its stand-in or
-      with Igor:
-      - on a Linux host's Docker Engine, each result of task 1.9;
-      - Docker's delay before it restarts a container that ran 30 seconds or more. Under
-        `IGOR_REFUSAL_WAIT=1` a failed start lasts at least 30 seconds, and task 1.9's longest
-        run was 12 seconds;
-      - how long a container must run for Docker's delay to stop doubling, which task 1.9
-        places between 5 and 12 seconds;
-      - across a restart of the Docker daemon: the container's environment, the file that
-        holds the count, and Docker's delay before the next restart.
-
-      Measure these before the wait of task 1.3 and the tests of it in task 1.4 are built;
-      the rest of tasks 1.3 and 1.4 does not wait for them. Record each result as Evidence in
-      the three Rationale entries task 1.9 names, and correct task 1.7's comment and task
-      4.2's sentences where a result contradicts them. Where a result contradicts *A failed
-      start's wait doubles, up to 30 minutes*, the wait is not built until that requirement
-      has been amended and reviewed as any spec change is
+      fix the process does not reread takes effect at a start* and *Under the shipped compose
+      file, a failed start waits before it exits*
+- [ ] 1.10 Repeat on a Linux host's Docker Engine two results measured only in Docker Desktop's
+      Linux VM: that a restart by `unless-stopped` keeps the environment the container was
+      created with, and that a container that ran 30 seconds before it exited is restarted
+      about 0.1 seconds later. No other task waits for this one. Record the first result as
+      Evidence for *A fix the process does not reread takes effect at a start* and the second for
+      *Under the shipped compose file, a failed start waits before it exits*, both in
+      `stuck-conditions`' decision record. Correct whichever of these a result contradicts: the
+      entry it is recorded under, task 1.7's comment, task 4.2's sentences
 - [ ] 1.11 Tests that read `deploy/igor.service` and `deploy/docker-compose.yml` and assert the
       settings the requirements name. Each test names, with `@scenario stuck-conditions:
       <Scenario name>`, the scenario that its setting makes true; task 1.4's tests carry the
@@ -153,7 +136,7 @@
       - that the compose file's service has `env_file: .env`: *Recreating the container
         applies a fix in compose's environment*
       - the compose file's `restart: unless-stopped` and `IGOR_REFUSAL_WAIT=1`: the scenario
-        *Compose retries a refusal more slowly each time* of *Under the shipped compose file,
+        *Compose retries a refusal slowly* of *Under the shipped compose file,
         a failed start waits before it exits*
       - that the unit does not set `IGOR_REFUSAL_WAIT`: *Under the shipped unit a refusal exits
         without waiting*
@@ -196,8 +179,8 @@
       whose refused-credential condition is open; one whose `seat:<id>:decrypt` is open; one
       with both open; and one whose refused-credential condition is open while the seat has
       headroom in both windows. Further tests: one of what task 3.3 builds, and one for each
-      of the three scenarios of *Reading the budget changes no condition*. Each test names its scenario with `@scenario seat-budget:
-      <Scenario name>`
+      of the two scenarios of *Reading the budget changes no condition*. Each test names its scenario
+      with `@scenario seat-budget: <Scenario name>`
 
 ## 4. Documentation
 
@@ -206,10 +189,9 @@
       igor@<role>` gives the reason, and that a change to the unit's environment file
       takes effect when the operator restarts the unit. It says that a change merged to the lore
       repository reaches the server once a person pulls it into the server's lore checkout, and
-      a file read only at start then needs a restart. Under compose it says that Igor waits before a failed start exits, 30 seconds at first and
-      longer each time, and that Docker's own delay before a restart never passes one minute.
-      So a container whose restarts have grown to more than one minute apart is failing its
-      start, and `docker compose logs` gives the reason. It says that while Igor waits
+      a file read only at start then needs a restart. It says that under
+      compose, Igor waits 30 seconds before a failed start exits, so a container that restarts about every 30 seconds is
+      probably failing its start, and `docker compose logs` gives the reason. It says that while Igor waits
       before a failed start's exit, the container shows as running in `docker compose ps`, so
       `docker compose ps` alone does not show a failed start. It says that a change to
       `.env` takes effect when `docker compose up -d` recreates the container. The change does
