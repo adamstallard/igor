@@ -16,11 +16,11 @@
 
 - [ ] 1.1 Nothing in `igor serve`'s loop ends the process because a condition is open, whatever
       its scope: the Igor's own credential, its role, its instance on the host (#175), or every
-      seat its role could spend from. #242's stop of a process that cannot
-      rewrite its serving record is #242's to build, and not such an exit. The loop goes on
-      polling, a stopped scope takes no new item, and each
-      condition clears as the requirement defining its kind says. What a role with no usable seat does,
-      stopping or handing the item back to a person, is #171's to build
+      seat its role could spend from. The loop goes on polling, a stopped scope takes no
+      new item, and each condition clears as the requirement defining its kind says. What a role with no usable seat does,
+      stopping or handing the item back to a person, is #171's to build. A process that cannot
+      rewrite its serving record, the file in which #242 has it say that it serves its role, also
+      stays up, with its workers stopped; that is #242's to build
 - [ ] 1.2 Each cycle's report says which scopes are stopped, and names every open condition
       with its cure key and what would cure it, as *An open condition never ends a running
       service* requires. That includes a condition that stops no scope, such as a read-cleared
