@@ -344,7 +344,7 @@ and the two are refused together, so the claim lines a preview prints are run wi
 
 Everything an Igor did is on the `igor-state` branch of the lore repository:
 `executions/` for what it worked and what that cost, one `.ndjson` file per UTC day,
-`discovery.json` for the watermarks, `transcripts/` for why it did what it did, and
+`discovery/` for the watermarks, one JSON file per role, `transcripts/` for why it did what it did, and
 `refusals/` for the whole envelope behind a limit — one JSON file each, which is what a reset
 phrase can be read off later. Most are seats that ran out; the rest are runs that met a limit
 the provider named in a field of its own and did not stop for it. Each file's `outcome` says

@@ -3,13 +3,13 @@ Builds on: one-process-per-role (adamstallard/igor#242)
 
 ## Decisions
 
-1. **A watermark records how far one role has considered a source** (#104). It is keyed by the
+1. **A watermark records how far one role has considered a source** (#104). It is identified by the
    role's name and the source, never by a process start and never by a seat (a Claude subscription the role's model calls
    are paid from).
 2. **The per-source wording is modified, not narrowed by an added requirement**: the change
    modifies *Watermarks reduce reconsideration without governing it*, so the in-force
    "per-source watermark" wording is replaced. The requirements it adds, *A role's watermark is
-   its own* and *A cycle changes only its own role's watermarks*, hold rules that would take
+   its own* and *Each role's watermarks are in a file of its own*, hold rules that would take
    the watermark requirement past the 500 characters OpenSpec allows one, and narrow nothing.
 3. **One mark per role and source.** Under #242 (`one-process-per-role`) one serving process
    serves a role, so no two serving processes of a role write the same mark, and no mark per process is
@@ -18,36 +18,39 @@ Builds on: one-process-per-role (adamstallard/igor#242)
    Pointed at one anyway, it would write the role's mark beside the serving process, but the two
    would already claim the same items with nothing coordinating them, a larger harm that a rule
    for the mark would not prevent, so nothing here gives it one.
-4. **Marks stored before this change have keys that name no role, so they are not read, and each
-   role and source starts once with none**, and considers only items within the look-back window.
-5. **A stored mark whose role and source match nothing in the current configuration is left in
-   place**, such as one a deleted or renamed role left behind.
+4. **Marks stored before this change are in `discovery.json`, which nothing reads any more**, so
+   each role and source starts once with no mark, and considers only items within the look-back
+   window.
+5. **A stored mark that nothing in the current configuration uses is left in place**, such as the
+   file a deleted or renamed role left behind.
 6. **This change's copy of the watermark requirement is #242's, scoped to the role.** #242
    (`one-process-per-role`) archives before this change, so the copy is its text with these edits:
    - "per source" made "per role and source";
-   - "a cycle that decided nothing" made "a cycle that does not act", since the example given, a
-     preview, decides what it would claim and only does not act on it;
+   - "a cycle that decided nothing" made "a cycle that could not act", since a preview does decide
+     what it would claim; `work-triage` tells the same two kinds of cycle apart by whether "a cycle
+     could have acted";
    - the reasons an item is left untaken separated by semicolons;
    - a scenario for an item the role's lane skipped.
 
    #173 (`pre-worker-breaker`) states its further reasons to keep the mark below an item in
    requirements of its own, so this copy carries none of its text. #173 and this change both create `openspec/specs/work-discovery/decisions.md`, and the one archived
    second keeps the other's entries.
-7. **The requirement that scopes a mark does not name its key.** `task-execution`'s *A watermark is
-   looked up by its source's redacted key*, which #217 adds, names the file and says what the key
-   identifies, and this change adds the role to that. `tasks.md` builds the key as
-   `role:tracker:repo:hash`. *Rejected:* naming that format in a requirement, which would forbid
-   other formats that give each role a mark of its own. The decision record says why there is no state file per role.
-8. **A cycle's save changes only its own role's marks, and depends on the version of the file it
-   read.** `discovery.json` holds every role's marks, and each save writes it whole. The code on `main`
-   fetches the file's `sha`, which GitHub checks a write against, just before it writes and after
-   it has read the content, so a mark another role saves in between is overwritten and nothing is
-   refused.
+7. **Each role's marks are in a file of its own, `discovery/<role>.json`**, so no save can hold,
+   overwrite or erase another role's marks. One serving process serves a role (decision 3), so no
+   two serving processes write one file. #242 names its serving record, `serving/<role>.json`, the same way.
+   A save the state branch refuses, because another write moved the branch, is retried as
+   #242's *A state write refused because the branch moved is retried* already says. The role's name
+   stands in the path as written: #217's *File contents, names, chat posts and the process log are
+   left as written* leaves file paths out of redaction. Since the path already says whose marks a
+   file holds, the key of each mark names only its source.
+   *Rejected:* a single `discovery.json` shared by all roles; the decision record says why.
+8. **A cycle that fails to read its role's file saves no mark.** On `main` a failed read counts as a
+   missing file, so the save that follows drops every mark the cycle does not itself set: those of a
+   source whose poll failed, and those decision 5 keeps. The cost is that the next cycle considers
+   the same items again.
 
 `openspec/specs/work-discovery/decisions.md` gives why the mark is not held below anything a lane
 rejected and why roles are not scoped by query instead of by lane.
-
-**Still open:** one fact to measure, in `design.md`'s *Open Questions*.
 
 ## Why
 
@@ -100,22 +103,22 @@ another role polling the same source.** The change:
 - modifies `work-discovery`'s *Watermarks reduce reconsideration without governing it*, which now
   keeps a watermark per role and source;
 - modifies `task-execution`'s *A watermark is looked up by its source's redacted key*, which #217
-  adds, so the key names the role too;
+  adds, replacing `discovery.json` in it with the role's own file;
 - adds *A role's watermark is its own*, which says what identifies a mark and what a role with none
   does;
-- adds *A cycle changes only its own role's watermarks*, which says that a save leaves every
-  other mark as it is.
+- adds *Each role's watermarks are in a file of its own*, which says where a role's marks are kept,
+  that a mark nothing uses is left there, and that a cycle whose read of the file fails saves none.
 
-It settles three things the implementation must not be left to decide:
+It settles four things the implementation must not be left to decide:
 
 - **What identifies the role:** its name, which `role-config`'s *A role is a file whose name is
   its identity* already establishes, so a renamed role begins again.
-- **A stored mark that no configured role and source matches is left in place** (decision 5).
-- **Two roles that save at once both keep their marks** (decision 8).
+- **A stored mark that nothing configured uses is left in place** (decision 5).
+- **Two roles that save at once both keep their marks**, since each writes its own file
+  (decision 7).
+- **A cycle that fails to read its role's file saves no mark** (decision 8).
 
 Each one's reason is in `openspec/specs/work-discovery/decisions.md`.
-
-The requirement states the mark's scope rather than its key format (decision 7).
 
 ### Explicitly out of scope
 
@@ -134,22 +137,22 @@ The requirement states the mark's scope rather than its key format (decision 7).
 
 - `work-discovery` (one modified and two added requirements): a watermark is scoped to the role
   whose consideration it records as well as to the source it bounds; a role with no mark of its own
-  for a source is on its first run there, bounded by the look-back window; a save changes only the
-  running role's marks; and a mark nothing now resolves to is left in place rather than pruned.
-- `task-execution` (one modified requirement): a watermark's redacted key identifies the role as
-  well as the source.
+  for a source is on its first run there, bounded by the look-back window; each role's marks
+  are in a file of its own; and a mark nothing now uses is left in place rather than pruned.
+- `task-execution` (one modified requirement): a watermark's redacted key is looked up in its
+  role's own file.
 
 ## Impact
 
 - A second role stops being a trap. The configuration that reads as obvious — same repository,
   same query, narrower lane — becomes the one that works, and *scope roles by query* stops being
   the only safe shape.
-- `discovery.json` holds one mark per role and source instead of one per source, and keeps its
-  pre-upgrade entries, which nothing reads.
-- `sourceKey` gains the role, so every caller of `discoverSource`/`discover` supplies it. What the
-  watermark block at `src/loop.ts:1200-1222` computes is unchanged: it maps `result.key` to a
-  watermark and does not care what the key is made of. How it saves changes (decision 8).
-- `docs/architecture.md` §5.0.2 states the rule as it holds after the merge.
-- The implementation lands on this branch once the spec is approved, and is reviewed at the
-  second of the repository's two review gates. The implementation covers `sourceKey`, `discoverSource`, `discover`, the save of
-  `discovery.json` and their tests (`tasks.md` sections 3 and 4).
+- Each role's marks are in `discovery/<role>.json`. `discovery.json` is neither read nor written.
+- `loadDiscoveryState` and `saveDiscoveryState` take the role's name, and a failed load is told
+  apart from a missing file. `sourceKey`, `advance` and the marks the watermark block at
+  `src/loop.ts:1200-1222` works out stay as on `main`.
+- `docs/architecture.md` §5.0.2 states the rule and `docs/deployment.md` names the files. Both
+  docs merge together with the code that makes them true.
+- The implementation lands on this branch once the spec is approved, and is then reviewed
+  before the branch merges. It covers loading
+  and saving a role's marks, and their tests (`tasks.md` sections 3 and 4).
