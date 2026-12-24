@@ -1,6 +1,6 @@
 ## 1. The requirement
 
-- [x] 1.1 One added `work-discovery` requirement: a failure a cycle records carries the fault's
+- [x] 1.1 Add `work-discovery` requirements saying that a failure a cycle records carries the fault's
       machine-readable identity and its origin, separately readable from the sentence
 - [x] 1.2 Say in the requirement that a fault must reach the record with its origin intact, since
       the record can hold only what reached it
@@ -8,24 +8,23 @@
       as mandating objects in a terminal
 - [x] 1.4 Say what a bound may cost and what it may not — the trace shortens, the identity and the
       origin do not
-- [x] 1.5 Argue the placement in the proposal: `task-execution` governs `executions.ndjson` and not
-      the cycle record, `work-triage` would put a triage requirement over a discovery fault, and
-      `work-discovery` already reaches across stages to say what the state branch holds
-- [x] 1.6 Name what is deliberately not covered, and file the one piece that outlives this change —
+- [x] 1.5 Name what is deliberately not covered, and file the one piece this change leaves undone —
       `executions.ndjson`'s `reason`, [#98](https://github.com/adamstallard/igor/issues/98)
 
 ## 2. The record widens
 
-Blocked behind [#65](https://github.com/adamstallard/igor/pull/65), which holds `src/loop.ts`.
-
 - [ ] 2.1 Widen `CycleReport.failures` past `string[]` to an entry carrying the sentence, the
       fault's identity where it had one, and its origin
-- [ ] 2.2 Carry the caught object to the push sites rather than a string derived from it — the five
-      at `src/loop.ts:504`, `:609`, `:627`, `:633` and `:651`
+- [ ] 2.2 Carry the caught object, rather than a string derived from it, to each
+      `report.failures.push` in `src/loop.ts` that reports a caught error. The entry for comments
+      that could not be read is built from a count: carry the first error `dropStopped` or
+      `dropDeferred` caught. Today both functions discard that error
 - [ ] 2.3 Write the structured parts into `decisions.ndjson` beside the sentence, not in place of it
-- [ ] 2.4 Keep the two CLI readers rendering one line each (`src/cli.ts:322`, `src/cli.ts:537`)
-- [ ] 2.5 Bound the entry so the identity and the origin survive and the trace is what shortens;
-      the existing `error.message.slice(0, 80)` at `src/loop.ts:627` truncates the wrong thing
+- [ ] 2.4 Keep the two CLI readers rendering one line each (`src/cli.ts:370`, `src/cli.ts:660`)
+- [ ] 2.5 Bound the entry so the identity and the origin survive and the trace is what shortens; the
+      existing `error.message.slice(0, 80)` at `src/loop.ts:1157` truncates the wrong thing. A
+      provisional bound: 8,000 characters for an entry, and 1,000 for each description wrapped
+      around the fault
 - [ ] 2.6 A failure whose fault carried no code is still recorded, with its origin, and no code is
       invented for it
 - [ ] 2.7 Tests: a fault with a code, a fault without one, a fault wrapped twice before it is
@@ -34,16 +33,16 @@ Blocked behind [#65](https://github.com/adamstallard/igor/pull/65), which holds 
 
 ## 3. The wrap sites keep the original
 
-Blocked behind the same [#65](https://github.com/adamstallard/igor/pull/65), which holds
-`src/budget.ts`. No requirement governs this half: it is the mechanism by which 2.2 has anything to
-carry.
+These sites throw a new error in place of the one they caught. Keeping the original on the new error
+is what gives task 2.2 an origin to record.
 
-- [ ] 3.1 `src/budget.ts:144`, `:155` and `:275` throw with `{ cause: e }` — ES2022, and this repo
-      runs Node 26 — so a caller can read the original's `code` rather than guess at it from prose
-- [ ] 3.2 The `${(e as Error).message}` interpolation goes from all three. It is a cast rather than
-      a check, so anything thrown that is not an `Error` renders today as
-      `which could not be read: undefined`; with the original on `cause` the message no longer needs
-      `e` to have a `.message` at all
+- [ ] 3.1 `src/budget.ts:146`, `src/budget.ts:157` and `src/budget.ts:354` throw with `{ cause: e }`
+      — ES2022, and this repo runs Node 26 — so a caller can read the original's `code` rather than
+      guess at it from prose
+- [ ] 3.2 Each of the three still says why in its message, since a reader of one line sees no `cause`.
+      `${(e as Error).message}` is a cast rather than a check, so anything thrown that is not an
+      `Error` renders as `which could not be read: undefined`. Use
+      `e instanceof Error ? e.message : String(e)` instead
 - [ ] 3.3 A test throwing a non-`Error` through each of the three, asserting the message reads
       correctly and the original is reachable on `cause`
 
@@ -53,53 +52,41 @@ carry.
 first requirement is about the entry being legible, this one about the item it was written for
 surviving the cycle.
 
-- [x] 4.1 A second added `work-discovery` requirement: a candidate whose triage call failed is
+- [x] 4.1 Add `work-discovery` requirements saying that a candidate whose triage call failed is
       recorded as one the cycle reached no verdict on, and stays in the pool a later cycle triages
-- [x] 4.2 State it as an outcome rather than as a fourth reason code, so the text is true both on
-      `main` and on [#70](https://github.com/adamstallard/igor/pull/70), where the destination for
-      the "no verdict was reached" record differs
-- [x] 4.3 Say in the requirement why the mark cannot express this — one instant per source cannot
-      sit both above a cycle's verdicts and below a candidate older than them — and carry the
-      candidate by id instead, with the mark advancing normally
+- [x] 4.2 Word those requirements as an outcome, naming no reason code
+- [x] 4.3 Carry the candidate by id, with the mark advancing normally. Why holding the mark below the
+      failed candidate does not work is in `openspec/specs/work-discovery/decisions.md`
 - [x] 4.4 Say in the requirement that a fault which stopped a call being made at all is a different
       fact and is not governed here, which is the boundary #70's requirement names from its side
 - [x] 4.5 Bound the carried record in the requirement: how many are kept, that carried candidates
       never prevent a cycle reaching untriaged ones, that what is shed is what has been carried
       longest, and that the cycle reports what it stopped carrying
-- [x] 4.6 Record in the proposal that `src/loop.ts:606`'s `workerEnv` throw is a second instance of
-      the same class on `main`, that #70 covers it and this change deliberately does not. #70
-      merged on 2026-09-24, so the contingency the proposal recorded does not arise
-- [x] 4.7 Say in the proposal why one change carries both requirements — both edit `work-discovery`,
-      and `openspec validate` cannot see a collision between two open changes
-- [x] 4.8 A `design.md`, earned by this half alone: the proof that the held mark cannot satisfy the
-      third scenario, the `reconcile` precedent and how far it transfers, the two prior refusals of
-      the carry answered clause by clause, and the alternatives refused
 
 ## 5. The candidate stops being lost
 
-Blocked behind the same [#65](https://github.com/adamstallard/igor/pull/65), which holds
-`src/loop.ts` — as of 2026-09-26 so do [#103](https://github.com/adamstallard/igor/pull/103) and
-[#133](https://github.com/adamstallard/igor/pull/133). Ordering against
-[#70](https://github.com/adamstallard/igor/pull/70) decided where the "no verdict was reached"
-record lands, not the carry; it merged on 2026-09-24, so that is a fourth untriaged reason.
-
-- [ ] 5.1 A candidate whose triage call failed (`src/loop.ts:626`) reaches a destination besides
+- [ ] 5.1 A candidate whose triage call failed (`src/loop.ts:1156`) reaches a destination besides
       `report.failures` that names it and says no verdict was reached
-- [ ] 5.2 Where #70 has landed, that destination is a fourth untriaged reason; where it has not,
-      the set is this change's own
-- [ ] 5.3 `DiscoveryState` gains the carried ids, scoped as the marks are, **in `discovery.json`
-      beside them**. Not a file of its own: `writeState` writes one whole document per call
-      (`src/state.ts:117`), so sharing the document makes the mark and the carry one write that
-      cannot half-land. Two files can, and the cycle whose mark write lands while its carry write
-      fails drops the candidate — #78's bug restored by its own fix
-- [ ] 5.4 The mark advances over everything the cycle examined, the failed candidate included. The
-      watermark block (`src/loop.ts:643`) needs no change for this half
-- [ ] 5.5 Discovery offers carried candidates to triage regardless of the mark, taking them from
-      `result.candidates`, which is already everything the query returned (`src/discovery.ts:88`),
-      so nothing extra is fetched
-- [ ] 5.6 A carried id is dropped as soon as a cycle reaches a decision about the candidate — a
-      verdict, or a screening that puts it out of the pool, such as the closed-item skip at
-      `src/predicate.ts:63`
+- [ ] 5.2 The cycle records the candidate as untriaged, with a new reason beside `OVER_LIMIT`,
+      `UNTRIAGED_NO_SEAT`, `NO_CREDENTIAL` and `UNTRIAGED_CONDITION`
+- [ ] 5.3 `DiscoveryState` gains the carried ids, under the same keys as the marks, **in
+      `discovery.json` beside them**. Not a file of its own: `writeState` writes one whole document
+      per call (`src/state.ts:117`), so sharing the document makes the mark and the carry one write
+      that cannot half-land. Two files can, and the cycle whose mark write lands while its carry
+      write fails drops the candidate — #78's bug restored by its own fix
+- [ ] 5.4 The mark advances past a candidate whose call failed as it does past one that got a verdict.
+      `saveMark` in `src/loop.ts` holds the mark below an untriaged candidate that is newer than every
+      verdict in its source, so it must count a failed call's candidate among the decided ones there,
+      not among the untriaged ones, although task 5.2 records it as untriaged. A candidate carried from
+      an earlier cycle counts there as neither decided nor untriaged, whatever this cycle did with it,
+      so it never pulls the mark back
+- [ ] 5.5 A cycle offers its carried candidates to triage regardless of the mark. It takes each from
+      `result.candidates`, everything the query returned (`src/discovery.ts:91`), and reads one the
+      query did not return from the tracker by its id, which needs a method added to `Tracker`
+- [ ] 5.6 A carried id is dropped when the cycle claims the candidate, triage skips it, or one of
+      the checks before triage skips it without holding the mark, such as the closed-item skip at
+      `src/predicate.ts:90`. Where a cycle is told to save its marks only after its claimed items
+      are worked (the `markAfterWork` option), it saves the carried ids then too
 - [ ] 5.7 The provisional constants, commented the way `BREAKER_TRIP_AFTER` is — the reasoning, and
       that nothing has failed deterministically yet so anything fitted now is fitted to nothing:
       **three carried candidates per source**, and **at most half a cycle's triage capacity** spent
@@ -110,10 +97,10 @@ record lands, not the carry; it merged on 2026-09-24, so that is a fourth untria
       stopped carrying on the surface a person watching sees, not only in `decisions.ndjson`
 - [ ] 5.9 Tests: a batch where one call fails and others return verdicts, asserting the failed one
       comes back next cycle and the decided ones do not; a carried candidate offered although its
-      `updatedAt` is below the mark; a carried candidate cleared by a verdict and by a closed-item
-      screen; the mark advancing over a cycle that had a failure; shedding at the bound reported
-      rather than silent; and a cycle offered more carried candidates than its capacity still
-      triaging one it has never seen
+      `updatedAt` is below the mark; a carried candidate cleared by a verdict and by the skip of a
+      closed item, and kept when it was chosen and not claimed; the mark advancing over a cycle that
+      had a failure; shedding at the bound reported rather than silent; and a cycle offered more
+      carried candidates than its capacity still triaging one it has never seen
 
 ## 6. The ages a decision drops
 
@@ -121,7 +108,7 @@ record lands, not the carry; it merged on 2026-09-24, so that is a fourth untria
 record: not the `failures` list but the `decisions` array beside it, and not a fault but every
 ordinary decision.
 
-- [x] 6.1 A third added requirement, in `work-triage` and not `work-discovery`: every decision a
+- [x] 6.1 Add requirements, in `work-triage` and not `work-discovery`, saying that every decision a
       cycle records carries the candidate's age and its idleness as they stood at the moment of the
       decision, as numbers readable separately from the reason
 - [x] 6.2 Require both on **every** entry, whatever stage decided it and whatever the outcome — a
@@ -130,50 +117,29 @@ ordinary decision.
 - [x] 6.3 Say in the requirement why the reason string is not a substitute: a number inside a
       sentence cannot be counted, sorted or compared across entries without a person reading each
       one, and idleness appears in no sentence at all
-- [x] 6.4 Say in the requirement, explicitly, that this settles **nothing** about the axis — it does
-      not make idleness a constraint and does not say which of the two an age constraint should
-      read, so nobody reads the change as having answered the question `src/adapter.ts:38` defers
+- [x] 6.4 Say in a requirement that recording idleness does not make it a constraint. Which of the two
+      ages an age constraint should read, the question `src/adapter.ts:40` defers, stays open
 - [x] 6.5 Have the requirement name "Every decision records its reason, including skips" and
       compose with it rather than restate it, so two requirements over one entry cannot drift
-- [x] 6.6 Argue the placement in the proposal, and note that it inverts task 1.5: the same
-      distinction that keeps the first two requirements out of `work-triage` — `failures` is not a
-      per-candidate decision — is what puts this one in, because it is nothing else
-- [x] 6.7 Record in the proposal that the milestone `src/adapter.ts:38` defers to is already past:
-      section 6 of `openspec/changes/archive/2026-09-14-core-igor-loop/tasks.md`, four tasks ticked,
-      the change archived — so the comment reads forward and points backwards
-- [x] 6.8 Record why the evidence cannot simply be recovered later, and that it decays worst for the
-      case the doubt is about: for an item commented on since, the value at decision time is gone
-      from its current state
-- [x] 6.9 Say in the proposal why this is folded here rather than given its own change — one record,
-      one writer, `recordDecisions` — since the shared-capability argument for folding the second
-      requirement does not carry over
 
 ## 7. The ages reach the record
 
-Blocked behind the same [#65](https://github.com/adamstallard/igor/pull/65), which holds
-`src/loop.ts`, where `recordDecisions` is.
-
-- [ ] 7.1 Add both ages to the decision entries at **all three** map sites — `report.skipped`
-      (`src/loop.ts:937`), `report.toCatchUp` (`:941`) and `report.verdicts` (`:944`). Each already
-      holds the whole candidate where it maps, so both numbers are in hand; adding them to the skip
-      branch alone is the failure mode this task exists to prevent
+- [ ] 7.1 In `recordDecisions`, add both ages to **every** kind of entry in the `decisions` array:
+      the skipped ones, the model's verdicts, the untriaged ones, the caught-up ones (an artifact
+      brought up to date with its base) and the directed ones (an item a person handed to Igor). The
+      code that builds each kind already holds the whole candidate, so both numbers are in hand;
+      adding them to the skipped entries alone would leave nothing to compare them with
 - [ ] 7.2 Take them from the candidate rather than recomputing from `createdAt` and `updatedAt` at
       write time. The record is of the decision, and a number recomputed later is a different number
-- [ ] 7.3 Leave the reason strings alone. `src/predicate.ts:97` keeps saying
+- [ ] 7.3 Leave the reason strings alone. `src/predicate.ts:124` keeps saying
       `created N days ago, over the M-day limit`; the numbers go beside the sentence, not into it
       and not in place of it
 - [ ] 7.4 Change no predicate, no prompt and no outcome. Nothing reads the new fields, and
       `lane.age` still filters on `ageDays` exactly as it does today
-- [ ] 7.5 Tests: both numbers present on a predicate skip, on a model verdict and on a catch-up;
-      idleness recorded for an item the age constraint let through; and both asserted on what
-      reaches `decisions.ndjson` rather than on what `planCycle` returned
+- [ ] 7.5 Tests: both numbers present on a predicate skip, a model verdict, an artifact brought up
+      to date, and an item a person handed to Igor; idleness recorded for an item the age constraint
+      let through; and both asserted on what reaches `decisions.ndjson` rather than on what
+      `planCycle` returned
 - [ ] 7.6 Once cycles have run with this, the axis question is answerable and answering it is a
       separate change. File it as an issue before this one is archived rather than leaving it in a
       ticked task
-
-## 8. Archiving
-
-- [ ] 8.1 When archiving, reword the pointer in `openspec/specs/work-triage/spec.md`'s
-      "A candidate left untriaged is not a candidate triage decided about" — "what becomes of it
-      is #78, not this requirement" — so it names *"A failed triage call leaves the candidate in
-      the pool"* rather than #78 as the open bug
