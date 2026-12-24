@@ -22,8 +22,7 @@
 - **Rationale: A restarted item does not publish onto a closed pull request's branch.**
   The loop names an item's branch from the Igor's role and the item's number and title, so a
   restarted run whose item keeps its title asks for the closed pull request's branch name, and
-  closing a pull request leaves its branch in the repository. Without this rule such a run fails
-  to publish in every cycle, because GitHub refuses to create a branch that exists.
+  closing a pull request leaves its branch in the repository. Without this rule such a run fails to publish each time the item is worked, because GitHub refuses to create a branch that exists.
   Evidence: `branchFor` builds the name from the role, the item's number and a slug of its title, [src/execute.ts](../../../src/execute.ts)
   Evidence: GitHub deletes a head branch automatically only after its pull request is merged, [Managing the automatic deletion of branches](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-the-automatic-deletion-of-branches)
   Evidence: publishing on a branch left over from an earlier run fails every time with GitHub's `422 Reference already exists`, [release-a-claim-that-cannot-be-kept's design](../../changes/archive/2026-10-10-release-a-claim-that-cannot-be-kept/design.md)

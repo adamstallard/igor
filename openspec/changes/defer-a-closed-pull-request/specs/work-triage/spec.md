@@ -24,15 +24,16 @@ A close does not say why, and a retry would re-propose what the reviewer just cl
 
 - **WHEN** an Igor first finds that its pull request for an item was closed without merging
 - **THEN** it says on the item that it has stopped, asks whether to try another approach, and
-  says that someone with write access can reply to have the item worked again, or close the item
-  to drop it
+  says that someone with write access can reply to have it triage the item again, name the Igor in the holder field anew (on GitHub, add its `igor:<role>` label
+  again) to have it start work without triage, or close the item to drop it
 - **AND** it does not ask about that pull request again, on any later cycle
 
 #### Scenario: An answer restarts it
 
 - **WHEN** someone with write access replies on the item after the close, or edits the item
-  after it
-- **THEN** the item may be worked again, although the closed pull request is still linked to it
+  after it other than by naming the Igor in the holder field
+- **THEN** the item goes through triage like any other candidate, and is worked if triage accepts
+  it, although the closed pull request is still linked to it
 
 #### Scenario: A lost record does not restart it
 
@@ -62,9 +63,10 @@ A close does not say why, and a retry would re-propose what the reviewer just cl
 
 #### Scenario: An item someone else holds is not asked about
 
-- **WHEN** an Igor's pull request for an item was closed without merging, and a person has since
-  taken the item as its holder
-- **THEN** the Igor asks nothing, since the item is not a candidate
+- **WHEN** an Igor's pull request for a GitHub issue was closed without merging, and the issue
+  carries another Igor's `igor:` label, or is assigned to a person and carries no `igor:` label
+- **THEN** the Igor asks nothing, since *An item someone else holds is not claimed* counts the issue
+  as held by someone else
 
 #### Scenario: An item with somebody else's open pull request is not asked about
 
@@ -116,8 +118,9 @@ find.
 ### Requirement: A close is considered each cycle until it is handled
 
 Once a search has found a close, every later cycle SHALL consider its item until the close is
-handled. A close is handled once its question is posted, a writer answers, or its item is closed,
-gone, held by someone else or has somebody else's open pull request.
+handled. A close is handled once its question is posted, someone with write access answers, its pull
+request is reopened, or its item is closed, gone, or held by someone else, as `work-claiming`'s *An
+item someone else holds is not claimed* counts it.
 
 #### Scenario: A close whose question was not posted is considered again
 
@@ -127,16 +130,23 @@ gone, held by someone else or has somebody else's open pull request.
 
 #### Scenario: One close that cannot be asked about does not hold up the search
 
-- **WHEN** the question about one close fails to post on every cycle, as on an item
-  whose conversation is locked so that the Igor cannot comment
+- **WHEN** the question about one close fails to post on every cycle, as where GitHub refuses the
+  comment each time
 - **THEN** later searches still move forward, and do not read again everything since that close
 - **AND** that close's item is still considered each cycle
 
 #### Scenario: A close on an item with nothing to ask is dropped
 
-- **WHEN** a close is found, and its item is closed, held by someone else or has somebody else's
-  open pull request
+- **WHEN** a close is found, and its item is closed or held by someone else, or its pull request has
+  been reopened
 - **THEN** no question is asked, and the close no longer brings the item back to triage
+
+#### Scenario: A close waits while somebody else's pull request is open
+
+- **WHEN** a close is found while its item has somebody else's open pull request, and that pull
+  request is later closed without merging, with the item still open
+- **THEN** the Igor asks nothing while that pull request is open, and asks its question once it has
+  closed
 
 #### Scenario: An item reopened later is asked about
 
@@ -150,6 +160,8 @@ gone, held by someone else or has somebody else's open pull request.
   it was closed without merging
 - **THEN** the Igor asks its question on the item, although triage would not choose an item outside
   the lane by itself
+- **AND** after a writer's reply the item is still not worked, since triage finds it outside the lane
+- **AND** a writer adding the Igor's label again does start work on it
 
 ### Requirement: A first search for closes looks back only so far
 
@@ -195,7 +207,8 @@ because posting it starts no work.
 ### Requirement: The question about a closed pull request waits for a seat
 
 The Igor SHALL post the question about a closed pull request only in a cycle whose budget gate names
-a seat for the role, because a cycle that cannot pay to triage stays silent toward every item.
+a seat for the role, because a question the Igor asks unprompted can wait
+until the Igor could act on the answer.
 Triage consults the gate only when it has a candidate for the model to judge, so where a question is
 due, the Igor SHALL consult the gate for the question itself.
 
@@ -277,13 +290,14 @@ seat nothing has read, so that its usage is unknown, or an exhausted budget.
 #### Scenario: A reply lifts the suppression
 
 - **WHEN** someone with write access to the repository comments on a handed-back item
-- **THEN** it is worked again
+- **THEN** it goes through triage like any other candidate, and is worked again if triage accepts it
 
 #### Scenario: An edit lifts the suppression
 
 - **WHEN** someone with write access retitles, rewrites or relabels a handed-back item, or
-  changes its holder, and the edit is not a stop, as removing the Igor's own label is
-- **THEN** it is worked again, whether or not anyone commented
+  changes its holder, and the edit neither names the Igor in the holder field nor is a stop, as
+  removing the Igor's own label is
+- **THEN** it goes through triage like any other candidate, whether or not anyone commented
 
 #### Scenario: Running out of budget is not a decision about the item
 
@@ -299,4 +313,5 @@ seat nothing has read, so that its usage is unknown, or an exhausted budget.
 #### Scenario: The record is a cache, not a source of truth
 
 - **WHEN** the record of a handed-back item is missing or unreadable
-- **THEN** the item is worked again rather than the cycle failing
+- **THEN** the item is worked again rather than the cycle failing, unless *A pull request closed
+  without merging defers its item, and asks why* still defers it

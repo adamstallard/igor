@@ -33,10 +33,13 @@
       - **Candidates:** the item of each unmerged close found, and of each stored number, joins the
         cycle's candidates whatever the watermark says. The item is the one whose number is in the
         branch name, as in 1.1.
-      - **When a stored close is dropped:** once its question is posted; once a reply or edit that answers
-        it follows the close, a writer's hand-over included (sections 2 and 3); or once triage finds
-        the item closed, held by someone else, with somebody else's open pull request, or gone, as
-        when it was deleted or moved to another repository.
+      - **When a stored close is dropped:** once its question is posted; once a writer's reply, edit or hand-over made after the close answers it
+        (sections 2 and 3); once its pull request
+        is open again or merged; or once triage finds the item closed, held by someone else
+        (`heldByOthers` in `src/predicate.ts`, which counts a person's assignment where the Igor's
+        label is not on the issue), or gone, as when it was deleted or moved to another repository.
+        While the item has somebody else's open pull request, the close stays stored and nothing is
+        asked.
       - **With no floor stored,** the scan stops at the look-back window discovery uses on a first
         run.
       - **A `--plan` preview** writes neither the floor nor the numbers.
@@ -50,8 +53,11 @@
 
       ```
       **<role>**'s pull request <ref> was closed without being merged, so **<role>** has stopped
-      working on this. Should it try a different approach? Someone with write access can reply
-      here to restart its work, or close this issue to drop it.
+      working on this. Should it try a different approach? Someone with write access can:
+      - reply here, and **<role>** works on this again if it fits the role;
+      - add the label `igor:<role>`, after removing it if it is already there, and **<role>**
+        starts work whether or not this fits the role;
+      - close this issue to drop it.
       ```
 
 - [ ] 2.2 Read the deferral from the item's own comments, not from `deferred.json`: the item is
@@ -69,6 +75,16 @@
       that function here: the open change `follow-the-two-gate-workflow`, built after this one,
       names a taken branch the same way in *A branch name already taken gets a number* and reuses
       it
+
+- [ ] 2.5 Where the work in flight is the Igor's own pull request, the waiting notice
+      (`inFlightNotice` in `src/claiming.ts`) says what a close does, worded so; review may reword
+      it:
+
+      ```
+      **<role>** was asked to take this, but its own pull request <ref> is already open for it. **<role>** takes this up once <ref> is merged, if this is still open then. If <ref> is closed without being merged, **<role>** asks here what that meant instead.
+      ```
+
+      Test: *Handed over while the Igor's own pull request is open*
 
 ## 3. Who answers a deferral
 
@@ -130,7 +146,8 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
       on an item with somebody else's open pull request, do nothing; a cycle with no seat to pay for triage posts no question
       and a failed post is retried
 - [ ] 5.4 A reply from someone without write access, from a bot, or whose permission read fails,
-      and a writer's stop, leave any deferral in place; a writer's reply lifts it
+      and a writer's stop, leave any deferral in place; a writer's reply lifts it, and an item outside
+      the role's lane is then still skipped by triage
 - [ ] 5.5 An edit by an item's own author without write access, by a bot, or one no record
       attributes, leaves any deferral in place; one by a writer lifts it
 - [ ] 5.6 Closing the item removes it from discovery, and nothing is asked
@@ -140,6 +157,9 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
       handled; someone without write access who does the same does not restart it
 - [ ] 5.8 A question that fails to post every cycle does not stop the search's floor from moving,
       and its item is still considered; a search with no floor stored stops at the look-back window
+
+- [ ] 5.9 A close on an item with somebody else's open pull request is asked about once that pull
+      request closes, and a close whose pull request is reopened before the question is posted is dropped
 
 ## 6. Docs
 
