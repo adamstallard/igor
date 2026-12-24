@@ -1,16 +1,17 @@
 ## 1. The agreement (gate one — this pull request)
 
-- [x] 1.1 Thirteen `setup-check` requirements: the command; one for each thing it checks (roles,
-      direct pushes, required approvals, the reconciliation workflow, the state
-      branch and each role's App); two further rules (existing checks invoked, validating with no
-      secret read; report text that cannot start a workflow command); and the four constraints:
+- [x] 1.1 Fifteen `setup-check` requirements: the command; one for each thing it checks (roles,
+      direct pushes, required approvals, the reconciliation workflow, the state branch, whether each
+      role can push to it, and each role's App); three further rules (existing checks invoked,
+      validating with no secret read; no private repository named in a public log; report text that
+      cannot start a workflow command); and the four constraints:
       the command changes nothing, every finding names its remedy and who performs it, a check that
       cannot be made is skipped and said, and the exit status tells a finding from a clean run
 - [x] 1.2 Say which rows of `docs/deployment.md`'s "When something is wrong" table become
       checks and which stay prose, and why each one that dissolves does
 - [x] 1.3 Say that the nested-store check is dissolved by
       [#111](https://github.com/adamstallard/igor/pull/111) rather than omitted
-- [x] 1.4 `design.md` for the open questions, and `openspec/specs/setup-check/decisions.md` for the
+- [x] 1.4 `design.md` for the fact not yet measured, and `openspec/specs/setup-check/decisions.md` for the
       evidence behind the requirements
 
 ## 2. The local half — no credential needed
@@ -92,13 +93,20 @@
 - [ ] 3.6 The state branch is read, or reported as not yet created where the credential may read the
       repository and the branch does not exist. GitHub answers 404 both for a branch that does not
       exist and for a private repository the credential cannot see, so read the repository first,
-      and report the check as unchecked where the repository cannot be read. The credential holds the write permission pushing
-      to the branch needs, read from the permission, never by writing. Test: *An unreachable state
+      and report the check as unchecked where the repository cannot be read. Do not judge pushing by the credential's
+      permission: a role's App check already requires Contents write on the lore repository, and a
+      finding that it is missing also says that the role cannot write the state branch. Test: *A role's App cannot push
+      to the state branch*, *An App check that stops before reading permissions*, *A credential
+      that cannot push is not a finding*, *An unreachable state
       branch*, *A state branch the credential cannot see* and *A state branch not yet created*
 - [ ] 3.7 Invoke, for every role, the check `igor run` and `igor serve` make before discovery
       (surface-adapter's *An Igor that cannot act as its App does not start* and *An Igor's access is
       its installation's permissions*), `startApp` in `src/app.ts`. `startApp`
-      needs no claimed item, so `doctor` can call it before any Igor has run. A role that claims only on Linear is checked the same way.
+      needs no claimed item, so `doctor` can call it before any Igor has run. The environment holds at
+      most one role's App key, so one run can check only that role's App. It reports every other role's as
+      unchecked and says how to check it. `startApp`
+      stops at its first failure, so where it stops before reading permissions, report the role's
+      permission to push to the state branch as unchecked. A role that claims only on Linear is checked the same way.
       Unchecked: an environment with no App credentials or only another role's, a key file that
       exists and may not be read, a role that did not resolve, and GitHub unreachable or answering with a rate
       limit or a server error. Every other refusal is a finding. So where `GITHUB_APP_IDENTITY`
@@ -109,6 +117,12 @@
 - [ ] 3.8 Every credentialled check degrades individually: one unreadable endpoint skips one
       check, not the run. Test: *The code host does not answer a check* and *A check that depends on a failed
       one*
+- [ ] 3.9 Where the `CI` variable is set and the lore repository is public or its visibility cannot be
+      read, hide private repositories' names in every line of the report. That covers each
+      repository a role works that is private or whose visibility cannot be read: write the position of
+      the role's first `sources` entry that names it instead of its name. `isPublic` in
+      `src/github.ts` reads a repository's visibility. Test: each scenario of *A public log does not
+      name a private repository*
 
 ## 4. The report and the exit status
 
@@ -127,7 +141,12 @@
 
 - [ ] 5.1 `README.md`, "Setting up a lore repository": a final step running the command and
       confirming, at the end of the section as [#112](https://github.com/adamstallard/igor/pull/112)'s
-      `init` rewrote it
+      `init` rewrote it. Say that confirming a whole setup takes two kinds of run. One is by a
+      person with their own `gh` login, which checks everything but the Apps. The other is once per
+      role on the host that serves it, as the service user and with that role's environment file: it
+      checks the role's App, and that user has no `gh` login, so the repository settings are
+      unchecked there. Say to put no App key in the lore repository's Actions secrets, since a
+      workflow added to that repository could then act as the App
 - [ ] 5.2 `README.md`, the two manual GitHub steps — branch protection and the Actions actor on
       the bypass list — point at the command instead of relying on being remembered. The
       warnings stay; what changes is that they end with a way to confirm

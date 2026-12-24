@@ -5,25 +5,24 @@
    before discovery, surface-adapter's *An Igor that cannot act as its App does not start*: the
    App is installed on every repository the role works and on the lore repository, with Contents,
    Issues and Pull requests read and write. Since #156 every role's identity on GitHub is its App,
-   so an identity that is not an App is never met and is not a finding. `design.md`'s *Every Igor
-   is a GitHub App* says why.
+   so an identity that is not an App is never met and is not a finding.
 2. **A role with no seat is a finding, whether or not any seat is declared**. Where seats are
    declared the loader refuses such a role, but only the role being run. Where none are, nothing
    refuses it, and it spends through a stored login, which #171 and #175 decided Igor never does.
-   When this takes effect is open (`design.md`, *Open Questions*). Task 2.6.
+   Task 2.6.
 3. **`igor doctor` may invoke an existing check, and never re-implements one**. It invokes the
    configuration loader's validation in a mode that reads no secret, adding that mode where the
-   loader has none, and reports each of its findings, naming the check that made it. Task 2.7.
+   loader has none, and reports the first failure, which is where the loader's validation stops. Task 2.7.
 
-Choices this change makes among alternatives, each argued where it points:
+Each of the rest was chosen over an alternative:
 
-4. **The command is `doctor`**, not `check`, `verify` or `setup check` (`design.md`).
+4. **The command is `doctor`**, not `check`, `verify` or `setup check`.
 5. **It reads and never repairs: no `--fix`**, so writability is read from a permission, never
-   tested by writing (`design.md`).
+   tested by writing.
 6. **A skipped check is not a finding**, so a run of skips exits zero and says it checked
-   nothing (`design.md`).
+   nothing.
 7. **Required approvals are a finding only where too few people with write access could approve**
-   to meet the rule without the author (`design.md`).
+   to meet the rule without the author.
 8. **`setup-check` is a new capability**, not part of `lore-store` (*Capabilities*, below).
 9. **`docs/architecture.md` §5.0.3 keeps its two commands**, with one sentence on the setup
    check (*Impact*, below).
@@ -33,14 +32,13 @@ Choices this change makes among alternatives, each argued where it points:
 11. **A pull-request rule that administrators can bypass is a finding**. With
     `enforce_admins` off in branch protection, an administrator can push straight to the default
     branch, so the report says so and does not call the branch protected against direct pushes.
-    A ruleset whose bypass list holds the administrator role is the same case. An entry pushed
-    straight to the default branch is never promoted (`design.md`). And under #171
+    A ruleset whose bypass list holds the administrator role is the same case. A lore entry becomes active only when its pull request merges, so an entry pushed
+    straight to the default branch never does. And under #171
     (`seat-files`), seat files live in the lore repository: a person who lends a seat hears of a
     change to their seat file from a notice on the pull request that makes it, which a direct
     push skips. Task 3.2.
 
-The questions still open, several for Adam with a recommendation, are in `design.md`'s *Open
-Questions*.
+What GitHub shows to which permission is still to be measured (`design.md`, *Open Questions*).
 
 ## Why
 
@@ -50,7 +48,7 @@ a workflow that ran and failed while the Actions tab looked green.
 
 Four of them are repository settings. Three are a `GET` away with the credential Igor already
 has; the fourth, the bypass list, needs administrative read, so it is the check most often
-reported unchecked (`design.md`):
+reported unchecked:
 
 1. **Branch protection off.** Promotion works by reconciling pull requests, so an entry
    committed straight to the default branch **has nothing to promote it**. It stays
@@ -80,12 +78,12 @@ the executable half executable, and says which half is not — see *What this do
 ## What Changes
 
 **One new command, `igor doctor`, and one new capability, `setup-check`.** The command reports
-on a configured lore repository and changes nothing. Thirteen requirements: one for the command,
-six for what it checks (roles, direct pushes to the default branch, required approvals, the
-reconciliation workflow, the state branch and each role's App), two more rules, and one for each
-of the four constraints issue #110 states. The first of the two rules is that the command invokes
-Igor's existing checks and validates without reading a secret, and the second that report text
-cannot start a workflow command. The four constraints are described below: it never repairs, every
+on a configured lore repository and changes nothing. Fifteen requirements: one for the command,
+seven for what it checks (roles, direct pushes to the default branch, required approvals, the
+reconciliation workflow, the state branch, whether each role can push to it, and each role's App),
+three more rules, and one for each of the four constraints issue #110 states. The three rules are
+that the command invokes Igor's existing checks and validates without reading a secret, that a
+public log names no private repository, and that report text cannot start a workflow command. The four constraints are described below: it never repairs, every
 finding names its remedy, a check that cannot be made is skipped, and the exit status tells a
 finding from a clean run.
 
@@ -103,10 +101,8 @@ The command inspects the destination and its repository:
   `commands` list, after what it inherits from `roles/org.yaml`, permits a removal: an Igor whose list has no entry permitting `git rm` cannot delete a file, and the refusal
   arrives after the worker has been paid.
 - The four repository settings above.
-- The state branch is reachable, or not yet created, and the code-host credential `doctor` runs
-  with, such as a person's `gh` login or a CI token, holds the write permission pushing to it
-  needs; which principal this check should read is open (`design.md`). Reachability is read; **writability is inferred from the permission, never tested by
-  writing** — see `design.md`.
+- The state branch is reachable, or not yet created, and each role's App holds the permission that
+  pushing to it needs. The permission is read; nothing is written to test it.
 - Each role's App passes the start-up check `igor run` and `igor serve` make, on every repository
   the role works and on the lore repository (decision 1), whether the role claims on GitHub or on
   Linear.

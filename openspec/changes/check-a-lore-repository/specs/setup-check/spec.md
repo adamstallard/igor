@@ -14,7 +14,7 @@ as a person's `gh` login or a CI token.
 
 #### Scenario: The credential and the App keys
 
-- **WHEN** a check reads a repository setting or the state branch
+- **WHEN** a check reads a repository setting or the state branch's files
 - **THEN** it reads it with the code-host credential the command runs with
 - **AND** a role's App check reads that App with the App's own key, never with the credential
 
@@ -64,6 +64,8 @@ SHALL also check its sources, its seat and its effective `commands`. A base is n
 
 - **WHEN** a role has no seat to spend from, whether or not the configuration declares any seat
 - **THEN** it is reported as a finding naming that role, once
+- **AND** that holds even where `seat-budget` lets the deployment run with no seats, since such a role
+  spends through a stored login
 - **AND** the remaining roles are still checked
 
 #### Scenario: A role with no seat that also fails to resolve
@@ -200,9 +202,8 @@ blocks direct pushes and the actor the workflow pushes as is not allowed to bypa
 
 ### Requirement: The state branch is checked
 
-The command SHALL report a finding in either of two cases: the state branch exists and reading it
-fails for a reason other than the credential or GitHub not answering; or the credential's permission
-does not allow pushing to it.
+The command SHALL report a finding where the state branch exists and reading it fails for a reason
+other than the credential or GitHub not answering.
 
 #### Scenario: An unreachable state branch
 
@@ -223,11 +224,32 @@ does not allow pushing to it.
   Igor has run against the repository
 - **THEN** it is not a finding, and the report says it is created when first needed
 
-#### Scenario: A credential that cannot push to the state branch
+### Requirement: State-branch push permission is read from each role's App
 
-- **WHEN** the credential's permission on the repository does not allow pushing to the state
-  branch
-- **THEN** it is reported as a finding naming the permission it lacks
+An Igor pushes to the state branch as its App, so the command SHALL read whether a role can push
+there from the permissions its App check reads, and SHALL NOT judge it by the credential's
+permission. Where that check read no permissions, the command SHALL report that role's push
+permission as unchecked.
+
+#### Scenario: A role's App cannot push to the state branch
+
+- **WHEN** a role's App check finds that its installation covering the lore repository lacks Contents
+  write
+- **THEN** the finding for that missing permission also says that the role cannot write the state
+  branch, and no second finding reports it
+
+#### Scenario: An App check that stops before reading permissions
+
+- **WHEN** a role's App check is a finding because the App is not installed on the lore repository
+- **THEN** that role's push permission is reported as unchecked, not as passing
+
+#### Scenario: A credential that cannot push is not a finding
+
+- **WHEN** the command runs in CI with a `GITHUB_TOKEN` that has no push permission and with no App
+  key
+- **THEN** each role's push permission is reported as unchecked, and the token's own permission is not
+  a finding
+
 
 ### Requirement: Each role's App is checked by the start-up check
 
@@ -241,6 +263,8 @@ the command SHALL report that role's App check as unchecked.
 
 - **WHEN** a role's App is not installed on a repository the role works or on the lore repository
 - **THEN** it is reported as a finding naming that role and that repository
+- **AND** where *A public log does not name a private repository* applies, the finding gives the
+  repository's position instead of its name
 
 #### Scenario: A role's App lacks a permission
 
@@ -254,6 +278,10 @@ the command SHALL report that role's App check as unchecked.
 - **WHEN** `GITHUB_APP_IDENTITY` is unset or names another role than the one checked, or it names that
   role and the environment gives a key file, and the person running the command has no permission to read that file
 - **THEN** that role's App check is reported as unchecked, naming what is missing
+- **AND** the report says how to make the check: run the command on the host that serves the role, as
+  the user its `igor serve` runs as, with that role's environment file
+
+
 
 #### Scenario: A role's App credentials are set up wrongly
 
@@ -300,6 +328,32 @@ whose token cannot be read, the report SHALL name the command that covers it, he
 - **WHEN** a seat names a token source
 - **THEN** the report says the token was not checked and names `igor budget`, which reads it
 
+### Requirement: A public log does not name a private repository
+
+Where the command runs in CI, which a set `CI` variable shows, and the lore repository is public, the
+report SHALL refer to a private repository a role works by the position of the role's first `sources`
+entry that names it, never by its name, because anyone can read the log.
+
+#### Scenario: A finding about a private repository in a public log
+
+- **WHEN** the command runs in CI on a public lore repository, and a role's App is not installed on a
+  private repository, which the role's second `sources` entry names and its first does not
+- **THEN** the finding names the role and says that the repository is the one in its second `sources`
+  entry
+- **AND** no line of the report holds that repository's name, not even a line quoting another check's
+  message
+
+#### Scenario: A repository whose visibility cannot be read
+
+- **WHEN** the command runs in CI, and it cannot read whether a repository a role works is private
+- **THEN** the report treats that repository as private
+- **AND** where it cannot read whether the lore repository is public, it treats it as public
+
+#### Scenario: A log that is not public
+
+- **WHEN** the command runs outside CI, or the lore repository is private
+- **THEN** a finding names the repository
+
 ### Requirement: Report text cannot start a workflow command
 
 Text the report takes from repository files or from the code host, such as a file name, a key or a
@@ -341,7 +395,7 @@ the command SHALL report the permission that governs it rather than performing t
 #### Scenario: Writability is read, not tested
 
 - **WHEN** the state branch's writability is checked
-- **THEN** the credential's permission is read
+- **THEN** the permissions of each role's App are read
 - **AND** nothing is pushed, committed or created to find out
 
 ### Requirement: Every finding names its remedy and who performs it
