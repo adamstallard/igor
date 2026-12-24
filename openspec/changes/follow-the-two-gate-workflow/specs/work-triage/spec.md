@@ -16,8 +16,8 @@ a handed-back item from being worked again.
 
 Where an item is deferred by a handoff on it and the Igor's own two-phase artifact for it is
 open, a review that `two-phase-workflow` counts as actionable, submitted on that artifact after
-the handoff, SHALL answer that handoff while it stays actionable, whatever *An item handed back
-is not re-worked until something answers* lists as answers.
+the handoff, SHALL answer that handoff while it stays actionable, whatever *An item handed back is not re-worked until something answers* lists as answers. This
+holds for every handoff that defers the item, whatever failure caused it.
 
 #### Scenario: An actionable review answers a handoff
 

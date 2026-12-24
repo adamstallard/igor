@@ -10,9 +10,10 @@ Code is cited by file and name; line numbers drift.
       and dismissed reviews, and that `commit { oid }` names the commit each review was submitted
       against. The `commit { oid }` half was measured on 2026-12-05 (`design.md`, *Measured*);
       the rest needs an approval by someone other than the pull request's author
-- [ ] 1.4 Record the error GitHub returns when a draft pull request is created on a
-      repository that offers none, such as a private repository on a free plan, so that
-      13.39 can tell it from any other refusal. `design.md` holds what is assumed until then
+- [ ] 1.4 Try to create a draft pull request in a private repository whose owner is on GitHub's free
+      plan. Where GitHub refuses it, record the error, so that 13.39 can tell it from any other
+      refusal. Where GitHub creates it, no refusal is left to build for: ask the repository's
+      owner whether the drafts rules 13.39 lists go, before building any of it. `design.md` holds what is assumed until then
 - [x] 1.3 Confirm that `Answers #n` in a pull request body closes nothing on merge, and still
       produces the `CROSS_REFERENCED_EVENT` that `inFlightFrom` reads. The event was measured on
       2026-09-28 (issue #139 ← PR #140), and the merge on 2026-12-05 (igor-throwaway-tests
@@ -516,15 +517,14 @@ Code is cited by file and name; line numbers drift.
       setting from the worker's tree takes part. The loop puts the printed `Spec-check:` value as a
       trailer on a commit of its own, after the worker's commit. That commit holds only what
       the fix round changed, or is empty
-- [ ] 13.11 *A read that could not be made is retried, with nothing posted*,
+- [ ] 13.11 *A read that could not be made is retried by a new run*,
       *The handoff about an error in the change names it and quotes no file*
       and *Work whose read found an error in the change waits for a person, unreviewed*: in
       both cases the loop resets the tree to the worker's commit, adds no read commit and
       requests no review. Where the read's run ends without its findings (where #216's code is on `main` and flags the item's run for that, #216's
       rules for a flagged run apply instead), for a cause other than the budget (13.15) or a cut-off
       from outside (13.70), or the script cannot run, the run ends without publishing (13.59): it
-      pushes nothing, posts nothing, records no deferral and releases the claim
-      (`graceful-handoff`). Where the script cannot run, it also records
+      pushes nothing, posts and defers nothing but what 13.72 gives, and releases the claim (`graceful-handoff`). Where the script cannot run, it also records
       that in the execution log under a new instance-scoped cure key,
       `instance:<role>@<host>:spec-check` (13.34). 13.26 has `stuck-conditions` count the entry. A loop started with
       `igor run` writes no such entry (*A loop under `igor run` counts nothing when the
@@ -603,7 +603,8 @@ Code is cited by file and name; line numbers drift.
       edit
 - [ ] 13.19 *A two-phase run that ends without publishing posts only its cause's handoff*
       (`graceful-handoff`) and *A run that ends without publishing releases without a message* (`work-claiming`): where a
-      two-phase run ends without publishing, the run releases its claim with no message and posts only the handoff 13.37 gives its cause. Tests for each scenario of the two requirements
+      two-phase run ends without publishing, the run releases its claim, posts nothing about
+      the release, and posts a handoff only where 13.37 or 13.72 gives one. Tests for each scenario of the two requirements
 - [ ] 13.20 *A two-phase artifact is the Igor's own pull request on a two-phase role's item*:
       one predicate, used by 5.1, 5.2 and 13.15, that is true for an open pull request
       authored by the Igor's own App on a branch 3.7 matches, while the `workflow` that
@@ -790,7 +791,7 @@ Code is cited by file and name; line numbers drift.
       merged unapproved post no claim, with a test for each of the four acts. Tests for each scenario of the four
       requirements this task names in italics, and for the `work-triage` scenario *An approval of a specification that
       holds other paths is not skipped*
-- [ ] 13.34 For *A read that could not be made is retried, with nothing posted*:
+- [ ] 13.34 For *A read that could not be made is retried by a new run*:
       13.11's entry goes to the execution log under the cure key
       `instance:<role>@<host>:spec-check` as a condition row of kind `check` with `met: true` (main's `{kind: 'check', key, role, met, discriminator}`; `met: true` says the cure key's fault was observed), which `conditionOf` counts as one occurrence, with a test. Where #99 is on `main`, the row carries the fault's identity and origin as #99's *A recorded failure carries what a reader who was not there can act on* has it: the script's exit status or the missing `openspec`. `observes`, main's test of whether a row speaks to a condition, lets no answer-only or filing row observe the key. The key has the shape of #175's instance keys. For *The
       body names each cited issue the read was not given*:
@@ -1072,8 +1073,8 @@ Code is cited by file and name; line numbers drift.
       13.2 does, for at most 60 minutes
       in all from the run's first refusal, however many of its steps are refused; it ends at once where no seat the role draws on can come back within those 60 minutes without a
       person, as where every seat's reset is later than that. To end without publishing, `runItem` pushes nothing,
-      discards the tree, posts nothing but the handoff 13.37 gives, records no
-      deferral, makes its held writes (13.16) and releases its claim with no message (13.19).
+      discards the tree, posts nothing but the handoff 13.37 or 13.72 gives,
+      records no deferral but 13.72's, makes its held writes (13.16) and releases its claim with no message (13.19).
       The item is then a candidate for any process serving the role, through the gates its
       kind of run passes (a new run's for a first run or build, *A resumed item passes the stop
       gate and the deferral gate* for a revision or phase two), on the artifact's head where its pull request is open
@@ -1176,6 +1177,21 @@ Code is cited by file and name; line numbers drift.
       through the check #175's code makes on every file read from the worker, keeps what the
       run needs of it (a declaration, a read's report, 9.10's `follow-up-issues.md`), and
       empties the outbox, leaving the index copy that #175's code places there under `igor serve`. Build this after #175's code is on `main`. A test for its scenario
+- [ ] 13.72 *Repeated unfinished ends hand the item off*, *Three causes make a run's end an
+      unfinished end*, *That handoff answers the mention that started the run*, *Unfinished ends are counted from the runs' outcome rows*, *An unfinished end the
+      state branch refuses is kept in memory* and *An outcome row says `produced` only for published work*: `runItem` marks the outcome row of a run that 13.11 ends because its read ended
+      without findings, or that 13.25 ends because its run record's write failed, with which of the
+      two it was. A script that cannot run marks the row only under `igor run`, as a third kind. Before that run releases its claim, count
+      the marked rows of the role on the item, this run included, back to the newest run record of the role on
+      the item. Where the count reaches `threshold` of `config.conditions` (`src/conditions.ts`),
+      return `handed-off` with 14.20's text on the item, linking the mention where one started the run.
+      Give that result no cure key, since `shouldDefer` (`src/deferred.ts`) defers no item whose handoff carries one. Where the append of the row, or `saveDeferrals`, reports a refused write, keep it in the process: the count reads
+      the kept rows, and `dropDeferred` the kept deferrals, beside what the branch holds. Take the row's `outcome` from what the run did and not from `execute`'s result,
+      which is `produced` as soon as the worker left
+      work: `produced` as *An outcome row says `produced` only for published work* has it, `handed-off`, `stopped` and `lost` for the ends `main` gives
+      those names, and `refused` for any other end without publishing. #173's *Another role's successful run lifts
+      a set-down* reads this row's `outcome` and `at`, and needs it to lack `workerless`, the mark `src/loop.ts` puts on a
+      run that started no worker. Tests for each scenario of the six requirements
 
 ## 14. The texts people read
 
@@ -1292,6 +1308,20 @@ when phase two starts.
       My run was cut short after it pushed, and the text it was about to write was not kept. Left for a person to do: <writes>.
       ```
 
+- [ ] 14.20 The handoff on the item when a role's runs keep ending without a read or a run record
+      (13.72). `<n>` is the count. `<what>` names each kind among the
+      counted ends, joined by `and`: `the consistency read ended without a report`, `the run record
+      could not be written to the state branch`, `spec-check could not run`. The second block follows only where
+      the Igor's own pull request for the item is open. The wording is a first version for the repository's owner to review, and may be
+      reworded:
+      ```text
+      I tried this item <n> times and published nothing. What went wrong: <what>. I have stopped trying. A reply here, or an edit to this item, by a person with write access starts another run.
+      ```
+
+      ```text
+      So does a new review of #<number> that approves or requests changes.
+      ```
+
 ## 15. What the loop's own checks run
 
 - [ ] 15.1 *The loop's own checks run nothing from the worker's tree*: the loop finds
@@ -1306,7 +1336,7 @@ when phase two starts.
       constant next to the script's path, the oldest `openspec` version the script accepts:
       1.16.1 for the shared-skills commit that 15.2 pins. 13.3, 13.10 and 9.3
       run these two and no other copy
-- [ ] 15.2 *A read that could not be made is retried, with nothing posted* and *A script
+- [ ] 15.2 *A read that could not be made is retried by a new run* and *A script
       that lacks the `openspec` it needs counts as a script that cannot run* say what an Igor
       lacking either tool does.
       Lacking the script, it records no read. Lacking `openspec`, it records none either,

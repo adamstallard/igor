@@ -196,7 +196,9 @@ must fail.
   its pull request is its handoff, and it posts none on the item. A run that ends without
   publishing, because its consistency read (spec-check's read of the change against the other
   specs) waited past its hour for budget or could not be made, ends with no handoff, save the one
-  `two-phase-workflow`'s table of causes gives.
+  `two-phase-workflow`'s table of causes gives. Separately, once an item's runs have
+  ended with no report from the read, or with a run record that could not be written, as many
+  times as the recurrence threshold, the Igor hands the item off and defers it.
 - `stuck-conditions`: each time spec-check's script cannot run, that counts toward a stuck
   condition as a handoff's cause does, though no handoff is posted, so that the Igor stops
   taking items and names the cure; it clears at the start of a cycle that finds the script.

@@ -18,8 +18,8 @@ whatever *An Igor never goes silent on a claimed item* says of where a handoff g
 ### Requirement: A two-phase run that ends without publishing posts only its cause's handoff
 
 When a two-phase run ends without publishing, the Igor SHALL post only the handoff that
-`two-phase-workflow`'s *The cause table decides how a run goes on* gives, where it gives one: an
-exception to *An Igor never goes silent on a claimed item*.
+`two-phase-workflow`'s *The cause table decides how a run goes on* or *Repeated unfinished ends hand the item off*
+gives, where one does: an exception to *An Igor never goes silent on a claimed item*.
 
 #### Scenario: A read refused by the budget ends the run without a handoff
 

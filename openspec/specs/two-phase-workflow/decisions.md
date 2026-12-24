@@ -199,6 +199,20 @@
   Rejected: ending the run with a pull request open, which leaves its title and body unwritten
   and asks no reviewer to look.
   Evidence: the consistency review of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at commit a33d761e, split among five readers, found that the handoff ended the run on an open pull request with no review requested.
+- **Rationale: Repeated unfinished ends hand the item off.**
+  Such an end throws away a finished worker run, and the item shows nothing of it. *A run that ends without publishing is started over* sets no limit,
+  so a fault that stayed, such as a change whose read never finishes, would start the item over again
+  and again. That is reasoned from the rule; no such fault has been observed. The
+  threshold is the one `stuck-conditions` already has, so an operator sets one number for how often
+  a fault may recur. The drawback is that a temporary fault that recurs that often leaves the item
+  waiting for a person.
+  #173 also counts an item's failures, those before the worker starts, and gives the item up at the
+  third. That count does not serve here: a run that
+  started its worker sets that count back to zero.
+  Rejected: retrying without a limit, which throws away a worker run each time; a cure key for each such end, which
+  would stop the whole role for a fault that may lie in one item's change; and a setting of its own.
+  Evidence: main's default threshold is 3, [src/conditions.ts](https://github.com/adamstallard/igor/blob/389dd58eceb6de8b374430f550a0b0607a16e785/src/conditions.ts#L44).
+  Evidence: [#173's work-claiming spec at commit ea855299](https://github.com/adamstallard/igor/blob/ea8552992e67f886565e200086b46ab6a362f6da/openspec/changes/pre-worker-breaker/specs/work-claiming/spec.md) says "A run of the item that started the worker, whether or not it records a cure key" starts the item's count again.
 - **Rationale: The cause table decides how a run goes on.**
   A refusal means the same thing at whichever step it comes, so one table answers for every step
   between the worker's commit and the push. Rules kept per step gave the same cause different ends:

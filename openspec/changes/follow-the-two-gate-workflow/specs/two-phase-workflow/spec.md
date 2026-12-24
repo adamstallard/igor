@@ -199,7 +199,8 @@ has such a run's handoff link the mention whether or not the item is deferred.
 
 #### Scenario: A handoff from a run that ends without publishing answers nothing
 
-- **WHEN** a mention's run ends without publishing, and its cause requires a handoff
+- **WHEN** a mention's run ends without publishing, and its cause requires a handoff that defers
+  nothing
 - **THEN** that handoff links no mention, as #257's *A run that ends to be started over leaves its
   mention waiting* has it, and the mention waits for the next run
 
@@ -975,7 +976,8 @@ without publishing, counted as failed.
   refuses it
 - **THEN** the run pushes nothing and ends without publishing, and the cycle's report counts it
   as failed
-- **AND** once the claim is free, the approval starts a new phase two
+- **AND** below the threshold of *Repeated unfinished ends hand the item off*, the
+  approval starts a new phase two once the claim is free
 
 ### Requirement: A run record names what a later cycle needs to finish the run
 
@@ -1220,8 +1222,9 @@ not act on that review again.
 
 - **WHEN** a phase two's worker changes nothing outside `openspec/changes/`, and the write of
   its run record fails on its last try
-- **THEN** no reply is posted, the claim is released, and the cycle's report counts the run as
-  failed
+- **THEN** no reply is posted on the artifact, the claim is released, and the cycle's report counts
+  the run as failed
+- **AND** the end is one of those *Repeated unfinished ends hand the item off* counts
 
 ### Requirement: A phase two that lost its claim with nothing built commits nothing
 
@@ -2272,9 +2275,8 @@ archive step, and each model step another change in force adds before a push.
 
 ### Requirement: A run that ends without publishing is started over
 
-A two-phase run that ends without publishing SHALL push nothing, defer nothing, post only the
-handoff *The cause table decides how a run goes on* gives its cause, if any, and release its
-claim. Any Igor serving the role MAY then take the item for a new run, on a fresh branch where no
+A two-phase run that ends without publishing SHALL push nothing, release its claim, and post and defer nothing but what *The
+cause table decides how a run goes on* or *Repeated unfinished ends hand the item off* gives. Any Igor serving the role MAY then take the item for a new run, on a fresh branch where no
 pull request is open. A process that dies holding the claim leaves it to #242's *A process that
 takes over adopts or gives back every claim of its role*.
 
@@ -2292,7 +2294,7 @@ takes over adopts or gives back every claim of its role*.
 
 ### Requirement: An item whose first run ended without publishing holds its watermark back
 
-Where a first run or a build ends without publishing, the process SHALL keep the watermark of
+Where a first run, or a phase two on a fresh branch, ends without publishing and hands nothing off, the process SHALL keep the watermark of
 the item's source from passing the item until a later cycle takes it up as a candidate, as
 `work-discovery` has for an item a cycle chose and did not take, whether or not
 `work-discovery` lists such an end among its causes.
@@ -2602,7 +2604,7 @@ Where the loop commits a worker's work on a two-phase artifact, and the commit c
 under `openspec/`, the loop SHALL put on it the `Spec-check:` value that spec-check's script
 prints for a commit whose read is still to come. Where the script finds an error and prints no
 value, or cannot run, the commit SHALL go without the trailer. Where it cannot run, the loop
-SHALL start no read, as *A read that could not be made is retried, with nothing posted* has it.
+SHALL start no read, as *A read that could not be made is retried by a new run* has it.
 
 #### Scenario: The worker's commit says its read is still to come
 
@@ -3037,7 +3039,7 @@ directory the loop SHALL keep outside the tree.
 - **THEN** the value is computed by the script installed with the Igor
 - **AND** the planted hook does not run on the loop's commit
 
-### Requirement: A read that could not be made is retried, with nothing posted
+### Requirement: A read that could not be made is retried by a new run
 
 Where a consistency read ends without writing its findings, and no cause of *The cause table
 decides how a run goes on* ended it, or where spec-check's script fails to run, the two-phase run
@@ -3058,14 +3060,133 @@ Where the script fails, the loop SHALL record that in the execution log under th
 
 - **WHEN** the read's run ends without writing its findings, no cause of the table ended it, and no change in force flags a run for ending so (#216 would, once
   in force)
-- **THEN** the item is not deferred, and a later run makes the read again
+- **THEN** below the threshold of *Repeated unfinished ends hand the item off*, the
+  item is not deferred, and a later run makes the read again
+
+### Requirement: Three causes make a run's end an unfinished end
+
+A run that ends without publishing while it holds its claim SHALL count as an *unfinished end*
+where:
+
+- its read ended without sending its report (*A read that could not be made is retried by a new
+  run*);
+- the write of its run record failed, also in a phase two that built nothing; or
+- under `igor run`, spec-check's script could not run. Under `igor serve` that cause SHALL NOT
+  count, since `stuck-conditions` then stops the role's processes on that host from taking items.
+
+#### Scenario: Under `igor serve`, a script that cannot run does not count against the item
+
+- **WHEN** under `igor serve`, spec-check's script cannot run on each of a role's runs on an item
+- **THEN** no handoff on the item comes of it, and once the script has failed as often as the
+  recurrence threshold, the spec-check condition stops the role's processes on that host from
+  taking items
+
+#### Scenario: Under `igor run`, a script that cannot run counts against the item
+
+- **WHEN** the recurrence threshold is 3, and under `igor run` spec-check's script cannot run on
+  three runs of an item in a row
+- **THEN** the third run hands the item off, since no condition opens under `igor run`
+
+### Requirement: Repeated unfinished ends hand the item off
+
+The count of a role's unfinished ends on an item SHALL start again each time a run of the role
+writes a run record for that item. Once it reaches `stuck-conditions`' recurrence threshold, the
+Igor SHALL hand the item off, saying what kept failing. The handoff SHALL defer the item, though
+`work-triage` defers none for a fault of the Igor's own. 
+
+#### Scenario: Reads that keep ending without a report hand the item off
+
+- **WHEN** the recurrence threshold is 3, and three first runs of a role on an item in a row each
+  end because the read's run ended without writing its findings
+- **THEN** the third run pushes nothing, posts a handoff on the item saying that its consistency
+  read ended without a report three times, and releases its claim
+- **AND** no later cycle takes the item until someone answers
+
+#### Scenario: A run record that keeps failing hands the item off
+
+- **WHEN** the threshold is 3, a phase two's run record is refused by the state branch, and that is the third unfinished end of the role's runs on the item since the last
+  run record written for it
+- **THEN** the run pushes nothing and hands the item off, and the approval starts no phase two until
+  someone answers
+
+#### Scenario: A run between them that waited out its hour does not start the count again
+
+- **WHEN** two runs of an item had unfinished ends, the next ended without publishing for want of a
+  seat, and the one after it has an unfinished end
+- **THEN** that is the third unfinished end, and at a threshold of 3 it hands the item off
+
+#### Scenario: An answer buys one more run while the fault lasts
+
+- **WHEN** someone answers the handoff, and the next run has an unfinished end too
+- **THEN** that run hands the item off again, since no run record was written in between
+
+### Requirement: That handoff answers the mention that started the run
+
+Where a mention started the run that *Repeated unfinished ends hand the item off* has hand off, the
+handoff SHALL link the mention and be the reply to it: an exception to #257's *A run that ends to
+be started over leaves its mention waiting*, since no run starts over.
+
+#### Scenario: A mention's run tells the person who mentioned the Igor
+
+- **WHEN** a mention's run has the unfinished end that reaches the threshold
+- **THEN** its handoff on the item links the mention and is the reply to it, and the mention starts
+  no further run
+
+### Requirement: Unfinished ends are counted from the runs' outcome rows
+
+A run's outcome row SHALL say whether the run had an unfinished end, and of which kind. The count
+of *Repeated unfinished ends hand the item off* SHALL be rebuilt from those rows and the
+run records in the execution log. Where the log cannot be read, the run SHALL hand nothing off for
+the count.
+
+#### Scenario: A log that cannot be read hands nothing off
+
+- **WHEN** a run has an unfinished end, and the execution log cannot be read
+- **THEN** the run posts no handoff for the count, and a later run takes the item
+
+#### Scenario: The count survives a restart
+
+- **WHEN** two runs of an item had unfinished ends, the Igor restarts, and the next run has one too
+- **THEN** at a threshold of 3 that run hands the item off
+
+### Requirement: An unfinished end the state branch refuses is kept in memory
+
+Where the state branch refuses the outcome row of an unfinished end, or the deferral its handoff
+makes, the process SHALL keep that row or deferral in its memory until it exits, and SHALL count
+and defer by it as by one the branch holds.
+
+#### Scenario: A branch that refuses every write still ends the retries
+
+- **WHEN** the state branch refuses each run record, outcome row and deferral record that one
+  process writes
+- **THEN** that process hands the item off at the threshold, and takes it in no later cycle until
+  someone answers
+
+### Requirement: An outcome row says `produced` only for published work
+
+A two-phase run's outcome row SHALL hold the outcome `produced` where the run kept its claim,
+recorded its last due read, and pushed its worker's work onto a pull request, even if it also posted a
+handoff, as for a bad follow-up file. Every other two-phase run's row SHALL hold another outcome,
+even where its worker did work that was thrown away: #173 takes `produced` as proof that a role
+succeeded on the item, and lets a role that gave up on it try again.
+
+#### Scenario: A first run that opened its pull request says `produced`
+
+- **WHEN** a first run's read is recorded, and the run pushes and opens its pull request
+- **THEN** its outcome row holds `produced`
+
+#### Scenario: A run whose read was never made does not say `produced`
+
+- **WHEN** a first run's worker committed, and the run ended without publishing because its read
+  ended without a report
+- **THEN** its outcome row does not hold `produced`
 
 ### Requirement: A script that lacks the `openspec` it needs counts as a script that cannot run
 
 Before it calls spec-check's script, the loop SHALL run `openspec --version` itself. Where no
 `openspec` is on its `PATH`, or the version is older than the script needs, the loop SHALL
-NOT call the script, and SHALL treat it as unable to run, as *A read that could not be made
-is retried, with nothing posted* has it. It SHALL do so whether or not the change's proposal has `Builds on:` lines.
+NOT call the script, and SHALL treat it as unable to run, as *A read that could not be made is retried by a new run* has it. It SHALL do so for every change, though the script itself needs `openspec`
+only for some.
 
 #### Scenario: An openspec too old for the script is not reported as an error in the change
 

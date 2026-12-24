@@ -11,25 +11,18 @@
   figures before and after, and the owner decides from them. The fallback reads reviews only for
   an Igor's own open artifacts, in a second request.
 
-- **Unmeasured: the error for a repository without draft pull requests** (task 1.4). The
+- **Unmeasured: the error for a repository without draft pull requests** (task 1.4). GitHub's
+  [changelog of 2025-05-01](https://github.blog/changelog/2025-05-01-draft-pull-requests-are-now-available-in-all-repositories/)
+  says "You can now create draft pull requests in any repository, public or private, completely
+  free of charge", so github.com may have no repository left
+  that refuses one. If so, every rule of this change about a refused draft, the drafts condition
+  included, serves nothing and can go; the rules on opening a pull request as a draft stay. The
   design assumes GitHub refuses the creation with a validation error whose message names
   draft pull requests. If the error cannot be told from other refusals, task 13.39 builds no
   special handling: a refused draft then fails the run as any failed publish does, and opens no
   condition. A role whose `allow` lists `draft-pr` and not `pr` opens every first pull request as
   a draft, so in that fallback, in a repository without drafts, each of the role's first runs
   fails after a worker's whole run, and nothing stops the role's next first run.
-
-### A choice for a person
-
-- **Should an item whose runs keep ending before the push stop after a few tries?** *A read that
-  could not be made is retried, with nothing posted* starts the item over each time a read's run
-  ends without a report. *A run logs its record before its push, and a failed write publishes
-  nothing* does the same each time the state branch refuses the record. Neither counts the tries,
-  so a fault that repeats on every try spends a worker's run each time, and the item shows nothing.
-  The Igor could hand the item off, deferring it, once such ends reach the recurrence
-  threshold `stuck-conditions` uses, the configured number of times a fault must recur
-  before a stop. The cost is that a passing fault which happens to repeat that often
-  leaves the item waiting for a person's answer.
 
 ## What a change that adds a publishing step has to provide
 
