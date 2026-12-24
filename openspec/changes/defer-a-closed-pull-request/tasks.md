@@ -15,31 +15,33 @@
       is posted, the close alone keeps the item from being worked, and a failed post is retried
       on a later cycle
 - [ ] 1.4 A merged pull request, or one opened by anybody else, is not a close
-- [ ] 1.5 Each cycle, in each repository the role publishes to, list the closed pull requests
-      the Igor's account opened on `igor/<role>/` branches, sorted by update time, newest first.
-      The state branch holds, per role and repository, a recorded time T and a list of handled
-      pull request numbers. Each API listing starts at the clock time L its request is made, and goes
-      back to the first pull request updated more than 120 seconds before T. It keeps the
-      unmerged ones closed after T minus 120 seconds that are not yet handled: not on the
-      handled list, and with no question on their item (task 2.2). A close is handled once its
-      question is posted, once a reply or edit that answers it follows the close, a
-      writer's hand-over included (sections 2 and 3), or once triage found its item closed, held by someone else or with
-      somebody else's open pull request, or found its item gone, as when it was deleted or moved
-      to another repository; its number then joins the handled list. Once every
-      kept close is handled, T becomes L, and the handled list keeps only pull requests closed
-      after L minus 120 seconds; otherwise T stays and the list keeps every number. The 120
-      seconds of overlap are there because GitHub can show a change only seconds after the time
-      stamped on it: a review's `updated_at` appeared 10 to 12 seconds late (#252). A close
-      lags less, at most about 2 seconds after its `closed_at` (task 4.2), so 120 seconds covers
-      both with room to spare, and costs only a re-read of pull requests already handled.
-      On GitHub the adapter links a pull request to its item by the item number in its branch
-      name, as in 1.1. With no time recorded, as on a first run or after the record is lost, the list
-      looks back over the window discovery uses on a first run (*A first run does not face the
-      whole backlog*).
-      A `--plan` preview writes no recorded time and adds nothing to the handled list. Add each
-      kept pull request's item to the
-      cycle's candidates whatever the watermark says. This is one request per repository per
-      cycle, unless more pull requests changed than one page holds
+- [ ] 1.5 Each cycle, in each repository the role publishes to, list the closed pull requests the
+      Igor's account opened on `igor/<role>/` branches, reusing the closed half of the scan
+      `reconcile` makes (`src/github.ts`), which reads them newest update first.
+      - **What is stored:** the state branch holds, per role and repository, a floor and the
+        numbers of the closes found but not yet handled. The floor is the newest `updated_at` seen.
+        It is GitHub's time, never this machine's, so a wrong local clock cannot skip a close.
+      - **What each search reads:** back to 150 seconds before the floor, because GitHub may not
+        show a change until some seconds after the time stamped on it (`work-triage`'s decision record has the
+        measurements). A close read twice needs no record of the first time: the item's own comments
+        show whether it was asked about or answered (task 2.2).
+      - **Moving the floor:** a scan moves it even while some closes are still unhandled, and saves
+        their numbers with it. The one exception is a scan of several pages during which a closed
+        pull request was reopened, since the reopening can hide another pull request behind a page
+        boundary. That scan leaves the floor where it was. `listPullRequests` already detects this
+        for `reconcile`, and reports it as `complete: false`.
+      - **Candidates:** the item of each unmerged close found, and of each stored number, joins the
+        cycle's candidates whatever the watermark says. The item is the one whose number is in the
+        branch name, as in 1.1.
+      - **When a stored close is dropped:** once its question is posted; once a reply or edit that answers
+        it follows the close, a writer's hand-over included (sections 2 and 3); or once triage finds
+        the item closed, held by someone else, with somebody else's open pull request, or gone, as
+        when it was deleted or moved to another repository.
+      - **With no floor stored,** the scan stops at the look-back window discovery uses on a first
+        run.
+      - **A `--plan` preview** writes neither the floor nor the numbers.
+
+      Most cycles make one request per repository
 
 ## 2. Asking, and deferring
 
@@ -67,9 +69,6 @@
       that function here: the open change `follow-the-two-gate-workflow`, built after this one,
       names a taken branch the same way in *A branch name already taken gets a number* and reuses
       it
-- [ ] 2.5 Two processes of the role can each post the question in the same cycle, since no
-      claim separates them. When the Igor reads the item and finds more than one of its own
-      questions about the same pull request, it deletes every one but the earliest
 
 ## 3. Who answers a deferral
 
@@ -117,7 +116,7 @@ wording there, are recorded in #251 for the change that adds a Linear adapter.
       Each appeared 0.69 to 2.07 seconds after, upper bounds given a poll every 2 seconds and a
       `closed_at` truncated to the second, with `updated_at` equal to `closed_at`. GitHub's issue
       search, which 1.5 does not use, trailed by up to 6.90 seconds (measured 2026-12-05,
-      igor-throwaway-tests #36 to #45). The 120-second overlap stays, as task 1.5 explains
+      igor-throwaway-tests #36 to #45). These delays are far inside task 1.5's 150-second overlap
 
 ## 5. Tests
 
@@ -136,9 +135,11 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
       attributes, leaves any deferral in place; one by a writer lifts it
 - [ ] 5.6 Closing the item removes it from discovery, and nothing is asked
 - [ ] 5.7 A label added while the Igor's pull request was open does not restart the item once that
-      pull request closes unmerged; the label removed and added again by a writer after the
-      close does, before or after the question, and the close then joins the handled list
-- [ ] 5.8 Two of the Igor's questions about the same pull request leave one, the earliest
+      pull request closes unmerged; a writer who removes the label and adds it again
+      after the close restarts the item, before or after the question, and the close is then
+      handled; someone without write access who does the same does not restart it
+- [ ] 5.8 A question that fails to post every cycle does not stop the search's floor from moving,
+      and its item is still considered; a search with no floor stored stops at the look-back window
 
 ## 6. Docs
 
@@ -147,16 +148,3 @@ Each test carries `@scenario <capability>: <Scenario name>` for each scenario it
 - [ ] 6.2 At archive, reword `work-triage`'s Purpose, which says an item handed back stays out
       until "answered by anyone", to say a writer answers, and to name the deferral of an item whose
       Igor pull request was closed unmerged
-- [ ] 6.3 Before archive, rewrite citations to requirements that changes archived earlier
-      renamed or removed:
-      - `seat-files` (#171) renames *The model stage does not run where no seat can pay for it*
-        to *Triage's model call is made only where a seat can pay for it*. Change the citation
-        in *The question about a closed pull request needs no claim* to the new name. #171 also
-        drops the mode in which no seats are declared, so delete this change's scenario
-        *Without declared seats the question is posted*, and drop "Where seats are declared,"
-        from the requirement, which then always consults the gate
-      - `one-process-per-role` (#242) copies the scenario "once that pull request closes, the
-        label directs the Igor as for any hand-over" into *A claim that cannot be kept is given
-        back, out loud*. Add that requirement to the list that *A hand-over from before a close
-        does not restart a closed pull request's item* holds over, beside the three already
-        there

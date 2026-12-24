@@ -4,9 +4,8 @@
 
 Where the Igor's own pull request for an item was closed without being merged, a hand-over of the
 item SHALL start work only where a writer, as `work-triage`'s *Only a writer answers a deferral*
-counts one, made it after the close. This takes precedence over *A person can direct an Igor through
-the holder field*, *A hand-over that waited for work in flight takes effect once it closes*, *A stop
-cancels a hand-over* and *Giving a claim back never takes back a person's hand-over*.
+counts one, made it after the close. This holds whatever any other requirement, or a handoff the
+Igor has posted, says about when a hand-over starts work.
 
 #### Scenario: A label that waited for the Igor's pull request does not restart the item
 
@@ -36,6 +35,13 @@ cancels a hand-over* and *Giving a claim back never takes back a person's hand-o
 - **THEN** the Igor does not start work, and the item stays deferred, though *A stop cancels a
   hand-over* calls a label re-added after a stop a go-ahead
 
+#### Scenario: Handing over again without write access draws the question
+
+- **WHEN** the Igor's own pull request was closed without merging, and someone without write
+  access removes the Igor's label and adds it again before the Igor has asked its question
+- **THEN** the Igor does not start work, and asks its question, which says that someone with write
+  access can restart it
+
 #### Scenario: A writer's reply under an old label makes the item an ordinary candidate
 
 - **WHEN** someone with write access replies after the question while the label added before the
@@ -46,12 +52,16 @@ cancels a hand-over* and *Giving a claim back never takes back a person's hand-o
 
 ### Requirement: A hand-over waiting on the Igor's own pull request says a close is asked about
 
-Where the work a hand-over waits for is the Igor's own pull request, the comment that *An item
-handed to an Igor waits for work already in flight* requires SHALL say that, if that pull request is
-closed without merging, the Igor asks what the close meant rather than starting again.
+Where the work a hand-over waits for is the Igor's own pull request, the one comment that *An item
+handed to an Igor waits for work already in flight* requires SHALL say that the Igor takes the item
+up once that pull request is merged, if the item is still open then, and that if it is closed
+without merging, the Igor asks what the close meant instead. Only for the Igor's own pull request
+does this replace that requirement's "once it closes".
 
 #### Scenario: Handed over while the Igor's own pull request is open
 
 - **WHEN** a person adds the Igor's label to an issue the Igor's own open pull request references
-- **THEN** the Igor's one comment names that pull request and says that if it is closed without
-  merging, the Igor asks what the close meant rather than starting again
+- **THEN** the Igor's one comment names that pull request, and says that the Igor takes the issue
+  up once it is merged, if the issue is still open then
+- **AND** the comment says that if the pull request is closed without merging, the Igor asks what
+  the close meant instead

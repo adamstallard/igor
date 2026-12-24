@@ -28,13 +28,6 @@ A close does not say why, and a retry would re-propose what the reviewer just cl
   to drop it
 - **AND** it does not ask about that pull request again, on any later cycle
 
-#### Scenario: Two processes that both ask leave one question
-
-- **WHEN** two processes of the same role each find the close in the same cycle and each post
-  the question about that pull request
-- **THEN** whichever process next finds both questions deletes the later one, so one question
-  stays on the item
-
 #### Scenario: An answer restarts it
 
 - **WHEN** someone with write access replies on the item after the close, or edits the item
@@ -86,11 +79,10 @@ A close does not say why, and a retry would re-propose what the reviewer just cl
 
 ### Requirement: A closed pull request brings its item back to triage
 
-Each cycle, the Igor SHALL find its own pull requests closed without merging and not yet handled,
-and SHALL consider as a candidate the item the adapter links each one to, whatever discovery's
-watermark says, because closing a pull request that does not say it closes the item leaves the
-item's `updatedAt` unchanged. A close is handled once its question is posted, a writer answers, or
-its item is found not to be a candidate. A `--plan` preview SHALL NOT change what later searches
+Each cycle, the Igor SHALL search for its own pull requests closed without merging that no earlier
+search found, and SHALL consider as a candidate the item the adapter links each one to, whatever
+discovery's watermark says, because closing a pull request that does not say it closes the item
+leaves the item's `updatedAt` unchanged. A `--plan` preview SHALL NOT change what later searches
 find.
 
 #### Scenario: A close of a pull request that only mentions its item is found
@@ -104,36 +96,78 @@ find.
 - **WHEN** the Igor's pull request says `Closes #30` and is closed without merging
 - **THEN** the next cycle considers #30, and the Igor asks on #30 what the close meant
 
-#### Scenario: A close whose question was not posted is found again
-
-- **WHEN** a cycle found the Igor's pull request closed without merging, and the question about it
-  was not posted, because posting failed or no seat was free
-- **THEN** the next cycle finds that pull request again and considers its item
-
-#### Scenario: A close that shows up late is still found, and handled once
+#### Scenario: A close that GitHub shows late is still found
 
 - **WHEN** the Igor's pull request was closed without merging just before a search, but GitHub
   shows the close only after that search has run
-- **THEN** a later search still finds that close and the Igor asks about it
-- **AND** a close already handled, by its question or by its item not being a candidate, is not
-  asked about again
+- **THEN** a later search still finds that close, and the Igor asks about it
 
 #### Scenario: A preview leaves the search where it was
 
 - **WHEN** a `--plan` preview runs after the Igor's pull request was closed without merging
 - **THEN** the next real cycle still finds that pull request
 
-#### Scenario: A close on an item that is not a candidate is not searched for again
-
-- **WHEN** the search finds the Igor's pull request closed without merging, and its item is
-  closed, held by someone else or has somebody else's open pull request
-- **THEN** no question is asked, and later searches do not find that close again
-
 #### Scenario: A close missed while the Igor was stopped is found
 
 - **WHEN** the Igor's pull request was closed without merging while the Igor was not running
 - **THEN** the first cycle after the Igor starts again considers the pull request's item, since
   the close came after the Igor's last completed search
+
+### Requirement: A close is considered each cycle until it is handled
+
+Once a search has found a close, every later cycle SHALL consider its item until the close is
+handled. A close is handled once its question is posted, a writer answers, or its item is closed,
+gone, held by someone else or has somebody else's open pull request.
+
+#### Scenario: A close whose question was not posted is considered again
+
+- **WHEN** a cycle found the Igor's pull request closed without merging, and the question about it
+  was not posted, because posting failed or the budget gate named no seat
+- **THEN** the next cycle considers the pull request's item again
+
+#### Scenario: One close that cannot be asked about does not hold up the search
+
+- **WHEN** the question about one close fails to post on every cycle, as on an item
+  whose conversation is locked so that the Igor cannot comment
+- **THEN** later searches still move forward, and do not read again everything since that close
+- **AND** that close's item is still considered each cycle
+
+#### Scenario: A close on an item with nothing to ask is dropped
+
+- **WHEN** a close is found, and its item is closed, held by someone else or has somebody else's
+  open pull request
+- **THEN** no question is asked, and the close no longer brings the item back to triage
+
+#### Scenario: An item reopened later is asked about
+
+- **WHEN** a close was dropped, its question never asked, because its item was closed, and the item
+  is later reopened with nothing having answered since the close
+- **THEN** discovery finds the item again, and the Igor asks its question
+
+#### Scenario: An item outside the role's lane is still asked about
+
+- **WHEN** a person handed the Igor an item outside its role's lane, and the Igor's pull request for
+  it was closed without merging
+- **THEN** the Igor asks its question on the item, although triage would not choose an item outside
+  the lane by itself
+
+### Requirement: A first search for closes looks back only so far
+
+Where the Igor has no record of an earlier search for closes, as on a first run or after the record
+is lost, the search SHALL reach back only over the look-back window that `work-discovery`'s *A first
+run does not face the whole backlog* sets.
+
+#### Scenario: A first search does not ask about every old close
+
+- **WHEN** the search runs with no record of an earlier one, in a repository where the Igor's pull
+  requests were closed without merging both before and within the look-back window
+- **THEN** it finds only those closed within the window
+
+#### Scenario: An older close is asked about once its item comes up
+
+- **WHEN** a close from before the look-back window was never asked about, and its item later
+  becomes a candidate through discovery
+- **THEN** the item is not worked, and the Igor asks its question
 
 ### Requirement: A restarted item does not publish onto a closed pull request's branch
 
@@ -150,35 +184,31 @@ request's branch can still hold the name the Igor's branch naming would give it.
 ### Requirement: The question about a closed pull request needs no claim
 
 The Igor SHALL post the question that *A pull request closed without merging defers its item, and
-asks why* requires without claiming the item, whatever *An Igor claims before it starts* says. Where
-seats are declared, it SHALL post it only in a cycle whose budget gate names a seat for the role,
-even where no candidate reaches the model stage, which *The model stage does not run where no seat
-can pay for it* would skip, because a cycle that cannot pay to triage stays silent toward every
-item.
+asks why* requires without claiming the item, whatever *An Igor claims before it starts* says,
+because posting it starts no work.
 
 #### Scenario: The question is posted without a claim
 
 - **WHEN** an Igor first finds that its pull request for an item was closed without merging
 - **THEN** it posts the question with no claim comment before it and no release after it
 
+### Requirement: The question about a closed pull request waits for a seat
+
+The Igor SHALL post the question about a closed pull request only in a cycle whose budget gate names
+a seat for the role, because a cycle that cannot pay to triage stays silent toward every item.
+Triage consults the gate only when it has a candidate for the model to judge, so where a question is
+due, the Igor SHALL consult the gate for the question itself.
+
 #### Scenario: A cycle with no seat to pay for triage posts no question
 
 - **WHEN** an Igor's pull request for an item was closed without merging, and the budget gate
   names no seat for the role
 - **THEN** no question is posted that cycle, and the item is not worked
-- **AND** the cycle stays as silent toward the item as toward any candidate it cannot pay to
-  triage
 
 #### Scenario: The question is posted though no candidate reaches the model stage
 
 - **WHEN** the closed pull request's item is the cycle's only candidate, so that it is held before
   the model stage and no candidate reaches it, and the budget gate names a seat for the role
-- **THEN** the question is posted
-
-#### Scenario: Without declared seats the question is posted
-
-- **WHEN** the organization declares no seats, and an Igor first finds its pull request for an
-  item closed without merging
 - **THEN** the question is posted
 
 ### Requirement: Only a writer answers a deferral
@@ -252,7 +282,7 @@ seat whose capacity was never observed, or an exhausted budget.
 #### Scenario: An edit lifts the suppression
 
 - **WHEN** someone with write access retitles, rewrites or relabels a handed-back item, or
-  changes its holder
+  changes its holder, and the edit is not a stop, as removing the Igor's own label is
 - **THEN** it is worked again, whether or not anyone commented
 
 #### Scenario: Running out of budget is not a decision about the item

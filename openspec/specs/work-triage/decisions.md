@@ -6,18 +6,18 @@
   Discovery brings an item back only when its `updatedAt` moves past the watermark, and closing a
   pull request moves its item's `updatedAt` only when the pull request says it closes the item.
   The close of a pull request that only mentions its item, as `Answers #n` does, would go unseen
-  until something else touched the item. The search for closes reaches 120 seconds back past its
-  last recorded time, because GitHub can show a change only seconds after the time stamped on it,
-  so a search that starts at the newest time it has seen can skip a change that shows up late.
-  The delay was measured on a review, whose `updated_at` showed the earlier `submitted_at` but
-  appeared 10 to 12 seconds later. A close lags less: ten closes each showed in the list of closed
-  pull requests at most about 2 seconds after its `closed_at`, and its `updated_at` was the close's
-  own time. The 120 seconds leave ten times the largest lag measured on any change, and cost only
-  a re-read of pull requests the handled list already skips.
-  Evidence: closing an unmerged pull request saying `Closes #30` moved issue #30's `updatedAt` (measured 2026-12-05), [igor-throwaway-tests#30](https://github.com/adamstallard/igor-throwaway-tests/issues/30)
-  Evidence: closing an unmerged pull request saying `Answers #31` left issue #31's `updatedAt` unchanged (measured 2026-12-05), [igor-throwaway-tests#31](https://github.com/adamstallard/igor-throwaway-tests/issues/31)
-  Evidence: a review's `updated_at` became visible 10 to 12 seconds after the review, stamped with the earlier `submitted_at` (measured 2026-12-05), [igor-throwaway-tests#35](https://github.com/adamstallard/igor-throwaway-tests/pull/35), filed as [#252](https://github.com/adamstallard/igor/issues/252)
-  Evidence: ten unmerged closes each appeared in `pulls?state=closed&sort=updated` 0.69 to 2.07 seconds after their `closed_at`, with `updated_at` equal to `closed_at` every time, while GitHub's issue search, which the search for closes does not use, trailed by up to 6.90 seconds; ten trials in a quiet repository, polled about every 2 seconds against a `closed_at` truncated to the second, so each figure is an upper bound (measured 2026-12-05), [igor-throwaway-tests#36](https://github.com/adamstallard/igor-throwaway-tests/pull/36) to [#45](https://github.com/adamstallard/igor-throwaway-tests/pull/45)
+  until something else touched the item. The search for closes starts 150 seconds before the
+  newest update it has seen, because GitHub may not show a change until some seconds after the
+  time stamped on it, so a search that started exactly there could skip a change that shows up late.
+  A close showed at most about 2 seconds late, but in only ten trials in a quiet repository, so the
+  margin is sized from the longest delay measured on any kind of change: 14 seconds, on a review.
+  Ten times that, rounded up, leaves room for delays longer than the few measured. The wide margin costs only a second read of items
+  whose close was already handled.
+  Evidence: closing an unmerged pull request saying `Closes #30` moved issue #30's `updatedAt` (measured 2026-12-05), [igor-throwaway-tests#30](https://github.com/adamstallard/igor-throwaway-tests/issues/30) (igor-throwaway-tests is a private repository; its links open only for its collaborators)
+  Evidence: closing an unmerged pull request saying `Answers #31` left issue #31's `updatedAt` unchanged (measured 2026-12-05), [igor-throwaway-tests#31](https://github.com/adamstallard/igor-throwaway-tests/issues/31) (igor-throwaway-tests is a private repository; its links open only for its collaborators)
+  Evidence: a review's `updated_at` became visible 10 to 12 seconds after the review, stamped with the earlier `submitted_at` (measured 2026-12-05), [#252](https://github.com/adamstallard/igor/issues/252)
+  Evidence: one GitHub App's approval of another App's pull request showed in `issues?since=` 14 seconds late, one sample accurate to about 1.5 seconds either way (measured 2026-12-12), [igor-throwaway-tests#51](https://github.com/adamstallard/igor-throwaway-tests/pull/51) (igor-throwaway-tests is a private repository; its links open only for its collaborators)
+  Evidence: ten unmerged closes each appeared in `pulls?state=closed&sort=updated` 0.69 to 2.07 seconds after their `closed_at`, with `updated_at` equal to `closed_at` every time, while GitHub's issue search, which the search for closes does not use, trailed by up to 6.90 seconds; ten trials in a quiet repository, polled about every 2 seconds against a `closed_at` truncated to the second, so each figure is an upper bound (measured 2026-12-05), [igor-throwaway-tests#36](https://github.com/adamstallard/igor-throwaway-tests/pull/36) to [#45](https://github.com/adamstallard/igor-throwaway-tests/pull/45) (igor-throwaway-tests is a private repository; its links open only for its collaborators)
 
 - **Rationale: A restarted item does not publish onto a closed pull request's branch.**
   The loop names an item's branch from the Igor's role and the item's number and title, so a
@@ -26,4 +26,4 @@
   to publish in every cycle, because GitHub refuses to create a branch that exists.
   Evidence: `branchFor` builds the name from the role, the item's number and a slug of its title, [src/execute.ts](../../../src/execute.ts)
   Evidence: GitHub deletes a head branch automatically only after its pull request is merged, [Managing the automatic deletion of branches](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-the-automatic-deletion-of-branches)
-  Evidence: GitHub's API refuses to create a reference that already exists, answering 422, [Create a reference](https://docs.github.com/en/rest/git/refs#create-a-reference)
+  Evidence: publishing on a branch left over from an earlier run fails every time with GitHub's `422 Reference already exists`, [release-a-claim-that-cannot-be-kept's design](../../changes/archive/2026-10-10-release-a-claim-that-cannot-be-kept/design.md)
