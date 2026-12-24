@@ -3,13 +3,13 @@
 ## Where the count lives: rows in the execution log
 
 **The count is rebuilt from `executions.ndjson`.** No store of its own holds it. Each failure
-before the worker appends one row, and the count is read back from the rows when the next such
+before the worker appends one row, unless it records a *cure key* (below), and the count is read back from the rows when the next such
 failure happens.
 
 ```json
 {"at": "…", "kind": "pre-worker", "item": "owner/repo#12", "role": "web",
  "cycle": "<start id>:<cycle count>", "source": "tree", "exitCode": 128,
- "cured": false, "fingerprint": "<SHA-256 of the masked message, hex>"}
+ "fingerprint": "<SHA-256 of the masked message, hex>"}
 ```
 
 **The row holds structured fields and no message text** (the proposal's
@@ -19,9 +19,6 @@ can read the row.
 - `source` is which surface's call threw: `tracker`, `code-host`, `tree` or `igor`.
 - `httpStatus` or `exitCode` holds the failure's status, where it has one. #99
   (`structured-failure-record`) asks for that status to be readable apart from the message.
-- `cured` says whether the run recorded a cure key. A cure key is the name #101 records for a
-  fault in the Igor's own setup, saying what would fix it, such as `seat:<id>:token` for a seat
-  whose token is unset.
 - `fingerprint` is an unkeyed SHA-256 of the failure's masked message (*What "identical" means*,
   below). It exists to match repeats, and does not hide a message from anyone who can guess it:
   the limit the proposal's decision 33 accepts, stated in `work-claiming`'s decision record.
@@ -33,11 +30,11 @@ journal keeps, after credential redaction. That rule is `task-execution`'s requi
 says what the rule matches. #217 builds the rule's function, `redact`, before this change's code
 (the proposal's decision 14).
 
-A failure that records a cure key writes its `pre-worker` row, with `cured: true`, and also its
-ordinary run row in the execution log, the row without a `kind` that every run writes, whose
-`cures` field lists the cure keys.
-#101 builds its conditions from run rows that carry a cure key, never from a `pre-worker` row, so
-the run row is what keeps the fault visible to #101. For a thrown failure that records a cure key,
+A *cure key* is the name #101 records for a fault in the Igor's own setup, saying what would fix it,
+such as `seat:<id>:token` for a seat whose token is unset. A failure that records one never counts,
+so it writes no `pre-worker` row. It writes only its ordinary run row in the execution log, the row
+without a `kind`, whose `cures` field lists the cure keys. #101
+builds its *conditions*, its records of a fault that stops a role or seat, from those run rows. For a thrown failure that records a cure key,
 the in-force code writes no run row, so this change writes one. Nothing in the in-force code gives a
 throw a cure key: the handler takes cures only from a result `execute` returned
 (`cures: ran?.cures ?? []` in `src/loop.ts`), and `standIn`, which builds the result of a run that threw after reaching the worker or the
@@ -47,9 +44,9 @@ Whether a refused token mint inside a clone records one at all is unmeasured (ta
 Three places could hold the count: memory, `deferred.json` and the log. `work-claiming`'s decision
 record turns down the first two.
 
-- **Chosen: rows in the log.** An append never overwrites a row another process wrote: the code
-  host refuses an append to a file that changed since the append read it, as `work-claiming`'s
-  decision record shows. A refused append is then lost unless
+- **Chosen: rows in the log.** An append sends the version of the file it read, so that the code
+  host can refuse it where another process has written since. Whether GitHub refuses every such write is
+  unmeasured; #242's task 2.7 measures it. A refused append is then lost unless
   something retries it, and in the in-force code nothing does. #242 (`one-process-per-role`),
   which archives before this change, adds a retry: *A state write refused because the branch
   moved is retried*, re-applying the write on what the branch now holds. Task 0.3 checks that
@@ -57,7 +54,8 @@ record turns down the first two.
   run is recorded, and #101 adds rows that are not runs, carrying a `kind`, so this adds a row
   kind rather than a mechanism. In the in-force code a failure before the worker that is thrown
   writes no row: `cli.ts` records a run only where `execute` returned a result for it, and a
-  throw returns none. This row fills that gap in the record too.
+  throw returns none. With this change every such failure leaves a row, a `pre-worker` row or a run
+  row.
 
 The log is read only on a failure before the worker, never on a healthy run, so the breaker costs
 nothing until it is needed. The log is kept on the `igor-state` branch, one file per day.
@@ -76,18 +74,22 @@ the item down again.
 
 ### Counting
 
-A *run row* is a row without a `kind`. For one item and one role, walk the rows newest first,
-and apply to each row the first step that fits it:
+A *run row* is a row without a `kind`. For one item and one role, walk the rows newest first.
+Rows are stored after credential redaction, so compare an item or role with a row's in its redacted
+form. Apply to each row the first step that fits it:
+
 
 1. Skip a `pre-worker` row that an `outage` row excludes (below). The `outage` row is looked up
-   by role, cycle and item wherever it sits in the log, not met in the walk, since it can
-   land after the rows it excludes. Skip a `pre-worker` row with `cured: true` too.
+   by role, cycle and item wherever it sits in the log, not met in the walk, since rows can
+   land in any order.
 2. Skip a run row marked `workerless`: its run started no worker. Four kinds of run
    start none: a failure before the worker that recorded a cure key, whose row carries `cures`
    (below); a failure before the worker that `execute` returned, whose run row stays beside its
    `pre-worker` row (below); a catch-up, which merges the base branch into the Igor's own pull
-   request, whose merge came out clean; and a run that a person's or a
-   condition's stop, or an exhausted budget, ended before its worker started, whose row task 4.1 marks. A row without the
+   request, whose merge came out clean; and a run that was stopped before its worker started. What
+   stops such a run is a person, a condition, an exhausted budget, a seat whose capacity was never
+   observed, or its process stopping its workers (#242). Task 4.1 marks the stopped run's row. Under
+   #228 a run that a condition stops then writes no row. A row without the
    mark started the worker, so a row written before #101 marked rows stops the count. That errs
    toward fewer set-downs (the proposal's decision 21).
 3. Count a `pre-worker` row whose `source` and `fingerprint` match the failure in hand.
@@ -95,8 +97,8 @@ and apply to each row the first step that fits it:
    the worker started, or at a `pre-worker` row that does not match.
 5. Skip rows of any other `kind`, such as #101's `probe` and `check` rows.
 
-The walk runs before the failure in hand writes its own row, so that failure is one more,
-unless it records a cure key. At three or more, the item is set down, unless it is already
+The walk runs only for a failure that records no cure key, and before that failure writes its own
+row, so add one for that failure to the number the walk counted. At three or more, the item is set down, unless it is already
 deferred for the role (*Where the set-down is said*, below).
 
 **A read that fails sets nothing down, and so does a partial one** (the proposal's decision 16):
@@ -107,8 +109,8 @@ report any file it failed to read, and the breaker treats such a read as one tha
 
 Which rows a failure before the worker writes:
 
-- **Thrown:** a `pre-worker` row only.
-- **Returned by `execute`**, such as a merge that fails in a catch-up (which holds a claim): a
+- **Thrown, with no cure key:** a `pre-worker` row only.
+- **Returned by `execute`, with no cure key**, such as a merge that fails in a catch-up: a
   `pre-worker` row, and the ordinary run row `execute`'s result already produces, marked
   `workerless`. The run row stays because of #101's *probe*, the one item #101 lets through
   after a fault in the Igor's setup to test whether the fault has cleared. #101 ends a probe on
@@ -117,13 +119,13 @@ Which rows a failure before the worker writes:
   failure that records no cure key writes no run row, so on a probe #101 voids the probe. A
   `pre-worker` or `outage` row carries no probe row's identifier and ends no probe (*A breaker row
   takes no part in a probe*).
-- **Recording a cure key:** a `pre-worker` row with `cured: true`, and its run row (above).
+- **Recording a cure key**, thrown or returned: its run row only, marked `workerless` (above).
 
 **A failure that records a cure key never counts**. #101 records a cure key
 for a fault in the Igor's own setup, such as a seat whose token is unset. #101's `work-triage`
 delta says that for such a fault an item is never suppressed, that is, never held back as a
-set-down item is. *Counting* skips both of that failure's rows (steps 1 and 2), as it skips a
-`pre-worker` row an outage excludes: they neither count nor break the sequence. Such a run also
+set-down item is. *Counting* skips that failure's run row (step 2), so the failure neither counts nor breaks the
+sequence. Such a run also
 takes no part in either two-in-a-row rule (the proposal's decision 28): it is
 never one of a pair, and the function that applies both two-in-a-row rules (*Both cycles apply
 both rules*, below) keeps the run before it as the previous run.
@@ -212,17 +214,17 @@ failure, which counts like any run's (the proposal's decision 30). Its
 {"at": "…", "kind": "outage", "role": "web", "cycle": "<start id>:<cycle count>",
  "items": ["owner/repo#12", "owner/repo#15"],
  "failures": [{"item": "owner/repo#12", "source": "tracker", "httpStatus": 503,
-               "cured": false, "fingerprint": "…"},
+               "fingerprint": "…"},
               {"item": "owner/repo#15", "source": "tracker", "httpStatus": 503,
-               "cured": false, "fingerprint": "…"}]}
+               "fingerprint": "…"}]}
 ```
 
 Each entry of `failures` carries the fields of the failure's `pre-worker` row, and no message
 text. The row is the cycle's record of its fault for #99 (`structured-failure-record`): it says
 what failed and where, with the status readable apart from any message.
 
-`items` names every item whose run failed before the worker in that cycle, because the spec
-excludes every failure in a cycle the outage rule ended. Where one of the two surface failures
+Where the outage rule ended the cycle, `items` names every item whose failure in it writes a
+`pre-worker` row, because the spec excludes every failure in a cycle the outage rule ended. Where one of the two surface failures
 that ended the cycle came before the worker, its item is named too. Failures after the worker
 are left out because only `pre-worker` rows count. A `pre-worker` row for a named item, of the
 same role, whose `cycle` equals the outage row's, does not count. A cycle is named by the
@@ -298,10 +300,11 @@ message; a set-down's post instead says in plain words where the run failed, fro
 (exit code 128)". The full message is in the process's log. A *refused run* is one that gives
 its claim back and records no deferral, as the two failures before a set-down do, so the next
 cycle may claim the item if discovery offers it. A refused run's post, the *refusal post*, gives the same plain words in place of the raw message,
-followed by "It will try again next cycle" (the proposal's decision 29). For a claim the
-tracker refused, discovery offers the item again only once something updates it, since the
-watermark passes it (A9); the sentence still holds, as the run will try whenever the item is
-offered.
+followed by "It will try again next cycle" (the proposal's decision 29). On the
+first two failures, a run whose claim label the tracker refuses posts nothing, since its claim
+message was never sent. Discovery then offers the item again only once something updates it, because
+the watermark, the update time up to which discovery treats items as seen, passes it, unless the run
+records a cure key (A9).
 
 **A failure after the claim** is given back through `handOffFrom`, as in the in-force code. On
 the third identical failure, its `failure` reason carries `next: 'set-down'`. An undirected
@@ -314,7 +317,8 @@ so the relabel sentence already says what brings the item back.
 failure before the worker (the proposal's decision 22). On the first two failures, what it posts depends on the claim message. Where the message may have
 landed, it posts `claimWithdrawn`, or `claimStuck` if the release did not clear the label; where
 the message cannot have landed, it posts nothing. Either post names
-the failure in plain words, as a refusal post does, and says it will try again next cycle. On the
+the failure in plain words, as a refusal post does. For an item the Igor's own search found, it also
+says it will try again next cycle; a directed claim has its relabel sentence instead. On the
 third identical failure, it always posts one of the two, with the set-down sentence in it, and
 removes the role's label, even where the claim message never landed, because that is the only
 word the item gets about being set down (the proposal's decision 23). A set-down whose post fails
@@ -393,8 +397,8 @@ does not run it.
 | `NoCycleEndOnRefusal`: no cycle ends on a pair in which either run ended in a refused call | *A refused call never pairs, and separates its neighbours* |
 | `RepeatedFailureSetDown`: an item that fails the same way before the worker on every run is set down | *A failure before the worker that repeats sets the item down* |
 
-Results on TLC 2.19 (`tla2tools.jar` v1.7.4), one JVM, 2026-11-13. `PreWorkerBreaker.cfg` is the
-base: two items, three signatures (a surface failure, a refused call and a failure of the working
+Results on TLC 2.19 (`tla2tools.jar` v1.7.4), one JVM: the others and the negatives on 2026-12-24, and
+the base on 2026-11-13, since it has no cure keys and the model's rules changed only for those. `PreWorkerBreaker.cfg` is the base: two items, three signatures (a surface failure, a refused call and a failure of the working
 tree), a claim-window failure, a lifted deferral and one `igor run --claim` run. In *Checks*,
 three, in a row, once, answer, cure and refusal stand for `NoSetDownWithoutThree`,
 `NoSetDownWithoutThreeInARow`, `NoDoubleSetDown`, `NoSetDownWithoutAnswer`, `NoSetDownForCure` and
@@ -403,7 +407,7 @@ three, in a row, once, answer, cure and refusal stand for `NoSetDownWithoutThree
 | Configuration | Differs from the base by | Checks | Distinct states | Result |
 | --- | --- | --- | ---: | --- |
 | `PreWorkerBreaker.cfg` | (the base) | three, in a row, once, answer, refusal | 38,943,207 | pass |
-| `PreWorkerBreakerReturned.cfg` | returned failures and cure keys; no claim-window failure, no directed run, no lift, four runs | every invariant | 149,167 | pass |
+| `PreWorkerBreakerReturned.cfg` | returned failures and cure keys; no claim-window failure, no directed run, no lift, four runs | every invariant | 139,703 | pass |
 | `PreWorkerBreakerLateRows.cfg` | no `PromptRows`: rows late, reordered, one lost; no directed run, no lift, four runs | three, once, answer, refusal | 776,799 | pass |
 | `PreWorkerBreakerLiveness.cfg` | every run fails, each item with its own signature (`Sigs` `{"a", "b"}`, no refused-call signature); rows reordered, one lost; no directed run, no lift | liveness, three, in a row, once, answer | 5,515 | pass |
 
@@ -415,7 +419,7 @@ Each negative configuration turns off one rule and finds a violation, as require
 | `NoReturnedRetried.cfg` | a returned failure is retried twice (decision 25) | `NoSetDownWithoutThree` |
 | `NoSkipSecondOfPair.cfg` | the run that ends its cycle as the second of a pair is not counted | `NoSetDownWithoutThreeInARow` |
 | `NoOutageExcludes.cfg` | an `outage` row excludes the failures it names | `NoSetDownWithoutThreeInARow` |
-| `NoCureSkipped.cfg` | the count skips a failure that records a cure key | `NoSetDownForCure` |
+| `NoCureSkipped.cfg` | a failure that records a cure key does not count and writes no `pre-worker` row | `NoSetDownForCure` |
 | `NoSetDownOnce.cfg` | no set-down on an item already deferred (decision 27) | `NoDoubleSetDown` |
 | `NoIgorPostsLiftNothing.cfg` | another role's posts lift no set-down (decision 8) | `NoSetDownWithoutAnswer` |
 | `NoRefusalsUnpaired.cfg` | a refused call is never one of a pair (decision 31) | `NoCycleEndOnRefusal` |
@@ -446,8 +450,9 @@ share nothing; `Lift` and `OtherPost` stand for what another role does on the it
 claim-window failure that records a cure key: the count treats a cured failure the same wherever
 it happens, so a cured failure after verification stands for it. Also failures
 after the worker; the masks, since a signature is a model value; a read of the count that fails,
-since the spec has it count nothing and post no set-down, which can only remove set-downs; the
-role's label; and the discovery watermark.
+since the spec has it count nothing and post no set-down, which can only remove set-downs; a run
+that ends between cycles, and so a pair of unanswered runs on one item, which only such a run makes
+possible and which the outage rule counts; the role's label; and the discovery watermark.
 
 ## Agents' decisions
 
@@ -480,7 +485,7 @@ These settle what the proposal's decisions leave open. Each is cheap to reverse.
   12): the item changed nothing and has nothing to retry until someone changes it.
 - **A10. The in-force scenario *Busy is not a reason* no longer says budget is the only reason to
   defer.** A set-down defers too, so this change's `graceful-handoff` copy keeps #143's text and
-  changes only that step.
+  drops only the line that says so.
 - **A11. This change adds to `work-triage` rather than modifying it.** #141 rewrites *An item
   handed back is not re-worked until something answers*, and a modified copy here would have to
   repeat #141's text and follow each change to it. *Another role's successful run lifts a
@@ -495,7 +500,8 @@ These settle what the proposal's decisions leave open. Each is cheap to reverse.
   whose failure must not count. The other fix, having the run count and post only after it
   ends, would delay its post and release for no gain. *A run that fails before the worker ends
   when it decides* states it.
-- **A15. A failure that records a cure key writes a run row as well as its `pre-worker` row**, for
+- **A14** is withdrawn.
+- **A15. A thrown failure that records a cure key writes a run row**, for
   the reason `work-claiming`'s decision record gives. A claim-window refusal is not handed off,
   so `stuck-conditions`' recurrence requirement, which speaks of a cure key recorded as the cause
   of a handoff, does not by its words cover it. So this change's *A failure that records a cure

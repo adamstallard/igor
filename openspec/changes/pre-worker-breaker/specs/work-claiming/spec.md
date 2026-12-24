@@ -3,8 +3,9 @@
 ### Requirement: Only a tracker or code host failing counts as the surface failing
 
 A run SHALL count toward *Two runs in a row that the surface failed stop a cycle*, the *outage
-rule*, only where a call to the tracker or the code host got no answer. A clone that the code host
-did not answer, or whose token mint it did not answer, SHALL count as such a call. No other
+rule*, only where a call to the tracker or the code host got no answer. A clone SHALL count as such a
+call where the tree provider can tell that the code host did not answer it, or did not answer
+its access-token request. No other
 failure in the working tree, and no failure in the Igor's own code, SHALL count. Which surface
 failed SHALL be known from the call, never from the error's wording.
 
@@ -14,14 +15,10 @@ failed SHALL be known from the call, never from the error's wording.
   the next item's run fails in its working tree in a different way
 - **THEN** the cycle continues to the remaining items and is not recorded as failed
 
-#### Scenario: A tracker that does not answer is still a surface failure
-
-- **WHEN** two runs in a row fail because a call to the tracker got no answer
-- **THEN** the cycle is recorded as failed and the remaining items are not attempted
-
 #### Scenario: A clone the code host does not answer is a surface failure
 
-- **WHEN** two runs in a row fail to clone because the code host did not answer
+- **WHEN** two runs in a row fail to clone because the code host did not answer, and the tree
+  provider can tell that it did not
 - **THEN** the cycle is recorded as failed and the remaining items are not attempted
 
 #### Scenario: A clone whose failure cannot be told unanswered is a working-tree failure
@@ -33,7 +30,7 @@ failed SHALL be known from the call, never from the error's wording.
 #### Scenario: A token mint that fails inside a clone is not a surface failure
 
 - **WHEN** two runs in a row fail to clone because the code host refused the token mint inside
-  the clone, with different messages
+  the clone, the request for the clone's access token, with different messages
 - **THEN** the outage rule does not end the cycle
 
 #### Scenario: A token mint inside a clone that gets no answer is a surface failure
@@ -120,8 +117,9 @@ and records no deferral, so a later cycle may take the item again.
 ### Requirement: A stopped run did not fail before the worker
 
 A run ended before its worker started by a person's stop, by a `stuck-conditions` condition that
-stops the role or by an exhausted budget SHALL NOT count as failing before the worker, because its item
-did nothing to end it.
+stops the role, by an exhausted budget, by a seat whose capacity was never observed, or by its process stopping its workers because it cannot
+rewrite its serving record (`role-process`) SHALL NOT count as failing before the worker, because each
+of these is a stop and not a failure.
 
 #### Scenario: A run a person stops is not a failure before the worker
 
@@ -132,6 +130,18 @@ did nothing to end it.
 
 - **WHEN** a `stuck-conditions` condition stops a role, and that ends a run whose worker has not
   started
+- **THEN** the run counts toward no item's breaker, and is not one of the two runs that end a cycle
+
+#### Scenario: A run whose seat's capacity was never observed is not a failure
+
+- **WHEN** a run claims an item, and before its worker starts finds that its seat's capacity was
+  never observed
+- **THEN** the run counts toward no item's breaker, and is not one of the two runs that end a cycle
+
+#### Scenario: A run its process stops is not a failure before the worker
+
+- **WHEN** a serving process stops its workers because it cannot rewrite its serving record, while a
+  run is provisioning the working tree
 - **THEN** the run counts toward no item's breaker, and is not one of the two runs that end a cycle
 
 #### Scenario: A run that finds its budget spent is not a failure before the worker
@@ -188,8 +198,9 @@ be refused instead.
 - **WHEN** an item failed before the worker the same way twice under `igor serve`, and then
   `igor run --claim` on it fails the same way
 - **THEN** the `igor run --claim` run sets the item down
-- **AND** it ends no cycle, and no `outage` row, the row a cycle writes when a two-in-a-row rule ends it, excludes
-  its failure from the count
+- **AND** it ends no cycle, and no `outage` row excludes its failure from the count. An `outage` row is the
+  row a cycle writes when a *two-in-a-row rule* ends it: *Two runs in a row that the surface failed
+  stop a cycle* or *Two identical failures before the worker on different items end the cycle*
 
 #### Scenario: Each role counts its own failures
 
@@ -200,8 +211,8 @@ be refused instead.
 
 What a run posts for a failure before the worker, whether the run is refused or sets the item down,
 SHALL name the kind of failure in plain words: where it failed, and its HTTP status or exit code
-where it has one. Where the run records a cure key, the post SHALL also name what would cure the
-fault. The post SHALL NOT quote the error message, which goes only to the Igor process's own log.
+where it has one. Where the run records a cure key (*A fault in the Igor's own setup is not the item's
+failure*), the post SHALL also name what would cure the fault. The post SHALL NOT quote the error message, which goes only to the Igor process's own log.
 
 #### Scenario: The set-down post names the failure without quoting it
 
@@ -211,15 +222,16 @@ fault. The post SHALL NOT quote the error message, which goes only to the Igor p
 
 #### Scenario: The failures before a set-down are named without quoting them
 
-- **WHEN** an item's clone fails before the worker, exiting 128 with a message quoting a path,
-  and the run is refused
+- **WHEN** the clone of an item the Igor's own search found, not one a person handed over, fails
+  before the worker, exiting 128 with a message quoting a path, and the run is refused
 - **THEN** the refusal's post says the working tree failed, with exit code 128, and that it will
   try again next cycle
 - **AND** it quotes no part of the message
 
 #### Scenario: A claim-window refusal is named in plain words
 
-- **WHEN** a run has posted its claim message, and a tracker call later in its claim window then
+- **WHEN** a run of an item the Igor's own search found has posted its claim message, and a tracker
+  call later in its claim window then
   fails with HTTP 500, the item's first such failure
 - **THEN** the withdrawal it posts says the tracker failed, with HTTP 500, and that it will try
   again next cycle
@@ -257,8 +269,8 @@ messages are the same once masked. *A failure's source is where it failed* and
 ### Requirement: A failure's source is where it failed
 
 A failure's source SHALL be the tracker, the code host, the working tree or the Igor's own code. A
-thrown failure SHALL take the source of the call that threw it, except that a clone or token mint the
-code host did not answer SHALL take the code host. A failure that `execute`, the part
+thrown failure SHALL take the source of the call that threw it, except that a clone the tree
+provider can tell the code host did not answer SHALL take the code host. A failure that `execute`, the part
 of a run that does the item's work, returns SHALL take the source of the step that failed. Any failure these leave without a source SHALL take the Igor's own code.
 
 #### Scenario: A returned failure carries its step's source
@@ -383,10 +395,10 @@ row is still written.
 
 ### Requirement: The breaker's row holds no message text
 
-Each failure before the worker SHALL append a row to the execution log holding only: the item and
-the role; the cycle and the time; the row's kind; the source (`tracker`, `code-host`, `tree` or
-`igor`); any HTTP status or exit code; whether the run recorded a cure key; and an unkeyed
-fingerprint of the masked message. The full message SHALL go to the process's own log after
+Each failure before the worker that records no cure key SHALL append a row to the execution log
+holding only: the item and the role; the cycle and the time; the row's kind; the source (`tracker`,
+`code-host`, `tree` or `igor`); any HTTP status or exit code; and an unkeyed fingerprint of the
+masked message. Every failure's full message SHALL go to the process's own log after
 *Credential redaction replaces every credential the Igor knows*, and the masks SHALL run on that
 redacted text.
 
@@ -511,21 +523,28 @@ key naming the permission, scoped to the role; until then it counts as a refused
 ### Requirement: A failure that records a cure key writes a run row
 
 A run that fails before the worker and records a cure key SHALL write a run row carrying the key and
-marked `workerless`, as a run that started no worker, besides its `pre-worker` row. That run row SHALL count toward
-`stuck-conditions`' *A condition that recurs stops the affected scope from taking new work* as a
-handoff's does, because a refused claim is not handed off and would otherwise open no condition.
+marked `workerless`, as a run that started no worker, and no `pre-worker` row. That run row SHALL
+count toward `stuck-conditions`' *A condition that recurs stops the affected scope from taking new
+work* as a handoff's does, because a claim the tracker refused is not handed off and
+would otherwise open no condition.
 
 #### Scenario: A thrown failure that records a cure key writes a run row
 
 - **WHEN** a run throws before the worker, and the throw records a cure key
-- **THEN** a run row carrying the cure key and marked `workerless` is written, and the run's
-  `pre-worker` row says it recorded one
+- **THEN** a run row carrying the cure key and marked `workerless` is written, and no `pre-worker`
+  row is
 
 #### Scenario: Refused claims open their condition
 
 - **WHEN** claims are refused, each run recording the same cure key, and there are as many of them
   as the number of handoffs that would open that key's condition
 - **THEN** the condition opens, and the role takes no new items
+
+#### Scenario: A probe whose run records a cure key ends on its run row
+
+- **WHEN** the run of a probe item (*A breaker row takes no part in a probe*) fails before the worker
+  and records the condition's cure key
+- **THEN** the probe ends on the run row, and counts as the condition's fault recurring
 
 ### Requirement: A breaker row takes no part in a probe
 
@@ -534,11 +553,11 @@ A `stuck-conditions` *probe* is the one item let through to test whether a fault
 identifier and SHALL NOT end a probe, an exception to
 `stuck-conditions`' *Every row of a probe item's run names its probe rows*.
 
-#### Scenario: A probe whose run records a cure key ends on its run row
+#### Scenario: A probe whose run returns a failure ends on its run row
 
-- **WHEN** a probe item's run fails before the worker and records the condition's cure key, and its
+- **WHEN** a probe item's run returns a failure before the worker that records no cure key, and its
   `pre-worker` row lands before its run row
-- **THEN** the probe ends on the run row, and counts as the condition's fault recurring
+- **THEN** the probe ends on the run row and not on the `pre-worker` row
 
 #### Scenario: A thrown failure with no cure key voids its probe
 
@@ -613,6 +632,11 @@ neighbours* and *A run that records a cure key neither pairs nor separates* limi
 - **AND** each failure counts toward its own item's breaker (*A failure before the worker that
   repeats sets the item down*)
 
+#### Scenario: `igor run`'s cycle ends on two identical failures too
+
+- **WHEN** in `igor run`'s cycle two runs in a row, of different items, fail to clone in the same way
+- **THEN** that cycle ends, and the remaining items are not attempted
+
 #### Scenario: An item alone in its cycle counts the failure
 
 - **WHEN** a cycle runs one item, and it fails before the worker in a way every item would
@@ -684,22 +708,13 @@ as in a row.
 - **WHEN** two runs in a row end because the tracker did not answer, and each records a cure key
 - **THEN** the cycle goes on to its remaining items
 
-### Requirement: The two-in-a-row rules take runs in the order they end
-
-Both two-in-a-row rules SHALL take runs in the order they end. Each run SHALL count toward the cycle
-running when it ends or, where none is, toward the next.
-
-#### Scenario: A run that ends between cycles counts toward the next
-
-- **WHEN** a run ends between two cycles because the tracker did not answer, and the first run to end
-  in the next cycle ends for the same reason
-- **THEN** that next cycle is recorded as failed, and its remaining items are not attempted
-
 ### Requirement: A run that fails before the worker ends when it decides
 
-In both two-in-a-row rules, a run that fails before the worker SHALL count as ending at the moment it
-asks whether it is the second of the two. The run SHALL ask before it counts its failure, posts or
-releases its claim, so that its place in the order is settled before it does any of these.
+*Two identical failures before the worker on different items end the cycle* SHALL order runs, and
+assign each to a cycle, as *Two runs in a row that the surface failed stop a cycle* does. In both
+rules, a run that fails before the worker SHALL count as ending when it checks whether it is the
+second of the two. It SHALL check before it counts its failure, posts or releases its claim, so that
+its place in the order is settled first.
 
 #### Scenario: A run that decides first is first, whichever finishes first
 
@@ -719,11 +734,11 @@ releases its claim, so that its place in the order is settled before it does any
 
 ### Requirement: Two runs in a row that the surface failed stop a cycle
 
-Where a run ends because a tracker or code host did not answer, as *Only a tracker or code host
-failing counts as the surface failing* defines, that SHALL be distinguishable from a refusal about
-the item. Two such runs in a row SHALL stop the cycle from attempting its remaining items. A cycle
-that met one such run, and then a run that ended otherwise, SHALL NOT be recorded as failed on
-account of that one run.
+A run that ends because a tracker or code host did not answer, as *Only a tracker or code host
+failing counts as the surface failing* defines, SHALL be distinguishable from a refusal about the
+item. Each run SHALL count when it ends, toward the cycle then running or, where none is, the
+next. Two such runs in a row SHALL stop the cycle from attempting its remaining items. A cycle that
+meets no two such runs in a row SHALL NOT be recorded as failed for them.
 
 #### Scenario: A cycle stops when the surface stops answering
 
@@ -752,6 +767,12 @@ account of that one run.
 - **WHEN** a run ends because a surface did not answer, the next run to end finishes cleanly, and
   a third ends because a surface did not answer
 - **THEN** no cycle is stopped for those runs
+
+#### Scenario: A run that ends between cycles counts toward the next
+
+- **WHEN** a run ends between two cycles because the tracker did not answer, and the first run to end
+  in the next cycle ends for the same reason
+- **THEN** that next cycle is recorded as failed, and its remaining items are not attempted
 
 #### Scenario: A finished run whose release got no answer counts
 

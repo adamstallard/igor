@@ -22,5 +22,3 @@ line shut states its crossing, marked approximate* gives.
 
 - **WHEN** an Igor has capacity but many items in progress
 - **THEN** it does not defer on the grounds of being busy
-- **AND** being busy is never among its reasons to defer, while a set-down for a failure that
-  repeats before the worker is one

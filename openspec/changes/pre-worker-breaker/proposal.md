@@ -12,11 +12,13 @@ Builds on: one-process-per-role (adamstallard/igor#242)
    #101, which makes its own threshold configurable, with a default of three; the breaker keeps
    three fixed.
 2. **The count is rebuilt from `executions.ndjson`**, one `kind: "pre-worker"` row per failure
-   before the worker. A failure that records a *cure key*, the key #101 records for a fault in
-   the Igor's own setup naming what would cure it, writes its run row too, and its `pre-worker`
-   row says it recorded one, so the count skips it (decision 11).
-   *Rejected:* a count in memory, which a restart loses; and a store of its own, which two Igors
-   can overwrite and which can disagree with the log (`design.md`).
+   before the worker that records no *cure key*. A cure key is the key #101 records for a fault in
+   the Igor's own setup, naming what would cure it. A failure that records one never counts
+   (decision 11), so it writes its run row, the log's ordinary record of a run, and no
+   `pre-worker` row. *Rejected:* a `pre-worker` row
+   for such a failure too, with a mark telling the count to skip it, since nothing would use that
+   row; a count in memory, which a restart loses; and a store of its own, which two Igors can
+   overwrite and which can disagree with the log (`design.md`).
 3. **Identical means the same source and the same masked message.** The source is which surface's
    call threw. The masks keep runs of three digits or fewer, which hold HTTP statuses and exit
    codes, and replace item references (including an issue number in an API path), repository names, timestamps, temporary paths,
@@ -57,7 +59,8 @@ Builds on: one-process-per-role (adamstallard/igor#242)
     it, it can set down only an item alone in its cycle, which counts it once per cycle; two items
     failing alike end the cycle uncounted (decision 5). This
     change's `work-triage` delta adds *Which failures before the worker suppress their item*, under which only a failure that
-    records a cure key is a fact about the Igor.
+    records a cure key is a fact about the Igor. A failure that records a
+    cure key writes only its run row (decision 2).
 12. **The discovery watermark does not advance past the items a cycle never reached because a
     two-in-a-row rule ended it**: the surface-failure rule, as well as the
     identical-failure rule. The watermark is the point past which discovery treats items as seen.
@@ -94,7 +97,6 @@ Builds on: one-process-per-role (adamstallard/igor#242)
     - the row's kind;
     - where it failed: `tracker`, `code-host`, `tree` or `igor`;
     - the HTTP status or exit code;
-    - whether the run recorded a cure key;
     - an unkeyed fingerprint of the masked message, for matching repeats.
 
     Each failure an `outage` row names carries the same fields, so its status and exit codes are
@@ -245,7 +247,8 @@ the message it posts on that run says it has stopped retrying and what brings th
 first two failures are refused and retried.
 
 - **The count is rebuilt from the execution log.** It is not kept in a store of its own, so it
-  survives a restart. Each failure before the worker appends one row to `executions.ndjson`,
+  survives a restart. Each failure before the worker that records no cure key appends one row
+  to `executions.ndjson`,
   the same log [#101](https://github.com/adamstallard/igor/pull/101)'s conditions are rebuilt
   from (`design.md`).
 - **Identical means the same source and the same message.** The source is the tracker, the code
@@ -261,9 +264,9 @@ first two failures are refused and retried.
   does not count toward any item's breaker. The breaker decides during the failing run, before
   the cycle's end is known, so a set-down can be posted for a failure that a later run excludes.
 - **A fault in the Igor's own setup is not the item's failure.** A failure whose run records one
-  of #101's cure keys never counts toward the breaker. It keeps its ordinary run row (the log's
-  row for a run, which carries no `kind`), because #101 builds its conditions from run rows that
-  carry a cure key, never from a `pre-worker` row.
+  of #101's cure keys never counts toward the breaker. It writes its ordinary run row (the log's
+  row for a run, which carries no `kind`), from which #101 builds its conditions, and no
+  `pre-worker` row.
 - **A set-down lifts on a reply or an edit from someone with write access, or on another role's
   successful run on the item.** The first half is the rule
   [#141](https://github.com/adamstallard/igor/pull/141) gives every deferral. Nothing else an Igor

@@ -15,8 +15,8 @@
 (* the post, the run may fail (`WindowFail`). A verified run either starts *)
 (* the worker (`StartWorker`) or fails before it (`HeldFail`), the failure *)
 (* thrown or returned by `execute`. A failure may record a cure key, #101's *)
-(* mark of a fault in the Igor's own setup. Its `pre-worker` row says so,  *)
-(* and the count skips it. A directed run (`ClaimDirected`) is `igor run   *)
+(* mark of a fault in the Igor's own setup. Such a failure writes a run    *)
+(* row and no `pre-worker` row, so the count never meets it. A directed run (`ClaimDirected`) is `igor run   *)
 (* --claim`: it runs outside any cycle, so it never pairs, and it may      *)
 (* claim an item already deferred.                                         *)
 (*                                                                         *)
@@ -94,8 +94,9 @@ CONSTANTS
                        \* is not counted; FALSE: it is
     OutageExcludes,    \* an `outage` row excludes the rows it names;
                        \* FALSE: those rows count
-    CureSkipped,       \* the count skips a failure that records a cure key;
-                       \* FALSE: it counts
+    CureSkipped,       \* a failure that records a cure key does not count, and
+                       \* writes no `pre-worker` row; FALSE: it counts, and
+                       \* writes one
     SetDownOnce,       \* a run posts no set-down where its item is already
                        \* deferred; FALSE: it posts another
     IgorPostsLiftNothing, \* another role's posts on the item, other than a
@@ -127,7 +128,7 @@ VARIABLES
     cyc,         \* the process's cycle number
     tried,       \* items attempted in the cycle
     prev,        \* the cycle's previous run, for the pair rules
-    cfails,      \* items that failed before the worker in the cycle
+    cfails,      \* items whose failure in the cycle writes a `pre-worker` row
     deferred,    \* whether each item is set down
     log,         \* the landed rows of executions.ndjson, oldest first
     pending,     \* rows decided and not yet landed
@@ -158,7 +159,7 @@ Walk(L, i, s, n) ==
              rest == SubSeq(L, 1, Len(L) - 1)
          IN  IF row.item # i THEN Walk(rest, i, s, n)
              ELSE IF row.t = "pw" THEN
-                    IF Excluded(row) \/ (row.cure /\ CureSkipped)
+                    IF Excluded(row)
                       THEN Walk(rest, i, s, n)
                     ELSE IF row.sig = s \/ ~IdenticalOnly
                          THEN Walk(rest, i, s, n + 1)
@@ -321,18 +322,19 @@ Fail(s, returned, cure, window) ==
                                 ELSE h[k]]
                          ELSE h]
         pwRow    == [t |-> "pw", item |-> i, cyc |-> RowCyc,
-                     sig |-> sig, cure |-> cure]
+                     sig |-> sig]
         wlRow    == [t |-> "run", item |-> i, cyc |-> RowCyc,
                      worker |-> FALSE]
         outRow   == [t |-> "out", item |-> 0, cyc |-> cyc,
                      items |-> outItems]
-        \* A thrown failure writes its `pre-worker` row only. A returned one
-        \* also keeps the run row `execute`'s result produces. One that
-        \* records a cure key, thrown or returned, also writes a run row, so
-        \* #101 still sees the cure key, and its `pre-worker` row says it
-        \* recorded one. Both run rows are marked workerless, and Walk skips
-        \* them.
-        rows1    == IF returned \/ cure THEN <<pwRow, wlRow>> ELSE <<pwRow>>
+        \* A failure that records a cure key, thrown or returned, writes only
+        \* a run row, from which #101 builds its conditions. Any other thrown
+        \* failure writes only its `pre-worker` row, and any other returned
+        \* one writes that and the run row `execute`'s result produces. Both
+        \* run rows are marked workerless, and Walk skips them.
+        pwWritten == ~(cure /\ CureSkipped)
+        rows1    == (IF pwWritten THEN <<pwRow>> ELSE <<>>)
+                    \o (IF returned \/ cure THEN <<wlRow>> ELSE <<>>)
         rows     == IF pair THEN rows1 \o <<outRow>> ELSE rows1
     IN
     /\ PromptRows => ~Unlanded(i)
@@ -352,7 +354,7 @@ Fail(s, returned, cure, window) ==
        ELSE IF directed
          THEN UNCHANGED <<cyc, tried, prev, cfails>>
          ELSE /\ prev' = IF cure THEN prev ELSE [item |-> i, sig |-> s]
-              /\ cfails' = cfails \cup {i}
+              /\ cfails' = IF pwWritten THEN cfails \cup {i} ELSE cfails
               /\ UNCHANGED <<cyc, tried>>
 
 FailSigs == IF Det THEN {DetSig(it)} ELSE AllSigs

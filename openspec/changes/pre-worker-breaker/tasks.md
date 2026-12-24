@@ -13,12 +13,14 @@
       credential is refused. Record whether, during the run of the item whose clone failed, the
       failure reaches #101's App condition and so records a cure key. Also capture a clone the
       code host does not answer, and record how the tree provider can tell it from a clone the
-      code host refused, since git exits 128 for both. Capture each failure on two different
+      code host refused, since git exits 128 for both. Git's error text may not be used to tell
+      them apart (*Only a tracker or code host failing counts as the surface failing*); where nothing else
+      tells them apart, the clone is a failure of the working tree. Capture each failure on two different
       items too, to check that the masks make them identical, and capture a 429 and a 403 for a
       rate limit, which the outage rule counts. Each capture feeds a mask or a tag above
 - [ ] 0.2 Sections 2 to 4 build on `condition-backoff` (#101), which is in force, and wait until the
-      code of #217 (#213's redaction function), #242 (worker slots, and the order runs end in) and
-      #141 (who answers a deferral) has merged. Tasks 3.1
+      code of #217 (#213's redaction function), #242 (worker slots, and the order runs end in),
+      #228 (which row ends a probe) and #141 (who answers a deferral) has merged. Tasks 3.1
       and 4.1 call that function
 - [ ] 0.3 Check that #242's retry of a state write the branch refused (*A state write refused
       because the branch moved is retried*) covers appends to `executions.ndjson`, with several
@@ -76,9 +78,10 @@
       redaction of [#213](https://github.com/adamstallard/igor/issues/213), applies the masks in
       `design.md` in order, and returns the masked text's unkeyed SHA-256 as the fingerprint;
       and a pure `trailing(rows, item, role, source, fingerprint)` counting as `design.md`
-      *Counting* says. Tests for each mask, for three-digit statuses and exit codes kept, for a
+      *Counting* says, with `item` and `role` compared in their redacted form. Tests for an item whose
+      repository name holds a registered secret's text, which redaction changes, for each mask, for three-digit statuses and exit codes kept, for a
       seat's token redacted before the masks run, for each way the count stops,
-      for a `cured` row skipped, and for the outage exclusion
+      for a run row marked `workerless` skipped, and for the outage exclusion
 - [ ] 3.2 A `failure` handoff's `next` gains `'set-down'`, whose tail is, exactly, with `<N>` the
       number of identical failures in a row, 3 or more:
 
@@ -103,7 +106,7 @@
       Post it even where the claim message never landed, and remove the role's label, save a
       person's label that releasing a catch-up's claim leaves. Before a
       set-down, a claim-window refusal's `claimWithdrawn` or `claimStuck` names the failure in the
-      plain words of 3.2 and says it will try again next cycle. Where the set-down's post fails,
+      plain words of 3.2 and, unless the claim is directed, says it will try again next cycle. Where the set-down's post fails,
       refuse the run instead of deferring it (`design.md`, agents' decision A1). Tests for each
       case, and for a set-down posted where the claim message never landed
 - [ ] 3.4 In `runItem`, on a failure before the worker (a refused claim window, a throw raised
@@ -128,9 +131,9 @@
       decision 32). Test: *A missing App permission sets no item down*
 - [ ] 3.4b Give a thrown failure its cure key: where a throw out of a claimed run comes from a
       fault #101 keys a condition on, the handler records that cure key on the run row, as it
-      does for a result `execute` returns, so 3.4 and *Counting* can skip it. Test: a throw that
-      carries a cure key writes a run row with it, marked `workerless`, and counts toward no
-      item's breaker
+      does for a result `execute` returns, so 3.4 does not count it. Test: a throw that
+      carries a cure key writes a run row with it, marked `workerless`, writes no `pre-worker` row,
+      and counts toward no item's breaker
 - [ ] 3.5 The threshold is a named constant, 3, with a comment saying why three
 - [ ] 3.6 Tests, one per scenario in *A failure before the worker that repeats sets the item
       down*, including a restart (a fresh loop reading the same rows) and a deferral lifted by
@@ -146,31 +149,32 @@
 
 ## 4. The record
 
-- [ ] 4.1 Append a `kind: 'pre-worker'` row for each failure before the worker, with `item`,
-      `role`, the cycle the run counts toward as `cycle`, named by the process's start id and a
+- [ ] 4.1 Append a `kind: 'pre-worker'` row for each failure before the worker that records no cure
+      key, with `item`, `role` and `cycle`, the cycle the run counts toward, named by the process's start id and a
       count of its cycles, the next count where the run ends between cycles, `source`, `httpStatus` or
-      `exitCode`, `cured`, and the fingerprint of 3.1, and no message text, wherever a run is
+      `exitCode`, and the fingerprint of 3.1, and no message text, wherever a run is
       recorded (an `igor run --claim` row, which runs outside any cycle, has no `cycle`):
       `serve`'s event handler, and the two loops of `igor
       run`'s cycle in `src/cli.ts`, over the items it claims and over its catch-ups, and
       `igor run --claim`'s catch-up path, which must also defer a set-down item. Write the full
       message, after #213's redaction, to the process's own log. Tests check that no part of the
       message reaches the row, and that a seat's token does not reach the log. A
-      failure that records one of #101's cure keys writes its `pre-worker` row with `cured:
-      true`, and keeps its ordinary run row, with its `cures`, so #101's conditions still see
-      it. A failure
-      `execute` returns keeps its run row too, which #101's code marks `workerless`, so #101's
+      failure that records one of #101's cure keys writes only its ordinary run row, with its
+      `cures`, from which #101 builds its conditions. A failure
+      `execute` returns that records no cure key keeps its run row too, which #101's code marks `workerless`, so #101's
       probe, the one item it lets through to test whether a fault has cleared, still ends on
       it. The run row of a thrown failure that records a cure key is marked `workerless` too
       (agents' decision A4). The run row's `reason` and the set-down's deferral record carry the
       plain words of 3.2, not the error message (agents' decision A3). *Counting* reads #101's
       `workerless` mark; no second marker is added. Mark `workerless` too the run row
-      of a run that ended before its worker started because of a person's stop, a condition's stop
-      or an exhausted budget. Such a run writes no `pre-worker` row (*A stopped run did not fail before the worker*)
+      of a run that ended before its worker started because of a person's stop, a condition's stop,
+      an exhausted budget, a seat whose capacity was never observed or the process stopping its
+      workers (#242). Under #228 a run that a condition stops then writes no run row. None of these stopped
+      runs writes a `pre-worker` row (*A stopped run did not fail before the worker*)
 - [ ] 4.2 Each cycle, `serve`'s and `igor run`'s, appends a `kind: 'outage'` row when it ends on
-      two surface failures, with `role`, the cycle's name of 4.1 as `cycle`, every item whose
-      run failed before the worker in that cycle as `items`, and as `failures` each named
-      failure's fields from 4.1, with no message text, as `design.md` says
+      two surface failures, with four fields and no message text: `role`; `cycle`, the cycle's name of
+      4.1; `items`, every item whose failure in that cycle writes a `pre-worker` row; and `failures`,
+      each of those failures' fields from 4.1, as `design.md` says
 - [ ] 4.3 Supply the count reader through `wiring.ts`: it reads `executions.ndjson` with `readLog`,
       bypassing its cache for every day file dated from the day before the reading host's date
       onward, including one dated later that a host whose clock runs ahead wrote, as `design.md`
@@ -200,22 +204,30 @@
       moves; after two different failures the cycle continues
       and both count; an item alone in its cycle counts once), in *A refused call never
       pairs, and separates its neighbours*, in *A call that returns no usable answer got no answer*,
-      in *A run that records a cure key neither pairs nor separates* and in *The two-in-a-row rules
-      take runs in the order they end*. Two more tests: two tracker failures in a row with
+      in *A run that records a cure key neither pairs nor separates* and in *Two runs in a row that the
+      surface failed stop a cycle*. Two more tests: two tracker failures in a row with
       different messages end the cycle, and an `igor run --claim` failure counts toward the breaker
       and ends nothing
 - [ ] 4.7 A run that fails before the worker asks the cycle's two-in-a-row function before it
       counts, posts or releases, and its place in a pair is fixed then (A13); a failure that
-      records a cure key writes its run row, marked `workerless` (A15), which counts toward its
+      records a cure key writes only its run row, marked `workerless` (A4), which counts toward its
       condition as a handoff's row does. No `pre-worker` or `outage` row names a probe row. Test
       each scenario of *A run that fails before the worker ends when it decides*, *A failure that
       records a cure key writes a run row* and *A breaker row takes no part in a probe*
+- [ ] 4.8 One test per scenario of `work-triage`'s *Which failures before the worker suppress their
+      item* and of every `work-claiming` requirement this change adds or modifies that no task above
+      names, such as *A stopped run did not fail before the worker* and *Only a worker start or a
+      different counted failure starts the count again*
 
 ## 5. The watermark
 
 - [x] 5.0 `specs/work-discovery/spec.md` adds two requirements: the watermark stays below the items
       a cycle had not reached when either two-in-a-row rule ended it, with a scenario for each rule, and
       below an item whose claim was refused in a run that records a cure key, with a third scenario (decision 12)
+- [ ] 5.1 Build both: where a two-in-a-row rule ends a cycle, keep the mark below the items it had
+      not reached; and in `passesMark` (`src/loop.ts`), which passes every claim the tracker refused,
+      keep the mark below an item whose claim was refused in a run that recorded a cure key. One test
+      per scenario
 
 ## 6. Close
 
