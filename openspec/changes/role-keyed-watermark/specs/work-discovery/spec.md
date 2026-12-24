@@ -2,12 +2,12 @@
 
 ### Requirement: Watermarks reduce reconsideration without governing it
 
-Discovery SHALL keep a watermark per role and source, an efficiency measure only. A cycle that decided
-nothing SHALL NOT advance it. A cycle that acted SHALL advance it past items triage or the lane skipped,
-not past one it chose and did not take: for want of budget, a worker slot or seat, or because a
-`stuck-conditions` condition, an unanswered claim or a `work-claiming` rule ending the cycle
-stopped it. A refused claim SHALL advance it unless its run records a
-`stuck-conditions` cure key.
+Discovery SHALL keep a watermark per role and source, for efficiency only, so seen items are not
+reconsidered forever. A cycle that does not act, such as a preview, SHALL NOT advance it. One that
+acted moves it past skipped items, but SHALL NOT pass an item triage chose and the cycle did not
+take because: budget, worker slots or seats ran out; a condition (a recurring Igor configuration
+fault) stopped the cycle; or the claim got no answer. An item whose claim was
+refused SHALL count as taken.
 
 #### Scenario: Seen items not re-triaged
 
@@ -27,14 +27,9 @@ stopped it. A refused claim SHALL advance it unless its run records a
 
 #### Scenario: An item chosen and never taken is seen again
 
-- **WHEN** a cycle decides to work two items and stops after the first, because its budget ran
-  out or an open `stuck-conditions` condition stopped its scope
+- **WHEN** a cycle decides to work two items and stops after the first, because its budget ran out
+  or a condition stopped the cycle
 - **THEN** the next cycle reconsiders the second
-
-#### Scenario: An item a role's lane skipped is passed
-
-- **WHEN** a cycle that acted skips an item because the role's lane rejects it
-- **THEN** the watermark advances past that item, as past one triage skipped
 
 #### Scenario: An item whose claim got no answer is seen again
 
@@ -46,44 +41,27 @@ stopped it. A refused claim SHALL advance it unless its run records a
 
 - **WHEN** a cycle decides to work an item and the tracker answers its claim with a refusal: it
   rejects the request, or accepts it and the claim is not on the item when read back
-- **THEN** the watermark advances past that item as past one the cycle took
+- **THEN** the watermark advances past that item as past one the cycle took, since a retry would
+  be refused the same way until the item or the Igor's permission changed
 
 #### Scenario: An item left for want of a slot or seat is seen again
 
 - **WHEN** a cycle decides to work three items and has two free worker slots
 - **THEN** it claims two, and the next cycle reconsiders the third
-- **AND** where it has three free slots but a seat for only two, it likewise claims two, and the
-  next cycle reconsiders the third
 
-#### Scenario: An item a cycle never reached after two identical failures is seen again
+#### Scenario: An item a role's lane skipped is passed
 
-- **WHEN** a cycle decides to work three items, and the first two fail before the worker with the
-  same failure, so *Two identical failures before the worker on different items end the cycle*
-  ends it
-- **THEN** the next cycle reconsiders the third
-
-#### Scenario: An item a cycle never reached after an outage is seen again
-
-- **WHEN** a cycle decides to work three items, and the first two each end because the tracker or
-  code host did not answer, so *Two runs in a row that the surface failed stop a cycle* ends it
-- **THEN** the next cycle reconsiders the third
-
-#### Scenario: A claim refused for a missing App permission is seen again
-
-- **WHEN** a cycle decides to work an item, its claim is refused with a 403 because the App lacks a
-  permission, and that run records a `stuck-conditions` cure key
-- **THEN** the watermark does not pass the item, and the first cycle after the condition clears
-  reconsiders it
+- **WHEN** a cycle that acted skips an item because the role's lane rejects it
+- **THEN** the watermark advances past that item, as past any other skipped item
 
 ## ADDED Requirements
 
 ### Requirement: A role's watermark is its own
 
-A watermark SHALL be identified by the role's name and the source, never by any seat the role's model
-calls are paid from nor by the process's start. A role and source with no mark of its own SHALL
-be a first run as *A first run does not face the whole backlog* has one, even where another role
-has a mark for that source. A cycle SHALL change no other role's mark, and SHALL keep a mark no
-configured role and source resolves to.
+A watermark SHALL be identified by the role's name and the source, never by a seat that pays for the
+role's model calls, nor by when the process started. A role with no watermark of its own for a
+source SHALL be on its first run there, which *A first run does not face the whole backlog* bounds,
+even where another role has a watermark for that source.
 
 #### Scenario: One role's lane rejection does not hide the item from another
 
@@ -98,19 +76,6 @@ configured role and source resolves to.
 - **THEN** the new role's cycle is a first run, bounded by the look-back window, rather than one
   that considers only items newer than the existing role's mark
 
-#### Scenario: Every source cold-starts once on the upgrade
-
-- **WHEN** a role's cycle runs against a destination whose stored marks predate this rule
-- **THEN** each of that role's sources is treated as a first run, bounded by the look-back window
-- **AND** the cycle record it writes to the state branch shows a cold start
-
-#### Scenario: An unreachable mark is left alone
-
-- **WHEN** a cycle writes state to a destination holding marks that no configured role and source
-  resolves to, and marks of other configured roles
-- **THEN** those marks are still present afterwards
-- **AND** no mark belonging to another role is removed or overwritten
-
 #### Scenario: A renamed role starts again, and only it
 
 - **WHEN** a role is renamed and its sources are unchanged
@@ -121,9 +86,29 @@ configured role and source resolves to.
 
 - **WHEN** a process running a role restarts
 - **THEN** it continues its role's mark for each source, the one saved before the restart
-- **AND** it is not given a new mark on the strength of being a new process start
 
 #### Scenario: A role's mark does not follow its seat
 
 - **WHEN** the seats a role's model calls are paid from change
 - **THEN** it reads and advances the same mark for each of its sources as before
+
+### Requirement: A cycle changes only its own role's watermarks
+
+A cycle that saves watermarks SHALL change only the running role's, and keep every other one in
+`discovery.json`, even one that no configured role and source uses. Its write SHALL be conditional on
+the file still being as the cycle read it. Where the file has changed, the cycle SHALL
+read it again, apply its change and write again, the steps `role-process`' *A state write
+refused because the branch moved is retried* sets for a moved branch.
+
+#### Scenario: Two roles save their watermarks at once
+
+- **WHEN** two roles' cycles have each read `discovery.json`, one saves its watermark, and the
+  other then sends its own write
+- **THEN** the second write is refused, and that cycle reads the file again and saves onto it
+- **AND** `discovery.json` then holds the watermark each cycle saved
+
+#### Scenario: A watermark nothing uses is left alone
+
+- **WHEN** a cycle saves its watermarks to a `discovery.json` that also holds one no configured role
+  and source uses
+- **THEN** that one is still there afterwards, unchanged

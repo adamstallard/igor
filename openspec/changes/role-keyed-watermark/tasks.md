@@ -5,29 +5,29 @@
       as well as source (#104)
 - [x] 1.2 Modified rather than added beside it: the block carries the text before it, since
       `MODIFIED` replaces the whole body on archive (task 1.6)
-- [x] 1.3 The three consequences settled in *A role's watermark is its own* rather than left to the code: every
-      source cold-starts once, the role is its name so a rename cold-starts, and an unresolvable
-      mark is left in place
+- [x] 1.3 What follows from keying a mark by role, settled in *A role's watermark is its own* and *A cycle changes only
+      its own role's watermarks* rather than left to the code: the role is its name, so a rename
+      starts with no mark, and a mark that no configured role and source matches is left in place
 - [x] 1.4 Checked for a name collision against the nine in-force `work-discovery` requirements,
       `concurrent-instances`' two, `preview-persists-nothing`'s two, `structured-failure-record`'s
       two (PR #99), `triage-needs-a-seat`'s four (PR #70) and `guard-silent-reverts`' one (PR
       #103), plus every other requirement outside `openspec/changes/archive/`, on 2026-10-11.
       #70 and #103 have since merged, which moved their requirements into force under the same
-      names, so the check still holds. #242 and #173 modify *Watermarks reduce
-      reconsideration without governing it*, and this block carries their copies (task 1.6)
+      names, so the check still holds. #242 modifies *Watermarks reduce reconsideration
+      without governing it*, and this change's `MODIFIED` block starts from #242's text (task 1.6). *A cycle changes only its
+      own role's watermarks* has no namesake in `openspec/specs/` or in #173, #217 or #242
 - [x] 1.5 One mark per role and source; no mark is kept per process start or per seat
-- [x] 1.6 This change's block is #173's copy of *Watermarks reduce reconsideration without
-      governing it*, itself on #242's and #101's, with "per source" made "per role and source",
-      and the other edits proposal decision 6 lists, every scenario of #173's copy with the seat
-      case added to the slot scenario, and this change's own scenarios
-- [ ] 1.7 Before archive, compare this block with the archived text of #242's and #173's copies,
-      and carry any change either made to its copy after 2026-11-13, when this block last copied
-      them. Compare `openspec/specs/work-discovery/decisions.md` with the copy #173 merged to
-      `main` the same way, keeping #173's paragraph in the Rationale for *Watermarks reduce
-      reconsideration without governing it* word for word
-- [x] 1.8 *A role's watermark is its own* states what identifies a mark, the first run of a role
-      and source with no mark, and that a cycle changes no other role's mark and keeps one no
-      configured role and source resolves to
+- [x] 1.6 This change's block is #242's copy of *Watermarks reduce reconsideration without
+      governing it*, with the edits proposal decision 6 lists
+- [ ] 1.7 Before archive, compare the two `MODIFIED` blocks with the archived text of #242's and
+      #217's copies, and carry over any difference. Then make #217's Rationale for *A watermark
+      is looked up by its source's redacted key*, in `openspec/specs/task-execution/decisions.md`,
+      say that the key names the role too
+- [x] 1.8 *A role's watermark is its own* states what identifies a mark and the first run of a role
+      with no mark for a source
+- [x] 1.9 *A cycle changes only its own role's watermarks* states that a save leaves every other
+      mark as it is and depends on the version of the file it read (decision 8)
+- [x] 1.10 `work-discovery`'s Purpose speaks of the watermarks, no longer of per-source ones
 
 ## 2. Documentation
 
@@ -36,14 +36,20 @@
 
 ## 3. The key
 
-- [ ] 3.1 `sourceKey` takes the role's name and carries it in the key, so `discovery.json` holds
-      one mark per role and source
+- [ ] 3.1 `sourceKey` takes the role's name and carries it in the key, inside the text #217's code
+      redacts, so `discovery.json` holds one mark per role and source under a redacted key
 - [ ] 3.2 `discoverSource` and `discover` take the role's name and pass it through; `planCycle`
       already holds `role.name`
 - [ ] 3.3 Nothing prunes an entry the running role's sources do not resolve to: `advance` keeps every stored mark rather than rebuilding from the
       running role's sources
-- [ ] 3.4 The watermark block left alone — it maps `result.key` to a watermark and does not read
-      what the key is made of (`src/loop.ts:1200-1222`)
+- [ ] 3.4 First read what #242's tasks 2.6 and 2.7 measured. If two writes that carry the same `sha`
+      can both land, save `discovery.json` by pushing a commit instead of what follows. Reading
+      `discovery.json` returns its `sha` with its content, from one request, and the
+      save sends that `sha`, or none where the file was absent. Where GitHub refuses the write,
+      because the file changed or because the branch moved, read it again, `advance` it with the
+      running role's marks and save again. #242's task 6.7 adds the retry for a moved branch;
+      extend it to a changed file for `discovery.json`. What the watermark block computes
+      (`src/loop.ts:1200-1222`) stays as it is
 
 ## 4. Tests
 
@@ -61,14 +67,14 @@
 - [ ] 4.7 The existing key tests in `test/discovery.test.ts` updated rather than deleted: stable
       across runs, independent of declaration order, and different for a different query — each
       now also different for a different role
-- [ ] 4.8 A destination whose stored marks predate the role key: each role and source is a first
-      run bounded by the look-back window, and the record it writes shows a cold start
+- [ ] 4.8 Two roles' saves that overlap: both read `discovery.json`, one saves, and the other's
+      write is refused, so its cycle reads the file again and writes again, with both marks in the file (*Two roles save their
+      watermarks at once*)
 - [ ] 4.9 A renamed role is a first run for that role, and every other role's marks on those
       sources are unchanged
 - [ ] 4.10 Each test in this section names the scenario it checks with
       `@scenario work-discovery: <Scenario name>`, as `AGENTS.md` requires
 - [ ] 4.11 A role's cycle that acted, whose lane rejects an item, advances that role's mark past
       the item, as past one triage skipped (*An item a role's lane skipped is passed*)
-- [ ] 4.12 A cycle that decides to work three items with three free worker slots but a seat for
-      only two claims two, and the next cycle reconsiders the third (*An item left for want of a
-      slot or seat is seen again*)
+- [ ] 4.12 A role whose name holds a value credential redaction matches finds its stored mark on its
+      next cycle (*A watermark is found for a role whose name was redacted*)
