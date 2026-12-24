@@ -27,10 +27,9 @@ or logged.
 
 #### Scenario: Text redacted twice is redacted once
 
-- **WHEN** the environment of the Igor, one running instance of this service, holds
-  `PLACEHOLDER_API_KEY` with the value `redacted`, which is part of the text `[redacted]` and
-  sits under a name credential redaction matches by value, and credential redaction runs over
-  a text it has already redacted
+- **WHEN** the Igor's environment holds `PLACEHOLDER_API_KEY` with the value `redacted`, which is
+  part of the text `[redacted]`, and credential redaction runs over a text it has already
+  redacted
 - **THEN** the text is unchanged
 
 #### Scenario: Text holding no secret is unchanged
@@ -95,14 +94,19 @@ for the process's life.
 Credential redaction SHALL match the value of each variable in the Igor's environment whose name
 contains `TOKEN`, `KEY`, `SECRET`, `PASSWORD` or `CREDENTIAL`, case-sensitively, anywhere, unless
 the name ends in `_FILE` or `_PATH` or is `CREDENTIALS_DIRECTORY`. It SHALL read the environment each time it runs, with no
-registration, and match such a value as it matches a registered secret: in the same forms, and
-never where the value is shorter than 8 characters.
+registration.
 
 #### Scenario: A credential-named variable's value is redacted
 
 - **WHEN** a variable named `DEPLOY_KEY` in the Igor's environment holds `opensesame42`, and
   text holds that value
 - **THEN** credential redaction replaces it with `[redacted]`
+
+#### Scenario: A variable with no credential word in capitals is not matched
+
+- **WHEN** variables named `DATABASE_URL` and `npm_config__authToken` in the Igor's environment
+  each hold a value of 8 characters or more, and text holds both values
+- **THEN** credential redaction leaves the text unchanged
 
 #### Scenario: A credential-named variable ending in `_FILE` or `_PATH` is not matched
 
@@ -180,6 +184,12 @@ the password is empty, also `<user>:@<host>`; and the whole URL.
 #### Scenario: A proxy's password is redacted
 
 - **WHEN** `HTTPS_PROXY` is `http://user:<password>@proxy:3128`, and text holds the password
+- **THEN** credential redaction replaces it with `[redacted]`
+
+#### Scenario: A percent-encoded proxy password is redacted where text holds it decoded
+
+- **WHEN** `HTTPS_PROXY` is `http://user:Pa%2Fssw0rd-9x@proxy:3128`, and text holds
+  `Pa/ssw0rd-9x`
 - **THEN** credential redaction replaces it with `[redacted]`
 
 #### Scenario: A proxy's user name is redacted with its host

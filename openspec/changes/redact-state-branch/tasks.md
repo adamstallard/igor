@@ -12,7 +12,8 @@
       Slack and `age` patterns.
 - [x] 1.5 `rememberUrlCredentials`: a user name with no password, or an empty one, is
       registered only with its host, as `<user>@<host>` written, percent-decoded and
-      percent-encoded. The whole URL is registered too, and the bare name never.
+      percent-encoded, and with an empty password also as `<user>:@<host>`. The whole URL is
+      registered too, and the bare name never.
 
 - [x] 1.6 A credential-named variable whose name ends in `_FILE` or `_PATH`, or that is
       `CREDENTIALS_DIRECTORY`, is not matched by value.
@@ -71,7 +72,8 @@
       with its host, the name spelt as written, percent-decoded or percent-encoded, and where
       the host is an IPv6 address, with that host in its brackets (`<user>@[2001:db8::1]`). The bare
       name is not redacted, even where it is shaped like a token, nor is a login in an item id,
-      nor anything from a passwordless URL naming no host (`http://k4VnB8sXq2@`).
+      nor anything from a passwordless URL naming no host (`http://k4VnB8sXq2@`) passed straight
+      to `rememberUrlCredentials`.
 - [x] 3.4 One test per write site, each with a registered secret and a real-shaped token in an
       error message: a run row's reason, the transcript, the refusal envelope, `deferred.json`,
       triage's `decisions.ndjson`, a capacity observation's reset phrase, and one test each
@@ -112,6 +114,10 @@
       `openspec/specs/task-execution/decisions.md`, states it with its evidence.
 - [ ] 3.11 Tag each test above with the `@scenario task-execution: <Scenario name>` of every
       scenario it checks, so that when this change is archived none of its scenarios is untagged.
+      Write the two tests that are missing. One is for *A percent-encoded proxy password is
+      redacted where text holds it decoded*. The other is for the `npm_config__authToken` half of
+      *A variable with no credential word in capitals is not matched*; the other half has a test.
+      The code already meets both scenarios.
 - [x] 3.12 `test/stored-form.test.ts`: each of these is found where the stored value was
       redacted, and each test fails without task 2.6: a seat's spend; its capacity observation
       and its refusal; a condition on it, as `chooseSeat`, `renderBudget` and
