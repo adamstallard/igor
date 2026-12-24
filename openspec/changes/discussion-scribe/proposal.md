@@ -129,6 +129,9 @@ questions under *Still open* need answers before gate two builds anything.
 24. **On Discord, a person approves by a reply that names the approving option.** The scribe
     asks for an approval with a numbered question whose options are lettered. It records the
     question and its options, and matches a reply such as `2b` against that record.
+25. **Summaries draw on the role's `budget_share`,** the ceiling on what the role may spend of
+    its seats. Answers to people stay under `conversation_share`, a fraction of what
+    `budget_share` allows.
 
 **Still open:**
 
@@ -152,13 +155,12 @@ questions under *Still open* need answers before gate two builds anything.
   a scenario that says which action the role lacks has nothing to name.
 - **How a person's approval is recognised on Slack and on Linear.** Decision 24 covers Discord
   only.
-- **How often the scribe summarises, and what budget it draws on.** `directed-interaction`
-  charges talking to a fraction of cycle budget, and `seat-budget` bounds a role by
-  `budget_share`. Which of them a summary draws on is undecided. A third option, which Adam
-  has not decided: a seat holding an API key paid by the monthly API credits of a Claude Max
-  plan, capped by the Claude Console's spend limit. A busy channel then cannot drain the
-  subscription seat the team's coding work draws on, and when the credits run out the
-  scribe's calls stop until the next month.
+- **How often the scribe summarises.**
+- **Whether the scribe's role may have a seat paid by API credits.** Such a seat would hold an API
+  key whose calls are paid from a Claude Max plan's monthly API credits, and the Claude Console's
+  spend limit would cap that key's spending. If it were the role's only seat, a busy channel could
+  not use up the subscription seat the team's coding work draws on, and the scribe's calls would
+  stop from when the credits ran out until the next month.
 - **How a post from a personal agent is marked as a proposal.** Until it is, the spec treats
   an unmarked post as the person's own.
 - **Whose posts go into the record.** Anyone who can post in a channel can put an argument into

@@ -62,15 +62,23 @@ questions, suggestions and notices other requirements here call for.
 - **THEN** the scribe posts nothing in response to them individually
 - **AND** its next summary covers them
 
-### Requirement: Summaries draw on a declared budget
+### Requirement: Summaries draw on the role's `budget_share`
 
-The scribe's summaries SHALL draw on a budget declared for them, and SHALL stop when that
-budget is spent.
+The scribe's summaries SHALL draw on its role's budget, which `budget_share` caps under
+`seat-budget`, and SHALL stop when that budget is spent. A summary's spend SHALL NOT count toward
+`conversation_share`, the part of the role's budget that `directed-interaction` lets answers use,
+because a summary answers nobody.
 
 #### Scenario: Budget spent
 
-- **WHEN** the budget declared for summaries is spent
-- **THEN** the scribe posts no further summary until that budget has room again
+- **WHEN** the scribe's role has spent what `budget_share` lets it spend on every seat it may use
+- **THEN** the scribe posts no further summary until one of those seats has room for the role again
+
+#### Scenario: A summary does not count toward the share for answers
+
+- **WHEN** the scribe spends model usage to read a discussion and write its summary
+- **THEN** that usage counts toward the role's `budget_share`
+- **AND** it does not count toward `conversation_share`
 
 ### Requirement: A summary is the scribe's own work and answers nobody
 

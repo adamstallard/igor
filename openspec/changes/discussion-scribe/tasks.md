@@ -10,9 +10,7 @@
       decide whether approval in the discussion or the merge makes a MADR `accepted`
 - [ ] 0.4 Decide how a person's approval is recognised on Slack and on Linear, before the scribe
       watches either. On Discord it is a reply naming an option the scribe recorded (3.3a)
-- [ ] 0.5 Decide how often the scribe summarises, and whether summaries draw on
-      `directed-interaction`'s fraction of cycle budget, on the role's `budget_share`, or on a
-      seat paid by a Max plan's API credits
+- [ ] 0.5 Decide how often the scribe summarises
 - [ ] 0.6 Decide how a personal agent's post is marked as a proposal
 - [ ] 0.7 Decide whose posts go into the record
 - [ ] 0.8 Decide through what action the scribe proposes a lore candidate, since
@@ -49,7 +47,8 @@
 - [ ] 2.1 Summarise at the chosen interval, and bring the next summary forward when a person
       with authority asks
 - [ ] 2.2 Post nothing about a message that does not address the scribe
-- [ ] 2.3 Draw on the declared budget, and stop when it is spent
+- [ ] 2.3 Draw summaries on the role's `budget_share`, not on `conversation_share`, and stop
+      summarising when the role's budget is spent
 - [ ] 2.4 Name the messages whose content the surface withheld, and say content may be missing
       where that cannot be told
 - [ ] 2.4a Stop on a stop posted in the discussion, from anyone, and resume after the cooldown
