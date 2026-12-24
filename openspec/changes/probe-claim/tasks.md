@@ -75,8 +75,8 @@
       the row holding the scope, task 1.4 exposes it, and no probe row of the new cooldown
       decides, so none of its probe items is taken or judged meanwhile. Tests: *A probe row of
       an earlier cooldown holds the scope after a later occurrence*. A probe is due only while
-      its cooldown has passed, no run row of the cooldown has counted as clearing and no probe
-      row holds the scope, and an Igor bids only for a probe it reads as due. Tests: *A probe
+      its cooldown has passed, no probe run row of the cooldown has met the condition or
+      counted as clearing, and no probe row holds the scope, and an Igor bids only for a probe that its own read of the log shows as due. Tests: *A probe
       held by an earlier cooldown's row is not due* and *A probe is due once its cooldown passes
       with nothing holding the scope*
 - [ ] 1.5 Make `readLog` cache only partitions older than the reader's yesterday, so every read
@@ -142,8 +142,8 @@
       verdict from the first judgement row of the cooldown in storage order, and treats a probe
       row of the cooldown that row does not list as ended. An Igor that finds no judgement row,
       with the cooldown ready to judge, judges it, so a failed or given-up append is written again
-      at the next read. Tests: *A judgement row lists the probe rows it judged*, *A probe row landing
-      after the judgement row ends nothing*, *A judgement row that fails to land is written again* and *Two judgement rows for one cooldown
+      at the next read. Tests: *A judgement row lists the probe rows it judged*, *A probe row that lands after the
+      judgement row is given up*, *A judgement row that fails to land is written again* and *Two judgement rows for one cooldown
       agree*
 - [ ] 2.12 Judge only from a fresh read through task 1.5's `readLog`, made at least a probe
       settle interval, by the judging Igor's clock, after its first read that showed a probe run row of the cooldown that met the condition or counted as clearing, and judge nothing from it where task 2.3's read would
@@ -207,13 +207,13 @@
       settles nothing* and *A condition that takes no probe ends no run*
 - [ ] 2.17 While a run is under way, read the log afresh at least once per keepalive interval,
       the constant of task 1.2c, and end the run as task 2.16 says when the read shows the stop. A
-      probe item's run may make this read alongside each keepalive append. Test: *A stop is read within a
-      keepalive interval*
+      probe item's run may make this read alongside each keepalive append. Where a read fails, let
+      the run go on, and read the log again within one keepalive interval of the failed read. Tests: *A stop is read within a keepalive
+      interval* and *A failed periodic read leaves the run going*
 - [ ] 2.18 Just before each write by which a run publishes its work, read the log afresh and,
       where it shows a condition that clears by a probe item stopping the run's scope, or the read
       fails, do not make that write, and end the run as task 2.16 says. Put the read in one place
-      that every such write passes through. On `main` those are pushes, pull requests, review requests, labels and the comments that carry a run's work; #216 adds citation pushes to a lore
-      repository; task 4.4 checks that #216 is told to send them through the same gate. The handoff and the
+      that every such write passes through. In the code on `main`, those writes are pushes, pull requests, review requests, labels and the comments that carry a run's work. The handoff and the
       release of task 2.16 do not pass through it. A write already made is not undone. Tests: *A
       stop that lands before the push stops the push*, *A failed read before a write ends the
       run as a handoff*, *A write made before the stop is read stays made* and *The handoff of a
@@ -222,9 +222,10 @@
       log, settling nothing, once the row it names as its occurrence row neither starts a cooldown
       nor counts in one; a probe row that a run or void row already ended keeps that end, wherever
       the row filed late that undid its occurrence row lies, and where that run row met the
-      condition it is the occurrence that opens the condition at it, starting a new cooldown. Count
-      the run rows of a probe row so ended as a non-probe run's rows: as nothing while the condition
-      stops the scope, and by the rules `conditionOf` on `main` applies otherwise. Where a meeting
+      condition, that run row is itself the occurrence that opens the condition, at its own place in
+      storage order, and it starts a new cooldown. Where
+      a probe row ended by losing its occurrence row, its item's run row counts as nothing for the
+      condition if it lands later. Where a meeting
       row filed late ahead of a probe row's occurrence row takes its place as the occurrence row of
       the cooldown it started, the probe row is not ended: it counts in the replacement's cooldown.
       Tests: *A probe row ends when a row filed late undoes its occurrence row* and *A meeting probe
@@ -238,7 +239,9 @@
 
 - [ ] 3.1 Write the test #226 describes under candidate 4, two Igors racing for one probe, which
       bug-hunter wrote and deleted; check it fails on `main`, then make it pass
-- [ ] 3.2 One test per scenario in the `stuck-conditions` delta
+- [ ] 3.2 One test per scenario in the change's three deltas, `stuck-conditions`, `role-config` and
+      `work-claiming`, with its `@scenario` tag. A scenario that already has a tagged test on `main`
+      needs no second one
 
 ## 4. Coordination and measurement
 
@@ -259,76 +262,11 @@
       row ends* in `openspec/specs/stuck-conditions/decisions.md` holds the reasoning, and TLC
       checks it in whole minutes, leaving out the 30 seconds, in `ProbeClaimStampLive.cfg`. The
       20-minute lapse bound does not grow with the keys an item bids on or the steps its run takes
-- [ ] 4.4 Before archiving, check that each of these needs is in the issue body of the change it
-      names. File an issue for any need not met by then, and tick this task with a pointer to
-      that issue, or to the issue bodies where every need is met:
-      - #171: its copy of *A condition's scope is its cure's scope* holds the rule that a
-        condition is rebuilt from the execution log alone, with its scenarios, the scenario *A
-        probe is taken once* among them. In `openspec/specs/` today, that rule and that scenario
-        are under *A condition is rebuilt from the execution log alone*, and this change rewrites
-        the scenario in that requirement: no other Igor takes a probe item until the deciding
-        probe row has ended, where the old scenario says until the probe's outcome is in the
-        log. #171's copy must drop the rule and its scenarios. Otherwise, once both changes have
-        archived, the rule stands twice and the old scenario stands beside the rewritten one
-      - #217 (`redact-state-branch`): #217's rule for comparing a value read back from the
-        state branch must cover these matches, made on the redacted values the log holds, as it covers
-        deferrals and watermarks: an Igor finds its own probe row by that row's identifier and
-        item, and
-        matches by identifier a void row or a keepalive row to the probe row it names and a probe
-        row to the occurrence row it names. A rule that covers every value read back needs
-        nothing added for them
-      - #140 (`directed-interaction`): #140 defers a mention while a condition stops work in the
-        scope, and makes the earliest held mention whose run could hit the condition's fault the
-        condition's probe item. The Igor taking that mention bids with a probe row and waits for
-        the reread like any other probe item, and its run row names that probe row. #140's text
-        must state neither how the mention is taken nor how many probe items a cooldown can have.
-        This change's *Exactly one Igor takes a due probe, decided by the log after it writes*
-        says the first. Its *One Igor at a time takes a condition's probe item* says the second:
-        a cooldown has another probe item only once the probe row of the one taken has ended
-      - #140 (`directed-interaction`): a run of #140's that answers a mention claims no item.
-        *Exactly one Igor takes a due probe, decided by the log after it writes* has an Igor take
-        a probe item only where its claim of the item holds, so under that rule alone such a run
-        could never be a probe. Only #140 defines a run that claims nothing, so the exemption is
-        #140's to state, not this change's: a requirement #140 adds, with its scenarios and its
-        Rationale entry, says the rule's demand for a claim does not apply to a probe item whose
-        run claims nothing and that the rest of the rule applies unchanged. #140 does not modify
-        the rule
-      - #140 (`directed-interaction`): while a refused-command condition stops a role, #140 lets
-        a run of that role that claims no item go on and post its answer. Its going on is an
-        exception to this change's *A stop ends the runs under way in its scope as handoffs*, *A run under way rereads the log once per keepalive interval* and *A run rechecks the stop just before each write that publishes its work*: the run still
-        rereads and rechecks, and a refused-command condition it finds neither stops nor ends it.
-        #140's text must name those three requirements as what it sets aside for such a run under
-        such a condition, and for nothing else
-      - #140 (`directed-interaction`): #140 keeps the run row of a run that claims no item from
-        counting toward a refused-command condition. Where that run row is filed while the
-        refused-command condition stops the role, *In a stopped scope, only probe runs settle its
-        condition* already counts it as nothing, and #140's text must name that requirement as
-        what decides. #140's rule of its own is needed only for a run row filed while the
-        condition does not yet stop the role, where the row would otherwise add to the
-        recurrences that make the condition stop it
-      - #150 (`follow-the-two-gate-workflow`): #150 defines two conditions that take no probe:
-        a drafts condition, which clears on visible signals, and a spec-check condition, which
-        clears on a check at the start of a cycle. For each condition key
-        whose fault only such a signal or check observes, and no run ever does, #150 must record
-        an observation of the fault as a row of the `check` kind main already has, with `met:
-        true`, which carries the key and discriminator; #150 adds no row kind. Such a row counts
-        toward its condition as `conditionOf` on main counts a meeting `check` row
-      - #257 (`mention-work`): while a refused-command condition stops a role, #257 lets a run
-        of that role that claims nothing go on: the run files the issue a mention asks for and
-        answers the mention. Its going on is an exception to this change's *A stop ends the runs under way in its scope as handoffs*, *A run under way rereads the
-        log once per keepalive interval* and *A run rechecks the stop just before each write that publishes its work*, as the third #140 bullet above says of a run that claims no
-        item, and #257 must name the same three requirements as what it sets aside for the run
-        that files an issue. That run's row counts as the fourth #140 bullet says, so #257 needs
-        no rule of its own for the row
-      - #216 (`lore-search`): its citation push to a lore repository publishes a run's work, so it must go through the gate of *A run rechecks the stop just before each write that publishes its work*, which task 2.18 builds, and push nothing where that read
-        shows the run's scope stopped
 - [ ] 4.5 At archive, move this change's `model/` directory to `openspec/specs/stuck-conditions/model/`, where spec-check
       keeps a capability's models, and point `.github/workflows/tla-probe-claim.yml` at it in
       place of the archived change's path it watches today
-- [ ] 4.6 This change's copies of three requirements assume the archive order that issue #204
-      states, in which this change archives before every other change that modifies them: *A
-      condition clears by not recurring, and a probe is what observes that* (#175 and #171),
-      *Timing values are configurable with stated defaults* (#143 and #242) and *A claim is
-      verified after a settle interval* (#242). If one of those changes archives before this
-      one, take its edits and scenarios into this change's copy of each requirement it modifies
-      before archiving this change
+- [ ] 4.6 Before archiving this change, check that #175 has not archived first. Both changes carry a
+      `MODIFIED` copy of *A condition clears by not recurring, and a probe is what observes that*,
+      and archiving puts a change's copy in place of the requirement in force. Issue #204 has this
+      change archive before #175. If #175 archived first, add the edits and scenarios of #175's copy
+      to this change's copy first, or archiving this change would drop them

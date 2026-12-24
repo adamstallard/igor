@@ -82,7 +82,8 @@ probe row.
 
 Every row a probe item's run writes SHALL name each probe row of its bid. For each probe row, the
 first of those rows after it in storage order SHALL be its run row; the rest, even one filed ahead
-of the probe row, SHALL count as nothing.
+of the probe row, SHALL count as nothing. Where a clear ended the probe row, *A clear another way
+makes the run no probe of its condition* says how all the run's rows count instead.
 
 #### Scenario: A probe item's run row names each of its probe rows
 
@@ -120,8 +121,8 @@ again* says how such runs settle the condition.
 ### Requirement: A probe item that observes nothing settles nothing
 
 A probe run that observes nothing, and a probe item whose probe row was voided with no run row,
-SHALL neither meet the condition nor count as clearing, and SHALL settle nothing, leaving the probe
-to be taken with another item once it is due.
+SHALL neither meet the condition nor count as clearing. *A cooldown's verdict is clear, stop
+again or probe again* decides what happens to the condition next.
 
 #### Scenario: A probe run that observes nothing settles nothing
 
@@ -227,8 +228,10 @@ that Igor's read shows the row's end, one of the ends *What ends a probe row* li
 
 - **WHEN** an Igor's probe row has landed, whether or not it then took the item, and the state
   branch then refuses every write, so that neither a run row nor a void row naming it lands
-- **THEN** the probe row holds the scope until it lapses, which takes a void row that another Igor
-  lands once the branch accepts writes; no cooldown starts from that probe, and once the row
+- **THEN** the probe row holds the scope until it lapses
+- **AND** it lapses once the branch accepts writes again and any Igor of the scope, including the one
+  that wrote the probe row, lands a void row naming it
+- **AND** no cooldown starts from that probe, and once the row
   lapses the probe is due again at once, since its cooldown has already passed
 
 ### Requirement: A run row or a void row ends a probe row, whichever is first
@@ -377,8 +380,9 @@ after it writes*.
 
 The append deadline, 30 seconds, is how long an Igor waits for a probe row's or keepalive's
 append before treating it as failed; a probe row's append is not retried. The probe settle
-interval, distinct from `work-claiming`'s, is 5 minutes 30 seconds. Both SHALL be fixed in code,
-the same for every role.
+interval is 5 minutes 30 seconds. It is not the claim settle interval,
+which every spec that says only "settle interval" means. Both SHALL be fixed in code, the same for
+every role.
 
 #### Scenario: An append past its deadline counts as failed
 
@@ -784,7 +788,7 @@ marked as ended by a stop, and that row SHALL count as nothing for every conditi
 An Igor with a run under way SHALL read the log, as *An Igor's reread after its probe row lands is
 fresh, in storage order* reads it, at least once per keepalive interval, the interval of *An Igor
 keeps its probe row alive until the row ends*. Once such a read shows a stop, *A stop ends the runs
-under way in its scope as handoffs* ends the run.
+under way in its scope as handoffs* ends the run. A read that fails SHALL NOT end the run.
 
 #### Scenario: A stop is read within a keepalive interval
 
@@ -792,6 +796,11 @@ under way in its scope as handoffs* ends the run.
   item, is under way
 - **THEN** the run's Igor reads the stop within one keepalive interval of the stop's row landing,
   and ends the run
+
+#### Scenario: A failed periodic read leaves the run going
+
+- **WHEN** an Igor's periodic read of the log fails while its run is under way
+- **THEN** the run goes on, and the Igor reads the log again within a keepalive interval
 
 ### Requirement: A run rechecks the stop just before each write that publishes its work
 
@@ -969,7 +978,6 @@ do none of those four, an exception to every requirement that has an Igor do one
 - **WHEN** an Igor's clock is 3 minutes behind the `Date` header of its latest response from
   GitHub, and a probe is due in its scope
 - **THEN** it appends no probe row and takes no probe item
-- **AND** it writes to its own output that its clock is 3 minutes off
 - **AND** it still takes an item that probes no condition
 
 #### Scenario: An Igor whose clock is 3 minutes ahead judges no cooldown
