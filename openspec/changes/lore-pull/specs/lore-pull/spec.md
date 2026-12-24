@@ -387,6 +387,14 @@ applied commit fails too, the process SHALL refuse to start.
 - **THEN** it starts on the commit its applied ref names, with `lore:config:backend` open
 - **AND** it does not exit
 
+#### Scenario: A start that falls back does not exit with status 78
+
+- **WHEN** the fetched commit fails a startup check at start, and the applied commit passes every
+  startup check
+- **THEN** the process starts on the applied commit
+- **AND** the fetched commit's failure does not end the start with status 78, since `stuck-conditions`'
+  *A process that refuses to start exits with status 78* covers only a start that is refused
+
 #### Scenario: A first start on a failing commit is refused
 
 - **WHEN** a process with no applied ref starts, and the commit it fetches fails the startup
@@ -505,6 +513,13 @@ configuration and SHALL NOT exit.
   exit
 - **AND** `lore:config:backend` opens, naming the commit, `igor.config.yaml` and the check it
   failed, and quoting no value from the file
+
+#### Scenario: A check that would refuse a start ends no running process
+
+- **WHEN** a running process's cycle-start read fails a check whose failure at a start would exit
+  with status 78, under `stuck-conditions`' *A process that refuses to start exits with status 78*
+- **THEN** the process does not exit, with status 78 or any other, and runs its next cycle on the
+  commit it had applied
 
 #### Scenario: An App that lost access refuses the read
 
