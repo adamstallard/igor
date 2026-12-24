@@ -84,8 +84,9 @@ surviving the cycle.
       `report.failures` that names it and says no verdict was reached
 - [ ] 5.2 The cycle records the candidate as untriaged, with a new reason beside `OVER_LIMIT`,
       `UNTRIAGED_NO_SEAT`, `NO_CREDENTIAL` and `UNTRIAGED_CONDITION`
-- [ ] 5.3 `DiscoveryState` gains the carried ids, under the same keys as the marks, **in
-      `discovery.json` beside them**. Not a file of its own: `writeState` writes one whole document
+- [ ] 5.3 `DiscoveryState` gains the carried ids, under the same keys as the marks, **in the
+      state-branch file that holds the marks, beside them**: `discovery.json`, or the role's
+      `discovery/<role>.json` where #106 has merged. Not a file of its own: `writeState` writes one whole document
       per call (`src/state.ts:117`), so sharing the document makes the mark and the carry one write
       that cannot half-land. Two files can, and the cycle whose mark write lands while its carry
       write fails drops the candidate — #78's bug restored by its own fix
@@ -122,8 +123,8 @@ surviving the cycle.
       failures than the bound keeps and one of them already carried; shedding at the bound reported rather than silent; and a cycle offered more
       carried candidates than its capacity still triaging one it has never seen
 
-- [ ] 5.10 `docs/architecture.md` §5.0.2 says that `discovery.json` also holds the carried candidates, and
-      that losing it loses those
+- [ ] 5.10 `docs/architecture.md` §5.0.2 says that the file that holds the marks also holds the ids of
+      the carried candidates, and that losing the file loses those ids too
 
 ## 6. The ages a decision drops
 
