@@ -9,8 +9,8 @@ once, and when Igor applies a change to a seat's file it tells the seat's owner,
 
 Terms used throughout: the *lore checkout* is the server's shared git working tree holding the
 `igor.config.yaml` that `igor serve` loads, whether found by searching up from its working
-directory or given as a path, The *lore repository* is the GitHub repository that the branch checked out there
-tracks, and the lore checkout's *branch* is the branch it tracks in that repository. A
+directory or given as a path. The *lore repository* is the
+GitHub repository that the branch checked out in the lore checkout tracks, and the lore checkout's *branch* is the branch it tracks in that repository. A
 *fetch* downloads that branch's new commits. A *lore read* is a process loading, from one commit,
 its configuration, role files, seat files and lore entries. One commit holds them all:
 `destination`, the `igor.config.yaml` key giving the path of the checkout that holds roles, seats
@@ -141,9 +141,10 @@ interval, which a role has when its file sets no interval.
 
 ### Requirement: A failed fetch opens no condition
 
-A fetch that fails, for any reason, SHALL open no condition and leave the fetched ref where it was,
-and the process SHALL fetch again when the next fetch is due. Each cycle report made after a
-failed fetch, until a fetch succeeds, SHALL say how long ago the process's last successful fetch
+A fetch that fails, for any reason, SHALL open no condition. The one exception is GitHub refusing the
+App's credential, which SHALL open that credential's condition as `stuck-conditions` says. A failed
+fetch SHALL leave the fetched ref where it was, and the process SHALL fetch again when the next fetch
+is due. Each cycle report made after a failed fetch, until a fetch succeeds, SHALL say how long ago the process's last successful fetch
 was, or "none since start" where none has succeeded.
 
 #### Scenario: A failed fetch keeps the process on the commit it has
@@ -151,6 +152,12 @@ was, or "none since start" where none has succeeded.
 - **WHEN** fetches fail because GitHub does not answer, for three poll intervals
 - **THEN** the process keeps applying the commit it applied before, opens no condition, and each
   cycle report until a fetch succeeds says when its last fetch succeeded, or "none since start"
+
+#### Scenario: An App credential refused at a fetch opens its condition
+
+- **WHEN** a fetch fails because GitHub refuses the App's credential
+- **THEN** the condition on that credential opens, as after any other GitHub call refused for the
+  same reason, and no other condition opens
 
 #### Scenario: A commit fetched before a failed fetch is still applied
 
@@ -466,6 +473,27 @@ ref that it held back since it started.
 - **THEN** the applied ref still names the commit before that change, and the next process of the
   role that starts from the same checkout and serves posts the notice of the change
 
+### Requirement: A stopped process makes no lore read
+
+A *stopped process*, as `role-process` defines it, still runs its cycles, with its workers stopped.
+Each such cycle SHALL make no lore read, so the applied ref stays where it is, and SHALL log only the
+one line that `role-process`'s *A stopped process logs why at each cycle* requires, whatever else this
+capability asks of a cycle report. The first cycle start after the process takes over its role again
+SHALL make its lore read as usual.
+
+#### Scenario: A seat change fetched while stopped is announced after the takeover
+
+- **WHEN** a stopped process fetches a merged commit that changes `seats/bob.yaml`, and later takes
+  over its role again
+- **THEN** its cycles while stopped leave the applied ref where it was and post no seat notice
+- **AND** its first cycle start after the takeover applies the commit and posts the notice
+
+#### Scenario: A stopped process that exits loses no seat notice
+
+- **WHEN** a stopped process fetches a merged commit that changes `seats/bob.yaml`, and exits
+  because another process has taken over the role
+- **THEN** the applied ref in its lore checkout still names the commit before that change
+
 ### Requirement: A seat removal holds across a restart
 
 Whichever commit a starting process starts on, every seat whose file its fetched commit lacks, or
@@ -683,9 +711,9 @@ quote no value from a file.
 ### Requirement: `lore:config:<role>` clears on its commit or a descendant
 
 A lore read that passes SHALL clear `lore:config:<role>` only where the commit read is the refused
-commit or descends from it, or where *Once the refused commit is dropped, a passing read clears* says so. This requirement narrows which
-passing read clears, an exception to `stuck-conditions`' *A
-read-cleared condition opens on a failing read and clears on a passing one*.
+commit or descends from it, or where *Once the refused commit is dropped, a
+passing read clears* lets that read clear the condition. No other passing read SHALL clear it, as `stuck-conditions`' *A rule
+may name the reads that clear its read-cleared condition* allows.
 
 #### Scenario: A later passing commit clears the condition
 
@@ -832,9 +860,8 @@ kept in the process's memory since it started.
 ### Requirement: `lore:read:<role>` clears at a cycle start without a fault
 
 `lore:read:<role>` SHALL clear at the process's next cycle start that is not a local fault, whatever
-becomes of the lore read made there, a refusal included: an exception to `stuck-conditions`' *A read-cleared
-condition opens on a failing read and clears on a passing one*, which clears only on a passing
-read.
+becomes of the lore read made there, a refusal included. `stuck-conditions`' *A rule may name the
+reads that clear its read-cleared condition* allows a refused read to clear it.
 
 #### Scenario: A refused read still clears the local-fault condition
 
@@ -857,9 +884,8 @@ because the report is written to the state branch, which may be public.
 ### Requirement: A removed seat file applies as soon as a fetch brings it
 
 When a fetch brings a commit that lacks a seat file the configuration in force holds, or brings
-several commits of which one deletes such a file, the process SHALL apply the removal at once, as
-an exception to the wait for a cycle start's lore read in `seat-budget`'s *A removed seat file
-always takes effect*.
+several commits any of which deletes such a file, the process SHALL apply the removal at once, even
+mid-cycle, as `seat-budget`'s *A removed seat file always takes effect* says.
 
 #### Scenario: A removal reaches a running worker within one poll interval
 

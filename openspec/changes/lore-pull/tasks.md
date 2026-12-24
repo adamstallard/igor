@@ -25,9 +25,9 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
       cycle report
 - [ ] 1.2 Take the role's lock, which #242 builds, before the first fetch and before creating or
       changing the refs of task 1.3 or the worktree of task 2.1
-- [ ] 1.3 Fetch once per poll interval of the configuration in force, on a timer of the
-      process's own that the current poll interval sets: when the interval changes, the next
-      fetch is due one new interval after the last fetch started. The command is:
+- [ ] 1.3 Fetch once per poll interval of the configuration in force, or once per the interval
+      `igor serve --poll` gives where that option is set, on a timer of the process's own.
+      When the interval in use changes, the next fetch is due one new interval after the last fetch started. The command is:
 
       ```sh
       git -c core.hooksPath=/dev/null -c safe.directory=<checkout> fetch --no-auto-gc \
@@ -44,10 +44,12 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
       the fetch has. `task-execution`'s *A git child gets a token only when it reaches a remote*
       (#175) has every git child that reaches a remote get its token the same way. Naming the URL, not the remote, updates no
       remote-tracking ref, so processes share no ref. Run it as a child process that never holds
-      up the serving record's rewrite, and kill one still running when the next fetch is due,
-      or, before the first lore read, after the default poll interval
+      up the serving record's rewrite, and kill it if it still runs when the next fetch
+      is due. Before the first lore read, kill it once it has run for the interval `--poll` gives
+      or, without that option, the default poll interval
 - [ ] 1.4 A failed fetch, one that failed on a git lock file or was killed included, is retried when the next
-      fetch is due and opens no condition; each cycle report until a fetch succeeds gives the age
+      fetch is due. It opens no condition, except the App credential's where GitHub refuses that
+      credential. Each cycle report until a fetch succeeds gives the age
       of the process's last successful fetch, or "none since start"
 - [ ] 1.5 `igor serve` installs its `SIGHUP` handler before it reads its configuration or makes a
       network call. `SIGHUP` triggers a fetch at once, and the signal ends nothing and interrupts
@@ -106,11 +108,11 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
       relative path resolves against the directory holding `igor.config.yaml` in the lore
       checkout; where the result lies inside the checkout, read that path in the worktree, and
       where it lies outside, read that file
-- [ ] 2.3a Read the key file `seatKey` names at start, keep the key in memory, and read a key file
-      again only when a commit the process applies changes `seatKey`'s path and the new path passes
-      the probe that task 5.9 of `worker-user` (#175) builds, which keeps the held key where the
-      probe fails. Change the decryption code that `seat-files` (#171) builds, which reads the key
-      file on each lore read, to use the key held in memory
+- [ ] 2.3a Extend the reading of the key file `seatKey` names. `seat-files` (#171) builds it: it
+      reads the file at start and when `seatKey`'s path changes, and holds the key in memory. Make a
+      changed path take effect only once the process applies the commit that changes it and the new
+      path passes the probe of task 5.9 of `worker-user` (#175), which checks that no worker can
+      read the file; where the probe fails, keep the held key
 - [ ] 2.4 Each cycle report names the commit applied
 - [ ] 2.4a Test that a worktree at `.igor/worktrees/<role>`, older than the age at which the sweep of
       abandoned worker trees reclaims one, survives a start. The sweep removes only directories
@@ -138,6 +140,9 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
       process that never takes over writes none of it. Tests: the scenarios of *A process
       records nothing until it serves its role* and *A process that starts serving writes what
       it held back*
+- [ ] 3.1b While the process is stopped, as `role-process` (#242) defines it, make no lore read at a
+      cycle start, and log nothing at a cycle but the one line #242 requires. Keep fetching.
+      Tests: the scenarios of *A stopped process makes no lore read*
 - [ ] 3.2 At start, report in the log each uncommitted change, and each local commit the
       `fetched` commit does not hold, as not applied, naming them
 - [ ] 3.3 At the start of each cycle, read the commit `fetched` names, decrypting seat files as
@@ -225,8 +230,14 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
       operating-system user that worker runs as), and hand off that worker's item, with the Igor
       process still running. Do the second and third in that order: take the seat from the set new
       workers draw on before ending the workers using it, so that no worker started during the
-      removal receives its token. Tests: the scenarios of `seat-budget`'s *A removed seat file always takes
-      effect*
+      removal receives its token. The handoff has an exception. Once a run's worker has done
+      the item's work, the run may make more Claude calls, such as one that checks the work; these
+      are not workers. Where the removal ends one of those calls, it does not by itself end the
+      run or hand off the item. If that run later ends without publishing, its handoff does not
+      make the item wait for a person's answer, as other handoffs do. Tests: the
+      scenarios of `seat-budget`'s *A removed seat file always takes effect*, *A removed seat need
+      not end a run whose worker is done* and *A handoff after a removed seat's later step defers
+      nothing*
 - [ ] 4.3 Tests: the scenarios of *A removed seat file applies as soon as a fetch brings it*, *A
       worker started during a removal does not keep the seat*, *A removed seat stays out until a
       passing read holds it* and *A seat removal holds across a restart*

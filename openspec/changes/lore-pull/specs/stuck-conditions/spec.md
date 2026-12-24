@@ -26,7 +26,8 @@ role's file again at each cycle start.
 A fix to a value `igor serve` reads only as it starts SHALL leave the running process unchanged.
 A fix in the process's environment SHALL take effect at the first start whose environment holds
 it. A fix to a file of the lore repository SHALL reach the running process with no restart, as
-`lore-pull`'s *A cycle start applies what passes and refuses what fails* says.
+`lore-pull`'s *A cycle start applies what passes and refuses what fails* says, except a raised
+`workers`, which waits as `lore-pull`'s *A raised `workers` adds slots only at the next start* says.
 
 #### Scenario: A fix in the lore repository while the service runs
 
