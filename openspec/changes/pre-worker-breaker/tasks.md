@@ -16,8 +16,9 @@
       code host refused, since git exits 128 for both. Capture each failure on two different
       items too, to check that the masks make them identical, and capture a 429 and a 403 for a
       rate limit, which the outage rule counts. Each capture feeds a mask or a tag above
-- [ ] 0.2 Sections 2 to 4 build on `condition-backoff` (#101), which is in force, and wait until
-      #213's redaction function merges (pull request #217). Tasks 3.1
+- [ ] 0.2 Sections 2 to 4 build on `condition-backoff` (#101), which is in force, and wait until the
+      code of #217 (#213's redaction function), #242 (worker slots, and the order runs end in) and
+      #141 (who answers a deferral) has merged. Tasks 3.1
       and 4.1 call that function
 - [ ] 0.3 Check that #242's retry of a state write the branch refused (*A state write refused
       because the branch moved is retried*) covers appends to `executions.ndjson`, with several
@@ -82,20 +83,17 @@
       number of identical failures in a row, 3 or more:
 
       ```
-      It has failed the same way <N> times in a row before starting work, so it will not try again until somebody replies or edits this, or another role's work on it succeeds
+      It has failed the same way <N> times in a row before starting work, so it will not try again until someone with write access replies here or edits this item, or another role's work on it succeeds
       ```
 
-      If `defer-a-closed-pull-request` (#141) has landed, `somebody` becomes `someone with write
-      access`, so the sentence names what lifts a deferral as `work-triage` then states it. It
-      may otherwise be reworded only to keep it true of *A set-down lifts on a person's change or
-      another role's successful run*. An undirected handoff's "It
+      It may be reworded only to keep it true of *What lifts a set-down*. An undirected handoff's "It
       will try again next cycle" becomes this sentence. A directed handoff, whose tail is its
       relabel sentence alone, gets this sentence first and keeps the relabel sentence after it.
       In place of the raw error message the in-force handoff quotes, a set-down's post names the
       failure from the row's `source` and status, such as "Setting up the working tree failed
       (exit code 128)", and quotes no part of the message. The refused runs
       before a set-down name the failure the same way, before their "It will try again next
-      cycle". For the other sources, the plain words are "A call to the
+      cycle", and where the run records a cure key they also name what would cure the fault. For the other sources, the plain words are "A call to the
       tracker failed (HTTP 403)", "A call to the code host failed (HTTP 502)" and "Igor met an
       internal error". These examples may be reworded
 - [ ] 3.3 On the third identical failure in the claim window, whichever message `takeClaim`
@@ -137,15 +135,14 @@
 - [ ] 3.6 Tests, one per scenario in *A failure before the worker that repeats sets the item
       down*, including a restart (a fresh loop reading the same rows) and a deferral lifted by
       a reply followed by an identical failure
-- [ ] 3.7 A set-down's record in `deferred.json` says it is a set-down. The check that decides
-      whether a deferral has lifted lifts a set-down only on a person's reply or edit, or on
-      another role's successful run on the item, such as a pull request that role opened for it;
-      an Igor's other posts lift nothing. Decide how a role tells another role's successful run
-      from its other posts, and measure how to tell an edit's author, since the in-force
-      fingerprint records none; until then any edit lifts a set-down. Record both in `design.md`
-- [ ] 3.8 Store a set-down's deferral fingerprint from the item as the set-down leaves it, without
-      the role's label it removed, so that removal does not lift the set-down (agents' decision
-      A14). Test *A handed-over item stays set down after its label comes off*
+- [ ] 3.7 A set-down's record in `deferred.json` says it is a set-down. #141's check of who replied or
+      edited decides whether a set-down has lifted, as for any deferral; for a set-down, another
+      role's successful run on the item, such as a pull request that role opened for it, lifts it
+      too. Another role's successful run leaves a post or a pull request: find how a role
+      distinguishes that from anything else the other role posts, and record it in `design.md`; until then no post of another role lifts a set-down. Tests: one per scenario
+      in *What lifts a set-down*
+- [ ] 3.8 Reword `docs/architecture.md`'s account of `deferred.json`, which says what answers an item
+      handed back, to add that another role's successful run lifts a set-down
 
 ## 4. The record
 
@@ -204,9 +201,10 @@
       breaker and ending nothing
 - [ ] 4.7 A run that fails before the worker asks the cycle's two-in-a-row function before it
       counts, posts or releases, and its place in a pair is fixed then (A13); a failure that
-      records a cure key writes its run row, marked `workerless` (A15). Test *A run that decides
-      first is first, whichever ends first* and *A thrown failure that records a cure key writes a
-      run row*
+      records a cure key writes its run row, marked `workerless` (A15), which counts toward its
+      condition as a handoff's row does. No `pre-worker` or `outage` row names a probe row. Test
+      each scenario of *A run that fails before the worker ends when it decides*, *A failure that
+      records a cure key writes a run row* and *A breaker row takes no part in a probe*
 
 ## 5. The watermark
 
@@ -223,12 +221,3 @@
       `.github/workflows/tla-pre-worker-breaker.yml`'s paths and working directory at the
       archived change's `model/`, or the archive's push runs the workflow against a directory
       that no longer exists
-
-## 7. Archive
-
-- [ ] 7.1 At archive, after #216 (`lore-search`) has archived: rewrite this change's block of
-      `work-triage`'s *An item handed back is not re-worked until something answers* by hand
-      onto the in-force text, keeping every scenario #216 added and its flagged-held rule, which
-      a cure key and a reply do not release, and adding this change's set-down reference, its
-      test for a fact about the Igor and its two scenarios. Where #141 has archived first, keep
-      its text too

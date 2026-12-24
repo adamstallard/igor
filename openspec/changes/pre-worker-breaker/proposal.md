@@ -1,6 +1,6 @@
-Builds on: one-process-per-role (adamstallard/igor#242)
-Builds on: redact-state-branch (adamstallard/igor#217)
 Builds on: read-seat-windows-from-the-stream (adamstallard/igor#143)
+Builds on: redact-state-branch (adamstallard/igor#217)
+Builds on: one-process-per-role (adamstallard/igor#242)
 
 ## Decisions
 
@@ -19,7 +19,7 @@ Builds on: read-seat-windows-from-the-stream (adamstallard/igor#143)
    can overwrite and which can disagree with the log (`design.md`).
 3. **Identical means the same source and the same masked message.** The source is which surface's
    call threw. The masks keep runs of three digits or fewer, which hold HTTP statuses and exit
-   codes, and replace item references, repository names, timestamps, temporary paths,
+   codes, and replace item references (including an issue number in an API path), repository names, timestamps, temporary paths,
    hexadecimal identifiers and longer digit runs. So
    `HTTP 404` and `HTTP 500` from the same call differ. *Rejected:* the source alone, and the raw message,
    which can name the working tree's path, a path that differs between worker slots and between runs.
@@ -33,9 +33,10 @@ Builds on: read-seat-windows-from-the-stream (adamstallard/igor#143)
 5. **Two identical failures before the worker, on different items in a row, end the cycle**, and neither counts toward its item's breaker. Decision 31 covers refused calls.
 6. **After a deferral lifts, one identical failure sets the item down again**, not three. The answer that lifted it did not cure the failure.
 7. **An item alone in its cycle counts a failure every item would meet, once per cycle**. With one run, nothing tells the item's failure from the environment's.
-8. **A set-down lifts only on a person's change to the item, or on another role's successful
-   run on it**, such as a pull request it opened. An Igor's other
-   posts, such as another role's set-down or comment, lift nothing. Without this, two roles that
+8. **A set-down lifts only on a reply or an edit from someone with write access, or on another
+   role's successful run on the item**, such as a run that opened a pull request. The first half is #141's
+   *Only a writer answers a deferral*, under which no post or edit by a bot account counts as an answer.
+   So another role's set-down, comment or label lifts nothing. Without this, two roles that
    meet one failure lift each other's set-downs, and each claims and posts every cycle with no
    bound.
 9. **Both cycles apply both two-in-a-row rules**: `serve`'s cycle and the one
@@ -55,8 +56,8 @@ Builds on: read-seat-windows-from-the-stream (adamstallard/igor#143)
     which decision 7 otherwise lets count a failure every item would meet. Any other failure, such as a full disk, counts toward the breaker. Where every item would meet
     it, it can set down only an item alone in its cycle, which counts it once per cycle; two items
     failing alike end the cycle uncounted (decision 5). This
-    change's `work-triage` delta says so in *An item handed back is not re-worked until something
-    answers*, where the in-force text lists examples of a fact about the Igor and names no test.
+    change's `work-triage` delta adds *Which failures before the worker suppress their item*, under which only a failure that
+    records a cure key is a fact about the Igor.
 12. **The discovery watermark does not advance past the items a cycle never reached because a
     two-in-a-row rule ended it**: the surface-failure rule, as well as the
     identical-failure rule. The watermark is the point past which discovery treats items as seen.
@@ -205,21 +206,9 @@ Builds on: read-seat-windows-from-the-stream (adamstallard/igor#143)
   403 counts per item as decision 31 has it; whether a refused App credential inside a clone
   reaches #101's App condition; and how a clone tells that the code host did not answer, since
   git exits 128 for most failures; whether #242's retry covers appends to `executions.ndjson`
-  (task 0.3), on which decision 19 rests; and how an edit's author is told, without which an
-  Igor's own edit lifts a set-down (task 3.7); and how a role tells another role's successful run from its other posts, without
+  (task 0.3), which decides whether a refused append is lost (decision 19); and how a role tells another role's successful run from its other posts, without
   which no post of another role lifts a set-down (task 3.7). Each requirement built on one of these says what
   holds until it is measured.
-- **#216 (`lore-search`), for this change at archive and for #204.** #216 modifies `work-triage`'s
-  *An item handed back is not re-worked until something answers* too, with a flagged-held rule a
-  cure key and a reply do not release, and archives before this change. Task 7.1 merges this
-  change's copy onto #216's archived text by hand at archive, keeping every scenario #216 adds
-  and its flagged-held rule. Issue #204, which sets the order the open changes archive in, should
-  say so in its body.
-- **#141 (`closed-pr-defers`), for #141 and #204.** #141 lets only someone with write access lift a
-  deferral, and calls its own deferral a set-down. Both #141 and this change modify `work-triage`'s
-  *An item handed back is not re-worked until something answers*, and #204's order does not place
-  #141. Whichever archives second carries the other's copy and merges the two lift rules, and
-  the set-down sentence (task 3.2) follows.
 - **#99 (`structured-failure-record`), for #99.** Decision 15 is this change's answer to #99's
   record of a cycle's faults: structured fields on the state branch and the message in the
   process's own log.
@@ -291,10 +280,10 @@ first two failures are refused and retried.
   of #101's cure keys never counts toward the breaker. It keeps its ordinary run row (the log's
   row for a run, which carries no `kind`), because #101 builds its conditions from run rows that
   carry a cure key, never from a `pre-worker` row.
-- **A set-down lifts on a person's change to the item, or on another role's successful run on
-  it.** An Igor's other posts lift nothing, so two roles cannot keep lifting each other's
-  set-downs. [#141](https://github.com/adamstallard/igor/pull/141)'s "only a writer lifts a
-  deferral" applies to the person's change once it lands.
+- **A set-down lifts on a reply or an edit from someone with write access, or on another role's
+  successful run on the item.** The first half is the rule
+  [#141](https://github.com/adamstallard/igor/pull/141) gives every deferral. Nothing else an Igor
+  posts or edits lifts a set-down, so two roles cannot keep lifting each other's.
 
 **Only a tracker or code host that did not answer is a surface failure.** The cycle's two-in-a-row rule counts a run only where a call to the tracker or the
 code host got no answer, including a clone the code host did not answer. A refusal, a failure in
@@ -327,8 +316,8 @@ None.
   stop a cycle*.
 - `work-discovery`: the watermark does not pass an item a cycle ended by either two-in-a-row rule
   never reached (decision 12).
-- `work-triage`: a set-down lifts as `work-claiming` says, and only a run that records a cure
-  key, exhausted budget, or a seat whose usage could not be read is a fact about the Igor that suppresses nothing (decision 11).
+- `work-triage`: only where its run records a cure key is a failure before the worker a fact about the
+  Igor, which suppresses no item (decision 11).
 - `graceful-handoff`: the in-force scenario *Busy is not a reason* no longer names budget as the
   only reason to defer, since a set-down defers too.
 

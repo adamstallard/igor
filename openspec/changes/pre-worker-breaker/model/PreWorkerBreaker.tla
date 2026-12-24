@@ -472,7 +472,7 @@ NoSetDownWithoutThreeInARow ==
 NoDoubleSetDown ==
     \A i \in Items : downsSince[i] <= 1
 
-\* *A set-down lifts on a person's change or another role's successful run*:
+\* *What lifts a set-down*:
 \* every set-down of an item after its first follows a person's change to it
 \* or another role's successful run on it, so two roles' posts cannot keep
 \* setting each other's deferrals down and lifting them.

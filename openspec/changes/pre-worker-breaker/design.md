@@ -112,7 +112,9 @@ Which rows a failure before the worker writes:
   after a fault in the Igor's setup to test whether the fault has cleared. #101 ends a probe on
   the probed item's run row, and voids the probe where the run wrote none. Keeping the row lets
   a returned failure end its probe, as it does under #101, instead of voiding it. A thrown
-  failure on a probe writes no run row, so #101 voids its probe.
+  failure that records no cure key writes no run row, so on a probe #101 voids the probe. A
+  `pre-worker` or `outage` row carries no probe row's identifier and ends no probe (*A breaker row
+  takes no part in a probe*).
 - **Recording a cure key:** a `pre-worker` row with `cured: true`, and its run row (above).
 
 **A failure that records a cure key never counts**. #101 records a cure key
@@ -184,7 +186,8 @@ could break up a token's shape before the redaction can match it. In order:
    request ids.
 4. Item references and repository names: an issue or pull request number, `#` followed by
    digits, becomes `#<n>`; a Linear issue key, a team key of capitals and digits, a hyphen and
-   digits such as `ENG-123`, becomes `<key>`; and a repository's `owner/name` becomes `<repo>`, so two items'
+   digits such as `ENG-123`, becomes `<key>`; the number after `issues/` or `pulls/` in an API path,
+   which `gh`'s error quotes, becomes `<n>`; and a repository's `owner/name` becomes `<repo>`, so two items'
    failures can match (agents' decision A5).
 5. Remaining runs of four or more digits become `<n>`. These are process ids, ports and counts.
 
@@ -331,21 +334,20 @@ the item too (task 4.1).
 
 ## What lifts a set-down
 
-**A person's change to the item, or another role's successful run on it** (the
-proposal's decision 8). A successful run is one that produced the role's work, such as a pull
-request it opened for the item. An Igor's other activity on the item lifts nothing: another
+**A reply or an edit from someone with write access, or another role's successful run on the
+item** (the proposal's decision 8). A successful run is one that produced the role's work, such as
+a pull request it opened for the item. An Igor's other activity on the item lifts nothing: another
 role's set-down post, its comments, its label. Each role is a separate Igor, so without this rule
 two roles that both meet one failure would lift each other's set-downs with their own posts, and
 each would claim and post every cycle with no bound.
 
-`work-triage`'s *An item handed back is not re-worked until something answers* lifts any other
-handed-back item on a reply from anyone but that Igor, or any edit. A set-down's record in
-`deferred.json` says it is a set-down, so the check that decides whether a deferral has lifted
-applies the narrower rule to it. A post's author, the role's GitHub App, says whether it is an
-Igor's. An edit is told today by a fingerprint of the item's title, body, labels and assignees
-(`src/deferred.ts`), which records no author, so until task 3.7 finds how to tell an edit's
-author, any edit lifts a set-down, an Igor's included; how a role tells another role's
-successful run from its other posts is task 3.7's too.
+#141 (`defer-a-closed-pull-request`), which archives before this change, supplies the first half
+for every deferral, with *Only a writer answers a deferral*. It reads who made each reply and edit
+from GitHub's records, and accepts none made by a bot account. An Igor acts as a GitHub App, which
+is a bot account. So a set-down is not lifted when another role adds its label, or when the
+set-down itself removes its own role's label. This change adds only the second half: a set-down's record in `deferred.json` says it is
+a set-down, so that another role's successful run lifts it. How a role tells such a run from the
+other role's other posts is task 3.7's to find.
 
 ## What the model proves
 
@@ -384,7 +386,7 @@ does not run it.
 | `NoSetDownWithoutThree`: at least three recorded failures with the set-down's signature | *A failure before the worker that repeats sets the item down* |
 | `NoSetDownWithoutThreeInARow`: three that the spec counts in a row, skipping the excluded ones | the same; *Only a worker start or a different counted failure starts the count again*; *An outage is not the item's failure*; *A fault in the Igor's own setup is not the item's failure* |
 | `NoDoubleSetDown`: one set-down per deferral | *One set-down per deferral* |
-| `NoSetDownWithoutAnswer`: each set-down of an item after its first follows a person's change or another role's successful run | *A set-down lifts on a person's change or another role's successful run* |
+| `NoSetDownWithoutAnswer`: each set-down of an item after its first follows a person's change or another role's successful run | *What lifts a set-down* |
 | `NoSetDownForCure`: no set-down for a failure that records a cure key | *A fault in the Igor's own setup is not the item's failure* |
 | `NoCycleEndOnRefusal`: no cycle ends on a pair of refused calls | *Two identical failures before the worker on different items end the cycle* |
 | `RepeatedFailureSetDown`: an item that fails the same way before the worker on every run is set down | *A failure before the worker that repeats sets the item down* |
@@ -477,13 +479,11 @@ These settle what the proposal's decisions leave open. Each is cheap to reverse.
 - **A10. The in-force scenario *Busy is not a reason* no longer says budget is the only reason to
   defer.** A set-down defers too, so this change's `graceful-handoff` copy keeps #143's text and
   changes only that step.
-- **A11. The set-down's lift rule is written into `work-triage`'s requirement.** A rule in
-  `work-claiming` cannot override an in-force `work-triage` requirement, so this change carries a
-  compacted copy of *An item handed back is not re-worked until something answers* that names a
-  set-down's lifts and the test for a fact about the Igor, a cure key or exhausted budget. The
-  in-force reasons for that requirement, that a handoff invites a reply so an edit alone cannot
-  be the only lift, and that a rule beats an enumeration because such causes recur on every
-  item, still hold and are why the copy keeps both lifts and states a test.
+- **A11. This change adds to `work-triage` rather than modifying it.** #141 rewrites *An item
+  handed back is not re-worked until something answers*, and a modified copy here would have to
+  repeat #141's text and follow each change to it. *Another role's successful run lifts a
+  set-down* names that requirement and states the one exception to it, and *Which failures before the worker suppress their item*
+  says which of these failures are facts about the Igor.
 - **A12. The role's App-permission cure key is scoped to the role**, for the reason
   `work-claiming`'s decision record gives.
 - **A13. A run that fails before the worker takes its place in the two-in-a-row rules when it
@@ -493,13 +493,11 @@ These settle what the proposal's decisions leave open. Each is cheap to reverse.
   whose failure must not count. The other fix, having the run count and post only after it
   ends, would delay its post and release for no gain. *A run that fails before the worker ends
   when it decides* states it.
-- **A14. A set-down's deferral record holds the item's fingerprint as the set-down leaves it**,
-  for the reason `work-claiming`'s decision record gives; task 3.8 builds it.
 - **A15. A failure that records a cure key writes a run row as well as its `pre-worker` row**, for
   the reason `work-claiming`'s decision record gives. A claim-window refusal is not handed off,
   so `stuck-conditions`' recurrence requirement, which speaks of a cure key recorded as the cause
-  of a handoff, does not by its words cover it; this change relies instead on `stuck-conditions`'
-  rebuild requirement, which counts run rows carrying the key.
+  of a handoff, does not by its words cover it. So this change's *A failure that records a cure
+  key writes a run row* says that the run row counts toward the condition as a handoff's does.
 - **A16. The missing-permission scenarios start from a permission lost while serving.**
   `surface-adapter` refuses to start without Issues write, so a claim label refused for a missing
   permission can only follow a permission revoked after the start-up check.
@@ -526,12 +524,3 @@ specification, gate one, is approved; none needs an answer before then.
   a row, by reasoning (one trips on a blip, two can be coincidence), not by a measurement of how
   often a real transient failure repeats. Task 0.1's capture of real failures can show whether
   three sets down items a retry would have cured.
-- **Until an edit's author can be told, other roles' label changes lift a set-down.** A set-down
-  removes the role's label (decision 23), and another role's claim adds its own. Each label
-  change is an edit to the item, and until task 3.7 can tell who made an edit, any edit lifts a
-  set-down. So each role's claim or set-down lifts another role's set-down on the same item,
-  although under decision 8 another role's posts lift nothing. Two roles that meet one failure
-  can then lift each other's set-downs every cycle, the unbounded loop decision 8 exists to
-  prevent. The model leaves the role's label out (*What else the model includes, and what it
-  leaves out*), so `NoSetDownWithoutAnswer` does not check this case. Gate two
-  either waits on task 3.7 or ships with this loop possible.

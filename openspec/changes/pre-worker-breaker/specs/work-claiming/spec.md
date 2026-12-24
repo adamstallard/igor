@@ -3,9 +3,10 @@
 ### Requirement: Only a tracker or code host failing counts as the surface failing
 
 A run SHALL count toward *Two runs in a row that the surface failed stop a cycle*, the *outage
-rule*, only where a tracker or code-host call got no answer: no status, a 5xx, a 408, a 429, or a
-403 for a rate limit. A call answered and refused, a working-tree failure and a failure in the
-Igor's own code SHALL NOT count, save a clone or its token mint the code host did not answer. Which surface failed SHALL be known from the call, never from the error's wording.
+rule*, only where a call to the tracker or the code host got no answer. A clone that the code host
+did not answer, or whose token mint it did not answer, SHALL count as such a call. No other
+failure in the working tree, and no failure in the Igor's own code, SHALL count. Which surface
+failed SHALL be known from the call, never from the error's wording.
 
 #### Scenario: A working tree that cannot be provisioned is not a surface failure
 
@@ -17,21 +18,6 @@ Igor's own code SHALL NOT count, save a clone or its token mint the code host di
 
 - **WHEN** two runs in a row fail because a call to the tracker got no answer
 - **THEN** the cycle is recorded as failed and the remaining items are not attempted
-
-#### Scenario: A rate limit is a surface failure
-
-- **WHEN** two runs in a row fail because a tracker call returned a 429, or a 403 that says it is
-  a rate limit
-- **THEN** the cycle is recorded as failed and the remaining items are not attempted
-
-#### Scenario: A refusal is not an outage
-
-- **WHEN** two runs in a row fail before the worker because the tracker answered and refused a call, each with a
-  403 that is neither a rate limit nor a permission the App lacks, and with different messages,
-  so that neither two-in-a-row rule could apply
-- **THEN** the outage rule does not end the cycle
-- **AND** each failure counts toward its own item's count of failures before the worker, its
-  *breaker* (*A failure before the worker that repeats sets the item down*)
 
 #### Scenario: A clone the code host does not answer is a surface failure
 
@@ -86,19 +72,64 @@ Igor's own code SHALL NOT count, save a clone or its token mint the code host di
 - **WHEN** a run fails because the code host did not answer a call made after the worker ran
 - **THEN** that run counts toward the two in a row
 
-### Requirement: A failure before the worker that repeats sets the item down
+### Requirement: A call that returns no usable answer got no answer
 
-A run *fails before the worker* when it ends in failure, thrown or returned, after its claim began,
-its *claim window* included, and before the worker started; by default it is refused. The Igor SHALL count
-an item's failures before the worker for its own role, the item's *breaker*. At the third
-identical one in a row it SHALL instead hand the item back deferred, which is to *set the item
-down*, and only that run's post SHALL say it has stopped retrying and what brings the item back.
+A call to the tracker or the code host SHALL count as getting no answer where it returns no status,
+a 5xx, a 408, a 429, or a 403 for a rate limit. A call that returns any other error status SHALL
+count as answered and refused.
+
+#### Scenario: A rate limit is a surface failure
+
+- **WHEN** two runs in a row fail because a tracker call returned a 429, or a 403 that says it is
+  a rate limit
+- **THEN** the cycle is recorded as failed and the remaining items are not attempted
+
+#### Scenario: A refusal is not an outage
+
+- **WHEN** two runs in a row fail before the worker because the tracker answered and refused a call, each with a
+  403 that is neither a rate limit nor a permission the App lacks
+- **THEN** the outage rule does not end the cycle
+- **AND** each failure counts toward its own item's count of failures before the worker, its
+  *breaker* (*A failure before the worker that repeats sets the item down*)
+
+### Requirement: A failure before the worker is retried by default
+
+A run *fails before the worker* when it ends in failure, thrown or returned, after its claim began
+and before the worker started. That includes its *claim window*, from starting the claim to
+verifying it. Unless it sets its item down, such a run SHALL be *refused*: it gives its claim back
+and records no deferral, so a later cycle may take the item again. A run ended by a person's
+stop, or by the stop of a `stuck-conditions` condition, SHALL NOT count as failing before the worker.
 
 #### Scenario: The first two identical failures are retried
 
 - **WHEN** an item the Igor's own search found, not one a person handed over, fails to clone its working tree the same way on two consecutive runs
-- **THEN** each run hands the claim back saying it will try again next cycle
+- **THEN** each run gives the claim back saying it will try again next cycle
 - **AND** the item is claimed again next cycle
+
+#### Scenario: A returned failure is retried like a thrown one
+
+- **WHEN** a run's `execute` returns a failure before the worker, such as a catch-up's merge that
+  fails, on two consecutive runs of an item
+- **THEN** each run gives the claim back to be tried again next cycle, and neither sets the item
+  down
+
+#### Scenario: A refused run defers nothing
+
+- **WHEN** a run fails before the worker and is refused, and its role has no set-down on the item
+- **THEN** no deferral is recorded for the item in `deferred.json`, and a later cycle may work it again
+
+#### Scenario: A run a condition stops is not a failure before the worker
+
+- **WHEN** a `stuck-conditions` condition stops a role, and that ends a run whose worker has not
+  started
+- **THEN** the run counts toward no item's breaker, and is not one of the two runs that end a cycle
+
+### Requirement: A failure before the worker that repeats sets the item down
+
+The Igor SHALL count an item's failures before the worker for its own role; that count is the item's
+*breaker*. From the third identical failure in a row on, the Igor SHALL hand the item back deferred
+instead of refusing the run, which is to *set the item down*. Only that run's post SHALL say that
+the Igor has stopped retrying, and what brings the item back.
 
 #### Scenario: The third identical failure sets the item down
 
@@ -113,6 +144,13 @@ down*, and only that run's post SHALL say it has stopped retrying and what bring
   consecutive runs of an item, in cycles that continued to other items
 - **THEN** the third run releases the claim and says the Igor has stopped retrying
 - **AND** the item is not claimed next cycle
+
+#### Scenario: A set-down whose post fails is refused
+
+- **WHEN** an item's third identical failure in a row is due to set the item down, and the post that
+  would say so fails
+- **THEN** the run is refused instead and records no deferral, so no item is deferred with nobody told
+- **AND** the item's next identical failure sets it down and posts again
 
 #### Scenario: The set-down is said even where the claim message never landed
 
@@ -133,26 +171,20 @@ down*, and only that run's post SHALL say it has stopped retrying and what bring
 - **WHEN** an item failed before the worker the same way twice under `igor serve`, and then
   `igor run --claim` on it fails the same way
 - **THEN** the `igor run --claim` run sets the item down
-- **AND** it ends no cycle, and no `outage` row excludes it
+- **AND** it ends no cycle, and no `outage` row, the row a cycle writes when a two-in-a-row rule ends it, excludes
+  its failure from the count
 
 #### Scenario: Each role counts its own failures
 
 - **WHEN** an item fails before the worker the same way twice for one role and once for another
 - **THEN** neither role sets the item down
 
-#### Scenario: A returned failure is retried like a thrown one
-
-- **WHEN** a run's `execute` returns a failure before the worker, such as a catch-up's merge that
-  fails, on two consecutive runs of an item
-- **THEN** each run gives the claim back to be tried again next cycle, and neither sets the item
-  down
-
 ### Requirement: A post about a failure before the worker names it without quoting it
 
-What a run posts for a failure before the worker, whether it gives the claim back to be tried
-again or sets the item down, SHALL name the kind of failure in plain words: where it failed, and
-its HTTP status or exit code where it has one. It SHALL NOT quote the error message, which goes
-only to the Igor process's own log.
+What a run posts for a failure before the worker, whether the run is refused or sets the item down,
+SHALL name the kind of failure in plain words: where it failed, and its HTTP status or exit code
+where it has one. Where the run records a cure key, the post SHALL also name what would cure the
+fault. The post SHALL NOT quote the error message, which goes only to the Igor process's own log.
 
 #### Scenario: The set-down post names the failure without quoting it
 
@@ -175,6 +207,12 @@ only to the Igor process's own log.
 - **THEN** the withdrawal it posts says the tracker failed, with HTTP 500, and that it will try
   again next cycle
 
+#### Scenario: A failure that records a cure key names its cure
+
+- **WHEN** an item's run fails before the worker because the environment variable
+  holding the token of the run's seat is unset, and the run records a cure key for it
+- **THEN** the post names the variable to set, and quotes no part of the error message
+
 ### Requirement: One set-down per deferral
 
 A run SHALL NOT post a set-down on an item whose set-down by its role has not lifted. It SHALL
@@ -189,12 +227,9 @@ give the claim back without one, and its post SHALL NOT say that it will try aga
 
 ### Requirement: Identical failures share a source and a masked message
 
-Two failures before the worker are *identical* where their sources and masked messages match. The
-source SHALL be the tracker, the code host, the working tree or the Igor's own code: a thrown
-failure's from its call, a returned one's from its step, otherwise the Igor's. Masking SHALL
-replace item references, repository names, timestamps, temporary paths, the tree's among
-them, hexadecimal identifiers and runs of four or more digits, keeping shorter runs, which hold
-statuses and exit codes.
+Two failures before the worker SHALL be *identical* only where they have the same source and their
+messages are the same once masked. *A failure's source is where it failed* and
+*Masking replaces what varies in a failure's message* define the two.
 
 #### Scenario: Failures that differ only in their variable parts are identical
 
@@ -202,10 +237,40 @@ statuses and exit codes.
   working tree's temporary path and a timestamp
 - **THEN** the third run sets the item down
 
+### Requirement: A failure's source is where it failed
+
+A failure's source SHALL be the tracker, the code host, the working tree or the Igor's own code. A
+thrown failure SHALL take the source of the call that threw it, except that a clone or token mint the
+code host did not answer SHALL take the code host. A failure that `execute`, the part
+of a run that does the item's work, returns SHALL take the source of the step that failed. Any failure these leave without a source SHALL take the Igor's own code.
+
+#### Scenario: A returned failure carries its step's source
+
+- **WHEN** a run's `execute` returns a failure before the worker from a step in the working tree
+- **THEN** the failure's source is `tree`
+
+#### Scenario: A returned failure with no source is the Igor's own
+
+- **WHEN** a run's `execute` returns a failure before the worker that carries no source
+- **THEN** the failure's source is `igor`
+
+### Requirement: Masking replaces what varies in a failure's message
+
+Masking SHALL replace item references, including an issue number in an API path; repository names;
+timestamps; temporary paths, including the working tree's; hexadecimal identifiers; and any other
+sequence of four or more digits. Masking SHALL keep every other sequence of up to three digits,
+because those hold HTTP statuses and exit codes.
+
 #### Scenario: The same failure on two items is identical
 
 - **WHEN** two items' clones fail with messages that differ only in each item's repository name
   and issue number
+- **THEN** the two failures are identical
+
+#### Scenario: An issue number in an API path is masked
+
+- **WHEN** two items' tracker calls fail with messages that differ only in the issue number of the
+  API path they name, such as `issues/12/labels` and `issues/431/labels`
 - **THEN** the two failures are identical
 
 #### Scenario: A Linear issue key is masked
@@ -231,16 +296,6 @@ statuses and exit codes.
 - **WHEN** an item's clone fails the same way in two worker slots in turn, with messages that
   differ only in the path of each slot's working tree
 - **THEN** the two failures are identical, and both count toward the item's breaker
-
-#### Scenario: A returned failure carries its step's source
-
-- **WHEN** a run's `execute` returns a failure before the worker from a step in the working tree
-- **THEN** the failure's source is `tree`
-
-#### Scenario: A returned failure with no source is the Igor's own
-
-- **WHEN** a run's `execute` returns a failure before the worker that carries no source
-- **THEN** the failure's source is `igor`
 
 ### Requirement: Only a worker start or a different counted failure starts the count again
 
@@ -346,11 +401,21 @@ redaction does not strip a private repository's text.
 
 ### Requirement: An outage is not the item's failure
 
-A failure in a cycle the outage rule then ended, and either of the two runs that end a cycle under
-*Two identical failures before the worker on different items end the cycle*, SHALL NOT count
-toward a later count of any item. The breaker SHALL decide and post during the failing run. A run
-known during that run to be the second of the two SHALL NOT count or set its item down; a set-down
-posted for a failure later found part of an outage stands, and lifts like any other.
+A failure in a cycle that the outage rule then ended, and either of the two failures that end a cycle
+under *Two identical failures before the worker on different items end the cycle*, SHALL be left
+out of every count made after that cycle ends.
+
+#### Scenario: An outage does not count
+
+- **WHEN** a run failed before the worker in a cycle that the outage rule then ended
+- **THEN** that failure does not count toward the item's breaker
+
+### Requirement: The breaker decides during the failing run
+
+The breaker SHALL decide, and post, during the failing run, without waiting to learn whether the next
+run ends the cycle. A run that is itself the second of the two that end a cycle SHALL NOT count its
+failure or set its item down. A set-down posted for a failure that a later run then
+makes one of the failures an ended cycle excludes SHALL stand, and lift like any other.
 
 #### Scenario: The second surface failure is recorded and does not set its item down
 
@@ -361,11 +426,6 @@ posted for a failure later found part of an outage stands, and lifts like any ot
 - **THEN** the item is not set down
 - **AND** the cycle's `outage` record names both items, with each failure's source, status and
   fingerprint
-
-#### Scenario: An outage does not count
-
-- **WHEN** a run failed before the worker in a cycle that the outage rule then ended
-- **THEN** that failure does not count toward the item's breaker
 
 #### Scenario: A set-down posted before an outage is known stands
 
@@ -434,32 +494,12 @@ key naming the permission, scoped to the role; until then it counts as a refused
 - **THEN** each run records a cure key naming the permission, scoped to the role, none of the
   failures counts toward its item's breaker, and no item is set down
 
-### Requirement: A run that fails before the worker ends when it decides
-
-For both two-in-a-row rules, a run that fails before the worker SHALL count as ending at the moment
-it asks whether it is the second of a pair, before it counts toward its breaker, posts or releases
-its claim, and SHALL count toward the cycle running at that moment or, where none is, the next.
-That way a run's place in a pair is settled before it acts on it.
-
-#### Scenario: A run that decides first is first, whichever ends first
-
-- **WHEN** the run in slot 1 fails before the worker and decides, and the run in slot 2 then fails
-  before the worker identically on another item and ends before the run in slot 1 has released
-  its claim
-- **THEN** the run in slot 2 is the second of the pair: it ends the cycle and neither counts nor
-  sets its item down
-
-#### Scenario: A run that decides between cycles counts toward the next
-
-- **WHEN** a cycle ends while a run is still working, and that run then fails before the worker
-  and decides before the next cycle starts
-- **THEN** the run counts toward the next cycle in both two-in-a-row rules
-
 ### Requirement: A failure that records a cure key writes a run row
 
-A run that fails before the worker and records a cure key SHALL write a run row carrying the key,
-marked as no worker start, besides its `pre-worker` row, because `stuck-conditions` rebuilds a
-condition only from run rows that carry its cure key.
+A run that fails before the worker and records a cure key SHALL write a run row carrying the key and
+marked `workerless`, as a run that started no worker, besides its `pre-worker` row. That run row SHALL count toward
+`stuck-conditions`' *A condition that recurs stops the affected scope from taking new work* as a
+handoff's does, because a refused claim is not handed off and would otherwise open no condition.
 
 #### Scenario: A thrown failure that records a cure key writes a run row
 
@@ -467,46 +507,58 @@ condition only from run rows that carry its cure key.
 - **THEN** a run row carrying the cure key and marked `workerless` is written, and the run's
   `pre-worker` row says it recorded one
 
-### Requirement: A set-down's own label removal does not lift it
+#### Scenario: Refused claims open their condition
 
-A set-down's deferral record SHALL describe the item as the set-down leaves it, without the role's
-label the set-down removed, so that removal SHALL NOT lift the set-down.
+- **WHEN** claims are refused, each run recording the same cure key, and there are as many of them
+  as the number of handoffs that would open that key's condition
+- **THEN** the condition opens, and the role takes no new items
 
-#### Scenario: A handed-over item stays set down after its label comes off
+### Requirement: A breaker row takes no part in a probe
+
+A `stuck-conditions` *probe* is the one item let through to test whether a fault has cleared, and a
+*probe row* in the log records it. A `pre-worker` or `outage` row SHALL carry no probe row's
+identifier and SHALL NOT end a probe, an exception to
+`stuck-conditions`' *Every row of a probe item's run names its probe rows*. A probe SHALL end
+only on the run row the probe item's run writes, or on the void row the Igor appends where that run
+wrote no run row.
+
+#### Scenario: A probe whose run records a cure key ends on its run row
+
+- **WHEN** a probe item's run fails before the worker and records the condition's cure key, and its
+  `pre-worker` row lands before its run row
+- **THEN** the probe ends on the run row, and counts as the condition's fault recurring
+
+#### Scenario: A thrown failure with no cure key voids its probe
+
+- **WHEN** a probe item's run throws before the worker, records no cure key and so writes no run row
+- **THEN** its `pre-worker` row does not end the probe, and the probe row is voided
+
+### Requirement: What lifts a set-down
+
+A set-down SHALL lift on a reply or an edit that `work-triage`'s *Only a writer answers a deferral*
+accepts, and as *Another role's successful run lifts a set-down* says. Nothing else that an Igor
+posts or edits SHALL lift it.
+
+#### Scenario: A writer's reply lifts a set-down
+
+- **WHEN** an item was set down by its breaker, and someone with write access then replies on it
+- **THEN** the set-down lifts, and the role may claim the item again as it may any other
+
+#### Scenario: A writer's edit lifts a set-down
+
+- **WHEN** an item was set down by its breaker, and someone with write access then retitles it
+- **THEN** the set-down lifts, and the role may claim the item again as it may any other
+
+#### Scenario: Another role's label does not lift a set-down
+
+- **WHEN** one role has set an item down, and another role's claim adds that role's label to it
+- **THEN** the first role's set-down stays
+
+#### Scenario: A set-down's own label removal does not lift it
 
 - **WHEN** a person hands an item over by adding the role's label, and the role sets the item down,
   removing the label
 - **THEN** at the next cycle the set-down still holds, and the item is not claimed
-
-### Requirement: A set-down lifts on a person's change or another role's successful run
-
-A set-down SHALL lift as `work-triage`'s *An item handed back is not re-worked until something
-answers* defers to here: on a reply or an edit to the item from anyone but an Igor, or on another
-role's successful run on it, such as a pull request that role opened for the item, once a role can
-tell one from its other posts. An Igor's other posts SHALL NOT lift it, nor its edits once an
-edit's author can be told.
-
-#### Scenario: A person's reply lifts a set-down
-
-- **WHEN** an item was set down by its breaker and a person then replies on it
-- **THEN** it is claimed again
-
-#### Scenario: A person's edit lifts a set-down
-
-- **WHEN** an item was set down by its breaker and a person then retitles it
-- **THEN** it is claimed again
-
-#### Scenario: Any edit lifts a set-down until an edit's author can be told
-
-- **WHEN** one role has set an item down, another role adds its label, and an edit's author cannot
-  yet be told
-- **THEN** the first role's set-down lifts
-
-#### Scenario: An Igor's edit does not lift a set-down once an edit's author can be told
-
-- **WHEN** one role has set an item down, another role adds its label, and an edit's author can
-  be told
-- **THEN** the first role's set-down stays
 
 #### Scenario: Another role's post does not lift a set-down
 
@@ -514,7 +566,14 @@ edit's author can be told.
   the item
 - **THEN** the first role's set-down stays
 
-#### Scenario: Another role's successful run lifts a set-down
+### Requirement: Another role's successful run lifts a set-down
+
+As an exception to `work-triage`'s *An item handed back is not re-worked until something answers*, a
+set-down SHALL also lift when another role's run on the item succeeds, such as one that opened a pull
+request for it. This SHALL apply once a role can tell the post or pull request such a run leaves
+from anything else that other role posts.
+
+#### Scenario: Another role's pull request lifts a set-down
 
 - **WHEN** one role has set an item down, a role can tell another role's successful run from that
   role's other posts, and another role's run on the item opens a pull request
@@ -522,10 +581,10 @@ edit's author can be told.
 
 ### Requirement: Two identical failures before the worker on different items end the cycle
 
-When two runs in a row, of different items, fail before the worker identically, counted in the
-order they end, the cycle SHALL end and be recorded as failed. A run that records a cure key, a
-refused call's included, is neither one of the two nor between them. Any other refused call, a
-tracker or code-host call outside the working tree answered and refused, SHALL NOT be one of the two, and separates them as a different failure would. An item alone in its cycle that fails so SHALL count it.
+When two runs in a row, of different items, fail before the worker identically, the cycle SHALL end
+without attempting its remaining items and be recorded as failed, because a failure that different
+items meet alike is not either item's own. *A refused call never pairs, and separates its
+neighbours* and *A run that records a cure key neither pairs nor separates* limit which runs count.
 
 #### Scenario: Two items failing to clone the same way end the cycle
 
@@ -533,6 +592,61 @@ tracker or code-host call outside the working tree answered and refused, SHALL N
   the same way
 - **THEN** the cycle ends, is recorded as failed, and the remaining items are not attempted
 - **AND** neither failure counts toward its item's breaker
+
+#### Scenario: Different failures that are not the surface's do not end the cycle
+
+- **WHEN** two items in a row fail before the worker, in different ways, neither of them a
+  surface failure
+- **THEN** the cycle continues to the remaining items
+- **AND** each failure counts toward its own item's breaker (*A failure before the worker that
+  repeats sets the item down*)
+
+#### Scenario: An item alone in its cycle counts the failure
+
+- **WHEN** a cycle runs one item, and it fails before the worker in a way every item would
+- **THEN** the failure counts once toward that item's breaker
+
+#### Scenario: Two identical failures after one unanswered run end the cycle as failed
+
+- **WHEN** a run ends because the tracker did not answer, and the next two runs, of different items,
+  fail to clone in the same way
+- **THEN** the cycle ends and is recorded as failed
+
+### Requirement: A refused call never pairs, and separates its neighbours
+
+A *refused call* is a tracker or code-host call, made outside the working tree, that was answered and
+refused. A claim that did not take, accepted by the tracker but not on the item when read back, counts
+as one. In both
+two-in-a-row rules, a run that a refused call ends SHALL NOT be one of the two, and SHALL separate
+the runs on either side of it. Such a run that fails
+before the worker SHALL still count toward its own item's breaker.
+
+#### Scenario: Two identical refused calls on different items do not end the cycle
+
+- **WHEN** two runs in a row, of different items, fail before the worker because the tracker
+  answered adding the claim label with the same 404, the items having been deleted since
+  discovery
+- **THEN** the cycle continues to the remaining items
+- **AND** each failure counts toward its own item's breaker (*A failure before the worker that
+  repeats sets the item down*)
+
+#### Scenario: Two claims that did not take do not end the cycle
+
+- **WHEN** two runs in a row, of different items, each add the claim label, the tracker accepts it,
+  and the label is not on the item when read back
+- **THEN** the cycle continues to the remaining items
+
+#### Scenario: A refused call between two identical failures separates them
+
+- **WHEN** an item fails before the worker, the next item's claim is answered and refused with no
+  cure key recorded, and the item after that fails before the worker the same way as the first
+- **THEN** the cycle continues to the remaining items
+
+### Requirement: A run that records a cure key neither pairs nor separates
+
+Both two-in-a-row rules SHALL pass over a run that records a cure key, even one that a refused call
+ended, as though it had not run: it is never one of the two, and the runs on either side of it count
+as in a row.
 
 #### Scenario: A run that records a cure key does not join or split a pair
 
@@ -547,14 +661,41 @@ tracker or code-host call outside the working tree answered and refused, SHALL N
   working trees, and each records a cure key
 - **THEN** the cycle continues to the remaining items
 
-#### Scenario: Two identical refused calls on different items do not end the cycle
+#### Scenario: A run that records a cure key between two unanswered runs does not separate them
 
-- **WHEN** two runs in a row, of different items, fail before the worker because the tracker
-  answered adding the claim label with the same 404, the items having been deleted since
-  discovery
-- **THEN** the cycle continues to the remaining items
-- **AND** each failure counts toward its own item's breaker (*A failure before the worker that
-  repeats sets the item down*)
+- **WHEN** a run ends because the tracker did not answer, the next run records a cure key, and the
+  run after that ends because the tracker did not answer
+- **THEN** the cycle is recorded as failed and the remaining items are not attempted
+
+#### Scenario: Two unanswered runs that record a cure key do not stop the cycle
+
+- **WHEN** two runs in a row end because the tracker did not answer, and each records a cure key
+- **THEN** the cycle goes on to its remaining items
+
+### Requirement: The two-in-a-row rules take runs in the order they end
+
+Both two-in-a-row rules SHALL take runs in the order they end. Each run SHALL count toward the cycle
+running when it ends or, where none is, toward the next.
+
+#### Scenario: A run that ends between cycles counts toward the next
+
+- **WHEN** a run ends between two cycles because the tracker did not answer, and the first run to end
+  in the next cycle ends for the same reason
+- **THEN** that next cycle is recorded as failed, and its remaining items are not attempted
+
+### Requirement: A run that fails before the worker ends when it decides
+
+In both two-in-a-row rules, a run that fails before the worker SHALL count as ending at the moment it
+asks whether it is the second of the two. The run SHALL ask before it counts its failure, posts or
+releases its claim, so that its place in the order is settled before it does any of these.
+
+#### Scenario: A run that decides first is first, whichever finishes first
+
+- **WHEN** the run in slot 1 fails before the worker and decides, and the run in slot 2 then fails
+  before the worker identically on another item and finishes releasing its claim before the run in
+  slot 1 does
+- **THEN** the run in slot 2 is the second of the pair: it ends the cycle and neither counts nor
+  sets its item down
 
 #### Scenario: Identical failures are paired in the order their runs decide
 
@@ -563,24 +704,11 @@ tracker or code-host call outside the working tree answered and refused, SHALL N
   worker ends when it decides* says
 - **THEN** the run in slot 1 is the second of the pair, ends the cycle and does not count
 
-#### Scenario: A refused call between two identical failures separates them
+#### Scenario: A run that decides between cycles counts toward the next
 
-- **WHEN** an item fails before the worker, the next item's claim is answered and refused with no
-  cure key recorded, and the item after that fails before the worker the same way as the first
-- **THEN** the cycle continues to the remaining items
-
-#### Scenario: Two items failing in different ways do not end the cycle
-
-- **WHEN** two items in a row fail before the worker, in different ways, neither of them a
-  surface failure
-- **THEN** the cycle continues to the remaining items
-- **AND** each failure counts toward its own item's breaker (*A failure before the worker that
-  repeats sets the item down*)
-
-#### Scenario: An item alone in its cycle counts the failure
-
-- **WHEN** a cycle runs one item, and it fails before the worker in a way every item would
-- **THEN** the failure counts once toward that item's breaker
+- **WHEN** a cycle ends while a run is still working, and that run then fails before
+  the worker and asks whether it is the second of the two before the next cycle starts
+- **THEN** the run counts toward the next cycle in both two-in-a-row rules
 
 ## MODIFIED Requirements
 
@@ -588,11 +716,9 @@ tracker or code-host call outside the working tree answered and refused, SHALL N
 
 Where a run ends because a tracker or code host did not answer, as *Only a tracker or code host
 failing counts as the surface failing* defines, that SHALL be distinguishable from a refusal about
-the item. Two such runs in a row SHALL stop the cycle from attempting its
-remaining items. Runs count in the order they end, each toward the cycle running when it ends
-or, where none is, the next; *A run that fails before the worker ends when it decides* says when such a run ends; a run that records a cure key is neither one of the two nor between
-them. A cycle that met one such run, then one ending otherwise without a cure key, SHALL NOT be
-recorded as failed.
+the item. Two such runs in a row SHALL stop the cycle from attempting its remaining items. A cycle
+that met one such run, and then a run that ended otherwise, SHALL NOT be recorded as failed on
+account of that one run.
 
 #### Scenario: A cycle stops when the surface stops answering
 
@@ -622,16 +748,11 @@ recorded as failed.
   a third ends because a surface did not answer
 - **THEN** no cycle is stopped for those runs
 
-#### Scenario: A run that records a cure key between two unanswered runs does not separate them
+#### Scenario: A finished run whose release got no answer counts
 
-- **WHEN** a run ends because the tracker did not answer, the next run records a cure key, and the
-  run after that ends because the tracker did not answer
+- **WHEN** a run finishes its work but the release of its claim gets no answer, and the next run
+  ends because the tracker did not answer
 - **THEN** the cycle is recorded as failed and the remaining items are not attempted
-
-#### Scenario: Two unanswered runs that record a cure key do not stop the cycle
-
-- **WHEN** two runs in a row end because the tracker did not answer, and each records a cure key
-- **THEN** the cycle goes on to its remaining items
 
 ### Requirement: A claim that cannot be kept is given back, out loud
 
@@ -672,7 +793,7 @@ that frees it.
 #### Scenario: A failure after the claim hands the item back
 
 - **WHEN** a run holding a claim fails at any point after taking it
-- **THEN** the claim is handed back with an explanation on the item
+- **THEN** the claim is given back with an explanation on the item
 
 #### Scenario: A cycle stops when the surface stops answering
 
