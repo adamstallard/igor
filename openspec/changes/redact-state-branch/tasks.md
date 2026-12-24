@@ -18,7 +18,8 @@
 - [x] 1.6 A credential-named variable whose name ends in `_FILE` or `_PATH`, or that is
       `CREDENTIALS_DIRECTORY`, is not matched by value.
 
-- [x] 1.7 `redact` reads the proxy variables from the Igor's environment on each call and
+- [ ] 1.7 `redact` reads the proxy variables (`HTTP_PROXY`, `HTTPS_PROXY` and `ALL_PROXY`, each in
+      capitals and in lower case, and not `NO_PROXY`) from the Igor's environment on each call and
       registers each URL's credentials, so a proxy URL is known before the first worker's
       environment is built. A value that holds an `@`, and is no bare name ending at it, is
       also registered whole, as written and with `?` for each control character but tab and
@@ -67,23 +68,25 @@
       82-character body is redacted, and neither a shorter one nor one run on into `_` is; an Anthropic key
       of each type is redacted, and one with no version or under 40 characters is not; a token
       straight after `\n` or `%3A` is redacted.
-- [x] 3.2 By value: a seat token whatever its variable; a registered secret as written,
-      JSON-escaped and URL-encoded; a credential-named variable's value, not a 3-character one,
-      not that of a variable whose name holds no credential word, and not that of a variable named
-      `…_FILE`, `…_PATH` or `CREDENTIALS_DIRECTORY`; a seat token of 8 characters, not one of 4; a secret until its
-      expiry; the longer of two secrets whole, where one holds the other; a private key whole, and each line of
-      it behind any prefix; its `BEGIN` line is not redacted.
-- [x] 3.3 Registration (`test/redact-registry.test.ts`): the App's key from its file, its JWT,
-      a minted installation token, an ambient login (the host's own Claude login, handed over when a
-      seat names no token) and a forwarded proxy URL's credentials are
-      each redacted with an empty environment, a proxy URL written without a scheme too; a
-      proxy URL with no credentials is not. In `test/redact-proxy-user.test.ts`: a
-      passwordless user name, and one with an empty password, is redacted where text holds it
-      with its host, the name spelt as written, percent-decoded or percent-encoded, and where
-      the host is an IPv6 address, with that host in its brackets (`<user>@[2001:db8::1]`). The bare
-      name is not redacted, even where it is shaped like a token, nor is a login in an item id,
-      nor anything from a passwordless URL naming no host (`http://k4VnB8sXq2@`) passed straight
-      to `rememberUrlCredentials`.
+- [ ] 3.2 By value: a seat token is redacted, whatever the name of the variable it came from; a
+      registered secret as written, JSON-escaped and URL-encoded; a credential-named variable's
+      value, not a 3-character one, not that of a variable whose name holds no credential word,
+      and not that of a variable named `…_FILE`, `…_PATH` or `CREDENTIALS_DIRECTORY`; a seat
+      token of 8 characters, not one of 4; a secret until its expiry; the longer of two secrets
+      whole, where one holds the other; a private key whole, and each line of it behind any
+      prefix; a `BEGIN` line that stands without its key is not redacted. A proxy URL's password
+      under each variable task 1.7 reads is redacted, and one in `NO_PROXY` is not.
+- [ ] 3.3 Registration (`test/redact-registry.test.ts`): the App's key from its file, its JWT, a
+      minted installation token, an ambient login (the host's own Claude login, handed over when
+      a seat names no token) and a forwarded proxy URL's credentials are each redacted with an
+      empty environment, a proxy URL written without a scheme too; a proxy URL with no
+      credentials is not, nor is a value of `NO_PROXY`, which the worker is still given. In
+      `test/redact-proxy-user.test.ts`: a passwordless user name, and one with an empty
+      password, is redacted where text holds it with its host, the name spelt as written,
+      percent-decoded or percent-encoded, and where the host is an IPv6 address, with that host
+      in its brackets (`<user>@[2001:db8::1]`). The bare name is not redacted, even where it is
+      shaped like a token, nor is a login in an item id, nor anything from a passwordless URL
+      naming no host (`http://k4VnB8sXq2@`) passed straight to `rememberUrlCredentials`.
 - [x] 3.4 One test per write site, each with a registered secret and a real-shaped token in an
       error message: a run row's reason, the transcript, the refusal envelope, `deferred.json`,
       triage's `decisions.ndjson`, a capacity observation's reset phrase, and one test each

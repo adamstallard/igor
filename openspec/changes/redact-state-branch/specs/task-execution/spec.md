@@ -36,17 +36,17 @@ memory.
 
 - **WHEN** credential redaction runs over this repository's commit messages, docs and specs,
   and over state-branch records a running Igor wrote, with nothing registered and no credential-named
-  variable and none of the proxy variables (`HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, `NO_PROXY`)
-  in the environment
+  variable and none of the proxy variables (`HTTP_PROXY`, `HTTPS_PROXY` and `ALL_PROXY`, in
+  capitals or in lower case) in the environment
 - **THEN** it changes none of them
 
 ### Requirement: Each listed secret is registered before text can hold it
 
-Code obtaining a listed secret SHALL register it (`rememberSecret`) before text the Igor writes
-or posts can hold it: each seat token the Igor reads; its GitHub App's private key, whole and per
-base64 line; each credential put in a worker's environment; the App's signed JWT; each
-installation token it mints. The last two SHALL stay registered until each expires, the others
-for the process's life.
+Code obtaining a listed secret SHALL register it (`rememberSecret`) before text the Igor writes or
+posts can hold it: each seat token the Igor reads; its GitHub App's private key, whole and per
+base64 line; each credential put in a worker's environment, except one that only `NO_PROXY` holds;
+the App's signed JWT; each installation token it mints. The last two SHALL stay registered until
+each expires, the others for the process's life.
 
 #### Scenario: A seat token is redacted by its value
 
@@ -122,11 +122,11 @@ registration.
 
 ### Requirement: A proxy URL in the Igor's environment is registered each time credential redaction runs
 
-Each time it runs, credential redaction SHALL read `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY` and
-`NO_PROXY` from the Igor's environment, under each name in capitals and in lower case, and register
-each value's password, user info and whole URL by the rules of *A proxy user name with no password
-is registered only with its host*. `NO_PROXY` lists hosts; its whole value is
-treated as one such value, in case a proxy URL was written into it.
+Each time it runs, credential redaction SHALL read `HTTP_PROXY`, `HTTPS_PROXY` and `ALL_PROXY`
+from the Igor's environment, under each name in capitals and in lower case. Where a value
+holds user info, it SHALL register the password, the user info and the whole URL by the rules of *A
+proxy user name with no password is registered only with its host*. It SHALL NOT read `NO_PROXY`, which lists the hosts reached without
+a proxy.
 
 #### Scenario: A proxy URL in a git error is redacted before any worker runs
 
@@ -137,9 +137,15 @@ treated as one such value, in case a proxy URL was written into it.
 
 #### Scenario: A proxy URL under another variable name is redacted
 
-- **WHEN** `https_proxy`, `ALL_PROXY` or `NO_PROXY` in the Igor's environment holds
+- **WHEN** `https_proxy` or `ALL_PROXY` in the Igor's environment holds
   `http://user:<password>@proxy:3128`, and text holds the password
 - **THEN** credential redaction replaces the password with `[redacted]`
+
+#### Scenario: NO_PROXY is not read
+
+- **WHEN** `NO_PROXY` in the Igor's environment holds `http://user:<password>@proxy:3128`, no other
+  variable holds that URL or the password, and text holds the password
+- **THEN** credential redaction leaves the text unchanged
 
 ### Requirement: A proxy value that does not parse as a URL is still registered
 
@@ -177,7 +183,7 @@ as git prints it in an error.
 
 Where a proxy URL holds user info, the whole URL SHALL be registered. If the URL holds a password that
 is not empty, these SHALL be too: its user info, and its password as written and percent-decoded. A
-user name with no password, or an empty one (`user:`), SHALL never be registered without its host.
+user name with no password, or with an empty password (`user:`), SHALL never be registered on its own.
 It is registered as `<user>@<host>`, with no port, as written, percent-decoded and
 percent-encoded, and where the password is empty as `<user>:@<host>` too.
 
