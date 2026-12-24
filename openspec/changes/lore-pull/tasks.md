@@ -100,6 +100,11 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
       relative path resolves against the directory holding `igor.config.yaml` in the lore
       checkout; where the result lies inside the checkout, read that path in the worktree, and
       where it lies outside, read that file
+- [ ] 2.3a Read the key file `seatKey` names at start, keep the key in memory, and read a key file
+      again only when a commit the process applies changes `seatKey`'s path and the new path passes
+      the probe that task 5.9 of `worker-user` (#175) builds, which keeps the held key where the
+      probe fails. Change the decryption code that `seat-files` (#171) builds, which reads the key
+      file on each lore read, to use the key held in memory
 - [ ] 2.4 Each cycle report names the commit applied
 - [ ] 2.4a Change the sweep of `one-process-per-role` (#242), which reclaims the working trees a
       dead process left, so that it skips `.igor/worktrees/<role>`; test that such a worktree, older than the age
@@ -263,7 +268,8 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
       fault on the server's disk or worktree as `lore:read:<role>`. It says that the service's
       user must be able to write the lore checkout's `.git`, that local edits on the server are
       not applied by `igor serve`, and that `igor run` on the server reads the shared checkout,
-      which nothing updates, so a person pulls it before a run by hand. Remove every sentence
+      which nothing updates, so a person pulls it before a run by hand. It says that a new key put
+      in the file `seatKey` names is read only when the Igor restarts. Remove every sentence
       saying that a lore change reaches the server only once a person pulls it, or needs a
       restart; a change to the unit's environment file still needs a restart
 - [ ] 6.3 In `docs/deployment.md`, replace the sentence `seat-files` (#171) writes, that a seat

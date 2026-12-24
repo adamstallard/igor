@@ -288,6 +288,24 @@ process's working tree, and one outside it at the resolved path.
 - **THEN** the commit is applied and `lore:config:<role>` does not open, and the Igor keeps the
   key it holds, as that requirement says
 
+### Requirement: The key file is read at start and when its path changes
+
+An `igor serve` process SHALL read the key file only at its start and where a commit it applies
+changes `seatKey` to a path that passes the probe of `task-execution`'s *A seat key path a lore
+pull brings is probed before it is read*, because at no other time does Igor check that the
+worker cannot read the file. While `seatKey` names the same path as before, the process SHALL
+decrypt seat files with the key it already holds.
+
+#### Scenario: A key file replaced at the same path waits for a restart
+
+- **WHEN** `seat-budget`'s condition `seat:bob:decrypt` is open because the file `seatKey` names
+  held the wrong key when the process started, and the operator puts the right key in that file
+  while the process runs
+- **THEN** the process does not read the file again, and `seat:bob:decrypt` stays open at each
+  later cycle start of that process
+- **AND** once the operator restarts the process, it reads the right key, and its first lore read
+  that decrypts `seats/bob.yaml` clears `seat:bob:decrypt`
+
 ### Requirement: A stuck working tree keeps the last passing read in force
 
 The process SHALL keep in memory everything its last passing lore read loaded. Where
@@ -495,13 +513,6 @@ configuration and SHALL NOT exit.
 - **THEN** the next cycle start's read is refused, and `lore:config:backend` opens
 - **AND** once the App is installed on the repository again, the next read of that commit passes
   and clears the condition
-
-#### Scenario: A fix on the server is picked up with no new commit
-
-- **WHEN** `seat-budget`'s condition `seat:<id>:decrypt` is open because the key file named by `seatKey` held the wrong key, and the operator replaces the key file while the process runs
-- **THEN** the next cycle start's lore read reads the same commit, decrypts the seat file, since
-  that read is where `seat-budget` decrypts seat files, and `seat:<id>:decrypt` clears, with no
-  new commit fetched
 
 ### Requirement: A cycle start repeats only the startup checks
 
