@@ -129,8 +129,8 @@ refusal to put an entry citing a private repository into a public store applies 
 
 ## Open
 
-Every open question of this change is in the proposal's *Still open* list. One of them decides much
-of the build:
+Every open question of this change is in the proposal's *Still open* list, and section 0 of
+`tasks.md` has a task for each. One of them decides much of the build:
 
 - **How an approval is recognised on Slack and on Linear.** Until that is decided, the
   scribe can record a decision from a Slack or Linear discussion only as `proposed`, and can file

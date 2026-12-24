@@ -155,11 +155,11 @@ questions under *Still open* need answers before phase two builds anything.
     approved once. *Rejected:* a direct commit to the default
     branch, which holds the team's reviewed code.
 32. **`allow` gets one action for each kind of write that only a scribe makes, and for proposing
-    lore:** `record`, `post`, `pin` and `propose-lore`. Filing an issue or an OpenSpec change stays
-    under the actions that already cover it, such as `issue`. So a team can let a scribe post
-    without letting it write to repositories. Pushing the index falls under `record`, because an
-    index is a record. `propose-lore` is the action `lore-from-corrections` adds for corrections,
-    used here for accepted decisions too.
+    lore:** `record`, `post`, `pin` and `propose-lore`. Filing an issue takes `issue`, and opening
+    an OpenSpec change takes `draft-pr` or `pr`. In a discussion, `post` stands for `comment`.
+    Separate actions let a team allow a scribe to post without letting it write to repositories.
+    Pushing the index falls under `record`, because an index is a record. `propose-lore` is the
+    action `lore-from-corrections` adds for corrections, used here for accepted decisions too.
 
 **Still open:**
 
@@ -188,12 +188,28 @@ questions under *Still open* need answers before phase two builds anything.
   four is chosen, a TLA+ model beside this spec checks it.
 - **How a role names the discussion it watches.** In `role-config`, a `sources` entry names a
   tracker and carries its query; a channel or a document is neither.
+- **What happens to an accepted MADR in a public repository when a private discussion reverses it.**
+  The new MADR goes in the home repository (decision 13). Marking the earlier one `superseded by` it
+  would tell the public that a private decision exists; leaving it `accepted` would mislead its
+  readers.
+- **Which repositories have the right readers for a discussion.** The spec compares visibility
+  only. It lets a private discussion's record go to another private repository, whose readers may
+  differ from the discussion's members, and its transcripts go to an internal lore repository,
+  which a whole enterprise can read. It also lets a public discussion's decision be recorded in a
+  private repository, where the scribe may not quote it to that discussion.
+- **What the scribe does with a password or key that someone pastes into the discussion.** Pull
+  request #217 redacts only secrets the Igor itself holds and known token shapes, so any other
+  secret could be committed in a record.
+- **Which messages stop the scribe.** Under `work-claiming`'s rule, a message that opens with "stop"
+  and names no Igor stops every Igor. In a discussion, "Stop using Redis for this" would do it.
 - **What the surfaces can do.** One part is documented: on Discord, a bot without the Message
   Content intent gets empty `content` in messages that neither mention it nor were sent to it
   directly, over HTTP as well as the gateway ([Discord's
   documentation](https://docs.discord.com/developers/events/gateway)). So a scribe's bot needs that
-  intent. Still to measure: whether the bot can tell a withheld message from an empty one, and
-  whether Linear lets a document be read from the last position handled, or anything be pinned.
+  intent. Discord also caps a message at 2,000 characters, so a question can be too short to show
+  the full text of the work it asks to file, and this change must say what the scribe does then.
+  Still to measure: whether the bot can tell a withheld message from an empty one, and whether
+  Linear lets a document be read from the last position handled, or anything be pinned.
 
 ## Why
 

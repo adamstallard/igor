@@ -23,8 +23,9 @@
 - [ ] 0.9b Decide what keeps two MADRs in one repository from sharing a number, and a crash from
       posting one scheduled summary twice, and check it with a TLA+ model beside this spec. Two
       processes of one role need no rule here, since pull request #242 lets only one serve
-- [ ] 0.10 Decide how a role names the discussion it watches, and its home repository, since a
-      `sources` entry names a tracker
+- [ ] 0.10 Decide how a role names the discussion it watches, its home repository, whether it
+      is public, and which Discord account belongs to which GitHub login, and how each merges with a
+      base's value. A `sources` entry cannot name the discussion, because it names a tracker
 - [ ] 0.11 Measure two things on Discord. First, with a bot that has the Message Content intent:
       whether messages that do not mention the bot arrive with their content. If they do not, stop:
       the scribe cannot summarise on Discord. Second, with a bot that lacks the intent: whether it
@@ -32,6 +33,10 @@
 - [ ] 0.12 If Linear comes first, measure whether a document can be read incrementally, from
       the last position handled, and whether anything can be pinned
 - [ ] 0.13 Decide who builds an OpenSpec change the scribe files, or give that change an issue
+- [ ] 0.13a Decide the other questions under the proposal's *Still open*: a private discussion that
+      reverses a public MADR, which repositories have the right readers for a discussion, a pasted
+      password or key, whether the scribe may have a seat paid by API credits, which messages stop
+      the scribe, and a question longer than Discord's 2,000 characters
 - [ ] 0.14 Record each answer in `proposal.md` under Decisions, and amend the spec to match
 
 ## 1. A discussion surface
