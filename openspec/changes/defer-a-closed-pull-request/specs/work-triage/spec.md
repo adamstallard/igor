@@ -261,7 +261,7 @@ An item an Igor handed back rather than producing something SHALL be recorded, a
 worked again until something answers it: a reply or an edit that *Only a writer answers a
 deferral* accepts. The item SHALL NOT be suppressed where the cause was a fact about the Igor
 rather than the item, such as a seat whose token is unset, a command its allowlist refuses, a
-seat whose capacity was never observed, or an exhausted budget.
+seat nothing has read, so that its usage is unknown, or an exhausted budget.
 
 #### Scenario: A handed-back item does not return unanswered
 
