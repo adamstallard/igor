@@ -695,7 +695,8 @@ compose file runs, and their sudoers lines, and moves the compose file's trees v
   restarting it to be refused again. A start that exits 1, where GitHub or the model provider did
   not answer or GitHub refused the App's credential, is restarted 30 seconds later; a refused
   credential exits 1, not 78, because its cure, such as a key replaced at the same path, is read
-  by the next start (#82's decision 13). A start every 30 seconds never reaches systemd's default
+  by the next start (#82's *A start failed by an outage or a refused credential exits 1*). A start
+  every 30 seconds never reaches systemd's default
   rate limit of five starts in ten seconds, which would leave the unit failed for good. A crash
   is still restarted.
 
@@ -751,11 +752,14 @@ and `openspec/specs/stuck-conditions/decisions.md`. These have none beyond the r
 - *A kill, a release and a sweep reach what the worker owns.* The Igor cannot signal another
   user's processes or unlink entries in its directories, so a kill or removal run only as the
   Igor leaves both behind.
-- *Isolation is proved before any work is taken.* A worker user that can read the key protects
-  nothing, and nothing else would notice; only the process holding the credentials knows where
-  they are, so it checks. A failed check exits with status 78, which the shipped compose file
-  restarts only slowly, since under that file each failed start waits longer before it exits
-  (#82's *Under the shipped compose file, a failed start waits before it exits*).
+- *Isolation is proved before any work is taken.* A worker user that can read the Igor's
+  credentials protects nothing, and nothing else would notice. Only the Igor knows where they are,
+  so the Igor checks, before its first cycle. Where the check fails, the Igor exits with status 78,
+  which means a setup a person must fix, and systemd leaves the unit down. Docker Compose restarts
+  the container anyway, so under the shipped compose file, which turns the wait on with
+  `IGOR_REFUSAL_WAIT=1`, the Igor waits 30 seconds before this exit, to keep the restarts from
+  following each other at once (#82's *Under the shipped compose file, a failed start waits before
+  it exits*).
 - *A worker gets a secret only through the Igor, which registers it* and *Under serve, the worker
   user has no route to a credential the Igor did not hand it.* #217's redaction matches by value
   only the secrets the Igor registered, and each side channel hands over a credential the Igor

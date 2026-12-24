@@ -875,10 +875,11 @@ names an agent's socket, such as `SSH_AUTH_SOCK` or `GPG_AGENT_INFO`.
 
 ### Requirement: A proxy password too short to register refuses the start
 
-Where a proxy variable of the Igor's own environment other than `NO_PROXY` holds a URL whose
+Where a proxy variable that the Igor passes to a worker, other than `NO_PROXY`, holds a URL whose
 password has 1 to 7 characters, counted after percent-decoding, `igor serve` and `igor run` SHALL
-refuse to start and exit with status 78, naming each such variable, never the password or the URL. A user name with no password, or with an empty one (`user:@host`), SHALL NOT refuse the
-start, however short.
+refuse to start and exit with status 78, naming each such variable, never the password or the URL.
+They SHALL NOT refuse for a user name with no password, or with an empty one (`user:@host`), however
+short.
 
 #### Scenario: A short proxy password refuses the start
 

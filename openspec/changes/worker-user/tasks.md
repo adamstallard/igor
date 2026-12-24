@@ -141,7 +141,7 @@
       environment, neither is in the environment of a worker, a model step or a check, in either
       mode; a seat token quoted in the worker's output is `[redacted]` in the stored transcript; a
       7-character seat token starts no worker.
-- [ ] 1.10 Remove the live `/usage` read (proposal, decision 40; #143's decision 37):
+- [ ] 1.10 Remove the live `/usage` read (proposal, decision 40):
       `readUsage`, `runUsage`, `hasSubscription` and `parseUsage` in `src/budget.ts`, and the
       paths of `chooseSeat`, `budgetGate` and `renderBudget` that take a live reading through
       them. The gate and `igor budget` then read a seat only from #143's stream and probe, which #204
