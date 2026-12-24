@@ -734,13 +734,10 @@ leaks.
       Measured 2026-10-19: it ran at 351 files, and at 3,101 files missed a seat file sorting after
       the first 3,000. `design.md`, *The lender hears about a change to their seat file*, records
       it. Adam dropped the filter (decision 46)
-- [ ] 10.8a Igor's own notice is built with `lore-pull` (#208). Before archiving, check that #208's
-      notice carries *A seat file added back also tells the owner it last named*: on an added seat
-      file whose id an earlier default-branch commit removed, it mentions the owner the removed
-      file last named as well. Where #208 does not, file an issue for #208 to add it, tick this task with a pointer to that
-      issue, and give the two scenarios named next a line in `openspec/spec-trace-baseline.txt`
-      until #208's tests tag them. Tests: *A re-added seat file names a new owner* and *A re-added
-      seat file with the same owner mentions it once*
+- [x] 10.8a Nothing to build here for *A seat file added back also tells the owner it last named*:
+      `lore-pull` (#208) builds Igor's own notice, and requires this of it in *An added seat file's
+      notice mentions the owner it names*. The tests for this requirement's two scenarios are
+      written with that code
 - [ ] 10.9 Before the template ships, run the shipped `seat-notice.yml` in a scratch repository on
       an ordinary small pull request that changes a seat file, from a fork, then push a second
       commit that changes the file again. Confirm both the opening and the push mention the

@@ -1162,8 +1162,8 @@ Igor SHALL NOT comment on an open lore pull request about a seat file; its own n
 ### Requirement: A seat file added back also tells the owner it last named
 
 Where a commit adds a seat file under an id whose file an earlier commit on the default branch
-removed, Igor's notice of that change (`lore-pull`, #208) SHALL mention, besides the `owner` the
-added file names, the `owner` the removed file last named, each where it has a GitHub login's form. #208 builds that notice; this change only states the rule.
+removed, Igor's notice of that change (`lore-pull`, #208) SHALL mention two people: the `owner` in
+the added file, and the `owner` the removed file last named, each where it has a GitHub login's form.
 
 #### Scenario: A re-added seat file names a new owner
 
