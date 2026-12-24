@@ -5,8 +5,9 @@
 Where an Igor stops work it has claimed **of its own accord**, such as on exhaustion or failure,
 it SHALL post a handoff to the item before releasing. On a stop directed at it, the Igor instead
 releases at once, with a stop receipt that names any partial work in one line. A serving process
-that stops because it cannot rewrite its serving record, or because another process wrote it,
-posts nothing, and the next process to take over adopts its claims (`role-process`).
+that stops its workers because it cannot rewrite its serving record, or because another process
+wrote it, posts nothing. The next process to take over the role, which can be the same one, adopts
+the claims (`role-process`).
 
 #### Scenario: Handoff posted on exhaustion
 
@@ -31,7 +32,8 @@ posts nothing, and the next process to take over adopts its claims (`role-proces
 
 #### Scenario: A stand-down leaves its claims to the next process
 
-- **WHEN** a serving process stops because it cannot rewrite its serving record, with three items
-  claimed, none of them handed to the Igor by a person
+- **WHEN** a serving process stops its workers because it cannot rewrite its serving record, with
+  three items claimed, each of which the Igor labelled itself (where a person added the label, the
+  item is a hand-over, and is not adopted)
 - **THEN** it posts nothing on them, and the process that next takes over the role works each
   again or gives it back out loud

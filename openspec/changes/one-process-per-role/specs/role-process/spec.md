@@ -69,16 +69,17 @@ the role.
 ### Requirement: The serving record's timings are fixed in code
 
 The 5 minutes between serving-record writes, the 20 minutes without a landed write after which a
-serving process stops, and the 30 minutes a starting process watches SHALL be fixed in code. No
-role file or other configuration SHALL set them, an exception to `role-config`'s *Timing values
-are configurable with stated defaults*, because the startup guard is safe only where every process
-of the role uses the same timings.
+serving process stops its workers, and the 30 minutes a starting process watches SHALL be fixed in
+code. No role file or other configuration SHALL set them, an exception to `role-config`'s *Timing
+values are configurable with stated defaults*, because the startup guard is safe only where every
+process of the role uses the same timings.
 
 #### Scenario: A role cannot change the serving record's timings
 
 - **WHEN** a role file sets every interval it can
-- **THEN** its process still writes the record every 5 minutes, stops 20 minutes after its last
-  landed write, and watches for 30 minutes before it takes over from another checkout
+- **THEN** its process still writes the record every 5 minutes, stops its workers 20 minutes after
+  its last landed write, and, unless the record names its own lock directory, watches for 30
+  minutes before it takes over
 
 ### Requirement: A starting process first takes its role's lock
 
@@ -137,7 +138,7 @@ and start id. Where the record disappears, it SHALL exit with status 1.
 
 ### Requirement: A process takes over its role with one conditional write
 
-A process SHALL take over its role by writing the serving record with its own start id,
+A starting process SHALL take over its role by writing the serving record with its own start id,
 conditional on the record still being as the process found it when it started, absent included.
 Where the write fails because the record changed, the process SHALL exit with status 78; where it
 cannot read the record, or its write gets no answer, with status 1. It SHALL NOT discover, triage
@@ -189,44 +190,121 @@ held that lock while it lived and so has ended.
 ### Requirement: A serving process that cannot rewrite its record stops its workers
 
 Where a serving process's last landed record write was sent 20 minutes ago, it SHALL stop every
-worker at once, post nothing, leave its claims for the next serving process to adopt, and exit
-with status 1. Its timer SHALL check at every firing, and the process SHALL check before every
-claim, publication or post, measuring age on a clock that counts time the host was suspended. A
-starting process watches for 30 minutes, so this process stops first.
+worker at once, post nothing and leave its claims. It SHALL stay up as a *stopped process*,
+keeping its role's lock and its start id. A serving process SHALL check that write's age at every
+timer firing and before every claim, publication or post, on a clock that counts time the host was
+suspended.
 
 #### Scenario: GitHub does not answer for 20 minutes
 
 - **WHEN** every record write fails for 20 minutes while three workers run
 - **THEN** the process stops all three workers, leaves their items labelled with nothing posted,
-  and exits with status 1
+  and stays up
 
 #### Scenario: A process that cannot rewrite its serving record still stops
 
 - **WHEN** GitHub has refused the Igor's own credential for 20 minutes, so every write of the
   serving record has failed, and a condition (`stuck-conditions`' record of a fault that stops new
   work) is open on that credential
-- **THEN** the process stops its workers and exits with status 1
-- **AND** the cause of that exit is the unwritten record, not the open condition, so a rule
-  against exiting on an open condition does not forbid it
+- **THEN** the process stops its workers and stays up
+- **AND** it stops them because the record has gone 20 minutes without a landed write, not because
+  the condition is open, since an open condition alone stops only new work
 
 #### Scenario: A paused process resumes
 
 - **WHEN** a serving process resumes after a pause longer than 20 minutes
-- **THEN** it stops its workers before it claims, publishes or posts anything, and exits with
-  status 1
+- **THEN** it stops its workers before it claims, publishes or posts anything
+- **AND** it reads the record as a stopped process does, and exits with status 1 where another
+  process has taken over
 
 #### Scenario: A long cycle does not delay the check
 
 - **WHEN** a cycle's triage takes longer than 20 minutes while every record write fails
 - **THEN** the timer stops the workers once the last landed write is 20 minutes old
 
+### Requirement: A stopped process serves again only through its record
+
+When it stops, and every 5 minutes after, a stopped process SHALL read its serving record. Where
+the record names its own start id, it SHALL take over at once, with one write conditional on that
+record, and then do what any process that has taken over does. Where the record is gone or names
+another start id, it SHALL exit with status 1.
+
+#### Scenario: GitHub answers again and nobody took over
+
+- **WHEN** a stopped process reads its serving record and it still names the process's own start
+  id
+- **THEN** the process takes over without a restart or a 30-minute watch
+- **AND** before any new claim, it ends any process its stopped workers left running, removes
+  their trees, and adopts or gives back the claims they left
+
+#### Scenario: Another process took over while this one was stopped
+
+- **WHEN** a stopped process reads its serving record and it names another process's start id
+- **THEN** it exits with status 1, having claimed, published and posted nothing since it stopped
+- **AND** where its supervisor starts it again while the other process serves, that start is
+  refused with status 78
+
+#### Scenario: The record is gone
+
+- **WHEN** a stopped process finds its role's serving record absent
+- **THEN** it exits with status 1
+- **AND** its supervisor starts a new process, which watches for 30 minutes
+
+### Requirement: A stopped process tries again after a failed try
+
+A stopped process whose read of the serving record or takeover write fails SHALL stay stopped
+until its next 5-minute try, whether GitHub does not answer, refuses the App's credential, or
+gives any other error but one. The exception is a write refused because the record changed: the
+process SHALL then read the record again at once and act on what it now holds.
+
+#### Scenario: GitHub does not answer a try, or refuses the credential
+
+- **WHEN** GitHub does not answer a stopped process's read of its serving record, or refuses the
+  App's credential for it
+- **THEN** the process stays up with its workers stopped, and reads the record again 5 minutes
+  later
+
+#### Scenario: A takeover write lands after the process gave up on it
+
+- **WHEN** a stopped process's takeover write gets no answer, and lands before its next try
+- **THEN** the process stays stopped until that try, finds its own start id in the record, and
+  takes over
+
+#### Scenario: The record changes between the read and the write
+
+- **WHEN** a stopped process's takeover write fails because the record changed since it read it
+- **THEN** the process reads the record again at once, and acts on what it now holds
+
+### Requirement: A stopped process logs why at each cycle
+
+A stopped process SHALL go on starting a cycle at each poll interval. Until it has taken over
+again, a cycle SHALL discover, triage and claim nothing, and SHALL log one line, of a kind cycles
+already log. Where GitHub refuses the App's credential, it is the line naming the refused
+identity. Otherwise it is a failed cycle's line, saying that the workers are stopped because the
+serving record cannot be rewritten, and the error the last try ended with.
+
+#### Scenario: A refused credential is named at each cycle
+
+- **WHEN** a process is stopped because GitHub refuses its App's credential
+- **THEN** each cycle claims nothing and logs which identity was refused, as `surface-adapter`'s
+  *A credential refused mid-run stops new work and recovers* has it
+- **AND** the process takes work again once GitHub issues the App a token again and its takeover
+  write lands. No item is claimed to test the credential
+
+#### Scenario: An outage is named at each cycle
+
+- **WHEN** a process is stopped because GitHub does not answer
+- **THEN** each cycle logs that the workers are stopped, that the serving record cannot be
+  rewritten, and the error GitHub's last read or write ended with
+
 ### Requirement: A process that takes over adopts or gives back every claim of its role
 
-After taking over, before new claims, the process SHALL treat every item whose holder entry the
-Igor itself set as its predecessor's claim, whatever the discovery watermark. Where the item has
-the Igor's open pull request, it SHALL bring that up to date and give the claim back. It SHALL
-triage any other again, then work it under a fresh claim message or give the claim back with a
-comment. An entry a person set is a hand-over, and is not adopted.
+After taking over, before new claims, the process SHALL treat every open item whose holder entry
+(`igor:<role>`) the Igor itself set as a claim left by the role's last serving process, whatever
+the discovery watermark. Where the item has the Igor's open pull request, it SHALL bring that up
+to date and give the claim back. It SHALL triage any other again, then work it under a fresh claim
+message or give the claim back with a comment. An entry a person set is a hand-over, and is not
+adopted.
 
 #### Scenario: A claimed item with no pull request is worked again
 
@@ -354,9 +432,11 @@ its seat with busy seats included.
 
 ### Requirement: A state write refused because the branch moved is retried
 
-Where the state branch refuses a write because the branch moved, the process SHALL read what the
-branch now holds, apply its own change to that, and write again. It SHALL NOT send again content
-built from what it read before. The serving record is excepted: its writes stay conditional.
+Where the state branch refuses a write because the branch or the file it writes has changed, the
+process SHALL read what the branch now holds, apply its own change to that, and write again. It
+SHALL NOT send again content built from what it read before. A serving-record write is instead
+made again unchanged, and only while the record is still the one it is conditional on. Once the
+record has changed, the requirements on the serving record say what the process does.
 
 #### Scenario: Two roles write state at once
 
@@ -395,11 +475,12 @@ whole process tree* requires.
 
 ### Requirement: A tree's name carries its role, slot and lock directory
 
-On the process's own host, a working tree's name SHALL carry its role, its worker slot and its process's lock directory id.
-After taking over, an `igor serve` process SHALL remove every tree named for its role and lock
-directory, with its outbox (the directory beside it for its outgoing work), whatever its age. Every other
-tree, each one `igor run` made included, SHALL be left to the sweep at the abandoned-tree
-threshold; `igor run` SHALL name its trees with no lock directory id.
+On the process's own host, an `igor serve` tree's name SHALL carry its role, slot and lock
+directory id. After taking over, an `igor serve` process SHALL remove every tree named for its
+role and lock directory, with its outbox (for its outgoing work) and every other directory Igor
+made beside it, whatever its age. Every other tree, including those `igor run` made, SHALL be left
+to the sweep at the abandoned-tree threshold; `igor run` SHALL name its trees with no lock
+directory id.
 
 #### Scenario: Trees a crash left are removed at once
 

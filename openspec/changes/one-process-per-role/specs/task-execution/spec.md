@@ -13,6 +13,11 @@ running SHALL be killed as that requirement says.
 - **THEN** each worker keeps running, and each item is completed or handed off as it would be
 - **AND** the process exits after the last of the three runs ends
 
+#### Scenario: A process that fails kills its running workers
+
+- **WHEN** `igor serve` ends on an uncaught error while two workers run
+- **THEN** it kills both workers, and every process they started, before it exits
+
 ## MODIFIED Requirements
 
 ### Requirement: The abandoned-tree threshold derives from the worker's longest possible life

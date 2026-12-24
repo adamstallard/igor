@@ -4,12 +4,21 @@
 #   below lists must pass, so a failure is a regression in the spec or the
 #   model. A configuration added to model/ runs only once it is listed.
 # - "TLC negative configurations": each guard of the change is a TRUE or
-#   FALSE constant in the model. Each file in model/negative/ sets one FALSE, or,
-#   in LateStandDown.cfg, sets the stand-down age equal to the watch length.
-#   TLC must find a violation there; a file that passes means the model does
-#   not show that guard is needed. The same step runs each file in
-#   model/rejected/ against IntervalTimed.tla, the record timing tied to the
-#   poll interval that the change rejects, and requires a violation too.
+#   FALSE constant in the model. Each file in model/negative/ sets one FALSE,
+#   with three exceptions:
+#   - LateStandDown.cfg sets two times equal: how long a serving process goes
+#     without writing its record before it stops its workers, and how long a
+#     starting process watches that record;
+#   - NeverRetakes.cfg has a process that stopped its workers never try to
+#     serve again;
+#   - UncheckedRetake.cfg has such a process serve again without reading the
+#     record.
+#   TLC must find a violation in every file in model/negative/. One that
+#   passes means the model does not show that the guard it changes is
+#   needed.
+#   The same step runs each file in model/rejected/ against IntervalTimed.tla
+#   and requires a violation too. That model ties the record's timing to the
+#   poll interval, a design the change rejects.
 #
 # To move to another tla2tools.jar release, change TLA_TOOLS_VERSION and
 # TLA_TOOLS_SHA256 together: the checksum step rejects any other file.
@@ -51,6 +60,7 @@ jobs:
           - OneProcessPerRoleMidPollLost.cfg
           - OneProcessPerRoleSlowPollPause.cfg
           - OneProcessPerRoleAllFaults.cfg
+          - OneProcessPerRoleServesAgain.cfg
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
@@ -87,13 +97,18 @@ jobs:
       - name: Run TLC on each negative configuration, expecting a violation
         working-directory: openspec/changes/one-process-per-role/model
         run: |
-          # TLC exits 12 for a broken invariant. Any other code, including 0,
-          # fails this step.
+          # TLC exits 12 for a broken invariant and 13 for a broken temporal
+          # property. NeverRetakes.cfg must exit 13 and every other file 12;
+          # a file that exits with any other code fails this step.
           failed=""
           for cfg in negative/*.cfg rejected/*.cfg; do
             case $cfg in
               rejected/*) spec=rejected/IntervalTimed.tla ;;
               *) spec=OneProcessPerRole.tla ;;
+            esac
+            case $cfg in
+              negative/NeverRetakes.cfg) want=13 ;;
+              *) want=12 ;;
             esac
             echo "::group::TLC $cfg"
             set +e
@@ -104,8 +119,8 @@ jobs:
             set -e
             echo "::endgroup::"
             case $code in
-              12) echo "$cfg: violation found, as required" ;;
-              *) echo "::error file=openspec/changes/one-process-per-role/model/$cfg::TLC exited $code; a violation was required"
+              "$want") echo "$cfg: violation found, as required" ;;
+              *) echo "::error file=openspec/changes/one-process-per-role/model/$cfg::TLC exited $code; $want was required"
                  failed="$failed $cfg" ;;
             esac
           done

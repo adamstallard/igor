@@ -21,11 +21,11 @@ a second one out, including across a crash and a restart.
 
 **Non-Goals:**
 - One role across several hosts, or a role that keeps working while its host is down.
-- Failover. This change has each serving process rewrite a record on the state branch every
-  5 minutes, and stop itself once its last landed write is 20 minutes old; a starting process that sees the record
-  change exits with status 78. That record is the lease the planned active/standby design
-  needs: a standby would wait instead of exiting, and take over once the record stops changing.
-  The waiting is not built here.
+- Failover. This change has each serving process rewrite a record on the state branch every 5
+  minutes, and stop its workers once its last landed write is 20 minutes old; a starting process
+  that sees the record change exits with status 78. That record is the lease the planned
+  active/standby design needs: a standby would wait instead of exiting, and take over once the
+  record stops changing. A standby is not built here.
 - Coordinating `igor run` with a served role.
 
 ## Decisions
@@ -55,9 +55,10 @@ Each is restated here for one process per role; the number is #179's decision.
    writer's start id, picked at random at each start, and a counter it raises at each write. #179
    kept a record per rank and watched for a rank's; here there is one record per role: the
    starting process watches it, and it takes any write that lands on the record to mean another
-   live process. A late write from a process that has already stood down makes it refuse too,
-   which is safe. A record that disappears means nothing about liveness, so the watcher exits with
-   status 1 and its supervisor starts it again to watch afresh.
+   live process. A late write from a process that has stopped its workers makes the starting
+   process refuse too, which is safe. A record that disappears says nothing about whether another
+   process is live, so the watch has to begin again. The starting process then exits with status
+   1, and its supervisor starts it again, which needs no code for beginning a watch twice.
 6. **Host names and process ids go on the state branch, even where it is public** (from #179's
    decision 74, Adam's). The serving record carries them so the operator can find the other
    process a refusal names.
@@ -83,10 +84,12 @@ Each is restated here for one process per role; the number is #179's decision.
     lands, the unit's `Restart=always` starts a refused process again every 30 seconds, and
     each start refuses again: safe, and noisy in the journal.
 12. **A process stops its own workers on a timer the cycle cannot delay** (from #179's decision
-    76). It fires on its own schedule, whatever the cycle and the workers are doing, and stands
-    the process down before a starting process's watch can end, at the timings decision 17 sets.
-    The process also checks before each claim, publication or post, which covers a process
-    resuming from a pause before its timer has fired.
+    76). It fires every 5 minutes, whatever the cycle and the workers are doing. A firing that
+    finds the last landed write 20 minutes old stops the workers, which is before a starting
+    process's watch can end (decision 17). Stopping the workers without exiting is called a
+    *stand-down* here; the process that has stood down is a *stopped process* (decision 30). The
+    process also checks the age of its last landed write before each claim, publication or post,
+    which covers a process resuming from a pause before its timer has fired.
 
 ### Settled by this change
 
@@ -122,10 +125,11 @@ behind it.
     This is the state branch's own compare-and-swap on a file, which the Contents API offers
     through the file's `sha`; it is not a claim, so it does not touch `work-claiming`'s rule that
     claims never depend on a conditional write. *Proof:* TLC, `negative/NoConditionalWrites.cfg`.
-    A lost record costs a starting process one restart: it exits with status 1, which its
-    supervisor restarts, unlike status 78, and on its next watch a live process has written the
-    record again, within 5 minutes of the loss; with no live process, the restarted process takes
-    over when its next watch ends.
+    One case is outside that proof: the late creation described in *Risks*. Separately, a lost
+    record costs a starting process one restart: it exits with status 1, its supervisor starts it
+    again, and it watches again. A live process writes the record again within 5 minutes of the
+    loss, and every 5 minutes after, so the restarted process sees a write during its watch and
+    refuses; with no live process, it takes over when that watch ends.
 17. **The record's timing is fixed in code, the same for every process, and independent of the
     poll interval: a write every 5 minutes, a stand-down at 20 minutes without a landed write,
     and a watch of 30.** The record carries no interval, and a starting process watches for 30
@@ -160,8 +164,9 @@ behind it.
     at once, and a second process from that checkout is refused at once. Another checkout has
     another lock directory and id, so it watches as a process on another host does. *Proof:*
     TLC, `OneProcessPerRoleSameHost.cfg` and `negative/NoLock.cfg`.
-19. **A stand-down, a displaced process, and a start that cannot reach GitHub exit with status 1,
-    not 78.** #82 keeps 78 for a refusal at start. Status 1 is restarted, and the restart runs the
+19. **A displaced process, and a start that cannot reach GitHub, exit with status 1, not 78.** A
+    serving or stopped process is displaced when it finds another process's start id in the
+    record. #82 keeps 78 for a refusal at start. Status 1 is restarted, and the restart runs the
     startup guard (the lock, the watch and the conditional takeover), which either takes over
     (nobody else did) or refuses (somebody did). *One good option.*
 20. **A refused start opens no condition.** #241 recommended one, naming both hosts. A
@@ -199,7 +204,8 @@ behind it.
     needs none of them:
     - #228 (`probe-claim`) keeps a probe's log row alive while the probe runs. A probe is the one
       item let through to test whether a recurring fault has cleared.
-    - #140 (`directed-asks`) has a reply to a person say when a seat's usage limit resets.
+    - #140 (`directed-interaction`) says, in its reply to a person, when a seat's usage limit
+      resets.
     - #208 (`lore-pull`) has a serving process read its configuration again at each cycle.
 
     *Can wait.*
@@ -244,40 +250,67 @@ behind it.
     Because workers may later run off the host, `workers` limits how many items a role works at
     once, not how many a host can hold. *Cheap to reverse.*
 
+30. **A process that cannot rewrite its record for 20 minutes stops its workers and stays up, and
+    serves again through its record** (Adam's,
+    [2026-12-24](https://github.com/adamstallard/igor/blob/questions/questions/2026-12-24-in-igor-242-when-github-refuses-the-app-e1495c.md)).
+    Exiting would restart it in a loop for as long as GitHub refuses the App's credential, where
+    `surface-adapter`'s *A credential refused mid-run stops new work and recovers* and #82's *An
+    open condition never ends a running service* both have it stay up. The rest is this change's:
+    - The stopped process keeps its lock and its start id, and reads the record every 5 minutes.
+      If the record still names its start id, no other process has served since, so it takes the
+      role back with one conditional write and no watch, as a restart from its own checkout does.
+      If the write is refused because the record changed after the read, the process reads the
+      record again at once. If the read or the write fails for any other reason, such as a refused
+      credential, it reads the record again 5 minutes later. Each read decides afresh what it
+      does.
+    - If the record names another start id, or is gone, it exits with status 1 and its supervisor
+      starts it again: the start's own checks then refuse it, or have it watch. Watching inside
+      the stopped process would build the startup guard twice.
+    - A person learns that the workers are stopped from the line each cycle already logs when it
+      takes no work: the one naming the refused identity, or the one giving a failed cycle's
+      error. A refused credential also opens its condition, as `stuck-conditions` has it.
+
+    *Proof:* TLC, `OneProcessPerRoleServesAgain.cfg` and `negative/UncheckedRetake.cfg`.
+
 ## What the model proves
 
-`model/OneProcessPerRole.tla` models the processes that may be started for one role: the lock,
-the serving record, the watch, the conditional takeover, the record writes, the stand-down,
-adoption, crashes, restarts, a pause, a lost record, and writes that fail, land late or never
-land. Each process counts ticks itself, with counters that stop at the watch and stand-down
-bounds, so the state space is finite without a time horizon. A running process's timer firing
-is urgent: time does not advance past a firing that is due. A paused process does nothing while
-its counters still advance. The workers
-inside one process are not modelled.
+`model/OneProcessPerRole.tla` models the processes that may be started for one role: the lock, the
+serving record, the watch, the conditional takeover, the record writes, the stand-down, a stopped
+process taking over again, adoption, crashes, restarts, a pause, a lost record, and writes that
+fail, land late or never land. Each process counts ticks itself, with counters that stop at the
+watch and stand-down bounds, so the state space is finite without a time horizon. A running
+process's timer firing is urgent: time does not advance past a firing that is due. A paused
+process does nothing while its counters still advance. The workers inside one process are not
+modelled.
 
-| Invariant | Requirement it proves |
+| Property | Requirement it proves |
 | --- | --- |
 | `OneProcessWorks` | *One process serves a role at a time* |
 | `EveryClaimAccountedFor` | *A process that takes over adopts or gives back every claim of its role* |
+| `StoppedServesAgain` | the takeover that *A stopped process serves again only through its record* requires: once GitHub answers, a stopped process serves again, unless it crashes, another process took over, or the record is gone |
 
-Every configuration has two processes and two items. A tick is 5 minutes: a record write every
-tick, a stand-down at 4 ticks (20 minutes) and a watch of 6 (30). Poll intervals are 2 ticks (10
-minutes) unless a configuration says otherwise. TLC 2.19 (tla2tools v1.7.4) ran each with no error found:
+Every configuration has two processes and two items, except that
+`OneProcessPerRoleServesAgain.cfg` has one item. Only that configuration checks
+`StoppedServesAgain`, which assumes that GitHub in the end answers. A tick is 5 minutes: a record
+write every tick, a stand-down at 4 ticks (20 minutes) and a watch of 6 (30). Poll intervals are 2
+ticks (10 minutes) unless a configuration says otherwise. TLC 2.19 (tla2tools v1.7.4) ran each
+with no error found:
 
 | Configuration | What it covers | Distinct states |
 | --- | --- | --- |
-| `OneProcessPerRole.cfg` | p1 serves on h1, p2 may start on h2; one pause; 3 starts, counting p1's | 516,622 |
-| `OneProcessPerRoleLostRecord.cfg` | the same, with a lost record instead of a pause | 264,470 |
-| `OneProcessPerRoleSameHost.cfg` | p1 serves, p2 may start from the same checkout; a pause | 180,859 |
-| `OneProcessPerRoleFirstStart.cfg` | no record; both may start at once, on two hosts; a pause | 1,204,717 |
-| `OneProcessPerRoleStale.cfg` | a crash on h1 left the record and claims; a pause | 2,051,079 |
-| `OneProcessPerRoleSlowPollLost.cfg` | p1 polls every 30 minutes, p2 every 10; a lost record | 554,273 |
-| `OneProcessPerRoleMidPollLost.cfg` | p1 polls every 15 minutes, p2 every 10; a lost record | 309,770 |
-| `OneProcessPerRoleSlowPollPause.cfg` | p1 polls every 30 minutes, p2 every 10; a pause | 1,041,752 |
-| `OneProcessPerRoleAllFaults.cfg` | two hosts; a pause and a lost record; 4 starts | 9,099,302 |
+| `OneProcessPerRole.cfg` | p1 serves on h1, p2 may start on h2; one pause; 3 starts, counting p1's | 822,863 |
+| `OneProcessPerRoleLostRecord.cfg` | the same, with a lost record instead of a pause | 391,025 |
+| `OneProcessPerRoleSameHost.cfg` | p1 serves, p2 may start from the same checkout; a pause | 75,209 |
+| `OneProcessPerRoleFirstStart.cfg` | no record; both may start at once, on two hosts; a pause | 1,631,359 |
+| `OneProcessPerRoleStale.cfg` | a crash on h1 left the record and claims; a pause | 2,163,756 |
+| `OneProcessPerRoleSlowPollLost.cfg` | p1 polls every 30 minutes, p2 every 10; a lost record | 831,642 |
+| `OneProcessPerRoleMidPollLost.cfg` | p1 polls every 15 minutes, p2 every 10; a lost record | 466,210 |
+| `OneProcessPerRoleSlowPollPause.cfg` | p1 polls every 30 minutes, p2 every 10; a pause | 1,702,904 |
+| `OneProcessPerRoleAllFaults.cfg` | two hosts; a pause and a lost record; 4 starts | 8,587,063 |
+| `OneProcessPerRoleServesAgain.cfg` | p1 serves on h1, p2 may start once on h2; also checks `StoppedServesAgain` | 10,134 |
 
-Each finishes in under three minutes on a laptop. Each negative configuration removes one
-guard, and TLC finds a violation in it:
+Each finishes in under three minutes on a laptop. Each negative configuration removes or changes
+one guard, and TLC finds a violation in it:
 
 | Negative configuration | Guard removed | Violates |
 | --- | --- | --- |
@@ -286,6 +319,8 @@ guard, and TLC finds a violation in it:
 | `NoConditionalWrites.cfg` | conditional record writes | `OneProcessWorks` |
 | `NoStandDownTimer.cfg` | the stand-down | `OneProcessWorks` |
 | `LateStandDown.cfg` | the margin: stand-down at 30 minutes, equal to the watch | `OneProcessWorks` |
+| `UncheckedRetake.cfg` | the stopped process's read of the record: it serves again without reading or writing the record | `OneProcessWorks` |
+| `NeverRetakes.cfg` | the retry: a stopped process never tries to take over again | `StoppedServesAgain` |
 | `NoAdoption.cfg` | adoption at takeover | `EveryClaimAccountedFor` |
 | `rejected/SlowPollLost.cfg` | the fixed timing, replaced by `IntervalTimed.tla`'s; intervals 3 times apart | `OneProcessWorks` |
 | `rejected/MidPollLost.cfg` | the fixed timing, replaced by `IntervalTimed.tla`'s; intervals 1.5 times apart | `OneProcessWorks` |
@@ -310,6 +345,10 @@ guard, and TLC finds a violation in it:
 - A write's age is counted from when it was sent, so a write that lands late makes its process
   stand down sooner, never later; *A serving process that cannot rewrite its record stops its
   workers* says so.
+- A write a process stopped waiting for can still land while the record has not changed since it
+  was sent. A write that creates the record is conditional only on there being none, whatever
+  happened since it was sent. Such a write can therefore also land after another process has
+  created the record and that record has been lost. The model leaves that case out (*Risks*).
 - A crash ends a process's workers with it. Under systemd or Compose they die with the unit or
   container; a hand-run process killed with SIGKILL leaves them, and *A process that takes over
   ends its predecessor's surviving workers* ends them after the takeover write and before the
@@ -319,31 +358,37 @@ guard, and TLC finds a violation in it:
 
 - **A restart from another checkout or host, and a role's first start, wait 30 minutes before
   working.** A restart from the same checkout does not wait.
-- **A GitHub outage of 20 minutes ends every running worker's run**, whatever the poll interval. The process exits
-  with status 1, and its restart adopts the claims and works them again, paying twice. That is
-  the price of never letting a process work after it may have been replaced.
+- **A GitHub outage of 20 minutes ends every running worker's run**, whatever the poll interval.
+  The process stays up, and once GitHub answers, unless another process has taken over, it takes
+  over again, adopts the claims and works them again, so the seats pay twice for the same work.
+  That is the price of never letting a process work after it may have been replaced.
 - **An upgrade or a crash interrupts all N workers together**, and the process taking over works
   again each item without a pull request (#241's accepted costs).
 - **Open pull requests overlap this change.** #204 orders the archives. The pull requests below
   archive after this change, so each one's copy of a shared requirement must carry this change's
   text:
-  - #150 (`follow-the-two-gate-workflow`) modifies graceful-handoff's *An Igor never goes silent
-    on a claimed item*.
+
   - #106 (`role-keyed-watermark`) modifies *Watermarks reduce reconsideration without governing
     it*.
   - #173 (`pre-worker-breaker`) modifies that one too, and *Two runs in a row that the surface
     failed stop a cycle*. It also modifies *A claim that cannot be kept is given back, out loud*,
     which this change does not.
+  - #257 (`directed-interaction`) modifies *An item held by another party is never a candidate*.
 
-  #140 (`directed-asks`) modifies no requirement this change does. Its mentions source keeps the
-  mentions still waiting for an answer, and reads each by id every cycle.
+  #140 (`directed-interaction`) modifies none of the requirements that this change modifies. #140
+  keeps the ids of the mentions still waiting for an answer, and reads each of those comments
+  every cycle. It keeps no watermark for them, so this change's watermark rule does not affect it.
+
+  #150 (`follow-the-two-gate-workflow`) also modifies none of them. It adds `graceful-handoff`
+  requirements that state exceptions to *An Igor never goes silent on a claimed item*. So neither
+  #140 nor #150 has a copy to keep in step with this change.
 - **This change archives after #171 and #175.** Its `seat-budget` delta waits for #171 (decision
-  27). Five of #175's requirements name the role's one worker user: one for the kill, the release
-  and the startup sweep, one for the start check, two for the sudoers condition, and *The worker
-  runs as a separate, unprivileged user*. Once #175 is on `main`, this change adds `MODIFIED`
-  copies of those five that cover every slot user (task 6.12). #175 also runs `igor serve` workers
-  only on a local host, whereas this change's *Every worker is kept apart and can be ended* allows
-  workers elsewhere. The two must agree on where a worker may run before this change archives.
+  27). Task 6.12 lists the eighteen of #175's requirements that are written for the role's one
+  worker user. Once #175 is on `main`, this change adds `MODIFIED` copies of them that cover every
+  slot user. #175 also runs `igor serve` workers only on a local host, whereas this change's
+  *Every worker is kept apart and can be ended* allows workers elsewhere. Before this change
+  archives, its text and #175's must agree on where a worker may run; the authors of the two
+  changes settle that.
 - **A hand-run `igor serve` killed with SIGKILL leaves its workers running.** Each worker is in a
   process group of its own; under systemd or Compose they die with the unit or container, but by
   hand they survive. Task 2.5 kills them at takeover. Without it, the restart's fast takeover
@@ -361,25 +406,40 @@ guard, and TLC finds a violation in it:
   shutdown is the one *Igor forwards the termination it is sent* makes, which #175 extends to
   every process of the worker user.
 
-- **A refused App credential stands every process down after 20 minutes.** Every state-branch
-  write then fails, so the process stops its workers and exits, and on restart the startup guard's first
-  read of the record fails while GitHub refuses the credential, so it exits 1 and restarts in a
-  loop. `surface-adapter`'s *An Igor that cannot act as its App does not start* instead has a running
-  process take no new item and resume once a token mints again, without exiting, and #82
-  (`stopped-scope`) keeps `igor serve` running through a condition. This change has to be
-  reconciled with both before it is built, by this change's and #82's authors.
+- **A refused App credential stops, after 20 minutes, the workers of the process that acts as that
+  App,** since GitHub then refuses every write the process makes to the state branch. The process
+  stays up, claims nothing, and, once GitHub issues the App a token again, takes over again unless
+  another process has (decision 30).
+- **A copied lock directory lets two processes serve for up to 5 minutes,** until the process
+  already serving makes its next write and finds itself displaced. A cloned VM or a restored
+  volume keeps the directory's id, so a process using the copy takes over without watching (*What
+  the model assumes*).
+- **A late creation of the record can let two processes serve for up to 5 minutes.** TLC finds
+  this once the model lets such a write land, and *Open Questions* has a fix. It takes these
+  steps:
+  1. With no record on the branch, processes A and B start on two hosts and both watch.
+  2. A sends the write that creates the record, gets no answer, and exits.
+  3. B creates the record and serves.
+  4. The record is lost, and before B writes again, A's write from step 2 lands.
+  5. A is restarted, finds its own lock directory in the record, and takes over without watching.
+     B works on until its next write fails.
 
 ## Open Questions
 
-None for Adam. The refused-credential stand-down in *Risks* is open for this change's and #82's
-authors. Four facts the design relies on are unmeasured, each with a task that measures it before
-the code depends on it:
+- Should the late creation in *Risks* be closed? A process would note in its lock directory each
+  start id whose takeover write GitHub confirmed, and a start would skip the watch only where the
+  record names a noted start id. The cost is a 30-minute wait after a takeover write that got no
+  answer and still landed.
+
+Four facts the design relies on are unmeasured, each with a task that measures it before the code
+depends on it:
+
 - whether the clock behind the age check counts a suspend (task 2.3, decision 21);
 - whether the lock is exclusive on a bind mount and on Docker Desktop's file sharing (task 2.4);
 - whether the Contents API lets only one of two concurrent writes with the same `sha`, or of two
   creations of one file, land (task 2.7). If both can, the serving record is written instead by
   pushing a commit, since GitHub refuses a push that is not a fast-forward;
-- whether the Contents API answers *branch moved* differently from *file changed* (task 2.6). If
-  it does not, then after either refusal the process reads the file again and re-applies its
-  change, except for the serving record. That is safe for any file, since the change is re-applied
-  to what the file now holds; it costs only a read.
+- whether the Contents API answers *branch moved* differently from *file changed* (task 2.6). It
+  matters only for the serving record, whose write is made again only where the record itself is
+  unchanged; if the answers are alike, the process reads the record to tell. For every other file
+  the process re-applies its change to what the file now holds after either refusal.

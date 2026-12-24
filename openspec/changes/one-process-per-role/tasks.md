@@ -25,10 +25,10 @@ Every task here is built and pushed on this branch once the specification is app
 - [ ] 2.5 At takeover, on the process's host, kill every process of each of the role's worker
   users that exist, slots above the current `workers` included, as #175 kills every process a
   worker user owns, before removing a tree or starting a worker.
-- [ ] 2.6 Measure how the Contents API answers a write refused because the branch moved and one
-  refused because the file's `sha` changed, and, for files other than the serving record, retry
-  only the first. Where the API answers both alike, after either refusal read the file again and
-  re-apply the change.
+- [ ] 2.6 For files other than the serving record, after a write refused because the branch moved
+  or because the file's `sha` changed, read the file again and re-apply the change. Measure how
+  the Contents API answers each, since a serving-record write is made again only where the record
+  itself is unchanged; where it answers both alike, read the record to tell which.
 - [ ] 2.7 Measure whether two concurrent Contents API writes with the same `sha`, or two creations
   of one file, can both land. If they can, write the serving record by pushing a commit instead,
   since GitHub refuses a push that is not a fast-forward.
@@ -57,13 +57,26 @@ Every task here is built and pushed on this branch once the specification is app
 ## 4. Serving
 
 - [ ] 4.1 Run the record timer every 5 minutes, independent of the poll interval, the cycle and
-  the workers: at each firing, stand down (stop every worker, post nothing, exit 1) if the last
+  the workers: at each firing, stand down (stop every worker, post nothing, stay up) if the last
   landed write was sent 20 minutes ago or longer. If not, send the next conditional write, unless
   an earlier one is still in flight. A write that fails because the record names another start id
   stops every worker and exits 1.
 - [ ] 4.2 Check the same age before every claim, publication or post, and stand down instead
   where it is 20 minutes.
-- [ ] 4.3 Define the 5-minute write period, the 20-minute stand-down and the 30-minute watch as
+- [ ] 4.3 On a stand-down and every 5 minutes after it, read the serving record. Where it names
+  this process's start id, take over again with one conditional write, then run the takeover steps
+  of 2.5 and section 5. Read again where the write fails because the record changed; wait for the
+  next try where the read or the write fails for any other reason, such as no answer or a refused
+  credential; exit 1 where the record is gone or names another start id. Keep the lock throughout.
+- [ ] 4.4 While stopped, have each cycle discover, triage and claim nothing. Emit the existing
+  `credential-refused` event where the credential is refused, and otherwise the existing
+  `cycle-failed` event with this error, which may be reworded:
+
+  ```text
+  workers stopped: the serving record for <role> cannot be rewritten (<the error the last try ended with>); trying again every 5 minutes
+  ```
+
+- [ ] 4.5 Define the 5-minute write period, the 20-minute stand-down and the 30-minute watch as
   constants in one place, read by no configuration, and refuse a role-file key for any of them.
 
 ## 5. Adoption
@@ -74,8 +87,9 @@ Every task here is built and pushed on this branch once the specification is app
   label and post a stop receipt. Where the item has the Igor's open pull request, bring it up to
   date and give the claim back. Triage any other item again, then work it under a fresh claim
   message or give the claim back with a comment saying why.
-- [ ] 5.3 Remove every tree named for the role and this process's lock directory, with its
-  outbox, whatever its age; leave every other tree, `igor run`'s included, to the sweep at the
+- [ ] 5.3 Remove every tree named for the role and this process's lock directory, with its outbox
+  and every other directory Igor made beside it, such as #175's `<tree>-git` and `<tree>-prompt`,
+  whatever its age; leave every other tree, `igor run`'s included, to the sweep at the
   abandoned-tree threshold.
 
 ## 6. Workers
@@ -110,14 +124,27 @@ Every task here is built and pushed on this branch once the specification is app
   cannot read the App's private key or a token the process holds, nor another slot's tree, and
   ending its run ends every process it started.
 - [ ] 6.12 Once #175 is on `main`, add to this change `MODIFIED` copies of these #175
-  requirements, each changed from the role's one worker user to every slot user:
+  requirements, each changed from the role's one worker user to every slot user. The words in
+  parentheses say which part of each requirement names the worker user:
   - *A kill, a release and a sweep reach what the worker owns* (its kill, release and startup
     sweep);
   - *Isolation is proved before any work is taken* (the start check);
   - *A failed worker spawn is a condition on its instance* and *A sudoers condition clears only
     on a passing check at a cycle's start* (the sudoers condition);
-  - *The worker runs as a separate, unprivileged user*, whose isolation this change's *Every
-    worker is kept apart and can be ended* extends, and which names the one worker user.
+  - *The worker runs as a separate, unprivileged user*, which names the one worker user. This
+    change's *Every worker is kept apart and can be ended* extends the isolation it requires;
+  - *A kill reaches the worker's whole process tree*, *A kill by worker user follows a check that
+    sudo allows it* and *Igor forwards the termination it is sent* (the kill);
+  - *A sudo that passes a secret is preceded by a check that passes none* and *A model step with
+    no tree runs as the worker user* (which user a command runs as);
+  - *The Igor stages only after its checks, and #153's trailers bind the last staging* (the kill
+    before each staging);
+  - *A cycle-start check is logged only where it clears the condition* (the sudoers condition);
+  - *The start check proves what the worker user cannot read*, *The start check proves what the
+    worker user cannot write*, *The start check proves root and cloud metadata are out of reach*
+    and *The start check proves the host can run a separate worker* (the start check);
+  - *Under serve, a role's trees sit in its own directory of the state directory* and *Under
+    serve, the worker cannot read the lore or the Igor's state* (who may enter the role's trees).
 
 ## 7. `igor run`
 
@@ -138,8 +165,8 @@ Every task here is built and pushed on this branch once the specification is app
   - §6.9: *"instances of a role are interchangeable"*;
   - §8, item 3: *"per-role instance counts"*.
 - [ ] 8.2 `docs/deployment.md`: replace *"Processes of one role share its App."*; describe
-  `workers`, the startup watch and its wait, the lock directory, and exits 78 and 1. Add,
-  rewordable:
+  `workers`, the startup watch and its wait, the lock directory, exits 78 and 1, and a process
+  that stays up with its workers stopped. Add, rewordable:
 
   ```text
   Do not point `igor run` at a role a process serves: the two claim with the same label and cannot tell their claims apart.
@@ -148,8 +175,13 @@ Every task here is built and pushed on this branch once the specification is app
 - [ ] 8.3 `docs/architecture.md` §5.0.2, *State is a cache; correctness never depends on it*: say
   that the serving record is the exception, since it keeps a second process out.
 - [ ] 8.4 `docs/deployment.md`, the troubleshooting row *an item was claimed and nothing
-  happened*: add as a cause a process that stopped because it could not rewrite its serving
-  record. The next process to start adopts its claims.
+  happened*: add as a cause a process that stopped its workers because it could not rewrite its
+  serving record. Each cycle's log line says so. The next process to take over, which can be the
+  same one once it can write again, adopts the claims that the stopped process left.
+
+- [ ] 8.5 `README.md`, *Vocabulary*, **Igor**: replace *"Its processes are interchangeable and
+  hold no durable state."* with a sentence saying that one process serves the role at a time and
+  holds no durable state.
 
 ## 9. Tests
 

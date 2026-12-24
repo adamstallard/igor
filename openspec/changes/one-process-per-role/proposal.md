@@ -13,13 +13,15 @@ each in a numbered worker slot, on its own item and its own seat. A cycle hands 
 would claim to free slots without waiting for a worker to finish, and passes over items its
 workers already hold. A stop on an item reaches the worker working it.
 
-**A second process of the role refuses to start.** Each serving process keeps a serving record
-on the state branch and rewrites it every 5 minutes. A starting process takes its role's lock
-beside its lore checkout, then watches the record for 30 minutes and exits with status 78 if a
-write lands on it. These timings are fixed in code, whatever each process's poll interval. A
-restart from the same lore checkout, which finds its own lock free and the record naming that
-lock, takes over at once. A serving process that cannot rewrite its record for 20 minutes stops
-its workers and exits, so it has stopped before anyone else could take over.
+**A second process of the role refuses to start.** Each serving process keeps a serving record on
+the state branch and rewrites it every 5 minutes. A starting process takes its role's lock, which
+is kept beside its lore checkout, then watches the record for 30 minutes. It exits with status 78
+if a write lands on it, and otherwise takes over. These timings are fixed in code, whatever each
+process's poll interval. A restart from the same lore checkout, which finds its own lock free and
+the record naming that lock, takes over at once. A serving process that cannot rewrite its record
+for 20 minutes stops its workers, so they have stopped before anyone else could take over. It
+stays up, says why in each cycle's log, and takes over again once it can write, unless another
+process has taken over.
 
 **A process that takes over adopts or gives back every claim under its role's label.** Where an
 item has the Igor's open pull request, the process brings that pull request up to date and gives
