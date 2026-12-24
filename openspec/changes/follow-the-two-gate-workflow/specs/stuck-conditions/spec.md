@@ -165,8 +165,6 @@ first run anywhere.
   re-worked until something answers* leaves that issue a candidate, as it does for a cause
   that is a fact about the Igor
 - **THEN** no run starts on that issue while the condition is open
-- **AND** while the condition is open the role starts no first run on any issue, so no first run
-  costs a worker's run to be refused a draft
 
 ### Requirement: A draft-only role on a repository without drafts is a condition on the role
 

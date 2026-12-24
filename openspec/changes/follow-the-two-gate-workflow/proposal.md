@@ -75,12 +75,10 @@ measured yet, each with a fallback.
   its worker to its review request or reply, runs in the process that claimed the item. A step the
   budget gate refuses for a cause that clears without a person (a seat at 100% of a window, a
   reserve, the role's `budget_share` or a mention's share) waits in that process for up to an
-  hour, and so does a refused archive step whatever the cause. Where a step other than the
-  archive step is refused for a cause that needs a person, or any step is still refused after
-  the hour, the run ends
-  without publishing: it pushes nothing, releases its claim in silence save for a handoff
-  `seat-budget`, `stuck-conditions` or #171 requires for its cause, and any Igor serving
-  the role may take the item for a new run. No later cycle takes up a run's steps up to its push. Before its push a run logs a run record
+  hour. One table, in *The cause table decides how a run goes on*, gives the wait, the post and the
+  end for each cause that refuses or ends a step after the worker, and every step follows it, the
+  archive step included. A run that ends without publishing pushes nothing, releases its claim in
+  silence save for the handoff the table gives, and any Igor serving the role may take the item for a new run. No later cycle resumes a run's steps from before its push. Before its push a run logs a run record
   in the execution log, holding the texts it will publish and the follow-up issues it will file,
   and pushes nothing where that write fails; it files those issues only after its push. A later
   cycle does only three things for a run: it asks the reviewers a killed run did not ask (a late
@@ -197,8 +195,8 @@ must fail.
 - `graceful-handoff`: where a revision or phase two has nothing to publish, the Igor's reply on
   its pull request is its handoff, and it posts none on the item. A run that ends without
   publishing, because its consistency read (spec-check's read of the change against the other
-  specs) waited past its hour for budget or could not be made, ends with no handoff, save one
-  `seat-budget` or `stuck-conditions` requires, or, for a seat file a person removed, #171.
+  specs) waited past its hour for budget or could not be made, ends with no handoff, save the one
+  `two-phase-workflow`'s table of causes gives.
 - `stuck-conditions`: each time spec-check's script cannot run, that counts toward a stuck
   condition as a handoff's cause does, though no handoff is posted, so that the Igor stops
   taking items and names the cure; it clears at the start of a cycle that finds the script.

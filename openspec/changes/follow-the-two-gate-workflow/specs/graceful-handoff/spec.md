@@ -17,9 +17,9 @@ whatever *An Igor never goes silent on a claimed item* says of where a handoff g
 
 ### Requirement: A two-phase run that ends without publishing posts only its cause's handoff
 
-When a two-phase run ends without publishing, the Igor SHALL post the handoff, if any, that
-`two-phase-workflow`'s *A run that ends without publishing is started over* allows for the cause,
-and no other: an exception to *An Igor never goes silent on a claimed item*.
+When a two-phase run ends without publishing, the Igor SHALL post only the handoff that
+`two-phase-workflow`'s *The cause table decides how a run goes on* gives, where it gives one: an
+exception to *An Igor never goes silent on a claimed item*.
 
 #### Scenario: A read refused by the budget ends the run without a handoff
 
@@ -28,28 +28,8 @@ and no other: an exception to *An Igor never goes silent on a claimed item*.
   resets
 - **THEN** the Igor releases its claim and posts no handoff, on the item or on the pull request
 
-#### Scenario: A read no seat can run without a person gets its cause's handoff
-
-- **WHEN** the budget gate refuses a two-phase run's consistency read because an open stuck
-  condition stops every seat the role draws on
-- **THEN** before it releases its claim the Igor posts on the item whichever handoff
-  `seat-budget` or `stuck-conditions` requires for a worker's run refused for that cause, and
-  posts none where neither requires one
-
-#### Scenario: A fix round cut off ends the run without a handoff
-
-- **WHEN** a seat's limit cuts off a two-phase run's fix round, the worker run that fixes what
-  its consistency read found, and no seat admits it again within the hour
-- **THEN** the Igor releases its claim and posts nothing
-
 #### Scenario: A run whose script cannot run ends without a handoff
 
 - **WHEN** a two-phase run's worker has committed, and spec-check's script cannot run
 - **THEN** the Igor releases its claim and posts no handoff, on the item or on the pull request,
   and the spec-check condition of `stuck-conditions` reports the missing script instead
-
-#### Scenario: A read that wrote no findings report ends the run without a handoff
-
-- **WHEN** a two-phase run's consistency read ends without writing its findings report, and neither the budget nor
-  a cut-off from outside ended it
-- **THEN** the Igor releases its claim and posts no handoff

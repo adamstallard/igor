@@ -263,9 +263,8 @@ Code is cited by file and name; line numbers drift.
       step began, and the pull request's body (9.5) gives the reason, and names each task whose
       pointer had no heading or shared its title with another task's. *The archive step is budgeted and confined to `openspec/`*:
       the step and the read after the archive go through the budget gate as calls admitted
-      with the run before them (13.38). Where the gate refuses it or a
-      seat's limit cuts it off, for any cause, the run waits as 13.59 has it and, past that wait,
-      ends without publishing (13.59). Where it changed a path outside `openspec/`, the loop
+      with the run before them (13.38). Where the gate refuses the
+      archive step, or it is cut off, 13.37 governs it as any step. Where it changed a path outside `openspec/`, the loop
       commits nothing from the step, resets the tree as above, and has the body name each such
       path
 - [ ] 9.10 *Work a change leaves undone becomes an issue before the archive*: phase two's
@@ -421,12 +420,13 @@ Code is cited by file and name; line numbers drift.
       last read, fix round, archive step or worker before the step, as `two-phase-workflow`'s *A call admitted with the run before it may spend into the
       reserve* has it
 
-- [ ] 12.5 `docs/architecture.md` §6.4 and §5.0.2: add to §6.4 that a two-phase run whose
-      read, fix round or step the budget refuses waits in its process for at most an hour, and
-      otherwise ends without publishing: it releases its claim with no handoff, and a later run,
-      by any process serving the role, starts the item over. The exception is a run refused for a cause
-      that needs a person: it ends at once and posts the handoff `seat-budget` or the stuck
-      condition requires, or #171's for a removed seat file. Write the
+- [ ] 12.5 `docs/architecture.md` §6.4 and §5.0.2: add to §6.4 that where the budget refuses a
+      two-phase run's read, fix round, archive step or other step after its worker, the run waits in its process
+      for at most an hour, and otherwise ends without publishing: it releases its claim with no handoff, and a later run,
+      by any process serving the role, starts the item over. A run refused
+      for a cause that needs a person ends at once instead, whichever step was refused, and posts the handoff
+      that cause requires; the text cites `two-phase-workflow`'s
+      *The cause table decides how a run goes on* rather than repeating its rows. Write the
       release with no handoff as the exception to §6.4's rule that exhaustion produces a posted
       state-of-work. In §5.0.2, which says correctness never depends on state, add that a
       two-phase run takes every step up to its push in the process that started it and keeps
@@ -462,8 +462,9 @@ Code is cited by file and name; line numbers drift.
       follow-up issues of an archive the commit holds, and naming nobody to ask; where that
       write fails, it pushes nothing, its message says that nothing was pushed, and the cycle's report counts the
       run as failed. The run makes only the commit and the message; 13.25's
-      late finish files the issues once the message is answered.
-      Tests for each scenario of those requirements
+      late finish files the issues once the message is answered. *A phase two that lost its claim with
+      nothing built commits nothing*: where 9.4's test finds nothing implemented, that run makes no commit,
+      record or reply, and its message says that nothing was implemented. Tests for each scenario of those requirements
 - [ ] 13.3 *Each review request follows a consistency read* and *A change its last read still covers
       gets no new read*: before each review request (phase one, each revision, phase two), run
       `scripts/spec_check.py sign --read subagent`, from the Igor's own installation of
@@ -558,12 +559,13 @@ Code is cited by file and name; line numbers drift.
       change. The loop keeps of its edits only what the phase's path rule publishes. It then
       starts the read again (13.10) and puts every finding of that second report in the pull
       request's body, in a fenced block whose fence is longer than any run of backticks in the text, a block in which GitHub reads no `@` as a mention (13.21). It starts no second fix round
-- [ ] 13.15 *A read the budget does not admit waits, with nothing posted* and *A pull request
-      waiting for its read is resumed for the read*: the read's run and the fix round each
+      after one that finished; one that 13.15 discarded does not count
+- [ ] 13.15 *A fix round refused or cut off discards its read* and *A pull request waiting for its read
+      is resumed for the read*: the read's run and the fix round each
       consult the budget gate as `runItem` does (`src/loop.ts`). Where the gate refuses the read
       or fix round of a run, or a seat's limit ends one early, the loop resets its tree to the
-      commits made before that step, requests no review, records no deferral, posts nothing but
-      a handoff of 13.37, and waits as 13.59 has it. `planCycle` treats an own open two-phase
+      commits made before that step and goes on as 13.37 has it. Where that was a fix round, it also
+      discards the read the round answers, and makes that read again where the run gets a seat. `planCycle` treats an own open two-phase
       artifact as resumable for a read where a read is due by the test of 13.3, nobody holds a
       claim on its item, and its item is not deferred. The resume asks the gate before it takes
       its claim, and where the gate refuses it claims nothing and posts no handoff. Otherwise it
@@ -600,11 +602,8 @@ Code is cited by file and name; line numbers drift.
       change request (11.2) ends with a sentence saying that no consistency read covers the
       edit
 - [ ] 13.19 *A two-phase run that ends without publishing posts only its cause's handoff*
-      (`graceful-handoff`) and *A run that ends without publishing releases without a message* (`work-claiming`): where 13.59 ends a
-      two-phase run without publishing, including a step's call still refused after 13.59's
-      wait, the
-      run releases its claim with no message and posts only a handoff its cause requires, the
-      one 13.37's path or #171's code posts. Tests for each scenario of the two requirements
+      (`graceful-handoff`) and *A run that ends without publishing releases without a message* (`work-claiming`): where a
+      two-phase run ends without publishing, the run releases its claim with no message and posts only the handoff 13.37 gives its cause. Tests for each scenario of the two requirements
 - [ ] 13.20 *A two-phase artifact is the Igor's own pull request on a two-phase role's item*:
       one predicate, used by 5.1, 5.2 and 13.15, that is true for an open pull request
       authored by the Igor's own App on a branch 3.7 matches, while the `workflow` that
@@ -619,7 +618,7 @@ Code is cited by file and name; line numbers drift.
       where an archive is discarded (9.3)
 - [ ] 13.22 *The follow-up file is a file read from the worker*: the loop reads
       `follow-up-issues.md` through the check that #175's code makes on every file read from
-      the worker, before it tests the three conditions
+      the worker, before it tests the four conditions
       under which 9.3 keeps an archive. Where the check stops the run, the loop discards the
       archive step's changes, commits no archive, files no issue, and posts a handoff on the
       item naming the file and the run's branch. *A follow-up file's handoff ends the run as its
@@ -639,7 +638,8 @@ Code is cited by file and name; line numbers drift.
       later cycle finishes the writes a run left after its push*, *A run record is marked done
       once its writes are made*, *A cycle that cannot read the run records acts on no two-phase
       item*, *An artifact is at phase one until phase two has published on it*, *A request
-      for review that could not be made is made on a later cycle*, *A merged artifact's late
+      for review that could not be made is made on a later cycle*, *A late request asks each person
+      the run should have asked*, *A merged artifact's late
       finish files only its follow-up issues*, *A late finish that still fails after a day
       hands off*, *A run record names what a later cycle needs to finish the run*, *A late finish after
       a lost claim waits for the message's answer* and *A run whose texts may not be kept writes its record without them*. **The record.** Before its
@@ -715,8 +715,8 @@ Code is cited by file and name; line numbers drift.
       the role. Correct each comment in `src/conditions.ts` and `src/budget.ts` that these
       requirements make false, in the version on `main` when this is built. Tests for every
       scenario of those four requirements
-- [ ] 13.27 *A stop or a lost claim after the worker's commit ends the step under way*:
-      the read's run, the fix round and the archive step each check the claim and the stop as
+- [ ] 13.27 *A stop publishes nothing, a lost claim offers earlier commits*:
+      each model step after the worker checks the claim and the stop as
       `runItem` does between steps (`src/loop.ts`); on either, the loop ends the step and resets
       the tree to the commits made before it. After a stop the run pushes nothing and requests
       no review; after a lost claim it goes on as 13.2 and 13.16 have a lost claim go on. *A
@@ -813,40 +813,42 @@ Code is cited by file and name; line numbers drift.
       seat as a worker's does. *A resumed run claims the item and publishes on the same pull
       request*: 8.1 and 9.1 claim the item through `takeClaim`. Tests for each scenario of
       these three requirements
-- [ ] 13.37 *A refused read waits in silence only where the wait ends by itself*: where
-      `budgetGate` refuses the read, fix round or archive step of a run that holds its
-      claim, the loop reads from the gate's result why each seat the role draws on was
-      passed over. It posts no handoff where at least one was
-      passed over for a reason of the gate's that ends without a person, such as spent
-      headroom, the role's `budget_share` of the seat used up, or a seat whose usage the Igor has yet
-      to read; the gate this task is built on may have more. Build the sorting as one function over the gate's reasons that fails its test on a
-      reason it does not know, so that a change adding a reason must sort it: silent where a
-      window's reset, the Igor's next reading of the seat's usage, another run's end, or anything else that needs no person clears it; and not silent for an open stuck
-      condition on the seat, or where no seat serves the role. Where a bound on answering
-      mentions refused the step, the loop posts no handoff. Otherwise, and where the step's run fails on
-      its seat, the step ends through the path `runItem` takes for a worker's run so refused
-      or failed, which posts a handoff only where `seat-budget` or `stuck-conditions`
-      requires one; this task adds no handoff code beside it. Whether it posted a handoff or nothing, the loop then resets the tree as 13.15 does. A read or
-      fix round refused for a reason that ends by itself waits as 13.59 has it; one refused for a
-      reason that needs a person, or whose run failed on its seat, ends the run without
-      publishing at once, save an archive step, which waits as 13.59 has it whatever the cause
-      (9.3), and for which the handoff is posted only where its wait ends with the step still
-      refused. This task also builds *At the reserve line a run goes on only by an
-      admitted call*: `budgetGate` judges each step after the worker as it judges a new run, and on a
-      seat at or past its reserve line admits only the calls that 13.38's **Admissions** let through: a
-      fix round and the read after it on the seat of the read before the fix round, and each
-      other such call on the seat of the model run before it. Tests for each scenario of that requirement and of *A
-      refused read waits in silence only where the wait ends by itself*
-- [ ] 13.38 Build fourteen requirements of `two-phase-workflow`. The first three say which later
+- [ ] 13.37 *The cause table decides how a run goes on*, *The cause of a step's end names what its
+      run posts*, *A cause clears by itself while one seat needs no person* and *After the push, a
+      condition's stop waits for a late finish*: write the table as one function, from a cause to a
+      wait, a post and an end, that `runItem` calls for every model step between the worker's commit and the push that the gate
+      refuses or that something outside the step ends. No step has a rule of its own
+      there, the archive step included. The function takes every cause that holds and answers for
+      the topmost; a test gives it each pair of causes.
+      **Sorting a refusal.** `budgetGate`'s result says why each seat the role draws on was passed
+      over. One function sorts those reasons into those a person must cure (an open stuck
+      condition on the seat, a seat file missing, no seat serving the role) and those that end by
+      themselves (a window's reset, a reserve, the role's `budget_share`, the Igor's next reading
+      of the seat's usage, another run's end). A unit test fails on a refusal
+      reason the function does not sort, so that a change adding a reason must sort it. The cause clears by itself where any seat has
+      only reasons of the second kind, where a bound on answering mentions refused the step, and
+      where a seat's limit cut the step off.
+      **The posts.** For a cause that needs a person, or a step that fails on its seat, the step ends
+      through the path `runItem` takes for a worker's run so refused or failed, which posts a
+      handoff only where `seat-budget` or `stuck-conditions` requires one. For a condition's stop
+      the handoff is the one #228's code posts, and for a removed seat file #171's (13.49). This
+      task adds no handoff code beside them.
+      **After the push.** Where #228's code ends a run after its push, `runItem` leaves the run
+      record not done, and 13.25's late finish skips the item while the condition is open.
+      This task also builds *At the reserve line a run goes on only by an admitted call*:
+      `budgetGate` judges each step after the worker as it judges a new run, and on a seat at or
+      past its reserve line admits only the calls that 13.38's **Admissions** let through. Tests
+      for each scenario of the five requirements
+- [ ] 13.38 Build thirteen requirements of `two-phase-workflow`. The first three say which later
       calls of a run `budgetGate` admits on an earlier step's seat, as **Admissions** below builds it. Where the gate
       picks no seat of its own, a fix round and the read after it go on the seat of the read that reported the findings,
       and the archive step, the read after the archive, and a call of a step another change adds before the push go on
       the seat of the model run before each. The three are *A call admitted with the
       run before it may spend into the reserve*, *Some seats refuse even a call admitted with the
       run before it* and *An admitted call is excepted from the ceiling and the line* (the ceiling is
-      a role's `budget_share`, the line a reserve line, the seat's or the role's). The other eleven: *A write is not made twice, and a long rate limit ends its tries*, *A state-branch write that
+      a role's `budget_share`, the line a reserve line, the seat's or the role's). The other ten: *A write is not made twice, and a long rate limit ends its tries*, *A state-branch write that
       lost a race is made again*, *A step the gate still refuses costs the run and not the
-      item*, *A step that a stop or a lost claim ends has not refused the text*, *A refused text
+      item*,  *A refused text
       of a worker's second work leaves the first work to be published*, *A read that a mention's
       bounds admit is admitted with its fix round*, *A run whose text its step refuses has
       failed before it published*, *The steps that follow a mention's run are answering too*,
@@ -948,7 +950,7 @@ Code is cited by file and name; line numbers drift.
       The body gets 14.9's line once for each such person. 14.9's lines come directly beneath
       the first text of 14.2 at phase one, and first among the body's visible lines past phase
       one.
-      Tests for each scenario of the other eleven requirements, and for two scenarios of
+      Tests for each scenario of the other ten requirements, and for two scenarios of
       *A resume for a read and a late request for review pass the item's gates*, which 13.27
       builds and whose two scenarios here need this task's admissions: *A run still going is not resumed beside itself* and *A read that waits for
       budget holds no watermark back*. Tests for each scenario of the first three requirements, save *A fix round does not run on a seat whose file was removed*, which 13.49 tests.
@@ -958,13 +960,14 @@ Code is cited by file and name; line numbers drift.
 - [ ] 13.39 *A role that may open only drafts hands off where the host offers none*
       (`two-phase-workflow`), and `stuck-conditions`' *The first refused draft opens the drafts
       condition*, *A draft-only role on a repository without drafts is a condition on the role*,
-      *The drafts condition's report names its repositories and its cures*, *The drafts condition clears when the role's file changes* and *The drafts condition's cure says to restart the Igor*. In `openPullRequest`, where the code host returns the error that task 1.4
+      *The drafts condition's report names its repositories and its cures*, *The drafts condition clears when the role's file changes*, *The drafts condition's cure says to restart
+      the Igor* and *The listing says what clears a drafts condition*. In `openPullRequest`, where the code host returns the error that task 1.4
       records for a repository without drafts, the loop appends under the drafts key a condition row of kind `check` with `met: true` (main's `{kind: 'check', key, role, met, discriminator}`; `met: true` says the cure key's fault was observed), which `conditionOf` counts as one occurrence, holding the
       repository's name, the host's response status where #99 is on `main`, and, as its discriminator, a hash of the role's file and of the `allow` the role inherits, and only then posts that handoff. In
       `src/conditions.ts`: `scopeOf`, `thresholdFor` and `probeAt` for the key; `observes` lets no
       run row observe the drafts key, so that no run clears it (main's `observes` counts any run row of
       a role toward that role's conditions), with a test for the run in the scenario *No run
-      clears the condition, and no item probes it*;
+      clears the drafts condition, and no item probes it*;
       `carriesDiscriminator` returns true for the drafts key, as it does for the keys that carry a discriminator on `main`, `discriminatorOf` reads the hash from the drafts `check` row, and the `current` callback, which `conditionsFrom` takes and passes on to `conditionOf`, gives the hash of the role in force: what `loadRole` last read, or, once #208 is on `main`, the role from the last commit of the roles repository that #208 pulled in and applied, never a role file from a commit #208 fetched and refused for a failing read (on `main`, `serve` calls `loadRole` only at start, so there the condition closes only after a restart). The `current` callback only detects a changed hash; what closes the condition is the `check` row with `met: false` that 13.67 appends. While the condition is open, `planCycle` holds first runs in every repository, and holds builds only in a
       recorded repository; `describeCondition` prints 14.16's cure lines. Where #217 redacts
       the repository's name, the match against a candidate's repository uses the redacted form.
@@ -1023,17 +1026,16 @@ Code is cited by file and name; line numbers drift.
       mention probes ahead of a waiting resume*), an ordering #140 does not state, so this change's *While a condition stops the role, a resume is tried only as its probe* states it. Build `planCycle` to offer a held
       mention as the probe before any waiting resume, for a condition that takes a held mention
       as its probe (neither the spec-check nor the drafts condition takes one), with a test for the scenario
-- [ ] 13.49 *A step ended by a removed seat file waits for a seat*: where #171's code ends a model
-      step after the worker because its seat file was removed, `runItem` ends the step as a stop
-      does, discarding its changes, posts nothing while it waits for a seat the role draws on as
-      13.59 has it, and, where the run then ends without publishing, lets #171's code post its
-      handoff before 13.19 releases the claim. The archive step is such a model step too. Where a seat's file was removed or no longer lists the role,
-      `budgetGate` refuses there the calls that *A call admitted with the run before it may
-      spend into the reserve* would otherwise admit on the seat of the call before them. Build this after #171's code is on `main`. Tests for its three scenarios,
-      for such a seat refusing a fix round, and for a seat whose file no longer lists the role
-      refusing one; where #171's code ends a step after the worker, #171's handoff, as this
-      change requires of it, carries the sentence that the item will be tried again and writes
-      no deferral
+- [ ] 13.49 The removed-seat-file row of *The cause table decides how a run goes on*: where #171's
+      code ends a model step after the worker because its seat file was removed, `runItem` holds
+      back #171's handoff while 13.59's wait lasts, and lets #171's code post it, before 13.19
+      releases the claim, only where the run ends without publishing. That handoff says that the
+      item will be tried again, and writes no deferral. Where a seat's file was removed or no
+      longer lists the role, `budgetGate` refuses there the calls that *A call admitted with the
+      run before it may spend into the reserve* would otherwise admit. Build this after #171's code
+      is on `main`. Tests for the scenarios *A read whose seat file is removed runs on another
+      seat*, *A removed seat file with no other seat ends the run at once* and *A fix round does not run
+      on a seat whose file was removed*, and for a seat whose file no longer lists the role
 - [ ] 13.50 *A model step is any model run the loop makes for a run*: the code that applies
       13.49, 13.59's wait and 13.70's cut-off rule to a run's model steps treats the worker, the read, the fix round,
       the archive step and each step a change in force adds before a push alike; a test for its
@@ -1064,15 +1066,13 @@ Code is cited by file and name; line numbers drift.
       under the spec-check or drafts key as one occurrence and starts no cooldown from it,
       though #228's code makes the row that opens a condition start a cooldown; a test for its
       scenario. Build this after #228's code is on `main`
-- [ ] 13.59 *A step refused for a seat waits in its process up to an hour* and *A run that ends
-      without publishing is started over*: where `budgetGate` refuses a read, a fix round or a
-      step's call after the worker, or a seat's limit cuts one off, for a reason 13.37 sorts as
-      ending without a person, `runItem` keeps its claim and tree and asks the gate again at
+- [ ] 13.59 *A run waits for a seat in its process for up to an hour* and *A run that ends
+      without publishing is started over*: where 13.37's table gives a wait, `runItem` keeps its claim and tree and asks the gate again at
       each reset a refusing seat names and at least every five minutes, checking at each ask for a stop and for its claim as
       13.2 does, for at most 60 minutes
-      in all from the run's first refusal, however many of its steps are refused; it ends at once where every seat the role draws on names a reset
-      later than those 60 minutes. To end without publishing, `runItem` pushes nothing,
-      discards the tree, posts nothing but a handoff 13.37 or #171's code posts, records no
+      in all from the run's first refusal, however many of its steps are refused; it ends at once where no seat the role draws on can come back within those 60 minutes without a
+      person, as where every seat's reset is later than that. To end without publishing, `runItem` pushes nothing,
+      discards the tree, posts nothing but the handoff 13.37 gives, records no
       deferral, makes its held writes (13.16) and releases its claim with no message (13.19).
       The item is then a candidate for any process serving the role, through the gates its
       kind of run passes (a new run's for a first run or build, *A resumed item passes the stop
@@ -1160,16 +1160,14 @@ Code is cited by file and name; line numbers drift.
       `check` row with `met: false` and the new hash under the drafts key, which `conditionOf`
       reads as the clear and `igor conditions` shows. Under `igor run` no such row is
       appended (13.56). A test for the new last line of the scenario *Adding `pr` to the role clears the condition*
-- [ ] 13.68 *A step refused for a seat waits in its process up to an hour*: a waiting run
+- [ ] 13.68 *A run waits for a seat in its process for up to an hour*: a waiting run
       holds no seat; each ask of 13.59 goes to `budgetGate` as a new call. Where #242's code
       is on `main`, a refusal because another of the role's workers is running on the seat is
       one that clears without a person, so the run waits. Tests for the scenarios *A waiting run reserves no seat* and *A run whose
       seat another worker took waits like any refused run*
-- [ ] 13.70 *A step cut off from outside leaves nothing it wrote*: where a seat's limit, a
-      person's stop, the loss of the claim or a removed seat file ends a model step, `runItem`
+- [ ] 13.70 *A step cut off from outside leaves nothing it wrote*: where a cause of 13.37's table ends a model step, `runItem`
       discards the step's outbox, what the step added to the held store (13.63) and its entries
-      in the run's log of commands (13.38), resets the tree as 13.15 and 13.27 do, and goes on
-      as 13.59, 13.27, 13.2 or 13.49 has it for that cause. Where the Igor's process dies, the
+      in the run's log of commands (13.38), resets the tree as 13.15 and 13.27 do, and goes on as 13.37 has it for that cause. Where the Igor's process dies, the
       held store goes with it, and nothing the step wrote is published. A step `runItem` ends at
       its own silence or length limit is not cut off from outside, so this task's discarding does
       not apply to it. A test for its scenario
@@ -1177,8 +1175,7 @@ Code is cited by file and name; line numbers drift.
       archive step starts in a run's tree, the loop reads each file the worker's outbox holds,
       through the check #175's code makes on every file read from the worker, keeps what the
       run needs of it (a declaration, a read's report, 9.10's `follow-up-issues.md`), and
-      empties the outbox, so that each step starts with an empty outbox, as `task-execution`
-      (#175) has a worker start. Build this after #175's code is on `main`. A test for its scenario
+      empties the outbox, leaving the index copy that #175's code places there under `igor serve`. Build this after #175's code is on `main`. A test for its scenario
 
 ## 14. The texts people read
 
@@ -1249,7 +1246,7 @@ when phase two starts.
       same comment; it is not open to rewording:
 
       ```text
-      No build of mine has run on this pull request, and it now changes these files outside the specification:
+      No build of mine has changed this pull request, and it now changes these files outside the specification:
 
       <paths>
 

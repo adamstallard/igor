@@ -19,6 +19,18 @@
   a draft, so in that fallback, in a repository without drafts, each of the role's first runs
   fails after a worker's whole run, and nothing stops the role's next first run.
 
+### A choice for a person
+
+- **Should an item whose runs keep ending before the push stop after a few tries?** *A read that
+  could not be made is retried, with nothing posted* starts the item over each time a read's run
+  ends without a report. *A run logs its record before its push, and a failed write publishes
+  nothing* does the same each time the state branch refuses the record. Neither counts the tries,
+  so a fault that repeats on every try spends a worker's run each time, and the item shows nothing.
+  The Igor could hand the item off, deferring it, once such ends reach the recurrence
+  threshold `stuck-conditions` uses, the configured number of times a fault must recur
+  before a stop. The cost is that a passing fault which happens to repeat that often
+  leaves the item waiting for a person's answer.
+
 ## What a change that adds a publishing step has to provide
 
 No change in force gives a role's publishing a step that can refuse text, so the

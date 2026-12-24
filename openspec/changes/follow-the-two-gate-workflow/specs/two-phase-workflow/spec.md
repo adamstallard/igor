@@ -60,8 +60,8 @@ that phase one would drop:
 - a path beneath a link, or a file with two or more hard links (*The Igor reads no file on the
   worker's behalf through a link*);
 - while the run holds its claim, a file the worker made unreadable (*A file the worker made
-  unreadable is not dropped*);
-- a nested repository whose files differ from its checked-out commit (*Nothing the worker writes is executed by the Igor*).
+  unreadable is not dropped*), or a nested git repository whose files
+  differ from its commit (*Nothing the worker writes is executed by the Igor*).
 
 #### Scenario: A hard-linked file outside the specification path stops a phase-one run
 
@@ -677,22 +677,10 @@ task whose pointer fails that test.
 
 ### Requirement: The archive step is budgeted and confined to `openspec/`
 
-The loop SHALL put the archive step to the budget gate. Where the gate refuses it, a seat's limit
-cuts it off or it fails on its seat (its credential refused, say), whatever the cause, the run SHALL wait as *A step refused
-for a seat waits in its process up to an hour* has it, ending without publishing where that rule
-ends the run. Where the step changed a path outside `openspec/`, the loop SHALL commit nothing,
-explain why in the body, and request review with the change open.
-
-#### Scenario: An archive step the budget refuses waits
-
-- **WHEN** phase two's read is recorded, and the budget gate refuses the archive step for a seat
-  at 100% of a window that resets within the hour
-- **THEN** the run waits holding its claim, and runs the archive step once the gate admits it
-
-#### Scenario: An archive step still refused after the hour ends the run
-
-- **WHEN** the budget gate still refuses phase two's archive step when the hour's wait ends
-- **THEN** the run ends without publishing, and no review is requested with the change open
+The loop SHALL put the archive step to the budget gate, and *The cause table decides how a run
+goes on* SHALL govern its refusal as any step's. Where the step changed a path outside
+`openspec/`, the loop SHALL commit nothing, explain why in the body, and request review with the
+change open.
 
 #### Scenario: An archive step that edits code is discarded whole
 
@@ -745,12 +733,11 @@ SHALL remove the tick and the `(issue: <title>)` from each task that carries one
 
 ### Requirement: A follow-up issue is filed only for a task the approved specification held
 
-The loop SHALL file an issue for an entry only where `tasks.md` held the task that carries its
-title, matched by its task number, and that task was unticked both in the parent of the earliest
-commit any phase two's run record names as its push on the branch and when the archive step
-began. Where a
-task's pointer names an entry that fails this, the loop SHALL discard the archive as *An
-archive that is not checked is discarded* has it, and the body SHALL name the task.
+The loop SHALL file an issue for an entry only where `tasks.md` held the entry's task, matched by
+task number, unticked at two points: when the archive step began, and on the branch as it was
+before any phase two pushed to it. Where a pointer names an entry that fails this,
+the loop SHALL discard the archive as *An archive that is not checked is discarded* has it, and
+the body SHALL name the task.
 
 #### Scenario: A task the worker added during the build gets no issue
 
@@ -903,9 +890,11 @@ nothing* has a dropped path shown.
 
 ### Requirement: Phase two asks the role's reviewers for review
 
-Once any read that is due for phase two is recorded, and phase two has replaced the artifact's
-title and body, the Igor SHALL request review once, as *Review is requested only from those
-whose review counts* says, and SHALL release the claim.
+Once phase two's last due read is recorded, its title and body are in place, and each follow-up
+issue its run record lists and does not withhold is filed and linked, the Igor SHALL request review once, as *Review is
+requested only from those whose review counts* says. Where a filing fails, the run SHALL request
+none and leave that to a late request, since filing the issue later pushes a commit that ends a review. Either
+way it SHALL then release the claim.
 
 #### Scenario: Phase two asks for review once
 
@@ -933,11 +922,26 @@ such a person.
 
 ### Requirement: A request for review that could not be made is made on a later cycle
 
-A run's run record names the commit it pushes and whom to ask. Each cycle, taking no claim, the loop SHALL check each own open
-two-phase artifact with no read due or actionable review, whose item is neither deferred nor claimed, and whose head is a run record's commit or the link
-commit on it that links the record's follow-up issues. It SHALL ask each person with authority
-named there who, since that commit's push, was not asked, did not review and is not listed as
-refused.
+Each cycle, taking no claim, the loop SHALL look for a review request a run left unmade on each
+open two-phase artifact of the Igor's own where:
+
+- no read is due, and no review is actionable;
+- the item is neither deferred nor claimed;
+- the head is the commit a run record names, or the next commit after it, the
+  one that links that record's follow-up issues.
+
+#### Scenario: A run killed after its push gets its review requested later
+
+- **WHEN** a revision's run pushed, and its process was killed before it requested review
+- **THEN** a later cycle requests review from each person with authority the run's record names
+  who was not asked, taking no claim and starting no worker
+
+### Requirement: A late request asks each person the run should have asked
+
+On an artifact that *A request for review that could not be made is made on a later cycle* finds,
+the loop SHALL ask each person with authority the run record names who, since the run's own push,
+was not asked, did not review and is not logged as one the code host refused to ask. It SHALL also ask each person whom *A
+review that a run's own commit ended is requested again* adds.
 
 #### Scenario: A reviewer whose permission could not be read is asked later
 
@@ -952,12 +956,6 @@ refused.
   run record names nobody to ask, as *A mention on a phase-one artifact gets work
   that changes only the specification* has it
 - **THEN** a later cycle requests review from nobody
-
-#### Scenario: A run killed after its push gets its review requested later
-
-- **WHEN** a revision's run pushed, and its process was killed before it requested review
-- **THEN** a later cycle requests review from each person with authority the run's record names
-  who was not asked, taking no claim and starting no worker
 
 #### Scenario: A reviewer already asked is not asked again
 
@@ -1056,12 +1054,11 @@ lists until a person answers that message.
 
 ### Requirement: A later cycle finishes the writes a run left after its push
 
-Each cycle, taking no claim, for each own two-phase artifact whose branch holds a commit a run
-record names, and whose item is unclaimed and passes a resumed item's stop and deferral
-gates, the
-loop SHALL make each write the newest such record lists that has no row yet, from its texts,
-such as a phase two's follow-up issues, link commit, linkage and published entry. This late
-finish SHALL precede any run there, and reaches a merged or closed artifact only as the next
+Each cycle, taking no claim, the loop SHALL make a *late finish* on each two-phase artifact of the
+Igor's own whose branch holds a commit a run record names, where the item is unclaimed and passes
+a resumed item's stop and deferral gates. The late finish SHALL make each write that the newest
+such record lists and that has no row yet, with the texts the record holds. It SHALL precede any run on that
+artifact, and reaches a merged or closed artifact only as the next
 requirement has it.
 
 #### Scenario: A phase two killed after its push is finished from its record
@@ -1088,7 +1085,7 @@ requirement has it.
 ### Requirement: A merged artifact's late finish files only its follow-up issues
 
 Where the artifact of a run record not done was merged, the late finish SHALL file the
-follow-up issues the record lists and make no other write, and SHALL then mark the record done. A
+follow-up issues the record lists and make no other write, not even the commit linking them, and SHALL then mark the record done. A
 closed item or a deleted branch SHALL NOT keep the late finish from doing so.
 Where the artifact was closed unmerged, the loop SHALL make no write the record lists and SHALL
 mark the record done.
@@ -1123,7 +1120,8 @@ can post it twice.
 ### Requirement: A run record is marked done once its writes are made
 
 A run, or the late finish making its writes, SHALL add to its record a row for each write the
-record lists just after that write is made, and a row marking the record done once all are made.
+record lists just after that write is made, and a row marking the record done once all are made, or once the
+late finish may make no more of them (merged, closed, a day of failures or withheld texts).
 A late finish SHALL make only a write with no row that the code host does not already show, and
 SHALL NOT act on a done record, so a person's edit of the title or body after the run wrote it
 stands.
@@ -1224,6 +1222,21 @@ not act on that review again.
   its run record fails on its last try
 - **THEN** no reply is posted, the claim is released, and the cycle's report counts the run as
   failed
+
+### Requirement: A phase two that lost its claim with nothing built commits nothing
+
+Where a phase two that implemented nothing (*A phase two that implements nothing hands off*) has
+lost its claim, the Igor SHALL push nothing, log no run record and post no reply on the artifact,
+an exception to `task-execution`'s *A claim lost during a revision or phase two commits onto the
+open artifact*. The lost claim's message on the item SHALL say that nothing was implemented.
+
+#### Scenario: An approval outlives a phase two that built nothing and lost its claim
+
+- **WHEN** a phase two loses its claim after its worker changed nothing outside
+  `openspec/changes/`
+- **THEN** the branch is unchanged, the artifact is still at phase one, and the approval is
+  unanswered
+- **AND** once a person answers the message on the item, the approval starts a new phase two
 
 ### Requirement: A phase two on a head that holds its archive archives nothing
 
@@ -1813,7 +1826,6 @@ failed.
 
 ### Requirement: A review that a run's own commit ended is requested again
 
-A commit other than a clean merge of the base leaves each earlier review no longer current.
 Where a person whose review counts reviewed during a run, after the review the run answers, and
 the run's push or a late finish's link commit ended that review, the run's review request, or
 the late request, SHALL also go to them, and the body SHALL say commits landed after their
@@ -1861,18 +1873,15 @@ allows.
 
 ### Requirement: A step cut off from outside leaves nothing it wrote
 
-Where a step is cut off from outside, by a seat's limit, a person's stop, a lost claim, a removed
-seat file or the Igor's process dying, the run SHALL keep and publish nothing that step wrote,
-its command-log entries included, and SHALL go on as the rule for that cause has it: the wait,
-stop, lost-claim or removed-seat-file rule, or, for a dying process, *A two-phase run ends in the
-process that started it*. A step ended by the Igor's own silence or length limit is not cut off.
+Where a cause of *The cause table decides how a run goes on* ends a step under way, the run SHALL
+keep and publish nothing that step wrote, its command-log entries included. A step ended by the
+Igor's own silence or length limit is not cut off from outside.
 
 #### Scenario: A read a seat's limit cuts off leaves nothing
 
 - **WHEN** a seat's limit cuts a first run's read off before the read has written its whole
   report
-- **THEN** nothing the read wrote is kept, and the run waits for
-  a seat for the read as *A step refused for a seat waits in its process up to an hour* has it
+- **THEN** nothing the read wrote is kept, and the run waits for a seat to make the read again
 
 ### Requirement: A cycle that cannot read the run records acts on no two-phase item
 
@@ -2009,14 +2018,140 @@ late finish take up no run's state.
 - **THEN** no later cycle takes up that run's steps or starts phase two again, and a late finish
   makes, from the run's record, the writes the run left
 
-### Requirement: A step refused for a seat waits in its process up to an hour
+### Requirement: The cause table decides how a run goes on
 
-Where the gate refuses, or a seat's limit cuts off, a read, a fix round or a step's call for a
-cause clearing without a person (such as a window, a reserve, or a role's or a mention's share),
-or the archive step for any cause, the run SHALL keep its claim and tree, and retry the gate
-for up to an hour from its first refusal, ending as a stop or lost claim requires on meeting
-one. After that, or where every seat the role draws on resets only after the hour, the run SHALL
-end without publishing.
+Where a cause below refuses or ends a model step between the worker's commit and the push, its
+row SHALL decide how the run goes on; the topmost row that holds wins.
+
+|Cause|Wait|Post|End|
+|-|-|-|-|
+|process dies|no|nothing|unpublished|
+|claim lost|no|message|lost-claim rules|
+|person's stop|no|receipt|stopped|
+|condition's stop|no|handoff|unpublished|
+|seat file removed|1 hour|handoff at end|unpublished|
+|needs a person|no|handoff|unpublished|
+|clears by itself|1 hour|nothing|unpublished|
+
+#### Scenario: A process that dies leaves the item to a new run
+
+- **WHEN** the process of a revision is killed while its read runs
+- **THEN** nothing is posted and nothing of the revision is published, and once the claim is free
+  the change request starts a new revision
+
+#### Scenario: A claim lost during the step takes the lost-claim path
+
+- **WHEN** a step that another change adds is checking the text of a run's description, and the
+  run's claim is found lost
+- **THEN** the run goes on as its rule for a lost claim has it, with that rule's message,
+  and the handoff and the deferral of *A run whose text its step refuses has failed
+  before it published* do not happen
+
+#### Scenario: A stop during the read pushes nothing and asks nobody
+
+- **WHEN** a stop is said on the item while the read's run is going
+- **THEN** the read's run is ended, nothing of the run is pushed, and no review is requested
+
+#### Scenario: A condition that stops the role ends a run between its steps
+
+- **WHEN** a stuck condition stops the role, one that clears when a trial run (its probe) succeeds,
+  while another run of the role waits for a seat for its read
+- **THEN** the run stops waiting once its Igor reads the stop, posts the handoff #228 requires, and
+  ends without publishing
+
+#### Scenario: A read with every seat under a condition ends as the role's stop ends it
+
+- **WHEN** a run's worker has committed, and the gate refuses the read because every seat the role
+  draws on is passed over for an open condition that clears by a probe
+- **THEN** those conditions stop the role, so the run ends without publishing, with no wait, and
+  posts the one handoff of a condition's stop
+
+#### Scenario: A read whose seat file is removed runs on another seat
+
+- **WHEN** a revision's read runs on a seat, and that seat's file is removed
+- **THEN** the read is ended with its changes discarded, and no handoff is posted while the run
+  waits
+- **AND** within the hour's wait the run reads again on another seat the role draws on, or else
+  ends without publishing, posts #171's handoff, releases its claim and defers nothing
+
+#### Scenario: A read whose run fails on its seat ends as a worker's run would
+
+- **WHEN** the gate admits a read on a seat, and the read's run is refused for that seat's
+  credential
+- **THEN** the Igor does what `stuck-conditions` requires for a worker's run refused that
+  way, and the run ends without publishing
+
+#### Scenario: An archive step that needs a person ends the run at once
+
+- **WHEN** phase two's read is recorded, and the archive step is refused its seat's credential
+- **THEN** the run ends without publishing, with no wait, and the Igor posts the handoff
+  `stuck-conditions` requires for a worker's run refused that way, where it requires one
+
+#### Scenario: A refused read posts nothing
+
+- **WHEN** a revision's worker has committed, and the budget gate refuses the read's run
+- **THEN** no review is requested, and nothing is posted on the pull request or on the item
+- **AND** the item is not deferred
+
+### Requirement: The cause of a step's end names what its run posts
+
+For the cause table's words (*The cause table decides how a run goes on*), the run SHALL post:
+
+- *message*: the lost-claim rules' own;
+- *receipt*: `work-claiming`'s, for a stop;
+- *handoff*, only as the run ends, deferring nothing: #228's for a condition's stop; #171's for a
+  removed seat file, saying that the item will be tried again; and for a cause that needs a
+  person, the one `seat-budget` or `stuck-conditions` requires for a worker so refused or failed,
+  if any.
+
+#### Scenario: A handoff waits for the end of the wait
+
+- **WHEN** a removed seat file ended a run's read, and the run gets another seat within the hour
+- **THEN** no handoff is posted
+
+#### Scenario: A read that waits while its role is stopped gets no handoff of its own
+
+- **WHEN** a merge of the base made a read due on an artifact, and open stuck conditions on the
+  role's seats then stop the role from taking items
+- **THEN** no cycle tries that read except as a probe, as `stuck-conditions`' *While a
+  condition stops the role, a resume is tried only as its probe* has it
+- **AND** on a cycle where that read is not the probe, the loop does not put it to the budget
+  gate, so there is no refusal and nothing is posted on its item
+
+### Requirement: A cause clears by itself while one seat needs no person
+
+A step's cause SHALL count as *clears by itself* where a bound on answering mentions refused it, a seat's limit
+cut it off, or at least one seat the role draws on is held back only by what ends without a
+person: a window, a reserve, the role's `budget_share`, a reading the Igor has yet to take, or
+another worker's run. It SHALL count as *needs a person* where every
+seat needs one, or where the step fails on
+its seat, as on a refused credential.
+
+#### Scenario: Seats that are only spent keep the wait silent
+
+- **WHEN** the gate refuses a read, and every seat the role draws on is spent until its usage
+  window resets
+- **THEN** no handoff is posted, because the reset ends the wait without a person
+
+#### Scenario: One spent seat among seats passed over keeps the wait silent
+
+- **WHEN** the gate refuses a read, one seat the role draws on lacks only headroom, and every
+  other is passed over for an open stuck condition
+- **THEN** no handoff is posted, and the run waits for the gate to admit the read on the seat
+  that lacked only headroom
+
+#### Scenario: A seat whose usage the Igor has yet to read keeps the wait silent
+
+- **WHEN** the gate refuses a read because a seat the role draws on is held back until the
+  Igor has read its usage again
+- **THEN** no handoff is posted, because the Igor's own next reading ends the wait
+
+### Requirement: A run waits for a seat in its process for up to an hour
+
+Where *The cause table decides how a run goes on* gives a run an hour, the run SHALL keep its
+claim and tree and retry the gate for up to an hour from the run's first refusal. It SHALL end
+without publishing after that hour, or at once where no seat the role draws on can come back
+within it without a person.
 
 #### Scenario: A seat that resets within the hour runs the read
 
@@ -2043,6 +2178,59 @@ end without publishing.
   seat the run's read used
 - **THEN** the refusal is one that clears without a person, and the run asks the gate again
   within the same hour
+
+#### Scenario: An archive step the budget refuses waits
+
+- **WHEN** phase two's read is recorded, and the budget gate refuses the archive step for a seat
+  at 100% of a window that resets within the hour
+- **THEN** the run waits holding its claim, and runs the archive step once the gate admits it
+
+#### Scenario: A removed seat file with no other seat ends the run at once
+
+- **WHEN** the file of the role's only seat is removed while phase two's archive step runs on it
+- **THEN** the run ends without publishing, with no wait, and posts #171's handoff
+
+#### Scenario: A second refusal does not start a new hour
+
+- **WHEN** a run waited 40 minutes for a seat for its read, and the gate later refuses its archive
+  step for a window that resets in 30 minutes
+- **THEN** the run ends without publishing at once, since only 20 minutes of its hour are left
+
+### Requirement: A stop publishes nothing, a lost claim offers earlier commits
+
+Where a step ends for a person's stop, the run SHALL push nothing and write to the state branch
+the texts it still holds in memory (its held store). Where it ends for a lost claim, the run SHALL go on as the lost-claim rules of this
+capability and `task-execution` have it, with the commits made before that step.
+
+#### Scenario: A claim lost during the fix round keeps the worker's commit
+
+- **WHEN** a first run's claim is found lost while its fix round runs
+- **THEN** the fix round's edits are discarded, and the run offers the worker's commit as a draft
+
+### Requirement: A fix round refused or cut off discards its read
+
+Where the gate refuses a fix round, or a cause of *The cause table decides how a run goes on* cuts
+it off, the run SHALL discard the fix round's edits and the read it answers. If the run gets a seat within its wait, it SHALL make that read
+again, and that read MAY have a fix round of its own.
+
+#### Scenario: A fix round cut off leaves no half-made edit
+
+- **WHEN** the read has reported findings, and a seat's limit cuts the fix round off after it
+  edited one file
+- **THEN** that edit and the read are discarded, and the run's tree holds only what the worker committed
+
+### Requirement: After the push, a condition's stop waits for a late finish
+
+Where #228's stop reaches a two-phase run after its push, the run SHALL post #228's handoff and make
+no other write. A late finish SHALL make the writes its run record still lists once the condition
+has cleared, and none before.
+
+#### Scenario: A role stopped after a phase two's push gets its title later
+
+- **WHEN** a condition that clears by a probe stops the role after a phase two pushed and before it
+  rewrote the title and body
+- **THEN** the run posts a handoff and ends, and the first cycle after the condition clears
+  rewrites the title and body from the run's record
 
 ### Requirement: A waiting run ends when its process is asked to stop
 
@@ -2079,16 +2267,16 @@ archive step, and each model step another change in force adds before a push.
 #### Scenario: A fix round is one of the run's model steps
 
 - **WHEN** a run's fix round runs on a seat, and that seat's file is removed
-- **THEN** #171 ends the fix round as it ends a worker on that seat, and the run waits under *A
-  step ended by a removed seat file waits for a seat*
+- **THEN** #171 ends the fix round as it ends a worker on that seat, and the run goes on as the cause
+  table's row for a removed seat file has it
 
 ### Requirement: A run that ends without publishing is started over
 
-A two-phase run that ends without publishing SHALL push nothing, defer nothing, post only a
-handoff `seat-budget`, `stuck-conditions` or #171 requires for its cause, and release its claim.
-Any Igor serving the role MAY then take the item for a new
-run, on a fresh branch where no pull request is open. A process that dies holding the claim
-leaves it to #242's *A process that takes over adopts or gives back every claim of its role*.
+A two-phase run that ends without publishing SHALL push nothing, defer nothing, post only the
+handoff *The cause table decides how a run goes on* gives its cause, if any, and release its
+claim. Any Igor serving the role MAY then take the item for a new run, on a fresh branch where no
+pull request is open. A process that dies holding the claim leaves it to #242's *A process that
+takes over adopts or gives back every claim of its role*.
 
 #### Scenario: A first run whose read waited past the hour is started over
 
@@ -2284,12 +2472,11 @@ its step refuses has failed before it published* says.
 
 ### Requirement: A step the gate still refuses costs the run and not the item
 
-Where the budget gate still refuses a step's call between a worker's end and the run's push, or
-a seat's limit cuts the call off, once the run's wait has ended or for a cause that needs a
-person, the step SHALL count
-neither as refusing a text nor as one that cannot be run. Where an earlier work of the run
-passed its step, the run SHALL push that work alone and post no handoff. Otherwise it SHALL end
-without publishing (*A run that ends without publishing is started over*).
+Where a cause of *The cause table decides how a run goes on* refuses or ends a call of a step that
+passes the run's texts, the step SHALL count neither as refusing a text nor as one that cannot be
+run. Where an earlier work of the run passed its step, and
+the table's cause is *seat file removed*, *needs a person* or *clears by itself*, the run SHALL
+push that earlier work alone and post no handoff, an exception to the table.
 
 #### Scenario: A seat at its limit during the step defers nothing
 
@@ -2305,26 +2492,6 @@ without publishing (*A run that ends without publishing is started over*).
   is at 100% of a window
 - **THEN** the run pushes the first work's commit with its passed texts and nothing of
   the second work, and posts no handoff on the item
-
-#### Scenario: A refused call after a read ends as a refused read does
-
-- **WHEN** a change in force puts a step before the run's push, the read made after a fix round
-  has ended, and the gate refuses a call of that step for the hour the run waits
-- **THEN** the run ends without publishing and posts nothing, as *A read the budget does not
-  admit waits, with nothing posted* has it for a refused read
-
-### Requirement: A step that a stop or a lost claim ends has not refused the text
-
-Where a person's stop or the loss of the run's claim ends such a step before it has passed
-or refused a text, the step SHALL count neither as one that refused the text nor as one that cannot be
-run, and the run SHALL go on as the rule for that stop or that lost claim has it.
-
-#### Scenario: A claim lost during the step takes the lost-claim path
-
-- **WHEN** a run's step is passing its description, and the run's claim is found lost
-- **THEN** the run goes on as its rule for a lost claim has it, with that rule's message,
-  and the handoff and the deferral of *A run whose text its step refuses has failed
-  before it published* do not happen
 
 ### Requirement: The worker's work is pushed after its read
 
@@ -2342,8 +2509,8 @@ last read that is due is recorded, with the read's commit and any archive commit
 A run that opens a pull request SHALL open it after its push, once it has tried to file and link
 any follow-up issues. It SHALL open it as a draft where the role's `allow` lacks `pr` or another
 rule in force makes it a draft, as a lost claim does, and otherwise ready for review. Except on a
-lost claim's draft, it SHALL then request review (*Review is requested only from those whose
-review counts*).
+lost claim's draft or after a failed filing, it SHALL then request review (*Review is requested
+only from those whose review counts*).
 
 #### Scenario: A recorded read opens the pull request ready
 
@@ -2371,55 +2538,12 @@ a `check` row with `met: true` that names the repository.
   repository offers no draft pull requests and naming the branch it pushed
 - **AND** a `check` row under the role's drafts cure key holds the repository's name
 
-### Requirement: A stop or a lost claim after the worker's commit ends the step under way
-
-Where a stop is said, or the claim is lost, after the worker's commit and before the run's
-push, the loop SHALL end the read, the fix round or the archive step then running and discard
-that step's changes. After a stop the run SHALL push nothing, as a stop publishes nothing, and write what its held store
-keeps, leaving out the step the stop cut off; after
-a lost claim it SHALL go on as the lost-claim rules of this capability and `task-execution` have
-it, with the commits made before that step.
-
-#### Scenario: A stop during the read pushes nothing and asks nobody
-
-- **WHEN** a stop is said on the item while the read's run is going
-- **THEN** the read's run is ended, nothing of the run is pushed, and no review is requested
-
-### Requirement: A step ended by a removed seat file waits for a seat
-
-Each model step SHALL count as a worker for #171's *A removed seat file always takes effect*.
-Where that ends a later step, the run SHALL discard the step's changes and wait as a
-refused step does; with no other seat left, it SHALL end at once, save at the archive step,
-which waits out its hour as a refused archive step does. Only where the run then ends without publishing
-SHALL the Igor post #171's handoff, saying the item will be tried again, and release the claim,
-deferring nothing.
-
-#### Scenario: A read whose seat file is removed runs on another seat
-
-- **WHEN** a revision's read runs on a seat, and that seat's file is removed
-- **THEN** the read is ended with its changes discarded, and no handoff is posted while the run
-  waits
-- **AND** within the hour's wait the run reads again on another seat the role draws on, or else
-  ends without publishing, posts #171's handoff, releases its claim and defers nothing
-
-#### Scenario: An archive step whose seat file is removed waits like any step
-
-- **WHEN** phase two's archive step runs on a seat, and that seat's file is removed
-- **THEN** the step's changes are discarded and the run waits for another seat
-
-#### Scenario: A run whose archive step is refused for budget during its seat wait keeps waiting
-
-- **WHEN** a removed seat file ended phase two's archive step, and on another seat the gate
-  refuses the archive step for spent headroom
-- **THEN** the run keeps waiting within the same hour, as for any refused archive step, and past
-  the hour ends without publishing
-
 ### Requirement: A run that loses its claim before its pull request opens offers its work as a draft
 
 After a lost claim, a run whose pull request is not yet open SHALL open it as a draft
 with no reviewers, as `task-execution`'s *Work finished before a claim is lost is offered, not
 discarded* publishes a lost claim's work, even where a read is due or `allow` lists `pr`, an
-exception to the opening rule of *The worker's work is pushed after its read*.
+exception to *The worker's work is pushed after its read*.
 
 #### Scenario: A first run that loses its claim after its read still offers its work
 
@@ -2616,8 +2740,7 @@ read before its push.
 ### Requirement: The loop starts a separate run for the consistency read
 
 Where a read is due, the loop SHALL start a separate run that only makes the read and edits
-nothing, on the run's committed tree. One read precedes the push, or two where the fix round
-ran. After its last read, the loop SHALL have spec-check's script compute the
+nothing, on the run's committed tree. After its last read, the loop SHALL have spec-check's script compute the
 `Spec-check:` value for the tree as it then stands, and SHALL put it on the read's commit. That
 commit holds only what the fixing run changed, and is empty where there was none.
 
@@ -2720,8 +2843,8 @@ under `openspec/` on that branch, and not only that pull request's diff.
 ### Requirement: Each later step starts with an empty outbox
 
 Before a read, a fix round or an archive step starts in a run's tree, the loop SHALL read what the
-outbox holds, the one directory every step of the run writes its files to, and empty it, so that
-each step starts with an empty outbox, as `task-execution` (#175) has a worker start.
+outbox holds, the one directory every step of the run writes its files to, and empty it of all but
+what #175 has the Igor place there itself, such as the worker's index copy under `igor serve`.
 
 #### Scenario: The fix round does not see the worker's files
 
@@ -2754,26 +2877,6 @@ SHALL start no second fix round.
 
 - **WHEN** the first read reports no finding
 - **THEN** the loop starts no fix round and no second read
-
-### Requirement: A read the budget does not admit waits, with nothing posted
-
-Where the budget gate refuses a read or the fix round, or a seat's limit cuts either off, the
-loop SHALL discard the attempt, with any edit the fix round made, and the run SHALL wait as *A
-step refused for a seat waits in its process up to an hour* has it. While it waits and as it
-ends, the run SHALL request no review, defer nothing and post nothing, save a handoff where *A
-refused read waits in silence only where the wait ends by itself* has one posted.
-
-#### Scenario: A refused read posts nothing
-
-- **WHEN** a revision's worker has committed, and the budget gate refuses the read's run
-- **THEN** no review is requested, and nothing is posted on the pull request or on the item
-- **AND** the item is not deferred
-
-#### Scenario: A fix round cut off leaves no half-made edit
-
-- **WHEN** the read has reported findings, and a seat's limit cuts the fix round off after it
-  edited one file
-- **THEN** that edit is discarded, and the run's tree holds only what the worker committed
 
 ### Requirement: A call admitted with the run before it may spend into the reserve
 
@@ -2856,7 +2959,7 @@ the reserve* where:
 - **WHEN** the gate admits a read on a seat, and the seat's usage, as observed before the
   fix round, is at 100% of a window
 - **THEN** the gate refuses the fix round on that seat, the finished read is discarded with it, and the run
-  waits, as *A read the budget does not admit waits, with nothing posted* has it
+  waits, as *A run waits for a seat in its process for up to an hour* has it
 
 #### Scenario: A fix round does not run on a seat with no reading of a window
 
@@ -2875,9 +2978,9 @@ the reserve* where:
 
 Where a seat's reading is at or past its reserve line, the gate SHALL refuse a two-phase run's
 next model step on that seat as it would a new run, unless *A call admitted with
-the run before it may spend into the reserve* admits the step. A run refused for the hour it
-may wait ends unpublished, so the line ends work an item's run has begun: an exception to #143's
-*Reaching the line ends no worker run under way*, read as covering an item's whole run.
+the run before it may spend into the reserve* admits the step. By *The cause table decides how a run goes on*, reaching the line
+can then end work a run has begun: an exception to #143's *Reaching the line ends no worker run
+under way*, if that rule covers an item's whole run.
 
 #### Scenario: The read is a new run for the gate
 
@@ -2920,66 +3023,6 @@ request* says.
   the item
 - **THEN** no later cycle runs the read until someone answers the handoff
 
-### Requirement: A refused read waits in silence only where the wait ends by itself
-
-A run whose read, fix round, archive step or step's call the gate refuses SHALL post no
-handoff where a mention bound refused it, or a seat is held back only by what ends without a
-person. Where every seat needs a person, or the step fails on its
-seat, the Igor SHALL do only what `seat-budget` and `stuck-conditions` require for a worker
-so refused or failed, and the run ends without publishing at once, unless the refused step is
-the archive step, which waits first.
-
-#### Scenario: Seats that are only spent keep the wait silent
-
-- **WHEN** the gate refuses a read, and every seat the role draws on is spent until its usage
-  window resets
-- **THEN** no handoff is posted, because the reset ends the wait without a person
-
-#### Scenario: One spent seat among seats passed over keeps the wait silent
-
-- **WHEN** the gate refuses a read, one seat the role draws on lacks only headroom, and every
-  other is passed over for an open stuck condition
-- **THEN** no handoff is posted, and the run waits for the gate to admit the read on the seat
-  that lacked only headroom
-
-#### Scenario: A seat whose usage the Igor has yet to read keeps the wait silent
-
-- **WHEN** the gate refuses a read because a seat the role draws on is held back until the
-  Igor has read its usage again
-- **THEN** no handoff is posted, because the Igor's own next reading ends the wait
-
-#### Scenario: A read with every seat under a condition is handed off as a worker's run is
-
-- **WHEN** a run's worker has committed, and the gate refuses the read because every seat
-  the role draws on is passed over for an open stuck condition
-- **THEN** the Igor posts on the item the handoff `seat-budget` requires for a worker's run
-  the gate refuses for that cause, where it requires one, and the run ends without publishing
-
-#### Scenario: A read whose run fails on its seat ends as a worker's run would
-
-- **WHEN** the gate admits a read on a seat, and the read's run is refused for that seat's
-  credential
-- **THEN** the Igor does what `stuck-conditions` requires for a worker's run refused that
-  way, and the run ends without publishing
-
-#### Scenario: A read that waits while its role is stopped gets no handoff of its own
-
-- **WHEN** a merge of the base made a read due on an artifact, and open stuck conditions on the
-  role's seats then stop the role from taking items
-- **THEN** no cycle tries that read except as a probe, as `stuck-conditions`' *While a
-  condition stops the role, a resume is tried only as its probe* has it
-- **AND** on a cycle where that read is not the probe, the loop does not put it to the budget
-  gate, so there is no refusal and nothing is posted on its item
-
-#### Scenario: An archive step no seat can run ends the run after the hour
-
-- **WHEN** phase two's read is recorded, and the gate refuses the archive step because every
-  seat the role draws on is passed over for an open stuck condition
-- **THEN** the run waits within the hour as *The archive step is budgeted and confined to
-  `openspec/`* has it, and where the gate still refuses it then, ends without publishing
-- **AND** the Igor posts on the item the handoff `seat-budget` requires for a worker's run
-  refused for that cause, where it requires one
-
 ### Requirement: The loop's own checks run nothing from the worker's tree
 
 For its read, archive and trailer checks on a tree a worker wrote, the loop SHALL run the
@@ -2996,11 +3039,11 @@ directory the loop SHALL keep outside the tree.
 
 ### Requirement: A read that could not be made is retried, with nothing posted
 
-Where a consistency read ends without writing its findings, and neither the budget, its seat nor a
-cut-off from outside ended it, or where spec-check's script fails to run, the two-phase run SHALL
-end without publishing. A later run then repeats everything, the
-worker's work included. Where the script fails, the loop SHALL record that in the execution log
-under the cure key `instance:<role>@<host>:spec-check`, except under `igor run`.
+Where a consistency read ends without writing its findings, and no cause of *The cause table
+decides how a run goes on* ended it, or where spec-check's script fails to run, the two-phase run
+SHALL end without publishing. A later run then repeats everything, the worker's work included.
+Where the script fails, the loop SHALL record that in the execution log under the cure key
+`instance:<role>@<host>:spec-check`, except under `igor run`.
 
 #### Scenario: A missing spec-check holds no item back
 
@@ -3013,8 +3056,7 @@ under the cure key `instance:<role>@<host>:spec-check`, except under `igor run`.
 
 #### Scenario: A read's run that ends without a report is tried again
 
-- **WHEN** the read's run ends without writing its findings, neither the budget nor a cut-off
-  from outside ended it, and no change in force flags a run for ending so (#216 would, once
+- **WHEN** the read's run ends without writing its findings, no cause of the table ended it, and no change in force flags a run for ending so (#216 would, once
   in force)
 - **THEN** the item is not deferred, and a later run makes the read again
 
@@ -3071,4 +3113,3 @@ name that branch and say that the branch has no pull request.
 - **WHEN** the same happens to a revision, whose pull request is open
 - **THEN** the handoff names the error the same way, and does not say that the branch has no pull
   request
-

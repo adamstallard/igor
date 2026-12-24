@@ -170,11 +170,11 @@
   controls. The fourth, the unreadable file, is kept with them so that a phase-one run stops
   wherever any other run stops on a path the worker left: #175 applies all four to every
   changed path, and a phase-one run that holds its claim is stopped by the four wherever a run of any other kind that holds its claim is. A phase-one run never commits a
-  path phase one drops. After a lost claim an unreadable file stops no run, phase-one or other: under #120's rules for a lost claim, the run leaves it out and names it in the message it posts on finding its claim lost, because #120 refuses an unreadable path only for a run that holds its claim; this is an exception to #175's scenario *A file the worker made unreadable is not dropped*, whose line that no artifact is published without the file assumes a held claim.
+  path phase one drops. After a lost claim a nested repository stops no run, as #175 has it, and neither does an unreadable file: under #120's rules for a lost claim, the run leaves it out and names it in the message it posts on finding its claim lost, because #120 refuses an unreadable path only for a run that holds its claim; leaving the file out is an exception to #175's scenario *A file the worker made unreadable is not dropped*, which has no artifact published without the file and assumes a held claim.
   Rejected: dropping the path and publishing, which reads nothing from it but would make a
   phase-one run the one kind of run that publishes past those stops.
   Evidence: [#175's *The Igor reads no file on the worker's behalf through a link*](https://github.com/adamstallard/igor/blob/99ba4cf662f95efe49755544337acc25cbbb2e94/openspec/changes/worker-user/specs/task-execution/spec.md#L209-L271) at commit 99ba4cf6 says "A changed path beneath a link, or with more than one hard link, SHALL stop the run", and its scenario *A file the worker made unreadable is not dropped* stops the run on a file the Igor cannot read
-  Evidence: [#175's *Nothing the worker writes is executed by the Igor*](https://github.com/adamstallard/igor/blob/99ba4cf662f95efe49755544337acc25cbbb2e94/openspec/changes/worker-user/specs/task-execution/spec.md#L160-L208) at commit 99ba4cf6 says "A changed nested repository with working content SHALL stop the run, naming it"
+  Evidence: [#175's *Nothing the worker writes is executed by the Igor*](https://github.com/adamstallard/igor/blob/a190efb903c4515f4b149c99df757b794720a488/openspec/changes/worker-user/specs/task-execution/spec.md#L159) at commit a190efb9 says "A changed nested repository with working content SHALL stop a run that holds its claim"
   Evidence: [#120's *A path execution cannot read is never silently omitted*](https://github.com/adamstallard/igor/blob/e76bfbeb6c85472f228f954bdc7f8f35bb273cd3/openspec/changes/rename-arrives-whole/specs/task-execution/spec.md#L3-L9) at commit e76bfbeb says a run with an unreadable path "SHALL publish nothing for that run ... and SHALL hand the item off naming the path. Where the claim was lost, the loss rules SHALL govern, their message naming the path"
 - **Rationale: A first run starts a fresh branch where a pushed branch has no pull request.**
   A branch a run pushed without opening its pull request, as a drafts handoff, an error in the
@@ -199,21 +199,26 @@
   Rejected: ending the run with a pull request open, which leaves its title and body unwritten
   and asks no reviewer to look.
   Evidence: the consistency review of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at commit a33d761e, split among five readers, found that the handoff ended the run on an open pull request with no review requested.
-- **Rationale: A step ended by a removed seat file waits for a seat.**
+- **Rationale: The cause table decides how a run goes on.**
+  A refusal means the same thing at whichever step it comes, so one table answers for every step
+  between the worker's commit and the push. Rules kept per step gave the same cause different ends:
+  a refused archive step waited an hour for a seat only a person could bring back, while a read
+  refused for the same cause ended at once.
+  The rows are ordered so that a cause which ends the run even if a seat frees comes before one
+  that a free seat cures. A wait therefore serves only a cause that can end by itself.
+  An archive step that needs a person ends its run at once, and the start-over costs one worker run.
+  Waiting would hold a worker slot for an hour and then cost that run anyway, unless a person
+  acted within the hour.
   A removed seat file ends the step running on it, as #171's *A removed seat file always takes
-  effect* requires of every worker, while the Igor itself keeps running; each model step counts
-  as a worker there, the archive step included. The wait ends when the gate finds another seat the role draws on, with no person
-  needed, so the run waits in its process for another seat as a refused step does,
-  posting nothing meanwhile. Only where the run then ends without publishing does the Igor post
-  #171's handoff, before it releases the claim, and that handoff defers nothing. Posted at once,
-  the handoff would say the item will be tried again while the same run might still find a seat
-  and publish, leaving a handoff beside published work.
-  Where no other seat is left, nothing ends the wait but a person, so the run ends at once, save
-  at an archive step, which waits out its hour as any refused archive step does.
-  Rejected: counting a step a removed seat file ended as a kill, which posts nothing, and leaves
-  #171's handoff unposted; and letting the run go on with the change unarchived after a removed
-  seat file ended its archive step, since the seat's loss says
-  nothing about the change and another seat usually runs the step within the hour.
+  effect* requires of every worker, while the Igor itself keeps running, and another seat the role
+  draws on can run the step with no person needed. Its handoff waits for the run's end, since
+  posted at once it would say the item will be tried again while the same run might still find a
+  seat and publish, leaving a handoff beside published work.
+  Rejected: a rule for each step, for the differing ends described; counting as a kill a step that a removed
+  seat file ended, since a kill posts nothing, so #171's handoff would never appear; and publishing
+  with the change unarchived where the archive step is refused, since the refusal says nothing
+  about the change.
+  Evidence: the consistency read of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at 6f89acfc found the archive step's rule and the other steps' rules contradicting each other on such a cause, and no rule for a condition's stop reaching a run between two steps.
   Evidence: [#171's seat-budget spec at commit 5b83ea47](https://github.com/adamstallard/igor/blob/5b83ea47/openspec/changes/seat-files/specs/seat-budget/spec.md) ends every worker using a removed seat and hands off its item.
 - **Rationale: A two-phase run ends in the process that started it.**
   A start-over costs one worker run; cross-cycle finishing required a lifecycle across processes
@@ -226,7 +231,7 @@
   Rejected: finishing a run in a later cycle from a held store and an open record, for the
   contradictions described.
   Evidence: the split reads of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) from commit d153540c to 377d5ed8 each found new contradictions in that lifecycle, among them a holder rule too narrow after a takeover and too wide for two checkouts on a host, and an end row written while waiting that conflicts with #188's and #189's rows.
-- **Rationale: A step refused for a seat waits in its process up to an hour.**
+- **Rationale: A run waits for a seat in its process for up to an hour.**
   After a run's worker, the gate refuses its fix round, its archive step, the read after either or a step's call
   for causes such as a seat at 100% of a window, a seat with no usage figures, a removed seat file, or a seat
   #242 passes over because another of the role's workers is running on it, since
@@ -373,12 +378,6 @@
   credential failure on a seat other than the failing one, so that seat's condition never opens.
   Evidence: the consistency read, split among several readers, of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at 7ad5939c found no rule for which seat the outcome row names once steps run on several seats, and the read at 971a78a7 found that `main`'s `observes` (`src/conditions.ts`) counts a row toward a seat's condition only where the row names that seat.
 - **Rationale: The archive step is budgeted and confined to `openspec/`.**
-  An archive step the gate refuses, for any cause, waits as any refused step does, and the run
-  ends without publishing past the wait. One rule for every refusal of the archive step
-  replaces three that gave three outcomes for an archive step refused while the role's seats were
-  held back: a
-  mention's share let the run go on unarchived, the archive rule requested review with the
-  change open, and a removed seat file's wait kept waiting.
   The archive step and the read after the archive are admitted with the model run before them,
   as the fix round is, so a reserve that the fix round spent into does not then refuse them and
   throw the run's finished work away.

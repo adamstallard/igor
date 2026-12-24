@@ -16,8 +16,8 @@ stop any run.
 
 ### Requirement: Phase one names each change it does not carry
 
-The Igor SHALL name each change a phase-one artifact does not carry. On a first run it SHALL
-name them in the artifact's body. On a revision that keeps its claim, the Igor SHALL name them
+The Igor SHALL name each change a phase-one artifact does not carry. On a first run,
+`two-phase-workflow`'s *Phase one publishes a specification and nothing else* says where. On a revision that keeps its claim, the Igor SHALL name them
 in its own reply on the artifact, and on a revision that lost its claim, in its own message on
 the item instead.
 
