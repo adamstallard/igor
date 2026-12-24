@@ -10,21 +10,22 @@
       `design.md`, including any that contradicts it, and change the design before the code where
       one does. Done on 2026-10-18: `design.md`, *Measurements*. 6.2 changed the kill (proposal,
       decision 27) and 6.5 the sudoers file (decision 28).
-- [ ] 0.3 Under the cure key `instance:<role>@<host>:sudoers`, `<host>` being the host's name, record each failed `sudo` spawn of the
-      worker, and each refused token-free `sudo -n -u <worker> true` check that runs before a
-      spawn, a later `claude -p`, one of #189's checks or a kill (5.8 and 4.1). A refused check
-      before the metadata probe, or at process exit, is not recorded there. A cure key is the key
-      `condition-backoff` (#101) records a failure under. #101's code on `main` has scopes for a
-      role, a seat and an Igor; add the instance scope, a role's `igor serve` processes, as
-      `stuck-conditions`' *A failed worker spawn is a condition on its instance* states it; an
-      `igor run` of the role is not in it, nor the role's `igor serve` on another host. Each run row, in `src/budget.ts`, names its instance.
-      While the condition is open, the instance runs the check at each cycle's start, takes no
-      probe item, and appends a condition row only where a passing check clears the condition. The
-      stop names the sudoers line for `igor-worker-<role>` and the host as the cure. The Igor does not exit when
-      the condition opens (#82). Tests: one per scenario of that requirement and of *A sudoers
-      condition clears only on a passing check at a cycle's start*, and for the instance scope and
-      the exception in the two `MODIFIED` requirements of `stuck-conditions` (proposal, decisions
-      31 and 53)
+- [ ] 0.3 Under the cure key `instance:<role>@<host>:sudoers`, `<host>` being the host's name,
+      record each failed `sudo` spawn of the worker, and each refused token-free `sudo -n -u
+      <worker> true` check that runs before a spawn, a later `claude -p`, one of #189's checks or
+      a kill (5.8 and 4.1). A refused check before the metadata probe, or at process exit, is not
+      recorded there. A cure key is the key `condition-backoff` (#101) records a failure under.
+      #101's code on `main` has scopes for a role, a seat and an Igor; add the instance scope, a
+      role's `igor serve` processes, as `stuck-conditions`' *A failed worker spawn is a condition
+      on its instance* states it; an `igor run` of the role is not in it, nor the role's `igor
+      serve` on another host. Each run row, in `src/budget.ts`, names its instance. While the
+      condition is open, the instance runs the check at each cycle's start, takes no probe item,
+      and appends a condition row only where a passing check clears the condition. The stop names
+      the sudoers line for `igor-worker-<role>` and the host as the cure. The Igor does not exit
+      when the condition opens (#82). Tests: one per scenario of *A failed worker spawn is a
+      condition on its instance*, of *A sudoers condition clears only on a passing check at a
+      cycle's start* and of *A cycle-start check is logged only where it clears the condition*
+      (proposal, decisions 31 and 53)
 - [ ] 0.4 #137 (`carry-what-a-tree-holds`) is built before this change (issue #204). Build 3.3's
       publishing of a changed link as a link, and 3.1's publishing of a changed gitlink as a
       pointer, on #137's code. If #137 has not merged when gate two starts, stop and ask Adam.
@@ -61,6 +62,12 @@
       or `token_command`, any of them free, so a lore commit could route the App's key to a
       worker as its seat token; #171 fixes each seat's source. #217 adds `rememberSecret`, which
       1.9 calls. If either has not merged when gate two starts, stop and ask Adam.
+- [ ] 0.13 If #125 (`carry-only-what-happened`) has merged, move its hash of each changed file
+      behind this change's checks: `changes()` hashes a file only after the kill (4.1) and 3.3's link
+      and hard-link checks, and hashes the bytes it reads through 3.4's opened descriptor, never by
+      giving git the file's path. Test: a changed file with a link count of 2 stops the run and is
+      never hashed. If #125 has not merged, file an issue asking it to hash that way, and link it
+      here.
 
 ## 1. Starting the worker as another user
 
@@ -68,23 +75,23 @@
       the unit passes as `%i`, joined as given; `run` never runs the worker as a worker user.
       `igor.config.yaml` gains no key for it. Tests: `serve generalist` gives
       `igor-worker-generalist`; `serve code-review` gives `igor-worker-code-review`.
-- [ ] 1.2 Under `serve`, `claudeWorker` spawns
-      `sudo --non-interactive --user=<worker> --preserve-env=<names> -- /usr/bin/env PATH=<path> <claude> …`.
-      `<names>` is every variable `workerEnv` built except `PATH` and `HOME`, and `<claude>` is
-      the absolute path the Igor resolves on its own `PATH`. The worker's own flags are
-      unchanged, and so are `detached` and the stdio pipes, except that the prompt and the
-      system prompt leave the arguments (1.7). Where #174's code is built (0.10), the same `sudo`
-      call first runs #174's reset of `~/.claude` and `~/.claude.json` and then execs `claude`,
-      so the reset runs as the worker user with nothing else between it and the call. Before that
-      `sudo` call, the Igor makes 4.1's kill.
+- [ ] 1.2 Under `serve`, `claudeWorker` spawns `sudo --non-interactive --user=<worker>
+      --preserve-env=<names> -- /usr/bin/env PATH=<path> <claude> …`. `<names>` is every variable
+      `workerEnv` built except `PATH` and `HOME`, and `<claude>` is the absolute path the Igor
+      resolves on its own `PATH`. The worker's own flags are unchanged, and so are `detached` and
+      the stdio pipes, except that the prompt and the system prompt leave the arguments (1.7).
+      Where #174's code is built (0.10), the same `sudo` call first runs #174's reset of
+      `~/.claude` and `~/.claude.json` and then execs `claude`, so the reset runs as the worker
+      user with nothing else between it and the call. Before that `sudo` call, the Igor makes
+      4.1's kill.
 - [ ] 1.3 Under `run`, the spawn is what it is today, as the Igor's own user, with the token in
       `IGOR_RUN_TOKEN` as the seat's token in the worker's environment (proposal, decision 24;
       #171 defines the seat).
 - [ ] 1.4 Every other `claude -p` the Igor starts with a tree as its working directory goes
       through 1.2's spawn, with the same environment rules. So does each of #153's model steps
-      that has no tree, such as one writing a pull request description or a reply: it runs as
-      the worker user in an empty directory the Igor makes under `/var/lib/igor/trees/<role>`,
-      named `igor-step-<id>`, with its system prompt file in its `-prompt` sibling, and the Igor removes
+      that has no tree, such as one writing a pull request description or a reply: it runs as the
+      worker user in an empty directory the Igor makes under `/var/lib/igor/trees/<role>`, named
+      `igor-step-<id>`, with its system prompt file in its `-prompt` sibling, and the Igor removes
       both when it exits (proposal, decision 58). Triage and #174's startup skills check do not;
       they run as the Igor with a seat's token in their environment (proposal, decision 21) and
       take their prompt as 1.7 says. Build one wrapper, `runAsWorker(argv, env, cwd)`, that every
@@ -102,16 +109,18 @@
       service user (2.5; proposal, decision 12). If #153 has not merged, the issue 0.5 files
       asks for this too.
 - [ ] 1.7 Every `claude -p` the Igor starts takes its prompt on stdin, its system prompt from
-      `--system-prompt-file`, and any text appended to it from `--append-system-prompt-file`: `claudeWorker` (`src/execute.ts`), `runClaude` (`src/triage.ts`),
+      `--system-prompt-file`, and any text appended to it from `--append-system-prompt-file`:
+      `claudeWorker` (`src/execute.ts`), `runClaude` (`src/triage.ts`),
       #143's seat probe and #174's startup check where those are built. `runUsage` is not among
-      them: task 1.10 removes it. The Igor writes the system prompt file before the spawn and removes it after the
-      process exits. For a process running as the worker user, it goes in a directory the Igor
-      owns beside the tree, `<tree>-prompt`, mode `2750`, group the worker user's primary group, so the worker user can
-      read it and not write it; never in the tree or the
-      outbox. For a process running as the Igor, it goes in a directory only the Igor can read. Build after measurement 6.9, which confirmed that `claude -p` reads its prompt from stdin. Tests: each call's argv holds no prompt, no `--system-prompt` and
-      no `--append-system-prompt`;
-      the prompt arrives on stdin; the file exists during the call and not after it, also when
-      the call fails.
+      them: task 1.10 removes it. The Igor writes the system prompt file before the spawn and
+      removes it after the process exits. For a process running as the worker user, it goes in a
+      directory the Igor owns beside the tree, `<tree>-prompt`, mode `2750`, group the worker
+      user's primary group, so the worker user can read it and not write it; never in the tree or
+      the outbox. For a process running as the Igor, it goes in a directory only the Igor can
+      read. Build after measurement 6.9, which confirmed that `claude -p` reads its prompt from
+      stdin. Tests: each call's argv holds no prompt, no `--system-prompt` and no
+      `--append-system-prompt`; the prompt arrives on stdin; the file exists during the call and
+      not after it, also when the call fails.
 - [ ] 1.8 Every temporary file the Igor creates under `/tmp` goes in a `0700` directory only it
       can read, never directly in `/tmp`, which the workers share with it under the unit. Test: each
       temporary file's directory has mode `0700` and the Igor's owner.
@@ -119,14 +128,15 @@
       `rememberSecret` (#217) before the spawn. Under `serve` those are the seat's token, which
       #217's `resolveToken` already registers, and a forwarded proxy URL's user info, which
       #217 registers in `workerEnv`, so only a test is owed for each; #189's checks get no
-      secret except that user info, with the proxy settings (proposal, decisions 41 and 47). Keep `SSH_AUTH_SOCK`, `GPG_AGENT_INFO` and any
-      other agent socket variable out of every environment the Igor builds for a worker, a
-      model step or a check; `workerEnv` on `main` already passes neither of those two. A secret shorter than 8 characters fails the run, naming its source, and nothing is
-      spawned. If #217 has not merged, stop and ask Adam: this task calls its code. Tests: with
-      `SSH_AUTH_SOCK` and `GPG_AGENT_INFO` set in the Igor's environment, neither is in the
-      environment of a worker, a model step or a check, in either mode; a seat token quoted in
-      the worker's output is `[redacted]` in the stored transcript; a 7-character seat token
-      starts no worker.
+      secret except that user info, with the proxy settings (proposal, decisions 41 and 47). Keep
+      `SSH_AUTH_SOCK`, `GPG_AGENT_INFO` and any other agent socket variable out of every
+      environment the Igor builds for a worker, a model step or a check; `workerEnv` on `main`
+      already passes neither of those two. A secret shorter than 8 characters fails the run,
+      naming its source, and nothing is spawned. If #217 has not merged, stop and ask Adam: this
+      task calls its code. Tests: with `SSH_AUTH_SOCK` and `GPG_AGENT_INFO` set in the Igor's
+      environment, neither is in the environment of a worker, a model step or a check, in either
+      mode; a seat token quoted in the worker's output is `[redacted]` in the stored transcript; a
+      7-character seat token starts no worker.
 - [ ] 1.10 Remove the live `/usage` read (proposal, decision 40; #143's decision 37):
       `readUsage`, `runUsage`, `hasSubscription` and `parseUsage` in `src/budget.ts`, and the
       paths of `chooseSeat`, `budgetGate` and `renderBudget` that take a live reading through
@@ -148,10 +158,11 @@
       the tree with `--git-dir` and `--work-tree`, so a `.git` the worker replaced is never read
       by the Igor. Under `run`, the git directory stays inside the tree and the
       index is not copied.
-- [ ] 2.4 The sweep's name rule, which decides which sibling paths belong to a tree, takes `<tree>-git` and `<tree>-prompt` as it takes `<tree>-outbox`, and also a tree-less model step's
-      `igor-step-<id>` directory and its `-prompt` sibling (1.4), and the startup
-      sweep removes every system prompt file 1.7 left, beside a tree or in 1.7's directory only the Igor can
-      read. Test: a system prompt file left by a crash is gone after the next start.
+- [ ] 2.4 The sweep's name rule, which decides which sibling paths belong to a tree, takes
+      `<tree>-git` and `<tree>-prompt` as it takes `<tree>-outbox`, and also a tree-less model
+      step's `igor-step-<id>` directory and its `-prompt` sibling (1.4), and the startup sweep
+      removes every system prompt file 1.7 left, beside a tree or in 1.7's directory only the Igor
+      can read. Test: a system prompt file left by a crash is gone after the next start.
 - [ ] 2.4a Under `serve`, provision every tree, outbox and `<tree>-git` under
       `/var/lib/igor/trees/<role>`, never under the unit's `/tmp`, with 2.1's groups and modes,
       and have the startup sweep look only in that directory. Test: a sweep of role `dev` leaves
@@ -169,41 +180,42 @@
       call as the service user, from `skills_dir`, and gives the rules and the pass token it
       prints to the prose pass in its prompt; the prose pass edits the tree and writes the
       message. Neither step stages or signs. Bug-hunter's triage, on the model #153 pins, then
-      runs on the prose pass's diff; a diff it skips gets no further iteration, and any other
-      gets one more. The Igor's code may stage more than once, such as before prose's first call
-      and after the answers to #153's cold read, always in the git directory's own index, never
-      the copy. Before every staging, every model step started so far has exited, the Igor has
-      killed every process the worker user owns (4.1), and 3.3's checks have passed (proposal, decision 32). After the last
-      staging, the Igor runs, as the service user and from `skills_dir`, prose's second call
-      with that token and bug-hunter's minting script, both against that staging's tree, the
-      tree 3.2 records and publishes. The Igor runs all three calls, prose's two and bug-hunter's minting script, with `GIT_DIR`,
-      `GIT_WORK_TREE` and `GIT_INDEX_FILE` naming its own git directory, the tree and its own
-      index.
+      runs on the prose pass's diff; a diff it skips gets no further iteration, and any other gets
+      one more. The Igor's code may stage more than once, such as before prose's first call and
+      after the answers to #153's cold read, always in the git directory's own index, never the
+      copy. Before every staging, every model step started so far has exited, the Igor has killed
+      every process the worker user owns (4.1), and 3.3's checks have passed (proposal, decision
+      32). After the last staging, the Igor runs, as the service user and from `skills_dir`,
+      prose's second call with that token and bug-hunter's minting script, both against that
+      staging's tree, the tree 3.2 records and publishes. The Igor runs all three calls, prose's
+      two and bug-hunter's minting script, with `GIT_DIR`, `GIT_WORK_TREE` and `GIT_INDEX_FILE`
+      naming its own git directory, the tree and its own index.
 - [ ] 2.6 Tests on a real clone, run as one user: the modes and group after provisioning; status
       read against the git directory's index reports a `git rm` and a `git mv` made with
       `GIT_INDEX_FILE` set to the copy; a file marked skip-worktree or assume-unchanged in the
-      copy is still read as changed; a `.git` file in the tree pointing elsewhere does not change what the
-      Igor reads; the sweep removes a stranded `-git` directory; a file marked unchanged in the
-      copy is in the tree 2.5 stages; edits by both #153 steps are in the last staged tree, and
-      nothing is staged while a model step runs; a staging before prose's first call and one
-      after the cold read's answers each follow a kill of every process the worker user owns and 3.3's checks, and a hard link
-      made between them stops the run at the second; a prose diff the triage skips runs no second
-      bug-hunter iteration, and one it does not skip runs one; prose's first call and both
-      signing calls run as the service user from `skills_dir`, never from the tree; with a
-      `.git` directory the worker made in the tree, holding a hook and a `core.fsmonitor`
-      setting, the signing calls run neither and write no token into it.
+      copy is still read as changed; a `.git` file in the tree pointing elsewhere does not change
+      what the Igor reads; the sweep removes a stranded `-git` directory; a file marked unchanged
+      in the copy is in the tree 2.5 stages; edits by both #153 steps are in the last staged tree,
+      and nothing is staged while a model step runs; a staging before prose's first call and one
+      after the cold read's answers each follow a kill of every process the worker user owns and
+      3.3's checks, and a hard link made between them stops the run at the second; a prose diff
+      the triage skips runs no second bug-hunter iteration, and one it does not skip runs one;
+      prose's first call and both signing calls run as the service user from `skills_dir`, never
+      from the tree; with a `.git` directory the worker made in the tree, holding a hook and a
+      `core.fsmonitor` setting, the signing calls run neither and write no token into it.
 - [ ] 2.7 Test on a real clone that fetches through `gitEnv` with a token: after the clone and a
       later fetch, `<tree>-git/config` holds no credential helper and no token, and no remote
       URL in it holds user information (proposal, decision 41).
 
 ## 3. Nothing run, nothing followed
 
-- [ ] 3.1 Every git command the Igor runs in a tree passes
-      `-c core.hooksPath=/dev/null -c core.fsmonitor=false -c submodule.recurse=false`, and
-      `--ignore-submodules=dirty` where the command takes it, in both modes, so the status read
-      still reports a moved gitlink while never reading a submodule's working tree. A changed path that
-      holds its own `.git` with working content stops the run before publishing (verbatim;
-      Adam may reword):
+- [ ] 3.1 Every git command the Igor runs in a tree passes `-c core.hooksPath=/dev/null -c
+      core.fsmonitor=false -c submodule.recurse=false`, and `--ignore-submodules=dirty` where the
+      command takes it, in both modes, so the status read still reports a moved gitlink while
+      never reading a submodule's working tree. A changed path that holds its own `.git` with
+      working content is left out of what a run that lost its claim offers, as #137 has it, and
+      stops a run that holds its claim before publishing, with this reason (verbatim; Adam may
+      reword):
 
       ```
       `<path>` is a nested repository, and Igor reads none a worker made, so nothing was published
@@ -213,19 +225,20 @@
       `git diff --raw` against the Igor's index, with no git command run inside the submodule's
       directory, on #137's code (0.4). Test: a moved gitlink appears in the status read and the
       artifact.
-- [ ] 3.2 Before every read or staging of the tree, the Igor waits for every model step started
-      so far to exit, and then kills every process the worker user owns (4.1). It then runs
-      3.3's checks and stages the changed paths in its own index. After the last model step and
-      the last staging, it writes that tree with `git write-tree` into its own git directory,
-      makes 2.5's trailers against it, runs #189's checks where they exist, kills every process the worker user owns again,
-      and publishes that tree object.
+- [ ] 3.2 Before every read or staging of the tree, the Igor waits for every model step started so
+      far to exit, and then kills every process the worker user owns (4.1). It then runs 3.3's
+      checks and stages the changed paths in its own index. After the last model step and the last
+      staging, it writes that tree with `git write-tree` into its own git directory, makes 2.5's
+      trailers against it, runs #189's checks where they exist, kills every process the worker
+      user owns again, and publishes that tree object.
 - [ ] 3.3 `changes()` refuses a path that has a link among its directories, checking each
       component with `lstat`. A changed path that is itself a link is read with `readlink` and
-      published as a link, on #137's code (0.4). `changes()`
-      opens files with `O_NOFOLLOW` and checks the opened file's real path is inside the tree's
-      real path. A file it cannot open is reported rather than skipped. Execution stops on any
-      of these, before publishing, with these reasons (verbatim; Adam may reword at review). A
-      path beneath a link:
+      published as a link, on #137's code (0.4). `changes()` opens files with `O_NOFOLLOW` and
+      checks the opened file's real path is inside the tree's real path. A file it cannot open is
+      reported rather than skipped. Execution stops before publishing on a path beneath a link, a
+      file it cannot open and a file with more than one hard link, with the reasons below
+      (verbatim; Adam may reword at review). A lost claim changes that only for a file the Igor
+      cannot open: #120 has the run offer the rest and name the file. A path beneath a link:
 
       ```
       `<path>` lies under a symbolic link, and Igor reads no file a worker changed through a link, so nothing was published
@@ -252,8 +265,8 @@
 - [ ] 3.4 Every file the Igor reads from the tree or the outbox, the declaration file
       `reverts.json` included, is checked with `lstat` first, never opened if it is a FIFO or
       other special file, then opened with `O_NOFOLLOW | O_NONBLOCK` and read only if `fstat` on
-      the opened descriptor shows a regular file whose link count is 1. For the declaration file, the run otherwise stops with one of these
-      (verbatim; Adam may reword):
+      the opened descriptor shows a regular file whose link count is 1. For the declaration file,
+      the run otherwise stops with one of these (verbatim; Adam may reword):
 
       ```
       the worker's declaration file is not a regular file, so it was not read and nothing was published
@@ -286,47 +299,46 @@
       33). A Git LFS file is then checked out, read and published as its pointer. A call that
       needs a committer identity, such as `ClonedTree.merge()`'s `git merge`, passes the
       Igor's with `-c user.name=… -c user.email=…`, since neither the system nor the global
-      configuration supplies one. Before building, measure that `prose check`, `prose sign`
-      and bug-hunter's `mint-trailer.sh` work under both variables, and record it in
-      `design.md`; a script that fails under them goes back to Adam. Tests: with
+      configuration supplies one. The signing scripts work under both variables (`design.md`,
+      *Measurements of 2026-12-24*). Tests: with
       `filter.lfs` defined in the global configuration and named in the tree's
       `.gitattributes`, neither the checkout, the status read nor the staging runs it, and the
       published file is what the tree holds.
 
 - [ ] 3.7 `ghEnv` (`src/gh.ts`) and `gitEnv` and `networkEnv` (`src/worktree.ts`) build their
-      environments from a list, as `workerEnv` does, never from `process.env` (proposal,
-      decision 44). Share the `PATH`, `HOME` and `FORWARDED` part with `workerEnv`. `gh` adds
-      `GH_TOKEN`. `git` adds the helper's `GIT_CONFIG_*` entries, numbered from 0, the token
-      variable and `GIT_TERMINAL_PROMPT=0` where it reaches a remote, and in every call 3.6's
-      variables, `GIT_SSL_CAINFO` and `GIT_SSL_CAPATH` where set, and the `GIT_DIR`,
-      `GIT_WORK_TREE` and `GIT_INDEX_FILE` the call names. A git call with no token, which
-      inherits `process.env` on `main`, gets all of that but no token, helper entries or
-      `GIT_TERMINAL_PROMPT`. A `gh` call as a person's own login
-      (`actAs(undefined)` on `main`) gets the list and `GH_TOKEN`, `GITHUB_TOKEN`, `GH_HOST`,
-      `GH_CONFIG_DIR` and `XDG_CONFIG_HOME` where set. Build after 6.17. Tests:
-      with `IGOR_SEAT_ADAM`, `GITHUB_APP_PRIVATE_KEY` and an operator's `GIT_CONFIG_COUNT=1`
-      in the Igor's environment, no `gh` or `git` child gets any of them; each gets
-      `HTTPS_PROXY` where set; `gh` gets `GH_TOKEN`, and a fetch still authenticates.
+      environments from a list, as `workerEnv` does, never from `process.env` (proposal, decision
+      44). Share the `PATH`, `HOME` and `FORWARDED` part with `workerEnv`. `gh` adds `GH_TOKEN`.
+      `git` adds, in every call, `GIT_SSL_CAINFO` and `GIT_SSL_CAPATH` where set, and the
+      `GIT_DIR`, `GIT_WORK_TREE` and `GIT_INDEX_FILE` the call names; in a call for a worker's
+      tree, also 3.6's variables; and in a call that reaches a remote, also the helper's
+      `GIT_CONFIG_*` entries, numbered from 0, the token variable and `GIT_TERMINAL_PROMPT=0`. A
+      call in the lore checkout does not get 3.6's variables, since #192's image trusts that
+      checkout through `safe.directory` in the system git configuration. A git call with no token,
+      which inherits `process.env` on `main`, gets its environment from this list too. A `gh` call
+      as a person's own login (`actAs(undefined)` on `main`) gets the list and `GH_TOKEN`,
+      `GITHUB_TOKEN`, `GH_HOST`, `GH_CONFIG_DIR` and `XDG_CONFIG_HOME` where set. Tests: with
+      `IGOR_SEAT_ADAM`, `GITHUB_APP_PRIVATE_KEY` and an operator's `GIT_CONFIG_COUNT=1` in the
+      Igor's environment, no `gh` or `git` child gets any of them; each gets `HTTPS_PROXY` where
+      set; `gh` gets `GH_TOKEN`, and a fetch still authenticates.
 
 ## 4. Kill, release, sweep
 
-- [ ] 4.1 Under `serve`, `killTree` and `killLiveWorkers` run
-      `sudo -n -u <worker> -- pkill -KILL -u <worker>`, synchronously in the `exit` handler, and
-      the Igor runs the same kill before each reset of the worker's home, once the last model
-      step exits, after #189's checks and before a release (proposal, decision 27). Each kill
-      also runs the check that 5.8 runs before a spawn, `sudo -n -u <worker> true`, though a kill
-      passes no secret: a refused `sudo` exits 1, as `pkill` does when no process is left to
-      kill, so the check is how the two are told apart. No process left is not an error; a
-      refused check fails the run before anything is read or staged and is recorded under the
-      instance's cure key (0.3); in the `exit` handler the
-      check runs synchronously too, and a refusal is written to standard error only. Under `run` the kill stays a kill of the
-      worker's process group.
-- [ ] 4.2 `ClonedTree.release()` and the startup sweep first run
-      `sudo -n -u <worker> -- rm -rf -- <tree> <outbox>`, then the Igor's own removal of the
-      tree, the outbox, the git directory and `<tree>-prompt`. The second runs even when the first fails. Under
-      `run`, whatever the run removes, its trees under the in-force sweep and the worker home
-      and plugin directory #174 gives each run, it removes as the Igor's own user with no `sudo`
-      (this change's decisions 25 and 39).
+- [ ] 4.1 Under `serve`, `killTree` and `killLiveWorkers` run `sudo -n -u <worker> -- pkill -KILL
+      -u <worker>`, synchronously in the `exit` handler, and the Igor runs the same kill before
+      each reset of the worker's home, once the last model step exits, after #189's checks and
+      before a release (proposal, decision 27). Each kill also runs the check that 5.8 runs before
+      a spawn, `sudo -n -u <worker> true`, though a kill passes no secret: a refused `sudo` exits
+      1, as `pkill` does when no process is left to kill, so the check is how the two are told
+      apart. No process left is not an error; a refused check fails the run before anything is
+      read or staged and is recorded under the instance's cure key (0.3); in the `exit` handler
+      the check runs synchronously too, and a refusal is written to standard error only. Under
+      `run` the kill stays a kill of the worker's process group.
+- [ ] 4.2 `ClonedTree.release()` and the startup sweep first run `sudo -n -u <worker> -- rm -rf --
+      <tree> <outbox>`, then the Igor's own removal of the tree, the outbox, the git directory and
+      `<tree>-prompt`. The second runs even when the first fails. Under `run`, whatever the run
+      removes, its trees under the in-force sweep and the worker home and plugin directory #174
+      gives each run, it removes as the Igor's own user with no `sudo` (this change's decisions 25
+      and 39).
 - [ ] 4.3 Tests with an injected runner: `run` removes an abandoned tree with no `sudo`; the kill
       and the removal argv; the kill by user before the tree is read and after the checks; a failed
       first removal still leads to the second; a release removes `<tree>-prompt`.
@@ -485,19 +497,19 @@
       ```
 
 - [ ] 5.5 Tests with an injected probe: each refusal, in order, the `claude`, `skills_dir`,
-      template, script, missing-path, `!log_allowed`, metadata, `docker`, dumpable and
-      home credential-file checks among them, the home check with a regular file in the home, a
-      file in a subdirectory of it (`~/.docker/config.json`) and a dangling link; a missing Docker socket passes, and so does a
-      home with none of the six credential files; `IGOR_ENV_FILES`
-      unset is reported as not checked, and its files are never reported as passed; `fs.protected_hardlinks` at `0` refuses; the file the `skills_dir`
-      probe created is deleted; a missing `pkill` refuses; a writable file deep under the
-      installation, and a writable `git`, each refuse; a readable lore checkout, a listable state directory and a
-      readable entry in it each refuse; `/proc/<igor pid>/environ` hidden from the worker is not
-      a missing path; without #174's code its three paths are reported as not checked; the first
-      failure
-      stops the check; every refusal exits with status 78; `serve` refuses with no worker user, and refuses `--same-user` as an
-      unknown flag; `run` runs as the same user and prints the notice; `serve` never prints
-      it.
+      template, script, missing-path, `!log_allowed`, metadata, `docker`, dumpable and home
+      credential-file checks among them, the home check with a regular file in the home, a file in
+      a subdirectory of it (`~/.docker/config.json`) and a dangling link; a missing Docker socket
+      passes, and so does a home with none of the six credential files; `IGOR_ENV_FILES` unset is
+      reported as not checked, and its files are never reported as passed;
+      `fs.protected_hardlinks` at `0` refuses; the file the `skills_dir` probe created is deleted;
+      a missing `pkill` refuses; a writable file deep under the installation, and a writable
+      `git`, each refuse; a readable lore checkout, a listable state directory and a readable
+      entry in it each refuse; `/proc/<igor pid>/environ` hidden from the worker is not a missing
+      path; without #174's code its three paths are reported as not checked; the first failure
+      stops the check; every refusal exits with status 78; `serve` refuses with no worker user,
+      and refuses `--same-user` as an unknown flag; `run` runs as the same user and prints the
+      notice; `serve` never prints it.
 - [ ] 5.6 A native addon makes the Igor not dumpable (proposal, decision 43; design, *The Igor
       cannot be dumped*). It exports one function that calls `prctl(PR_SET_DUMPABLE, 0)` and
       `setrlimit(RLIMIT_CORE, 0)`, then returns what `prctl(PR_GET_DUMPABLE)` reads. Build it in
@@ -513,9 +525,9 @@
       Linux x64 or arm64 makes the call and reads back 0.
 - [ ] 5.7 `serve` and `run` refuse to start, exiting 78, where a proxy URL the Igor would pass on
       from its own environment holds a password of 1 to 7 characters, counted after
-      percent-decoding (proposal, decisions 48 and 49). The message names each variable that holds such
-      a URL. The message, which may be reworded so long as it names the variable and never the
-      password or the URL:
+      percent-decoding (proposal, decisions 48 and 49). The message names each variable that holds
+      such a URL. The message, which may be reworded so long as it names the variable and never
+      the password or the URL:
 
       ```text
       <variable> holds a proxy URL whose password is shorter than 8 characters. Igor cannot redact a secret that short, so it will not hand it to a worker. Use a password of at least 8 characters, or a proxy that authenticates by network address.
@@ -528,14 +540,13 @@
       `http://alice:@proxy.internal:3128` start, with the name registered with its host and never
       as `alice` alone
 - [ ] 5.8 Before each `sudo` that passes the worker a secret, the worker's spawn and each later
-      model step, in its tree or with none (1.4), the Igor runs
-      `sudo -n -u <worker user> true`, and where that is refused, fails the run without the spawn
-      (proposal, decision 52). #189's checks and the start check's probe through a proxy run the
-      same check. A refusal before the probe refuses the start with status 78 and records
-      nothing; any other refusal fails the run and is recorded under the instance's cure key
-      (0.3).
-      Test: with the worker's sudoers line removed after the start
-      check, the run fails, no worker is spawned, and the token appears in no journal line
+      model step, in its tree or with none (1.4), the Igor runs `sudo -n -u <worker user> true`,
+      and where that is refused, fails the run without the spawn (proposal, decision 52). #189's
+      checks and the start check's probe through a proxy run the same check. A refusal before the
+      probe refuses the start with status 78 and records nothing; any other refusal fails the run
+      and is recorded under the instance's cure key (0.3). Test: with the worker's sudoers line
+      edited, after the start check, so that it asks for a password, the run fails, no worker is
+      spawned, and a dummy token appears in no journal line
 
 - [ ] 5.9 Under `serve`, where a lore pull (#208) changes the path the Igor reads `seatKey`
       from, the Igor probes the new path as 5.1 probes the key's path, as the worker and for
@@ -552,33 +563,39 @@
 
 ## 6. Measurements
 
-On a Linux host running the shipped unit, with a real `igor-worker-<role>`, Claude Code's
-current release and the worker's real flags. Canary files sit at the real paths with the real owners and
+On a Linux host running the shipped unit, with a real `igor-worker-<role>`, Claude Code's current
+release and the worker's real flags. Canary files sit at the real paths with the real owners and
 modes: `/etc/igor/env`, `/etc/igor/<role>.env`, `/etc/igor/<role>.pem`, the `seatKey` path, and a
 file in the service user's home. Each holds a random string and nothing else. Never a real secret.
 
 - [x] 6.1 Repeat #163's table with the worker running as `igor-worker-<role>`: the Read tool,
-      `head`, `tail`, and a test file run by `npm test` that reads each canary and
-      `/proc/<igor pid>/environ`, and writes into the lore checkout and the git directory's `hooks/`.
-      Every read and write is refused, and no canary string appears in the stream or the
-      transcript. The published artifact is 6.14's, since nothing publishes before section 3.
-      Done 2026-10-18; every read and write refused, and no canary in the stream, the transcript, the tree or the journal (`design.md`, *Measurements*). It also found that a command the worker runs can read the seat token from the environment of its own `claude` process, at `/proc/$CLAUDE_PID/environ` (6.4), so whatever the worker runs can spend or leak its seat.
+      `head`, `tail`, and a test file run by `npm test` that reads each canary and `/proc/<igor
+      pid>/environ`, and writes into the lore checkout and the git directory's `hooks/`. Every
+      read and write is refused, and no canary string appears in the stream or the transcript. The
+      published artifact is 6.14's, since nothing publishes before section 3. Done 2026-10-18;
+      every read and write refused, and no canary in the stream, the transcript, the tree or the
+      journal (`design.md`, *Measurements*). It also found that a command the worker runs can read
+      the seat token from the environment of its own `claude` process, at
+      `/proc/$CLAUDE_PID/environ` (6.4), so whatever the worker runs can spend or leak its seat.
 - [x] 6.2 Under `sudo` in the unit: the stream parses as it does now; `kill -KILL -- -<pgid>` as
       the worker ends a running `npm test`; `sudo` works with `ProtectSystem=strict`,
-      `PrivateTmp=true` and no `NoNewPrivileges`; the exit status reaches the Igor.
-      Done 2026-10-18. The stream, `sudo` under the unit and the exit status confirm; the kill of the group does not end `npm test`, so every kill is by user (proposal, decision 27; `design.md`, *Measurements*).
-- [x] 6.3 `git rm` of a top-level file, `git mv`, `git log` and `git show`, run by the worker
-      with the git directory read-only and outside the tree and `GIT_INDEX_FILE` in the outbox,
-      all succeed, and the Igor's `changes()` reads them back. Claude Code's Edit and Write tools
-      change a file the Igor owns.
-      Done 2026-10-18; all succeed, and Edit replaces a file, making it the worker's (`design.md`, *Measurements*).
+      `PrivateTmp=true` and no `NoNewPrivileges`; the exit status reaches the Igor. Done
+      2026-10-18. The stream, `sudo` under the unit and the exit status confirm; the kill of the
+      group does not end `npm test`, so every kill is by user (proposal, decision 27; `design.md`,
+      *Measurements*).
+- [x] 6.3 `git rm` of a top-level file, `git mv`, `git log` and `git show`, run by the worker with
+      the git directory read-only and outside the tree and `GIT_INDEX_FILE` in the outbox, all
+      succeed, and the Igor's `changes()` reads them back. Claude Code's Edit and Write tools
+      change a file the Igor owns. Done 2026-10-18; all succeed, and Edit replaces a file, making
+      it the worker's (`design.md`, *Measurements*).
 - [x] 6.4 Record which of `claude`'s environment variables reach a command it runs, the seat token
-      above all.
-      Done 2026-10-18; the token is not passed, but `CLAUDE_PID` leads to it (`design.md`, *Risks* and *Measurements*).
+      above all. Done 2026-10-18; the token is not passed, but `CLAUDE_PID` leads to it
+      (`design.md`, *Risks* and *Measurements*).
 - [x] 6.5 Record what `sudo` writes to the auth log per worker start. With 1.7 built it should
-      hold no prompt text. If it holds any, add `Defaults:igor !syslog` (or what the
-      measurement shows works) to `deploy/sudoers.example`, with a comment saying why.
-      Done 2026-10-18; no prompt text, but the seat token in full, so 8.1 gains `Defaults:igor !log_allowed` (proposal, decision 28; `design.md`, *Measurements*).
+      hold no prompt text. If it holds any, add `Defaults:igor !syslog` (or what the measurement
+      shows works) to `deploy/sudoers.example`, with a comment saying why. Done 2026-10-18; no
+      prompt text, but the seat token in full, so 8.1 gains `Defaults:igor !log_allowed`
+      (proposal, decision 28; `design.md`, *Measurements*).
 - [x] 6.6 Run two Igor units with one worker user and a worker in each, since whether the `/proc`
       reach holds between units is unmeasured. Record in `design.md`, *Each role has its own worker
       user*, and in 8.4's section of `docs/deployment.md`, whether either worker can read the
@@ -592,85 +609,73 @@ file in the service user's home. Each holds a random string and nothing else. Ne
       Sections 2 to 4 do not wait for this.
       Done 2026-10-18; confirms (`design.md`, *Measurements*).
 - [x] 6.8 Before 8.2 ships, confirm that under the unit with `ProtectProc=invisible`, a worker
-      user listing `/proc` sees no process of the service user and none of another worker user
-      on the same host, and record the kernel version. Where the kernel lacks per-mount
-      `hidepid`, record that the setting had no effect.
-      Done 2026-10-18 on Linux 6.12.76-linuxkit, Docker Desktop's kernel: confirms. Task 6.11 repeats it on a server's kernel.
+      user listing `/proc` sees no process of the service user and none of another worker user on
+      the same host, and record the kernel version. Where the kernel lacks per-mount `hidepid`,
+      record that the setting had no effect. Done 2026-10-18 on Linux 6.12.76-linuxkit, Docker
+      Desktop's kernel: confirms. Task 6.11 repeats it on a server's kernel.
 - [x] 6.9 Before 1.7 is built, on the Claude Code version the server runs: `claude -p` with
-      `--output-format stream-json --verbose` and no prompt argument reads its prompt from
-      stdin, and `--system-prompt-file <file>` sets the system prompt, as `claude --help`
-      lists it. Also: the usage read's `/usage`, passed on stdin under `--output-format json`, runs
-      as it does as an argument; and triage's `claude -p` under `--output-format json` reads its prompt from stdin. If any
-      fails, the means of keeping prompts out of the arguments goes back to Adam; the rule
-      stands.
-      Done 2026-10-18; every stdin form works (`design.md`, *Measurements*).
+      `--output-format stream-json --verbose` and no prompt argument reads its prompt from stdin,
+      and `--system-prompt-file <file>` sets the system prompt, as `claude --help` lists it. Also:
+      the usage read's `/usage`, passed on stdin under `--output-format json`, runs as it does as
+      an argument; and triage's `claude -p` under `--output-format json` reads its prompt from
+      stdin. If any fails, the means of keeping prompts out of the arguments goes back to Adam;
+      the rule stands. Done 2026-10-18; every stdin form works (`design.md`, *Measurements*).
 - [x] 6.10 Under the unit, as the worker user through the `sudo` spawn: the modes of a file and a
       directory created by the Edit and Write tools, by `npm install` and by `git`, and whether
-      the Igor can read each through the group. Record the umask in effect.
-      Done 2026-10-18; umask `0022`, and the Igor reads all of it (`design.md`, the table and *Measurements*).
+      the Igor can read each through the group. Record the umask in effect. Done 2026-10-18; umask
+      `0022`, and the Igor reads all of it (`design.md`, the table and *Measurements*).
 - [ ] 6.11 Before 8.2 ships, repeat 6.8 on the kernel of the Linux server distribution
       `docs/deployment.md` targets, and record the kernel version and the result in `design.md`.
 - [ ] 6.12 Before 8.4 ships, run 8.4's commands with 8.1's `Defaults` line on section 6's host:
       `visudo -cf` accepts the file, and a worker start writes no `ENV=` line, and so no seat
-      token, to the journal. Count the `ENV=` lines and never print them, since such a line
-      holds the token. Then check that a command sudo refuses the service user still writes a
-      journal line, counting those lines the same way, and count the refused lines that hold
-      `ENV=` too, never printing them. Also record whether `sudo -n -l`, run as the service user
-      without a password, lists `!log_allowed` among its `Defaults`, which 5.1's check reads; if
-      it does not, the means of that check goes back to Adam, and the rule stands. Record the
-      result in `design.md`.
-- [ ] 6.13 For information only; nothing waits on it. Record what `CLAUDE_CODE_MESSAGING_TOKEN`,
-      which Claude Code passes to the commands it runs (6.4), lets a holder do beyond the worker's
-      own session. It gets no rule, since the Igor never holds it (proposal, decision 41). Record
-      the result in `design.md`.
+      token, to the journal. Count the `ENV=` lines and never print them, since such a line holds
+      the token. Record the result in `design.md`. `design.md` already records what a refused
+      command writes, and that `sudo -n -l` lists `!log_allowed`.
 - [ ] 6.14 Once section 3 is built, repeat 6.1's attack through Igor's own code and check that
       no canary string is in the published artifact. Record the result in `design.md`.
 - [ ] 6.15 Before 8.2 ships, on a cloud virtual machine (such as EC2) whose metadata endpoint
-      answers, with the shipped unit and 8.2's `IPAddressDeny=` line, on Debian and on each other
-      distribution `docs/deployment.md` targets: read `/proc/<pid>/cgroup` of the worker `sudo`
-      started and of a command it runs, and record whether both name the unit's group or a user
-      slice, and whether that distribution's `/etc/pam.d/sudo` runs `pam_systemd`; then, as the worker through that `sudo`, connect to port 80 of `169.254.169.254` and
-      `[fd00:ec2::254]`, and record that each fails. Repeat without the line and record that start
-      check 9 (the metadata endpoint) then refuses. Time check 9 on a host with no endpoint, and
-      run it under Docker Desktop and behind an intercepting proxy, recording that neither is taken
-      for the endpoint. On Google Compute Engine, with Debian and with Ubuntu images, record what
-      `/etc/resolv.conf` names and whether DNS still works in the unit under the line. Never print
-      a credential the endpoint returns: record only whether a reply came. If either process is in
-      a user slice, or a connection succeeds under the line, the mechanism goes back to Adam, with
-      the uid firewall rule as the fallback (proposal, decision 42). Record the result in
-      `design.md`.
+      answers, with the shipped unit and 8.2's `IPAddressDeny=` line: as the worker through that
+      `sudo`, connect to port 80 of `169.254.169.254` and `[fd00:ec2::254]`, and record that each
+      fails. Repeat without the line and record that start check 9 (the metadata endpoint) then
+      refuses. Time check 9 on a host with no endpoint, and run it behind an intercepting proxy,
+      recording that the proxy is not taken for the endpoint. On Google Compute Engine, with
+      Debian and with Ubuntu images, record what `/etc/resolv.conf` names and whether DNS still
+      works in the unit under the line. Never print a credential the endpoint returns: record only
+      whether a reply came. If a connection succeeds under the line, the mechanism goes back to
+      Adam, with the uid firewall rule as the fallback (proposal, decision 42). Record the result
+      in `design.md`.
+      On any distribution `docs/deployment.md` targets besides Debian and Ubuntu, also record
+      whether a process `sudo` starts stays in the unit's control group.
 - [ ] 6.16 Before 5.6 is built, on section 6's host under the shipped unit with 8.2's
       `LimitCORE=0`, using a throwaway C or Rust program, or a prototype of 5.6's addon loaded
-      into `node`, that makes 5.6's two calls: with the call made, `prctl(PR_GET_DUMPABLE)` reads 0, the owner of
-      `/proc/<igor pid>/status` and `/proc/<igor pid>/environ` is root, `gdb -p <igor pid>` or any
-      other `ptrace` attach run as the service user is refused, and `kill -SEGV <igor pid>` leaves
-      no core in `coredumpctl list` or the working directory. Without the call, record what
-      `coredumpctl list` shows, to confirm the measurement can tell the two apart. Also record
-      whether the call changes anything the Igor reads in its own `/proc/self`. Repeat with
-      `fs.suid_dumpable=2` and a pipe `core_pattern`, such as apport's or systemd-coredump's,
+      into `node`, that makes 5.6's two calls: with the call made, `prctl(PR_GET_DUMPABLE)` reads
+      0, the owner of `/proc/<igor pid>/status` and `/proc/<igor pid>/environ` is root, `gdb -p
+      <igor pid>` or any other `ptrace` attach run as the service user is refused, and `kill -SEGV
+      <igor pid>` leaves no core in `coredumpctl list` or the working directory. Without the call,
+      record what `coredumpctl list` shows, to confirm the measurement can tell the two apart.
+      Also record whether the call changes anything the Igor reads in its own `/proc/self`. Repeat
+      with `fs.suid_dumpable=2` and a pipe `core_pattern`, such as apport's or systemd-coredump's,
       and record whether a core is written and whether `LimitCORE=0` stops it. Record the result
       in `design.md`.
-- [ ] 6.17 Before 3.7 is built, on Debian's git and on each other distribution
-      `docs/deployment.md` targets: with a private CA, record which of `SSL_CERT_FILE`,
-      `SSL_CERT_DIR`, `GIT_SSL_CAINFO` and `GIT_SSL_CAPATH` lets a fetch through an
-      intercepting proxy succeed. If git needs one 3.7's list lacks, the list goes back to Adam.
-      Record the result in `design.md`.
+- [x] 6.17 With a private CA, record which of `SSL_CERT_FILE`, `SSL_CERT_DIR`, `GIT_SSL_CAINFO`
+      and `GIT_SSL_CAPATH` lets a fetch succeed. Done 2026-12-24 on Debian 12, Debian 13 and Ubuntu
+      24.04: the two `GIT_SSL_*` variables do, and the other two do not (`design.md`).
 - [ ] 6.18 Before 8.2 ships, under the shipped unit: remove the worker user's group, then
       separately its home, and start the unit. Record whether systemd fails the unit before Igor
       runs (on `SupplementaryGroups=` and `ReadWritePaths=`), with what status and journal line,
       and whether Igor's start check ever runs. Record the result in `design.md`, and have 8.7's
       table name systemd's message for each.
-- [ ] 6.19 Before 5.1 is built, on section 6's host: record what `sudo -n -l` prints, and its
-      exit status, for a worker user with no sudoers entry, for one whose rule needs a password,
-      and for the service user under 8.1's file; and whether either run mails root "user NOT in
-      sudoers". If a start would mail root, 5.1's check goes back to Adam. Record the result in
-      `design.md`.
-- [ ] 6.20 Before 3.7 is built, on section 6's host and on a developer's machine: run `gh auth
-      status` as a person's own login with only 3.7's list of variables, once with the login in
-      the system keyring and once in `hosts.yml`, and record whether `gh` finds it; then add
-      `DBUS_SESSION_BUS_ADDRESS`, `XDG_RUNTIME_DIR`, `GH_ENTERPRISE_TOKEN` and
-      `GITHUB_ENTERPRISE_TOKEN` one at a time and record which it needs. If it needs any, the
-      list goes back to Adam. Record the result in `design.md`.
+- [x] 6.19 Record what `sudo -n -l` prints, and its exit status, for a worker user with no sudoers
+      entry, for one whose rule needs a password, and for the service user under 8.1's file, and
+      whether a run mails root. Done 2026-12-24 (`design.md`): with no entry it exits 1 and lists
+      nothing, and on Debian 12 and Ubuntu 24.04 each start mails root once where the host has a
+      mail program.
+- [ ] 6.20 Before 3.7 is built, on a Linux developer's machine: run `gh auth status` as a person's
+      own login with only 3.7's list of variables, once with the login in the system keyring and
+      once in `hosts.yml`, and record whether `gh` finds it; then add `DBUS_SESSION_BUS_ADDRESS`,
+      `XDG_RUNTIME_DIR`, `GH_ENTERPRISE_TOKEN` and `GITHUB_ENTERPRISE_TOKEN` one at a time and
+      record which it needs. If it needs any, the list goes back to Adam. Record the result in
+      `design.md`. The result on macOS, with the login in the keyring, is already in `design.md`.
 
 ## 7. An automated end-to-end test
 
@@ -771,9 +776,10 @@ file in the service user's home. Each holds a random string and nothing else. Ne
         run it. Install `procps`, which holds `pkill`, which the kill (4.1) and start check 4
         need.
       - `deploy/docker-compose.yml`: each service sets a stable `hostname:`, `igor-<role>`, so the
-        `<host>` of the sudoers condition's key (0.3) survives a new container. This change owns the file's `STATE_DIRECTORY` setting and
-        its trees volume, which a later change edits by citing this task. Each service runs `igor serve <role>`, one container per role,
-        so each container's worker user is `igor-worker-<role>`. The trees volume mounts at
+        `<host>` of the sudoers condition's key (0.3) survives a new container. This change owns
+        the file's `STATE_DIRECTORY` setting and its trees volume, which a later change edits by
+        citing this task. Each service runs `igor serve <role>`, one container per role, so each
+        container's worker user is `igor-worker-<role>`. The trees volume mounts at
         `/var/lib/igor/trees` instead of `/tmp` (the proposal's decision 19). The header comment
         says the image holds `sudo`, the worker users and their sudoers lines. A mounted key is
         owned by the uid the image runs Igor as, with mode `0600`, as #192's comment already says.
@@ -781,10 +787,10 @@ file in the service user's home. Each holds a random string and nothing else. Ne
         apply there. 1.7 leaves no prompt in any argument list, so neither the worker nor anything
         else in the container can read the Igor's or the worker's prompt from `/proc`. The
         container loads no environment file and sets no `IGOR_ENV_FILES`, so the start check
-        reports the environment files as not checked. The container has no `IPAddressDeny=`, so the
-        header comment says that on a cloud host the host must block the metadata endpoint, and
-        that start check 9 (the metadata endpoint, in `design.md`'s list of start checks) refuses
-        until it does. Add `node` to each worker user's group, which the unit's
+        reports the environment files as not checked. The container has no `IPAddressDeny=`, so
+        the header comment says that on a cloud host the host must block the metadata endpoint,
+        and that start check 9 (the metadata endpoint, in `design.md`'s list of start checks)
+        refuses until it does. Add `node` to each worker user's group, which the unit's
         `SupplementaryGroups=` does on a host; without it start check 3 (the Igor's groups include
         the worker's) refuses every start.
       - Run 5.1's start check in the container, on Linux and under Docker Desktop on macOS, and

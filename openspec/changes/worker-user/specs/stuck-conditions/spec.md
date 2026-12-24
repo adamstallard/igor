@@ -4,10 +4,10 @@
 
 Under `igor serve`, each failed `sudo` spawn of the worker, and each refused check that
 `task-execution` counts as a failed spawn, SHALL be recorded under
-`instance:<role>@<host>:sudoers`, `<host>` being the system's host name. A role's
-*instance* is its `igor serve` processes on one host; a condition on it SHALL stop new items only for
-that instance. Each run row SHALL name its instance, and a clean run ends the instance's count. The stop SHALL
-name the worker user's sudoers line and the host.
+`instance:<role>@<host>:sudoers`, `<host>` being the system's host name. A role's *instance* is
+its `igor serve` processes on one host; a condition on it SHALL stop new items only for that
+instance. Each run row SHALL name its instance, and a clean run ends the instance's count. The
+stop SHALL name the worker user's sudoers line and the host.
 
 #### Scenario: A recurring spawn failure stops only its instance
 
@@ -15,7 +15,8 @@ name the worker user's sudoers line and the host.
   #101's recurrence threshold
 - **THEN** a condition opens on `instance:dev@host-a:sudoers`, a key #101's code reads as naming
   the instance, `dev`'s `igor serve` on `host-a` takes no new item, every other role goes on
-  taking items, and the stop names the sudoers line for `igor-worker-dev`
+  taking items, and the stop names the host `host-a` and the sudoers line for
+  `igor-worker-dev`
 - **AND** `igor serve` does not exit
 - **AND** an `igor run` of `dev` is not stopped by it
 
@@ -30,16 +31,12 @@ name the worker user's sudoers line and the host.
 
 #### Scenario: One host's broken sudoers line stops only that host
 
-- **WHEN** role `dev` is served on `host-a` and `host-b`, and only `host-a`'s sudoers line is
-  broken
-- **THEN** only `host-a`'s failures count toward `instance:dev@host-a:sudoers`, and `host-b`'s
-  clean runs and passing checks neither end that count nor clear that condition
-- **AND** while it is open, `dev`'s `igor serve` on `host-b` goes on taking items
-
-#### Scenario: The stop names the host whose line to fix
-
-- **WHEN** a condition opens on `instance:dev@host-a:sudoers`
-- **THEN** the stop names the sudoers line for `igor-worker-dev` and the host `host-a`
+- **WHEN** failed spawns on `host-a`, whose sudoers line is broken, are recorded under
+  `instance:dev@host-a:sudoers`, and role `dev`'s `igor serve` is then stopped there and started on
+  `host-b`, whose line works
+- **THEN** on `host-b` it takes items, even while the condition on `host-a`'s instance is open
+- **AND** `host-b`'s clean runs and passing checks neither end `host-a`'s count nor clear that
+  condition
 
 #### Scenario: An igor run's rows leave the count alone
 
@@ -74,111 +71,37 @@ name the worker user's sudoers line and the host.
 ### Requirement: A sudoers condition clears only on a passing check at a cycle's start
 
 While the condition on an instance is open, the instance SHALL run its `sudo -n -u <worker user>
-true` check at the start of each cycle, before taking any item, and the condition SHALL clear only
-when that check passes: never by a probe item, and with no cooldown. A refused check there SHALL
-keep the condition open and SHALL NOT count as an occurrence. The instance SHALL append a condition
-row whose `kind` is `check`, naming the key, only where the check clears the condition.
+true` check at the start of each cycle, before taking any item. As an exception to *A condition
+clears by not recurring, and a probe is what observes that*, the condition SHALL clear only when
+that check passes: never by a probe item (an item let through to test it), and with no cooldown.
+A refused check there SHALL keep the condition open and SHALL NOT count as an occurrence.
 
 #### Scenario: A passing check clears the condition at a cycle's start
 
 - **WHEN** the condition on an instance is open, its sudoers line has been fixed, and the
   instance starts its next cycle
-- **THEN** its check passes, the instance appends a condition row saying so, and the condition
-  clears before the instance takes an item, with no cooldown waited
-- **AND** that row's `kind` is `check`, and it names the key `instance:<role>@<host>:sudoers`
-  of the condition it clears
+- **THEN** its check passes, and the condition clears before the instance takes an item, with no
+  cooldown waited
 
 #### Scenario: A refused check keeps the condition open
 
-- **WHEN** the condition on an instance is open, its cooldown under #101 would have passed, and
-  its check at a cycle's start is refused
-- **THEN** the condition stays open, the instance takes no new item and no probe item, and
-  nothing is appended
+- **WHEN** the condition on an instance has been open for longer than the cooldown other
+  conditions wait, and the instance's check at a cycle's start is refused
+- **THEN** the condition stays open, and the instance takes no new item and no probe item
 
-## MODIFIED Requirements
+### Requirement: A cycle-start check is logged only where it clears the condition
 
-### Requirement: A condition's scope is its cure's scope
+Where the check at a cycle's start clears the condition on an instance, the instance SHALL
+append a condition row whose `kind` is `check`, naming the condition's key. A refused check
+there SHALL append nothing.
 
-A condition SHALL be keyed by its cure and stop exactly what that cure governs: a refused command
-its role, an unreadable seat every role on it, an Igor's credential that Igor, and a failed worker
-spawn its instance. It SHALL be rebuilt from the execution log alone. Where the key does not say
-what is stuck, each occurrence SHALL carry a discriminator naming what it was observed against;
-occurrences are counted apart by it, and it SHALL never change the scope.
+#### Scenario: A clearing check appends one row
 
-#### Scenario: One cure met by several Igors is one condition
+- **WHEN** a cycle-start check clears the condition on role `dev`'s instance on `host-a`
+- **THEN** the instance appends one condition row, whose `kind` is `check` and which names the key
+  `instance:dev@host-a:sudoers`
 
-- **WHEN** five Igors each hand back on the same cure key, having observed it against the same
-  thing
-- **THEN** it is one condition, counted once toward its recurrence and cleared once
+#### Scenario: A refused cycle-start check appends nothing
 
-#### Scenario: A cure key that does not identify what is stuck carries a discriminator
-
-- **WHEN** a cure key names a seat's credential, which does not say which credential
-- **THEN** each occurrence carries what the condition was observed against, and a handoff observed
-  against a different one is a new occurrence rather than the next count of the open one
-
-#### Scenario: A role-scoped condition leaves other roles working
-
-- **WHEN** a role's allowlist refuses a command it needs
-- **THEN** that role stops and roles that do not share the cure continue
-
-#### Scenario: A seat-scoped condition stops every role on that seat
-
-- **WHEN** a seat's token cannot be read
-- **THEN** every role drawing on that seat stops, whatever their own configuration says
-
-#### Scenario: A probe is taken once
-
-- **WHEN** a condition's cooldown has passed and one Igor has appended a row saying it is taking
-  the probe
-- **THEN** no other Igor takes a probe item for that condition until the probe's outcome is in
-  the log
-
-#### Scenario: The count survives the process
-
-- **WHEN** a loop restarts while a condition is open
-- **THEN** the condition and its count are read back rather than starting again from zero
-
-### Requirement: A condition clears by not recurring, and a probe is what observes that
-
-An open condition SHALL clear when it stops recurring. After a cooldown the scope SHALL take one
-item, the next it would take: if that item does not meet the condition, the condition SHALL
-clear; if it does, the scope SHALL stop for a longer cooldown. A condition with a discriminator
-SHALL also clear at once when the scope resolves a different one. A sudoers condition on an
-instance clears only as *A sudoers condition clears only on a passing check at a cycle's start*
-says.
-
-#### Scenario: A cured condition clears itself
-
-- **WHEN** the cooldown passes and the probe item completes without meeting the condition
-- **THEN** the condition is closed and the scope resumes
-
-#### Scenario: A condition still present backs off further
-
-- **WHEN** the probe meets the same condition again
-- **THEN** the scope stops again and the next cooldown is longer
-
-#### Scenario: One item, not a resumption
-
-- **WHEN** a scope is probing
-- **THEN** it takes one item and stops again until that item's outcome is known
-
-#### Scenario: A changed discriminator clears without a probe
-
-- **WHEN** a seat resolves a credential other than the one an open condition on that seat was
-  observed against
-- **THEN** the condition closes at once, without waiting for the cooldown and without spending
-  an item
-
-#### Scenario: The same credential still clears by probe
-
-- **WHEN** the cooldown passes and the probe runs on the unchanged credential without meeting
-  the condition
-- **THEN** the condition closes, exactly as it would for a condition carrying no discriminator
-
-#### Scenario: The probe is not the item that tripped it
-
-- **WHEN** the item being worked when a condition opened is suppressed, closed, or claimed by
-  somebody else
-- **THEN** the probe is whichever item the scope would take next, and the condition can still
-  clear
+- **WHEN** the condition on an instance is open, and its check at a cycle's start is refused
+- **THEN** no row is appended to the execution log

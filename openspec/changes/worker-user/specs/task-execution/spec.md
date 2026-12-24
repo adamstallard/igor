@@ -2,12 +2,12 @@
 
 ### Requirement: The worker runs as a separate, unprivileged user
 
-Under `igor serve`, the worker, every other *model step* (#174's term: a `claude -p` call) in its
-tree and every process they start SHALL be unable to read any credential the Igor holds
-beyond what it hands them, or reach another role's worker or its files. No argument of a process
-the Igor starts SHALL hold the item's text or the seat token. On a *local host*, where
-`igor serve` runs, they SHALL run as the *worker user* `igor-worker-<role>`, never root or the
-unit's `User=`, the *service user*.
+Under `igor serve`, the worker, every other *model step* (#174's term: a `claude -p` call) in
+its tree and every process they start SHALL be unable to read any credential the Igor holds
+beyond what it hands them, or reach another role's worker or its files. The seat token SHALL be
+in no process's arguments. On a *local host*, where `igor serve` runs, the worker and those
+steps SHALL run as the *worker user* `igor-worker-<role>`, never root or the unit's `User=`, the
+*service user*.
 
 #### Scenario: Code an allowed command runs cannot read the Igor's credentials
 
@@ -48,11 +48,6 @@ unit's `User=`, the *service user*.
 - **THEN** its worker runs as `igor-worker-generalist`
 - **AND** the Igor itself runs as the service user the unit's `User=` names
 
-#### Scenario: A role name holding a dash is not parsed
-
-- **WHEN** the unit `igor@code-review` starts `igor serve code-review`
-- **THEN** its worker runs as `igor-worker-code-review`
-
 #### Scenario: A lore file cannot name the worker user
 
 - **WHEN** `igor.config.yaml`, or any other lore file, names a worker user
@@ -61,18 +56,18 @@ unit's `User=`, the *service user*.
 
 ### Requirement: A sudo that passes a secret is preceded by a check that passes none
 
-Before each `sudo` that passes the worker user a secret, the Igor SHALL run
-`sudo -n -u <worker user> true`, which carries no secret for a refusal's log line to hold. A
-refused check SHALL fail the run without that `sudo`, except before the
-start check's metadata probe, where it SHALL refuse the start with status 78. A refused check that
-fails a run, and a failed spawn, SHALL be recorded as `stuck-conditions`' *A failed worker spawn
-is a condition on its instance* says.
+Before each `sudo` that passes the worker user a secret, the Igor SHALL run `sudo -n -u <worker
+user> true`, which passes none: sudo can write the variables of a command it refuses to the
+journal or root's mail. Where that check is refused, the Igor SHALL NOT run the `sudo` that
+passes the secret, and SHALL fail the run, if there is one. `stuck-conditions`' *A failed worker
+spawn is a condition on its instance* says how the refusal is recorded.
 
 #### Scenario: Four calls pass a secret
 
-- **WHEN** the Igor spawns the worker, starts a later model step, in the worker's tree or one of
-  #153's with no tree, runs one of #189's checks, or probes the metadata endpoint through a proxy
-  at the start check
+- **WHEN** the Igor makes one of four calls: it spawns the worker; it starts a later model step, in
+  the worker's tree or one of #153's with no tree; it runs one of #189's checks with a proxy URL that
+  holds user info; or, at the start check (*Isolation is proved before any work is taken*), it probes
+  the metadata endpoint through a proxy whose URL holds user info
 - **THEN** it runs `sudo -n -u igor-worker-<role> true` first
 
 #### Scenario: A refused sudo logs no seat token
@@ -87,7 +82,7 @@ is a condition on its instance* says.
 #### Scenario: A check before one of #189's checks is refused
 
 - **WHEN** a sudoers line is removed after the start, and the Igor is about to run one of #189's
-  checks as the worker user
+  checks as the worker user, with a proxy URL that holds a password
 - **THEN** its `sudo -n -u igor-worker-<role> true` is refused, the run fails without the check,
   and no journal line holds the proxy password
 
@@ -98,13 +93,12 @@ is a condition on its instance* says.
 - **THEN** `igor serve` refuses to start with status 78, and nothing is recorded under the
   instance's cure key
 
-### Requirement: A declaration is read only from the run's own outbox
+### Requirement: What the outbox holds when a worker starts
 
-A declaration SHALL be read only from the outbox: a directory outside the working tree that the
-Igor makes for the run, that only the worker writes while it runs, and that the Igor removes with
-the tree. It SHALL be empty when the worker starts, except for the declarations #189 writes back into it
-for a second worker run and, under `igor serve`, the worker's index copy; the index copy SHALL
-NOT be read as a declaration; the worker's group, which holds the Igor, can read it.
+The outbox SHALL be empty when a worker starts, except for the declarations, `reverts.json`,
+that the Igor writes back into it for #189's second worker run and, under `igor serve`, the
+worker's index copy. The index copy SHALL NOT be read as a declaration. The worker's group,
+which holds the Igor, can read the outbox.
 
 #### Scenario: The index copy in the outbox is not a declaration
 
@@ -117,10 +111,10 @@ NOT be read as a declaration; the worker's group, which holds the Igor, can read
 
 Under `igor serve`, the worker SHALL be able to create, edit and remove files in its working
 tree, write its outbox, and run the role's allowed commands. It SHALL NOT be able to write the
-tree's git directory, `<tree>-git` beside the tree, the lore checkout or any worktree of it the
-Igor reads configuration from, the Igor's installation, `skills_dir`, the Igor's home or
-credential files. The Igor
-SHALL write its records only through the code host, never to a local file the worker could write.
+tree's git directory (`<tree>-git`, beside the tree), the lore checkout or a worktree the Igor
+reads configuration from, the Igor's installation, #174's `skills_dir`, the Igor's home or
+credential files. The Igor SHALL write its records only through the code host, never to a local
+file the worker could write.
 
 #### Scenario: The worker edits and removes files in its tree
 
@@ -159,12 +153,11 @@ SHALL write its records only through the code host, never to a local file the wo
 
 ### Requirement: Nothing the worker writes is executed by the Igor
 
-The Igor SHALL run git in a tree with hooks, fsmonitor and submodule recursion off, and
-run its git commands for a tree, and prose's and bug-hunter's scripts, with
-`GIT_CONFIG_NOSYSTEM=1` and `GIT_CONFIG_GLOBAL=/dev/null`. Under `igor serve` it SHALL NOT run as
-its own user any program the worker could have written or named. A changed nested repository with
-working content SHALL stop the run, naming it. A changed gitlink SHALL be published as the commit
-it names, without entering the submodule.
+The Igor SHALL run git in a tree with hooks, fsmonitor and submodule recursion off, and run its
+git commands for a tree, and prose's and bug-hunter's scripts, with `GIT_CONFIG_NOSYSTEM=1` and
+`GIT_CONFIG_GLOBAL=/dev/null`. Under `igor serve` it SHALL NOT run as its own user any program
+the worker could have written or named. It SHALL run no git command inside a submodule or a
+nested repository; #137 says when a nested repository stops the run.
 
 #### Scenario: A hook the worker left is not run
 
@@ -194,31 +187,33 @@ it names, without entering the submodule.
 
 #### Scenario: A nested repository's filter is not run
 
-- **WHEN** a worker creates a nested repository in its tree whose own configuration defines a
-  filter, and names that filter for a file
-- **AND** the Igor reads the tree's changes after the worker exits
+- **WHEN** a worker creates a nested repository with working content in its tree, whose own
+  configuration defines a filter, and the worker's `.gitattributes` names that filter for a file
+- **AND** the Igor reads the tree's changes after the worker exits, holding the claim
 - **THEN** the filter does not run
-- **AND** the run stops naming the nested repository, and nothing is published
+- **AND** the run stops, and its reason names the nested repository, as #137's *A path the Igor
+  must not stage stops a run holding its claim* requires
 
-#### Scenario: A moved submodule pointer is published as a pointer
+#### Scenario: A moved submodule pointer is read without entering the submodule
 
 - **WHEN** a run's changes move a submodule's gitlink to another commit
-- **THEN** the artifact carries the gitlink naming that commit
-- **AND** the Igor runs no git command inside the submodule's directory
+- **THEN** the Igor runs no git command inside the submodule's directory
+- **AND** the artifact carries the gitlink as #137 has it
 
 ### Requirement: The Igor reads no file on the worker's behalf through a link
 
-The Igor SHALL read a worker's changes only after every model step in its tree has exited; under
-`igor serve`, also only after killing every process the worker user owns, and against its own
-index, never one the worker could write. Neither it nor a process it runs as the service user SHALL
-follow a symbolic link or read through a linked directory. A changed path beneath a link, or with
-more than one hard link, SHALL stop the run, naming the path. A changed link SHALL be published as
-a link.
+The Igor SHALL read a worker's changes only after every model step in its tree has exited, and
+against its own index, never one the worker could write. Neither it nor a process it runs as the
+service user SHALL follow a symbolic link or read through a linked directory. A changed path
+beneath a link, or with more than one hard link, SHALL stop the run, naming the path and
+publishing nothing, even after a lost claim: an exception to *Work finished before a claim is
+lost is offered, not discarded*.
 
 #### Scenario: A link to a credential is published as a link
 
 - **WHEN** a worker creates `notes.txt` as a link to a file only the Igor can read
-- **THEN** the artifact carries `notes.txt` as a link whose target is that file's path
+- **THEN** the artifact carries `notes.txt` as a link whose target is that file's path, as #137's
+  *An artifact carries a changed path as the tree holds it* requires
 - **AND** the linked file's content is in no artifact, comment or record
 
 #### Scenario: The signing scripts follow no link
@@ -245,7 +240,7 @@ a link.
 
 - **WHEN** a changed file in the tree has a link count of 2
 - **THEN** the run stops naming the file
-- **AND** nothing is published
+- **AND** nothing is published, whether the run still holds its claim or has lost it
 
 #### Scenario: An index the worker edited hides nothing
 
@@ -257,14 +252,13 @@ a link.
 
 #### Scenario: A path holding a backtick is escaped
 
-- **WHEN** a run stops on a changed path named ``a`b``, under this requirement, *Every file read
-  from the worker is a regular file with one link* or *Nothing the worker writes is executed by
-  the Igor*
+- **WHEN** a run stops on a changed path named ``a`b``, under this requirement, or under *Every file
+  read from the worker is a regular file with one link*
 - **THEN** the reason names the path in a code span that the backtick does not end
 
 #### Scenario: A file the worker made unreadable is not dropped
 
-- **WHEN** a worker creates a file the Igor cannot read
+- **WHEN** a worker creates a file the Igor cannot read, and the run holds its claim
 - **THEN** the run stops naming the file, as #120's *A path execution cannot read is never
   silently omitted* requires
 - **AND** no artifact is published without it
@@ -318,8 +312,8 @@ anywhere the Igor writes.
 
 After the last staging of the changed paths into its own index, the Igor SHALL record the staged
 tree as a tree object in its own git directory, which the worker user cannot write. The worked
-repository's checks (#189), which run as the worker user, SHALL run only after that record, and the
-Igor SHALL publish the recorded tree.
+repository's checks (#189), which run as the worker user, SHALL run only after that record, and
+the Igor SHALL publish the recorded tree.
 
 #### Scenario: A check cannot change the recorded tree
 
@@ -329,68 +323,33 @@ Igor SHALL publish the recorded tree.
 - **AND** the write to the git directory fails
 - **AND** the Igor publishes the tree object it recorded
 
-### Requirement: The Igor runs prose's first call, and bug-hunter checks the prose pass
+### Requirement: No model step runs a prose or bug-hunter script
 
-Where a role runs #153's bug-hunter and prose steps, they SHALL run in the order #153's *A commit
-is signed by bug-hunter and the prose pass before it is committed* sets, including the triage of
-the prose pass's diff. No model step SHALL run a prose or bug-hunter script; bug-hunter SHALL end
-by reporting its `Bug-hunter:` value. Before the prose pass, the Igor SHALL run prose's first call
-itself and put the rules and pass token it prints in the pass's prompt.
+Where a role runs #153's steps, no model step SHALL run a prose or bug-hunter script, `prose
+start` and `caller-result.sh` included. Each script those steps need SHALL run as the Igor's own
+user, from `skills_dir`, never from the tree.
 
-#### Scenario: The Igor runs prose's first call
+#### Scenario: No signing script runs as the worker user
 
-- **WHEN** the prose pass is about to start
-- **THEN** the Igor runs prose's first call as the service user, with the script in `skills_dir`,
-  #174's root-owned directory of pinned skills
-- **AND** the prose pass's prompt holds the rules and the pass token that call printed, the
-  one-use token prose's second call needs to sign
-- **AND** no prose or bug-hunter script, `prose start` (the call that marks a session as having
-  read prose's rules) included, runs as the worker user
-
-#### Scenario: Bug-hunter reports its value and runs no script
-
-- **WHEN** bug-hunter's step ends
-- **THEN** its output holds its `Bug-hunter:` value
-- **AND** no bug-hunter script ran as the worker user, `caller-result.sh` included
-
-#### Scenario: A prose pass whose diff the triage skips needs no second hunt
-
-- **WHEN** bug-hunter's triage skips the prose pass's diff, such as one that touches only comments
-- **THEN** no further bug-hunter iteration runs, as #153's order sets
-
-#### Scenario: A prose pass whose diff the triage does not skip gets one more hunt
-
-- **WHEN** bug-hunter's triage does not skip the prose pass's diff, such as one that changes an
-  error message
-- **THEN** bug-hunter runs one more iteration before the Igor stages, as #153's order sets
+- **WHEN** under `igor serve` #153's steps run on a worker's change
+- **THEN** the Igor runs both of prose's calls and bug-hunter's minting script as the service user,
+  with the scripts in `skills_dir`
+- **AND** no prose or bug-hunter script runs as the worker user
 
 ### Requirement: The Igor stages only after its checks, and #153's trailers bind the last staging
 
 A *staging* is the Igor adding the changed paths to its own index. Before each, every model step
-started so far SHALL have exited, under `igor serve` every process the worker user owns SHALL
-have been killed, and the link, hard-link, nested-repository and submodule checks SHALL have
-passed. After the
-last, the Igor SHALL run prose's second call and bug-hunter's minting script against it, and both
-trailers, `Prose:` and `Bug-hunter-Tree:`, SHALL name that staging's tree, which the Igor publishes.
+started so far SHALL have exited, the kill SHALL have run (*A kill, a release and a sweep reach
+what the worker owns*), and the link and hard-link checks SHALL have passed. #153's trailers,
+`Prose:` and `Bug-hunter-Tree:`, SHALL both name the last staging's tree, which the Igor
+publishes.
 
 #### Scenario: Both trailers bind to the tree the Igor publishes
 
 - **WHEN** bug-hunter and then the prose pass edit the tree
 - **AND** the worker had marked a changed file unchanged in its index copy
-- **THEN** every staging comes after the model steps started so far have exited
-- **AND** the Igor runs prose's second call, with the first call's pass token, and bug-hunter's
-  minting script, which writes `Bug-hunter-Tree:`, against the last staged tree, which holds that file's change and both steps' edits
-- **AND** both calls run as the service user, with the scripts in `skills_dir`
-- **AND** that tree is the one the Igor publishes
-
-#### Scenario: A .git the worker made does not reach the signing calls
-
-- **WHEN** the worker replaces the tree's `.git` file with a `.git` directory holding a hook and
-  a `core.fsmonitor` setting
-- **THEN** the Igor's signing calls run neither
-- **AND** they write no pass token into that directory, since they run with `GIT_DIR`,
-  `GIT_WORK_TREE` and `GIT_INDEX_FILE` naming the Igor's own git directory, the tree and its own
-  index
+- **THEN** the last staged tree holds that file's change and both steps' edits
+- **AND** both trailers name that tree, and it is the one the Igor publishes
 
 #### Scenario: Every staging follows the kill and the checks
 
@@ -399,20 +358,11 @@ trailers, `Prose:` and `Bug-hunter-Tree:`, SHALL name that staging's tree, which
   other context
 - **THEN** before each staging every model step started so far has exited, every process the
   worker user owns has been killed, and the link and hard-link checks have passed
-- **AND** both trailers name the tree of the last staging, which is the tree the Igor publishes
 
 #### Scenario: No staging happens while a model step runs
 
 - **WHEN** a model step is running in the worker's tree
 - **THEN** neither it nor the Igor stages until it has exited
-
-#### Scenario: #189's second worker run is a run of its own
-
-- **WHEN** #189 starts a second worker run after a check fails
-- **THEN** the order of #153's steps, the extra bug-hunter iteration and the last staging the
-  trailers bind apply to that run afresh, as they did to the first
-- **AND** that run's edits become a second commit on top of the first run's signed commit, as
-  #153 and #189 say
 
 #### Scenario: A hard link made after the first staging is caught before the next
 
@@ -423,12 +373,12 @@ trailers, `Prose:` and `Bug-hunter-Tree:`, SHALL name that staging's tree, which
 
 ### Requirement: A kill, a release and a sweep reach what the worker owns
 
-Under `igor serve`, the Igor SHALL make the kill *A kill reaches the worker's whole process tree*
-requires when it kills a worker, after model steps exit, before each read or staging of the tree,
-after #189's checks, and before a release. Releasing a tree and the startup sweep SHALL remove what
-the worker created and `<tree>-prompt`, the tree's system prompt directory. For a local
-worker the kill is by worker user, and releasing and the sweep SHALL act as that user where the Igor cannot
-write.
+Under `igor serve`, the Igor SHALL kill, as *A kill reaches the worker's whole process tree*
+says, when it ends a worker, after model steps exit, before each read or staging of the tree,
+after #189's checks, and before a release. Releasing a tree and the startup sweep SHALL remove
+what the worker created and `<tree>-prompt`, the tree's system prompt directory. For a local
+worker the kill is by worker user, and releasing and the sweep SHALL act as that user where the
+Igor cannot write.
 
 #### Scenario: A killed worker's subprocess dies with it
 
@@ -457,13 +407,36 @@ write.
 - **WHEN** a check that runs as the worker user leaves a process running
 - **THEN** the Igor kills it before it releases the tree
 
+### Requirement: A kill by worker user follows a check that sudo allows it
+
+Under `igor serve`, before each kill by worker user the Igor SHALL run `sudo -n -u <worker user>
+true`, since a refused `sudo` exits 1, as a `pkill` that found no process does, and would pass
+for a clean kill. Where the check is refused, the Igor SHALL skip the kill and fail the run,
+reading and staging nothing more, recorded as a failed spawn. At process exit the refusal SHALL
+go only to standard error.
+
+#### Scenario: A refused check before a kill fails the run
+
+- **WHEN** under `igor serve` a sudoers line is removed after the worker starts, and the Igor is
+  about to kill the worker user's processes
+- **THEN** its `sudo -n -u igor-worker-<role> true` is refused, and the run fails before the Igor
+  reads or stages anything from the tree
+
+#### Scenario: A refused check at process exit goes to standard error only
+
+- **WHEN** under `igor serve` the process exits with a worker running, and the check before the
+  kill is refused
+- **THEN** the check ran synchronously, like the kill, and the refusal is written to standard
+  error and recorded nowhere else
+
 ### Requirement: Under serve, a role's trees sit in its own directory of the state directory
 
-Under `igor serve` on a local host, each tree, its outbox and `<tree>-git` SHALL sit side by side in
-`/var/lib/igor/trees/<role>`, never in the unit's private `/tmp`. The tree and the outbox SHALL
-have the worker's group and mode `2770`, and `<tree>-git` SHALL be read-only to the worker. Each
-process's startup sweep SHALL look only in its own role's directory. A model step of #153's with
-no tree SHALL run as the worker user in an empty directory there, removed when it exits.
+Under `igor serve` on a local host, each tree, its outbox and `<tree>-git` SHALL sit side by
+side in `/var/lib/igor/trees/<role>`, never in the unit's private `/tmp`. The tree and the
+outbox SHALL have the worker's group and mode `2770`, and `<tree>-git` SHALL be read-only to the
+worker. Each process's startup sweep SHALL look only in its own role's directory. A model step
+of #153's with no tree SHALL run as the worker user in an empty directory there, removed when it
+exits.
 
 #### Scenario: Trees are in the role's directory
 
@@ -527,32 +500,42 @@ the failure, naming the path.
 
 ### Requirement: Isolation is proved before any work is taken
 
-Before its first cycle, `igor serve` SHALL prove as the worker user that it can run `claude` and
-`pkill` but cannot read a credential, write the Igor's code or configuration, or reach the
-metadata endpoint, and has no root-equivalent right or credential file in its home. It SHALL check
-that sudo starts this separate user without a password, that the Igor is in its group and not
-dumpable, sudo logs no allowed command, and `fs.protected_hardlinks=1`. A failure SHALL refuse the
-start, naming it.
+Before its first cycle, `igor serve` SHALL run the *start check*: everything the requirements
+titled *The start check proves …* list. A failure SHALL refuse the start with status 78, naming
+what failed. A path the check is given that does not exist, as the service user sees it, SHALL
+be a failure. A file it has no path for SHALL be reported as not checked, never as passed.
+
+#### Scenario: A named credential path does not exist
+
+- **WHEN** a path the check is given to probe does not exist as the service user sees it, such
+  as one `GITHUB_APP_PRIVATE_KEY_FILE` or `IGOR_ENV_FILES` names
+- **THEN** the Igor refuses to start, naming that path, since a probe of a missing file proves
+  nothing
+
+#### Scenario: An environment file the check cannot name is not checked
+
+- **WHEN** the check has no path for a file it would probe, such as the environment files when
+  `igor serve` starts with `IGOR_ENV_FILES` unset
+- **THEN** the check reports that file as not checked
+- **AND** it does not report that file as passed
+
+#### Scenario: A refused start exits with status 78
+
+- **WHEN** any part of the start check refuses the start
+- **THEN** the process exits with status 78 before its first cycle
+
+### Requirement: The start check proves what the worker user cannot read
+
+The start check SHALL prove that the worker user cannot read the Igor's environment, the
+App's key, the key `seatKey` names, an environment file `IGOR_ENV_FILES` names or a canary file
+only the Igor can read; cannot read or enter the Igor's home, the lore checkout or a worktree of
+it, or an entry of the state directory other than `trees`; and cannot list the state directory
+or `trees`. It SHALL also prove that that user's home holds no common credential file.
 
 #### Scenario: The worker user can read the App's key
 
 - **WHEN** the worker user can read the file the Igor's private key is loaded from
 - **THEN** the Igor refuses to start, naming that file
-
-#### Scenario: The worker user is the Igor's own user
-
-- **WHEN** the worker user the unit names is the user the Igor runs as, or root
-- **THEN** the Igor refuses to start, saying a worker must run as a separate unprivileged user
-
-#### Scenario: The worker user does not exist
-
-- **WHEN** `igor serve` starts and `igor-worker-<role>` is no user on the host
-- **THEN** the Igor refuses to start, naming the user
-
-#### Scenario: The Igor is not in the worker's group
-
-- **WHEN** the Igor's groups do not include the worker user's primary group
-- **THEN** the Igor refuses to start, naming the group
 
 #### Scenario: The worker user can read the Igor's environment or the canary
 
@@ -565,30 +548,6 @@ start, naming it.
 - **WHEN** the worker user can read or enter the lore checkout, can list the state directory or
   its `trees` directory, or can read or enter any other entry the Igor has in the state directory
 - **THEN** the Igor refuses to start, naming that path
-
-#### Scenario: The worker user can write the lore checkout
-
-- **WHEN** the worker user can write the lore checkout
-- **THEN** the Igor refuses to start, naming the lore checkout
-
-#### Scenario: The worker user can write the Igor's installation or configuration worktree
-
-- **WHEN** the worker user can write the directory holding the running `igor` or anything under
-  it, the `node` it runs on, the `claude`, `git` or `gh` it runs or the directory it finds one
-  in, or the lore worktree this process reads its configuration from (#208)
-- **THEN** the Igor refuses to start, naming that path
-
-#### Scenario: Hard links are not protected
-
-- **WHEN** `igor serve` starts and `fs.protected_hardlinks` is not `1`
-- **THEN** the Igor refuses to start, naming `fs.protected_hardlinks`
-
-#### Scenario: A named credential path does not exist
-
-- **WHEN** a path the check is given to probe does not exist as the service user sees it, such
-  as one `GITHUB_APP_PRIVATE_KEY_FILE` or `IGOR_ENV_FILES` names
-- **THEN** the Igor refuses to start, naming that path, since a probe of a missing file proves
-  nothing
 
 #### Scenario: A path hidden from the worker is not missing
 
@@ -603,19 +562,37 @@ start, naming it.
   `/etc/igor/env` and the worker user can read it
 - **THEN** the Igor refuses to start, naming `/etc/igor/env`
 
-#### Scenario: An environment file the check cannot name is not checked
+#### Scenario: The worker user's home holds a credential file
 
-- **WHEN** the check has no path for a file it would probe, such as the environment files when
-  `igor serve` starts with `IGOR_ENV_FILES` unset
-- **THEN** the check reports that file as not checked
-- **AND** it does not report them as passed
+- **WHEN** the worker user's home holds one of `~/.npmrc`, `~/.netrc`, `~/.git-credentials`,
+  `~/.docker/config.json`, `~/.aws/credentials` and `~/.config/gh/hosts.yml`, whether the
+  operator or an earlier worker put it there
+- **THEN** the Igor refuses to start, naming the file
 
-#### Scenario: Paths #174 provides are not checked where #174 is not built
+#### Scenario: A link to a credential file in the worker user's home refuses the start
 
-- **WHEN** this change is built without #174's code, so no `skills_dir`, scripts in it or home
-  template exist
-- **THEN** the check reports each of them as not checked, and does not refuse the start for them
-- **AND** where #174's code is built, a missing one refuses the start like any other probed path
+- **WHEN** the worker user's home holds `~/.docker/config.json` as a symbolic link, even one
+  whose target does not exist
+- **THEN** the Igor refuses to start, naming `~/.docker/config.json`
+
+### Requirement: The start check proves what the worker user cannot write
+
+The start check SHALL prove that the worker user cannot write the lore checkout, the lore
+worktree this process reads its configuration from, the Igor's installation, the `node` the Igor
+runs on, the `claude`, `git` and `gh` the Igor runs or the directory the Igor finds each in,
+`skills_dir`, a script the Igor runs from there, or #174's home template.
+
+#### Scenario: The worker user can write the lore checkout
+
+- **WHEN** the worker user can write the lore checkout
+- **THEN** the Igor refuses to start, naming the lore checkout
+
+#### Scenario: The worker user can write the Igor's installation or configuration worktree
+
+- **WHEN** the worker user can write the directory holding the running `igor` or anything under
+  it, the `node` it runs on, the `claude`, `git` or `gh` it runs or the directory it finds one
+  in, or the lore worktree this process reads its configuration from (#208)
+- **THEN** the Igor refuses to start, naming that path
 
 #### Scenario: The worker user can write a script the Igor runs
 
@@ -628,33 +605,18 @@ start, naming it.
   home starts from Igor's template*)
 - **THEN** the Igor refuses to start, naming the template's path
 
-#### Scenario: sudo logs the commands it allows
-
-- **WHEN** `sudo -n -l` run as the service user does not list `!log_allowed`
-- **THEN** the Igor refuses to start, naming `/etc/sudoers.d/igor` and the missing
-  `Defaults:igor !log_allowed`
-
 #### Scenario: The worker user can write skills_dir
 
 - **WHEN** one try by the worker user to create and delete a file in `skills_dir` creates it
 - **THEN** the Igor refuses to start, naming `skills_dir`
 - **AND** the file the check created is deleted
 
-#### Scenario: The worker user cannot run claude
+### Requirement: The start check proves root and cloud metadata are out of reach
 
-- **WHEN** the worker user cannot execute the `claude` the Igor resolves
-- **THEN** the Igor refuses to start, naming that path
-
-#### Scenario: The worker user cannot run pkill
-
-- **WHEN** `pkill` is missing on the host, as in a container image without `procps`, or the
-  worker user cannot run it
-- **THEN** the Igor refuses to start, naming `pkill`, since every kill uses it
-
-#### Scenario: sudo asks for a password
-
-- **WHEN** the Igor cannot start a process as the worker user without a password
-- **THEN** the Igor refuses to start, naming the sudoers file to install
+The start check SHALL prove that the worker user is in no root-equivalent group, may run no
+command through sudo, can write no container engine's socket, and gets no HTTP response from the
+metadata endpoint at `169.254.169.254` or `fd00:ec2::254`, directly or through the proxy the
+worker is given. Another address a cloud serves credentials at is not checked.
 
 #### Scenario: The worker user can reach the cloud metadata endpoint
 
@@ -685,35 +647,67 @@ start, naming it.
   `/run/containerd/containerd.sock` exists and the worker user can write it
 - **THEN** the Igor refuses to start, naming the socket
 
-#### Scenario: The worker user's home holds a credential file
-
-- **WHEN** the worker user's home holds one of `~/.npmrc`, `~/.netrc`, `~/.git-credentials`,
-  `~/.docker/config.json`, `~/.aws/credentials` and `~/.config/gh/hosts.yml`, whether the
-  operator or an earlier worker put it there
-- **THEN** the Igor refuses to start, naming the file
-
-#### Scenario: A link to a credential file in the worker user's home refuses the start
-
-- **WHEN** the worker user's home holds `~/.docker/config.json` as a symbolic link, even one
-  whose target does not exist
-- **THEN** the Igor refuses to start, naming `~/.docker/config.json`
-
 #### Scenario: A host without Docker passes
 
 - **WHEN** none of the four sockets exists, and none of the six credential files is in the
   worker user's home
 - **THEN** those checks pass, and neither is refused as a missing path
 
+### Requirement: The start check proves the host can run a separate worker
+
+The start check SHALL prove that the worker user exists and is neither root nor the Igor's own
+user; that the Igor is in the worker user's group, and can start a process as the worker user
+through sudo without a password; that the worker user can run `claude` and `pkill`; that sudo
+logs no command it allows the service user; that `fs.protected_hardlinks` is `1`; and that the
+Igor's process is not dumpable and `fs.suid_dumpable` is 0.
+
+#### Scenario: The worker user is the Igor's own user
+
+- **WHEN** the worker user the unit names is the user the Igor runs as, or root
+- **THEN** the Igor refuses to start, saying a worker must run as a separate unprivileged user
+
+#### Scenario: The worker user does not exist
+
+- **WHEN** `igor serve` starts and `igor-worker-<role>` is no user on the host
+- **THEN** the Igor refuses to start, naming the user
+
+#### Scenario: The Igor is not in the worker's group
+
+- **WHEN** the Igor's groups do not include the worker user's primary group
+- **THEN** the Igor refuses to start, naming the group
+
+#### Scenario: Hard links are not protected
+
+- **WHEN** `igor serve` starts and `fs.protected_hardlinks` is not `1`
+- **THEN** the Igor refuses to start, naming `fs.protected_hardlinks`
+
+#### Scenario: sudo logs the commands it allows
+
+- **WHEN** `sudo -n -l` run as the service user does not list `!log_allowed`
+- **THEN** the Igor refuses to start, naming `/etc/sudoers.d/igor` and the missing
+  `Defaults:igor !log_allowed`
+
+#### Scenario: The worker user cannot run claude
+
+- **WHEN** the worker user cannot execute the `claude` the Igor resolves
+- **THEN** the Igor refuses to start, naming that path
+
+#### Scenario: The worker user cannot run pkill
+
+- **WHEN** `pkill` is missing on the host, as in a container image without `procps`, or the
+  worker user cannot run it
+- **THEN** the Igor refuses to start, naming `pkill`, since every kill uses it
+
+#### Scenario: sudo asks for a password
+
+- **WHEN** the Igor cannot start a process as the worker user without a password
+- **THEN** the Igor refuses to start, naming the sudoers file to install
+
 #### Scenario: The Igor is still dumpable
 
 - **WHEN** `igor serve` reaches the start check and its own process is still dumpable, or
   `fs.suid_dumpable` is not 0
 - **THEN** the Igor refuses to start, saying a crash could write its memory to disk
-
-#### Scenario: A refused start exits with status 78
-
-- **WHEN** any check above refuses the start
-- **THEN** the process exits with status 78 before its first cycle
 
 ### Requirement: A prompt reaches claude on stdin, never in its arguments
 
@@ -804,11 +798,9 @@ own user, without `sudo`.
 ### Requirement: A worker gets a secret only through the Igor, which registers it
 
 Under `igor serve`, a secret SHALL reach the worker, a model step or a check only from the Igor.
-Those secrets are only the seat's token and a forwarded proxy URL's user info; #189's checks get
-only the user info. In both modes the Igor SHALL register each secret it hands over with #217's
-`rememberSecret` first, SHALL fail the run rather than hand over one shorter than 8 characters,
-except a proxy user name without a password (#217 binds it to its host), and SHALL pass
-no agent socket variable.
+The Igor SHALL hand over only two: the seat's token, which a check never gets, and a forwarded
+proxy URL's user info. Under `igor serve` and `igor run` alike, it SHALL register each before
+handing it over, as #217's *Each listed secret is registered before text can hold it* requires.
 
 #### Scenario: A secret is registered before the worker gets it
 
@@ -830,22 +822,21 @@ no agent socket variable.
   URL in the Igor's environment holds user info
 - **THEN** the check's environment holds no seat token and no other secret the Igor holds
 
-#### Scenario: A check inherits the proxy's password
+### Requirement: A secret too short to register is never handed over
 
-- **WHEN** under `igor serve` the Igor's environment sets `HTTPS_PROXY` to a URL holding a user
-  and password, and the Igor runs a repository's check as the worker user
-- **THEN** the check's environment holds that `HTTPS_PROXY`, user and password included
-- **AND** the password was registered for redaction before the check started
+In both modes, the Igor SHALL fail the run rather than hand the worker, a model step or a check
+a secret shorter than 8 characters, which #217 cannot redact. A proxy user name with no password
+is exempt, since #217 redacts it as `<user>@<host>`, not alone.
 
 #### Scenario: A secret too short to register is not handed over
 
 - **WHEN** the chosen seat's token is shorter than 8 characters
 - **THEN** no worker is started, and the run fails naming the seat's token source
 
-#### Scenario: Claude Code's messaging token is outside the rule
+### Requirement: No agent socket reaches what the Igor starts for a worker
 
-- **WHEN** Claude Code sets `CLAUDE_CODE_MESSAGING_TOKEN` for the commands the worker runs
-- **THEN** the Igor neither registers nor strips it, since the Igor never holds it
+In both modes, the environment of a worker, a model step or a check SHALL hold no variable that
+names an agent's socket, such as `SSH_AUTH_SOCK` or `GPG_AGENT_INFO`.
 
 #### Scenario: No agent socket reaches the worker
 
@@ -856,10 +847,10 @@ no agent socket variable.
 ### Requirement: A proxy password too short to register refuses the start
 
 Where a proxy URL the Igor would pass on from its own environment holds a password of 1 to 7
-characters, counted after percent-decoding, `igor serve` and `igor run` SHALL refuse to start and
-exit with status 78, naming each variable that holds such a URL, never the password or the URL. A
-user name with no password, or with an empty one (`user:@host`), however short, SHALL neither
-refuse the start nor fail a run; #217 registers it bound to its host.
+characters, counted after percent-decoding, `igor serve` and `igor run` SHALL refuse to start
+and exit with status 78, naming each variable that holds such a URL, never the password or the
+URL. A user name with no password, or with an empty one (`user:@host`), SHALL NOT refuse the
+start, however short.
 
 #### Scenario: A short proxy password refuses the start
 
@@ -873,21 +864,19 @@ refuse the start nor fail a run; #217 registers it bound to its host.
 - **THEN** it refuses to start and exits with status 78, naming `HTTPS_PROXY`
 - **AND** the message holds neither `pw12` nor the URL
 
-#### Scenario: A proxy user name with no password is registered with its host
+#### Scenario: A proxy user name with no password does not refuse the start
 
 - **WHEN** `igor serve` starts with `HTTPS_PROXY` set to `http://alice@proxy.internal:3128`, or
   to `http://alice:@proxy.internal:3128`
-- **THEN** it starts, and the user name is registered for redaction with its host, as #217's rule
-  says, and never as `alice` alone
+- **THEN** it starts
 
 ### Requirement: Under serve, the worker user has no route to a credential the Igor did not hand it
 
-Under `igor serve`, the worker SHALL reach neither the metadata endpoint nor a root-equivalent
-right, and the Igor SHALL store no credential in a tree's git directory. On a
-systemd host the unit SHALL block the endpoint with `IPAddressDeny=`; in #192's container the start
-check SHALL refuse until the host does. A local worker user SHALL be in no root-equivalent
-group, hold no sudo right and write no container socket, and the deployment guide SHALL warn
-against credentials in its home.
+Under `igor serve`, the worker SHALL reach neither the metadata endpoint, at `169.254.169.254`
+or `fd00:ec2::254`, nor a root-equivalent right. On a systemd host the unit SHALL block the
+endpoint with `IPAddressDeny=`; in #192's container the start check SHALL refuse until the host
+does. A local worker user SHALL be in no root-equivalent group, hold no sudo right and write no
+container socket, and the deployment guide SHALL warn against credentials in its home.
 
 #### Scenario: The metadata endpoint is out of the worker's reach
 
@@ -901,23 +890,17 @@ against credentials in its home.
 - **THEN** it tells them to put no credential in the worker user's home, and that a credential a
   worker needs comes only from the Igor
 
-#### Scenario: A tree's git directory holds no credential
-
-- **WHEN** the Igor clones a repository and later fetches into the tree
-- **THEN** neither `<tree>-git/config` nor any remote URL in it holds a credential
-- **AND** each command that fetched got its token in its own environment
-
 ### Requirement: Which secret reaches which process is decided by the Igor and its server
 
 Which secret the Igor hands to which process SHALL be decided only by the Igor's code and the
-server's own configuration: the Igor's environment, which the unit loads, and the files outside
-the lore checkout that it names. Lore, an item and anything a worker writes SHALL NOT decide it.
-Lore MAY choose which seat a role spends and which repositories have checks, never which secret a
-seat resolves to.
+server's own configuration: the Igor's environment, which the unit loads, and the files that
+environment names, outside the lore checkout. An item, or anything a worker writes, SHALL NOT
+decide it. Lore MAY choose which seat a role spends; that seat SHALL resolve only to a token of
+its own: `IGOR_SEAT_<ID>`, or ciphertext that names its id (#171).
 
 #### Scenario: Lore chooses a seat, not its secret
 
-- **WHEN** #171's code is built, and a lore commit moves a role from seat `a` to seat `b`
+- **WHEN** a lore commit moves a role from seat `a` to seat `b`
 - **THEN** the role's worker gets the token seat `b` resolves to, from `IGOR_SEAT_B` or from
   ciphertext naming `b`
 
@@ -960,11 +943,12 @@ and `XDG_CONFIG_HOME` where set. No other variable SHALL reach either.
 
 ### Requirement: A git child gets a token only when it reaches a remote
 
-A `git` process the Igor starts SHALL get `GIT_SSL_CAINFO` and `GIT_SSL_CAPATH` where set, the
-`GIT_CONFIG_NOSYSTEM` and `GIT_CONFIG_GLOBAL` that *Nothing the worker writes is executed by the
-Igor* requires, and any `GIT_DIR`, `GIT_WORK_TREE` and `GIT_INDEX_FILE` the call sets. Only a git
-call that reaches a remote SHALL also get the `GIT_CONFIG_*` entries that set its credential
-helper, the variable that helper reads the token from, and `GIT_TERMINAL_PROMPT=0`.
+A `git` process the Igor starts SHALL get `GIT_SSL_CAINFO` and `GIT_SSL_CAPATH` where set, and
+any `GIT_DIR`, `GIT_WORK_TREE` and `GIT_INDEX_FILE` the call sets. A git process for a worker's
+tree, its clone included, SHALL also get what *Nothing the worker writes is executed by the
+Igor* requires. Only a call that reaches a remote SHALL also get the `GIT_CONFIG_*` entries of
+its credential helper, the variable that helper reads the token from, and
+`GIT_TERMINAL_PROMPT=0`.
 
 #### Scenario: A git child holds only its own token
 
@@ -985,6 +969,13 @@ helper, the variable that helper reads the token from, and `GIT_TERMINAL_PROMPT=
 
 - **WHEN** the Igor runs `git status` in a tree
 - **THEN** the `git` process's environment holds no token and no credential helper entry
+
+#### Scenario: A git call in the lore checkout keeps the host's configuration
+
+- **WHEN** #192's container trusts the lore checkout through `safe.directory` in the system git
+  configuration, and the Igor runs `git rev-parse` there
+- **THEN** the `git` process's environment holds neither `GIT_CONFIG_NOSYSTEM` nor
+  `GIT_CONFIG_GLOBAL`, and the command succeeds
 
 ### Requirement: The Igor's memory is never written out by a crash dump
 
@@ -1039,13 +1030,6 @@ naming it.
 - **WHEN** a worker is spawned while the Igor holds a code-host token
 - **THEN** that token is not in the worker's environment
 
-#### Scenario: Nothing that yields an App token reaches the worker
-
-- **WHEN** a worker is spawned for an Igor acting as a GitHub App
-- **THEN** its environment holds no App token, no `GITHUB_APP_*` variable and no `GIT_CONFIG_*`
-  entry
-- **AND** its working tree's git config names no credential helper
-
 #### Scenario: Only the chosen seat's token is present
 
 - **WHEN** several seats are declared and one is chosen for an item
@@ -1079,24 +1063,8 @@ naming it.
 
 A kill SHALL end the worker and every process it started, and SHALL NOT fail where none is left.
 The worker SHALL run in its own process group, which a kill under `igor run` ends. For a local
-worker under `igor serve` the kill SHALL end every process the worker user owns, after
-`sudo -n -u <worker user> true`. If that is refused the kill SHALL be skipped and the run SHALL
-fail before the tree is read or staged, recorded as a failed spawn; at process exit the refusal
-only goes to standard error.
-
-#### Scenario: A refused check before a kill fails the run
-
-- **WHEN** under `igor serve` a sudoers line is removed after the worker starts, and the Igor is
-  about to kill the worker user's processes
-- **THEN** its `sudo -n -u igor-worker-<role> true` is refused, and the run fails before the Igor
-  reads or stages anything from the tree
-
-#### Scenario: A refused check at process exit goes to standard error only
-
-- **WHEN** under `igor serve` the process exits with a worker running, and the check before the
-  kill is refused
-- **THEN** the check ran synchronously, like the kill, and the refusal is written to standard
-  error and recorded nowhere else
+worker under `igor serve`, the kill SHALL end every process the worker user owns, after the
+check *A kill by worker user follows a check that sudo allows it* describes has passed.
 
 #### Scenario: A killed worker takes its subprocesses with it
 
@@ -1124,9 +1092,9 @@ only goes to standard error.
 
 Where the process is asked to terminate, execution SHALL kill every worker it spawned and every
 process each started: under `igor run` the worker's process group, and under `igor serve` on a
-local host every process the worker user owns, unless the check before that kill is refused.
-Where the process winds down gracefully instead, the worker in hand SHALL be left running and
-SHALL be killed the same way when the process exits.
+local host as *A kill reaches the worker's whole process tree* says. Where the process winds
+down gracefully instead, the worker in hand SHALL be left to finish, and one still running when
+the process exits SHALL be killed the same way.
 
 #### Scenario: An interrupted process takes the worker with it
 
@@ -1144,71 +1112,14 @@ SHALL be killed the same way when the process exits.
 - **WHEN** the process exits with a worker still running
 - **THEN** that worker is killed: its process group under `igor run`, and every process of the
   worker user under `igor serve` on a local host
-- **AND** where the check before a kill by user is refused at exit, the kill is skipped and the
-  refusal goes to standard error, as *A kill reaches the worker's whole process tree* says
 
-### Requirement: A base change is undone only where the resolution says so
+### Requirement: A declaration is read only from the run's own outbox
 
-Where resolving a conflict would publish a commit naming the base, the branch its pull request
-targets, as a parent, and a path the base changed since the merge base would be restored to its
-state before that change, the Igor SHALL publish nothing and hand the item off naming that path,
-unless a declaration names the path and the base state it discards. A declaration SHALL name one
-path and its base state, never a blanket form. No file the repository keeps SHALL be read as a
-declaration.
-
-#### Scenario: A rewrite the base made is restored without a declaration
-
-- **WHEN** a resolution would publish, for a path the base rewrote, the content that stood there
-  before the base rewrote it, and no declaration names that path
-- **THEN** nothing is published
-- **AND** the item is handed off naming that path
-
-#### Scenario: A deletion the base made is undone without a declaration
-
-- **WHEN** a resolution would publish a path the base deleted since the merge base, and no
-  declaration names that path
-- **THEN** nothing is published
-- **AND** the item is handed off naming that path
-
-#### Scenario: A declared revert is published and said out loud
-
-- **WHEN** a resolution restores a path the base changed and carries a declaration naming that
-  path and the base state it discards
-- **THEN** the resolution is published
-- **AND** the path and what it undoes are named on the resolution and recorded with the run
-
-#### Scenario: A declaration covers the path it names and nothing else
-
-- **WHEN** a resolution restores two paths the base changed and declares one of them
-- **THEN** nothing is published
-- **AND** the handoff names the undeclared path
-
-#### Scenario: A declaration that does not match what the base holds authorizes nothing
-
-- **WHEN** a declaration names a base state for a path that is not the state the base holds
-- **THEN** the revert is treated as undeclared and the item is handed off
-
-#### Scenario: A blanket declaration is not a declaration
-
-- **WHEN** a resolution carries a declaration that names no specific path, or a role or a
-  configuration file attempts to permit reverts generally
-- **THEN** it authorizes nothing, and every revert is handed off as if undeclared
-
-#### Scenario: A declaration for a path that is not reverted changes nothing
-
-- **WHEN** a resolution carries a declaration naming a path the resolution does not restore
-- **THEN** the declaration changes nothing, and the resolution is judged as if it were absent
-
-#### Scenario: A resolution that keeps the base's work needs no declaration
-
-- **WHEN** every path the base changed survives the resolution, whether taken whole or combined
-  with the artifact's own change
-- **THEN** the resolution is published and no handoff is posted
-
-#### Scenario: Agreeing with the base is not a revert
-
-- **WHEN** the base deleted a path and the resolution deletes it too
-- **THEN** the resolution is published, because nothing was restored
+A declaration SHALL be read only from the *outbox*: a directory outside the artifact's working
+tree that the Igor makes for the run, that only the worker writes while it runs, and that the
+Igor removes with the tree. A file the repository itself keeps SHALL NOT be read as a
+declaration, at any path and however it got there. No path inside the tree is reserved: a file
+the repository keeps is carried into the artifact like any other.
 
 #### Scenario: A declaration the repository commits is not this run's word
 
@@ -1226,13 +1137,7 @@ declaration.
 - **WHEN** a resolution is published
 - **THEN** no declaration is part of the published commit
 
-#### Scenario: The check runs before the commit, not after it
+## RENAMED Requirements
 
-- **WHEN** a resolution is refused
-- **THEN** no commit reaches the artifact's branch
-- **AND** the refusal does not depend on anything the code host is asked afterwards
-
-#### Scenario: A first artifact is unaffected
-
-- **WHEN** an artifact is produced rather than resolved
-- **THEN** no such comparison is made, because its commit names no base as a parent
+- FROM: `### Requirement: A declaration is read only from a directory the run owns`
+- TO: `### Requirement: A declaration is read only from the run's own outbox`
