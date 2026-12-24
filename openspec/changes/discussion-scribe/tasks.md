@@ -5,9 +5,8 @@
       directs work, or a third surface role beside `surface-adapter`'s tracker and code host.
       If a third, amend `surface-adapter`. Decide it for
       the inquisitor (#211) too, which works in the same discussions
-- [ ] 0.3 Decide whether a MADR reaches its repository by pull request or by direct commit, which
-      needs a new role action. If by pull request, decide whether approval in the discussion or
-      the merge makes a MADR `accepted`
+- [x] 0.3 Decide how a MADR reaches its repository, and what makes it `accepted`: it arrives by
+      pull request, and the approval in the discussion makes it `accepted` (decision 31)
 - [ ] 0.4 Decide how a person's approval is recognised on Slack and on Linear, before the scribe
       watches either. On Discord it is a reply naming an option the scribe recorded (3.3a)
 - [x] 0.5 Decide how often the scribe summarises: `summary_hours` (decision 29)
@@ -15,13 +14,12 @@
       this task word for word, in a fenced block, saying whether it may be reworded
 - [x] 0.7 Decide whose posts go into the record: everyone's, each argument under the person who
       made it (decision 8)
-- [ ] 0.8 Decide through what action the scribe proposes a lore candidate, since
-      `lore-from-corrections` defines `propose-lore` for a correction that recurs or contradicts
-      the store
+- [x] 0.8 Decide through what action the scribe proposes a lore candidate: `propose-lore`
+      (decision 32)
 - [x] 0.9 Name the repository for decisions that span repositories: the team's lore
       repository, per `docs/architecture.md` §6.7 (decision 5)
-- [ ] 0.9a Name the `allow` actions that write a record, post in a discussion, pin and propose
-      lore, since `role-config`'s closed set names none of them
+- [x] 0.9a Name the `allow` actions a scribe writes with: `record`, `post`, `pin` and
+      `propose-lore` (decision 32)
 - [ ] 0.9b Decide what keeps two MADRs in one repository from sharing a number, and a crash from
       posting one scheduled summary twice, and check it with a TLA+ model beside this spec. Two
       processes of one role need no rule here, since pull request #242 lets only one serve
@@ -79,7 +77,11 @@
 - [ ] 3.6a In a public discussion, answer and summarise only from public records and a public lore
       store; in a private one, give another private repository's record only as a link. File work
       into a more visible repository with a link to the discussion and only the confirmed text
-- [ ] 3.7 Write records, post and pin only through actions the role grants
+- [ ] 3.7 Accept `record`, `post`, `pin` and `propose-lore` in `allow`, and write records, post and
+      pin only where the role lists the action for it
+- [ ] 3.7a Open a pull request for each MADR in the repository that holds it, change the MADR on
+      that pull request while it is open, open a new one for a change once it has merged or been
+      closed, and merge none
 - [ ] 3.8 Recognise the marking chosen in 0.6 on a personal agent's post, and record such a post
       as a proposal that cannot approve
 - [ ] 3.9 Tests for each, including approval from someone without authority, approval from a

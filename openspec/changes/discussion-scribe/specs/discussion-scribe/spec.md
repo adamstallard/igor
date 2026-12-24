@@ -169,8 +169,9 @@ Everything the scribe records SHALL be written to files in a repository. A summa
 posts in the discussion SHALL link the index it updated. A summary that exists only as a chat
 message is not a record.
 
-The scribe SHALL write a record, post in the discussion, pin a message or propose a lore
-candidate only where its role grants that action.
+The scribe SHALL write a record, whether a MADR or an index, only where its role's `allow` has
+`record`. It SHALL post in the discussion only where `allow` has `post`, and pin a message only
+where it has `pin`.
 
 #### Scenario: A summary updates the record
 
@@ -181,13 +182,14 @@ candidate only where its role grants that action.
 
 #### Scenario: A role that may not write records
 
-- **WHEN** the scribe's role does not grant the action that writes a record
-- **THEN** the scribe writes nothing, and says which action its role lacks
+- **WHEN** the `allow` of the scribe's role lacks `record`
+- **THEN** the scribe writes no MADR and pushes no index, and records
+  the refusal, naming `record`, as `task-execution`'s *Only reversible artifacts are produced*
+  records any action outside a role's allow list
 
 #### Scenario: A role that may not post or pin
 
-- **WHEN** the scribe's role does not grant the action that posts in the discussion, or the one
-  that pins
+- **WHEN** the `allow` of the scribe's role lacks `post`, or lacks `pin`
 - **THEN** the scribe does not post, or does not pin
 - **AND** it records the refusal, naming the action its role lacks, as `task-execution`'s *Only
   reversible artifacts are produced* records any action outside a role's allow list
@@ -231,6 +233,12 @@ The index SHALL NOT restate a decision's reasoning, which belongs to its MADR.
 - **WHEN** a decision's MADR is drafted
 - **THEN** the index gains a line for it linking the MADR
 - **AND** that line does not restate the decision's reasoning
+
+#### Scenario: A MADR whose pull request has not merged
+
+- **WHEN** the index gains a line for a MADR whose pull request is open
+- **THEN** the line links the pull request
+- **AND** once the pull request has merged, a link to the file replaces that link
 
 #### Scenario: An open question has an owner or says it has none
 
@@ -276,6 +284,40 @@ approves it, and SHALL record who approved.
 
 - **WHEN** a person without authority over that repository approves a `proposed` MADR
 - **THEN** its status stays `proposed`
+
+### Requirement: A MADR reaches its repository by pull request
+
+The scribe SHALL open a pull request for each MADR it drafts, in the repository that holds the
+MADR. It SHALL make a later change to the MADR on that pull request while it is open. Once that
+pull request has merged or been closed, the scribe SHALL open a new one for the change. The scribe
+SHALL merge none of them.
+
+#### Scenario: A drafted MADR gets a pull request
+
+- **WHEN** the scribe drafts a MADR
+- **THEN** it opens a pull request adding the file, and writes nothing to the default branch
+
+#### Scenario: A MADR is accepted after its file has merged
+
+- **WHEN** a person with authority approves a `proposed` MADR whose pull request has merged
+- **THEN** the scribe opens a new pull request that changes the MADR's status to `accepted`
+
+### Requirement: Merging a MADR's pull request accepts nothing
+
+An approval that *A MADR is accepted only on approval* counts SHALL make a MADR `accepted` at once,
+whether or not a pull request holding it has merged. Merging a pull request SHALL never count as an
+approval, because it only delivers the file.
+
+#### Scenario: A pull request merged with no approval
+
+- **WHEN** a person merges the pull request of a `proposed` MADR that nobody has approved in the
+  discussion
+- **THEN** the MADR stays `proposed`
+
+#### Scenario: An approval before the merge
+
+- **WHEN** a person with authority approves a MADR whose pull request is still open
+- **THEN** the MADR is `accepted`, and the scribe changes its status on that pull request
 
 ### Requirement: On Discord the scribe asks for approval as a numbered question
 
@@ -701,21 +743,21 @@ whoever made them. It SHALL NOT add arguments of its own, rank options, or recom
 
 ### Requirement: An accepted decision that states a lasting rule becomes a lore candidate
 
-Where an accepted MADR states a rule for future work, and the scribe's role grants the action
-that proposes lore, the scribe SHALL propose a lore candidate for it.
+Where an accepted MADR states a rule for future work, and the `allow` of the scribe's role has
+`propose-lore`, the scribe SHALL propose a lore candidate for it.
 The candidate SHALL reach the store only through lore review, like any other.
 
 #### Scenario: A decision with a lasting rule
 
-- **WHEN** an accepted MADR records a rule that applies to future work, and the role grants the
-  action that proposes lore
+- **WHEN** an accepted MADR records a rule that applies to future work, and the role's
+  `allow` has `propose-lore`
 - **THEN** the scribe proposes a lore candidate citing the MADR
 
 #### Scenario: A role that may not propose lore
 
-- **WHEN** an accepted MADR records a rule for future work, and the role does not grant the
-  action that proposes lore
-- **THEN** no candidate is produced, and the refusal is recorded
+- **WHEN** an accepted MADR records a rule for future work, and the role's
+  `allow` lacks `propose-lore`
+- **THEN** the scribe produces no candidate, and records that its role lacks `propose-lore`
 
 #### Scenario: A decision with no lasting rule
 

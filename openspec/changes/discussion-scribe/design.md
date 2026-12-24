@@ -129,12 +129,9 @@ refusal to put an entry citing a private repository into a public store applies 
 
 ## Open
 
-The proposal's *Still open* list is the whole of it. Two of those questions decide most of the
-build:
+Every open question of this change is in the proposal's *Still open* list. One of them decides much
+of the build:
 
 - **How an approval is recognised on Slack and on Linear.** Until that is decided, the
   scribe can record a decision from a Slack or Linear discussion only as `proposed`, and can file
   no work from one.
-- **How a MADR reaches its repository.** A pull request puts a person's review between the scribe
-  and the repository, as lore has. A direct commit is faster, but writes to the default
-  branch with no review, and needs a role action that does not exist.

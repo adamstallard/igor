@@ -5,7 +5,7 @@ a decision calls for once a person with authority confirms it. Tracked in #201.
 
 This pull request's phase one is the specification, reviewed before any code is written. Phase two
 is the implementation, on the same branch. Decisions 1 to 9, 24 and 25 are settled. Decisions 10 to
-23 and 26 to 30 are choices made to carry those out, and are for the reviewer to confirm. The
+23 and 26 to 32 are choices made to carry those out, and are for the reviewer to confirm. The
 questions under *Still open* need answers before phase two builds anything.
 
 ## Decisions
@@ -43,13 +43,15 @@ questions under *Still open* need answers before phase two builds anything.
    *Rejected:* OpenSpec changes alone, which record only decisions that change required
    behaviour and lose the rest. *Also rejected:* MADRs alone, which nothing validates and no
    implementer builds from. `design.md` gives the reasoning for each layer.
-5. **Records live in the repository the decision concerns.** A decision that spans
-   repositories goes in the team's lore repository. `docs/architecture.md` §6.7 makes that
-   repository the home of everything specific to the team, so the scribe has one place to look,
-   and so does the inquisitor (#211): an Igor that asks the team the questions it must decide,
-   and searches the scribe's record before asking. A team that works in private repositories
-   keeps its lore repository private. Igor refuses to start with a public lore repository when
-   a role's repository is private (#212).
+5. **Records live in the repository the decision concerns.** A record that may not go there,
+   because the repository is more visible than the discussion's home repository (the one that holds
+   its index, decision 11), goes in the home repository instead (decision 13). A decision that
+   spans repositories goes in the team's lore repository. `docs/architecture.md` §6.7 makes that
+   repository the home of everything specific to the team, so the scribe has one place to look, and
+   so does the inquisitor (#211): an Igor that asks the team the questions it must decide, and
+   searches the scribe's record before asking. A team that works in private repositories keeps its
+   lore repository private. Igor refuses to start with a public lore repository when a role's
+   repository is private (#212).
 6. **The scribe dispatches only with approval.** It suggests issues and OpenSpec changes, and
    files one only after a person with authority confirms it. Authority follows
    `directed-interaction`: an instruction counts only from a person with write access to the
@@ -148,6 +150,16 @@ questions under *Still open* need answers before phase two builds anything.
     set. An interval in which nobody posts gets no summary.
 30. **A reversal held in another repository than the decision it reverses takes authority over
     both,** because accepting it changes the status of a file in each.
+31. **A MADR reaches its repository by pull request, and the approval in the discussion is what
+    makes it `accepted`.** Merging the pull request only delivers the file, so a decision is
+    approved once. *Rejected:* a direct commit to the default
+    branch, which holds the team's reviewed code.
+32. **`allow` gets one action for each kind of write that only a scribe makes, and for proposing
+    lore:** `record`, `post`, `pin` and `propose-lore`. Filing an issue or an OpenSpec change stays
+    under the actions that already cover it, such as `issue`. So a team can let a scribe post
+    without letting it write to repositories. Pushing the index falls under `record`, because an
+    index is a record. `propose-lore` is the action `lore-from-corrections` adds for corrections,
+    used here for accepted decisions too.
 
 **Still open:**
 
@@ -158,17 +170,10 @@ questions under *Still open* need answers before phase two builds anything.
   `surface-adapter` unchanged until that is decided. The answer covers more than the scribe:
   the inquisitor (#211), an Igor that asks the team the questions it must decide, and searches
   the scribe's record before asking, works in the same discussions.
-- **How a MADR reaches its repository.** It could go by pull request, as lore does, or by direct
-  commit, which needs a new role action. By pull request, a decision is approved twice, in the
-  discussion and at merge, and which of the two makes a MADR `accepted` is part of this question.
 - **Who builds an OpenSpec change the scribe files.** Under pull request #150 a run
   implements a change only through the issue that tracks it, and a change the scribe files has no
   issue. Either the filed change gets
   an issue, or this change says who builds it.
-- **Which `allow` actions write a record, post in a discussion, pin and propose lore.** None
-  of `role-config`'s closed set names them. None names pushing the index's
-  branch either. Until they are named, a scenario that says which action the role lacks has nothing
-  to name.
 - **How a person's approval is recognised on Slack and on Linear.** Decision 24 covers Discord
   only.
 - **Whether the scribe's role may have a seat paid by API credits.** Such a seat would hold an API
@@ -176,15 +181,11 @@ questions under *Still open* need answers before phase two builds anything.
   spend limit would cap that key's spending. If it were the role's only seat, a busy channel could
   not use up the subscription seat the team's coding work draws on, and the scribe's calls would
   stop from when the credits ran out until the next month.
-- **Through what action the scribe proposes a lore candidate.** `lore-from-corrections`
-  defines `propose-lore` for corrections, and proposes one when it recurs or contradicts what
-  the store already says. The scribe proposes from one accepted decision that states a rule
-  for future work, so that action needs extending, or the scribe needs its own.
 - **What keeps two MADRs from sharing a number, and a summary from being posted twice.** Pull
-  request #242 keeps a role to one `igor serve` process at a time. That leaves three cases: a crash
-  between posting a summary and recording it, two scribe roles writing MADRs in one repository, and
-  a person adding a MADR by hand. Once the mechanism is chosen, a TLA+ model beside this spec
-  checks it.
+  request #242 keeps a role to one `igor serve` process at a time. That leaves four cases: a crash
+  between posting a summary and recording it, two MADRs on open pull requests, two scribe roles
+  writing MADRs in one repository, and a person adding a MADR by hand. Once a way to prevent all
+  four is chosen, a TLA+ model beside this spec checks it.
 - **How a role names the discussion it watches.** In `role-config`, a `sources` entry names a
   tracker and carries its query; a channel or a document is neither.
 - **What the surfaces can do.** One part is documented: on Discord, a bot without the Message
@@ -207,7 +208,8 @@ what was decided, and someone to file the follow-up work.
 
 - A new capability, `discussion-scribe`: what the scribe watches, when it summarises, the
   record it keeps and where, how it dispatches, how it answers, and how it feeds lore.
-- No in-force spec changes. Whether `surface-adapter` gains a discussion role is open.
+- `role-config` gains four `allow` actions: `record`, `post`, `pin` and `propose-lore`. Whether
+  `surface-adapter` gains a discussion role is open.
 - `README.md` and `docs/architecture.md` §0 no longer tell each person to decide with their own
   AI. Each says deciding happens in a shared discussion, and that the scribe keeps its record.
 
@@ -222,7 +224,7 @@ what was decided, and someone to file the follow-up work.
 
 ### Modified Capabilities
 
-None.
+- `role-config`: the closed `allow` set also holds the four actions a scribe writes with.
 
 ## Dependencies
 
@@ -234,7 +236,8 @@ None.
   Igor files an issue it does not claim, the `issue` action, and how a reply is matched against an
   option the Igor recorded.
 - **`lore-from-corrections`** (open change) adds `propose-lore`, the role action that lets an
-  Igor submit a lore candidate for review. It covers corrections only today.
+  Igor submit a lore candidate for review. There it covers corrections, and this change uses it for
+  accepted decisions.
 - **#160** builds the Discord adapter and defines the mapping from a
   Discord account to a code-host login that this change extends to each surface.
 - **Pull request #153** (`signed-publishing`) requires every post a model writes, for a role
