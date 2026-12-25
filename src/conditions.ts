@@ -152,14 +152,11 @@ const exercisedNothing = (row: SpendRecord): boolean =>
   row.workerless === true || keysOf(row).some(carriesDiscriminator)
 
 /**
- * Every key a run met: those in its `cures` and those its worker's denials name. Read from both,
- * because a run whose publish threw records its denials but no `cures` (a handoff carrying a cure
- * key is never deferred, and that item should be), and it met the key all the same.
+ * Every key a run met. A run that threw, as when its pull request could not be opened, has them in
+ * `conditions` instead of `cures`: an item whose run has `cures` is not deferred, and that item
+ * should be.
  */
-const keysOf = (row: SpendRecord): string[] => [
-  ...(row.cures ?? []),
-  ...(row.denials ?? []).flatMap((d) => (d.cure === undefined ? [] : [d.cure])),
-]
+const keysOf = (row: SpendRecord): string[] => [...(row.cures ?? []), ...(row.conditions ?? [])]
 
 const meets = (row: SpendRecord, key: string): boolean =>
   row.kind === 'check' ? row.met === true : keysOf(row).includes(key)
