@@ -29,7 +29,7 @@ Igor SHALL cause no git command to run inside a submodule's directory.
 
 #### Scenario: Uncommitted edits inside a submodule are not part of the run's changes
 
-- **WHEN** a worker edits a file inside a submodule and commits nothing there
+- **WHEN** a worker checks out a submodule, edits a file inside it and commits nothing there
 - **THEN** the submodule does not count as changed, and the run goes on without the edit
 
 #### Scenario: A file whose bytes are not text
@@ -64,8 +64,6 @@ Igor SHALL cause no git command to run inside a submodule's directory.
 - **WHEN** a changed file's attributes name a filter driver, such as Git LFS's, and git
   configuration defines that driver
 - **THEN** neither the Igor's `git status` nor its staging runs a driver program
-- **AND** the artifact carries the blob that staging stores from the working tree's bytes with
-  git's built-in conversions alone
 
 #### Scenario: An ordinary text change is unaffected
 
@@ -76,20 +74,19 @@ Igor SHALL cause no git command to run inside a submodule's directory.
 
 ### Requirement: A path git cannot store as the tree holds it is unreadable
 
-A changed path still in the working tree SHALL count, whoever changed it, as a path execution
-cannot read (*A path execution cannot read is never silently omitted*), and SHALL be named with
-the reason, where:
+Whoever changed it, a path in the working tree SHALL count as one execution cannot read (*A
+path execution cannot read is never silently omitted*), named with the reason, if it is:
 
-- it is a *nested repository*, an untracked directory `git status` reports as one path because it
-  holds a repository;
-- git refuses to stage it; or
-- a merge left it unmerged without conflict markers, both sides have a version of it, and it is
-  still as the merge left it.
+- a *nested repository*, an untracked directory holding a repository;
+- a submodule's directory with files but no checkout;
+- a file git refuses to stage; or
+- a *conflict left alone*, a path left unmerged without markers that either has both sides'
+  versions and is as the merge left it, or has a name git made up.
 
 #### Scenario: A nested repository stops a run that holds its claim
 
-- **WHEN** a run that holds its claim comes to publish, and a changed path is a nested
-  repository, whether or not it has a commit
+- **WHEN** a run that holds its claim comes to publish, and `git status` reports as one path an
+  untracked directory that holds a repository, with or without a commit
 - **THEN** nothing is published, and the item is handed off
 - **AND** the handoff and the recorded outcome name the path, and the handoff says that it is a
   nested repository
@@ -99,6 +96,13 @@ the reason, where:
 - **WHEN** a worker runs `git init` in a directory that holds a file the index tracks, and adds
   a file there, so that `git status` reports the added file by its own path
 - **THEN** the artifact carries the added file as it carries any other regular file
+
+#### Scenario: A file written into a submodule that is not checked out
+
+- **WHEN** a worker writes a file into a submodule's directory, which the Igor's clone leaves
+  empty, does not check the submodule out, and the run holds its claim
+- **THEN** nothing is published, and the handoff names the submodule and says that files were
+  written into it
 
 #### Scenario: A file git refuses to stage
 
@@ -113,11 +117,27 @@ the reason, where:
 - **THEN** nothing is published, and no removal of the path is recorded
 - **AND** the handoff names the path and says that its conflict was not resolved
 
+#### Scenario: A conflict git splits over two names
+
+- **WHEN** one side of a merge replaces a file with a symbolic link or a directory and the
+  other side edits the file, so that git puts the edited file under a name it makes up, such as
+  `a~HEAD`
+- **AND** the file under that name is still on disk, edited or not, and the run holds its claim
+- **THEN** nothing is published, and the handoff names the original path and the made-up one,
+  and says that the conflict was not resolved
+- **AND** where the worker deletes the file under the made-up name, the conflict counts as
+  resolved, and the artifact carries what is at the original name
+
 #### Scenario: A conflict without markers that the worker resolved
 
 - **WHEN** a merge leaves a symbolic link or a binary file unmerged, and the worker replaces it
   with a link to another target or with other bytes
 - **THEN** the artifact carries what the worker left there
+
+#### Scenario: A submodule in conflict that the worker checked out
+
+- **WHEN** a merge leaves a submodule unmerged, and the worker checks it out at a commit
+- **THEN** the artifact carries the submodule at that commit
 
 #### Scenario: A submodule in conflict whose directory the worker deleted
 
@@ -129,16 +149,48 @@ the reason, where:
 - **WHEN** a merge leaves a file unmerged because one side deleted it and the other changed it, or
   because each side renamed it to another name, and the worker leaves on disk a copy the merge put
   there
-- **THEN** that copy does not stop the run, and the artifact carries it
+- **THEN** this requirement refuses nothing for that copy
+- **AND** where the copy undoes a change the base made, such as a deletion, *A base change is
+  undone only where the resolution says so* decides whether the run publishes
+
+### Requirement: A changed file that names a filter is unreadable
+
+A regular file whose attributes name a filter driver, in the working tree or in a commit the
+run started from or merged, SHALL count as a path execution cannot read (*A path execution
+cannot read is never silently omitted*), named with the filter, where the worker created it or
+changed its bytes, because execution runs no filter, so it would publish unfiltered content.
+Where the worker did neither, the artifact SHALL take the file's content from the index as the
+worker received it.
+
+#### Scenario: A worker writes a file that a filter covers
+
+- **WHEN** `.gitattributes` names a filter for a file, such as one that encrypts or Git LFS's,
+  the worker creates that file or changes its bytes, and the run holds its claim
+- **THEN** nothing is published, and the handoff names the file and the filter
+- **AND** nothing in the filter's name renders as markup
+
+#### Scenario: A worker takes the filter off a file
+
+- **WHEN** the worker removes the line of `.gitattributes` that names a file's filter, or adds
+  a line that turns it off, and changes the file, and the run holds its claim
+- **THEN** nothing is published, and the handoff names the file and the filter
+
+#### Scenario: A filtered file the worker left alone
+
+- **WHEN** a file's attributes name a filter, the worker did not change its bytes, and git
+  reports it as modified because the checkout holds filtered content and no filter runs to turn
+  it back
+- **THEN** the file does not stop the run, and the artifact holds the blob the index held for
+  it when the worker started, whether or not a merge brought it in
 
 ### Requirement: A lost claim offers no partial merge and no empty draft
 
-Where a run that lost its claim changed a path execution cannot read, it SHALL publish no entry or
-removal for the path and no file under it. It SHALL publish nothing at all, and leave a message on
-the item, where a merge changed that path or left it unmerged, or where nothing else is left to
-publish. Both
-sentences are exceptions to *Work finished before a claim is lost is offered, not discarded*
-and *The artifact carries every change the worker made, including removals*.
+Where the working tree of a run that lost its claim holds a path execution cannot read, the run
+SHALL publish no entry or removal for the path and no file under it. It SHALL publish nothing
+at all, and leave a message on the item, where it merged the base branch or where nothing else
+is left to publish. Both sentences are exceptions to *Work finished before a claim is lost is
+offered, not discarded* and *The artifact carries every change the worker made, including
+removals*.
 
 #### Scenario: A lost claim leaves the conflict on the pull request
 
@@ -154,19 +206,19 @@ and *The artifact carries every change the worker made, including removals*.
   one of them
 - **THEN** the run publishes the other file, and its message on the item names the refused one
 
-#### Scenario: A lost claim and a refused file that the merge changed
-
-- **WHEN** a run that lost its claim comes to publish a merge of the base branch, and git refuses to
-  stage a file that the merge changed without a conflict
-- **THEN** no commit is added to the pull request's branch
-- **AND** the message on the item names the file
-
 #### Scenario: A lost claim leaves a nested repository out
 
-- **WHEN** a run that lost its claim changed a nested repository, and the worker or a merge of the
-  base branch changed another path that can be published
+- **WHEN** a run that lost its claim, and made no merge, created or changed a nested repository
+  and another path that can be published
 - **THEN** the run publishes the other path
 - **AND** what it publishes holds no gitlink for the nested repository, and no file under it
+- **AND** the message on the item names the nested repository
+
+#### Scenario: A lost claim after a merge publishes nothing beside an unreadable path
+
+- **WHEN** a run that lost its claim merged the base branch, and its worker created a nested
+  repository at a path the merge did not touch
+- **THEN** no commit is added to the pull request's branch
 - **AND** the message on the item names the nested repository
 
 #### Scenario: A nested repository is the run's only change

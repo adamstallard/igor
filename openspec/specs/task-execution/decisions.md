@@ -27,7 +27,7 @@
   allows, or a script that an allowed command runs. The Igor does not check for it: to learn whether a commit can be
   fetched, it would have to ask the submodule's own repository, which it may have no access to.
   GitHub does not check either.
-  Edits that a worker makes inside a submodule and does not commit are left out of the artifact,
+  Edits that a worker makes inside a submodule it checked out, and does not commit, are left out of the artifact,
   and nothing says so. This too is accepted: to see them, git has to run inside the submodule,
   where the worker's own configuration can name a program for it to run. For the same reason a
   submodule is staged with `git update-index` and not `git add`: a second `git add` runs git there.
@@ -61,21 +61,50 @@
   A rule that stops on every path the index holds unmerged was turned down: a worker resolves an
   ordinary text conflict by editing the file, and the index holds the file unmerged until the Igor
   stages it.
-  Where only one side has a version of a path, leaving it on disk drops nothing, so the rule does
-  not apply to it. If one side deleted the file, the prompt tells the worker that leaving the copy
+  A conflict between a file on one side and a link or a directory on the other has two names:
+  git leaves the link or directory at the original name and puts the file beside it, under a
+  name made of the path, `~` and the side. Neither side's commit holds that name, so publishing
+  it is never right, even where the worker edited the file there.
+  For any other path of which only one side has a version, the rule does not apply. If leaving
+  it on disk undoes a change the base made, such as a deletion, the rule on undone base changes
+  decides. If one side deleted the file, the prompt tells the worker that leaving the copy
   keeps it. If each side renamed the file, both copies are on disk under their own names.
   A list of kinds, each with its own rule, was turned down: git also leaves no markers in a text
   file with the attribute `-merge`, for example, so a list would have to keep up with git.
   A worker that means to keep the branch's version has no way to say so, and a person is asked.
   Issue #278 holds the question of letting the worker declare it.
+  A file written into a submodule's empty directory would be lost with nothing saying so, because
+  no git command the Igor runs reports it. Listing that directory finds it without running git
+  there.
   Evidence: a submodule that a merge left unmerged was read as a deletion, and the artifact dropped it, https://github.com/adamstallard/igor/issues/127
   Evidence: a binary file in conflict that the worker never touched was published as the branch's side, and the run reported the conflict as resolved, https://github.com/adamstallard/igor/issues/278
   Evidence: measured 2026-12-22 with git 2.56.0: `git add` of an untracked nested repository that had a commit exited 0, warned `adding embedded git repository`, and staged an entry at mode `160000` naming the nested repository's own HEAD; for one with no commit it exited 128 with `does not have a commit checked out`, https://github.com/adamstallard/igor/pull/137
   Evidence: measured 2026-12-24 with git 2.56.0, in one merge: a submodule, a symbolic link, a binary file, a text file with the attribute `-merge`, a file each side renamed to another name, and a file that one side replaced with a link and the other edited were all left unmerged with no conflict markers. An ordinary text file, also left unmerged, had markers; `git add` and `git update-index` of the submodule each exited 128, and `git add` of the link, the binary file and the `-merge` file staged the branch's side, https://github.com/adamstallard/igor/pull/137
+  Evidence: measured 2026-12-24 with git 2.56.0, in merges where one side replaced a file with a link or a directory and the other edited the file: for a file `l` replaced with a link, status printed `AU l` and `DU l~origin_main`, and for a file `g` replaced with a directory, `DU g~origin_main`, where `AU` and `DU` mark an unmerged path of which one side has a version; merging the commit by its id, as the Igor does, ended the name in `~` and that id; and neither side's commit held the name, https://github.com/adamstallard/igor/pull/137
+  Evidence: measured 2026-12-24 with git 2.56.0 on macOS 26.6.2 and git 2.39.5 on Linux: after a file was written into a submodule's empty directory, `git status --porcelain -z -uall --no-renames` printed nothing, https://github.com/adamstallard/igor/pull/137
   Evidence: measured 2026-12-24 with git 2.56.0: `git add` of a file with attribute `working-tree-encoding=UTF-16` and no byte order mark exited 128 with `BOM is required`, and staged nothing, https://github.com/adamstallard/igor/pull/137
   Evidence: the Igor publishes a resolution with the parents `[merge.head, merge.broughtIn]`, the artifact branch's head and the base branch's commit that the merge brought in, https://github.com/adamstallard/igor/blob/bb1a201199dca9caaf54d7d8dc851cadfd4abc07/src/execute.ts#L1872-L1944
   Evidence: the prompt for a conflict tells the worker that the copy left on disk is the side that survived the delete, https://github.com/adamstallard/igor/blob/841e0e0b8c18ae3df5c205c41c40a8198bde259c/src/execute.ts#L301-L303
   Evidence: a run that publishes while it holds its claim is recorded as `produced`, and `complete` then releases the claim and leaves the artifact to its reviewers, so nobody would be left to notice a missing path, https://github.com/adamstallard/igor/blob/841e0e0b8c18ae3df5c205c41c40a8198bde259c/src/execute.ts#L2069-L2083 and https://github.com/adamstallard/igor/blob/841e0e0b8c18ae3df5c205c41c40a8198bde259c/src/loop.ts#L454-L457
+
+- **Rationale: A changed file that names a filter is unreadable.**
+  A repository can store files through a filter that encrypts them. The Igor runs no filter, so
+  it would publish such a file's plain content, and content that has been pushed cannot be taken
+  back. A run that stops can be finished by hand. The rule covers every way the Igor publishes,
+  and does not depend on whether the clone's configuration defines the filter.
+  Warning about it in the documentation alone was turned down, because a warning does not keep
+  the content from being pushed.
+  Telling a filter that encrypts from any other was turned down: `.gitattributes` holds only a
+  name the repository chose. So a changed Git LFS file stops the run too.
+  The attributes are also read at the commits the run started from, because the worker can edit
+  `.gitattributes`.
+  Filtered content that the worker copies or moves to a file no filter covers is not caught.
+  Comparing bytes was turned down: it would find an exact copy only, and where the clone's
+  configuration does not define the filter, an exact copy holds the encrypted content and
+  exposes nothing.
+  Evidence: measured 2026-12-24 with git 2.56.0, in a clone whose configuration did not define the filter that `.gitattributes` named for a file: `git add` of a new file of that kind exited 0 and stored the working tree's bytes, with `* -filter` in the clone's `info/attributes` and without it, https://github.com/adamstallard/igor/pull/137
+  Evidence: measured 2026-12-24 with git 2.56.0 on macOS 26.6.2 and git 2.39.5 on Linux: after `.gitattributes` was emptied in the working tree, `git check-attr --cached`, given a temporary index made with `git read-tree HEAD`, still named the filter; and a line in the clone's `info/attributes` that turned the filter off overrode that answer, https://github.com/adamstallard/igor/pull/137
+  Evidence: measured 2026-12-24 with the same two versions of git, in a clone whose global configuration defined the filter: once `* -filter` was in `info/attributes`, status reported ` M` for a file nobody edited after its modification time changed, and `git add` stored its decrypted content, https://github.com/adamstallard/igor/pull/137
 
 - **Rationale: A lost claim offers no partial merge and no empty draft.**
   Work that has no pull request yet goes out after a lost claim as a new draft, but a resolution
@@ -87,9 +116,10 @@
   Publishing the resolution and naming the path in a comment on the pull request was turned down,
   because the pull request could then be merged with only that comment as a warning.
   Leaving out a path that the merge changed without a conflict does the same harm: the commit
-  keeps the branch's version while its parents say that the base's change is in.
-  A path that no merge changed can be left out safely, so the rest of the work is still
-  published. Where nothing else is left, a draft would hold no change.
+  keeps the branch's version while its parents say that the base's change is in. Leaving out a
+  removal does it too, and under #120 a run that lost its claim leaves out every removal when a
+  path is unreadable. So after a merge the run publishes nothing, whichever path is unreadable.
+  Where the run made no merge, the rest of the work is still published. Where nothing else is left, a draft would hold no change.
   Evidence: the Igor brings up to date any open pull request of its own that conflicts with its base, and does not look at whether it is a draft, https://github.com/adamstallard/igor/blob/841e0e0b8c18ae3df5c205c41c40a8198bde259c/src/predicate.ts#L39-L44
   Evidence: the resolution is published before the check for a lost claim, onto the pull request's own branch and with the parents `[merge.head, merge.broughtIn]`, https://github.com/adamstallard/igor/blob/841e0e0b8c18ae3df5c205c41c40a8198bde259c/src/execute.ts#L1941-L1973
   Evidence: `commitOnBranch` builds the commit's tree from the first parent's tree, so a path it is not given stays as the branch has it, https://github.com/adamstallard/igor/blob/841e0e0b8c18ae3df5c205c41c40a8198bde259c/src/github.ts#L149-L185
