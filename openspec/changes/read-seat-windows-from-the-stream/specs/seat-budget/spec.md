@@ -232,6 +232,30 @@ week, the refusal SHALL be recorded from the envelope.
 - **WHEN** a run is refused and its stream carried no `rate_limit_event`
 - **THEN** the refusal is recorded from the envelope as before
 
+### Requirement: A refusal from an envelope is assigned a window by its reset
+
+Where an envelope gives a reset more than five hours after its refusal is recorded, the refusal SHALL
+be recorded against the seat's week. Otherwise it SHALL be recorded against the seat's session, even
+where the envelope gives no reset or one that Igor cannot read. Igor reads no window's name from an
+envelope, and a session's reset is never more than five hours away.
+
+#### Scenario: A reset more than five hours away is the week's
+
+- **WHEN** a refusal is recorded from an envelope at 10:00, and the envelope gives a reset at 15:01
+  that day
+- **THEN** the refusal is recorded against the seat's week
+
+#### Scenario: A reset within five hours is taken for the session's
+
+- **WHEN** a refusal is recorded from an envelope at 10:00, and the envelope gives a reset at 15:00
+  that day
+- **THEN** the refusal is recorded against the seat's session
+
+#### Scenario: A refusal with no readable reset is taken for the session's
+
+- **WHEN** a refusal is recorded from an envelope that gives no reset, or one that Igor cannot read
+- **THEN** the refusal is recorded against the seat's session
+
 ### Requirement: The provider's warning is shown and decides nothing
 
 A reading whose status is `allowed_warning` SHALL be shown in budget reporting with its threshold,
@@ -374,12 +398,9 @@ holds until the session's reset.
 
 #### Scenario: A later refusal still holds the seat
 
-- **WHEN** a seat's newest event shows no session window, and a later refusal is recorded from a
-  run's envelope, the JSON result the run prints as it ends
-- **AND** the envelope gives no reset time that Igor can read, or gives a reset no more than five
-  hours after the refusal is recorded
-- **AND** Igor, which reads no window's name from an envelope and counts a refusal as one of the
-  week only where the reset is more than five hours away, counts this refusal as one of the session
+- **WHEN** a seat's newest event shows no session window, and a refusal is recorded from an envelope
+  after that event, against the session, as *A refusal from an envelope is assigned a window by its
+  reset* says
 - **THEN** no work starts on the seat, and it is probed once an hour
 - **AND** a probe whose event shows no session window lifts the refusal
 
@@ -1442,7 +1463,8 @@ one, under *A seat with no session window is judged on its week alone*.
 
 - **WHEN** a seat at reserve 0 with no reading is refused by the provider
 - **THEN** that refusal is recorded as an observation, and is the seat's first reading
-- **AND** the window it names is shut until its reset, or until a newer reading shows room
+- **AND** the window the refusal is counted against is shut until that window resets, or until a
+  newer reading of it shows room
 
 ### Requirement: Every invocation records which role spent from which seat
 
