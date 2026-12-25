@@ -56,7 +56,8 @@ Igor starts no new work once your seat, counting everything you have used, is as
 | 1 | 0% | 14% | 50% | 90% | 100% |
 
 At `1` nothing is left for the Igor at the start and the line rises evenly with the clock, so it
-spends the window at an even pace. The same line applies to the five-hour window and to the week.
+spends the window at an even pace. The same line applies to the five-hour window and to the week, or to the week alone if
+your account has no five-hour limit.
 
 This assumes your own use is spread across the window: the reserve is a share of the time still to
 come, not a fixed slice set aside at the start. **If an Igor is taking too much for you, or you tend

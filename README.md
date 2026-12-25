@@ -400,7 +400,7 @@ fixtures in — is what would make that refusal worth building.
 
 An Igor spends a Claude subscription seat. Where that seat's own token yields a `/usage` reading
 it is asked how full each window is, whenever the answer matters. Where it does not — `/usage`
-reports no windows to a `claude setup-token` credential — the provider still reports both windows
+reports no windows to a `claude setup-token` credential — the provider still reports them
 in the output stream of every worker run spent with the seat, and Igor records that reading. A seat
 nothing has run on yet is read by one minimal call on the server that runs the Igors, with the
 seat's own token. Either way there is nothing to submit, nothing to keep up to date, and no way
@@ -428,7 +428,8 @@ pool engineering: fleet-1 has 83% of the session left below its line
 - **line** — how full the seat may be before an Igor starts no new work on it. It rises to 100% at
   the reset.
 - **headroom** — the gap between the reading and the line. A seat is usable only when **both**
-  windows have some: the session limit bites first, the weekly one bites longest.
+  windows have some: the session limit bites first, the weekly one bites longest. A seat on an
+  account with no five-hour limit has no session window, and only its week counts.
 - **wk:** rows — per-model weekly limits, shown for a seat read live. Below 100% they are
   for information only: they show a fleet that runs mostly on one model how close it is to that
   model's limit. At 100% an Igor starts no new work on the seat.

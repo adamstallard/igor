@@ -20,13 +20,14 @@ Where a worker run's stream carries a `rate_limit_event`, the run's last one SHA
 
 #### Scenario: An unknown window is not guessed
 
-- **WHEN** the event reports a window other than the five-hour and seven-day ones
+- **WHEN** the event reports a window other than the five-hour and seven-day ones, such as
+  `seven_day_overage_included`
 - **THEN** that window is not recorded as the session or the weekly window
-- **AND** it is not recorded at all, unless it is one model's weekly window
+- **AND** it is not recorded at all, unless it is a weekly window that names one model
 
 #### Scenario: A per-model weekly window keeps its model
 
-- **WHEN** the event reports a weekly window of one model
+- **WHEN** the event reports a weekly window that names one model
 - **THEN** it is recorded as a week observation carrying that model
 
 ### Requirement: A reading keeps its event's status, threshold and overage
@@ -164,6 +165,11 @@ with the higher figure SHALL count as the newer.
 - **WHEN** a refusal of a seat's week taken at 10:05 is recorded after a reading of 2% taken at 11:00
 - **THEN** the reading of 2% is the newer, and the refusal does not shut the week
 
+#### Scenario: Two readings taken at once count as the higher
+
+- **WHEN** a reading of 40% and a refusal of the same window were taken at the same instant
+- **THEN** the refusal counts as the newer, and the window is shut
+
 ### Requirement: A seat spending extra usage has no headroom
 
 A reading that reports extra usage being spent, billed past the subscription's cap, SHALL leave
@@ -250,8 +256,9 @@ its window and its time, and SHALL NOT change whether work starts on the seat.
 
 Where a worker run carries no `rate_limit_event`, or one that cannot be read, the Igor SHALL record
 no observation from the stream and SHALL record the run as it would otherwise. That alone SHALL NOT
-fail the run. A missing reading's one effect on a budget decision is the one *A seat with no reading
-is drawn on only where its line is the whole window* states.
+fail the run. What a budget decision does without a reading is stated by *A seat with no reading is
+drawn on only where its line is the whole window*, and for a `budget_share` ceiling by *A role's use
+of a seat is measured against its reading*.
 
 #### Scenario: No event, no observation
 
@@ -270,10 +277,11 @@ is drawn on only where its line is the whole window* states.
 In a deployment that declares seats, the server running the Igors, and no other machine, SHALL
 probe a seat whose token it holds when any of these is true:
 
-- either of its windows has no unexpired `usage` or `stream` reading;
-- the gate holds it because of a reading, under *A seat held by a reading is probed once an hour* or
+- a window has no unexpired `usage` or `stream` reading, save as *A seat with no session window
+  is judged on its week alone* says;
+- the gate holds it on a reading, under *A seat held by a reading is probed once an hour* or
   *A seat is probed at its crossing before it is drawn on again*;
-- its credential condition is open; a probe is then due once an hour.
+- its credential condition is open: then once an hour.
 
 #### Scenario: A reserved seat with no reading is probed
 
@@ -308,6 +316,88 @@ probe a seat whose token it holds when any of these is true:
 - **THEN** it is not probed again
 - **AND** once an hour has passed it is probed again, even where the last probe exited with an
   error, getting neither a `rate_limit_event` nor an authentication failure
+
+### Requirement: A seat with no session window is judged on its week alone
+
+Where a seat's newest readable `rate_limit_event` reports the seven-day window and no five-hour
+window, the seat SHALL be treated as having no session window: its missing session reading SHALL
+neither hold it back nor make a probe due. Once an event of that seat reports a five-hour window,
+the seat SHALL again be judged on both.
+
+#### Scenario: A reserved seat with no session window is drawn on
+
+- **WHEN** a seat declares a reserve of 0.5, its newest event reports the week at 2% and no
+  five-hour window, and half its week remains
+- **THEN** work may start on the seat, because its week is below its line of 75%
+- **AND** no probe is due for want of a session reading
+
+#### Scenario: A seat with no session window is held by its week
+
+- **WHEN** a seat's newest event shows no session window, and its week reading is at or past the
+  week's line
+- **THEN** no work starts on the seat
+
+#### Scenario: A session window that appears is judged again
+
+- **WHEN** a seat was judged on its week alone, and a newer event of the seat reports the five-hour
+  window at 90%, past the session's line
+- **THEN** no work starts on the seat
+
+### Requirement: An event shows no session window only where it names none
+
+An event SHALL show that its seat has no session window only where its `unifiedWindows` holds a
+readable seven-day window and neither `unifiedWindows` nor `rateLimitType` names a five-hour
+window. An event that names a five-hour window SHALL count as reporting one, even where its figure
+cannot be read. Any other event SHALL change nothing about which windows the seat has.
+
+#### Scenario: An unreadable event does not remove the session window
+
+- **WHEN** a seat's session and week have both been read, and its newest event has no seven-day
+  window that can be read and names no five-hour window
+- **THEN** the seat is still judged on both windows
+
+#### Scenario: A five-hour window with no readable figure is still a window
+
+- **WHEN** a seat's newest event holds a readable seven-day window and a five-hour entry with no
+  figure, and the seat has no unexpired session reading
+- **THEN** the session is unread, and a probe is due
+
+### Requirement: Older session readings lapse once an event shows no session
+
+Where an event shows that a seat has no session window, every session observation of the seat taken
+before that event SHALL stop bearing on it, a refusal included. One taken after that event SHALL
+bear on the seat as any observation does, until a newer event shows no session window. The exception
+is a reading that reports extra usage, which shuts its window until the reset, under *A seat
+spending extra usage has no headroom*.
+
+#### Scenario: An older session refusal no longer holds the seat
+
+- **WHEN** a seat has an unreset refusal of its session from 10:00, and an event at 11:00 reports
+  its week at 2% and no five-hour window
+- **THEN** the refusal does not hold the seat
+
+#### Scenario: A later refusal still holds the seat
+
+- **WHEN** a seat's newest event shows no session window, and a later refusal is recorded from an
+  envelope that names no window, so that Igor takes it for one of the session
+- **THEN** no work starts on the seat, and it is probed once an hour
+- **AND** a probe whose event shows no session window lifts the refusal
+
+### Requirement: The log records that an event showed no session window
+
+A week observation recorded from an event SHALL record whether that event showed no session window
+or reported one, so that an Igor that restarts knows from the log which windows the seat has. An
+observation that records nothing about it SHALL NOT count as showing that a seat has none.
+
+#### Scenario: A restarted Igor still judges the seat on its week
+
+- **WHEN** a seat's newest event showed no session window, and the Igor restarts
+- **THEN** the Igor judges the seat on its week alone, with no probe made to learn it again
+
+#### Scenario: An observation without the record shows nothing
+
+- **WHEN** a seat's only observation is a refusal of its week read from a run's envelope
+- **THEN** the seat is still judged on both windows
 
 ### Requirement: A seat held by a reading is probed once an hour
 
@@ -374,8 +464,9 @@ credential.
 ### Requirement: Every seat probe is recorded as spend on the seat it read
 
 Every seat probe SHALL be recorded on a spend row against the seat it read, marked as a seat probe,
-with its cost (0 if none was reported) and whether a `rate_limit_event` arrived. Capacity and
-reporting SHALL count that row, and spend attribution between roles SHALL NOT.
+with its cost (0 if none was reported) and which of the answers of *A seat probe records what its
+answer shows* it got. Capacity and reporting SHALL count that row, and spend attribution between
+roles SHALL NOT.
 
 #### Scenario: A probe's cost is recorded
 
@@ -394,6 +485,13 @@ probes.
 
 - **WHEN** an Igor restarts less than an hour after a probe of a seat was recorded
 - **THEN** it does not probe that seat until an hour after the recorded probe
+
+#### Scenario: Another Igor tells a refused probe from one that failed
+
+- **WHEN** one Igor recorded a probe refused for a usage limit on one seat, and one that failed with
+  no readable event on another, both more than an hour and less than five hours ago
+- **THEN** another Igor may probe the first seat, and not the second, whose credential condition is
+  not open
 
 ### Requirement: A seat probe's spend row counts toward no condition
 
@@ -451,6 +549,12 @@ it names neither the session nor the week, that is until the later of the resets
 
 - **WHEN** a seat's unexpired reading reports extra usage being spent
 - **THEN** it is not probed until the window the reading's `rateLimitType` names resets
+
+#### Scenario: Extra usage that names neither window holds probes off until the later reset
+
+- **WHEN** a seat's unexpired reading reports extra usage, its `rateLimitType` names neither the
+  session nor the week, and it states a reset for each of them
+- **THEN** the seat is not probed until the later of the two resets
 
 ### Requirement: A seat probe's intervals are fixed in code
 
@@ -522,8 +626,8 @@ recorded an observation.
 
 #### Scenario: A crossing probe the directory check refuses shuts no seat out
 
-- **WHEN** the probe made at a crossing is not spawned, because a directory failed the check of *Every
-  directory above a seat probe is checked before it is spawned*
+- **WHEN** the probe made at a crossing is not spawned, because a directory failed the check of
+  *Every directory above a seat probe is checked before it is spawned*
 - **THEN** the gate decides on the reading it already had
 
 ### Requirement: A seat probe records what its answer shows
@@ -697,6 +801,12 @@ applies.
   passes it over
 - **THEN** the role has a seat it can spend
 
+#### Scenario: A role can spend a seat with no session window
+
+- **WHEN** the one seat serving a role has no session window, its week reading is below the role's
+  line, and nothing else passes it over
+- **THEN** the role has a seat it can spend
+
 ### Requirement: Observations arrive irregularly, and a gap is waiting, not a fault
 
 No behaviour SHALL require that a reading of a seat was taken at a particular time or interval, save
@@ -780,7 +890,8 @@ empty queue, naming each seat with its own reason where they differ.
 Budget reporting SHALL say that a seat whose reading is at or past its line and below 100% is
 holding back, and SHALL name, for each role's line, the instant that line reaches the seat's newest
 reading, as *A handoff for a window the line shut states its crossing, marked approximate* does for
-a handoff.
+a handoff. Where the reading's reset cannot be resolved, it SHALL name the instant the reading
+expires, one window length after it was taken.
 
 #### Scenario: Reporting says when the line passes the reading
 
@@ -1091,6 +1202,11 @@ reading was taken.
   none of it in this week's, and the seat's latest unreset week reading is 60%
 - **THEN** the role has consumed none of this week's window
 
+#### Scenario: An unresolved reset counts one window length back from the reading
+
+- **WHEN** a role's ceiling for the week is measured against a reading whose reset cannot be resolved
+- **THEN** the cost counted is that of the seven days before the reading was taken
+
 ### Requirement: A seat passed over as unread gets no call but a read of it
 
 No call SHALL be made on a seat for a role while the seat is passed over for that role for want of
@@ -1297,7 +1413,8 @@ SHALL record that model. The reset SHALL be recorded as an instant comparable wi
 A seat SHALL be drawn on only where it is known to be below its line in every window (*The reserve
 is untouchable*). Where it has no unreset reading of a window and the reserve its line uses is not
 0, it SHALL be passed over for that role, saying so; where that reserve is 0 it MAY be drawn on,
-stopped by the provider's refusal.
+stopped by the provider's refusal. A seat with no session window needs no reading of one, under *A
+seat with no session window is judged on its week alone*.
 
 #### Scenario: A reserved seat is not spent from on a guess
 
@@ -1342,7 +1459,8 @@ the time, so the question is answerable from the record. A seat probe's record n
 An Igor SHALL start work on a seat only while, in each of the seat's two windows, its session and
 its week, the seat's reading is below the window's line, which *A window's reserve line is 1 − r ×
 remaining* defines. *A seat with no reading is drawn on only where its line is the whole window*
-decides for a window with no unreset reading.
+decides for a window with no unreset reading, and *A seat with no session window is judged on its
+week alone* for a seat that has no session.
 
 #### Scenario: Igor stops at the reserve
 
@@ -1410,7 +1528,8 @@ observation with no recorded spend in its instance SHALL yield none.
 
 Reporting SHALL show, per seat and window, the newest unreset reading and when it was taken, the
 reserve, the line now and the headroom to it, the reset, and what Igors have spent. A window with
-no unreset reading SHALL be reported as unread, distinct from one at its line or refused.
+no unreset reading SHALL be reported as unread, distinct from one at its line or refused. Where a
+seat has no session window, reporting SHALL say so instead of calling the session unread.
 
 #### Scenario: Headroom legible per window
 
@@ -1431,10 +1550,16 @@ no unreset reading SHALL be reported as unread, distinct from one at its line or
 - **THEN** reporting says the window is unread
 - **AND** it does not report the seat as at its line or as refused
 
+#### Scenario: A seat with no session window is not reported as unread
+
+- **WHEN** a seat's newest event reports its week and no five-hour window
+- **THEN** reporting says that the seat has no session window
+- **AND** it does not say that nothing has read the session
+
 ### Requirement: A limit error lowers the estimate that permitted it
 
 An observation implying a capacity lower than the seat's current estimate SHALL lower that
-estimate. A limit error always does: it says the window was full when the estimate said there was
+estimate. A limit error usually does: it says the window was full when the estimate said there was
 room. The estimate is reported, not a gate input; a refusal acts on the gate directly, as a reading
 at 100%.
 

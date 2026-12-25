@@ -23,10 +23,12 @@
       *The reserve is untouchable*
 - [ ] 1.1c When a never-used seat is available, before anything else runs on it, repeat 1.1's
       capture on it, and add to seat-budget's decision record, under *A seat nothing has read is
-      probed on the Igor server with its own token*, whether a seat with no current instance gets
-      an event. If it does not, a never-used reserved seat stays unread and is not drawn on, and
-      `igor budget` says that nothing has read it
-- [ ] 1.2 Keep the capture as a test fixture beside the 2026-09-27 one from §6.3.3, so the parser
+      probed on the Igor server with its own token*, whether a seat with no current week gets an
+      event. A seat with no current session does: on 2026-12-25 the call that started a Pro seat's
+      session got one, with `five_hour` at 0 and the week at 1%. If a never-used seat gets no
+      event, a reserved one stays unread and is not drawn on, and `igor budget` says that nothing
+      has read it
+- [ ] 1.2 Keep the captures in `captures/`, the three of 2026-12-25 included, as test fixtures beside the 2026-09-27 one from §6.3.3, so the parser
       is tested against what the provider sent rather than what was guessed
 - [ ] 1.4 Capture an event with `isUsingOverage: true`, and record what it means beside
       `overageStatus` and `overageDisabledReason` in seat-budget's decision record, under *A seat
@@ -37,11 +39,13 @@
       built, file *A seat spending extra usage has no headroom* as a follow-up issue, move the
       requirement out of this change's `seat-budget` delta, and tick 4.2 and this task with a
       pointer to the issue. Move to that issue, too, what other requirements say about extra usage: in
-      `seat-budget`, *A newer reading of an instance replaces an older one* and *A role has a seat it can spend when the gate would choose one now*. *Extra usage holds a
+      `seat-budget`, *A newer reading of an instance replaces an older one*, *Older session readings lapse once an event shows no session* and *A role has a seat it can spend when the gate would choose one now*. *Extra usage holds a
       seat probe off* stays in this change
 - [ ] 1.5 Capture a `rejected` event from a real refusal (#57), worker run and triage call, and
       check *A refusal the stream reports is not recorded twice*, *A refusal no stream row records
-      comes from the envelope* and 3.3 against it, including which window a per-model refusal names
+      comes from the envelope* and 3.3 against it, including which window a per-model refusal names.
+      No capture holds a weekly window that names a model. Record whether the refusal's event holds one. seat-budget's decision record says what the captures of 2026-12-25 show
+      instead, under *A worker run's rate-limit event is recorded as a reading of the seat that paid*
 - [ ] 1.6 Once sections 4, 6 and 7 are built, close issue #69, which asks how old a reading may be before
       the line distrusts it, with this change's reasoning. A reading needs no age limit. The provider
       sometimes returns a seat's usage to 0 before the window's reset. Until it does, the window is
@@ -60,10 +64,11 @@
       and what a call loads from the directories above it. Task 1.1b's runs repeat the count of
       events in a run. Update each Evidence line to the new release, and report to the owner any
       result that differs
-- [ ] 1.9 When a seat on an account with no five-hour limit (Verified Ultra) is available, capture
-      a `rate_limit_event` on it and record in seat-budget's decision record whether it carries a
-      five-hour window. If it carries none, tell Igor's maintainer: with a reserve, such a seat is
-      never drawn on, because its session is never read
+- [x] 1.9 Capture a `rate_limit_event` on a seat of an account with no five-hour limit, and record
+      whether it carries a five-hour window. Done, on 2026-12-25: an Ultra seat's event reports only
+      `seven_day`, and a Pro seat's reports both windows, with `five_hour` at 0 on the call that
+      started the session. So an event without a five-hour window shows that the seat has none. The captures of these two seats' events are in `captures/`, and seat-budget's decision record cites them
+      under *A seat with no session window is judged on its week alone*
 
 ## 2. Parsing, in `src/execute.ts`
 
@@ -72,23 +77,31 @@
       runner without changing `final`, the terminal `result` the runner returns now
 - [ ] 2.2 `readingFrom(event, arrivedAt)` — pure, non-throwing, in the style of `asIso`: per window,
       `utilization` × 100 and `resetsAt` from epoch seconds via `fromEpoch`; `five_hour` →
-      `session`, `seven_day` → `week`, a per-model weekly window → `week` with its `model` (its
-      name is unmeasured, task 1.5), any other window name dropped; which window
+      `session`, `seven_day` → `week`, a weekly window that names a model → `week` with its `model` (no
+      capture holds one, task 1.5), any other window name dropped; which window
       `rateLimitType` names; `status`,
       `surpassedThreshold`, `isUsingOverage` kept where they are the right type and dropped where
       not
 - [ ] 2.3 Prefer `unifiedWindows` for per-window figures; fall back to the top-level
       `utilization`/`resetsAt` for the window `rateLimitType` names only when `unifiedWindows` is
       absent
+- [ ] 2.3a Return with the reading `noSession`, what the event shows about the session window. It is true where `unifiedWindows` holds a readable `seven_day` and neither `unifiedWindows` nor
+      `rateLimitType` names `five_hour`, false where either names `five_hour`, and absent otherwise
+      (*An event shows no session window only where it names none*). Tests: true for the Ultra
+      capture; false for the Pro one and for a `five_hour` entry that cannot be read; absent for an event that names no `five_hour` and has no `unifiedWindows` or no readable `seven_day`
 - [ ] 2.4 Tests: the §6.3.3 capture parses to both windows; several events keep the last; a
       malformed or partial event yields no reading for what is missing and never throws; valid
-      JSON that is not an object is still skipped; an unknown window name is not mapped
+      JSON that is not an object is still skipped; an unknown window name is not mapped;
+      `usageScopes` is not read, so an event whose `usageScopes.others` holds an entry with
+      `at_limit: true` gives the same reading as one without it
 
 ## 3. Recording
 
 - [ ] 3.1 Extend `Observation`'s `source` to `'usage' | 'limit' | 'stream'`, and add optional
       `named` (this row is the window the event's `rateLimitType` named), `status`,
-      `surpassedThreshold` and `isUsingOverage`; rows without them read exactly as today
+      `surpassedThreshold` and `isUsingOverage`; rows without them read exactly as today. Add an
+      optional `noSession`, true or false, on the week row of a stream event, holding 2.3a's value
+      (*The log records that an event showed no session window*)
 - [ ] 3.2 In `recordExecution`, write one observation per window from the run's reading through
       `recordObservation`, against the seat the run was charged to, with `at` the arrival instant
       from 2.1 — never the time `recordExecution` runs
@@ -120,6 +133,15 @@
       stream row newer than a `/usage` row supersedes it, that a lower row newer than a refusal
       lifts it, that a lower row taken before the refusal and recorded after it does not, and that the
       run's own spend is left out of the capacity estimate's spend by `at`
+- [ ] 4.1a Work out from the log, per seat, whether it has a session window. Take the seat's `stream` rows that are session rows, or week rows with a
+      `noSession` value. Among them, find the rows with the latest `at`. The seat has no session
+      window if one of those rows is a week row with `noSession: true`. The gate, the probe
+      selection, the `budget_share` measure and the report then ignore session rows from before that
+      `at`. A session row that reports extra usage is still read, until its reset passes
+      (*Older session readings lapse once an event shows no session*). With no
+      session row left, the gate judges the week alone and the session makes no probe due. A week row still shows that a seat has no
+      session window after the row's own reset has passed. Tests: each scenario of the requirements that name a
+      seat with no session window, a log read back from disk among them
 - [ ] 4.2 A row with `isUsingOverage: true` for the window its event's `rateLimitType` named is
       treated by `spentFor` as shutting that window until its reset, whatever a newer row says, with
       its own reason, once 1.4 has confirmed the flag. The same flag on the event's other row
@@ -182,7 +204,14 @@
       !  seat "adam" has no reading yet: /usage reports no window to its token, and no worker run or probe has reported one
       ```
 
-- [ ] 5.5 Tests that each of 5.1–5.4 appears where it should and nowhere else
+- [ ] 5.4a The session row of a seat with no session window (4.1a) says so and shows no figure, line
+      or headroom. **May be reworded**, provided it is not mistaken for an unread window:
+
+      ```
+      no session window — the provider reports only a week for this seat
+      ```
+
+- [ ] 5.5 Tests that each of 5.1–5.4a appears where it should and nowhere else
 
 
 ## 6. The seat probe, on the server (only if 1.1 found an event below threshold)
@@ -197,13 +226,14 @@
       record both in seat-budget's decision record, under *A seat nothing has read is probed on
       the Igor server with its own token*. If it gets no event, the probe is a question for the
       owner
-- [ ] 6.1 In the serve loop, select the seats to probe: the deployment declares seats; a probe is due, because some window has no unexpired `usage` or `stream` observation, or the gate holds the seat for
-      this process's role on a reading at 100% or at or past the line (*A seat held by a reading is
-      probed once an hour*), or task 6.7 (an open credential condition) or 6.8 (the crossing) asks
-      for one; no unexpired reading with `isUsingOverage: true` holds the seat, as *Extra usage
+- [ ] 6.1 In the serve loop, select the seats to probe: the deployment declares seats; a probe is due (below); no unexpired reading with `isUsingOverage: true` holds the seat, as *Extra usage
       holds a seat probe off* says; no probe of it recorded by any Igor in the last hour; no
       probe of it this process started still running; and every probe of it in the last five
-      hours got an event, was refused for a usage limit or was answered with an authentication failure. Where a
+      hours got an event, was refused for a usage limit or was answered with an authentication failure. A probe is due for any
+      one of these reasons: a window the seat has (4.1a) has no unexpired `usage` or `stream`
+      observation; the gate holds the seat for this process's role on a reading at 100%, or at or
+      past the line (*A seat held by a reading is probed once an hour*); task 6.7 asks for one, for an
+      open credential condition; or task 6.8 does, for the crossing. Where a
       probe is due and one of the other conditions is not met, make the probe once all are met (*A seat probe
       that was held off is made once nothing holds it off*). Build
       the overage exclusion on the flag without waiting for 1.4: if the flag means something else,
@@ -226,8 +256,8 @@
       `--strict-mcp-config` directly. Reuse 2.1–2.3's parsing
 - [ ] 6.3 Record its event through 3.2's path as `stream` rows, timed at arrival. Record every probe,
       an error exit included, on a spend row that `loadSpend` returns: against the seat, marked
-      as a seat probe in place of a role, with its cost (0 where none was reported) and whether
-      an event arrived. 6.1's hourly limit and five-hour back-off read these rows. Make #101's
+      as a seat probe in place of a role, with its cost (0 where none was reported) and its answer:
+      a readable event, a usage-limit refusal, an authentication failure or none of these. 6.1's hourly limit and five-hour back-off read these rows. Make #101's
       condition reader skip a row marked as a seat probe, and test
       that such a row neither opens nor clears any condition. Its `check` row for the credential (6.7) is a
       second row and carries no cost. Record no observation when no event arrived
@@ -342,7 +372,7 @@
       no-figure branch and `remainingUsd`. A window is
       blocked when its newest unreset reading (4.4) is at or past its line, with a reason naming
       the reading, its time and the line. A window with no unreset reading is blocked only where
-      `r` > 0, with its own verdict and reason, not `no-figure`. A refusal (`bound.spent`) blocks
+      `r` > 0 and the seat has that window (4.1a), with its own verdict and reason, not `no-figure`. A refusal (`bound.spent`) blocks
       until its reset or a newer reading that lifts it (4.1), and its reset still reaches the handoff
 - [ ] 7.3 **Live path.** The live `/usage` read stays (task 9.1) until #175 (`worker-user`), the
       first change built after #171's code lands, removes it in its task 1.10. Replace today's fixed reserve line

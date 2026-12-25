@@ -8,6 +8,7 @@
   Each `claude -p` run that was measured carried a `rate_limit_event` in its output stream: a
   reading of how full each window is and when it resets. Without this rule such a seat has no reading until the provider
   first refuses one of its runs for a usage limit.
+  Evidence: a model that Igor does not run can have its own limit, which an event reports under `usageScopes` and Igor ignores: on one seat, a call with `--model fable` listed a limit under `claimed`, and a haiku call listed the same limit under `others`, captured on 2026-12-25 in `2026-12-25-seat-with-no-five-hour-limit.jsonl` and `2026-12-25-fable-call-same-seat.jsonl`, [#143](https://github.com/adamstallard/igor/pull/143)
   Evidence: a `claude -p` run's stream carried the event, and the usage endpoint refused the token, [docs/architecture.md §6.3.3](../../../docs/architecture.md#633-a-seat-token-is-measured-from-the-workers-own-stream)
   Evidence: `claude -p /usage` under a `setup-token` printed a local cost summary and no window, measured on Claude Code 2.1.303 on 2026-10-18, [the measurement](https://github.com/adamstallard/igor/blob/6ce1c6e1a5bbe7434bcb7dcf4d84999471c34aa7/openspec/changes/read-seat-windows-from-the-stream/design.md)
 - **Rationale: A seat's fullness is read from the seat, not supplied by a person.**
@@ -43,17 +44,30 @@
   The provider sometimes returns a seat's five-hour or seven-day usage to 0 while the window keeps
   its reset time. Nothing runs on a seat that a reading holds, so without a probe that seat would
   sit idle until the reset, up to a week, with room on it. The probe is hourly even where the
-  provider refuses it for a usage limit, because a refusal answers the question: the window is still
-  full. A probe that fails in any other way without an event answers nothing, so the five-hour
-  back-off still follows it, and usage returned to 0 can then go unseen for that long. What a refused
-  probe costs has not been measured.
+  provider refuses it for a usage limit, because a refusal answers the question: the window is
+  still full. A probe that fails in any other way without an event answers nothing, so the
+  five-hour back-off still follows it, and usage returned to 0 can then go unseen for that long.
+  What a refused probe costs has not been measured.
   Known limits: a seat at 100% whose account allows extra usage, and whose readings do not yet
-  report any, can spend a probe's cost as extra usage. That probe's reading then reports extra usage, and no further
-  probe is made until the window resets. A refusal read from a run's envelope names no model, so one that
-  was of a single model's week can be lifted by a reading of the whole week; the next run on that
-  model is then refused again. After such a return to 0 the reported capacity is too high until the window
-  resets, since it counts the spend from before it; no gate reads that figure.
+  report any, can spend a probe's cost as extra usage. That probe's reading then reports extra
+  usage, and no further probe is made until the window resets. Igor reads no model from a refusal
+  in a run's envelope. If the refusal was of one model's limit, the hourly probe, on another
+  model, can read room in the whole week and reopen the seat. A run is then refused again, at most
+  about once an hour, and each refused run hands its item back with a comment. After
+  the provider returns usage to 0, the reported capacity is too high until the window resets, since
+  it counts the spend from before that; no gate reads that figure.
   Evidence: the repository's owner checked that Claude reports the lower usage after a free reset, [#143](https://github.com/adamstallard/igor/pull/143)
+- **Rationale: A seat with no session window is judged on its week alone.**
+  Some accounts have no five-hour limit. Without this rule, a reserved seat on such an account would
+  never be drawn on, because its session would never be read. A missing five-hour window means that
+  the seat has none, not that the window is unused: a call that started a new session got an event
+  that reported the five-hour window at 0.
+  Igor reads no window from a refusal in a run's envelope, and guesses it from the reset time. So
+  it may record a refusal of such a seat's week as a refusal of its session. The seat is held either
+  way. The next hourly probe that gets an event shows how full the week is, and that the seat has no
+  session window, so the refusal of the session no longer counts.
+  Evidence: the event of an Ultra seat with no five-hour limit reported only `seven_day`, captured on 2026-12-25 in `2026-12-25-seat-with-no-five-hour-limit.jsonl`, [#143](https://github.com/adamstallard/igor/pull/143)
+  Evidence: the event of a Pro seat, on the call that started its session, reported `five_hour` at 0 and `seven_day` at 1%, captured on 2026-12-25 in `2026-12-25-call-that-started-the-session.jsonl`, [#143](https://github.com/adamstallard/igor/pull/143)
 - **Rationale: A window's length and schedule are fixed in code.**
   The provider publishes both lengths and both schedules, so Igor makes no call to measure them.
   This is a known limit: if the provider changed a window's length, Igor would not notice, and its

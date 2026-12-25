@@ -18,13 +18,9 @@ says.
   after the first call, so nearly all of a run's spend went unseen, and the overshoot is about two
   runs. If an ordinary run carries a later event, less goes unseen and the overshoot is nearer one
   run. No rule changes; the overshoot figure in seat-budget's decision record is corrected.
-- **Whether a never-used seat, with no current instance, gets an event** (task 1.1c). If it does
-  not, a never-used reserved seat stays unread and is not drawn on, and `igor budget` says that
-  nothing has read it.
-- **What an event carries on a seat with no five-hour limit** (task 1.9). The provider says that
-  Verified Ultra accounts have none. If the events of a seat on such an account carry no
-  five-hour window, its session is never read. If a reserve applies to it, it is then never drawn on, and `igor budget` says
-  that nothing has read its session.
+- **Whether a never-used seat, with no current week, gets an event** (task 1.1c). A seat with no
+  current session does. If a never-used seat gets none, a reserved one stays unread and is not drawn
+  on, and `igor budget` says that nothing has read it.
 - **The shape of a `rejected` event** (task 1.5), reported by contributors as an event with
   `status: "rejected"` and `utilization: 1`, on a run that exits non-zero (#57, #15), and never
   captured. The parser reads the reported shape. Wherever no stream observation of a refusal is
@@ -33,7 +29,9 @@ says.
 - **Whether the probe still gets an event with #174's shared arguments**, `--plugin-dir` among
   them, and at what cost (task 6.0a). If it gets none, a reserved seat that no run reads stays
   unread and is not drawn on, and `igor budget` says that its probe returned nothing.
-- **Whether the stream ever reports one model's weekly window** (task 1.5). No capture holds one.
+- **Whether the stream ever reports one model's weekly window** (task 1.5). No capture holds one
+  that names a model. The event of a Fable call shows its separate limit in another form, under
+  `usageScopes`, which Igor does not read: seat-budget's decision record says why.
   This change builds the per-model scenarios of *A worker run's rate-limit event is recorded as a
   reading of the seat that paid*, and they fire only once the stream reports such a window. A
   refusal of one model's weekly window stops all work on the seat until that week resets or a newer

@@ -61,6 +61,6 @@ A seat probe SHALL append no probe row to the execution log, since it takes no i
 #### Scenario: A seat probe of a stopped seat holds nothing
 
 - **WHEN** a seat's credential condition stops the seat, its cooldown has passed, and a seat probe
-  is made on the seat
+  made on the seat gets no `rate_limit_event`
 - **THEN** the seat probe appends no probe row
 - **AND** the condition's probe is due as it would be had no seat probe been made

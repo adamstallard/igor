@@ -1344,6 +1344,11 @@ and a run of three, one event arrived, right after the first call's response**, 
 run began; whether every ordinary run does the same is not yet measured. The
 captures are kept with the `read-seat-windows-from-the-stream` change.
 
+**A window missing from the event is one the seat does not have** (measured 2026-12-25). An Ultra
+seat with no five-hour limit reported only `seven_day`. A Pro seat, which has one, reported
+`five_hour` at 0 on the call that started
+its session. So the provider reports a window even while it is unused.
+
 **What Igor does with it.**
 
 - **Every worker run is a reading of its own seat**, taken with the seat's own credential: no
@@ -1358,8 +1363,11 @@ captures are kept with the `read-seat-windows-from-the-stream` change.
 
 **Still open.**
 
-- **Per-model weekly windows** do not appear in the event, so per-model tracking still needs
-  another source.
+- **Per-model weekly windows** do not appear in the event under a model's name, so per-model
+  tracking still needs another source. A call to Fable, captured on 2026-12-25, listed a separate
+  limit in the event's `usageScopes.claimed`, and a Haiku call on the same seat listed that limit
+  under `usageScopes.others`. Igor ignores the field: a limit under `others` does not apply to the call
+  that reports it, and no Igor runs on Fable.
 - **The exhausted shape** is contributor-reported as `status: "rejected"`, `utilization: 1`, and a
   non-zero exit rather than a block, and has not been captured here (#57, #15).
 
@@ -1379,7 +1387,8 @@ remaining = (resetsAt − now) ÷ window length
 ```
 
 which is the same line as `(1 − reserve) + reserve × elapsed`. The session and the week each have
-one, and a seat is admitted only while it is below both. Where the role drawing on the seat declares
+one, and a seat is admitted only while it is below both. Some accounts have no five-hour limit: an
+event of such a seat reports only the week, and the seat is judged on its week alone. Where the role drawing on the seat declares
 a higher reserve of its own, that one is used (below).
 
 | reserve | just after a reset | halfway | 10% left | at the reset |
