@@ -33,18 +33,20 @@
       names after 3.1's staging, not as a deletion. `changes()` never enters the submodule's
       directory, which the Igor's clone leaves empty
       ([#127](https://github.com/adamstallard/igor/issues/127))
-- [ ] 3.4 `changes()` reports a file whose bytes are not valid UTF-8 as those bytes
+- [ ] 3.4 `changes()` reports a file whose bytes are not valid UTF-8 with the bytes of the blob
+      3.6 describes, never decoded as text
       ([#67](https://github.com/adamstallard/igor/issues/67))
-- [ ] 3.5 A nested repository with no gitlink, and a submodule that the index holds unmerged
-      because a merge left it in conflict, are never staged, and `changes()` reports each
-      with its kind, `nested repository` or `unmerged submodule`. A run that holds its claim
-      publishes nothing and hands the item off, and its handoff names the path and the kind.
-      A run that lost its claim publishes its draft without the path, and the message it
-      leaves on the item names the path and the kind. For an unmerged submodule the run
-      publishes neither a gitlink nor a deletion for the path, so the draft keeps whatever
-      the tree it is laid over holds there; for a nested repository, the draft holds neither
-      a gitlink nor any file under the path.
-      The recorded outcome of either run names the path and the kind too
+- [ ] 3.5 A nested repository with no gitlink is never staged. Nor is a submodule that the
+      index holds unmerged because a merge left it in conflict, where its directory is in the
+      working tree; where the directory is gone, the path is a removal the worker made, and is
+      published as one. `changes()` reports each path never staged with its kind,
+      `nested repository` or `unmerged submodule`. A run that holds its claim publishes
+      nothing and hands the item off, and its handoff names the path and the kind. A run that
+      lost its claim publishes its draft with no entry for the path, and the message it leaves
+      on the item names the path and the kind. For an unmerged submodule, that draft carries
+      neither a gitlink nor a deletion, so it keeps whatever the commit it is built on holds
+      at the path. For a nested repository, it holds neither a gitlink nor any file under the
+      path. The recorded outcome of either run names the path and the kind too
 - [ ] 3.6 `changes()` reports a regular file as the blob that 3.1's `git add` stores for it.
       Where a built-in conversion applies (the `core.autocrlf` setting, or an `eol=`, `text`
       or `ident` attribute), the artifact then holds the bytes git stores, not the checkout's
@@ -86,6 +88,8 @@
       entry and no removal for the submodule, so the draft keeps whatever the tree it is laid
       over holds at that path
 - [ ] 6.5 A binary carried byte-for-byte, with no replacement character in what is published
+- [ ] 6.5a A changed file at mode `100755` carried at that mode, on a new artifact and on a
+      resolution
 - [ ] 6.6 A run that holds its claim and changed a nested repository with no gitlink publishes
       nothing, and its handoff and recorded outcome name the path and its kind. Where the
       nested repository has a commit checked out, the test also asserts that the Igor's index

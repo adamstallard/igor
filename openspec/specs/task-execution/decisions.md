@@ -7,9 +7,9 @@
   symbolic link as the removal of its source alone, and a binary file with replacement
   characters in place of its bytes.
   Refusing each such path, in place of carrying it, was turned down. Where the base branch
-  changes a symbolic link or a submodule, Igor already refuses to publish any merge of the
-  base into an artifact, since it can carry only UTF-8 blobs. A rule that only refused would
-  change nothing there.
+  changes a submodule, or a symbolic link that cannot be read as a file, Igor already refuses
+  to publish a merge that brings the change in, because what it would publish lacks the
+  change. A rule that only refused would change nothing there.
   Reading a file's blob with `git hash-object --path`, in place of staging the path, was
   turned down. Where git decides by itself whether a file is text, as under `text=auto`,
   `git add` leaves the file's line endings alone when the index entry shows that the stored
@@ -22,7 +22,7 @@
   submodule's path is an empty directory, and only its gitlink says which commit it names.
   A symbolic link and a submodule can each be published as what they are, because GitHub's
   tree API takes an entry at mode `120000` and an entry at mode `160000`.
-  Evidence: a base change to a symbolic link or a submodule refused every resolution, https://github.com/adamstallard/igor/issues/134
+  Evidence: Igor refused to publish each resolution that brought in a base change to a submodule, or to a symbolic link that cannot be read as a file, https://github.com/adamstallard/igor/issues/134
   Evidence: a rename whose destination was a dangling symbolic link published the removal of its source alone, https://github.com/adamstallard/igor/issues/115
   Evidence: a 14-byte binary file read as UTF-8 came back as 20 bytes, with replacement characters in place of each byte that is not UTF-8, which is what would be published, https://github.com/adamstallard/igor/issues/67
   Evidence: on a repository that added `* text=auto` without renormalising, a file's stored blob id and the hash of its raw bytes were both `cd74300c`, while `git hash-object --path` gave `c66294bf`, recorded in [the design of `guard-silent-reverts`](../../changes/archive/2026-10-11-guard-silent-reverts/design.md)

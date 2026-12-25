@@ -4,8 +4,8 @@
 
 The artifact SHALL represent each changed path as the Igor's own index holds it once `git add`
 has staged the path, with git's built-in conversions and no filter driver: a regular file, text
-or not, by the blob that staging stores, a symbolic link by its target, and a submodule by the
-commit its staged gitlink names.
+or not, by the blob and the mode that staging stores; a symbolic link by its target; and a
+submodule by the commit its staged gitlink names.
 
 #### Scenario: A symbolic link the tree holds
 
@@ -22,8 +22,14 @@ commit its staged gitlink names.
 #### Scenario: A file whose bytes are not text
 
 - **WHEN** a changed path holds bytes that are not valid UTF-8
-- **THEN** the artifact carries those bytes
+- **THEN** the artifact carries the blob that staging stores for it, byte for byte
 - **AND** no replacement character reaches the published content
+
+#### Scenario: An executable file
+
+- **WHEN** staging stores a changed regular file at mode `100755`, git's mode for an
+  executable file
+- **THEN** the artifact carries it at mode `100755`
 
 #### Scenario: Checked-out bytes that a built-in conversion rewrote
 
@@ -50,7 +56,8 @@ commit its staged gitlink names.
 
 #### Scenario: An ordinary text change is unaffected
 
-- **WHEN** every changed path is a regular file holding text, stored through no filter
+- **WHEN** every changed path is a regular file holding text that none of git's built-in
+  conversions changes
 - **THEN** the artifact carries each path as a regular file holding exactly the bytes the
   working tree holds
 
@@ -58,8 +65,9 @@ commit its staged gitlink names.
 
 A changed path that the working tree holds as a nested repository the index has no gitlink
 for, or as a submodule that the index holds unmerged because a merge left it in conflict, SHALL
-NOT be staged, which means that `git add` is never run on it, and no entry or removal for it,
-nor any file under it, SHALL be published.
+NOT be staged, which means that `git add` is never run on it. No entry or removal for it, nor
+any file under it, SHALL be published. This is an exception to *The artifact carries every
+change the worker made, including removals*.
 
 #### Scenario: A nested repository that has a commit is not staged as a submodule
 
@@ -78,8 +86,8 @@ nor any file under it, SHALL be published.
 
 #### Scenario: A lost claim leaves an unmerged submodule out
 
-- **WHEN** a run that lost its claim comes to publish with a submodule that a merge left
-  unmerged
+- **WHEN** a run that lost its claim comes to publish, a merge has left a submodule unmerged,
+  and the submodule's directory is in the working tree
 - **THEN** the draft it publishes holds no entry for the submodule and no removal of it
 
 ### Requirement: A path the Igor must not stage stops a run holding its claim
@@ -117,7 +125,8 @@ its kind, `nested repository` or `unmerged submodule`.
 
 #### Scenario: A lost claim's message names the path and its kind
 
-- **WHEN** a run that lost its claim comes to publish with a submodule that a merge left
-  unmerged, or having changed a nested repository with no gitlink
+- **WHEN** a run that lost its claim comes to publish, and either a merge has left a submodule
+  unmerged whose directory is in the working tree, or the run changed a nested repository with
+  no gitlink
 - **THEN** the message the run leaves names the path and the kind, `unmerged submodule` for
   the first and `nested repository` for the second
