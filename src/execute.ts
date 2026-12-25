@@ -1242,6 +1242,9 @@ export async function mayPublish(watch: RunWatch | undefined): Promise<void> {
   if (condition !== undefined) throw endedBy(condition)
 }
 
+/** Thrown in place of publishing, once a person has told the Igor to stop work on this item. */
+class ClaimStopped extends Error {}
+
 /**
  * The result of a run that `error` ended, or undefined where `error` is some other failure.
  * `run` is what the run had come to by then.
@@ -1853,22 +1856,28 @@ export async function execute(
             if (ended === undefined) throw error
             return 'held' as const
           })
-    if (status === 'stopped') {
-      return {
-        outcome: 'refused' as const,
-        changed,
-        refusals: [...refusals, { action: 'draft-pr', why: 'stopped during execution' }],
-        transcript,
-        ...kept,
-        ...cured(),
-        reason: 'stopped mid-execution; nothing was published',
-      }
-    }
+    const stoppedRun = () => ({
+      outcome: 'refused' as const,
+      changed,
+      refusals: [...refusals, { action: 'draft-pr', why: 'stopped during execution' }],
+      transcript,
+      ...kept,
+      ...cured(),
+      reason: 'stopped mid-execution; nothing was published',
+    })
+    if (status === 'stopped') return stoppedRun()
 
     /** What the run left where others can open it, for a run that ends before it published all. */
     let made = undefined as { artifact: Artifact; caughtUp?: true } | undefined
+    let lost = status === 'lost'
     const publishing: Publishing = {
       before: () => mayPublish(options.watch),
+      waited: async () => {
+        const now = await options.claimStatus?.()
+        if (now === 'stopped') throw new ClaimStopped()
+        if (now === 'lost') lost = true
+        return lost
+      },
       made: (published) => {
         made = { artifact: published }
       },
@@ -2159,8 +2168,6 @@ export async function execute(
     // Where somebody took the item over while the worker ran, the work is still published: the
     // tree is released after this run, so not publishing destroys the diff for nobody's benefit.
     // It is offered rather than submitted: a draft, with no reviewers requested.
-    const lost = status === 'lost'
-
     options.onPublish?.()
     // Published over the commit the tree was cloned at, not the base branch's head now: where
     // the base deleted a path during the run, removing it again is refused by the host, and the
@@ -2184,6 +2191,7 @@ export async function execute(
         draft: lost || wanted === 'draft-pr',
       })
     } catch (error) {
+      if (error instanceof ClaimStopped) return stoppedRun()
       return endedRun(error)
     }
 

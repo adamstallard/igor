@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import { gh, ghPaginated, GhError } from './gh.js'
+import { gh, ghDated, ghPaginated, GhError } from './gh.js'
 
 const run = promisify(execFile)
 
@@ -107,11 +107,23 @@ export async function createBranchWithFiles(
   return commit.sha
 }
 
-/** Whether a pull request from this branch is open. */
-export async function hasOpenPullRequest(repo: string, branch: string): Promise<boolean> {
+/** The pull requests made from a branch of this name, closed and merged ones included. */
+export async function pullRequestsFrom(repo: string, branch: string): Promise<{ state: string; head: { sha: string } }[]> {
   const head = encodeURIComponent(`${repo.split('/')[0]}:${branch}`)
-  const found = (await gh(['api', `repos/${repo}/pulls?state=open&head=${head}`])) as unknown[]
-  return found.length > 0
+  return (await gh(['api', `repos/${repo}/pulls?state=all&per_page=100&head=${head}`])) as { state: string; head: { sha: string } }[]
+}
+
+/**
+ * This branch's newest commit, and how many milliseconds ago it was made. The age is the date of
+ * GitHub's response less the commit's date, so this machine's clock does not matter. It is zero
+ * where either date is missing or the commit's is in the future.
+ */
+export async function branchTip(repo: string, branch: string): Promise<{ sha: string; age: number }> {
+  const { body, date } = await ghDated<{ sha: string; commit: { committer: { date: string } } }>([
+    'api', `repos/${repo}/commits/${encodeURIComponent(`heads/${branch}`)}`,
+  ])
+  const age = (date ?? NaN) - Date.parse(body.commit.committer.date)
+  return { sha: body.sha, age: age > 0 ? age : 0 }
 }
 
 /**

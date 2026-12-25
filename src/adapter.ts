@@ -236,6 +236,12 @@ export interface ReleaseHow {
 export interface Publishing {
   /** Called just before each write that others see. Where it throws, the write is not made. */
   before: () => Promise<void>
+  /**
+   * Reads the claim again. The host calls it where it had to wait to learn whether another process
+   * is publishing the same item. It throws if a person stopped the work during the wait. If it
+   * returns true, the claim was lost, and the host must open a draft and request no reviewers.
+   */
+  waited: () => Promise<boolean>
   /** Called once a write has left something a reader can open, whether or not a later write fails. */
   made: (artifact: Artifact) => void
 }

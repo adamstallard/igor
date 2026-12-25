@@ -46,22 +46,32 @@ vi.mock('../src/budget.js', async (actual) => ({
   seatCredential: async () => 'A',
 }))
 /** The writes GitHub got that anybody can see, and a hook a test sets, called at each of them. */
-const github = vi.hoisted(() => ({ writes: [] as string[], onWrite: (_what: string): void => {}, branches: new Set<string>(), bodies: [] as string[] }))
+const github = vi.hoisted(() => ({ writes: [] as string[], onWrite: (_what: string): void => {}, branches: new Map<string, number>(), shas: new Map<string, string>(), dated: true, bodies: [] as string[], heads: [] as string[], closed: 0, pushes: 0 }))
 vi.mock('../src/gh.js', async (load) => {
   const actual = await load<typeof import('../src/gh.js')>()
   return {
   ...actual,
+  ghDated: async (args: readonly string[]) => {
+    const ref = `refs/${decodeURIComponent(args[1]!.split('/commits/')[1]!)}`
+    return { body: { sha: github.shas.get(ref), commit: { committer: { date: new Date(github.branches.get(ref)!).toISOString() } } }, ...(github.dated ? { date: state.now() } : {}) }
+  },
   gh: async (args: readonly string[], input?: string) => {
     const path = args[1] ?? ''
     if (path.endsWith('git/refs')) {
       const { ref } = JSON.parse(input!) as { ref: string }
       if (github.branches.has(ref)) throw new actual.GhError('gh api failed: gh: Reference already exists (HTTP 422)', 422)
-      github.branches.add(ref)
+      github.branches.set(ref, state.now())
+      github.shas.set(ref, `sha-${++github.pushes}`)
     }
-    if (path.endsWith('/pulls')) github.bodies.push(input!)
+    if (path.endsWith('/pulls')) {
+      github.bodies.push(input!)
+      github.heads.push(github.shas.get(`refs/heads/${(JSON.parse(input!) as { head: string }).head}`)!)
+    }
     if (path.includes('/pulls?')) {
       const head = new URLSearchParams(path.split('?')[1]).get('head')
-      return github.bodies.map((b) => JSON.parse(b) as { head: string }).filter((pr) => `o:${pr.head}` === head)
+      return github.bodies
+        .map((b, i) => ({ from: (JSON.parse(b) as { head: string }).head, state: i < github.closed ? 'closed' : 'open', head: { sha: github.heads[i] } }))
+        .filter((pr) => `o:${pr.from}` === head)
     }
     const seen = ['git/refs', 'requested_reviewers', 'merges', 'pulls'].find((name) => path.includes(name))
     if (seen !== undefined && args.includes('--method')) {
@@ -81,10 +91,10 @@ let clock: TestClock
 beforeEach(() => {
   clock = new TestClock(Date.UTC(2030, 0, 2, 12))
   Object.assign(state, { rows: [], reads: [], now: clock.now, unread: false, slowly: async () => {} })
-  Object.assign(github, { writes: [], onWrite: () => {}, branches: new Set(), bodies: [] })
+  Object.assign(github, { writes: [], onWrite: () => {}, branches: new Map(), shas: new Map(), dated: true, bodies: [], heads: [], closed: 0, pushes: 0 })
 })
 
-const role = {
+const draftRole = {
   name: 'web', seat: 'pool:eng', sources: [], lane: {}, instructions: [], reviewers: ['bob'],
   allow: ['comment', 'draft-pr'], commands: [], settleSeconds: 0, cooldownMinutes: 60, pollMinutes: 10,
 } as unknown as Role
@@ -122,11 +132,14 @@ interface Options {
   merge?: MergeState
   verdict?: () => 'held' | 'stopped' | 'lost'
   release?: () => void
+  /** Where true, the role opens its pull requests ready for review. */
+  ready?: true
   /** What the worker leaves in its outbox as `reverts.json`. */
   reverts?: string
 }
 /** Works the item in one Igor, put together as `igor run` and `igor serve` do it. */
 async function work(options: Options = {}) {
+  const role: Role = options.ready === true ? { ...draftRole, allow: ['comment', 'pr'] } : draftRole
   const said: string[] = []
   const warned: string[] = []
   let released = 0
@@ -159,7 +172,7 @@ async function work(options: Options = {}) {
   const out = { say: () => {}, warn: (line: string) => void warned.push(line) }
   const w = await wire(config, role, 'o/state', out, { root: tempDir('igor-ended-sweep-') }, clock)
   const taken = options.probes === undefined ? NO_PROBE : (await w.take(options.probes, item.id))!
-  const codeHost = new GitHubCodeHost()
+  const codeHost = new GitHubCodeHost({}, clock)
   const how: RunOptions = {
     watch: w.watchFor(item.id, 'fleet'), seat: 'fleet', checkpointMs: 0,
     worker: async ({ signal, onEvent, outbox }) => {
@@ -280,7 +293,7 @@ describe('a run under way when a condition stops its scope', () => {
     expect(runRow()).toMatchObject({ stopped: true, probes: [probe()!['id']] })
     // Once the seat takes items again, the role's condition waits only for another probe item.
     state.rows = state.rows.filter((r) => !String(r['id']).startsWith(SEAT))
-    const w = await wire(config, role, 'o/state', undefined, { root: tempDir('igor-ended-sweep-') }, clock)
+    const w = await wire(config, draftRole, 'o/state', undefined, { root: tempDir('igor-ended-sweep-') }, clock)
     expect((await w.gate('github:o/r#2')).probes).toEqual([ROLE])
     await clock.until(w.settleProbes())
     expect(state.rows.filter((r) => r['kind'] === 'judgement')).toEqual([])
@@ -438,6 +451,21 @@ describe('the read just before each write that publishes', () => {
     }
   }
 
+  /**
+   * Leaves a minute between the next push and its pull request, by slowing the read of the execution
+   * log that a process makes between the two.
+   */
+  const slowToOpen = () => {
+    github.onWrite = (made) => {
+      if (made !== 'git/refs') return
+      github.onWrite = () => {}
+      state.slowly = async () => {
+        state.slowly = async () => {}
+        await clock.sleep(MINUTE)
+      }
+    }
+  }
+
   // @scenario stuck-conditions: A stop that lands before the push stops the push
   it('keeps back the push of a run whose worker finished before the stop', async () => {
     const { run, said } = await clock.until(work({ during: async () => opens() }))
@@ -485,16 +513,65 @@ describe('the read just before each write that publishes', () => {
     await clock.until(work())
     Object.assign(state, { rows: [] })
     github.onWrite = () => {}
+    const pushed = clock.now()
     const { run } = await clock.until(work())
     expect(run.outcome).toBe('produced')
-    expect([...github.branches]).toEqual(['refs/heads/igor/web/1-a-bug', 'refs/heads/igor/web/1-a-bug-2'])
+    // It waited until the branch was 2 minutes old, in case another process had pushed it and was
+    // about to open its pull request.
+    expect(clock.now() - pushed).toBe(2 * MINUTE)
+    expect([...github.branches.keys()]).toEqual(['refs/heads/igor/web/1-a-bug', 'refs/heads/igor/web/1-a-bug-2'])
     expect(JSON.parse(github.bodies[0]!)).toMatchObject({ head: 'igor/web/1-a-bug-2' })
   })
 
   it('opens no second pull request where another process of the role has one open for the item', async () => {
-    const [first, second] = await clock.until(Promise.all([work({ during: lasting(5) }), work({ during: lasting(6) })]))
-    expect(first.run.outcome).toBe('produced')
-    expect(second.run).toMatchObject({ outcome: 'handed-off', handoff: 'failure' })
+    await clock.until(work())
+    const { run } = await clock.until(work())
+    expect(run).toMatchObject({ outcome: 'handed-off', handoff: 'failure' })
+    expect(github.bodies).toHaveLength(1)
+  })
+
+  it('publishes at once under a second name where the pull request from the first was closed', async () => {
+    await clock.until(work())
+    github.closed = 1
+    const closed = clock.now()
+    const { run } = await clock.until(work())
+    expect(run.outcome).toBe('produced')
+    expect(github.bodies).toHaveLength(2)
+    expect(clock.now()).toBe(closed)
+  })
+
+  it('opens no second pull request where one from an earlier branch of the same name was closed', async () => {
+    await clock.until(work())
+    github.closed = 1
+    github.branches.clear()
+    slowToOpen()
+    await clock.until(Promise.all([work({ during: lasting(5) }), work({ during: lasting(5.5) })]))
+    expect(github.bodies).toHaveLength(2)
+  })
+
+  it.each([
+    ['stopped', 'publishes nothing', 0],
+    ['lost', 'opens only a draft and asks no reviewer', 1],
+  ] as const)('where the claim is %s while it waits on a branch another process may have pushed, %s', async (status, _, opened) => {
+    stopAt('git/refs')
+    await clock.until(work())
+    Object.assign(state, { rows: [] })
+    Object.assign(github, { writes: [], onWrite: () => {} })
+    const pushed = clock.now()
+    const { run } = await clock.until(work({ ready: true, verdict: () => (clock.now() > pushed + MINUTE ? status : 'held') }))
+    expect(run.execution).toMatchObject({ outcome: 'refused' })
+    expect(github.bodies.map((b) => (JSON.parse(b) as { draft: boolean }).draft)).toEqual(Array(opened).fill(true))
+    expect(github.writes).not.toContain('requested_reviewers')
+  })
+
+  it.each([
+    ['', true],
+    [', though GitHub dates no answer', false],
+  ])('opens no second pull request where the other process has pushed its branch and opens its own a moment later%s', async (_, dated) => {
+    github.dated = dated
+    slowToOpen()
+    const runs = await clock.until(Promise.all([work({ during: lasting(5) }), work({ during: lasting(5.5) })]))
+    expect(runs.map((r) => r.run.outcome).sort()).toEqual(['handed-off', 'produced'])
     expect(github.bodies).toHaveLength(1)
   })
 

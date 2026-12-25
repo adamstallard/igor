@@ -1,5 +1,6 @@
 import { gh, GhError, ghGraphql, ghPaginated } from './gh.js'
 import type { BotAccount } from './app.js'
+import { type Clock, SYSTEM_CLOCK } from './probe.js'
 import { type Accounts, bareName, isGoAhead, isStop, namesToResolve } from './signals.js'
 import {
   AdapterError,
@@ -22,17 +23,26 @@ import {
 } from './adapter.js'
 import {
   branchSha,
+  branchTip,
   commitOnBranch,
   createBranchWithFiles,
   defaultBranch,
-  hasOpenPullRequest,
   mergeIntoBranch,
   openPullRequest,
+  pullRequestsFrom,
   requestReviewers,
 } from './github.js'
 
 /** How many names a new branch is tried under. The bound only ends the search. */
 const MOST_NAMES = 20
+
+/**
+ * A run can end after its push and before its pull request, and leave its branch behind. A branch
+ * with no pull request from its newest commit is taken for one of these once it is this old. A
+ * younger one may belong to another process of the role that is about to open its pull request,
+ * which it does within seconds of its push. The rest is margin.
+ */
+const LEFT_BEHIND_MS = 2 * 60_000
 
 /**
  * One request returns issues with their labels, assignees and linked pull requests, at a
@@ -658,7 +668,10 @@ export class GitHubCodeHost implements CodeHost {
    * `canWriteWorkflows` is read from the installation at startup. Left out, nothing is refused
    * here and GitHub decides.
    */
-  constructor(private readonly options: { canWriteWorkflows?: boolean } = {}) {}
+  constructor(
+    private readonly options: { canWriteWorkflows?: boolean } = {},
+    private readonly clock: Clock = SYSTEM_CLOCK,
+  ) {}
 
   private checkWorkflows(request: { files: readonly { path: string }[]; deletions: readonly string[] }): void {
     refuseWorkflows(
@@ -681,9 +694,11 @@ export class GitHubCodeHost implements CodeHost {
     const baseSha = request.baseSha ?? (await branchSha(request.repo, base))
     // A run that ended between its push and its pull request left its branch behind, and a person
     // may have built on it. So a name already in use is passed over, and its branch never moved.
-    // Where a pull request from it is open, the item's work is already up for review, such as from
-    // another process of the same role, and a second one would duplicate it.
+    // Where that branch has an open pull request, this run fails instead of publishing: the item's
+    // work is already up for review, such as from another process of the same role. Where it has
+    // none but is young, another process may be about to open one, so this run waits and looks again.
     let branch = request.branch
+    let offered = false
     for (let n = 2; ; n++) {
       try {
         await createBranchWithFiles(
@@ -698,7 +713,16 @@ export class GitHubCodeHost implements CodeHost {
         break
       } catch (error) {
         const inUse = error instanceof GhError && error.message.includes('Reference already exists')
-        if (!inUse || n > MOST_NAMES || (await hasOpenPullRequest(request.repo, branch))) throw error
+        if (!inUse || n > MOST_NAMES) throw error
+        const tip = await branchTip(request.repo, branch)
+        const wait = LEFT_BEHIND_MS - tip.age
+        let from = await pullRequestsFrom(request.repo, branch)
+        if (wait > 0 && !from.some((pr) => pr.head.sha === tip.sha)) {
+          await this.clock.sleep(wait)
+          if ((await publishing?.waited()) === true) offered = true
+          from = await pullRequestsFrom(request.repo, branch)
+        }
+        if (from.some((pr) => pr.state === 'open')) throw error
         branch = `${request.branch}-${n}`
       }
     }
@@ -710,11 +734,11 @@ export class GitHubCodeHost implements CodeHost {
       base,
       request.title,
       request.body,
-      request.draft,
+      offered || request.draft,
     )
     const artifact: Artifact = { kind: 'pull-request', ref: `#${pr.number}`, url: pr.url }
     publishing?.made(artifact)
-    if (request.reviewers?.length) {
+    if (!offered && request.reviewers?.length) {
       await publishing?.before()
       await requestReviewers(request.repo, pr.number, request.reviewers)
     }
