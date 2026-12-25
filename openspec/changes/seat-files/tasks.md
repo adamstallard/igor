@@ -355,7 +355,7 @@ contradicts it, and then `design.md` records the measurement.
       may reword it:
 
       ```
-      Reserve: how much of each usage window Igors try to leave for you, from 0 to 1. It shrinks steadily as the window's time runs out: 0.5 keeps half the window for you at its start, a quarter halfway through, and nothing by its end. 0 keeps nothing. Runs already under way can go past it. docs/seats.md has the details.
+      Reserve: how much of each usage window, five-hour or weekly, Igors try to leave for you, from 0 to 1. It shrinks steadily as the window's time runs out: 0.5 keeps half the window for you at its start, a quarter of the window halfway through, and nothing by its end. 0 keeps nothing. Runs already under way can go past the reserve. https://github.com/adamstallard/igor/blob/main/docs/seats.md has the details.
       Reserve:
       ```
 
@@ -397,7 +397,8 @@ contradicts it, and then `design.md` records the measurement.
       ```yaml
       # <id>'s seat: a Claude subscription lent to this team's Igors, on the terms below.
       # To withdraw, or to stop any use you did not agree to, revoke the token at Anthropic,
-      # which stops the seat. See docs/seats.md.
+      # which stops the seat. The guide for lenders:
+      # https://github.com/adamstallard/igor/blob/main/docs/seats.md
       owner: <login>
       # How much of each usage window Igors try to leave for you, from 0 to 1. It shrinks steadily
       # as the window's time runs out, and runs already under way can go past it.
@@ -705,8 +706,9 @@ leaks.
 
       ```yaml
       # Seats are files under seats/, one per Claude subscription, each stating the roles it
-      # serves and the reserve it keeps. See docs/seats.md for lending one and
-      # docs/deployment.md for running the server.
+      # serves and the reserve it keeps. For lending one, see
+      # https://github.com/adamstallard/igor/blob/main/docs/seats.md
+      # and for running the server, docs/deployment.md beside that page.
       #
       # The age private key that decrypts the encrypted_token in each seat file. Only needed once
       # a seat carries one; a seat naming token_env needs no key.
