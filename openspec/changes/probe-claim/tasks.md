@@ -264,6 +264,16 @@
       wait `work-claiming` sets after a person's stop. Tests:
       *A probe item a person stops settles nothing* and *A run a person stops leaves a condition's
       count as it was*
+- [ ] 2.22 In `conditionOf`, count a probe item's run as one that observed nothing where the limit
+      on a worker's silence, or the limit on its whole run, killed the worker before the model
+      answered it. Its run row ends its probe rows, and neither meets nor clears the conditions they
+      name. Tell such a run by two things its row shows: `usage.assistantTurns` is 0, and the row
+      carries no condition's key. The row on `main` already has that field. In `src/execute.ts`,
+      `observe` counts the model's messages, `spend` adds the count to the `ExecutionResult` where
+      the worker reported no cost, as a worker killed before its final event never has, and
+      `recordExecution` writes it to the row. Only the type lacks it: declare `usage` on
+      `SpendRecord` in `src/budget.ts`. A run that is no probe of a condition counts toward it as on
+      `main`. Test: *A probe worker killed before the model answers settles nothing*
 
 ## 3. Tests
 
@@ -277,6 +287,13 @@
       one where a person stops the probe item fails on `main`. Adapt it to this change: a clock the test controls, since a bid
       now waits 5 minutes 30 seconds; rows that carry their identifiers; and a check of each
       result the scenario lists
+- [ ] 3.4 Build the test of *A probe worker killed before the model answers settles nothing* from
+      #282's test too, with no person stopping anything. For the probe item, have the fake `claude`
+      print one `init` event and then, in one case, print nothing more, so that the limit on silence
+      kills it; in the other, repeat that event, so that the limit on the whole run does. Shorten
+      both limits for the test. For the next item, have it report the credential as refused, and
+      check that the seat stops again. On `main` both of these cases fail: the killed run clears the
+      condition, so the seat stays in use
 
 ## 4. Coordination and measurement
 

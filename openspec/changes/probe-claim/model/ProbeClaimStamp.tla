@@ -57,11 +57,12 @@
 (* What the model leaves out. Here every row lands at the end of the log. *)
 (* A row filed late into the earlier day's file lands ahead of rows       *)
 (* already in the log; ProbeClaimJudge.tla lets a probe row or a          *)
-(* judgement row land so, and no model lets a run row land ahead of the   *)
-(* void row that lapsed its probe row. B's void row always lands; a lost  *)
-(* one leaves the row holding the scope, which breaks no property here.   *)
-(* The 30-second append deadline is under the model's one-minute step, so *)
-(* a row that lands in time lands at its stamp.                           *)
+(* judgement row land so, and, with RunsLate TRUE, a run row too, even    *)
+(* ahead of the void row that lapsed its probe row. B's void row always   *)
+(* lands. If it were lost, A's probe row would go on keeping other Igors  *)
+(* out of the scope, which breaks no property here. The 30-second append  *)
+(* deadline is under the model's one-minute step, so a row that meets     *)
+(* that deadline lands in the same minute as its stamp.                   *)
 (**************************************************************************)
 EXTENDS Naturals, Sequences, FiniteSets
 

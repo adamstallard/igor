@@ -9,8 +9,8 @@ in code.
 
 - **WHEN** two roles set different claim settle intervals and cooldowns
 - **THEN** both use the same append deadline, probe settle interval, keepalive interval, probe
-  lapse bound and clock-skew bound, the five timings that `stuck-conditions` defines and fixes in
-  code
+  lapse bound and 2.5-minute bound on clock error, the five timings that `stuck-conditions` defines
+  and fixes in code
 
 ## MODIFIED Requirements
 
