@@ -110,7 +110,13 @@ jobs:
   tlc:
     name: TLC ${{ matrix.config }}
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # Don't lower this limit: GitHub's runners differ in speed by about two times,
+    # and a job still running at the limit is cancelled. Every full run of
+    # ProbeClaimLivenessLosses.cfg searches 177,533 distinct states, which takes
+    # from 30 to about 62 minutes. Every full run of ProbeClaimJudgeLapse.cfg
+    # searches 27,235,412, which takes from 39 to about 75. The top figures are
+    # estimates from runs that a 60-minute limit cancelled.
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
