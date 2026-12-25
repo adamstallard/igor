@@ -294,6 +294,13 @@ process's working tree, and one outside it at the resolved path.
 - **THEN** the process reads the key from beside the lore checkout, not beside its own working
   tree
 
+#### Scenario: A path inside the checkout is read from the working tree
+
+- **WHEN** a relative path in `igor.config.yaml` resolves to a file inside the lore checkout, and
+  the file there was edited by hand
+- **THEN** the process reads the file its applied commit holds, from its own working tree, and
+  not the edited one
+
 #### Scenario: A `seatKey` path that fails its probe refuses no commit
 
 - **WHEN** a commit that passes the startup checks changes `seatKey` to a path that fails the
@@ -305,9 +312,16 @@ process's working tree, and one outside it at the resolved path.
 
 An `igor serve` process SHALL read the key file only at its start and where a commit it applies
 changes `seatKey` to a path that passes the probe of `task-execution`'s *A seat key path a lore
-pull brings is probed before it is read*, because at no other time does Igor check that the
-worker cannot read the file. While `seatKey` names the same path as before, the process SHALL
-decrypt seat files with the key it already holds.
+pull brings is probed before it is read*, since only at those times does Igor check that the
+worker cannot read the file. It SHALL read such a commit's key before it decrypts that commit's
+seat files. At any other time it SHALL decrypt seat files with the key it already holds.
+
+#### Scenario: A key rotated in one commit decrypts that commit's seats
+
+- **WHEN** a commit that passes the startup checks changes `seatKey` to a path that passes the
+  probe, and encrypts `seats/bob.yaml` for the key at that path
+- **THEN** the lore read that applies the commit decrypts `seats/bob.yaml` with the new key, and
+  `seat:bob:decrypt` does not open
 
 #### Scenario: A key file replaced at the same path waits for a restart
 
@@ -498,8 +512,8 @@ SHALL make its lore read as usual.
 
 Whichever commit a starting process starts on, every seat whose file its fetched commit lacks, or
 a commit between its applied and its fetched commit deletes, SHALL stay out of the
-configuration in force until a passing read holds that file, as *A removed seat stays out until a
-passing read holds it* says of a running process.
+configuration in force until the process passes a
+commit that is newer than the one its applied ref names at the start and holds that file, as *A removed seat stays out until a passing read holds it* says of a running process.
 
 #### Scenario: A restart whose fetch fails keeps a seat removal
 
@@ -607,8 +621,8 @@ two and no others:
 ### Requirement: Any other start check refuses a start with no fallback
 
 A check that refuses a start and is not one of the startup checks, such as a check of the server
-or `visibility-guard`'s comparison of the repositories' visibility, SHALL be made only at start.
-Where it fails, the process SHALL NOT fall back to the applied commit.
+or `visibility-guard`'s comparison of the repositories' visibility, SHALL refuse only a start, and no
+lore read SHALL make that check. Where it fails at start, the process SHALL NOT fall back to the applied commit.
 
 #### Scenario: A private source beside a public lore repository refuses a restart
 

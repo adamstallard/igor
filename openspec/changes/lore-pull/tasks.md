@@ -4,9 +4,8 @@
       `one-process-per-role` (#242), `stopped-scope-visible` (#82), `follow-the-two-gate-workflow`
       (#150) and `deploy-image` (#192). This change uses #175's token helper for git children
       and its killing of every process owned by a worker's operating-system user, #171's seat files and read-cleared condition, #242's role lock
-      and serving record, #82's exit statuses, and `tini`, the init program in #192's image that
-      passes signals to `igor serve`. Task 6.4 changes the wording of two messages that #150
-      writes: the drafts condition's paused reply and the cure line of its report
+      and serving record, #82's exit statuses, #150's code that ends a model step whose seat
+      was removed (which this change's task 4.2 calls), and `tini`, the init program in #192's image that passes signals to `igor serve`
 
 ## 1. Fetching
 
@@ -31,7 +30,8 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
 
       ```sh
       git -c core.hooksPath=/dev/null -c safe.directory=<checkout> fetch --no-auto-gc \
-        --no-write-fetch-head --no-recurse-submodules https://github.com/<owner>/<repo>.git \
+        --no-write-fetch-head --no-tags --no-recurse-submodules \
+        https://github.com/<owner>/<repo>.git \
         +refs/heads/<branch>:refs/igor/lore/<role>/fetched
       ```
 
@@ -43,7 +43,9 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
       `GIT_CONFIG_COUNT`, key and value entries, numbered from 0, are then the only such entries
       the fetch has. `task-execution`'s *A git child gets a token only when it reaches a remote*
       (#175) has every git child that reaches a remote get its token the same way. Naming the URL, not the remote, updates no
-      remote-tracking ref, so processes share no ref. Run it as a child process that never holds
+      remote-tracking ref, and `--no-tags` keeps git from creating a tag
+      ref beside the fetched commit, so processes share no ref. Test with a tagged commit that
+      the fetch creates no tag ref. Run the fetch as a child process that never holds
       up the serving record's rewrite, and kill it if it still runs when the next fetch
       is due. Before the first lore read, kill it once it has run for the interval `--poll` gives
       or, without that option, the default poll interval
@@ -72,7 +74,12 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
       building task 1.3, so that the failing git command is retried before the failure counts
 - [ ] 1.7 Test, with the shipped compose file and #192's image, the scenario *Compose forces a
       fetch the same way*: `docker compose kill -s HUP <service>` reaches `igor serve` through
-      `tini`, and `igor serve` fetches and keeps running
+      `tini`, and `igor serve` fetches and keeps running. Then have the process exit with status 1,
+      and check that compose starts the container again. Docker's source marks a container that `docker kill`
+      signalled as stopped by a person, whatever the signal, and `restart: unless-stopped` starts
+      no such container again. Where compose does not start it, change the specification before
+      shipping `docker compose kill -s HUP`, so that the signal is sent from inside the container
+      with `docker compose exec`
 - [ ] 1.8 Pass `-c safe.directory=<checkout>` to every git command of tasks 1.3, 2.1 and 2.2, because
       #192's image sets `safe.directory` in the system-wide git configuration, which those commands
       do not read, and without it git refuses a checkout that another user owns. Any other git command in the checkout, such as the `rev-parse` that loads the
@@ -112,7 +119,8 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
       reads the file at start and when `seatKey`'s path changes, and holds the key in memory. Make a
       changed path take effect only once the process applies the commit that changes it and the new
       path passes the probe of task 5.9 of `worker-user` (#175), which checks that no worker can
-      read the file; where the probe fails, keep the held key
+      read the file; where the probe fails, keep the held key. Load the new key before decrypting
+      that commit's seat files
 - [ ] 2.4 Each cycle report names the commit applied
 - [ ] 2.4a Test that a worktree at `.igor/worktrees/<role>`, older than the age at which the sweep of
       abandoned worker trees reclaims one, survives a start. The sweep removes only directories
@@ -234,7 +242,10 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
       the item's work, the run may make more Claude calls, such as one that checks the work; these
       are not workers. Where the removal ends one of those calls, it does not by itself end the
       run or hand off the item. If that run later ends without publishing, its handoff does not
-      make the item wait for a person's answer, as other handoffs do. Tests: the
+      make the item wait for a person's answer, as other handoffs do. In a two-phase run, end such a
+      later call, though not the worker itself, with the cause *seat file removed*, which #150's
+      task 13.49 gives `runItem`. #150's code then waits for another seat, and where no seat
+      comes, it ends the run and posts the handoff that makes nobody wait. Tests: the
       scenarios of `seat-budget`'s *A removed seat file always takes effect*, *A removed seat need
       not end a run whose worker is done* and *A handoff after a removed seat's later step defers
       nothing*
@@ -313,33 +324,7 @@ Below, `<role>` is the role the process serves, and `<checkout>` is the lore che
       interval of the merge. The two pull request bodies that `igor seat add` writes lose
       their last sentence, `After merging, the operator updates the server's lore checkout.`
 
-- [ ] 6.4 The drafts condition's paused reply and the cure line of its report, which
-      `follow-the-two-gate-workflow` (#150) builds in its task 14.16, lose their instruction to
-      update the Igor's copy of the roles and restart it (*The drafts condition's cure asks for
-      no restart*). Both keep #150's instruction to edit the role's file, since the condition clears only
-      when that file changes (*The drafts condition clears when the role's file changes*). They
-      read as follows, and may be reworded as #150's task allows:
-
-      ```text
-      A repository I work in offers no draft pull requests, and this role may open only drafts. I'll answer once a person adds `pr` to the role's `allow` (and to the `allow` it inherits, where that lacks it) or makes draft pull requests available. Where that change left the role's file as it was, the person also edits that file.
-      ```
-
-      ```text
-      role <role> starts no first run on any issue, and no build in <repositories>, which offer no draft pull requests. To cure it, add `pr` to the role's `allow` (and to the `allow` it inherits, where that lacks it), or make each repository public or move its owner to a plan that offers drafts, and then edit the role's file.
-      ```
-
-      Test: the scenario *The report names the cures and no restart*
-- [ ] 6.5 In `openspec/specs/stuck-conditions/decisions.md`, the entry *The drafts condition
-      clears when the role's file changes* says that the Igor reads the role's file at each cycle
-      start, in place of its parenthesis saying that the Igor reads it only at each start and
-      that the person updates the copy and restarts the Igor
-
-- [ ] 6.6 Where `follow-the-two-gate-workflow` (#150) archived without its drafts condition,
-      which #150's tasks remove where a refused draft cannot be told from other refusals, delete from this change before it archives: the requirement *The drafts
-      condition's cure asks for no restart*, the `REMOVED` entry for *The drafts condition's cure
-      says to restart the Igor*, and tasks 6.4 and 6.5
-
-- [ ] 6.7 Before archiving, search the specs, decision records, docs and shipped templates,
+- [ ] 6.4 Before archiving, search the specs, decision records, docs and shipped templates,
       as main holds them at that time, for text that has a person pull or reset the lore checkout, has a restart apply a
       lore change, or has a lore file read only at start, and fix each hit. `seat-files` (#171)
       ships three known hits, and the search may find more: the workflow comment saying the Igor posts its notice `when it pulls the
