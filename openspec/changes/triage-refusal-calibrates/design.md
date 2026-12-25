@@ -25,9 +25,10 @@ and a `status` of `allowed`, `allowed_warning` or `rejected`. It is read with th
 credential and nobody has to be signed in. Reading it is specified on #143
 (`read-seat-windows-from-the-stream`).
 
-So a refusal is not the only route to a reading of a fleet seat. **It is still the one route
-correctness can rest on.** The stream is undocumented, and §6.3 keeps anything read from it as an
-optimisation, never a correctness dependency. The event's `rejected` shape has not been captured;
+So a refusal is not the only route to a reading of a fleet seat. **It is still the only
+route that needs no stream event**, and the stream is undocumented. #143's hourly probe reads the
+stream too. In §6.3 only a reserved seat, one that keeps part of its usage for its owner, depends on
+the stream: with no stream reading, Igor starts no work on it. The event's `rejected` shape has not been captured;
 issue #57 waits for a capture.
 
 **Triage does not see the event today.** `runClaude` in `src/triage.ts` passes
@@ -43,27 +44,43 @@ it since, still reaches triage with a stale figure.
 
 ## Decisions
 
-### This change is the fallback to #143
+### This change owns the record of a triage refusal
 
-The cases, for a refused triage call on a named seat:
+#143's *A refusal the stream reports is not recorded twice* covers a worker run, and #143 records
+nothing from a triage call. So this change states the matching rule for triage, in
+*A triage refusal recorded from its event is recorded once*.
 
-- **Its own `rate_limit_event` reports it `rejected`, and an observation of the refusal, at 100% of
-  the window it names, is recorded from that event.** #143's code records the refusal, under #143's
-  *A refusal the stream reports is not recorded twice*, and this change writes nothing.
-- **Any other case: no event, an event with another status, or a `rejected` event from which no
-  observation of the refusal is recorded**, such as one naming a window #143 does not record. This
-  change records the refusal from the envelope. #143 records from the envelope in the same cases:
-  where only the envelope reports the refusal, or where the `rejected` event names a window #143
-  does not record.
-- **Today every triage refusal is the second case**, because triage runs `--output-format json`
-  and receives no events. Whether triage should read the stream is #143's question.
+- **Today every triage refusal is recorded from the envelope**, because triage runs
+  `--output-format json` and receives no events.
+- **If triage ever reads the stream**, which #143's task 11.3 files as an issue, a refusal that Igor
+  recorded from the event is not recorded again from the envelope. Igor still records a refusal from
+  the envelope where the event's status is not `rejected`, or the event names a window #143 does not
+  record.
 
-#143 owns a triage call's *reading*, if triage ever produces one; this change owns a triage
-*refusal* that no stream observation records. If this change lands first, nothing records a stream
-observation until triage reads the stream, so the first case cannot arise and neither change has
-to wait for the other. Both changes state the once-only rule for a triage refusal, as between
-stream and envelope; which should own it, with the other citing it, is for #143's authors and this
-change's to settle (*Open Questions*).
+Neither change has to be built before the other.
+
+### A triage refusal names no model
+
+The row keeps all work off the seat, whichever model the work uses, as a refused run's row does. Igor tracks no separate limit on one model:
+the only one seen is on a model Igor doesn't run, and #143 drops its rules about one. *Rejected:*
+recording `TRIAGE_MODEL`, or a model the refusal names, on the row, which would feed a limit nothing
+reads.
+
+### Every 429 counts as an exhausted window
+
+Nobody has captured whether a 429 can also be a transient throttle, one the provider lifts within
+minutes (#57). The spec counts it as a usage limit, as `limitSignals` in `src/execute.ts` does for a
+run.
+
+A wrong guess costs little once #143 is built. The row is then a reading at 100% like any other, so
+under #143's *A seat held by a reading is probed once an hour* `igor serve` probes the seat, and
+under its *A newer reading of an instance replaces an older one* a probe that reads room reopens it.
+So a transient 429 keeps work off the seat for about an hour at most, not until the refused window resets. The hold
+lasts longer only where the probe gets no usable answer, which puts off the next probe for five
+hours, or where the seat is spending extra usage, paid usage past its plan's limits: #143 does not probe
+such a seat, since the probe could itself cost money. Under `igor run`,
+which makes no probe, and on `main` until #143 is built, the hold lasts until the reset, or for a
+row with no reset, five hours. Task 5.3 collects the evidence.
 
 ### How a triage refusal is recognised and recorded
 
@@ -75,9 +92,9 @@ change's to settle (*Open Questions*).
   means before its observation is written; a triage call has only the recogniser's verdict, so a
   false match there goes straight into a row asserting a seat was full when it was not.
 - **The finished-call guard carries over.** `usageLimit` ignores an envelope whose `is_error` is
-  `false`, so a call the provider reports as successful never counts. `TriageResponse` carries
-  that flag as `isError`, so it has to reach `usageLimit` as `is_error` (task 1.1), or a
-  successful call carrying a limit in a provider-filled field would write a false 100% row.
+  `false`, so a call the provider reports as successful never counts. An envelope that
+  names a usage limit and has no `is_error` still counts, for a run and for triage alike. `TriageResponse` turns a missing flag into `false`,
+  so the flag has to reach `usageLimit` as the envelope held it (task 1.1).
 - **No seat, no row.** An observation must name a seat, and a call made on a credential no seat
   names is attributable to none.
 
@@ -110,10 +127,14 @@ allows.
 - The untriaged candidates must come back. A source's watermark marks how far discovery has read,
   and a candidate the mark passes is never seen again unless it changes; these were stopped by the
   seat, not by anything about them, so nothing about them will change to bring them back. work-triage's *A candidate left
-  untriaged is not a candidate triage decided about* already holds the mark for such candidates.
-  On `main` the refused candidate does not get that protection. It lands in `report.failures`, and only
-  a candidate recorded as untriaged holds the mark, so the mark passes it. This change records it as
-  untriaged.
+  untriaged is not a candidate triage decided about* already holds the mark for the candidates
+  the stage did not reach. That requirement covers only a candidate no model call was made about, so
+  this change's *A candidate whose triage call was refused is left untriaged* applies the same
+  requirement to the refused candidate. On `main` the refused candidate lands in `report.failures`, and only a candidate
+  recorded as untriaged holds the mark, so the mark passes it. *Rejected:* leaving the refused
+  candidate to #99, which keeps a bounded number of candidates whose triage call failed and offers
+  them again. The refusal is the seat's fault, so the candidate should not take one of those
+  places.
 - **A preview records nothing.** A preview decides nothing and leaves the watermark where it found
   it (work-discovery's *A preview leaves the mark where it found it*), and `planCycle` runs for
   previews too, so the write is skipped there.
@@ -123,26 +144,10 @@ allows.
 ### Where these go at archive
 
 The reasoning above with evidence belongs in `seat-budget`'s decision record, as Rationale entries
-for the two requirements and a Constraint entry for §6.3's rule that the stream is never a
-correctness dependency. [#143](https://github.com/adamstallard/igor/pull/143) creates that
+for the requirements it explains and a Constraint entry for §6.3's rule that only a reserved seat
+depends on the stream for a reading. [#143](https://github.com/adamstallard/igor/pull/143) creates that
 record. Task 6.1 moves the reasoning there, at archive.
 
 ## Open Questions
 
-- **Does a triage refusal record `Observation.model`?** One reading: record it exactly as the
-  execution path does, which sets no `model` on any row (`recordExecution`); the spec follows this,
-  recording by the rules a refused run uses. The other: record the model where the refusal names
-  one, which *An observation records how full a window was* asks of a window scoped to one model,
-  and which matters most on triage because triage always runs `TRIAGE_MODEL`. One decision,
-  recorded in a comment on this change's pull request, #75
-  ([5746189029](https://github.com/adamstallard/igor/pull/75#issuecomment-5746189029)), names both
-  readings as one, and they disagree, so neither is settled. Task 5.1.
-- **Is every 429 an exhausted window?** `limitSignals` counts `api_error_status` 429 as a limit
-  (`src/execute.ts`), and nobody has captured whether a 429 can also be a transient throttle (#57).
-  On a transient 429 this change stops the batch and writes a 100% row that holds the seat until a
-  guessed reset, or until a newer reading shows room. Whether that is acceptable is open
-  until task 5.3 captures whether a 429 can be a transient throttle.
-- **Who states the once-only rule between stream and envelope.** This change's *A refusal met during
-  triage is recorded as a full reading of the seat that refused* and #143's *A refusal the stream
-  reports is not recorded twice* both state it for a triage call. One should
-  own it and the other cite it, for #143's authors and this change's to settle.
+None.
