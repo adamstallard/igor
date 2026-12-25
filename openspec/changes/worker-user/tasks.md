@@ -242,47 +242,53 @@
       deleted file would stay in the published tree. And where the deleted file was one a merge had
       left unmerged, its leftover conflict entries would make `git write-tree` fail. The one
       exception is a removal that the run must not publish because another OpenSpec change says so,
-      as #150 does for some removals in phase one of its two-phase workflow: that entry stays, so
-      the published tree still holds the file. After the deletions, never before them, the Igor adds
-      each changed path the run publishes to its own index, a submodule with `git update-index`
-      (3.1) and any other path with `git add`. A file that a merge deleted and the worker wrote
-      again is on disk, but the status shows it as both deleted and new, so a deletion made second
-      would drop it. `git add` opens each file again and does not repeat 3.3's checks, which the
-      staging requirement allows. After the last model step and the last staging, the Igor writes
-      the staged tree from its own index, with `git write-tree`, into its own git directory, makes
-      2.5's trailers against it, runs #189's checks where they exist, under `serve` kills every
-      process the worker user owns again, and publishes that tree object. Where #189 has the run add
-      a second commit on its first, the Igor uploads the difference between the first commit's tree
-      and the tree it has just written, not the list from `changes()`, which is measured from before
-      the first commit. A run that lost its claim leaves a file it cannot read out of the second
-      commit (#120), and that file stays as the first commit has it. Tests, each on the published
-      tree. It lacks a file the worker deleted, one it removed with `git rm`, and one that one
-      staging added and a later model step deleted. It holds with its original content a file that a
-      model step edited or deleted before one staging and a later model step restored before the
-      next staging. After a merge, it lacks a file the base branch added and the worker deleted, a
-      conflicted file that the artifact's branch had deleted and the worker also deletes, and the
-      old name of a file that each side renamed; and it holds a file the merge deleted and the
-      worker wrote again. After a second commit, it holds with its original content a file the first
-      commit changed and the second worker run restored, it lacks a file the first commit added and
-      the second worker run deleted, and, with the claim lost, it holds the first commit's version
-      of a file that has since become unreadable.
+      as #120 does for every removal of a run that lost its claim and has an unreadable path, since
+      any of them may be half of a rename to that path, and #150 for some removals in phase one of
+      its two-phase workflow: that entry stays, so the published tree still holds the file. After
+      the deletions, never before them, the Igor adds each changed path the run publishes to its own
+      index, a submodule with `git update-index` (3.1) and any other path with `git add`. A file
+      that a merge deleted and the worker wrote again is on disk, but the status shows it as both
+      deleted and new, so a deletion made second would drop it. `git add` opens each file again and
+      does not repeat 3.3's checks, which the staging requirement allows. After the last model step
+      and the last staging, the Igor writes the staged tree from its own index, with `git
+      write-tree`, into its own git directory, makes 2.5's trailers against it, runs #189's checks
+      where they exist, under `serve` kills every process the worker user owns again, and publishes
+      that tree object. Under #189 a failed check starts a second worker run, whose work can become
+      a second commit on top of the first run's. The Igor then uploads the difference between the
+      first commit's tree and the tree it has just written, not the list from `changes()`, which is
+      measured from before the first commit. A run that lost its claim leaves a file it cannot read
+      out of the second commit (#120), and that file stays as the first commit has it. Tests, each
+      on the published tree. It lacks a file the worker deleted, one it removed with `git rm`, and
+      one that one staging added and a later model step deleted. It holds with its original content
+      a file that a model step edited or deleted before one staging and a later model step restored
+      before the next staging. After a merge, it lacks a file the base branch added and the worker
+      deleted, a conflicted file that the artifact's branch had deleted and the worker also deletes,
+      and the old name of a file that the base branch and the artifact's branch each renamed; and it
+      holds a file the merge deleted and the worker wrote again. After a second commit, it holds
+      with its original content a file the first commit changed and the second worker run restored,
+      it lacks a file the first commit added and the second worker run deleted, and, with the claim
+      lost, it holds the first commit's version of a file that has since become unreadable.
 - [ ] 3.3 `changes()` refuses a path that has a link among its directories, checking each component
       with `lstat`. A changed path that is itself a link is read with `readlink` and published as a
       link, on #137's code (0.4). `changes()` reads a changed file's link count with `lstat`.
       `changes()` works in two parts, one before each staging and one after it. The checks above are
       in the first part. `git add` then opens each changed file to stage it, and in its second part
       `changes()` takes the content to publish from the index. So `changes()` itself opens a changed
-      file in two cases only, both in its first part. One is a file with a merge conflict: it
+      file in three cases only, all in its first part. One is a file with a merge conflict: it
       compares the file's bytes with those the merge wrote, to tell whether the worker resolved it
-      (#137's task 3.5a). The other is a file that git reports as changed and that is in #125's
-      record of what each file held when the worker started: it hashes the file, to tell whether the
-      worker really changed it (0.13). It opens that file with `O_NOFOLLOW` and checks the opened
-      file's real path is inside the tree's real path. A file that `changes()` or `git add` cannot
-      open is reported rather than skipped. Execution stops before publishing on a path beneath a
-      link, a file that cannot be opened and a file with more than one hard link, with the reasons
-      below (verbatim; Adam may reword at review). A run that lost its claim on the item to another
-      Igor stops for the same reasons except a file the Igor cannot open: #120 has it offer the rest
-      and name the file. A path beneath a link:
+      (#137's task 3.5a). Another is a file whose attributes name a filter: it hashes the file and
+      compares the hash with the one the Igor took of it before the worker started, and such a file
+      counts as one the Igor cannot read if its bytes changed (#137's task 3.1d). The third is a
+      file that git reports as changed and that is in #125's record of what each file held when the
+      worker started: it hashes the file, to tell whether the worker really changed it (0.13). It
+      opens each such file with `O_NOFOLLOW` and checks the opened file's real path is inside the
+      tree's real path. A file that `changes()` or `git add` cannot open is reported rather than
+      skipped. Execution stops before publishing on a path beneath a link, a file that cannot be
+      opened and a file with more than one hard link, with the messages below (verbatim; Adam may
+      reword at review). A run that lost its claim on the item to another Igor stops in the same
+      cases except for a file the Igor cannot open: it names the file and publishes the rest of its
+      work as a draft (#120), unless it merged the base branch or has nothing else to publish
+      (#137). A path beneath a link:
 
       ```
       `<path>` lies under a symbolic link, and Igor reads no file a worker changed through a link, so nothing was published
@@ -339,15 +345,14 @@
       `CloneProvider.provision` included, and every prose and bug-hunter script it runs (2.5),
       runs with `GIT_CONFIG_NOSYSTEM=1` and `GIT_CONFIG_GLOBAL=/dev/null`, so no filter a
       worker's `.gitattributes` names is defined for them (proposal, decision
-      33). A Git LFS file is then checked out and read as its pointer, and stays that pointer
-      unless the worker changes it. A call that
-      needs a committer identity, such as `ClonedTree.merge()`'s `git merge`, passes the
-      Igor's with `-c user.name=… -c user.email=…`, since neither the system nor the global
-      configuration supplies one. The signing scripts work under both variables (`design.md`,
-      *Measurements of 2026-12-24*). Tests: with
-      `filter.lfs` defined in the global configuration and named in the tree's
-      `.gitattributes`, neither the checkout, the status read nor the staging runs it, and the
-      published file is what the tree holds.
+      33). A Git LFS file is then checked out and read as its pointer. If the worker changes it,
+      #137 has a run that holds its claim publish nothing. A call that needs a committer identity,
+      such as `ClonedTree.merge()`'s `git merge`, passes the Igor's with `-c user.name=… -c
+      user.email=…`, since neither the system nor the global configuration supplies one. The signing
+      scripts work under both variables (`design.md`, *Measurements of 2026-12-24*). Tests: with
+      `filter.lfs` defined in the global configuration and named in the tree's `.gitattributes`,
+      neither the checkout, the status read nor the staging runs it, and a run that holds its claim
+      publishes nothing if its worker changed a file for which `.gitattributes` names `filter.lfs`.
 
 - [ ] 3.7 `ghEnv` (`src/gh.ts`) and `gitEnv` and `networkEnv` (`src/worktree.ts`) build their
       environments from a list, as `workerEnv` does, never from `process.env` (proposal, decision

@@ -291,9 +291,9 @@ Terms used below:
     directory's, which under `igor serve` defines none and the worker cannot write. Under `igor
     run` the git directory sits inside the tree and the worker, as the same user, can write a
     filter into it, as it can anything the person can. The clone and checkout run the same way, so
-    an LFS file is checked out as its pointer and stays that pointer unless the worker changes it. No
-    filter from the service user's or the system's configuration runs on a file the worker changed.
-    Git's built-in conversions, such as `eol`, still apply.
+    an LFS file is checked out as its pointer, and a run that holds its claim publishes nothing if
+    its worker changed it (#137). No filter from the service user's or the system's configuration
+    runs on any file. Git's built-in conversions, such as `eol`, still apply.
 34. **The in-force ambient login stands until #171 archives**. In-force
     `seat-budget` still lets a seat name no token and lets an organization with no seats run on
     the ambient login; #171 removes both and archives after this change, in the order issue

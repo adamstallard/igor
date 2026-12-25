@@ -170,7 +170,8 @@ configuration.
 - **AND** a worker's `.gitattributes` names that filter for a file it changed
 - **THEN** the Igor's staging, its adding of the changed paths to its own index, and its status
   read run no filter
-- **AND** the Igor publishes the file as the worker left it
+- **AND** a run that holds its claim publishes nothing, because #137 counts a changed file that a
+  filter covers as one the Igor cannot read
 
 #### Scenario: With no global configuration, a merge is given the Igor's identity on its command line
 
@@ -192,12 +193,13 @@ configuration.
 - **AND** the Igor reads the tree's changes after the worker exits
 - **THEN** the filter does not run
 
-#### Scenario: Under igor run, a filter the worker sets can run
+#### Scenario: Under igor run, this requirement does not bar a filter the worker sets
 
 - **WHEN** under `igor run`, where the worker runs as the Igor's own user, the worker sets a filter
   in the tree's git configuration
 - **THEN** this requirement does not bar the Igor's git from running it, since the worker could run
-  it as that user itself
+  it as that user itself. #137's scenario *No filter driver runs* separately keeps the Igor's status
+  read and staging from running one, by turning filters off for them
 
 #### Scenario: The Igor runs no git inside a submodule
 
@@ -331,8 +333,8 @@ publish the recorded tree.
 
 #### Scenario: A deleted file is not in the recorded tree
 
-- **WHEN** a worker deletes a tracked file, and a model step deletes a new file that an earlier
-  staging had put in the index
+- **WHEN** a worker deletes a tracked file, a model step deletes a new file that an earlier staging
+  had put in the index, and no path is unreadable, which can keep a removal unpublished (#120)
 - **THEN** the recorded tree holds neither file
 
 ### Requirement: No model step runs a prose or bug-hunter script

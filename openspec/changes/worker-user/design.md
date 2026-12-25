@@ -229,9 +229,10 @@ affects only the worker.
   worker cannot write; under `igor run` the worker, as the same user, can write it. Leaving out
   the system and global configuration, in both modes, has two costs. A Git LFS repository is not
   supported until a change defines filters the Igor trusts: an LFS file is checked out and read as
-  its pointer, and stays that pointer unless the worker changes it. And no other filter that the
-  system or global configuration defines runs on a published file either. Git's built-in
-  conversions, such as `eol`, still apply, as #137's scenario *No filter driver runs* has it.
+  its pointer, and a run that holds its claim publishes nothing if its worker changed it (#137). No
+  other filter that the system or global configuration defines runs either, and #137 treats a
+  changed file that one covers the same way. Git's built-in conversions, such as `eol`, still apply,
+  as #137's scenario *No filter driver runs* has it.
 
   The checkout leaves out the global configuration for a reason of its own: a checkout with it,
   as `main` makes one, runs LFS's smudge filter and writes each file's real content, and a later
@@ -343,18 +344,20 @@ So, once the waits and the kill above are done, and before anything is read:
   directory above it is a link, the run stops, naming the path: git does not track a path beyond
   a link, and reading one would follow the link. Where the path itself is a link, it is published
   as a link (below).
-- `git add` opens each changed file to stage it. The Igor's own code opens a changed file in two
-  cases only (task 3.3): to tell whether the worker really changed it, and to tell whether the
-  worker resolved a merge conflict in it. That code opens the file with `O_NOFOLLOW`, and the file's
-  real path must still sit inside the tree's real path. Under `igor run`, where the Igor does not
-  kill every process of the worker's Unix user, a process the worker started can still be running
-  and swap a file for a symbolic link. `O_NOFOLLOW` and the real-path check protect the Igor's own
-  read from that, but not the read `git add` makes, a risk accepted because the worker runs there as
-  the developer (*Risks*).
+- `git add` opens each changed file to stage it. The Igor's own code opens a changed file in three
+  cases only (task 3.3): for a file in #125's record that git reports as changed, to tell whether
+  the worker really changed it; for a file that a filter covers, to tell whether the worker changed
+  its bytes; and for a file with a merge conflict, to tell whether the worker resolved it. That code
+  opens the file with `O_NOFOLLOW`, and the file's real path must still sit inside the tree's real
+  path. Under `igor run`, where the Igor does not kill every process of the worker's Unix user, a
+  process the worker started can still be running and swap a file for a symbolic link. `O_NOFOLLOW`
+  and the real-path check protect the Igor's own read from that, but not the read `git add` makes, a
+  risk accepted because the worker runs there as the developer (*Risks*).
 - A file the Igor cannot open stops a run that still holds its claim on the item, naming it; a run
-  that lost its claim to another Igor offers the rest and names the file (#120). Skipping it
-  without a word would leave it out of the artifact, which is safe only while nobody chooses which
-  files are unreadable, and the worker can.
+  that lost its claim to another Igor names the file, and publishes the rest of its work as a draft
+  (#120), unless it merged the base branch or has nothing else to publish (#137). Skipping it
+  without a word would leave it out of the artifact, and the worker can choose which files are
+  unreadable.
 - **A changed file whose link count is above 1 stops the run, naming it.** A hard link to
   `/etc/igor/<role>.pem` made in the tree is a regular file whose real path is inside the tree,
   so `O_NOFOLLOW` and the real-path check pass it. Linux's `fs.protected_hardlinks=1` stops an
