@@ -255,17 +255,17 @@
       ```
       The repository has a <file> on its default branch that Igor could not include: <reason>.
       ```
-- [ ] 2.13 Tests for 2.12, each tagged with its scenario: a real git repository for every case of
-      which file is used, with both files, one, neither, an import, a link to `AGENTS.md`, a link
-      out of the repository, a file that is not valid UTF-8, a directory in a file's place,
-      `@./AGENTS.md` inside a sentence, `@AGENTS.md` in backticks, `@docs/style.md`,
-      `@../secrets.md` and `web/CLAUDE.md`; the conventions come after the standing instructions and
-      the lore; a file edited in the working tree, and one changed on a pull request's base branch,
-      leave the text unchanged; a failed git read fails the run before the worker is spawned;
-      triage's prompt holds none of the text; every call of a step, a resumed one included, holds
-      the same text (the test makes the later step's calls itself, since #153's steps are not built
-      yet). For *A step given one brief gets no conventions*, the test drives a step marked as given
-      one brief, since #153's cold read is not built yet
+- [ ] 2.13 Tests for 2.12, each tagged with its scenario: a worker that only answers a mention gets
+      the text; a real git repository for each of these cases: both files, one, neither, an import,
+      a link to `AGENTS.md`, a link out of the repository, a file that is not valid UTF-8, a
+      directory in a file's place, `@./AGENTS.md` inside a sentence, `@AGENTS.md` in backticks,
+      `@docs/style.md`, `@../secrets.md` and `web/CLAUDE.md`; the conventions come after the
+      standing instructions and the lore; a file edited in the working tree, and one changed on a
+      pull request's base branch, leave the text unchanged; a failed git read fails the run before
+      the worker is spawned; triage's prompt holds none of the text; every call of a step, a resumed
+      one included, holds the same text (the test makes the later step's calls itself, since #153's
+      steps are not built yet). For *A step given one brief gets no conventions*, the test starts a
+      step of its own whose whole prompt is a brief, since #153's cold read is not built yet
 
 ## 3. Startup check
 
@@ -283,11 +283,11 @@ check exits 78 wherever it runs.
       `rate_limit_event` as that seat's reading (design.md, decision 42: like #143's probe, it
       denies every tool). Where #143 does not spawn that probe because a directory fails #143's
       check or cannot be created, refuse to start, exiting 78, naming the directory and what is
-      wrong with it, for a crossing probe too. When choosing the check's seat, ignore every spend
-      row #143 marked as a probe not spawned, so none delays the check (design.md, decision 41).
-      Under `igor run`, remove the check's two directories once its call ends, and have the next
-      `igor run` remove those of a run whose process is gone (decision 39). Message (may be
-      reworded):
+      wrong with it, also for a probe of a seat that has a reading. When choosing the check's seat,
+      ignore every row in the spend log that #143's code marks as a probe not spawned, so none
+      delays the check (design.md, decision 41). Under `igor run`, remove the check's two
+      directories once its call ends, and have the next `igor run` remove those of a run whose
+      process is gone (decision 39). Message (may be reworded):
 
       ```
       the startup check is a probe of seat <seat>, and Igor did not run it because <dir> <what is wrong>; fix the directory and start Igor again
@@ -369,23 +369,23 @@ check exits 78 wherever it runs.
       Igor runs as is read with no `safe.directory` option; a check whose call ends on a connection
       failure with no init event exits 1, not 78; a passing check starts; the check's arguments
       carry `--model haiku` and `--tools ""`; a startup check whose probe #143 refuses for a
-      directory other users can write exits 78 naming that directory, also where it is a crossing
-      probe; with a not-spawned probe row a minute old, and one ninety minutes old, the check is
-      made at once, and with a spawned probe's row half an hour old it is held off; the commit read
-      carries `-c safe.directory=<clone root>` and `-c core.fsmonitor=false` for a root-owned clone;
-      for a clone another user owns, Igor runs no git command and reports the commit as not checked;
-      a missing or empty `skills/`, one whose entries hold no `SKILL.md`, and a `hooks/` in
-      `skills_dir`, each refuse the start before any call; the check runs from an empty directory
-      with an empty `HOME`; where a commit cannot be read, Igor starts and prints the not-checked
-      line; the check's environment holds one seat's token and no other seat's, and no
-      `ANTHROPIC_API_KEY` even when the process has one; its `HOME` is not the service user's; its
-      spend is recorded against that seat; under `igor serve` with one seat that has a reserve and
-      no reading, the check is that seat's probe and the reading the probe returns is recorded; with
-      no seat due a probe, it spends the seat the gate chose; with a seat due a probe but held off
-      by the hourly limit or back-off, and another seat's reading below the level at which the gate
-      stops drawing on it, the check spends the seat the gate chose; under `igor run` its working
-      directory and `HOME` lie under the state directory; and where no seat may be probed and the
-      gate names none, Igor starts, and makes the check only before its first model call
+      directory other users can write exits 78 naming that directory, also where the seat it was to
+      probe has a reading; with a not-spawned probe row a minute old, and one ninety minutes old,
+      the check is made at once, and with a spawned probe's row half an hour old it is held off; the
+      commit read carries `-c safe.directory=<clone root>` and `-c core.fsmonitor=false` for a
+      root-owned clone; for a clone another user owns, Igor runs no git command and reports the
+      commit as not checked; a missing or empty `skills/`, one whose entries hold no `SKILL.md`, and
+      a `hooks/` in `skills_dir`, each refuse the start before any call; the check runs from an
+      empty directory with an empty `HOME`; where a commit cannot be read, Igor starts and prints
+      the not-checked line; the check's environment holds one seat's token and no other seat's, and
+      no `ANTHROPIC_API_KEY` even when the process has one; its `HOME` is not the service user's;
+      its spend is recorded against that seat; under `igor serve` with one seat that has a reserve
+      and no reading, the check is that seat's probe and the reading the probe returns is recorded;
+      with no seat due a probe, it spends the seat the gate chose; with a seat due a probe but held
+      off by the hourly limit or back-off, and another seat's reading below the level at which the
+      gate stops drawing on it, the check spends the seat the gate chose; under `igor run` its
+      working directory and `HOME` lie under the state directory; and where no seat may be probed
+      and the gate names none, Igor starts, and makes the check only before its first model call
 
 ## 4. The pinned shared-skills commit
 

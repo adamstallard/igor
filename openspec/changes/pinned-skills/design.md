@@ -578,10 +578,9 @@ rest.
     at the next start.** #143 checks the directories of every probe before it spawns it. Where the
     startup check is a seat's probe, and one of those directories fails the check or cannot be
     created, Igor refuses to start, naming the directory and what is wrong with it, and exits with
-    status 78 (*A refused startup probe stops the start*). It does so for #143's crossing probe too,
-    the probe #143 makes of a seat before Igor draws on it again. When a crossing probe is not
-    spawned, #143 alone would let the gate use the seat's old reading, but the directory stays wrong
-    until a person fixes it, and every later probe would fail the same way.
+    status 78 (*A startup probe a bad directory blocks stops the start*). It does so for a probe of a
+    seat that has a reading too: the directory stays wrong until a person fixes it, and every later
+    probe would fail the same way.
 
     #143 records a probe it does not spawn, and then holds the seat's next probe off for five hours.
     That record does not delay a startup check (*A probe never spawned does not delay a startup
@@ -592,9 +591,13 @@ rest.
 42. **The startup check denies every tool, as #143's probe does** (settled by measurement, *Measured
     on 2026-10-31*): with `--tools ""` the plugin's skills are still listed in `system/init`, so the
     check loses nothing. The check's exact command listed them too (*Measured on 2026-12-25*). The
-    check is #143's minimal probe plus only what the check needs: `--plugin-dir`; `--setting-sources
-    user` and `--strict-mcp-config`, which keep the call to that plugin; and `--model haiku`
-    (decision 18).
+    check has the arguments of #143's probe, which already passes `--setting-sources user`,
+    `--strict-mcp-config` and the cheapest model, today haiku (decision 18). It adds only
+    `--plugin-dir`. A probe made with these arguments, `--plugin-dir` included, still gets its
+    `rate_limit_event`: on Claude Code 2.1.358 (2026-12-25, a Pro seat, a plugin of one skill), the
+    call got one event with both of the seat's usage windows, five-hour and weekly, and its input
+    was 3,767 tokens with and without `--plugin-dir`, so with no tools the plugin added nothing to
+    the input.
 43. **Igor finds the copies to delete in its own state directory, never from the execution
     record, and deletes without following a link.** Why not the execution record is the decision
     record's Rationale for *Igor deletes an item's earlier session log copies when an execution of

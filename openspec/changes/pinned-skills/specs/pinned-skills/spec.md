@@ -60,7 +60,8 @@ start.
 #### Scenario: A lore file cannot name the directory
 
 - **WHEN** `igor.config.yaml`, a role file or a seat file (#171) sets `skills_dir: /tmp/x`
-- **THEN** loading it fails, as it does for any unknown key
+- **THEN** Igor refuses the key as it does any unknown key in that file: the configuration or role
+  file fails to load, and where a seat file holds it, Igor starts without that seat
 
 #### Scenario: A step names a skill by its plugin name
 
@@ -178,6 +179,12 @@ none, and neither SHALL any other call.
 
 - **WHEN** the worked repository's default branch holds a `CLAUDE.md`, and Igor starts a worker on an
   item
+- **THEN** the worker's system prompt holds that file's text
+
+#### Scenario: A worker that only answers a mention is given the merged text
+
+- **WHEN** the worked repository's default branch holds a `CLAUDE.md`, and Igor starts a worker only
+  to answer a mention
 - **THEN** the worker's system prompt holds that file's text
 
 #### Scenario: A resumed call is given the conventions again
@@ -398,7 +405,8 @@ take. `igor run --plan` SHALL remove nothing an earlier run left.
 
 - **WHEN** an `igor run` of `generalist` crashes, leaving its home and the plugin directory it
   assembled, and a later `igor run` of `generalist` starts
-- **THEN** the later run takes the crashed run's lock, and removes both at its start
+- **THEN** the later run takes the crashed run's lock, and at its start removes both and then the
+  crashed run's lock file
 
 #### Scenario: A crashed run's triage directory is removed
 
@@ -787,8 +795,9 @@ probe off. Otherwise it SHALL spend the seat the budget gate chooses.
 
 - **WHEN** the startup check's call under `igor serve` is a seat's probe
 - **THEN** Igor records its `rate_limit_event` as that seat's reading
-- **AND** every limit and exclusion of a probe applies to it, such as #143's hourly limit and its
-  skip of a seat spending extra usage, the paid usage past its plan's limits
+- **AND** except as *A probe never spawned does not delay a startup check* says, every limit and
+  exclusion of a probe applies to it, such as #143's hourly limit and its skip of a seat spending
+  extra usage, the paid usage past its plan's limits
 - **AND** its working directory and `HOME` are the two directories #143's *A seat probe runs where
   only the Igor can write* creates for a probe
 
@@ -859,12 +868,12 @@ remove both after the call.
 - **WHEN** an `igor run` startup check's call ends
 - **THEN** its working directory and its `HOME` under Igor's state directory are gone
 
-### Requirement: A refused startup probe stops the start
+### Requirement: A startup probe a bad directory blocks stops the start
 
 Under `igor serve`, where the startup check is a seat's probe and #143 does not spawn it because of
 a directory, Igor SHALL refuse to start, naming the directory and what is wrong with it, and exit
-78. This also covers a probe of a seat that has a reading, as an exception to #143's *A crossing
-probe that reads nothing leaves the old reading*, because a person has to fix the directory.
+78. It SHALL refuse also where the seat already has a reading it could start on, because every later
+probe would fail the same way until a person fixes the directory.
 
 #### Scenario: A probe #143 does not spawn stops the start
 
@@ -875,12 +884,12 @@ probe that reads nothing leaves the old reading*, because a person has to fix th
   wait for a later seat probe
 - **AND** the process exits with status 78
 
-#### Scenario: A crossing probe that is not spawned stops the start
+#### Scenario: A blocked hourly probe stops the start though its seat has a reading
 
-- **WHEN** the startup check is the probe #143 makes of a seat before Igor draws on it again, once
-  the share of the seat it may use has risen past the seat's last reading, and #143 does not spawn
-  it because of a directory
-- **THEN** Igor refuses to start, and does not start on the reading the seat already had
+- **WHEN** the startup check is the hourly probe #143 makes of a seat whose reading keeps
+  the gate from starting work on it, and #143
+  does not spawn it because of a directory
+- **THEN** Igor refuses to start, naming that directory and what is wrong with it
 
 ### Requirement: A probe never spawned does not delay a startup check
 
