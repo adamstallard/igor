@@ -788,11 +788,12 @@ row may clear a stopped condition at once* has it clear the condition.
 
 #### Scenario: A run's row whose append raced the stop counts as nothing
 
-- **WHEN** a condition that clears by a probe item stops a role, and a run of that role that is no
-  probe item, whose row's append was already on its way, then lands that row, meeting the condition
-  or observing the scope without it
-- **THEN** the row neither clears the condition nor counts as a recurrence, starts no cooldown, and
-  the cooldown is judged from its probe items as though the row had not landed
+- **WHEN** condition C, which clears by a probe item, stops a role while the role has a run whose
+  item isn't C's probe item, even if it is another condition's
+- **AND** that run's row was already on its way to the log, and lands after the stop, showing that C
+  recurred in the run or that it didn't
+- **THEN** the row neither clears C nor counts as a recurrence of it, and starts no cooldown of C;
+  C's cooldown is judged from its probe items as though the row had not landed
 
 #### Scenario: A check row that clears nothing counts as nothing
 
@@ -826,9 +827,9 @@ run SHALL publish no more of its work and SHALL be handed off, as is any run tha
 
 #### Scenario: A run under way when its role stops ends as a handoff
 
-- **WHEN** a condition that clears by a probe item stops a role while a run of that role, no probe
-  item, is under way
-- **THEN** the run's Igor ends the run at its first read of the log that shows the stop, and from
+- **WHEN** condition C, which clears by a probe item, stops a role while the role has a run under way
+  whose item isn't C's probe item, even if it is another condition's
+- **THEN** that run's Igor ends the run at its first read of the log that shows the stop, and from
   then the run makes no push, pull request, review request or label, and no comment that carries its work
 - **AND** the Igor posts the handoff that `graceful-handoff`'s *An Igor never goes silent on a
   claimed item* requires and gives the claim back as `work-claiming`'s *A claim that cannot be
@@ -903,9 +904,9 @@ under way in its scope as handoffs* ends the run. A read that fails SHALL NOT en
 
 #### Scenario: A stop is read within a keepalive interval
 
-- **WHEN** a condition that clears by a probe item stops a role while a run of that role, no probe
-  item, is under way
-- **THEN** the run's Igor reads the stop within one keepalive interval of the stop's row landing,
+- **WHEN** condition C, which clears by a probe item, stops a role while the role has a run under way
+  whose item isn't C's probe item, even if it is another condition's
+- **THEN** that run's Igor reads the stop within one keepalive interval of the stop's row landing,
   and ends the run
 
 #### Scenario: A failed periodic read leaves the run going

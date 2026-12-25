@@ -155,9 +155,10 @@ CONSTANTS
     FirstEndOnly,    \* a run row settles only where it is its probe row's end
     MaxLapses,       \* the most rows that lapse while their item still runs
     MaxVoidRuns,     \* the most items that void their row and then run
-    ResidueRuns,     \* runs under way that are no probe item, each landing one
-                     \* row: one whose append raced the stop, or its run row
-                     \* once the stop ended it
+    ResidueRuns,     \* runs under way on items that aren't this condition's
+                     \* probe items. Each lands one row: a row it wrote before
+                     \* its Igor read this condition's stop, or its run row
+                     \* once that stop ended it
     MaxLater,        \* the most probe runs that write a row after their run row
     ResidueCounts,   \* a meeting residue row enters the verdict, counts as
                      \* settling and can start a cooldown
@@ -385,8 +386,9 @@ StopEnd(p) ==
     /\ \E out \in StopOuts : log' = Append(log, Row("run", p, out, {}))
     /\ pc' = [pc EXCEPT ![p] = "ended"]
     /\ UNCHANGED <<waited, jpc, jrow, lapsed, voidran, extra>>
-\* A run under way that is no probe item lands a row at the end of the log,
-\* meeting the condition or observing it clear, at any time, even after the
+\* A run under way on an item that isn't this condition's probe item lands a
+\* row at the end of the log. The row shows that the condition recurred in the
+\* run or that it didn't, and can land at any time, even after the
 \* judgement: a row it wrote before its Igor read the stop, or its run row
 \* once the stop ended it.
 Residue(u) ==
