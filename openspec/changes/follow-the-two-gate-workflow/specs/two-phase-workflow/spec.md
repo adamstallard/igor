@@ -60,8 +60,8 @@ path is one that phase one would drop:
 - a path beneath a link, or a file with two or more hard links (*The Igor reads no file on the
   worker's behalf through a link*);
 - while the run holds its claim, a file the worker made unreadable (*A file the worker made
-  unreadable is not dropped*), or a path #137 counts as unreadable (*A path git
-  cannot store as the tree holds it  is unreadable*).
+  unreadable is not dropped*), or a path #137 counts as unreadable (*A path git cannot
+  store as the tree holds it is unreadable*).
 
 #### Scenario: A hard-linked file outside the specification path stops a phase-one run
 
@@ -970,6 +970,52 @@ without publishing, counted as failed.
   as failed
 - **AND** below the threshold of *Repeated unfinished ends hand the item off*, the
   approval starts a new phase two once the claim is free
+
+### Requirement: A run pushes only onto a pull request that is still open
+
+A run that will push onto a pull request SHALL first read whether it is still open, just before it
+logs its run record, or before its push where it logs none. Where the pull request was merged or
+closed, or the read fails, the run SHALL log no record, push nothing and end without publishing.
+
+#### Scenario: A specification merged during phase two is built on a fresh branch
+
+- **WHEN** a person merges a phase-one artifact that carries an actionable approval while phase
+  two runs on it
+- **THEN** phase two logs no run record, pushes nothing and ends without publishing
+- **AND** the item's next run is phase two on a fresh `-build` branch, as *A spec pull request
+  merged with its approval is built unasked* has it
+
+#### Scenario: A pull request closed during a revision gets no commit
+
+- **WHEN** a person closes the pull request without merging it while a revision runs on it
+- **THEN** the revision pushes nothing and ends without publishing
+
+#### Scenario: A pull request whose state cannot be read gets no push
+
+- **WHEN** a run is about to push onto its pull request, and the code host does not answer the
+  read of the pull request's state
+- **THEN** the run pushes nothing, and its end counts as an unfinished end
+
+### Requirement: The open check holds after a lost claim and after an error in the change
+
+*A run pushes only onto a pull request that is still open* SHALL hold for two more pushes onto a
+pull request. One is the push after a lost claim: where it is stopped, an exception to
+`task-execution`'s lost-claim rules, the run's message on the item SHALL say that nothing was
+pushed. The other is the push after spec-check's script reports an error in the change: where it
+is stopped, the run SHALL post no handoff about the error, because the change that holds it was
+not pushed.
+
+#### Scenario: A run that lost its claim says that nothing was pushed
+
+- **WHEN** phase two loses its claim after its worker finished, and a person has merged its pull
+  request
+- **THEN** nothing is pushed, and the run's message on the item says so
+
+#### Scenario: An error in a change that was not pushed gets no handoff
+
+- **WHEN** a person merged the pull request while a revision ran, and spec-check's script reports
+  an error in the revision's change
+- **THEN** nothing is pushed, and no handoff about the error is posted
 
 ### Requirement: A run record names what a later cycle needs to finish the run
 
@@ -2943,7 +2989,7 @@ what #175 has the Igor place there itself, such as the worker's index copy under
 
 ### Requirement: Findings get one fix round, and what remains is reported
 
-Where the read reports findings, the loop SHALL start one new worker run, the fix round, and
+Where a run's first read reports findings, the loop SHALL start one new worker run, the fix round, and
 give it the findings as untrusted data. The fix round may change the tree only as a worker's run
 in that phase may: at phase one, only the paths phase one publishes. The loop SHALL then start
 the read again, SHALL list every finding of that second read in the pull request's body, and
@@ -3163,14 +3209,14 @@ Where the script fails, the loop SHALL record that in the execution log under th
 - **THEN** below the threshold of *Repeated unfinished ends hand the item off*, the
   item is not deferred, and a later run makes the read again
 
-### Requirement: Three causes make a run's end an unfinished end
+### Requirement: Which causes make a run's end an unfinished end
 
 A run that ends without publishing while it holds its claim SHALL count as an *unfinished end*
 where:
 
-- its read ended without sending its report (*A read that could not be made is retried by a new
-  run*);
-- the write of its run record failed, also in a phase two that built nothing; or
+- its read ended without sending its report;
+- its run record could not be written, whether or not the run had work to push;
+- its pull request's state could not be read before its push; or
 - under `igor run`, spec-check's script could not run. Under `igor serve` that cause SHALL NOT
   count, since `stuck-conditions` then stops the role's processes on that host from taking items.
 
@@ -3267,8 +3313,8 @@ and defer by it as by one the branch holds.
 A two-phase run's outcome row SHALL hold the outcome `produced` where the run kept its claim,
 recorded its last due read, and pushed its worker's work onto a pull request, even if it also posted a
 handoff, as for a bad follow-up file. Every other two-phase run's row SHALL hold another outcome,
-even where its worker did work that was thrown away: #173 takes `produced` as proof that a role
-succeeded on the item, and lets a role that gave up on it try again.
+even where its worker did work that was thrown away, so that `produced` always means that the
+role succeeded on the item.
 
 #### Scenario: A first run that opened its pull request says `produced`
 

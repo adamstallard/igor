@@ -646,7 +646,9 @@ Code is cited by file and name; line numbers drift.
       tree*: 13.10 builds its guard on spec-check's script and on git, and 9.3 its guard on
       `openspec validate`. Task 9.11 tests *The archive step is budgeted and confined to
       `openspec/`*
-- [ ] 13.25 *A run logs its record before its push, and a failed write publishes nothing*, *A
+- [ ] 13.25 *A run logs its record before its push, and a failed write publishes nothing*, *A run
+      pushes only onto a pull request that is still open*, *The open check holds after a lost claim
+      and after an error in the change*, *A
       later cycle finishes the writes a run left after its push*, *A run record is marked done
       once its writes are made*, *A cycle that cannot read the run records acts on no two-phase
       item*, *An artifact is at phase one until phase two has published on it*, *A request
@@ -654,8 +656,12 @@ Code is cited by file and name; line numbers drift.
       the run should have asked*, *A merged artifact's late
       finish files only its follow-up issues*, *A late finish that still fails after a day
       hands off*, *A run record names what a later cycle needs to finish the run*, *A late finish after
-      a lost claim waits for the message's answer* and *A run whose texts may not be kept writes its record without them*. **The record.** Before its
-      push, after its last check of the claim, a run writes a run record to the execution log,
+      a lost claim waits for the message's answer* and *A run whose texts may not be kept writes its record without them*. **The open check.** After its last check of the claim, and whether that check found the claim held
+      or lost, a run that will push onto a pull request reads that pull request's state from the
+      code host. Where it is merged or closed, or the read fails on its last try, the run writes no record, pushes nothing
+      and ends as 13.59's runs end without publishing; after a lost claim (13.2) it posts its message, which says that
+      nothing was pushed, and after an error in the change (13.11) it posts no handoff about the error. **The record.** Next, before its
+      push, a run writes a run record to the execution log,
       with a row kind of its own so that code counting runs in the log skips it, naming the
       commit it is about to push, its branch, the pull request's number where one is open, whether the run is a phase two, the review ids it answers, the
       people it is to ask, and each write its end will make; 9.4's record names the head the run started on, no push and
@@ -1002,7 +1008,7 @@ Code is cited by file and name; line numbers drift.
       two-phase run that ends without publishing posts only its cause's handoff* and `work-claiming`'s *A run that ends without
       publishing releases without a message* have it, and set `spoke` (`src/claiming.ts`) for a
       run whose message ending its claim landed on its own pull request. `spoke` is the mark
-      that the silence warning reads. That warning is an inline check in the `run` command (`src/cli.ts` on
+      that the silence warning reads. The warning is an inline check in the `run` command (`src/cli.ts` on
       `main`: `if (!run.spoke && run.outcome !== 'refused' && run.outcome !== 'lost')`), and setting
       `spoke` keeps it from firing both for a run released with no message and for one whose
       message landed on its own pull request. Once #140's code is on `main`, build
@@ -1156,11 +1162,12 @@ Code is cited by file and name; line numbers drift.
       workers because another process replaced it or it could not rewrite its serving record, a two-phase run waiting for a seat or between its steps ends with them,
       and `runItem` pushes nothing, releases nothing and posts nothing for it. Build this after
       #242's code is on `main`. A test for its scenario
-- [ ] 13.72 *Repeated unfinished ends hand the item off*, *Three causes make a run's end an
+- [ ] 13.72 *Repeated unfinished ends hand the item off*, *Which causes make a run's end an
       unfinished end*, *That handoff answers the mention that started the run*, *Unfinished ends are counted from the runs' outcome rows*, *An unfinished end the
       state branch refuses is kept in memory* and *An outcome row says `produced` only for published work*: `runItem` marks the outcome row of a run that 13.11 ends because its read ended
-      without findings, or that 13.25 ends because its run record's write failed, with which of the
-      two it was. A script that cannot run marks the row only under `igor run`, as a third kind. Before that run releases its claim, count
+      without findings, or that 13.25 ends because its run record's write failed or its
+      pull request's state could not be read, naming that cause. Under `igor run` alone, a script that cannot run marks
+      the row too, as the fourth cause. Before that run releases its claim, count
       the marked rows of the role on the item, this run included, back to the newest run record of the role on
       the item. Where the count reaches `threshold` of `config.conditions` (`src/conditions.ts`),
       return `handed-off` with 14.20's text on the item, linking the mention where one started the run.
@@ -1275,10 +1282,10 @@ when phase two starts.
       My run was cut short after it pushed, and the text it was about to write was not kept. Left for a person to do: <writes>.
       ```
 
-- [ ] 14.20 The handoff on the item when a role's runs keep ending without a read or a run record
+- [ ] 14.20 The handoff on the item when a role's runs keep ending unpublished
       (13.72). `<n>` is the count. `<what>` names each kind among the
       counted ends, joined by `and`: `the consistency read ended without a report`, `the run record
-      could not be written to the state branch`, `spec-check could not run`. The second block follows only where
+      could not be written to the state branch`, `GitHub did not say whether the pull request was still open`, `spec-check could not run`. The second block follows only where
       the Igor's own pull request for the item is open. The wording is a first version for the repository's owner to review, and may be
       reworded:
       ```text

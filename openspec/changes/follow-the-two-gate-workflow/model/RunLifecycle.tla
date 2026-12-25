@@ -55,6 +55,8 @@
 (*   worker's commit is pushed unread and the item waits for a person.    *)
 (* - commits a person pushes, and merges of the base, onto the artifact's *)
 (*   head.                                                                *)
+(* - a pull request merged or closed while a run works on it, after which *)
+(*   the run pushes nothing.                                              *)
 (* - follow-up issues and their link commit, made after the push.         *)
 (* - a failed write of a lost claim's entry, after which nothing is       *)
 (*   pushed; and a revision's lost claim writing no entry, where the      *)

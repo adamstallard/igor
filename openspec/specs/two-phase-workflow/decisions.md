@@ -64,7 +64,7 @@
   spec-check's script names what is due a read: an open change, or a decision record. After
   the archive there is no open change, so the script never names an edited capability's spec,
   and nothing would start a read of it.
-  Evidence: on 2026-12-24, in a scratch clone of the branch of pull request #150, a read of the change `follow-the-two-gate-workflow` was recorded and `openspec archive` then run, which wrote that change's requirements into the specs of eight capabilities; `spec_check.py sign --read subagent` on that tree printed a value naming the two decision records the branch edits, `openspec/specs/two-phase-workflow/decisions.md` and `openspec/specs/stuck-conditions/decisions.md`, and none of those specs, [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150)
+  Evidence: on 2026-12-24, in a scratch clone of the branch of pull request #150, a read of the change `follow-the-two-gate-workflow` was recorded and `openspec archive` then run, which wrote that change's requirements into the specs of eight capabilities; `spec_check.py sign --read subagent` on that tree printed a value naming the two decision records the branch edited at the time, `openspec/specs/two-phase-workflow/decisions.md` and `openspec/specs/stuck-conditions/decisions.md`, and none of those specs, [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150)
 - **Rationale: A read follows the archive wherever spec-check's script reports one due.**
   A read recorded before the archive names the change. The archive removes the change. The
   script then asks, for each decision record the branch edits, whether a read was recorded
@@ -72,7 +72,7 @@
   skill's CI check on a pull request runs the same script, so a pull request that carries an
   archive, on a branch that edits a decision record, would fail that check without a second
   read.
-  Evidence: the same run on 2026-12-24 as in the entry above: after a recorded read and then `openspec archive`, the script's value named the two decision records the branch edits as still to be read, [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150)
+  Evidence: the same run on 2026-12-24 as in the entry above: after a recorded read and then `openspec archive`, the script's value named the two decision records the branch edited at the time as still to be read, [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150)
 - **Rationale: A two-phase run holds back its texts until its last model step.**
   A two-phase run goes on past its first worker to a read, a fix round and, at phase two, an
   archive step. Under #216, any of them can flag the run, and a flagged run's texts are then
@@ -306,9 +306,16 @@
   makes the writes it left from its record (*A later cycle finishes the writes a run left after
   its push*), and a phase two that loses its claim logs its record before its commit too (*A phase two that
   loses its claim logs its record before its commit*), so no phase two runs twice on its own
-  commits. The body carries a line on the
-  phase for people, but a person can edit the body, and a person can tidy the title, so neither
-  gives the phase; nor do the workers' met or not-met answers recorded on its commits.
+  commits. Known limit: where phase two is killed right after its push and a person rebases or squashes the
+  branch before the next cycle, the branch no longer holds the commit the run
+  record names, and the log has no entry saying that phase two has published, so the artifact counts as phase one
+  again. The title and body still describe a specification. The person's next approval gets the
+  reply that lists the code as files outside the specification and says that no build changed
+  the pull request, and a further approval has phase two build on top of that code. Putting the branch back to the
+  commit it held before the rebase lets the next cycle make the writes the killed run left, with no second build.
+  The body carries a line on the phase for people, but a person can edit the body, and a person can tidy the title, so neither
+  gives the phase. Nor do the answers phase two's workers give on whether every requirement is met,
+  which its commits record: they speak of the requirements and not of what was published.
   Rejected: reading the phase only from the entry written after phase two's last write. That left
   a window between the push and that entry in which the head carried phase two's code at phase
   one, and living with it took four rules: a line marking phase two's commits with the review they
@@ -319,6 +326,7 @@
   pull request's branch at the end, which only moves the window to the fast-forward, and adds a
   sweep for abandoned branches.
   Evidence: the root-cause review of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150)'s rounds 59 to 61, at d0c8372e, traced about seventeen of their findings to that window; the earlier reads, at 7ad5939c and 971a78a7, found a start-over trigger catching a lost-claim phase two and a killed run's own push ending its approval.
+  Evidence: the consistency read of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) before commit 1eeca9e3 found the known limit above.
 - **Rationale: A follow-up issue notifies nobody and is filed once.**
   The run record lists the follow-up issues, and the loop files them only after the run's push, when #216
   (`lore-search`) can no longer flag the run and so withhold its texts. The loop logs each issue it files as a row of the record; the
@@ -349,6 +357,21 @@
   killed after its push never runs twice. That left a lost claim's commits at phase one, the
   window the four rules in the entry above were needed for.
   Evidence: four of the five readers of the split read of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at 55c00240 found the re-run after a lost claim.
+- **Rationale: A run pushes only onto a pull request that is still open.**
+  A phase two can run for hours, and a person can merge the approved specification meanwhile.
+  Code pushed onto the merged pull request's branch reaches no base branch, and the pushed commit
+  puts the artifact past phase one, so the loop would never build the specification. So just before it pushes, a run checks that its pull request is still open. A run that pushes nothing
+  leaves the artifact a merged specification, and the item's next run builds it on a fresh branch, at
+  the cost of one more worker run. The run makes the check before it writes its run record, because a record of a
+  commit never pushed would have a later cycle file the follow-up issues of an archive that no
+  branch holds.
+  Known limit: a merge between the check and the push is missed. The person then sees a merged pull
+  request whose title and body describe an implementation, while the base branch holds only the
+  specification, and the loop starts nothing more on the item. The person opens a new pull request from the merged one's branch to
+  land the code, or hands the item over again, which starts it from a new specification.
+  Rejected: moving the pushed code to a new branch and pull request in the same run, which needs
+  its own record, title and body for a case the next run already handles.
+  Evidence: the consistency read of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) before commit 1eeca9e3 found that no rule covered a merge while phase two runs.
 - **Rationale: Unreviewed phase-two work stops the body promising a build.**
   A phase two pushes work with no review asked after a lost claim, and after an error
   spec-check's script reported in the change. Its commit puts the artifact past phase
