@@ -7,7 +7,7 @@
       on a seat at 43% of its session and 11% of its week: an event arrives, with `utilization` and
       `resetsAt` per window in `unifiedWindows`; the top level carries `status`, `resetsAt` and
       `rateLimitType`, and no `utilization`. So the seat probe's design in section 6 stands. The captures are in `captures/`, and seat-budget's decision record cites them under
-      *A seat nothing has read is probed on the Igor server with its own token*
+      *The reserve is untouchable*, as evidence of when a run's events arrive
 - [x] 1.1a In the same capture, record **when** in a run each `rate_limit_event` arrives relative to
       the run's first and last API call, which bounds how far one worker can carry a seat past the
       seat's line. Done, on two captured runs, of one API call and of three: one event per run,
@@ -250,8 +250,9 @@
 - [x] 6.0 Before building 6.1-6.3, measure that a probe in the specified configuration, `HOME`
       and working directory both empty, no tools and only the seat's token, still gets a
       `rate_limit_event`. If it does not, the probe is a question for the owner. Done: it gets
-      one, on Claude Code 2.1.303, as seat-budget's decision record says under *A seat nothing has
-      read is probed on the Igor server with its own token*
+      one, on Claude Code 2.1.303, as the `stuck-conditions` decision record says in its
+      entry on how a seat probe counts toward the seat's credential condition and clears that
+      condition. The event is the sign there that the provider accepted the token
 - [x] 6.0a Measure that the probe with the shared arguments #174 (`pinned-skills`) plans,
       `--plugin-dir` among them, still gets a `rate_limit_event`, and its cost. Done on 2026-12-25,
       on Claude Code 2.1.358, before #174 is built, with one plugin that holds one skill: the call
