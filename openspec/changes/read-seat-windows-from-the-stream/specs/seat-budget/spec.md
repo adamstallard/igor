@@ -274,8 +274,8 @@ probe a seat whose token it holds when any of these is true:
 
 - a window has no unexpired `usage` or `stream` reading, save as *A seat with no session window
   is judged on its week alone* says;
-- the gate holds it on a reading, under *A seat held by a reading is probed once an hour* or
-  *A seat is probed at its crossing before it is drawn on again*;
+- the gate starts no work on it because of a reading, under *A seat held by a reading is probed once an
+  hour*;
 - its credential condition is open: then once an hour.
 
 #### Scenario: A reserved seat with no reading is probed
@@ -293,8 +293,8 @@ probe a seat whose token it holds when any of these is true:
 
 #### Scenario: A seat with an unexpired reading of every window is not probed
 
-- **WHEN** a seat has an unexpired reading of both its windows, each was below its line when taken
-  and still is, and the seat has no open credential condition
+- **WHEN** a seat has an unexpired reading of both its windows, each is below its line, and the seat
+  has no open credential condition
 - **THEN** no probe is made on it
 
 #### Scenario: A probe never runs on a person's machine
@@ -458,10 +458,10 @@ credential.
 
 ### Requirement: Every seat probe is recorded as spend on the seat it read
 
-Every seat probe SHALL be recorded on a spend row against the seat it read, marked as a seat probe,
-with its cost (0 if none was reported) and which of the answers of *A seat probe records what its
-answer shows* it got. Capacity and reporting SHALL count that row, and spend attribution between
-roles SHALL NOT.
+Every seat probe SHALL be recorded on a spend row, an execution-log row that carries a cost, against
+the probed seat. The row SHALL be marked as a seat probe, and SHALL hold its cost (0 if none was
+reported) and its answer, one of those that *A seat probe records what its answer shows* lists.
+Capacity and reporting SHALL count that row, and spend attribution between roles SHALL NOT.
 
 #### Scenario: A probe's cost is recorded
 
@@ -561,70 +561,6 @@ seat, and no configuration SHALL set them.
 
 - **WHEN** a seat declares `probe_interval_minutes: 30`
 - **THEN** the seat's configuration is refused, naming the key, as an unknown key is
-
-### Requirement: A seat is probed at its crossing before it is drawn on again
-
-Where a seat's most recent unreset reading of a window was at or past the line the gate checks for
-the role, and that line has since risen past it, the gate SHALL NOT start work on that reading
-alone: it SHALL probe the seat first, the *crossing probe*, and decide on the reading it records.
-Until the probe is made, the seat stays held, reported as holding back.
-
-#### Scenario: A crossing is checked before work starts
-
-- **WHEN** a seat's week reading was at its line, and the line has since risen past it
-- **THEN** a seat probe is made before any work starts on the seat
-- **AND** the gate decides on the probe's reading
-
-#### Scenario: A probe at the crossing that finds the seat fuller holds it
-
-- **WHEN** the probe made at a crossing returns a reading at or past the line
-- **THEN** no work starts on the seat
-
-#### Scenario: A seat probed just before its crossing is not held for another probe
-
-- **WHEN** a seat probe recorded a reading at or past the line, and the line rose past that
-  reading less than an hour later
-- **THEN** that probe is the crossing probe, and work may start on its reading
-
-### Requirement: A crossing probe that reads nothing leaves the old reading
-
-Where the crossing probe records no observation, or the seat has no token to probe with, the
-gate SHALL decide on the reading it has, without waiting for another probe. A probe of the seat
-made within the hour before its crossing SHALL count as the crossing probe, whether or not it
-recorded an observation.
-
-#### Scenario: A probe just before the crossing that read nothing is the crossing probe
-
-- **WHEN** a seat was probed less than an hour before its line rose past its newest reading, and
-  that probe recorded no observation
-- **THEN** at the crossing the gate decides on the reading it already had, and waits for no probe
-- **AND** where the five-hour back-off follows that probe, the gate does not hold the seat until
-  that back-off ends
-
-#### Scenario: An earlier probe that read nothing is not the crossing probe
-
-- **WHEN** a seat was probed more than an hour and less than five hours before its line rose
-  past its newest reading, and the five-hour back-off after that probe has not ended
-- **THEN** the seat stays held, as holding back at the line, until five hours after that probe,
-  when the crossing probe is made
-
-#### Scenario: A probe at the crossing that returns nothing does not shut the seat out
-
-- **WHEN** the probe made at a crossing records no observation
-- **THEN** the gate decides on the reading it already had
-
-#### Scenario: A seat naming no token is not held at its crossing
-
-- **WHEN** a seat reaches a crossing, and it names no token, or one that is not available
-- **THEN** no probe is made on it
-- **AND** the gate decides on the reading it already had, which the line has risen past, so work
-  may start on the seat
-
-#### Scenario: A crossing probe the directory check refuses shuts no seat out
-
-- **WHEN** the probe made at a crossing is not spawned, because a directory failed the check of
-  *Every directory above a seat probe is checked before it is spawned*
-- **THEN** the gate decides on the reading it already had
 
 ### Requirement: A seat probe records what its answer shows
 
@@ -822,9 +758,9 @@ no reserve applies.
 
 ### Requirement: Observations arrive irregularly, and a gap is waiting, not a fault
 
-No behaviour SHALL require that a reading of a seat was taken at a particular time or interval, save
-the crossing probe, which a held seat waits for. A gap between readings SHALL NOT be treated as an
-error, including a gap past a reset that leaves a reserved seat waiting for its next reading.
+No behaviour SHALL require that a reading of a seat was taken at a particular time or interval. A
+gap between readings SHALL NOT be treated as an error, including a gap past a reset that leaves a
+reserved seat waiting for its next reading.
 
 #### Scenario: A gap is not a fault
 
@@ -1154,6 +1090,12 @@ source: a `stream` reading, a `usage` row, a live `/usage` read wherever one is 
 which needs no `rate_limit_event`. An older reading governs instead where *A newer reading of an
 instance replaces an older one* names an exception.
 
+#### Scenario: Work may start once the line has risen past the reading
+
+- **WHEN** a seat's newest unreset week reading was at or past its line when taken, the line has since
+  risen past it, and the seat's session is below its line
+- **THEN** work may start on the seat, on that reading, with no probe made first
+
 #### Scenario: A refusal is the reading until its reset
 
 - **WHEN** a seat's newest observation of its session is a refusal recorded from a run's envelope,
@@ -1303,8 +1245,31 @@ capacity, and says the record opens and shuts nothing.
 - TO: `### Requirement: A seat at 100% is spent until its window resets or a newer reading shows room`
 - FROM: `### Requirement: A seat with no capacity figure at all protects no floor`
 - TO: `### Requirement: A seat with no reading is drawn on only where its line is the whole window`
+- FROM: `### Requirement: Limits the provider reports but the loop does not enforce are still shown`
+- TO: `### Requirement: Limits Igor records but the loop does not enforce are still shown`
 
 ## MODIFIED Requirements
+
+### Requirement: Limits Igor records but the loop does not enforce are still shown
+
+Where Igor reads a limit from `/usage`, or records one, and the loop does not act on it, as with a
+per-model weekly limit alongside the overall one, that figure SHALL appear in budget reporting. This
+covers no limit that an event reports only under `usageScopes`. Igor does not read those: the one
+limit seen there is for a model Igor does not run.
+
+A fleet concentrated on one model can exhaust a limit that the overall session and week figures
+never show, and omitting it would make that failure unexplainable.
+
+#### Scenario: Per-model limit surfaced
+
+- **WHEN** a live `/usage` read reports a limit scoped to one model, or a recorded observation holds
+  one
+- **THEN** budget reporting includes it
+
+#### Scenario: A limit under usageScopes is not shown
+
+- **WHEN** a run's event lists a limit under `usageScopes` and nowhere else
+- **THEN** budget reporting does not include it
 
 ### Requirement: A seat shut in both windows returns on the later of the two
 

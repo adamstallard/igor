@@ -20,10 +20,6 @@ says.
   captured. The parser reads the reported shape. Wherever no stream observation of a refusal is
   recorded, including where the stream carries no event the parser can read, *A refusal no stream
   row records comes from the envelope* has the refusal recorded from the run's envelope.
-- **Whether the probe still gets an event with #174's shared arguments**, `--plugin-dir` among
-  them, and at what cost (task 6.0a). If it gets none, whoever takes the measurement asks the
-  repository's owner what to do about the probe. Until the
-  owner answers, a reserved seat that no run reads stays unread and is not drawn on, and `igor budget` says that its probe returned nothing.
 - **Whether a seat's reading counts its owner's own use** from other devices (task 1.7). The
   provider's usage limits are per subscription, and the reserve line is designed on the reading
   being the whole seat's. No capture yet shows that the reading counts the owner's use. Until one

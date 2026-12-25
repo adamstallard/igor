@@ -55,13 +55,13 @@
 - [ ] 1.5 Capture a `rejected` event from a real refusal (#57), worker run and triage call, and
       check *A refusal the stream reports is not recorded twice*, *A refusal no stream row records
       comes from the envelope* and task 3.3 against the event, and record which window it names
-- [ ] 1.6 Once sections 4, 6 and 7 are built, close issue #69, which asks how old a reading may be before
-      the line distrusts it, with this change's reasoning. A reading needs no age limit. The provider
-      sometimes returns a seat's usage to 0 before the window's reset. Until it does, the window is
-      at least as full as the reading says. Once it has, an old reading
-      overstates the use, so it can hold a seat back but never overspend it, and a held seat is
-      probed every hour (*A seat held by a reading is probed once an hour*). Remove the *Still
-      open* line naming #69 from `docs/architecture.md` §6.3.4
+- [ ] 1.6 Once sections 4, 6 and 7 are built, close issue #69, which asks how old a reading may be
+      before the line distrusts it, with this change's reasoning. A reading needs no age limit. A
+      reading that is too low, because the seat was used since, can let one item start for each Igor
+      process, and that item's run brings a new reading. A reading that is too high, because the
+      provider returned the usage to 0 early, holds the seat back, and a held seat is probed every
+      hour (*A seat held by a reading is probed once an hour*). Remove the *Still open* line naming
+      #69 from `docs/architecture.md` §6.3.4
 - [ ] 1.7 Check that a seat's reading counts its owner's own use: probe a seat, spend from it in
       the owner's own session on another device, probe again, and record whether the second
       reading rose by that spend. Record the result as Evidence on seat-budget's *A worker run's
@@ -71,8 +71,10 @@
       Igor will then run. In the decision records of `seat-budget` and `stuck-conditions`, update
       the Evidence lines that rest on them to the new release, and report to the repository's owner
       any result that differs.
-      - The probe as specified, and what a call loads from the directories above the one it runs
-        in, both last measured on 2.1.303.
+      - The probe as specified, last measured on 2.1.358 (task 6.0a). If #174 (`pinned-skills`), which
+        adds arguments to every call Igor makes, is built by then and its final arguments differ from
+        the ones measured, measure with its final arguments.
+      - What a call loads from the directories above the one it runs in, last measured on 2.1.303.
       - `claude -p /usage` under a `setup-token`. On 2.1.358 it reported no window on a Pro seat or
         an Ultra seat (2026-12-25), so the seat probe is needed. If Igor will run a later release,
         check once more. If that release reports a seat's windows, tell the repository's owner
@@ -82,6 +84,12 @@
       `seven_day`, and a Pro seat's reports both windows, with `five_hour` at 0 on the call that
       started the session. So an event without a five-hour window shows that the seat has none. The captures of these two seats' events are in `captures/`, and seat-budget's decision record cites them
       under *A seat with no session window is judged on its week alone*
+- [ ] 1.9a If the provider resets a seat's usage early, compare the last reading Igor recorded
+      before it with the first one after, each with its time, and keep both `rate_limit_event` lines
+      where they still exist. Record in seat-budget's decision record, under *A seat held by a
+      reading is probed once an hour*, whether the usage drops and the window keeps its reset time.
+      Nothing waits on this. If no early reset has been captured when this change is ready to
+      archive, file an issue for it and tick this task with a pointer to the issue
 
 ## 2. Parsing, in `src/execute.ts`
 
@@ -234,27 +242,29 @@
       `rate_limit_event`. If it does not, the probe is a question for the owner. Done: it gets
       one, on Claude Code 2.1.303, as seat-budget's decision record says under *A seat nothing has
       read is probed on the Igor server with its own token*
-- [ ] 6.0a Once #174 (`pinned-skills`) is built, measure that the probe with #174's shared
-      arguments, `--plugin-dir` among them, still gets a `rate_limit_event`, and its cost, and
-      record both in seat-budget's decision record, under *A seat nothing has read is probed on
-      the Igor server with its own token*. If it gets no event, the probe is a question for the
-      owner
-- [ ] 6.1 In the serve loop, select the seats to probe: the deployment declares seats; a probe is due (below); no unexpired reading with `isUsingOverage: true` holds the seat, as *Extra usage
-      holds a seat probe off* says; no probe of it recorded by any Igor in the last hour; no
-      probe of it this process started still running; and every probe of it in the last five
-      hours got an event, was refused for a usage limit or was answered with an authentication failure. A probe is due for any
-      one of these reasons: a window the seat has (4.1a) has no unexpired `usage` or `stream`
-      observation; the gate holds the seat for this process's role on a reading at 100%, or at or
-      past the line (*A seat held by a reading is probed once an hour*); task 6.7 asks for one, for an
-      open credential condition; or task 6.8 does, for the crossing. Where a
-      probe is due and one of the other conditions is not met, make the probe once all are met (*A seat probe
-      that was held off is made once nothing holds it off*). Build
-      the overage exclusion on the flag without waiting for 1.4: if the flag means something else,
-      the cost is a seat not probed until a window resets, where a wrong probe could cost money. Skip a seat
-      whose token is not available. Until #171's code lands, also skip a seat that names no
-      token. #171's code refuses such a seat, so this second skip never fires after that. #175's
-      task 1.10, which removes the live `/usage` read, removes this second skip too; task 16.4
-      checks that it does
+- [x] 6.0a Measure that the probe with the shared arguments #174 (`pinned-skills`) plans,
+      `--plugin-dir` among them, still gets a `rate_limit_event`, and its cost. Done on 2026-12-25,
+      on Claude Code 2.1.358, before #174 is built, with one plugin that holds one skill: the call
+      got one event with both windows. The plugin added nothing to the call's input. The cost is in
+      seat-budget's decision record, under *A seat nothing has read is probed on the Igor server
+      with its own token*
+- [ ] 6.1 In the serve loop, select the seats to probe: the deployment declares seats; a probe is
+      due (below); no unexpired reading with `isUsingOverage: true` holds the seat, as *Extra usage
+      holds a seat probe off* says; no probe of it recorded by any Igor in the last hour; no probe
+      of it that this process started is still running; and every probe of it in the last five hours
+      got an event, was refused for a usage limit or was answered with an authentication failure. A
+      probe is due for any one of these reasons: a window the seat has (4.1a) has no unexpired
+      `usage` or `stream` observation; the gate holds the seat for this process's role on a reading
+      at 100%, or at or past the line (*A seat held by a reading is probed once an hour*); or task
+      6.7 asks for one, for an open credential condition. Where a probe is due but something in the
+      list before those reasons holds it off, make the probe once nothing does (*A seat probe that
+      was held off is made once nothing holds it off*). Build the overage exclusion on the flag
+      without waiting for 1.4: if the flag means something else, the cost is a seat not probed until
+      a window resets, where probing a seat that is spending extra usage could cost money. Skip a
+      seat whose token is not available. Until #171's code lands, also skip a seat that names no
+      token. #171's code refuses such a seat, so this second skip never fires after that and does no
+      harm. #171 leaves it in place, and #175's task 1.10 removes it along with the live `/usage`
+      read; task 16.4 checks that it does
 - [ ] 6.2 Spawn the probe with the environment written out as `claudeWorker` writes a
       worker's (§6.3.2), as the Igor's own Unix user, not through #175's worker user: `sudo` to the
       worker user resets `HOME` to that user's home, which would undo the empty `HOME` below,
@@ -324,20 +334,6 @@
       the condition will next be tested names the end of its cooldown, or the seat's next hourly
       probe where that is sooner and the seat names a token. Tests: the three scenarios of
       `stuck-conditions`' *An open credential condition's next test may be a seat probe*
-- [ ] 6.8 **A seat is probed at its crossing before it is drawn on again**.
-      Where the gate (7.2, 7.3) finds that the line has risen past a seat's most recent unreset
-      reading, and that reading was at or past the line when taken, it starts no work on the seat
-      and selects it for a probe (6.1); the next gate call decides on the probe's reading. A probe
-      made at the crossing that records nothing leaves the gate deciding on the old reading,
-      without waiting for another probe. A seat that names no token, or one that is not available, gets no probe, and the gate decides on its old reading too.
-      A probe made within the hour before the crossing counts as the crossing probe, whatever it
-      recorded: the gate decides on the newest reading, and the five-hour back-off after that
-      probe does not hold the seat. An
-      earlier probe that recorded no observation does not count, so the seat stays held until
-      that back-off allows the crossing probe. Tests: the scenarios of *A seat is probed at its
-      crossing before it is drawn on again* and of *A crossing probe that reads nothing leaves the
-      old reading*, among them *A crossing probe the directory check refuses shuts no seat out*, where 6.9's
-      directory check refuses the probe
 - [ ] 6.9 **The probe's directories** (*A seat probe runs where only the Igor can write*). For
       each probe, make two new directories of mode `0700` with `mkdtemp`, each name prefixed with
       the process's id and start time, in `<state dir>/probes/<role>`. The start time lets a
@@ -356,10 +352,9 @@
       `lstat`, refuse the probe where any directory is owned by neither root nor the Igor's
       user, has the group or other write bit set, or holds an entry named `.claude`,
       `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md` or `.mcp.json`. Refuse the probe too where its own two
-      directories cannot be made. A refused probe spawns
-      nothing, writes a spend row with cost 0 and no event, marked as not spawned, writes no observation and no
-      check row, and logs the directory and the condition it failed. 6.8 treats a refused
-      crossing probe as one that recorded nothing.
+      directories cannot be made. For a refused probe, spawn nothing, write a spend row with cost 0 and no event, marked as not
+      spawned, and write no observation and no check row. Log which directory failed and which of these
+      checks it failed, or that the probe's own directories could not be made.
       Add `StateDirectory=igor` and `StateDirectoryMode=0711` to `deploy/igor.service`; without the
       second, systemd gives the directory mode `0755`. Where the container image exists (#192,
       `deploy-image`), have its `Dockerfile` create `/var/lib/igor` with mode `0711`, owned by the
@@ -374,8 +369,8 @@
       temporary directory; both are gone after the probe exits, and a start removes ones a crash
       left; an ancestor that is group-writable, one that is world-writable with the sticky bit as
       `/tmp` is, one owned by another user, and one holding a `CLAUDE.md` each refuse the probe;
-      a refused probe writes the spend row and nothing else, is not retried within the hour, and
-      lets the crossing gate decide on its old reading; the log line of a probe the check refused
+      a refused probe writes the spend row but no observation and no check row, and is not retried
+      while the hourly limit or the five-hour back-off lasts; the log line of a probe the check refused
       names the directory, including a home that holds `.claude` above a state directory found with no
       `STATE_DIRECTORY` set
 ## 7. The line, in `src/budget.ts`'s gate (replaces the dollar bound)
@@ -441,10 +436,11 @@
       uncalibrated rather than as spent'. In `test/capacity.test.ts`, 'the bounds the gate is
       handed' (`:538`) and 'a window read and still uncalibrated is not a window nobody has read'
       (`:587`)
-- [ ] 7.9 New tests: a reserved seat with a reading below its line and no capacity figure is
-      chosen; one at or past it is passed over; one with no unreset reading is passed over at
-      `r` > 0 and chosen at `r` = 0; the line rises with time on unchanged readings; both windows
-      must pass; a capacity figure changes no verdict
+- [ ] 7.9 New tests: a reserved seat with a reading below its line and no capacity figure is chosen;
+      one at or past it is passed over; one with no unreset reading is passed over at `r` > 0 and
+      chosen at `r` = 0; the line rises with time on unchanged readings, and once it passes a
+      reading that held the seat, work starts with no probe made first; both windows' readings must
+      be below their lines; a capacity figure changes no verdict
 - [ ] 7.10 `budget_share` is measured against the reading on every path. On
       the derived path in `chooseSeat` replace
       `(capacity.spentUsd / capacity.capacityUsd) * 100` with the window's newest unreset reading
@@ -525,13 +521,16 @@ the stream reading, the probe, the line, a role's reserve, and no dollar bound, 
 - [ ] 11.4 Before archiving, file an issue for `capacity.ndjson`'s growth: this change adds up
       to two rows per worker run, and the log is still read whole, a limit to revisit before a
       fleet runs many seats. Tick this task with a pointer to the issue
-- [ ] 11.5 Before archiving, file an issue for which readings combine into the reported capacity
-      of a shared seat. The reported capacity divides Igor's spend in a window instance by the
-      fraction of the window a reading reports consumed, and on a shared seat that fraction
-      includes the owner's use, so the figure comes out low. Between two readings in which only
-      Igor spent, Igor's spend divided by the difference between the two readings gives the
-      capacity without that error, but nothing yet tells which intervals those are. No gate
-      decision rests on the figure. Tick this task with a pointer to the issue
+- [ ] 11.5 Before archiving, file an issue for which readings combine into the reported capacity of
+      a shared seat. The reported capacity divides Igor's spend in a window instance by the fraction
+      of the window a reading reports consumed, and on a shared seat that fraction includes the
+      owner's use, so the figure comes out low. Where only Igor used the seat between two readings,
+      Igor's spend divided by the difference between the two readings gives the capacity without
+      that error, but nothing yet tells which intervals those are. The issue also covers the run
+      that carries the reading. *A capacity counts no spend after its observation* leaves that run's
+      spend out, but a run's last event already counts most of that run's use, so the figure comes
+      out low there too. No gate decision rests on the figure. Tick this task with a pointer to the
+      issue
 - [x] 11.2 `MODIFIED`, `RENAMED` and `REMOVED`-plus-`ADDED` deltas for every in-force
       `seat-budget` passage the dollar bound made false, written in phase one, the spec's own
       review, and archive-tested in a scratch copy

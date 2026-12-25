@@ -42,27 +42,31 @@
   be used. A probe reads such a seat, and nobody has to configure a capacity for it. This works
   because a seat reports the event at low fullness, well below the 75% of the week at which the
   provider warns. A minimal call on the seat's token alone also gets the
-  event, for about $0.0006 on the cheapest model.
+  event, for less than $0.001 on the cheapest model.
   Evidence: the provider's warning, in an event captured from a `claude -p` run on a seat with 86% of its week's limit used, named 75% as the threshold passed, [docs/architecture.md §6.3.3](../../../docs/architecture.md#633-a-seat-token-is-measured-from-the-workers-own-stream)
   Evidence: a seat at 2% of its week, and another at 0% of its session and 1% of its week, each got an event, captured on 2026-12-25 in `2026-12-25-seat-with-no-five-hour-limit.jsonl` and `2026-12-25-call-that-started-the-session.jsonl`, in the change's `captures/`, [#143](https://github.com/adamstallard/igor/pull/143)
-  Evidence: a call from empty directories with only the seat's token and no tools, made without the `--setting-sources` and `--strict-mcp-config` arguments that a probe also passes, got an event and cost $0.00059 on haiku, measured on Claude Code 2.1.303 on 2026-10-18, [the measurement](https://github.com/adamstallard/igor/blob/6ce1c6e1a5bbe7434bcb7dcf4d84999471c34aa7/openspec/changes/read-seat-windows-from-the-stream/design.md)
+  Evidence: a haiku call with the arguments a probe passes, `--tools ""`, `--setting-sources user` and `--strict-mcp-config` among them, from an empty directory with an empty `HOME`, got one event with both windows, and so did the same call with `--plugin-dir` and a plugin of one skill; each sent 3,767 input tokens, and they cost $0.00072 and $0.00011, the second less because it read its prompt from the cache, measured on Claude Code 2.1.358 on 2026-12-25 on a Pro seat, [#143](https://github.com/adamstallard/igor/pull/143)
 - **Rationale: A seat held by a reading is probed once an hour.**
   The provider sometimes returns a seat's five-hour or seven-day usage to 0 while the window keeps
   its reset time. Nothing runs on a seat that a reading holds, so without a probe that seat would
   sit idle until the reset, up to a week, with room on it. The probe is hourly even where the
-  provider refuses it for a usage limit, because a refusal answers the question: the window is
-  still full. A probe that fails in any other way without an event answers nothing, so the
+  provider refuses it for a usage limit, because a refusal shows that the window is still full. A
+  probe that fails in any other way without an event shows nothing about the window, so the
   five-hour back-off still follows it, and usage returned to 0 can then go unseen for that long.
-  What a refused probe costs has not been measured.
+  What a refused probe costs has not been measured. When the line rises past the reading that held a
+  seat, the gate decides on that reading and makes no further probe. The hourly probe normally keeps
+  that reading recent. The cost comes after the Igor server was down, or after a probe that read
+  nothing: each Igor process can start one item on an older reading, from before the seat's owner
+  used more of it. That item's run then brings a new reading.
   Known limits: a seat at 100% whose account allows extra usage, and whose readings do not yet
   report any, can spend a probe's cost as extra usage. That probe's reading then reports extra
-  usage, and no further probe is made until the window resets. The reported
-  capacity is the spend divided by the fraction used, so after the provider returns usage to 0 it is too high until the window resets: it
-  still counts the spend from before. No gate reads that figure.
-  A probe on the cheapest model shows whether runs on another model have room, because both draw on
-  the same limits: the only separate limit seen is for a model Igor doesn't run. If Igor
-  ever runs a model with a limit of its own, seat probes have to use that model.
-  Evidence: the repository's owner checked that Claude reports the lower usage after a free reset, [#143](https://github.com/adamstallard/igor/pull/143)
+  usage, and no further probe is made until the window resets. The reported capacity is the spend
+  divided by the fraction used, so after the provider returns usage to 0 it is too high until the
+  window resets: it still counts the spend from before. No gate reads that figure. A probe on the
+  cheapest model shows whether runs on another model have room, because both draw on the same
+  limits: the only separate limit seen is for a model Igor doesn't run. If Igor ever runs a model
+  with a limit of its own, seat probes have to use that model.
+  Evidence: the repository's owner reports that after an early reset the usage drops and the window keeps its reset time; no reading has been captured across one, [#143](https://github.com/adamstallard/igor/pull/143)
 - **Rationale: A seat with no session window is judged on its week alone.**
   Some accounts have no five-hour limit. Without this rule, a reserved seat on such an account would
   never be drawn on, because its session would never be read. A missing five-hour window means that

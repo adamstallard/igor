@@ -14,11 +14,12 @@ return time to state, the handoff SHALL say that the return is not known, and wh
 
 ### Requirement: A budget handoff states when capacity returns
 
-Where the reason for stopping is budget, the handoff SHALL state when capacity is expected to
-return rather than reporting the Igor as unavailable without qualification. That is the window's
-reset, with two exceptions in seat-budget. *A handoff for a window the line shut states its crossing, marked
-approximate* gives the time for a window the reserve line shut. *A reading with no resolved reset
-holds the whole reserve* gives it for a window shut by a reading whose reset cannot be resolved.
+Where the reason for stopping is budget, the handoff SHALL state when capacity is expected to return
+rather than reporting the Igor as unavailable without qualification. That is the window's reset,
+save where seat-budget gives another time. *A handoff for a window the line shut states its
+crossing, marked approximate* gives the time for a window the reserve line shut. *A reading with no
+resolved reset holds the whole reserve* gives it for a window shut by a reading whose reset cannot
+be resolved.
 
 #### Scenario: Reset time included
 

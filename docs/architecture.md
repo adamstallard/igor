@@ -1474,13 +1474,13 @@ whose credential condition is open, so a revoked seat
 no run reaches is still reported out of rotation, and clearing it takes no work item, unlike the
 usual route, which lets one work item through after a cooldown to test the condition.
 
-**A handoff for a window the line has shut states the crossing, marked approximate.** The line
-rises as the window runs down, so a reading `u` below 1 is under the line again once
-`remaining < (1 − u) ÷ r`. At reserve 0.3, a reading of 85% is shut until halfway through the
-window. The line reaches a reading of 100% only at the reset. The handoff states that crossing, not
-the reset, and marks it approximate. The seat can be back later, because the window may be fuller
-now than the reading says. It can be back earlier only where the provider returned the usage to 0
-before the reset (#74).
+**A handoff for a window the line has shut states the crossing, marked approximate.** The line rises
+as the window runs down, so a reading `u` below 1 is under the line again once `remaining < (1 − u)
+÷ r`. At reserve 0.3, a reading of 85% is shut until halfway through the window. The line reaches a
+reading of 100% only at the reset. The handoff states that crossing, not the reset, and marks it
+approximate. At that instant work may start on the reading Igor has, with no new probe. The seat can
+be back later, where a newer reading finds the window fuller. It can be back before the crossing
+only where the provider returned the usage to 0 before then (#74).
 
 **Window lengths are constants.** The provider publishes them: a session lasts 5 hours from its
 first use, and a week lasts 7 days on a fixed schedule. Igor doesn't measure either, so if the
