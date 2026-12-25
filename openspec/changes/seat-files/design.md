@@ -334,9 +334,11 @@ the one with the most headroom:
    other case where the role has no eligible seat, such as some seats under a condition and the
    rest at their lines, it hands off rather than stops, and the handoff names each condition.
 2. **Headroom** of a window is the role's line on that seat minus the reading, in percentage
-   points. A seat's headroom is the smaller of its two windows' headrooms, because the window
-   with less room is the one that stops it.
-3. **A seat with no reading** of a window counts as 0% used there, so its headroom is its line.
+   points. A seat's headroom is the smallest over the windows it has, because the window with
+   the least room is the one that stops it. A seat with no session window is ranked on its week
+   alone, as #143's *A seat with no session window is judged on its week alone* judges it.
+3. **An eligible seat with no reading** of a window it has counts as 0% used there, so its headroom
+   there is its line.
    Only a seat whose line uses a reserve of 0, because both the seat's reserve and the role's
    are 0, is eligible without a reading, because its line is 100% throughout the window and no reading could be above it. Such a seat is usually a new one that no person
    also uses, and its first run gives it the reading that ranks it from then on.

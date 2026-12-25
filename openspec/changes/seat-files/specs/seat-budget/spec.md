@@ -187,10 +187,9 @@ make exceptions.
 ### Requirement: A role draws on the seat with the most headroom
 
 Among the seats that serve a role and on which every other rule lets it spend now, the gate SHALL
-choose the one with the most headroom: the smaller, over the seat's two windows, of the role's line
-on it minus its reading, in percentage points. A window with no unreset reading, on a seat eligible
-without one, SHALL count as 0% used. Ties SHALL go to the seat whose week window resets soonest, a
-seat with no known week reset coming after every seat with one, and then to id order.
+choose the one with the most headroom, as *A seat's headroom covers only the windows it has* defines
+it. Ties SHALL go to the seat whose week window resets soonest, a seat with no known week reset
+coming after every seat with one, and then to id order.
 
 #### Scenario: A seat at reserve 0 is drawn on before a reserved one
 
@@ -202,11 +201,6 @@ seat with no known week reset coming after every seat with one, and then to id o
 
 - **WHEN** two seats at reserve 0 serve a role, one read at 70% and one at 30%
 - **THEN** the seat at 30% is chosen
-
-#### Scenario: The tighter window decides a seat's headroom
-
-- **WHEN** a seat has 60 points of headroom in its week and 10 in its session
-- **THEN** its headroom is 10
 
 #### Scenario: The sooner reset breaks a tie
 
@@ -230,11 +224,30 @@ seat with no known week reset coming after every seat with one, and then to id o
   at 50%, and the role declares no reserve
 - **THEN** the new seat is chosen, with its headroom counted from 0% used
 
-#### Scenario: A reserved seat nothing has read is not drawn on
+#### Scenario: A reserved seat with an unread window is not drawn on
 
 - **WHEN** every seat at reserve 0 serving a role is at its line, and the only other seat declares
-  a reserve and has no unreset reading of a window
+  a reserve and has a window that has not been read since it last reset
 - **THEN** no seat is chosen, and the reserved seat is not spent from on a guess
+
+### Requirement: A seat's headroom covers only the windows it has
+
+A seat's headroom for a role SHALL be the smallest, over the windows the seat has, of the role's
+line on the window minus the seat's reading of it, in percentage points. A window the seat has but
+that has not been read since it last reset SHALL count as 0% used, where *A seat with no reading is
+drawn on only where its line is the whole window* lets the seat be drawn on. Which seats have no
+session window is stated by *A seat with no session window is judged on its week alone*.
+
+#### Scenario: The tighter window decides a seat's headroom
+
+- **WHEN** a seat has 60 points of headroom in its week and 10 in its session
+- **THEN** its headroom is 10
+
+#### Scenario: A seat with no session window is ranked on its week alone
+
+- **WHEN** a seat with a reserve has no session window, and its week is read at 20% against a line
+  of 90%
+- **THEN** its headroom is 70, and no session window is counted as 0% used
 
 ### Requirement: A pull request that changes a seat file mentions that seat's owner
 

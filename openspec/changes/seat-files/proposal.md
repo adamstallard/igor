@@ -274,10 +274,11 @@ The lines above give the order the specs archive in. The code of #175 is built a
 
 Smaller choices, which no longer wait for Adam's approval (`design.md`, *Settled by the agents*, says why):
 
-47. **A seat's headroom is the smaller of its two windows' headroom.** Where a seat may be drawn
-    on with no reading, because its line's reserve is 0, a window with no unreset reading counts
-    as 0% used. A seat with no known week
-    reset sorts after every seat with one in a tie, and seats still tied go in id order.
+47. **A seat's headroom is the smallest over the windows it has**, so a seat with no session
+    window is ranked on its week alone. Where a seat may be drawn on with no reading, because its
+    line's reserve is 0, any of its windows not read since it last reset counts as 0% used. A
+    seat with no known week reset sorts after every seat with one in a tie, and seats still tied go
+    in id order.
 48. **A report shows only inert text from a seat file.** `igor budget` shows an `owner` only
     where it has a GitHub login's form; any other `owner` is reported as not a GitHub login, with
     none of its text. A condition report names no `owner` at all (decision 58). Anyone can encrypt

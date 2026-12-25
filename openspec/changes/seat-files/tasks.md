@@ -301,7 +301,8 @@ contradicts it, and then `design.md` records the measurement.
 
 - [ ] 5.1 `chooseSeat` (`src/budget.ts:732`): compute eligibility with the existing rules, then
       rank by headroom, the soonest week reset, then id, as *A role draws on the seat with the most
-      headroom* states. Its doc comment describes ranking, not pool order
+      headroom* states, with headroom as *A seat's headroom covers only the windows it has* defines
+      it. Rewrite `chooseSeat`'s doc comment to describe ranking instead of pool order
 - [ ] 5.2 `poolVerdict` and `derivedReset` take the seats serving the role, not a pool. Every
       user-facing "pool" in `src/budget.ts`, `src/handoff.ts` and `src/triage.ts` becomes "the
       seats serving role "<role>"", or "the role's seats" where the role is already named
@@ -312,7 +313,7 @@ contradicts it, and then `design.md` records the measurement.
       <seat> and <seat2> both have <n> points of headroom; <seat>'s week resets sooner
       ```
 
-- [ ] 5.4 Tests: each scenario of the requirement, and of *A role with no eligible seat stops
+- [ ] 5.4 Tests: each scenario of task 5.1's two requirements, and of *A role with no eligible seat stops
       only on conditions no read clears* and *A handoff with every seat under a condition is a
       condition handoff*. The pool-order tests in `test/budget.test.ts`
       ('pool order is the allocation mechanism' and the tests #143's task 7.8 names) are rewritten
