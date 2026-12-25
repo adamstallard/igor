@@ -56,14 +56,18 @@ export function declineReason(transcript: string, limit = 400): string {
 }
 
 /**
- * What was left behind, for whoever took the item over. Deliberately makes no request: an Igor
+ * What was left behind, for whoever took the item over. The note never asks for a review: an Igor
  * that lost an item should not then appear in someone's review queue over it.
+ *
+ * `quietDraft` is true only where the run itself opened the pull request as a draft and requested
+ * no reviewers. Any other pull request, such as one the run only pushed to, may be under review.
  */
-export function handOverNote(role: Role, by: string | undefined, url: string): string {
+export function handOverNote(role: Role, by: string | undefined, url: string, quietDraft: boolean): string {
   const who = by === undefined ? '' : ` ${by} has it now, and`
+  const state = quietDraft ? ', left as a draft with no review requested' : ''
   return (
-    `**${role.name}** was working this and has released it.${who} what exists so far is ${url}, ` +
-    `left as a draft with no review requested. It is yours to keep, continue, or discard.`
+    `**${role.name}** was working this and has released it.${who} what exists so far is ${url}${state}. ` +
+    `It is yours to keep, continue, or discard.`
   )
 }
 
@@ -266,7 +270,7 @@ export async function runItem(
       if (verdict.status === 'stopped') {
         await tracker.report(candidate, stopReceipt(role, verdict, artifact)).catch(() => undefined)
       } else if (artifact !== undefined) {
-        await tracker.report(candidate, handOverNote(role, verdict.by, artifact)).catch(() => undefined)
+        await tracker.report(candidate, handOverNote(role, verdict.by, artifact, reached.quietDraft === true)).catch(() => undefined)
       }
       // If the release did not take, say so in either case. A needless comment costs one
       // comment, but silence leaves the item held by this Igor with nobody told.
@@ -354,6 +358,8 @@ interface Reached {
   result?: ExecutionResult
   /** What the worker returned. Present means the worker was paid for. */
   output?: WorkerOutput
+  /** Whether the run opened a pull request as a draft and requested no reviewers on it. */
+  quietDraft?: boolean
   /** What the worker left in the tree, read before anything was published. */
   changed?: ChangedFile[]
   /** What the code host accepted, a pull request or a resolution onto one. */
@@ -405,6 +411,7 @@ async function runClaimedItem(
     produce: async (request) => {
       const artifact = await codeHost.produce(request)
       reached.published = { artifact, caughtUp: false }
+      reached.quietDraft = request.draft && (request.reviewers ?? []).length === 0
       return artifact
     },
     resolve: async (request) => {
@@ -498,7 +505,7 @@ async function runClaimedItem(
         // beside whoever took it, and nothing else on the item explains the second name.
         const artifact = execution.artifact
         if (artifact !== undefined) {
-          await tracker.report(candidate, handOverNote(role, verdict.by, artifact.url)).catch(() => undefined)
+          await tracker.report(candidate, handOverNote(role, verdict.by, artifact.url, reached.quietDraft === true)).catch(() => undefined)
         }
         // A correction, never the standalone: a loss does not cut a run short — only a stop
         // does — so reaching here means the run finished and published, and there is always a
