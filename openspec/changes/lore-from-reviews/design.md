@@ -149,10 +149,11 @@ effort and reads as flattering rather than extractive.
 
 - **Decline kills the entry outright, with no appeal.** One lost rule costs far less than
   one person feeling their judgment was harvested over their objection.
-- **Non-response past a window routes to the role owner**, who may approve on currency
-  grounds.
+- **When the author does not respond within a configured window, the entry goes to the store-level
+  `reviewers`**, who may approve it because the team still follows the convention, without knowing
+  what the author meant.
 - **Authors who have left are mined, but the rule is attributed to the role, not the
-  person, and the current role owner vouches for it.** The entry reads as the present owner
+  person, and one of the store-level `reviewers` vouches for it.** The entry reads as that reviewer
   asserting "this is our convention," with provenance citing the historical comment as
   evidence. Nobody speaks for a departed person; a public artifact they did write is simply
   cited, which is ordinary. The rejected alternative — excluding departed authors entirely
@@ -372,13 +373,11 @@ rather than a prediction of what the implementation will achieve.
 - A candidate that refines an existing entry is proposed as an edit to it, but lore-review
   refuses a candidate whose id is taken and does not treat a pull request that only edits an
   entry as a proposal. Which path adds provenance to an existing entry?
-- When the assigned reviewer does not answer a proposed entry, who is asked next? The decision
-  *Non-response past a window routes to the role owner* says the role owner. The decision *No role
-  objects in this change*, and tasks 5.5 and 5.6, say the store-level `reviewers`.
-- Should the decision *Decline kills the entry outright, with no appeal* also say that the same
-  rule can come back as a new candidate? The scenario *New evidence may raise a previously
-  rejected rule* already allows that: a later comment expressing a rejected rule forms a new
-  cluster. Only the wording of the decision is open, not that behaviour.
+- After a candidate is declined, may a later comment expressing the same rule raise it again? Two
+  scenarios disagree, and one has to change. This change's *New evidence may raise a previously
+  rejected rule*, in review-mining, says it may. The lore-review spec's *A minted id whose name the
+  default branch records as rejected* says a claim whose name is recorded as rejected is not
+  proposed again.
 
 ## Settled Questions
 
