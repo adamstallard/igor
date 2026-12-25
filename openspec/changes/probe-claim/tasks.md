@@ -53,7 +53,7 @@
       run longer than the lapse bound keeps its row*, *A failed keepalive is tried again before
       the next is due*, *A keepalive row settles and spends nothing* and *A keepalive after a
       lapse revives nothing*
-- [ ] 1.2b In `listPartitions` in `src/state.ts`, read the state branch's ref uncached, then list
+- [x] 1.2b In `listPartitions` in `src/state.ts`, read the state branch's ref uncached, then list
       the log's day partitions from the tree of the commit that ref names, through the Git trees
       API, in place of the contents API, which lists at most 1,000 entries in a directory. A tree
       answer marked `truncated` counts as unreadable, so the read fails whole, as `src/github.ts`
@@ -89,7 +89,7 @@
       counted as clearing, and no probe row holds the scope, and an Igor bids only for a probe that its own read of the log shows as due. Tests: *A probe
       held by an earlier cooldown's row is not due* and *A probe is due once its cooldown passes
       with nothing holding the scope*
-- [ ] 1.5 Make `readLog` cache only partitions older than the reader's yesterday, so every read
+- [x] 1.5 Make `readLog` cache only partitions older than the reader's yesterday, so every read
       of the log shows a void or run row accepted late into yesterday's partition, and correct
       the comment on `readLog` in `src/state.ts`, which says a past day's partition never
       changes, and `docs/architecture.md`, which says a past day is read once per process. The change in

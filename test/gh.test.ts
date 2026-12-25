@@ -1,7 +1,7 @@
 import { chmodSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { gh, GhError } from '../src/gh.js'
+import { gh, ghDated, GhError } from '../src/gh.js'
 import { tempDir } from './tmp.js'
 
 /** A real `gh` on PATH, so what is under test is the pipe rather than a stub's return value. */
@@ -50,6 +50,41 @@ describe('what gh says, read back whole', () => {
     fakeGh('<html>Forbidden</html>', { stderr: 'gh: HTTP 403\n', code: 1 })
     const error = await gh(['api', 'repos/o/r/issues/1/labels', '--method', 'POST']).catch((e: unknown) => e)
     expect((error as GhError).status).toBe(403)
+  })
+
+  it("reads GitHub's own time off the headers, and the body after them", async () => {
+    fakeGh('HTTP/2.0 200 OK\r\nContent-Type: application/json\r\nDate: Fri, 25 Dec 2026 08:50:16 GMT\r\n\r\n{"sha":"a"}\n\n')
+    expect(await ghDated(['api', 'repos/o/r/git/ref/heads/main'])).toEqual({
+      body: { sha: 'a' }, date: Date.parse('2026-12-25T08:50:16Z'),
+    })
+  })
+
+  it('gives no time where the headers carry none, whatever the body says', async () => {
+    fakeGh('HTTP/2.0 200 OK\r\nX-Other: 1\r\n\r\n{"a":1,\n"b":"\\ndate: 2026-12-25"}')
+    expect(await ghDated(['api', 'x'])).toEqual({ body: { a: 1, b: '\ndate: 2026-12-25' } })
+  })
+
+  it('fails only the call where gh exits before reading what it was sent', async () => {
+    fakeGh('', { stderr: 'gh: could not resolve host', code: 1 })
+    // The input is larger than a pipe holds, so writing it fails once `gh` is gone. Left unhandled,
+    // that error would end the process.
+    const uncaught: unknown[] = []
+    const note = (error: unknown) => uncaught.push(error)
+    process.prependListener('uncaughtException', note)
+    await expect(gh(['api', 'x', '--input', '-'], 'x'.repeat(1_000_000))).rejects.toBeInstanceOf(GhError)
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    process.off('uncaughtException', note)
+    expect(uncaught).toEqual([])
+  })
+
+  it('refuses an answer that came with no headers', async () => {
+    fakeGh('{"sha":"a"}')
+    await expect(ghDated(['api', 'x'])).rejects.toBeInstanceOf(GhError)
+  })
+
+  it('reads an empty answer as nothing, since a request may succeed with no body', async () => {
+    fakeGh('')
+    expect(await gh(['api', 'x', '--method', 'DELETE'])).toBeNull()
   })
 
   it('leaves the status unset where gh named none', async () => {

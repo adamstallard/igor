@@ -574,7 +574,8 @@ interface RawTree {
   tree: { path: string; type: string; sha: string }[]
 }
 
-async function tree(repo: string, sha: string): Promise<RawTree> {
+/** One tree, by its own sha or a commit's. Refuses one GitHub cut short. */
+export async function tree(repo: string, sha: string): Promise<RawTree> {
   const raw = (await gh([
     'api', `repos/${repo}/git/trees/${sha}`,
     '--jq', '{truncated, tree: [.tree[] | {path, type, sha}]}',
@@ -582,7 +583,7 @@ async function tree(repo: string, sha: string): Promise<RawTree> {
   if (raw.truncated) {
     throw new GitHubError(
       `the tree ${sha} in ${repo} is too large to read in one request — a short read of it would ` +
-        `report a path free that is there`,
+        `report a path absent that is there`,
     )
   }
   return raw
