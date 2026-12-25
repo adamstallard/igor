@@ -344,11 +344,11 @@ user, from `skills_dir`, never from the tree.
 
 ### Requirement: The Igor stages only after its checks, and #153's trailers bind the last staging
 
-A *staging* is the Igor adding the changed paths to its own index. Before each, every model step
-started so far SHALL have exited, the kill SHALL have run (*A kill, a release and a sweep reach
-what the worker owns*), and the link and hard-link checks SHALL have passed. #153's trailers,
-`Prose:` and `Bug-hunter-Tree:`, SHALL both name the last staging's tree, which the Igor
-publishes.
+A *staging* is the Igor adding the changed paths to its own index. Before each, every model step so
+far SHALL have exited, under `igor serve` every process the worker user owns SHALL have been killed,
+and then the link and hard-link checks SHALL have passed. `git add` MAY then open the files without
+repeating these checks, an exception to other requirements on opening files and links. #153's
+trailers, `Prose:` and `Bug-hunter-Tree:`, SHALL name the last staging's tree, the one published.
 
 #### Scenario: Both trailers bind to the tree the Igor publishes
 
@@ -362,8 +362,9 @@ publishes.
 - **WHEN** the Igor stages before prose's first call, after the prose pass, and after the model
   steps that answer #153's cold read, a fresh model step that reads the commit's prose with no
   other context
-- **THEN** before each staging every model step started so far has exited, every process the
-  worker user owns has been killed, and the link and hard-link checks have passed
+- **THEN** before each staging every model step started so far has exited, and the link and
+  hard-link checks have passed
+- **AND** under `igor serve` every process the worker user owns has been killed before those checks
 
 #### Scenario: No staging happens while a model step runs
 

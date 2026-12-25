@@ -304,9 +304,11 @@ prose pass before it is committed*; under it, each runs as follows:
    #153's design the Igor stages before prose's first call, which lists what the prose pass must
    rewrite from the staged changes; again after the prose pass, so the cold read reads its edits;
    and again after the answers to the cold read. Before each staging, every model step started so
-   far has exited, and the kill and link checks above have run. Without the checks, `git add`
-   would put a hard-linked key's content into a blob in the git directory, which the worker can
-   read; without the kill, a command still running could change a file after the checks.
+   far has exited, under `serve` the kill above has run, and the link and hard-link checks (*The
+   Igor reads changes without following links*, below) have passed. Without those checks, `git add`
+   would put a hard-linked key's content into a blob, and the worker can read the git directory that
+   holds it; without the kill, a command still running could change a file after the checks, as one
+   can under `igor run` (*Risks*).
 6. The Igor runs prose's second call, with the token from step 2, and bug-hunter's minting
    script, against the last staged tree. Both run with `GIT_DIR`, `GIT_WORK_TREE` and
    `GIT_INDEX_FILE` naming the Igor's git directory, the tree and the Igor's own index, and the
@@ -338,9 +340,10 @@ So, once the waits and the kill above are done, and before anything is read:
   directory above it is a link, the run stops, naming the path: git does not track a path beyond
   a link, and reading one would follow the link. Where the path itself is a link, it is published
   as a link (below).
-- A file is opened with `O_NOFOLLOW`, and its real path must still sit inside the tree's real
-  path. This closes the race with a worker process still running, as one can under `igor run`,
-  where no kill by user is made.
+- A file is opened with `O_NOFOLLOW`, and its real path must still sit inside the tree's real path.
+  Under `igor run`, where no kill by user is made, a process the worker started can still be running
+  and swap a file for a symbolic link. `O_NOFOLLOW` and the real-path check protect the Igor's own
+  read from that, but not `git add`'s later read of the same file (*Risks*).
 - A file the Igor cannot open stops a run that still holds its claim on the item, naming it; a run
   that lost its claim to another Igor offers the rest and names the file (#120). Skipping it
   without a word would leave it out of the artifact, which is safe only while nobody chooses which
@@ -744,12 +747,16 @@ and `openspec/specs/stuck-conditions/decisions.md`. These have none beyond the r
   Under `igor run` a link reaches nothing the person could not already publish, since the worker
   runs as the person, but the Igor keeps one code path for both modes, and task 3.5 tests it in
   each.
-- *No model step runs a prose or bug-hunter script* and *The Igor stages only after its checks,
-  and #153's trailers bind the last staging.* The terms are #153's: prose's
-  first call prints prose's rules and a one-use pass token, which its second call needs to sign;
-  bug-hunter's minting script writes `Bug-hunter-Tree:`; its triage decides whether a diff gets a
-  bug hunt. Each rule applies to one run of the model steps, and #189's second worker run starts
-  another. *#153's steps run no signing script; the Igor signs* gives the reasons.
+- *No model step runs a prose or bug-hunter script* and *The Igor stages only after its checks, and
+  #153's trailers bind the last staging.* The terms are #153's: prose's first call prints prose's
+  rules and a one-use pass token, which its second call needs to sign; bug-hunter's minting script
+  writes `Bug-hunter-Tree:`; its triage decides whether a diff gets a bug hunt. Each rule applies to
+  one run of the model steps, and #189's second worker run starts another. *#153's steps run no
+  signing script; the Igor signs* gives the reasons. The staging requirement lets `git add` open the
+  checked files without repeating the checks, an exception to the two requirements in the bullet
+  above, because git opens each file itself and the Igor cannot make it check. Under `igor serve` no
+  worker process is left to change a file after the checks; under `igor run` one can be, a risk
+  accepted in *Risks*.
 - *A kill, a release and a sweep reach what the worker owns.* The Igor cannot signal another
   user's processes or unlink entries in its directories, so a kill or removal run only as the
   Igor leaves both behind.
@@ -818,10 +825,15 @@ and `openspec/specs/stuck-conditions/decisions.md`. These have none beyond the r
   serves metadata elsewhere, such as Alibaba Cloud's `100.100.100.200`, stays reachable.
 - **The worker can still reach the network**, to send out its seat token and anything in its
   tree, the repository it was given.
-- **Under `igor run`, a command the worker started can outlive the run.** It sits outside the
-  worker's process group (*Kill, release and sweep*), and `run` cannot kill by user, which would
-  kill the Igor and the person's own processes (#174's decision 13). It runs as the developer,
-  who could run it anyway. Under `serve` the kill by user ends it (proposal, decision 27).
+- **Under `igor run`, a command the worker started can outlive the run.** `run` kills only the
+  worker's process group, and only when it ends a worker, so a command survives a worker that exits
+  by itself, and one in a session of its own survives the kill too. `run` cannot kill by user, which
+  would kill the Igor and the person's own processes (#174's decision 13). The command runs as the
+  developer, who could run it anyway. Under `serve` the kill by user ends it (proposal, decision
+  27). Such a command could also swap a changed file for a link or a hard link between the Igor's
+  checks and `git add`, which does not repeat them, and the Igor could then publish the content of
+  the file linked to. That is accepted: the worker runs as the developer, so it could have copied
+  the same content into the tree anyway.
 - **Two `igor serve` processes of one role on one host share one worker user.** Each one's kill
   by user then ends the other's worker, and each can read the other's seat token through
   `/proc`. Neither the shipped unit, `igor@<role>`, nor the compose file, one container per role,

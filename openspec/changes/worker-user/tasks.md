@@ -189,25 +189,26 @@
       runs on the prose pass's diff; a diff it skips gets no further iteration, and any other gets
       one more. The Igor's code may stage more than once, such as before prose's first call and
       after the answers to #153's cold read, always in the git directory's own index, never the
-      copy. Before every staging, every model step started so far has exited, the Igor has killed
-      every process the worker user owns (4.1), and 3.3's checks have passed (proposal, decision
-      32). After the last staging, the Igor runs, as the service user and from `skills_dir`,
-      prose's second call with that token and bug-hunter's minting script, both against that
-      staging's tree, the tree 3.2 records and publishes. The Igor runs all three calls, prose's
-      two and bug-hunter's minting script, with `GIT_DIR`, `GIT_WORK_TREE` and `GIT_INDEX_FILE`
-      naming its own git directory, the tree and its own index.
+      copy. Before every staging, every model step started so far has exited, under `serve` the
+      Igor has killed every process the worker user owns (4.1), and 3.3's checks have passed
+      (proposal, decision 32). After the last staging, the Igor runs, as the service user and from
+      `skills_dir`, prose's second call with that token and bug-hunter's minting script, both
+      against that staging's tree, the tree 3.2 records and publishes. The Igor runs all three
+      calls, prose's two and bug-hunter's minting script, with `GIT_DIR`, `GIT_WORK_TREE` and
+      `GIT_INDEX_FILE` naming its own git directory, the tree and its own index.
 - [ ] 2.6 Tests on a real clone, run as one user: the modes and group after provisioning; status
       read against the git directory's index reports a `git rm` and a `git mv` made with
-      `GIT_INDEX_FILE` set to the copy; a file marked skip-worktree or assume-unchanged in the
-      copy is still read as changed; a `.git` file in the tree pointing elsewhere does not change
-      what the Igor reads; the sweep removes a stranded `-git` directory; a file marked unchanged
-      in the copy is in the tree 2.5 stages; edits by both #153 steps are in the last staged tree,
-      and nothing is staged while a model step runs; a staging before prose's first call and one
-      after the cold read's answers each follow a kill of every process the worker user owns and
-      3.3's checks, and a hard link made between them stops the run at the second; a prose diff
-      the triage skips runs no second bug-hunter iteration, and one it does not skip runs one;
-      prose's first call and both signing calls run as the service user from `skills_dir`, never
-      from the tree; with a `.git` directory the worker made in the tree, holding a hook and a
+      `GIT_INDEX_FILE` set to the copy; a file marked skip-worktree or assume-unchanged in the copy
+      is still read as changed; a `.git` file in the tree pointing elsewhere does not change what
+      the Igor reads; the sweep removes a stranded `-git` directory; a file marked unchanged in the
+      copy is in the tree 2.5 stages; edits by both #153 steps are in the last staged tree, and
+      nothing is staged while a model step runs; a staging before prose's first call and one after
+      the cold read's answers each follow 3.3's checks; under `serve`, a stand-in for the command
+      runner records a kill of every process the worker user owns before each staging; a hard link
+      made between the two stagings stops the run at the second staging; a prose diff the triage
+      skips runs no second bug-hunter iteration, and one it does not skip runs one; prose's first
+      call and both signing calls run as the Igor's own user, with no `sudo`, from `skills_dir`,
+      never from the tree; with a `.git` directory the worker made in the tree, holding a hook and a
       `core.fsmonitor` setting, the signing calls run neither and write no token into it.
 - [ ] 2.7 Test on a real clone that fetches through `gitEnv` with a token: after the clone and a
       later fetch, `<tree>-git/config` holds no credential helper and no token, and no remote
@@ -229,11 +230,12 @@
       gitlink appears in the status read; and a second staging of a moved
       submodule, whose own configuration defines a filter, does not run the filter.
 - [ ] 3.2 Before every read or staging of the tree, the Igor waits for every model step started so
-      far to exit, and then kills every process the worker user owns (4.1). It then runs 3.3's
-      checks and stages the changed paths in its own index. After the last model step and the last
-      staging, it writes that tree with `git write-tree` into its own git directory, makes 2.5's
-      trailers against it, runs #189's checks where they exist, kills every process the worker
-      user owns again, and publishes that tree object.
+      far to exit, and then, under `serve`, kills every process the worker user owns (4.1). It then
+      runs 3.3's checks. For a staging, it then adds the changed paths to its own index; `git add`
+      opens the files without repeating those checks. After the last model step and the last
+      staging, it writes the staged tree from its own index, with `git write-tree`, into its own git
+      directory, makes 2.5's trailers against it, runs #189's checks where they exist, under `serve`
+      kills every process the worker user owns again, and publishes that tree object.
 - [ ] 3.3 `changes()` refuses a path that has a link among its directories, checking each
       component with `lstat`. A changed path that is itself a link is read with `readlink` and
       published as a link, on #137's code (0.4). `changes()` opens files with `O_NOFOLLOW` and

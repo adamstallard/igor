@@ -72,11 +72,11 @@ Terms used below:
    reaches the artifact. Issue #204 orders #137 to be built and archived before this change, so
    the spec has no rule for a build that lacks #137 (task 0.4).
 10. **Every `claude -p` in the worker's tree runs as the worker user, and the Igor reads the tree
-    only while none of them runs, after killing every process the worker user owns**. The Igor may
-    read between steps because it stages between them (decision 32); the kill is decision 27. The
-    model steps include #153's (`signed-publishing`) prose pass and bug hunt, which run repository
-    code such as `npm test` and edit the tree. The link checks and every read and staging come only
-    after every model step started before them has exited.
+    only while none of them runs. Under `igor serve` it first kills every process the worker user
+    owns**. The Igor may read between steps because it stages between them (decision 32); the kill
+    is decision 27. The model steps include #153's (`signed-publishing`) prose pass and bug hunt,
+    which run repository code such as `npm test` and edit the tree. The link checks and every read
+    and staging come only after every model step started before them has exited.
 11. **`skills_dir` (#174) joins the start check's write probe**. As the worker
     user, the check tries once to create and delete a file there, and refuses to start if it can.
     The worker never needs to write there.
@@ -270,15 +270,19 @@ Terms used below:
     failed worker spawn is a condition on its instance*, *A sudoers condition clears only on a
     passing check at a cycle's start*, which is an exception to the in-force rule on the cooldown and
     probe, and *A cycle-start check is logged only where it clears the condition*, built in task 0.3.
-32. **The Igor may stage more than once, but every staging follows the kill and the checks, and
-    both trailers bind the last staging**. A staging comes only after every model step started
-    before it has exited, the Igor has killed every process the worker user owns, and the link and
-    hard-link checks have passed. `Prose:` and `Bug-hunter-Tree:` name the tree of the last
-    staging, which the Igor publishes. Under #153 the Igor stages before prose's first call, which
-    lists what the prose pass must rewrite, again after the prose pass, so the cold read reads its
-    edits, and again after the answers to the cold read; #153 cites this change for the kill and
-    the checks. *Rejected:* staging once, after the last model step, which forbids #153's first
-    staging and cannot hold, since the answers to the cold read come after it.
+32. **The Igor may stage more than once, but every staging follows the checks and, under `igor
+    serve`, the kill, and both trailers bind the last staging**. A staging comes only after every
+    model step started before it has exited, under `igor serve` the Igor has killed every process
+    the worker user owns, and the link and hard-link checks have passed. `git add` then opens the
+    files without repeating the checks. Under `igor run`, which has no kill by user, a command the
+    worker left running could change a file in between; that risk is accepted (design, *Risks*).
+    `Prose:` and `Bug-hunter-Tree:` name the tree of the last staging, which the Igor publishes.
+    Under #153 the Igor stages before prose's first call, which lists what the prose pass must
+    rewrite, again after the prose pass, so the cold read reads its edits, and again after the
+    answers to the cold read; #153 cites this change for the kill and the checks. *Rejected:*
+    staging once, after the last model step, which forbids #153's first staging and cannot work: the
+    cold read reads a staged tree, and the model steps that answer it edit the tree after that
+    staging.
 33. **The Igor's git calls and the signing scripts run with `GIT_CONFIG_NOSYSTEM=1` and
     `GIT_CONFIG_GLOBAL=/dev/null`, and Git LFS repositories are not supported until a later change
     defines filters the Igor trusts**. A worker's `.gitattributes` can name a filter the service
@@ -621,7 +625,8 @@ that doesn't depend on Claude Code enforcing anything.
   A path beneath a link, or a changed file with more than one hard link, stops any run, even one
   that lost its claim. It publishes a changed link or gitlink as #137 does (decisions 9 and 13).
   These checks, and every read and staging, come only after every model step started before them
-  has exited and the Igor has killed every process the worker user owns. The Igor makes #153's
+  has exited and, under `igor serve`, the Igor has killed every process the worker user owns. The
+  Igor makes #153's
   trailers against the last staging with the signing scripts from `skills_dir`, records that tree,
   runs #189's checks, and publishes the recorded tree.
 - **A kill, a release and the startup sweep act as the worker user** where the worker's processes
