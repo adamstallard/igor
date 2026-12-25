@@ -38,9 +38,10 @@ run only to show what it would do, SHALL record none.
 
 ### Requirement: A triage refusal is recognised from a provider-filled field
 
-A triage call SHALL count as refused where it returned no verdict, and the recogniser a refused run
-uses finds a usage limit in a field the provider filled. A 429 status SHALL count as a usage limit.
-A limit named only in the call's result text SHALL NOT count.
+A triage call SHALL count as refused where it returned no verdict and a field the provider filled
+would make a run with the same envelope count as stopped by a usage limit. A 429 status is such a
+field. A limit named only in the call's result text SHALL NOT count, and neither SHALL one in an
+envelope whose `is_error` is `false`.
 
 #### Scenario: Prose alone records nothing
 
@@ -60,6 +61,16 @@ A limit named only in the call's result text SHALL NOT count.
 - **WHEN** a triage call returns no verdict, and its envelope has a 429 status and no `is_error` field
 - **THEN** the call counts as refused, as a run with that envelope does
 
+#### Scenario: An envelope that says the call succeeded is no refusal
+
+- **WHEN** a triage call returns no verdict, and its envelope has a 429 status and `is_error: false`
+- **THEN** the call does not count as refused, and no observation is recorded
+
+#### Scenario: A 429 written as text counts
+
+- **WHEN** a triage call fails, and its envelope gives the status as the text `"429"`, not a number
+- **THEN** the call counts as refused, as a run with that envelope does
+
 #### Scenario: A call that returned a verdict was not refused
 
 - **WHEN** a triage call returns a verdict, and a field the provider filled in its envelope names a
@@ -70,7 +81,7 @@ A limit named only in the call's result text SHALL NOT count.
 
 A cycle's model stage SHALL make no further triage call once one is refused, whether or not a seat
 was named for it. The stage SHALL record at most one observation of the refusal, without reading the
-log first.
+log first. After a call that fails for any other reason, the stage SHALL go on to the next candidate.
 
 #### Scenario: Many refused calls record one row
 

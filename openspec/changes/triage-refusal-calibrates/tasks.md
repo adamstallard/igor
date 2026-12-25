@@ -10,10 +10,12 @@
 - [ ] 1.2 `parseEnvelope` admits each under the discipline already stated there — the type it
       claims or absent, never coerced — and its doc comment says the boundary now passes
       classification inputs as well as the arithmetic it was written about
-- [ ] 1.3 Tests: a wrong-typed `api_error_status` is dropped rather than admitted; the existing
-      `result` / `costUsd` / `isError` behaviour is unchanged; a successful call carrying a
-      limit in a provider-filled field records nothing; a call with a 429 status, no `is_error` and
-      no verdict counts as refused
+- [ ] 1.3 Tests: an `api_error_status` that is a number or a string is admitted as it is, so a 429
+      held as text counts, and one of any other type is dropped; a call with a 429 status,
+      `is_error: false` and no verdict is not counted as a refusal; the existing `result` /
+      `costUsd` / `isError` behaviour is unchanged; a successful call carrying a limit in a
+      provider-filled field records nothing; a call with a 429 status, no `is_error` and no verdict
+      counts as refused
 
 ## 2. One recogniser, reached from triage
 
@@ -80,8 +82,7 @@
 ## 6. At archive
 
 - [ ] 6.1 Move design.md's *Decisions* into `openspec/specs/seat-budget/decisions.md`, as Rationale
-      entries for the requirements they explain and a Constraint entry for §6.3's rule that only a
-      reserved seat depends on the stream for a reading.
+      entries for the requirements they explain.
       [#143](https://github.com/adamstallard/igor/pull/143) creates that record, so the move waits
       for it rather than creating a competing file. Archive this change after #143 and
       [#99](https://github.com/adamstallard/igor/pull/99), because this change's requirements cite

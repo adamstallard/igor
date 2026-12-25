@@ -31,11 +31,12 @@ stream too. In §6.3 only a reserved seat, one that keeps part of its usage for 
 the stream: with no stream reading, Igor starts no work on it. The event's `rejected` shape has not been captured;
 issue #57 waits for a capture.
 
-**Triage does not see the event today.** `runClaude` in `src/triage.ts` passes
-`--output-format json`, with no `stream-json` and no `--verbose`, so it gets one terminal envelope
-and no event lines. Whether that envelope repeats a `rate_limit_info` field, as a worker's
-terminal `result` event does, has not been measured; task 1.1 lets the field through the envelope
-boundary when it is present.
+**Triage does not see the event today.** `runClaude` in `src/triage.ts` passes `--output-format
+json`, with no `stream-json` and no `--verbose`, so it gets one terminal envelope and no event
+lines. The envelope of a call that was not refused carries no `rate_limit_info` field (#143's task
+11.1, Claude Code 2.1.358, 2026-12-25). Whether a refused call's envelope carries one has not been
+measured; task 1.1 has `parseEnvelope`, which drops every field it does not name, keep this one
+where it is present.
 
 **Once the gate reads the stream from worker runs**, a seat nearing exhaustion can be known before
 triage spends on it, so the case this change covers (the gate named a seat and was wrong) should
@@ -61,9 +62,11 @@ The row names the session or the week, decided from the reset as `limitWindow` d
 run: the week where the reset is more than five hours away, and otherwise the session, and never a
 window scoped to one model. So the gate, reading that row, keeps all work off the seat, whichever
 model the work uses, as a refused run's row does. Igor tracks no separate limit on one model: the
-only one seen is on a model Igor doesn't run, and #143 drops its rules about one. *Rejected:*
-recording `TRIAGE_MODEL`, or a model the refusal names, on the row, which would feed a limit nothing
-reads.
+only one seen is on a model Igor doesn't run, and under #143 no budget decision reads one.
+`seat-budget` requires an observation of a window scoped to one model to record that model. A
+refusal's row is not such an observation, because a refusal does not say which window was full, and
+Igor works that out from its reset time. *Rejected:* recording `TRIAGE_MODEL`, or a model the
+refusal names, on the row, which would feed a limit nothing reads.
 
 ### Every 429 counts as an exhausted window
 
@@ -143,16 +146,20 @@ allows.
 ### Where these go at archive
 
 The reasoning above with evidence belongs in `seat-budget`'s decision record, as Rationale entries
-for the requirements it explains and a Constraint entry for §6.3's rule that only a reserved seat
-depends on the stream for a reading. [#143](https://github.com/adamstallard/igor/pull/143) creates that
+for the requirements it explains. [#143](https://github.com/adamstallard/igor/pull/143) creates that
 record. Task 6.1 moves the reasoning there, at archive.
 
 ## Open Questions
 
-Two facts are unmeasured, and the spec waits for neither:
+Three facts are unmeasured, and the spec waits for none of them:
 
+- **What a real usage-limit refusal's envelope holds** (#57). None has been captured, so nobody
+  knows whether even one of the fields the recogniser reads names the limit. Where none does, the
+  call is an ordinary failure: the stage goes on to the next candidate, and Igor records no
+  observation and keeps no envelope.
 - **Whether a 429 can be a transient throttle** (task 5.3). Until it is known, every 429 counts as an
   exhausted window, and *Every 429 counts as an exhausted window* above says what a wrong guess costs.
-- **Whether triage's envelope carries `rate_limit_info`** (#143's task 11.1). Task 1.1 admits the
+- **Whether a refused triage call's envelope carries `rate_limit_info`.** The envelope of a call that
+  was not refused carries none (#143's task 11.1). Task 1.1 admits the
   field where it is present, and where it is absent the recogniser has the envelope's other limit
   fields, such as `api_error_status`.
