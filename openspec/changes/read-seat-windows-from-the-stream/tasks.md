@@ -28,31 +28,27 @@
       `igor budget` says that nothing has read it
 - [ ] 1.2 Keep the capture as a test fixture beside the 2026-09-27 one from §6.3.3, so the parser
       is tested against what the provider sent rather than what was guessed
-- [ ] 1.3 Check that fullness does not fall within an instance: compare the successive readings of
-      one window instance across several runs on one seat, and record in seat-budget's decision
-      record whether any later reading is lower. If one is, report it to the owner: the gate then
-      admits work that the older, higher reading would have held back, since *A newer reading of an
-      instance replaces an older one* follows the newer reading. It does not follow the newer
-      reading where the older one is at 100% or reports extra usage: either shuts the window
-      until the window resets
 - [ ] 1.4 Capture an event with `isUsingOverage: true`, and record what it means beside
       `overageStatus` and `overageDisabledReason` in seat-budget's decision record, under *A seat
       spending extra usage has no headroom*. Task 4.2 is not built until this confirms the flag
       means extra usage is being spent; if it means something else, 4.2 reads the field that does.
+      Task 6.1 does not wait for this: it stops probes on a flagged seat from the start.
       If there is still no capture when the rest of phase two, this change's implementation, is
       built, file *A seat spending extra usage has no headroom* as a follow-up issue, move the
       requirement out of this change's `seat-budget` delta, and tick 4.2 and this task with a
       pointer to the issue. Move to that issue, too, what other requirements say about extra usage: in
-      `seat-budget`, *A newer reading of an instance replaces an older one*, *A shut window, or a
-      seat at its own line, holds a seat probe off* and *A role has a seat it can spend when the gate would choose
-      one now*
+      `seat-budget`, *A newer reading of an instance replaces an older one* and *A role has a seat it can spend when the gate would choose one now*. *Extra usage holds a
+      seat probe off* stays in this change
 - [ ] 1.5 Capture a `rejected` event from a real refusal (#57), worker run and triage call, and
       check *A refusal the stream reports is not recorded twice*, *A refusal no stream row records
       comes from the envelope* and 3.3 against it, including which window a per-model refusal names
-- [ ] 1.6 Once 1.3 confirms that no later reading of an instance is lower, close issue #69, which
-      asks how old a reading may be before the line distrusts it, with this change's reasoning: a reading bounds its window from below until its reset, so it needs no
-      age limit (*A reading bounds its window from below until the window resets*), and remove the *Still open* line naming #69 from `docs/architecture.md` §6.3.4.
-      If 1.3 finds a lower reading, leave #69 open
+- [ ] 1.6 Once sections 4, 6 and 7 are built, close issue #69, which asks how old a reading may be before
+      the line distrusts it, with this change's reasoning. A reading needs no age limit. The provider
+      sometimes returns a seat's usage to 0 before the window's reset. Until it does, the window is
+      at least as full as the reading says. Once it has, an old reading
+      overstates the use, so it can hold a seat back but never overspend it, and a held seat is
+      probed every hour (*A seat held by a reading is probed once an hour*). Remove the *Still
+      open* line naming #69 from `docs/architecture.md` §6.3.4
 - [ ] 1.7 Check that a seat's reading counts its owner's own use: probe a seat, spend from it in
       the owner's own session on another device, probe again, and record whether the second
       reading rose by that spend. Record the result as Evidence on seat-budget's *A worker run's
@@ -117,21 +113,27 @@
 ## 4. Feeding the gate and the report, in `src/capacity.ts`
 
 - [ ] 4.1 `capacityFor`, `resetAnchor` and `spentFor` read stream rows through their existing
-      newest-wins paths; add no selection rule. Test that a stream row newer than a `/usage` row
-      supersedes it, and that the run's own spend is excluded from the numerator by `at`
+      newest-wins paths. Change `spentFor`, which today holds a row at 100% until its reset whatever
+      came later: a row at 100% holds only while no row of the same window and model scope has a
+      later `at`, and of two rows with one `at` the higher figure counts as the later (*The newer of
+      two readings is the one taken later*). Never order rows by their place in the log. Test that a
+      stream row newer than a `/usage` row supersedes it, that a lower row newer than a refusal
+      lifts it, that a lower row taken before the refusal and recorded after it does not, and that the
+      run's own spend is left out of the capacity estimate's spend by `at`
 - [ ] 4.2 A row with `isUsingOverage: true` for the window its event's `rateLimitType` named is
-      treated by `spentFor` like a row at 100%: no headroom in that window until its reset, with
+      treated by `spentFor` as shutting that window until its reset, whatever a newer row says, with
       its own reason, once 1.4 has confirmed the flag. The same flag on the event's other row
       shuts nothing. Tests: passed over
       while unexpired, usable after the reset with nothing run, a session overage leaves the week
       bounded as before
-- [ ] 4.3 Reporting presents an unexpired reading as a lower bound with its time, and a reading past
+- [ ] 4.3 Reporting presents an unexpired reading with its time, and a reading past
       its reset as not bearing on the present. Tests for both
 - [ ] 4.4 Hand the gate, per seat and window, the newest unreset all-models observation of any
-      source, with its `resetsAt`, or the older one that shuts the window until its reset (*A
-      reading that shuts its window is the one checked until the reset*), as a new field on
+      source, with its `resetsAt`, or the older one that shuts the window over it (*A full model's
+      week shuts the week over newer readings of the whole week* and *A seat spending extra usage has
+      no headroom*), as a new field on
       `SeatBound` (`src/capacity.ts:419-442`) or a new type beside it. A refusal row counts as
-      100% until its reset, whatever model it carries: a refused worker run's row, which #39
+      100%; one that carries a model does so until its reset or a newer, lower row of that model. Refusal rows are a refused worker run's row, which #39
       added, and #75's row for a refused triage call. That is the gate's only input for the line;
       the capacity half stays for the report. Test that a seat whose runs carry no events keeps
       its older unreset readings until they reset, and has none after
@@ -195,16 +197,17 @@
       record both in seat-budget's decision record, under *A seat nothing has read is probed on
       the Igor server with its own token*. If it gets no event, the probe is a question for the
       owner
-- [ ] 6.1 In the serve loop, select the seats to probe: the deployment declares seats; some window has no unexpired `usage` or `stream` observation; no unexpired row at
-      100%; no unexpired overage reading for the window its `rateLimitType` names; no window whose
-      newest unreset reading is at or past that window's line (7.1), computed with the seat's own
-      reserve, since a probe is made for no role (the crossing probe of 6.8 checks the role's line
-      instead); no probe of it recorded by any Igor in the last hour; no
+- [ ] 6.1 In the serve loop, select the seats to probe: the deployment declares seats; a probe is due, because some window has no unexpired `usage` or `stream` observation, or the gate holds the seat for
+      this process's role on a reading at 100% or at or past the line (*A seat held by a reading is
+      probed once an hour*), or task 6.7 (an open credential condition) or 6.8 (the crossing) asks
+      for one; no unexpired reading with `isUsingOverage: true` holds the seat, as *Extra usage
+      holds a seat probe off* says; no probe of it recorded by any Igor in the last hour; no
       probe of it this process started still running; and every probe of it in the last five
-      hours got an event or was answered with an authentication failure. Where one
-      of these conditions holds a probe off, make the probe as soon as none does (*A seat probe
+      hours got an event, was refused for a usage limit or was answered with an authentication failure. Where a
+      probe is due and one of the other conditions is not met, make the probe once all are met (*A seat probe
       that was held off is made once nothing holds it off*). Build
-      the overage exclusion only once 1.4 confirms what `isUsingOverage` means. Skip a seat
+      the overage exclusion on the flag without waiting for 1.4: if the flag means something else,
+      the cost is a seat not probed until a window resets, where a wrong probe could cost money. Skip a seat
       whose token is not available. Until #171's code lands, also skip a seat that names no
       token. #171's code refuses such a seat, so this second skip never fires after that. #175's
       task 1.10, which removes the live `/usage` read, removes this second skip too; task 16.4
@@ -231,9 +234,10 @@
 - [ ] 6.4 Tests: a reserved seat with no reading is probed once; a probe
       that a limit held off is made as soon as no limit holds it off; the probe runs with an empty `HOME`, the
       cheapest model, the trivial prompt and no tools; a seat with both windows unexpired
-      is not probed to read it; a probe this process started and is still running is not doubled; a refused or overage seat is not until the reset; a seat whose week reading is past
-      the week's line is not though its session reading has expired, and is once the line has
-      risen past the reading; the hourly bound and the
+      is not probed to read it; a probe this process started and is still running is not doubled; an overage seat is not probed until the reset; a refused seat, and one whose reading is past
+      its line, are each probed once an hour, and a lower reading from that probe lets work start;
+      a refused seat whose probe is refused again stays shut and is probed again an hour later, with no five-hour back-off;
+      the hourly bound and the
       five-hour back-off hold; a probe's cost is recorded as a probe; a probe with no event
       records nothing and is not retried in a loop; another Igor's probe within the hour holds
       this one off; the probe's cost appears in `igor budget`'s spend; the probe runs from an
@@ -245,7 +249,7 @@
       reworded**
 - [ ] 6.6 Build the probe's intervals as constants, not configuration (*A seat probe's intervals
       are fixed in code*): at most one probe per seat per hour, and the
-      five-hour back-off, with its two exceptions (6.7). Test
+      five-hour back-off, with its exceptions (6.7 and a probe refused for a usage limit). Test
       that a seat declaring `probe_interval_minutes` is refused as an unknown key
 - [ ] 6.7 A probe answered with an authentication failure (401) appends its row to
       `executions.ndjson` as a `check` row of `seat:<id>:credential`
@@ -258,8 +262,8 @@
       condition not holding (`met: false`), which clears it. A 401 is not "no
       event": the five-hour back-off does not follow it, nor does it follow any probe of a seat
       whose credential condition is open. A seat whose credential condition is open is selected by
-      6.1 as a clearing check whatever its readings, still under the hourly limit and the refusal,
-      overage and line exclusions. Tests: a 401 records one occurrence and no reading, and enough of them open the condition; a 401
+      6.1 as a clearing check whatever its readings, still under the hourly limit and the overage
+      exclusion. Tests: a 401 records one occurrence and no reading, and enough of them open the condition; a 401
       while the condition stops the seat is no occurrence and enters no judgement; no probe
       appends a probe row; a success clears it and records its reading; a stopped seat is not re-probed within the hour; a stopped
       seat's probe that errors is followed by another after an hour, not five. A report of when
@@ -272,10 +276,9 @@
       and selects it for a probe (6.1); the next gate call decides on the probe's reading. A probe
       made at the crossing that records nothing leaves the gate deciding on the old reading,
       without waiting for another probe. A seat that names no token, or one that is not available, gets no probe, and the gate decides on its old reading too.
-      A probe made within the hour before the crossing that recorded an observation leaves the
-      seat held, not drawn on, until the hourly limit (6.6) allows the crossing probe. One that
-      recorded no observation counts as the crossing probe: at the crossing the gate decides on
-      the old reading, and the five-hour back-off after that probe does not hold the seat. An
+      A probe made within the hour before the crossing counts as the crossing probe, whatever it
+      recorded: the gate decides on the newest reading, and the five-hour back-off after that
+      probe does not hold the seat. An
       earlier probe that recorded no observation does not count, so the seat stays held until
       that back-off allows the crossing probe. Tests: the scenarios of *A seat is probed at its
       crossing before it is drawn on again* and of *A crossing probe that reads nothing leaves the
@@ -339,8 +342,8 @@
       no-figure branch and `remainingUsd`. A window is
       blocked when its newest unreset reading (4.4) is at or past its line, with a reason naming
       the reading, its time and the line. A window with no unreset reading is blocked only where
-      `r` > 0, with its own verdict and reason, not `no-figure`. A refusal (`bound.spent`) still
-      blocks as it does, and its reset still reaches the handoff
+      `r` > 0, with its own verdict and reason, not `no-figure`. A refusal (`bound.spent`) blocks
+      until its reset or a newer reading that lifts it (4.1), and its reset still reaches the handoff
 - [ ] 7.3 **Live path.** The live `/usage` read stays (task 9.1) until #175 (`worker-user`), the
       first change built after #171's code lands, removes it in its task 1.10. Replace today's fixed reserve line
       with the line of *The reserve is untouchable*, which rises toward the reset, in `seatStatus`
@@ -576,8 +579,9 @@ in `openspec/specs/stuck-conditions/spec.md`.
       spend with no seat behind it does not happen*, which allows no probe; two `work-triage`
       passages that treat a seat with no capacity figure as unusable; and the `stuck-conditions`
       scenario 15.3 names. Igor's code does not read the specs, so the gap changes no behaviour.
-      `role-config`'s two lists of a role file's keys do not name `reserve` until #153, which
-      adds it to both, archives. A third `work-triage` passage, in *An item handed back is not re-worked until
+      `role-config`'s two lists of a role file's keys do not name `reserve`. This change's
+      *A role's reserve is raised by inheritance and never lowered* declares it, and #140's *A role file
+      accepts each key a capability declares* accepts a key so declared, so neither list needs it. A third `work-triage` passage, in *An item handed back is not re-worked until
       something answers*, says "a capacity never observed". #141 replaces that requirement:
       before this change archives, check that #141's copy says "a seat nothing has read" there.
       Before archiving, check too that #171's copies of *Seats are named configuration entities

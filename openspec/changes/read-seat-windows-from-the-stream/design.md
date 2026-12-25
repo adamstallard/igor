@@ -5,17 +5,10 @@
 Each fact below is measured by the task named. Until then, the software does what its fallback
 says.
 
-- **Whether fullness can fall within one instance of a window** (task 1.3). The answer changes
-  no rule: the gate follows the newer of two readings of one instance, even a lower one (*A newer
-  reading of an instance replaces an older one*). That requirement has two exceptions. A reading
-  at 100% shuts its window until that window resets, and so does a reading that reports extra
-  usage, once task 1.4 lets that rule be built. Issue #69 asks how old a reading may be before
-  the reserve line stops trusting it. Task 1.6 closes issue #69 once task 1.3 finds no lower
-  later reading, since a reading whose window's fullness cannot fall is a lower bound however
-  old it is.
 - **What `isUsingOverage: true` means** beside `overageStatus` and `overageDisabledReason`
-  (task 1.4). No capture holds a true value. Until one does, the overage rule and the probe's
-  overage exclusion are not built, so a seat spending extra usage is treated like any other. If
+  (task 1.4). No capture holds a true value. Until one does, the gate does not act on the flag,
+  so work still starts on a seat spending extra usage. The server does act on it: it makes no seat
+  probe on such a seat. If
   there is still no capture when the rest of this change's implementation is built, whoever does
   task 1.4 moves *A seat spending extra usage has no headroom* out of this change into a follow-up
   issue.
@@ -43,8 +36,10 @@ says.
 - **Whether the stream ever reports one model's weekly window** (task 1.5). No capture holds one.
   This change builds the per-model scenarios of *A worker run's rate-limit event is recorded as a
   reading of the seat that paid*, and they fire only once the stream reports such a window. A
-  refusal of one model's weekly window stops all work on the seat until its reset, as *The line
-  is checked against the newest unreset reading, a refusal included* says.
+  refusal of one model's weekly window stops all work on the seat until that week resets or a newer
+  reading of it shows room, as *A full model's week shuts the week over newer readings of the
+  whole week* says. A probe on the cheapest model may never report that week, so such a seat may
+  stay shut until the reset even after the provider returned its usage to 0.
 - **Whether triage's `--output-format json` envelope carries the reading as `rate_limit_info`**
   (task 11.1). Until it is known, a triage call yields no reading. Its only observation from
   triage is the row that #75's code records for a refused triage call.

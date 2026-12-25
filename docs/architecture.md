@@ -1258,8 +1258,9 @@ This removes the machinery a stored reading would need. There is no cap in dolla
 because the comparison happens in percent — the unit the provider actually reports. A live read
 keeps no reading that could go stale. The stream readings of §6.3.3 are stored, and the gate
 trusts an old one until its window resets, with no age limit: assuming a window's usage never
-goes down before its reset, which is not yet measured, an old reading can only understate how
-full the window is now. And there is no way to read one seat and record it
+goes down before its reset, an old reading can only understate how full the window is now. The one
+known exception is a free reset, by which the provider returns the usage to 0 early; a seat that an
+old reading holds is therefore read again every hour (§6.3.4). And there is no way to read one seat and record it
 against another, because the figure comes from that seat's own credential: a seat naming a
 token that is unavailable is reported unreadable rather than falling through to whatever login
 is ambient.
@@ -1430,8 +1431,7 @@ may raise the reserve it inherits, never lower it.
   Capacity figures are only a display in `igor budget`.
 - **A capacity figure before a reserved seat may start.** A reserved seat with no unreset
   reading is not admitted. The server that runs the Igors reads it first with a probe: one minimal
-  call on the seat's own token. No probe is made on a seat already at its line, since a probe
-  spends some of the seat. A seat whose effective reserve is 0 has a line of 100% throughout, so it needs no
+  call on the seat's own token. A seat whose effective reserve is 0 has a line of 100% throughout, so it needs no
   reading to be admitted.
 - **A reserve that decays on a schedule of its own.** The line narrows the reserve in both
   windows, the week included, all the way to the reset.
@@ -1446,15 +1446,19 @@ runs; a coordination marker is taken up once a reserved seat is actually shared 
 
 **A refusal counts as a reading.** When the provider refuses a run for a usage limit, Igor records
 the refusal, from the run's envelope as #39 built, as a 100% observation of the refused window
-until that window resets. The gate checks it against the line as it checks any reading. Unlike a
-stream reading, it needs no `rate_limit_event`.
+until that window resets or a newer reading shows room. The gate checks it against the line as it
+checks any reading. Unlike a stream reading, it needs no `rate_limit_event`.
+
+**A seat that a reading holds is probed once an hour.** The provider sometimes returns a seat's usage
+to 0 before the window's reset. Nothing else runs on a refused seat, or on one at its line, so only
+a probe can notice. A seat spending extra usage is not probed, because the probe could cost money.
 
 **A probe counts toward and clears the seat's credential condition.** That condition,
 `seat:<id>:credential`, is rebuilt from the execution log, and a run the provider refuses for its
 credential counts toward it too. A probe that gets a 401 counts as one occurrence, and the
 condition opens once occurrences reach the recurrence threshold of #101 (`condition-backoff`, the
 rules for stuck conditions), provisionally 3. A probe that succeeds clears it at once. Probes are
-made on seats with no unexpired reading, on seats whose line has risen past their last reading, and on seats
+made on seats with no unexpired reading, on seats that a reading holds, and on seats
 whose credential condition is open, so a revoked seat
 no run reaches is still reported out of rotation, and clearing it takes no work item, unlike the
 usual route, which lets one work item through after a cooldown to test the condition.
@@ -1462,9 +1466,10 @@ usual route, which lets one work item through after a cooldown to test the condi
 **A handoff for a window the line has shut states the crossing, marked approximate.** The line
 rises as the window runs down, so a reading `u` below 1 is under the line again once
 `remaining < (1 − u) ÷ r`. At reserve 0.3, a reading of 85% is shut until halfway through the
-window, and only a reading of 100% waits for the reset. The handoff states that crossing, not the
-reset, and marks it approximate, because a reading is a lower bound until its reset and the seat
-can be back later than the crossing, never earlier (#74).
+window. The line reaches a reading of 100% only at the reset. The handoff states that crossing, not
+the reset, and marks it approximate. The seat can be back later, because the window may be fuller
+now than the reading says. It can be back earlier only where the provider returned the usage to 0
+before the reset (#74).
 
 **Window lengths are constants.** The provider publishes them: a session lasts 5 hours from its
 first use, and a week lasts 7 days on a fixed schedule. Igor doesn't measure either, so if the
@@ -1472,7 +1477,8 @@ provider changed one, the line would be wrong until the constant was changed.
 
 **What losing the stream costs.** A seat whose reserve is 0 is admitted with no reading, so if
 the `rate_limit_event` stops arriving, only reserved seats stop. A refusal is still recorded from
-the run's final result without the stream, so a refused seat still stops until its reset.
+the run's final result without the stream, so a refused seat still stops until its reset, or until a probe
+reads room on it.
 
 **Still open.** How old an unreset reading can be before the line distrusts it (#69).
 

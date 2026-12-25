@@ -419,7 +419,8 @@ pool engineering: fleet-1 has 83% of the session left below its line
 
 - **used** — the seat's most recent reading of that window, everything its owner uses included.
   A seat whose token `/usage` answers with windows is read live; any other seat shows the last
-  reading a worker run or the server's probe reported, which stands until the window resets.
+  reading a worker run or the server's probe reported, which stands until a newer one or
+  the window's reset.
 - **reserve** — what Igors leave for the seat's owner, so you never sit down to find your
   capacity spent: a share of the window still to come
   ([below](#the-reserve-as-a-line-that-moves-toward-the-reset)). Dedicated seats reserve nothing
@@ -428,13 +429,15 @@ pool engineering: fleet-1 has 83% of the session left below its line
   the reset.
 - **headroom** — the gap between the reading and the line. A seat is usable only when **both**
   windows have some: the session limit bites first, the weekly one bites longest.
-- **wk:** rows — per-model weekly limits, shown for a seat read live. Igor does not enforce these,
-  and shows them so that a fleet concentrated on one model does not exhaust a limit nothing
-  reported.
+- **wk:** rows — per-model weekly limits, shown for a seat read live. Below 100% they are
+  for information only: they show a fleet that runs mostly on one model how close it is to that
+  model's limit. At 100% an Igor starts no new work on the seat.
 - **the tail of each row** — what state that window is in, and what the reading rests on. A
   credential that cannot be read wants its token fixed. A window nothing has read wants a reading,
   which the next worker run or the server's probe takes. A window the provider refused wants its
-  reset. A window below its line, or a seat holding back at it, needs nothing. A reading carries its source and when it was taken, because a reading from an hour ago and one
+  reset. A window below its line, or a seat holding back at it, needs nothing from you. The server
+  probes a refused seat, and one holding back, once an hour, in case the provider reset its usage
+  early. A reading carries its source and when it was taken, because a reading from an hour ago and one
   from a day ago are not the same claim. A capacity in dollars, where one has been derived, is
   shown there as information and decides nothing.
 

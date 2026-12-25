@@ -39,6 +39,21 @@
   Evidence: the provider's warning, in an event captured from a `claude -p` run on a seat with 86% of its week's limit used, named 75% as the threshold passed, [docs/architecture.md §6.3.3](../../../docs/architecture.md#633-a-seat-token-is-measured-from-the-workers-own-stream)
   Evidence: a seat at 43% of its session and 11% of its week got an event, captured on 2026-10-11, [the capture](https://github.com/adamstallard/igor/blob/87af19b2120fffc133e56780b58fbe4718faade2/openspec/changes/read-seat-windows-from-the-stream/captures/2026-10-11-one-call.jsonl)
   Evidence: a call from empty directories with only the seat's token and no tools, made without the `--setting-sources` and `--strict-mcp-config` arguments that a probe also passes, got an event and cost $0.00059 on haiku, measured on Claude Code 2.1.303 on 2026-10-18, [the measurement](https://github.com/adamstallard/igor/blob/6ce1c6e1a5bbe7434bcb7dcf4d84999471c34aa7/openspec/changes/read-seat-windows-from-the-stream/design.md)
+- **Rationale: A seat held by a reading is probed once an hour.**
+  The provider sometimes returns a seat's five-hour or seven-day usage to 0 while the window keeps
+  its reset time. Nothing runs on a seat that a reading holds, so without a probe that seat would
+  sit idle until the reset, up to a week, with room on it. The probe is hourly even where the
+  provider refuses it for a usage limit, because a refusal answers the question: the window is still
+  full. A probe that fails in any other way without an event answers nothing, so the five-hour
+  back-off still follows it, and usage returned to 0 can then go unseen for that long. What a refused
+  probe costs has not been measured.
+  Known limits: a seat at 100% whose account allows extra usage, and whose readings do not yet
+  report any, can spend a probe's cost as extra usage. That probe's reading then reports extra usage, and no further
+  probe is made until the window resets. A refusal read from a run's envelope names no model, so one that
+  was of a single model's week can be lifted by a reading of the whole week; the next run on that
+  model is then refused again. After such a return to 0 the reported capacity is too high until the window
+  resets, since it counts the spend from before it; no gate reads that figure.
+  Evidence: the repository's owner checked that Claude reports the lower usage after a free reset, [#143](https://github.com/adamstallard/igor/pull/143)
 - **Rationale: A window's length and schedule are fixed in code.**
   The provider publishes both lengths and both schedules, so Igor makes no call to measure them.
   This is a known limit: if the provider changed a window's length, Igor would not notice, and its

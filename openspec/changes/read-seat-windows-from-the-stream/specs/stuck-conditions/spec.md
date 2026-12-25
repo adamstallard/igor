@@ -2,11 +2,10 @@
 
 ### Requirement: A seat probe counts toward its seat's credential condition, and clears it when it gets an event
 
-While a seat's credential condition does not stop the seat, a seat probe refused for authentication
-SHALL count as one recorded occurrence of `seat:<id>:credential`, as a refused run does. It counts
-even though other occurrences are causes of a handoff and a probe hands nothing off. A seat probe
-that gets a `rate_limit_event` SHALL clear the seat's open credential condition at once, with no
-cooldown or item to test it.
+While a seat's credential condition does not stop the seat, a seat probe, as `seat-budget` defines
+it, refused for authentication SHALL count as one recorded occurrence of `seat:<id>:credential`, as
+a refused run does, although a probe hands nothing off. A seat probe that gets a `rate_limit_event` SHALL clear the seat's open
+credential condition at once, with no cooldown or item to test it.
 
 #### Scenario: A seat probe's refusal counts as a refused run
 
@@ -51,8 +50,8 @@ SHALL name that probe instead.
 
 #### Scenario: An excluded seat reports its cooldown
 
-- **WHEN** a seat that names a token has an open credential condition, and a refusal of its week
-  excludes it from probes
+- **WHEN** a seat that names a token has an open credential condition, and a reading that reports
+  extra usage excludes it from probes
 - **THEN** a report of when the condition will next be tested names the end of its cooldown
 
 ### Requirement: A seat probe writes no probe row
