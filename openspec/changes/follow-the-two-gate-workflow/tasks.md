@@ -10,10 +10,6 @@ Code is cited by file and name; line numbers drift.
       and dismissed reviews, and that `commit { oid }` names the commit each review was submitted
       against. The `commit { oid }` half was measured on 2026-12-05 (`design.md`, *Measured*);
       the rest needs an approval by someone other than the pull request's author
-- [ ] 1.4 Try to create a draft pull request in a private repository whose owner is on GitHub's free
-      plan. Where GitHub refuses it, record the error, so that 13.39 can tell it from any other
-      refusal. Where GitHub creates it, no refusal is left to build for: ask the repository's
-      owner whether the drafts rules 13.39 lists go, before building any of it. `design.md` holds what is assumed until then
 - [x] 1.3 Confirm that `Answers #n` in a pull request body closes nothing on merge, and still
       produces the `CROSS_REFERENCED_EVENT` that `inFlightFrom` reads. The event was measured on
       2026-09-28 (issue #139 ← PR #140), and the merge on 2026-12-05 (igor-throwaway-tests
@@ -438,9 +434,6 @@ Code is cited by file and name; line numbers drift.
       later cycle can make from that record each write a run killed after its push left (a late
       finish); a failed write of the record stops the push, so no push goes without one. A late
       request, a late finish and a read-due resume are acts of their own that take up no run
-- [ ] 12.6 *The first refused draft opens the drafts condition* (`stuck-conditions`): in
-      `igor.config.example.yaml`'s comment on the condition settings and the comment on
-      `thresholdFor` in `src/conditions.ts`, whichever text is on `main` (#224's rewrite where #224 is on `main`), name `role:<role>:drafts` (13.39) beside the App credential's key, as the other key that opens on its first occurrence whatever `threshold` says
 ## 13. Hand-over, lost claims and review requests
 
 - [ ] 13.1 A resumed revision or phase two claims as a catch-up does when a person's holder entry
@@ -529,9 +522,10 @@ Code is cited by file and name; line numbers drift.
       `instance:<role>@<host>:spec-check` (13.34). 13.26 has `stuck-conditions` count the entry. A loop started with
       `igor run` writes no such entry (*A loop under `igor run` counts nothing when the
       script is missing*, tested here). Where the script runs and reports an error in the
-      change, the loop pushes the worker's commit alone, opens no pull request, and posts a
-      handoff on the item that names the error, says that the read could not be recorded and
-      names the branch where no pull request is open. That handoff defers the item as any does,
+      change, the loop pushes the worker's commit alone, opens no pull request and
+      leaves the title and body of one already open as they are. It posts a handoff on the item that
+      names the error and says that the read could not be recorded; where no pull request is open, the
+      handoff also names the branch. That handoff defers the item as any does,
       which keeps 13.15 from resuming it
 - [ ] 13.12 Tests for each scenario of the requirements that 13.10, 13.11 and 13.13 to 13.15
       name, and of *The worker's work is pushed after its read* and *A change its last read
@@ -688,8 +682,8 @@ Code is cited by file and name; line numbers drift.
       row is logged, so a kill between the post and the row can post it twice. **The late request.** Each cycle, for each own open
       two-phase artifact on which no read is due by 13.3 and `actionableReview` finds no
       actionable review, whose item is neither deferred nor claimed,
-      whose record's follow-up issues all have URL rows and, where it lists any, a logged link
-      commit, and whose head is the record's commit or that link commit with the record's commit
+      whose record has a URL row for each follow-up issue it lists and does not mark withheld, and,
+      where it lists any such issue, a row for its one link commit, and whose head is the record's commit or that link commit with the record's commit
       as its parent, take as the people to ask: each person the record names whom the record
       does not list as refused (7.3) and for whom the pull request's timeline shows, after that
       commit, neither a review request nor a review; and each person whose review a late
@@ -876,7 +870,7 @@ Code is cited by file and name; line numbers drift.
       holds in memory, after redacting that value, as #217's *A value read back is compared in
       its redacted form* has it.
       **Retries.** The retry rule below covers every write to the state branch that this task,
-      9.10, 13.11, 13.16, 13.25, 13.26, 13.39, 13.40, 13.63, 13.64 and 13.67 make for `two-phase-workflow` and `stuck-conditions`. Each
+      9.10, 13.11, 13.16, 13.25, 13.26, 13.40, 13.63 and 13.64 make for `two-phase-workflow` and `stuck-conditions`. Each
       such write that is refused because the branch or the file changed since it was read (a
       moved ref or a `sha` mismatch; both are tried again), or that the code host leaves
       unanswered (no status, a 5xx, a 408, a 429 or a rate-limit 403), is tried again: four
@@ -955,32 +949,6 @@ Code is cited by file and name; line numbers drift.
       *A resume for a read and a late request for review pass the item's gates*, which 13.27
       builds and whose two scenarios here need this task's admissions: *A run still going is not resumed beside itself* and *A read that waits for
       budget holds no watermark back*. Tests for each scenario of the first three requirements, save *A fix round does not run on a seat whose file was removed*, which 13.49 tests.
-      *Some seats refuse even a call admitted with the run before it* has no scenario for a seat
-      that a worker running now spends from, so one more test covers it: on such a seat
-      `budgetGate` refuses a call that it would otherwise let through
-- [ ] 13.39 *A role that may open only drafts hands off where the host offers none*
-      (`two-phase-workflow`), and `stuck-conditions`' *The first refused draft opens the drafts
-      condition*, *A draft-only role on a repository without drafts is a condition on the role*,
-      *The drafts condition's report names its repositories and its cures*, *The drafts condition clears when the role's file changes*, *The drafts condition's cure says to restart
-      the Igor* and *The listing says what clears a drafts condition*. In `openPullRequest`, where the code host returns the error that task 1.4
-      records for a repository without drafts, the loop appends under the drafts key a condition row of kind `check` with `met: true` (main's `{kind: 'check', key, role, met, discriminator}`; `met: true` says the cure key's fault was observed), which `conditionOf` counts as one occurrence, holding the
-      repository's name, the host's response status where #99 is on `main`, and, as its discriminator, a hash of the role's file and of the `allow` the role inherits, and only then posts that handoff. In
-      `src/conditions.ts`: `scopeOf`, `thresholdFor` and `probeAt` for the key; `observes` lets no
-      run row observe the drafts key, so that no run clears it (main's `observes` counts any run row of
-      a role toward that role's conditions), with a test for the run in the scenario *No run
-      clears the drafts condition, and no item probes it*;
-      `carriesDiscriminator` returns true for the drafts key, as it does for the keys that carry a discriminator on `main`, `discriminatorOf` reads the hash from the drafts `check` row, and the `current` callback, which `conditionsFrom` takes and passes on to `conditionOf`, gives the hash of the role in force: what `loadRole` last read, or, once #208 is on `main`, the role from the last commit of the roles repository that #208 pulled in and applied, never a role file from a commit #208 fetched and refused for a failing read (on `main`, `serve` calls `loadRole` only at start, so there the condition closes only after a restart). The `current` callback only detects a changed hash; what closes the condition is the `check` row with `met: false` that 13.67 appends. While the condition is open, `planCycle` holds first runs in every repository, and holds builds only in a
-      recorded repository; `describeCondition` prints 14.16's cure lines. Where #217 redacts
-      the repository's name, the match against a candidate's repository uses the redacted form.
-      Correct each comment and text these requirements make false, in the version on `main`
-      when this is built (#224's rewrite once #224 has merged). Tests for every scenario of
-      those seven requirements. Where 1.4 finds that error cannot be told from other refusals,
-      build none of this task, and before the change is archived remove from it those seven
-      requirements, *The drafts condition holds back only a mention whose run would open a pull
-      request*, *A mention the drafts condition does not hold back runs as usual*, *The drafts condition's paused reply names no repository*, *igor run neither opens nor
-      clears the drafts condition*, 12.6, 14.16, every drafts scenario of another requirement
-      and every passage naming them, and take the drafts condition out of *The spec-check and
-      drafts conditions take no probe, held mention or cooldown*
 - [ ] 13.40 *A script that lacks the `openspec` it needs counts as a script that cannot run*
       and *An open spec-check condition clears on a passing check at a cycle's start*
       (`stuck-conditions`): before each call of spec-check's script, and at the start of each
@@ -1016,17 +984,13 @@ Code is cited by file and name; line numbers drift.
       that the silence warning reads, an inline check in the `run` command (`src/cli.ts:490` on
       `main`: `if (!run.spoke && run.outcome !== 'refused' && run.outcome !== 'lost')`), so
       that the warning fires neither for a run released with no message nor for one whose
-      message landed on its own pull request. After #140's code is on `main`, each in the code
-      named after it: `stuck-conditions`' *The drafts condition holds back only a mention whose run would open a
-      pull request*, *A mention the drafts condition does not hold back runs as usual* and *The drafts condition's paused reply names no repository*, in the code
-      that holds #140's paused mentions, judged by *An item's first run is one with no artifact
-      of the Igor's open or merged* (13.5); and *The spec-check and drafts conditions take no
-      probe, held mention or cooldown* in `planCycle`. Tests for each scenario of every
+      message landed on its own pull request. Once #140's code is on `main`, build
+      `stuck-conditions`' *The spec-check condition has no probe and no cooldown* in `planCycle`. Tests for each scenario of every
       requirement this task names
 - [ ] 13.46 A held mention probes a condition ahead of a run waiting to resume (scenario *A held
       mention probes ahead of a waiting resume*), an ordering #140 does not state, so this change's *While a condition stops the role, a resume is tried only as its probe* states it. Build `planCycle` to offer a held
       mention as the probe before any waiting resume, for a condition that takes a held mention
-      as its probe (neither the spec-check nor the drafts condition takes one), with a test for the scenario
+      as its probe (the spec-check condition takes none), with a test for the scenario
 - [ ] 13.49 The removed-seat-file row of *The cause table decides how a run goes on*: where #171's
       code ends a model step after the worker because its seat file was removed, `runItem` holds
       back #171's handoff while 13.59's wait lasts, and lets #171's code post it, before 13.19
@@ -1041,13 +1005,10 @@ Code is cited by file and name; line numbers drift.
       13.49, 13.59's wait and 13.70's cut-off rule to a run's model steps treats the worker, the read, the fix round,
       the archive step and each step a change in force adds before a push alike; a test for its
       scenario
-- [ ] 13.51 *The listing says what clears a spec-check condition* and *The listing says what
-      clears a drafts condition* (`stuck-conditions`):
-      `igor conditions` prints, for the spec-check and drafts conditions, no probe time and what
-      clears each, and for the spec-check condition its count. For the drafts condition it
-      prints 14.16's cure lines; for the spec-check condition it says that a cycle whose start
-      passes 13.40's check clears it, and runs no check itself. Build this after #82's code is
-      on `main`. Tests for the two requirements' scenarios and for *A role the spec-check
+- [ ] 13.51 *The listing says what clears a spec-check condition* (`stuck-conditions`):
+      `igor conditions` prints, for the spec-check condition, its count and no probe time, says that
+      a cycle whose start passes 13.40's check clears it, and runs no check itself. Build this after #82's code is
+      on `main`. Tests for the requirement's scenario and for *A role the spec-check
       condition stops leaves the service running*
 - [ ] 13.52 *No answer-only or filing mention is held for the spec-check condition* and *An
       answer-only or filing run under the spec-check condition settles nothing*: under that
@@ -1056,15 +1017,10 @@ Code is cited by file and name; line numbers drift.
       refused-command condition a mention is held only once triage gives it work*; only a
       mention to which triage gives work other than a filing is held, and the run of a mention
       to which triage gives only an answer or a filing starts, its row neither counted under the
-      condition's key nor clearing an open one; a test for each scenario. The drafts condition's
-      mention rule, which 13.42 builds, uses the same triage verdict. Build this after #257's
+      condition's key nor clearing an open condition; a test for each scenario. Build this after #257's
       code is on `main`
-- [ ] 13.56 *igor run neither opens nor clears the drafts condition*: under `igor run`, the
-      loop posts the drafts handoff but appends no `check` row beside it, and a changed hash read under
-      `igor run` appends no clearing row and closes no drafts condition; a test for its scenario
-- [ ] 13.58 *A check row of the spec-check or drafts condition counts and starts no
-      cooldown*: in `src/conditions.ts`, `conditionOf` counts a `check` row with `met: true`
-      under the spec-check or drafts key as one occurrence and starts no cooldown from it,
+- [ ] 13.58 *A check row of the spec-check condition counts but starts no cooldown*: in `src/conditions.ts`, `conditionOf` counts a `check` row with `met: true`
+      under the spec-check key as one occurrence and starts no cooldown from it,
       though #228's code makes the row that opens a condition start a cooldown; a test for its
       scenario. Build this after #228's code is on `main`
 - [ ] 13.59 *A run waits for a seat in its process for up to an hour* and *A run that ends
@@ -1156,11 +1112,6 @@ Code is cited by file and name; line numbers drift.
       and a late request for review pass the item's gates*: a label naming this Igor's role whose `labeled`
       event names a person, as `main`'s adapter reads for *A label a person added is not a competing
       claim*, counts as no claim. Tests for their scenarios
-- [ ] 13.67 *The drafts condition clears when the role's file changes*: the first cycle that
-      reads a role whose hash differs from the open drafts condition's discriminator appends a
-      `check` row with `met: false` and the new hash under the drafts key, which `conditionOf`
-      reads as the clear and `igor conditions` shows. Under `igor run` no such row is
-      appended (13.56). A test for the new last line of the scenario *Adding `pr` to the role clears the condition*
 - [ ] 13.68 *A run waits for a seat in its process for up to an hour*: a waiting run
       holds no seat; each ask of 13.59 goes to `budgetGate` as a new call. Where #242's code
       is on `main`, a refusal because another of the role's workers is running on the seat is
@@ -1177,6 +1128,10 @@ Code is cited by file and name; line numbers drift.
       through the check #175's code makes on every file read from the worker, keeps what the
       run needs of it (a declaration, a read's report, 9.10's `follow-up-issues.md`), and
       empties the outbox, leaving the index copy that #175's code places there under `igor serve`. Build this after #175's code is on `main`. A test for its scenario
+- [ ] 13.73 *A replaced or cut-off process keeps its runs' claims*: where #242's code stops a process's
+      workers because another process replaced it or it could not rewrite its serving record, a two-phase run waiting for a seat or between its steps ends with them,
+      and `runItem` pushes nothing, releases nothing and posts nothing for it. Build this after
+      #242's code is on `main`. A test for its scenario
 - [ ] 13.72 *Repeated unfinished ends hand the item off*, *Three causes make a run's end an
       unfinished end*, *That handoff answers the mention that started the run*, *Unfinished ends are counted from the runs' outcome rows*, *An unfinished end the
       state branch refuses is kept in memory* and *An outcome row says `produced` only for published work*: `runItem` marks the outcome row of a run that 13.11 ends because its read ended
@@ -1278,18 +1233,6 @@ when phase two starts.
 
       ```text
       @<login> reviewed this pull request before my commit <commit> landed, so that review no longer counts. I have asked for it again.
-      ```
-- [ ] 14.16 The cause #140's paused reply gives while the drafts condition holds a mention
-      (*The drafts condition's paused reply names no repository*, *The drafts condition's cure says to restart the Igor*), and the cure lines of the
-      condition's report (*The drafts condition's report names its repositories and its
-      cures*). `<repositories>` lists the repositories recorded under the drafts condition's cure key.
-      The wording is a first version for the repository's owner to review, and may be
-      reworded, but the reply never names a repository or the cure key `role:<role>:drafts`:
-      ```text
-      A repository I work in offers no draft pull requests, and this role may open only drafts. I'll answer once a person adds `pr` to the role's `allow` (and to the `allow` it inherits, where that lacks it) or makes draft pull requests available. Where that change left the role's file as it was, the person also edits that file. Then the person updates my copy of the roles and restarts me.
-      ```
-      ```text
-      role <role> starts no first run on any issue, and no build in <repositories>, which offer no draft pull requests. To cure it, add `pr` to the role's `allow` (and to the `allow` it inherits, where that lacks it), or make each repository public or move its owner to a plan that offers drafts, and then edit the role's file, update the Igor's copy of the roles and restart the Igor.
       ```
 - [ ] 14.18 The handoff a late finish posts when a write its run record lists is still unmade
       after 24 hours (13.25, *A late finish that still fails after a day hands off*). It quotes

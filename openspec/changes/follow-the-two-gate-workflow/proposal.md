@@ -107,16 +107,12 @@ change builds on it. Four of the ten, as examples:
 
 - This change relies on #120's rules for a file in a run's tree that the run cannot read once it
   has lost its claim: such a run leaves the file out and names it in the comment it posts.
-- This change's `two-phase-workflow` delta states exceptions to three requirements, in the wording
-  #143 gives them: *`budget_share` is a ceiling, not a reservation*, *The reserve is untouchable* and
-  *Reaching the line ends no worker run under way*.
+- This change's `two-phase-workflow` delta states exceptions to two requirements, quoting the two as #143 words them: *`budget_share` is a ceiling, not a reservation* and *The reserve is untouchable*.
 - This change's `stuck-conditions` delta relies on #82's *The listing shows each condition as
-  its kind defines it* and *An open condition never ends a running service*. This change adds
-  two conditions, each the record of a fault that stops an Igor taking work: one for a host
-  where spec-check's script cannot run, and one for a role that may open only drafts where a
-  repository offers none. The delta says what `igor conditions`, the command that lists open
-  conditions, shows for each of the two, and that the service keeps running while the first
-  stops it taking work.
+  its kind defines it* and *An open condition never ends a running service*. This change adds a
+  condition: on a host where spec-check's script cannot run, the Igor stops taking work.
+  The delta says what `igor conditions`, the command that lists open conditions, shows for it, and
+  that the service keeps running meanwhile.
 - This change relies on #242's `role-process` rules, under which a process adopts a dead
   process's claims.
 
@@ -202,10 +198,8 @@ must fail.
 - `stuck-conditions`: each time spec-check's script cannot run, that counts toward a stuck
   condition as a handoff's cause does, though no handoff is posted, so that the Igor stops
   taking items and names the cure; it clears at the start of a cycle that finds the script.
-  A role that may open only drafts hands off where a repository refuses it a draft, and from
-  the first such handoff starts no first run until its role file changes, as when a person
-  adds `pr` to its `allow`, or makes drafts available and then edits the file. It still revises open pull requests, and builds merged specifications outside the repositories it recorded under the condition. Neither the
-  spec-check nor the drafts condition takes a probe run.
+   No
+  item is worked to test whether that fault is gone.
 - `role-config`: a role may declare `workflow: two-phase`, a setting that overrides what the role
   inherits.
 - `surface-adapter`: each tracker adapter supplies a non-closing reference beside its linkage.

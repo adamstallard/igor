@@ -115,7 +115,7 @@
 - **Rationale: The worker's work is pushed after its read.**
   A run ends in the process that started it, so nothing needs its work on the code host before
   the run is done. It pushes once, after its last read, with the read's and the archive's commits,
-  and opens its pull request as that push lands. A run
+  and opens its pull request after that push. A run
   that ends without publishing then leaves nothing on the code host.
   Rejected: pushing before the read on every run, which leaves a branch that a run ending without
   publishing abandons and that its start-over must step around. Only two ends that hand the work
@@ -177,21 +177,25 @@
   Evidence: [#175's *Nothing the worker writes is executed by the Igor*](https://github.com/adamstallard/igor/blob/a190efb903c4515f4b149c99df757b794720a488/openspec/changes/worker-user/specs/task-execution/spec.md#L159) at commit a190efb9 says "A changed nested repository with working content SHALL stop a run that holds its claim"
   Evidence: [#120's *A path execution cannot read is never silently omitted*](https://github.com/adamstallard/igor/blob/e76bfbeb6c85472f228f954bdc7f8f35bb273cd3/openspec/changes/rename-arrives-whole/specs/task-execution/spec.md#L3-L9) at commit e76bfbeb says a run with an unreadable path "SHALL publish nothing for that run ... and SHALL hand the item off naming the path. Where the claim was lost, the loss rules SHALL govern, their message naming the path"
 - **Rationale: A first run starts a fresh branch where a pushed branch has no pull request.**
-  A branch a run pushed without opening its pull request, as a drafts handoff, an error in the
-  change, a follow-up file's handoff or a kill between the push and the opening leave one, holds
+  A branch a run pushed without opening its pull request, because the code
+  host refused to open it, the run handed off for an error in the change or its follow-up file, or
+  the run was killed, holds
   a commit no pull request shows and no later run read or built on. A first run built on it would
   publish that commit in its pull request, so the next first run starts from the base. The old
   branch is named in the cycle report and kept, since it holds work a person may still want.
   Rejected: building on the old branch, which publishes a commit no read of the new run covered;
   and deleting it, which destroys that work with nobody having seen it.
   Evidence: in [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at commit 5cc97b43, the spec left a first run's commit on a pushed branch that no rule would open, finish or delete.
-- **Rationale: A role that may open only drafts hands off where the host offers none.**
-  The refusal comes as the run opens its pull request, after its push, so the handoff names the
-  pushed branch and the run ends. The item is picked up fresh once the cure is in, on a fresh
-  branch (*A first run starts a fresh branch where a pushed branch has no pull request*).
-  Rejected: a later cycle opening the pull request on the old branch after the cure, which needs
-  a run kept open across cycles and retries the draft on every cycle until then.
-  Evidence: the consistency read, split among several readers, of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at commit d153540c found that nothing ended such a run.
+- **Rationale: A run's pull request opens after its push.**
+  This entry covers one case of the rule. A draft the code host refuses to open gets no rule of its own. The run fails as on any other refusal to open a
+  pull request: the Igor hands the item off, and `work-triage` defers it until someone answers.
+  Rejected: a stuck condition that stops a role allowed only drafts once a repository refuses it
+  one. It needed eleven requirements, for a refusal nobody has seen.
+  Known limit: nothing stops the role itself, so if a repository does refuse drafts, each
+  further item worked in it costs a worker's whole run before it is handed off.
+  Evidence: GitHub's [changelog of 2025-05-01](https://github.blog/changelog/2025-05-01-draft-pull-requests-are-now-available-in-all-repositories/) says "You can now create draft pull requests in any repository, public or private, completely free of charge".
+  Evidence: on 2026-12-24 `gh pr create --draft` was accepted in a private repository of a personal account on GitHub Free, and the pull request read back with `isDraft: true`. No organization on GitHub Free, legacy per-repository plan or GitHub Enterprise Server was tried.
+  Evidence: GitHub's [REST documentation](https://docs.github.com/en/rest/pulls/pulls#create-a-pull-request), read on 2026-12-24, still offers draft pull requests in private repositories only "with GitHub Team and GitHub Enterprise Cloud", which the measurement above contradicts.
 - **Rationale: A follow-up file's handoff ends the run as its pull request allows.**
   With no pull request open, the run pushes every commit except the archive's and hands off, so the
   work is on its branch for the person who answers. With one open, the run goes on as after a
@@ -289,8 +293,7 @@
   merge keeps a review already given current, but nobody was asked for one here, and the request
   would cover base commits that no read of this change covered.
   Evidence: the consistency read, split among several readers, of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at d67454be found that a base merge after a kill left the head unasked. The head now waits for the next
-  run on the artifact, which may need a person to start it; that cost was accepted over asking
-  for commits no read covered.
+  run on the artifact, which may need a person to start it.
 - **Rationale: An artifact is at phase one until phase two has published on it.**
   Before its push a run logs a run record naming the commit, whether the run is a phase two and
   the texts it will publish, and pushes nothing where that write fails (*A run logs its record

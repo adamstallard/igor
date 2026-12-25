@@ -4,10 +4,8 @@
 
 `two-phase-workflow` names a cure key for a spec-check script that could not run. The loop posts
 no handoff for it and, save under `igor run`, appends under it a condition row of kind `check`
-with `met: true`, which records the fault as met. Each such row SHALL count as one occurrence of
-that cure key, as one handoff with it counts. The key's scope SHALL be the role's
-instance: the role's processes on the host where the script could not run take no new item,
-unlike those on other hosts.
+with `met: true`, which records that the fault was seen. How such a row counts is in *A check row of the spec-check condition counts but starts no cooldown*. The key's scope SHALL be the role's
+instance, its processes on the host where the script could not run.
 
 #### Scenario: A missing spec-check becomes a condition with no handoff posted
 
@@ -46,8 +44,7 @@ script. Nor SHALL the script's running end another key's count.
 The spec-check condition SHALL clear only where a cycle of its instance starts by finding
 spec-check's script and an `openspec` new enough for it; that cycle SHALL append a `check` row
 with `met: false`, which clears the condition and ends the count under the key. The condition
-takes no probe (*The
-spec-check and drafts conditions take no probe, held mention or cooldown*).
+takes no probe (*The spec-check condition has no probe and no cooldown*).
 
 #### Scenario: Installing spec-check clears the condition at the next cycle
 
@@ -79,9 +76,9 @@ spec-check and drafts conditions take no probe, held mention or cooldown*).
   calls the script and it runs
 - **THEN** the condition stays open until a cycle's start finds the script and `openspec`
 
-### Requirement: A check row of the spec-check or drafts condition counts and starts no cooldown
+### Requirement: A check row of the spec-check condition counts but starts no cooldown
 
-Each `check` row with `met: true` recorded under the spec-check or drafts key
+Each `check` row with `met: true` recorded under the spec-check key
 SHALL count as one occurrence of that key and SHALL start no cooldown, though *A row that starts
 a cooldown is its occurrence row* has a `check` row opening a condition start one, and though
 *A condition that recurs stops the affected scope from taking new work* counts only handoffs and
@@ -93,10 +90,11 @@ failed answers.
 - **THEN** the condition is open with no cooldown and no probe due, and the row counts as one
   occurrence
 
-### Requirement: The spec-check and drafts conditions take no probe, held mention or cooldown
+### Requirement: The spec-check condition has no probe and no cooldown
 
-The spec-check and drafts conditions SHALL each take no probe, no held mention
-as its probe and no cooldown, and SHALL clear only as its own requirement says. These are exceptions to *A condition clears by not recurring, and a probe is
+The spec-check condition SHALL take no probe, no held mention as its probe and no cooldown, and
+SHALL clear only as *An open spec-check condition clears on a passing check at a cycle's start*
+says. These are exceptions to *A condition clears by not recurring, and a probe is
 what observes that*, *No recurrence count or cooldown is fixed here* and `directed-interaction`'s
 *A held mention probes the condition that paused its role*.
 
@@ -106,21 +104,11 @@ what observes that*, *No recurrence count or cooldown is fixed here* and `direct
   the earliest posted of the mentions held
 - **THEN** the mention is not taken as a probe, and stays held until the condition clears
 
-#### Scenario: No run clears the drafts condition, and no item probes it
-
-- **WHEN** the drafts condition is open, and a run begun before it opened, or a phase two on
-  a fresh branch that the condition lets start, opens its pull request in a repository that offers drafts
-- **THEN** the condition stays open
-- **AND** however long it stays open, the role takes no item as its probe
-
 ### Requirement: While a condition stops the role, a resume is tried only as its probe
 
 While an open condition stops a role or its instance from taking items, resuming a role's
 artifact for a read, revision or phase two SHALL count as taking an item, which a stopped role
-does only as its probe, after any held mention *A held mention probes the condition that paused
-its role* makes the probe. The exception is the drafts condition (*A draft-only role on a
-repository without drafts is a condition on the role*): it holds back no resume, and a build only
-in a repository its rows name.
+does only as its probe, after any held mention *A held mention probes the condition that paused its role* has chosen as that probe.
 
 #### Scenario: Waiting reads are not all tried while the condition is open
 
@@ -135,97 +123,6 @@ in a repository its rows name.
 - **WHEN** an unset seat token stops the role, a read waits for its resume, and a mention is
   held because the role is stopped
 - **THEN** the held mention is the condition's next probe, ahead of that waiting read
-
-### Requirement: The first refused draft opens the drafts condition
-
-A `check` row with `met: true` under the cure key `role:<role>:drafts`, appended, as a row of its own, before the drafts
-handoff while that key has no open condition, SHALL open one, whatever the count or the configured threshold: an exception to *A
-condition that recurs stops the affected scope from taking new work* and *No recurrence count
-or cooldown is fixed here*. The key names the role, so the role then starts no
-first run anywhere.
-
-#### Scenario: The role stops at the first refusal
-
-- **WHEN** a two-phase role whose `allow` lists `draft-pr` and not `pr` hands off for want of
-  drafts, and no condition is open under that key
-- **THEN** the condition opens
-- **AND** because the key names the role, and a role's key stops the role, the role starts no
-  first run anywhere, also in repositories that offer drafts
-- **AND** the condition's report names the repository that refused the draft and the
-  cures of *The drafts condition's report names its repositories and its cures*
-
-#### Scenario: A refusal after the condition cleared opens it again
-
-- **WHEN** the condition has cleared, and a later run of the role is refused a draft
-- **THEN** that one handoff opens the condition again
-
-#### Scenario: The issue that met the refusal waits for the condition to clear
-
-- **WHEN** the handoff is posted on an issue, and `work-triage`'s *An item handed back is not
-  re-worked until something answers* leaves that issue a candidate, as it does for a cause
-  that is a fact about the Igor
-- **THEN** no run starts on that issue while the condition is open
-
-### Requirement: A draft-only role on a repository without drafts is a condition on the role
-
-The condition that the cure key `role:<role>:drafts` opens SHALL hold back no resume of an
-artifact already open. It SHALL hold back a build that follows a merged specification only where
-the build's repository is recorded under the key, holding it as it holds every first run. Letting
-every other build and every resume start is an exception to *A condition that recurs stops the
-affected scope from taking new work*.
-
-#### Scenario: A second repository's refusal is named too
-
-- **WHEN** a build the condition lets start is refused a draft in another repository than the
-  one whose refusal opened the condition
-- **THEN** the condition stays open, the condition's report names both repositories, and no
-  second condition opens
-
-#### Scenario: Open pull requests are still resumed
-
-- **WHEN** that condition is open, and a reviewer requests changes on a pull request the role
-  opened in a repository other than the one that refused the draft
-- **THEN** the revision runs as usual, and is not the condition's probe
-
-#### Scenario: A build after a merged specification is not held back
-
-- **WHEN** that condition is open, and a specification of the role's was merged, so that
-  its build is due, in a repository not recorded under the key
-- **THEN** the build starts as usual, and is not the condition's probe
-- **AND** where its repository offers no drafts, the code host refuses the build's draft, and
-  that repository is named among the condition's repositories
-- **AND** a later build in that repository waits until the condition clears, so no build is
-  refused there again on every cycle
-
-### Requirement: The drafts condition's report names its repositories and its cures
-
-The drafts condition's report SHALL name each repository the open condition recorded and two
-cures:
-
-- adding `pr` to the role's `allow`, and to any `allow` it inherits that lacks it, since a
-  role may do only what every one of them lists;
-- making draft pull requests available in each recorded repository, by making it public or moving
-  its owner to a plan that offers draft pull requests in private
-  repositories, and then editing the role's file, since only a changed
-  file clears the condition.
-
-#### Scenario: The report names the repository and the cures
-
-- **WHEN** the drafts condition opened on one repository's refusal
-- **THEN** its report names that repository, and says to add `pr` to the role's `allow`, or to
-  make drafts available there and then edit the role's file
-
-### Requirement: The drafts condition's cure says to restart the Igor
-
-The drafts condition's report and its paused reply SHALL tell the person, after the cure, to
-update the Igor's copy of the repository holding its roles and restart the Igor, since the Igor
-now reads a role's file only at its start.
-
-#### Scenario: The report says to restart the Igor after the cure
-
-- **WHEN** the drafts condition is open
-- **THEN** its report names the cures and says to update the Igor's copy of the roles and
-  restart the Igor; the condition clears when the restarted Igor reads the changed file
 
 ### Requirement: No answer-only or filing mention is held for the spec-check condition
 
@@ -263,91 +160,6 @@ no spec-check script.
 - **THEN** the issue is filed and the mention answered, with no pause reply
 - **AND** the filing run's row neither counts toward the condition nor clears it
 
-### Requirement: The drafts condition holds back only a mention whose run would open a pull request
-
-The drafts condition SHALL hold back, with the pause reply, only a mention to which triage gives
-a first run (`two-phase-workflow`'s *An item's first run is one with no artifact of the Igor's
-open or merged*) in any repository, or a build in a repository that the open condition recorded
-as refusing drafts. This is an exception to
-`directed-interaction`'s *A held mention is told why it waits, once for each cause*, under which
-a stopped role's mentions are all held.
-
-#### Scenario: A mention asking for work on a fresh issue waits
-
-- **WHEN** that condition is open, and someone with write access mentions the Igor on an
-  issue on which the Igor has opened no two-phase artifact that is open or merged
-- **THEN** where triage gives it work, a first run, it is held back with the pause reply
-- **AND** where triage gives it only an answer, it is answered as usual
-
-### Requirement: A mention the drafts condition does not hold back runs as usual
-
-While the drafts condition is open, a mention it lets through (*The drafts condition holds back
-only a mention whose run would open a pull request*) SHALL run as usual, even where its run
-claims no item:
-an exception to *A condition that recurs stops the affected scope from taking new work* and *A
-run that claims nothing is held to every condition but a refused command's*.
-
-#### Scenario: A mention is answered while the drafts condition is open
-
-- **WHEN** that condition is open, and someone with write access mentions the Igor on a pull
-  request the role opened
-- **THEN** the mention is answered as usual, and is not the condition's probe
-
-### Requirement: The drafts condition's paused reply names no repository
-
-The paused reply a mention gets while the drafts condition holds it SHALL give the drafts
-condition as its cause, naming the `allow` setting, which one of its cures changes, but not the condition's cure key,
-as `directed-interaction`'s *A fixed-text reply names no cure key* requires, and SHALL name none
-of the repositories recorded under the key, though the condition's report names
-them: a repository that refused a draft may be more private than the repository the mention was
-made in.
-
-#### Scenario: A mention in a public repository is not told of a private one
-
-- **WHEN** the drafts condition is open on a private repository's refusal, and someone mentions
-  the Igor on a fresh issue in a public repository
-- **THEN** the paused reply gives the drafts condition as its cause, naming `allow`, and names no
-  repository and no cure key
-
-### Requirement: The drafts condition clears when the role's file changes
-
-The drafts condition's entries SHALL carry as their discriminator a hash of the role's file and
-of the `allow` value the role inherits. The first cycle whose role file and
-inherited `allow` give another hash than the open condition's SHALL append under
-`role:<role>:drafts` a `check` row with `met: false` and the new hash, which clears the condition. Carrying a discriminator though the key alone names what is stuck
-is an exception to *A discriminator qualifies an occurrence, never its scope*.
-
-#### Scenario: Adding `pr` to the role clears the condition
-
-- **WHEN** the drafts condition is open, and a person adds `pr` to the role's `allow`
-- **THEN** the condition clears once the Igor reads the changed file, at its next start where it
-  reads the file only then, and the role takes items again
-- **AND** the first cycle that reads the changed file appends a `check` row with `met: false`
-  under the drafts key, so
-  `igor conditions` shows the condition clear
-
-#### Scenario: Editing the role file after making drafts available clears the condition
-
-- **WHEN** the drafts condition is open, and a person makes drafts available in the recorded repository
-  and then edits the role's file
-- **THEN** the condition clears once the Igor reads the changed file
-- **AND** where drafts are still missing there, the next refused draft opens it again
-
-### Requirement: igor run neither opens nor clears the drafts condition
-
-Under `igor run`, the loop SHALL record no occurrence under the drafts key and SHALL clear no
-drafts condition. Such a loop may read uncommitted edits of the role's file, and a row carrying their hash would
-clear the condition, or count a refusal, for an `igor serve` that runs on another version of the
-file. These are exceptions to *The drafts condition clears when the
-role's file changes* and to `two-phase-workflow`'s *A role that may open only drafts hands off
-where the host offers none*.
-
-#### Scenario: An edited role file under igor run leaves the condition open
-
-- **WHEN** the drafts condition is open, and a person runs `igor run` for the role with an
-  uncommitted edit to the role's file
-- **THEN** the condition stays open, and a draft that run is refused records nothing under the key
-
 ### Requirement: The listing says what clears a spec-check condition
 
 For an open spec-check condition, the listing of `igor conditions` SHALL show its recurrence
@@ -360,16 +172,3 @@ condition as its kind defines it* requires for each kind.
 - **WHEN** `instance:dev@host-a:spec-check` is open
 - **THEN** the listing shows its count and no probe time, and says that a cycle on `host-a`
   that starts by finding spec-check's script and an `openspec` new enough clears it
-
-### Requirement: The listing says what clears a drafts condition
-
-For an open drafts condition, the listing of `igor conditions` SHALL show no probe time, and
-SHALL say that a change to the role's file clears it once the Igor reads that file, which is
-how *The drafts condition clears when the role's file changes* has it clear. *The listing shows
-each condition as its kind defines it* requires this for each kind.
-
-#### Scenario: A drafts condition says a changed role file clears it
-
-- **WHEN** a role's drafts condition is open
-- **THEN** the listing shows no probe time, and says that a change to the role's file clears it
-  once the Igor reads that file

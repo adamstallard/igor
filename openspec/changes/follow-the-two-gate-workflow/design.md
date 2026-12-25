@@ -11,19 +11,6 @@
   figures before and after, and the owner decides from them. The fallback reads reviews only for
   an Igor's own open artifacts, in a second request.
 
-- **Unmeasured: the error for a repository without draft pull requests** (task 1.4). GitHub's
-  [changelog of 2025-05-01](https://github.blog/changelog/2025-05-01-draft-pull-requests-are-now-available-in-all-repositories/)
-  says "You can now create draft pull requests in any repository, public or private, completely
-  free of charge", so github.com may have no repository left
-  that refuses one. If so, every rule of this change about a refused draft, the drafts condition
-  included, serves nothing and can go; the rules on opening a pull request as a draft stay. The
-  design assumes GitHub refuses the creation with a validation error whose message names
-  draft pull requests. If the error cannot be told from other refusals, task 13.39 builds no
-  special handling: a refused draft then fails the run as any failed publish does, and opens no
-  condition. A role whose `allow` lists `draft-pr` and not `pr` opens every first pull request as
-  a draft, so in that fallback, in a repository without drafts, each of the role's first runs
-  fails after a worker's whole run, and nothing stops the role's next first run.
-
 ## What a change that adds a publishing step has to provide
 
 No change in force gives a role's publishing a step that can refuse text, so the
