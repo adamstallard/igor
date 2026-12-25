@@ -467,8 +467,9 @@
   there is none, on the seat of the model run before it (for the read after a fix round,
   the seat of the read before that fix round). There the call can spend into the reserve and past the role's `budget_share`. The archive step and the read after
   the archive are admitted the same way, so a reserve the fix round spent into does not then
-  refuse them and throw the run's finished work away. A seat at 100% of a window still refuses,
-  since the gate treats such a seat as spent until its window resets.
+  refuse them and throw the run's finished work away. The gate still refuses a call on a seat
+  at 100% of a window, since it treats such a seat as spent until its window resets or a newer
+  measurement of the seat's usage shows room.
   Rejected: leaving the repeated reads, and letting the gate refuse one of these calls as it refuses
   any other, which repeats the worker's run.
   Evidence: at commit [bd6239e6](https://github.com/adamstallard/igor/pull/150/commits/bd6239e6) of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150), the change's requirement *A read the budget does not admit waits, with nothing posted* has the loop "discard the attempt, with any edit the fix round made" where the gate refuses a fix round.
