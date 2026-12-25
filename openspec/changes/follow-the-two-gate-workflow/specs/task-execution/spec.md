@@ -4,8 +4,8 @@
 
 While an artifact is at phase one of the two-phase workflow, on its first run and on each
 revision, it SHALL carry only the changes `two-phase-workflow` has phase one publish. No rule
-on what an artifact carries, nor one refusing a run over a path phase one does not carry, SHALL
-change that. The one exception is the stops of #175 (`worker-user`) that `two-phase-workflow`'s
+on what an artifact carries SHALL add to it, and no rule SHALL refuse a run over a path phase one
+does not carry. The one exception is the stops of #175 (`worker-user`) and #137 that `two-phase-workflow`'s
 *Phase one keeps worker-user's stops on a path it drops* lists: they still stop the run as they
 stop any run.
 
@@ -93,8 +93,7 @@ artifact*.
 #### Scenario: A phase two that lost its claim leaves an unmerged submodule's conflict in place
 
 - **WHEN** phase two merged the base branch into its artifact's branch, the merge left a submodule
-  unmerged, the submodule's directory is still in the working tree (deleting it would count as
-  removing the submodule), and phase two's claim is lost after its worker finished
+  unmerged, the worker left the submodule as the merge left it, and phase two's claim is lost after its worker finished
 - **THEN** no commit is added to the artifact's branch, and no run record is logged
 - **AND** the message on the item names the submodule, as #137 requires
 

@@ -40,8 +40,7 @@ release. Each part of the workflow runs into something built for that shape.
 ## What Changes
 
 The behaviour in this section applies only to a role that opts in. `design.md`'s *Open
-Questions* lists three facts about GitHub's behaviour and Igor's own code that nobody has
-measured yet, each with a fallback.
+Questions* lists two facts that nobody has measured yet, each with a fallback.
 
 - **A role opts in with `workflow: two-phase`.** A role without it behaves exactly as today.
 - **Phase one publishes a specification and nothing else.** The worker is asked for an OpenSpec
@@ -114,7 +113,7 @@ change builds on it. Four of the ten, as examples:
   The delta says what `igor conditions`, the command that lists open conditions, shows for it, and
   that the service keeps running meanwhile.
 - This change relies on #242's `role-process` rules, under which a process adopts a dead
-  process's claims.
+  process's claims. This change makes one exception to them: a build whose process died is not triaged again.
 
 #100 is listed only because #140, another listed change, builds on it. #242 is listed for that
 kind of reason too, since #257 builds on it, as well as because this change relies on it.

@@ -60,9 +60,9 @@ merged unapproved*. They hold whatever *Only a writer answers a deferral* says o
 
 Whatever *Items with work already in flight are skipped* says, triage SHALL NOT skip an item
 for work in flight where that work is the triaging Igor's own two-phase artifact and
-`two-phase-workflow` has the Igor resume it: for an actionable review, or for a consistency
-read that is due. The item is then a candidate, and SHALL pass the gates `two-phase-workflow` names for
-such a resume before it is claimed.
+`two-phase-workflow` has the Igor act on it: resume it for an actionable review or a consistency
+read that is due, or reply to an approval. The item is then a candidate. Before the Igor
+claims it for a resume, it SHALL pass the gates `two-phase-workflow` names; a reply takes no claim.
 
 #### Scenario: An approved specification of one's own is a candidate
 

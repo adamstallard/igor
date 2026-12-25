@@ -60,8 +60,8 @@ path is one that phase one would drop:
 - a path beneath a link, or a file with two or more hard links (*The Igor reads no file on the
   worker's behalf through a link*);
 - while the run holds its claim, a file the worker made unreadable (*A file the worker made
-  unreadable is not dropped*), or a nested git repository or unmerged
-  submodule (*A path the Igor must not stage stops a run holding its claim*).
+  unreadable is not dropped*), or a path #137 counts as unreadable (*A path git
+  cannot store as the tree holds it  is unreadable*).
 
 #### Scenario: A hard-linked file outside the specification path stops a phase-one run
 
@@ -90,9 +90,9 @@ path is one that phase one would drop:
 
 ### Requirement: A phase-one run that lost its claim commits only the specification
 
-After a lost claim, a phase-one run SHALL commit nothing outside the specification path; every
-other stop on a changed path, and every path left out of the commit, is as for any run that lost its claim, under #175 and
-#120.
+After a lost claim, a phase-one run SHALL commit nothing outside the
+specification path. Otherwise, which changed paths stop the run, and which it leaves out, is as for any run that lost its
+claim, under #175, #120 and #137.
 
 #### Scenario: A phase-one run that lost its claim still stops on a hard-linked file
 
@@ -920,8 +920,8 @@ open two-phase artifact of the Igor's own where:
 
 - no read is due, and no review is actionable;
 - the item is neither deferred nor claimed;
-- the head is the commit a run record names, or the next commit after it, the
-  one that links that record's follow-up issues.
+- the head is the run record's commit or its link commit, as *A late request asks only for the
+  head its record names* defines them.
 
 #### Scenario: A run killed after its push gets its review requested later
 
@@ -1045,7 +1045,9 @@ and count as failed.
 Where a first run or phase two that lost its claim was killed after its push, the late finish
 SHALL first make two writes, unless the run made them: the new opening line of the body, where
 the run record lists one, and the message on the item. It SHALL make no other write the record
-lists until a person answers that message.
+lists until a person answers that message or merges the
+artifact; the merge accepts the work. After a merge, *A merged artifact's late finish files only its
+follow-up issues* says what is written.
 
 #### Scenario: A lost claim's message is posted before any issue is filed
 
@@ -1087,9 +1089,8 @@ requirement has it.
 ### Requirement: A merged artifact's late finish files only its follow-up issues
 
 Where the artifact of a run record not done was merged, the late finish SHALL file the
-follow-up issues the record lists and make no other write, not even the commit linking them, and SHALL then mark the record done. A
-closed item or a deleted branch SHALL NOT keep the late finish from doing so.
-Where the artifact was closed unmerged, the loop SHALL make no write the record lists and SHALL
+follow-up issues the record lists and make no other write, not even the commit linking them, and SHALL then mark the record done. A closed item, a deleted branch or a lost claim's
+unanswered message SHALL NOT keep the late finish from doing so. Where the artifact was closed unmerged, the loop SHALL make no write the record lists and SHALL
 mark the record done.
 
 #### Scenario: A merge before the filing still files the issue
@@ -1098,7 +1099,16 @@ mark the record done.
   and a person then merged the pull request
 - **THEN** a later cycle files the issue, pushes no link commit, and marks the record done
 - **AND** it does so though the merge closed the item and a person deleted the branch, because
-  it finds the record in the execution log and the pull request by the number the record names
+  it finds the record in the execution log and the pull request by the number the record names,
+  or by its branch's name where the run opened the pull request after writing the record
+
+#### Scenario: A merge releases the follow-up issues a lost claim's message held back
+
+- **WHEN** a phase two lost its claim after its archive commit, its run record lists one
+  follow-up issue, and a person merges the pull request while the lost claim's message is
+  unanswered
+- **THEN** a later cycle files the issue and marks the record done, though the message still
+  defers the item
 
 #### Scenario: A closed artifact gets nothing further
 
@@ -1296,7 +1306,9 @@ where it named a requirement as unmet, so that a reviewer sees it before approvi
 #### Scenario: A phase two on a head a person archived archives nothing
 
 - **WHEN** a person ran `openspec archive` on the change and pushed it onto the phase-one
-  artifact, and an approval then starts phase two on the head
+  artifact, the Igor answered the first
+  approval with the reply that lists its other paths, and a second approval then starts phase two on
+  the head
 - **THEN** the loop starts no archive step and makes no archive commit
 - **AND** the body says that the change is archived
 
@@ -1320,7 +1332,7 @@ item as any handoff on an item does, whatever started the phase two.
 A two-phase item resumed for a revision or for phase two SHALL be claimed only where no
 universal skip applies to it and it passes the stop gate and the deferral gate. The role's lane
 predicates SHALL apply, except the lane's `age` constraint in every part, because the wait for
-review is what aged the item. No model triage call SHALL be made for it.
+review is what aged the item.
 
 #### Scenario: A stopped item is not resumed
 
@@ -1343,11 +1355,6 @@ review is what aged the item. No model triage call SHALL be made for it.
   the phase-one artifact of an item whose age, as that constraint measures it, is 45 days
 - **THEN** phase two starts
 
-#### Scenario: Resuming costs no triage call
-
-- **WHEN** an item is resumed for phase two
-- **THEN** no triage model call is made for it
-
 #### Scenario: A conflicting spec is caught up before it is resumed
 
 - **WHEN** an approved phase-one artifact also cannot merge
@@ -1356,6 +1363,26 @@ review is what aged the item. No model triage call SHALL be made for it.
   approval is still current, and phase two starts on a later cycle; a read due would end it, as
   *A review is not acted on while a read is due* has it
 - **AND** where a conflict was resolved, phase two waits for a new approval
+
+### Requirement: A resumed item gets no triage call
+
+No model triage call SHALL be made for an item resumed for a revision or for phase two, because a
+person has already asked for the work. This holds too where a phase two's process died before its
+pull request opened and another process takes over the claim the dead process left, an exception to
+`role-process`'s *A process that takes over adopts or gives back every claim of its role* (#242),
+which triages such an item again.
+
+#### Scenario: Resuming costs no triage call
+
+- **WHEN** an item is resumed for phase two
+- **THEN** no triage model call is made for it
+
+#### Scenario: A build whose process died is not triaged again
+
+- **WHEN** phase two runs on a fresh `-build` branch, its process dies before the pull request
+  opens, and another process takes over the role
+- **THEN** that process makes no triage model call for the item
+- **AND** where the item still passes the gates and the lane, phase two starts again under a fresh claim message
 
 ### Requirement: A resumed item does not hold its source's watermark back
 
@@ -1477,11 +1504,11 @@ not publish onto a closed pull request's branch*.
 
 ### Requirement: A spec pull request merged without an approval defers its item
 
-Where the Igor's own phase-one artifact merged before phase two published and carried no actionable approval at its merge, the Igor SHALL ask on the item, once and only in a cycle with a seat to pay for
-triage, as in #141, whether to build it, saying
-that the specification was merged with nothing built and that a reply from a person with
-write access starts the build. The item SHALL then wait. The loop SHALL find that hold from
-its question among the item's comments, not from a stored record.
+Where the Igor's own phase-one artifact merged before phase two published and carried no actionable approval at its merge, the Igor SHALL ask once on the item whether to build it, saying that
+nothing is built and that a reply from a person with write access starts the build. The item SHALL
+then wait. As an unprompted question can wait, the Igor SHALL ask only when a seat has room for a
+triage call (#141). The loop SHALL find the wait from its question
+on the item, not from a stored record.
 
 #### Scenario: A spec merged without an approval is asked about once
 
@@ -3131,8 +3158,8 @@ Where the script fails, the loop SHALL record that in the execution log under th
 
 #### Scenario: A read's run that ends without a report is tried again
 
-- **WHEN** the read's run ends without writing its findings, no cause of the table ended it, and no change in force flags a run for ending so (#216 would, once
-  in force)
+- **WHEN** the read's run ends without writing its findings, no cause of the table
+  ended it, and no rule in force has the loop distrust a run for ending so
 - **THEN** below the threshold of *Repeated unfinished ends hand the item off*, the
   item is not deferred, and a later run makes the read again
 

@@ -164,21 +164,20 @@
 - **Rationale: Phase one keeps worker-user's stops on a path it drops.**
   Phase one sets aside the rules that would refuse a run over a path it does not carry, since
   it publishes only the specification. The stops of #175 and #137 on a changed path are kept: a
-  path beneath a link or with more than one hard link, a file the Igor cannot read, and a path
-  #137 never publishes, which is a nested repository or a submodule a merge left unmerged. The
+  path beneath a link or with more than one hard link, a file the Igor cannot read, and a
+  path #137 counts as unreadable because git cannot store it in the form the tree has it. The
   link and hard-link stops are security stops, which keep the Igor from reading through what the
   worker controls. The others are kept with them so that a phase-one run that holds its claim
   stops wherever any other run that holds its claim stops on a path the worker left. After a
-  lost claim, #137 lets a run publish the rest of its work without a nested repository it
-  changed; a run that changed nothing else publishes nothing. Nor does an unreadable file stop a
-  run that lost its claim: under #120's rules for a lost claim, the run leaves the file out and names it in the
-  message it posts on finding its claim lost, because #120 refuses an unreadable path only for a
-  run that holds its claim.
+  lost claim, a run leaves out a file it cannot read, or a path #137 counts as unreadable, and names it in the message it
+  posts on finding its claim lost, because #120 refuses an unreadable path only for a run that
+  holds its claim. #137 has a run that lost its claim publish nothing where a merge changed that path or left
+  it unmerged, or where nothing else is left to publish.
   Rejected: dropping the path and publishing, which reads nothing from it but would make a
   phase-one run the one kind of run that publishes past those stops.
   Evidence: [#175's *The Igor reads no file on the worker's behalf through a link*](https://github.com/adamstallard/igor/blob/99ba4cf662f95efe49755544337acc25cbbb2e94/openspec/changes/worker-user/specs/task-execution/spec.md#L209-L271) at commit 99ba4cf6 says "A changed path beneath a link, or with more than one hard link, SHALL stop the run", and its scenario *A file the worker made unreadable is not dropped* stops the run on a file the Igor cannot read
-  Evidence: [#137's *A path the Igor must not stage stops a run holding its claim*](https://github.com/adamstallard/igor/blob/b2c0257d83ca7635be0121368ea0316a033460e8/openspec/changes/carry-what-a-tree-holds/specs/task-execution/spec.md#L105-L109) at commit b2c0257d says a run that changed a nested repository or an unmerged submodule "SHALL publish nothing and hand the item off"
-  Evidence: [#137's *A lost claim offers no partial merge and no empty draft*](https://github.com/adamstallard/igor/blob/b2c0257d83ca7635be0121368ea0316a033460e8/openspec/changes/carry-what-a-tree-holds/specs/task-execution/spec.md#L125-L131) at commit b2c0257d says a run that lost its claim publishes nothing "where every path it changed is a nested repository"
+  Evidence: [#137's *A path git cannot store as the tree holds it is unreadable*](https://github.com/adamstallard/igor/blob/acaf7164eaf74cee6b7bdce4ba3de3add35d996c/openspec/changes/carry-what-a-tree-holds/specs/task-execution/spec.md#L77-L87) at commit acaf7164 says such a path counts "as a path execution cannot read", and names a nested repository, a path git refuses to stage and a path a merge left in conflict without markers, such as a submodule, that nobody has touched since
+  Evidence: [#137's *A lost claim offers no partial merge and no empty draft*](https://github.com/adamstallard/igor/blob/acaf7164eaf74cee6b7bdce4ba3de3add35d996c/openspec/changes/carry-what-a-tree-holds/specs/task-execution/spec.md#L134-L141) at commit acaf7164 says a run that lost its claim publishes nothing "where a merge changed that path or left it unmerged, or where nothing else is left to publish"
   Evidence: [#120's *A path execution cannot read is never silently omitted*](https://github.com/adamstallard/igor/blob/e76bfbeb6c85472f228f954bdc7f8f35bb273cd3/openspec/changes/rename-arrives-whole/specs/task-execution/spec.md#L3-L9) at commit e76bfbeb says a run with an unreadable path "SHALL publish nothing for that run ... and SHALL hand the item off naming the path. Where the claim was lost, the loss rules SHALL govern, their message naming the path"
 - **Rationale: A first run starts a fresh branch where a pushed branch has no pull request.**
   A branch a run pushed without opening its pull request, because the code
@@ -344,7 +343,7 @@
   code, and the follow-up issues of its archive were never filed. With the record the artifact
   is past phase one at once. Nobody is asked for review, since the lost claim's message defers
   the item to a person, and the late finish files the archive's follow-up issues once that
-  message is answered. Where the claim was lost before the archive step, the change stays open
+  message is answered or the pull request is merged. Where the claim was lost before the archive step, the change stays open
   on a phase-two artifact, and a later phase-two revision archives it.
   Rejected: accepting a second phase two after a lost claim and saying only that a phase two
   killed after its push never runs twice. That left a lost claim's commits at phase one, the
@@ -375,13 +374,25 @@
   Rejected: measuring against the newest commit a phase-one run's record names, which counted a
   person's pushed files and base merges as implemented.
   Evidence: the split read of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at 55c00240 found base merges and a person's files counted as phase two's work.
+- **Rationale: A resumed item gets no triage call.**
+  Triage's model call decides whether an item is work the role should take. Once a person has
+  approved the specification, or asked for the build or the revision, that is decided. After a
+  crash, a second triage could refuse a build a person already asked for, so a process that takes over a dead process's claim on such a build makes no
+  triage call for it either. The stop gate, the deferral gate and the
+  lane still apply, because each can have changed since the approval.
+  Rejected: triaging a crashed build again, as #242 has it for an item with no pull request open.
+  Evidence: the consistency read of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) after 18b96110 found this rule and #242's adoption rule disagreeing about a phase two that died before its pull request opened.
 - **Rationale: A merged artifact's late finish files only its follow-up issues.**
   The archived tasks point at follow-up issues, and the work those issues carry outlives the
-  merge, so a merge does not cancel their filing. Nothing else a record lists matters once the
+  merge, so a merge does not cancel their filing. That holds after a lost claim too, where the
+  Igor's message on the item is still unanswered: the person who merged has accepted the work,
+  and may never answer the message. Nothing else a record lists matters once the
   branch is merged. A pull request closed unmerged was declined, so nothing more is written, and
   the record is marked done so that no cycle reads it again.
   Rejected: no late finish on a merged or closed artifact, which dropped the issues of a phase
-  two killed before its filing whenever a person merged first.
+  two killed before its filing whenever a person merged first. Also rejected: waiting for the
+  message's answer after a merge, which could leave the work the archived tasks hand to follow-up
+  issues with no issue ever filed.
   Evidence: the split read of [adamstallard/igor#150](https://github.com/adamstallard/igor/pull/150) at 55c00240 found the issues lost on a merge.
 - **Rationale: A late finish that still fails after a day hands off.**
   The late finish comes before any run on its artifact, so a write that fails every cycle would

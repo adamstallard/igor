@@ -100,12 +100,15 @@ Code is cited by file and name; line numbers drift.
       (`src/loop.ts`). They go into a `toResume` list beside `toCatchUp`
       (`src/loop.ts`), carrying whether they are to be revised or implemented. A conflicting
       artifact goes to `toCatchUp` first and is resumed on a later cycle
-- [ ] 5.4 *A resumed item passes the stop gate and the deferral gate* and *A resumed item does not
-      hold its source's watermark back*: put `toResume` through
+- [ ] 5.4 *A resumed item passes the stop gate and the deferral gate*, *A resumed item gets no
+      triage call* and *A resumed item does not hold its source's watermark back*: put `toResume` through
       the stop gate and the deferral gate as `toCatchUp` goes (`src/loop.ts`), then through the
       lane. The lane's `age` constraint is not applied to a resumed item;
       every other lane constraint is. A resumed item does not hold its source's watermark back,
-      and no triage call is made for it
+      and no triage call is made for it. Change #242's adoption of a left claim to make none
+      either where the item's next run is phase two on a fresh branch: it then takes the item through the gates and
+      the lane as above, and starts phase two under a fresh claim message or gives the claim back
+      with a comment. Build that part after #242's code is on `main`
 - [ ] 5.5 Record a resume decision with a stage of its own, `resume`, as `recordDecisions`
       records a catch-up with `stage: 'catch-up'` (`src/loop.ts`)
 - [ ] 5.6 Tests: approved → resumed; approved while a draft → resumed; changes requested →
@@ -144,9 +147,12 @@ Code is cited by file and name; line numbers drift.
       only the specification*: in `src/execute.ts`, filter the result of `carried(changed)`
       (`src/worktree.ts`) to the specification path, as a second filter after the carry rule;
       each dropped path becomes a `Refusal`, named where *Phase one names each change it does
-      not carry* (`task-execution`) says. #175's and #137's path checks run on every changed path
-      before this filter. An unreadable file is not theirs to stop: #120's `publishing` step does
-      that, so the filter keeps every entry that `changes()` marks unreadable and passes it on, save on a commit made after a lost claim (13.2's, or a phase-one run's), where #120's lost-claim rules handle them. Test
+      not carry* (`task-execution`) says. #175's path checks run on every changed path
+      before this filter, and so does #137's staging, which marks a path git cannot store as unreadable. #120's
+      `publishing` step stops the run on an unreadable path, so the filter keeps every entry that
+      `changes()` marks unreadable and passes it on. On a commit made after a
+      lost claim (13.2's, or a phase-one run's), #120's lost-claim rules instead leave the entry
+      out and name it. Test
       each scenario of those requirements, of *Phase one names each change it does not carry*,
       and of the scenario *Catching up a spec carries the base's own changes*
 - [ ] 6.3 Nothing left after the filter is a handoff naming what was dropped, and not
@@ -463,7 +469,7 @@ Code is cited by file and name; line numbers drift.
       record's write fails in either, the run pushes nothing, its message says that nothing was pushed, and the cycle's report counts the
       run as failed. A run whose record was written makes only the commit, the message and,
       where the record lists it, the line; 13.25's
-      late finish files the issues once the message is answered. *A phase two that lost its claim with
+      late finish files the issues once the message is answered or the pull request is merged. *A phase two that lost its claim with
       nothing built commits nothing*: where 9.4's test finds nothing implemented, that run makes no commit,
       record or reply, and its message says that nothing was implemented. Tests for each scenario of those requirements
 - [ ] 13.3 *Each review request follows a consistency read* and *A change its last read still covers
@@ -685,9 +691,12 @@ Code is cited by file and name; line numbers drift.
       then the link commit, logged before it is pushed; and the linkage and 9.5's entry. Where the run was
       killed before posting a lost claim's message (13.2), the late finish first writes 14.21's
       line, where the record lists that write and holds no row saying it was made, then posts the message, and makes no
-      other write until a person answers it, by the test 10.6 applies to an answer to a deferral. Once every listed write is made, mark the record done. Look the
-      artifact up by the pull request number in the record, even where its item is closed or its
-      branch deleted. Where it was merged, make only the follow-up filings, and then mark the record done; where it was closed unmerged, make no
+      other write until a person answers it, by the test 10.6 applies to an answer to a deferral, or
+      merges the pull request. Once every listed write is made, mark the record done. Look the
+      artifact up by the pull request number in the record or, where the record names none, as the
+      first pull request opened from the record's branch after the record was logged, even where its
+      item is closed or its branch deleted. Where it was merged, make only the follow-up filings, even while a lost
+      claim's unanswered message defers the item, and then mark the record done; where it was closed unmerged, make no
       write the record lists, and mark the record done. Where a listed write has failed, log a row of the failure; where a write is still
       unmade 24 hours after its first such row, stop, post 14.18's handoff on the artifact, log a
       row for it, and then mark the record done; a later cycle posts the handoff where no such
@@ -993,9 +1002,9 @@ Code is cited by file and name; line numbers drift.
       two-phase run that ends without publishing posts only its cause's handoff* and `work-claiming`'s *A run that ends without
       publishing releases without a message* have it, and set `spoke` (`src/claiming.ts`) for a
       run whose message ending its claim landed on its own pull request. `spoke` is the mark
-      that the silence warning reads, an inline check in the `run` command (`src/cli.ts:490` on
-      `main`: `if (!run.spoke && run.outcome !== 'refused' && run.outcome !== 'lost')`), so
-      that the warning fires neither for a run released with no message nor for one whose
+      that the silence warning reads. That warning is an inline check in the `run` command (`src/cli.ts` on
+      `main`: `if (!run.spoke && run.outcome !== 'refused' && run.outcome !== 'lost')`), and setting
+      `spoke` keeps it from firing both for a run released with no message and for one whose
       message landed on its own pull request. Once #140's code is on `main`, build
       `stuck-conditions`' *The spec-check condition has no probe and no cooldown* in `planCycle`. Tests for each scenario of every
       requirement this task names
@@ -1052,8 +1061,8 @@ Code is cited by file and name; line numbers drift.
       and otherwise on a fresh branch (13.32's numbering). Under *A first run starts a fresh branch where a pushed branch has no
       pull request*, the cycle report names the old branch and nothing deletes it; tests for that
       requirement's two scenarios. A dead process's claim is left to #242's
-      adoption, *A process that takes over adopts or gives back every claim of its role*; this
-      task adds nothing for it. The wait's clock is the monotonic one, so that a suspended host
+      adoption, *A process that takes over adopts or gives back every claim of its role*, with 5.4's exception;
+      this task adds nothing for it. The wait's clock is the monotonic one, so that a suspended host
       does not stretch the hour. *A waiting run takes a seat ahead of new claims*: while any run of
       the role's process waits, `planCycle` starts no other item's run, new, resumed or adopted,
       on a seat on which `budgetGate` would admit a waiting step, so the waiting run gets the seat at its
