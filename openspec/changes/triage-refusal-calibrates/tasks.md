@@ -20,18 +20,14 @@
 - [ ] 2.1 The refusal is recognised by `usageLimit` (`src/execute.ts`), called on the
       `TriageResponse`; no second pattern list is added
 - [ ] 2.2 `structuralLimit` gates it: a limit named only in `result` does not record an observation
-- [ ] 2.3 Both paths a refusal can arrive on are covered. `runClaude` attaches the envelope to
+- [ ] 2.3 Every path a refusal can arrive on is covered. `runClaude` attaches the envelope to
       `TriageError` only where the child exited non-zero; `verdictOf` throws with **no** envelope
-      where the call exited zero with `is_error` set, and a refusal arriving that way would be
-      invisible to the recogniser
-- [ ] 2.4 Tests: each structural signal recognised; a prose-only limit refused; an exit-zero
-      errored envelope recognised
-- [ ] 2.5 Record every recognised refusal from the envelope. Under `--output-format json` no
-      `rate_limit_event` arrives, so *A triage refusal recorded from its event is recorded once*
-      needs a check only if triage reads the stream by the time this change is built. If it does,
-      build the check and test it with a hand-built event. If it does not, add the scenario *A
-      refusal recorded from the call's event is not recorded again* to spec-trace's baseline file,
-      which lists the scenarios no test covers
+      where the call exited zero with `is_error` set or with no `result`, and so does `parseVerdict`
+      where the result holds no readable verdict. A refusal arriving where the envelope is dropped
+      would be invisible to the recogniser
+- [ ] 2.4 Tests: each structural signal recognised; a limit named only in prose not counted as a
+  refusal; an exit-zero errored envelope recognised, and an exit-zero one with a 429 status, no
+  `is_error` and no readable verdict
 
 ## 3. The stage stops, and the batch reports one refusal
 
@@ -47,8 +43,9 @@
 ## 4. The cycle writes the observation
 
 - [ ] 4.1 `planCycle` (`src/loop.ts`) calls `recordObservation` once after the batch returns, where
-      the batch reported a refusal and `gate?.seat` is defined, with `percentUsed: 100`, the window
-      from `limitWindow`, the reset where one was placed, and `source: 'limit'`
+      the batch reported a refusal, `gate?.seat` is defined and the cycle is not a preview, with
+      `percentUsed: 100`, the window from `limitWindow`, the reset where `usageLimit` worked one
+      out, and `source: 'limit'`
 - [ ] 4.2 Nothing reads `capacity.ndjson` to decide whether to write
 - [ ] 4.3 The write failing does not fail the cycle, and is reported the way the other
       non-fatal cycle writes are
@@ -67,8 +64,10 @@
       held by the row
 - [ ] 4.7 Keep the refused call's raw envelope in `refusals/` on the state branch, as
       `recordExecution` keeps a refused run's, naming the seat, the candidate and the triage stage,
-      with no transcript pointer. No real refusal has been captured (#57), and triage is the
-      likeliest place to meet the first. Test that a refused triage call writes one file
+      with no transcript pointer, and leaving the seat out where none was named, as
+      `recordExecution` does. A preview keeps none. No real refusal has been captured (#57), and
+      triage is the likeliest place to meet the first. Test that a refused triage call writes one
+      file, and in a preview none
 
 ## 5. Left for a captured refusal
 
@@ -80,7 +79,10 @@
 
 ## 6. At archive
 
-- [ ] 6.1 Move design.md's *Decisions* into `openspec/specs/seat-budget/decisions.md`, as
-      Rationale entries for the requirements they explain and a Constraint entry for §6.3's rule
-      that only a reserved seat depends on the stream for a reading. [#143](https://github.com/adamstallard/igor/pull/143)
-      creates that record, so the move waits for it rather than creating a competing file
+- [ ] 6.1 Move design.md's *Decisions* into `openspec/specs/seat-budget/decisions.md`, as Rationale
+      entries for the requirements they explain and a Constraint entry for §6.3's rule that only a
+      reserved seat depends on the stream for a reading.
+      [#143](https://github.com/adamstallard/igor/pull/143) creates that record, so the move waits
+      for it rather than creating a competing file. Archive this change after #143 and
+      [#99](https://github.com/adamstallard/igor/pull/99), because this change's requirements cite
+      requirements of both

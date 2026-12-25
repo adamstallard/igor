@@ -47,22 +47,21 @@ it since, still reaches triage with a stale figure.
 ### This change owns the record of a triage refusal
 
 #143's *A refusal the stream reports is not recorded twice* covers a worker run, and #143 records
-nothing from a triage call. So this change states the matching rule for triage, in
-*A triage refusal recorded from its event is recorded once*.
-
-- **Today every triage refusal is recorded from the envelope**, because triage runs
-  `--output-format json` and receives no events.
-- **If triage ever reads the stream**, which #143's task 11.3 files as an issue, a refusal that Igor
-  recorded from the event is not recorded again from the envelope. Igor still records a refusal from
-  the envelope where the event's status is not `rejected`, or the event names a window #143 does not
-  record.
+nothing from a triage call. So this change says how a triage refusal is recorded: once, from the
+envelope. Triage runs `--output-format json` and receives no events, so no refusal can be recorded
+from an event as well, and this change has no rule for that case. #143's task 11.3 files an issue
+whose work may switch triage to the stream. A change that does so has to say that a refusal recorded
+from the event is not recorded again from the envelope, as #143 says for a run.
 
 Neither change has to be built before the other.
 
 ### A triage refusal names no model
 
-The row keeps all work off the seat, whichever model the work uses, as a refused run's row does. Igor tracks no separate limit on one model:
-the only one seen is on a model Igor doesn't run, and #143 drops its rules about one. *Rejected:*
+The row names the session or the week, decided from the reset as `limitWindow` does for a refused
+run: the week where the reset is more than five hours away, and otherwise the session, and never a
+window scoped to one model. So the gate, reading that row, keeps all work off the seat, whichever
+model the work uses, as a refused run's row does. Igor tracks no separate limit on one model: the
+only one seen is on a model Igor doesn't run, and #143 drops its rules about one. *Rejected:*
 recording `TRIAGE_MODEL`, or a model the refusal names, on the row, which would feed a limit nothing
 reads.
 
@@ -75,12 +74,13 @@ run.
 A wrong guess costs little once #143 is built. The row is then a reading at 100% like any other, so
 under #143's *A seat held by a reading is probed once an hour* `igor serve` probes the seat, and
 under its *A newer reading of an instance replaces an older one* a probe that reads room reopens it.
-So a transient 429 keeps work off the seat for about an hour at most, not until the refused window resets. The hold
-lasts longer only where the probe gets no usable answer, which puts off the next probe for five
-hours, or where the seat is spending extra usage, paid usage past its plan's limits: #143 does not probe
-such a seat, since the probe could itself cost money. Under `igor run`,
-which makes no probe, and on `main` until #143 is built, the hold lasts until the reset, or for a
-row with no reset, five hours. Task 5.3 collects the evidence.
+So a transient 429 usually keeps work off the seat for about an hour, not until the refused window
+resets. The hold lasts longer where the seat names no token to probe with, where the probe gets no
+usable answer, which puts off the next probe for five hours, or where the seat is spending extra
+usage, paid usage past its plan's limits: #143 does not probe such a seat, since the probe could
+itself cost money. Under `igor run`, which makes no probe, and on `main` until #143 is built, the
+hold lasts until the reset, or for a row with no reset, five hours. Task 5.3 collects evidence on
+whether a 429 can be a transient throttle.
 
 ### How a triage refusal is recognised and recorded
 
@@ -117,24 +117,23 @@ allows.
   also unnecessary where the refusal is an exhausted window, which refuses the next call too, so a
   stage that stops at the first refusal has one refusal to record.
 - Without the stop, one refusal met by one stage becomes one row per candidate, all for the same
-  instant, permanently, since nothing removes rows from an append-only log. How several rows for
-  one window combine is undecided in `seat-budget`, so every later reader would have to recognise
-  those rows as one fact, and each refused call is a spawn that achieves nothing.
+  full window, permanently, since nothing removes rows from an append-only log. Each refused call is
+  also a spawn that achieves nothing.
 - Stopping the stage at a refusal waits one cycle even where the pool has another seat with
   headroom, since the gate named this seat for the stage and is not asked again within it. That
   wait is accepted: it costs one cycle's triage, and re-resolving the gate mid-batch would split
   one stage's calls across seats.
 - The untriaged candidates must come back. A source's watermark marks how far discovery has read,
   and a candidate the mark passes is never seen again unless it changes; these were stopped by the
-  seat, not by anything about them, so nothing about them will change to bring them back. work-triage's *A candidate left
-  untriaged is not a candidate triage decided about* already holds the mark for the candidates
-  the stage did not reach. That requirement covers only a candidate no model call was made about, so
-  this change's *A candidate whose triage call was refused is left untriaged* applies the same
-  requirement to the refused candidate. On `main` the refused candidate lands in `report.failures`, and only a candidate
+  seat, not by anything about them, so nothing about them will change to bring them back.
+  work-triage's *A candidate left untriaged is not a candidate triage decided about* already holds
+  the mark for the candidates the stage did not reach. That requirement covers only a candidate no
+  model call was made about, so this change's *A candidate whose triage call was refused is left
+  untriaged* counts the refused call as one that was not made, which brings the refused candidate
+  under it. On `main` the refused candidate lands in `report.failures`, and only a candidate
   recorded as untriaged holds the mark, so the mark passes it. *Rejected:* leaving the refused
   candidate to #99, which keeps a bounded number of candidates whose triage call failed and offers
-  them again. The refusal is the seat's fault, so the candidate should not take one of those
-  places.
+  them again. The refusal is the seat's fault, so the candidate should not take one of those places.
 - **A preview records nothing.** A preview decides nothing and leaves the watermark where it found
   it (work-discovery's *A preview leaves the mark where it found it*), and `planCycle` runs for
   previews too, so the write is skipped there.
@@ -150,4 +149,10 @@ record. Task 6.1 moves the reasoning there, at archive.
 
 ## Open Questions
 
-None.
+Two facts are unmeasured, and the spec waits for neither:
+
+- **Whether a 429 can be a transient throttle** (task 5.3). Until it is known, every 429 counts as an
+  exhausted window, and *Every 429 counts as an exhausted window* above says what a wrong guess costs.
+- **Whether triage's envelope carries `rate_limit_info`** (#143's task 11.1). Task 1.1 admits the
+  field where it is present, and where it is absent the recogniser has the envelope's other limit
+  fields, such as `api_error_status`.
