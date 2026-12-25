@@ -10,7 +10,7 @@ import { CONDITION_DEFAULTS } from '../src/conditions.js'
 import { TestClock } from './clock.js'
 import { tempDir } from './tmp.js'
 
-/** Probe items whose worker is a real process, stopped or killed before the provider answers it. */
+/** Runs whose worker is a real process that a person stops, that a time limit kills or that gives up. */
 
 const KEY = 'seat:fleet:credential'
 type Row = Record<string, unknown>
@@ -36,8 +36,14 @@ const { serve } = await import('../src/serve.js')
 const { wire } = await import('../src/wiring.js')
 
 let clock: TestClock
-/** A file that keeps the fake worker waiting while it exists. Where it says `repeat`, the worker keeps printing. */
-let waiting = ''
+/**
+ * The path of a file whose one word tells the fake worker what to do. `silent` prints one event and waits,
+ * `repeat` keeps printing that event, `answered` waits once the model has answered, and `offline`
+ * gives up as `claude` 2.1.358 does where it cannot reach the provider. `offline-lingering` gives up
+ * the same way, but its process does not end.
+ */
+let mode = ''
+type Mode = 'silent' | 'repeat' | 'answered' | 'offline' | 'offline-lingering'
 /** Written by the fake worker once it waits, so that a test can stop it only then. */
 let started = ''
 
@@ -47,23 +53,36 @@ beforeEach(() => {
   state.files.clear()
   state.rows.length = 0
   const bin = tempDir('igor-fake-claude-')
-  waiting = join(bin, 'waiting')
+  mode = join(bin, 'mode')
   started = join(bin, 'started')
-  // A `claude` on a `claude setup-token` credential, which reports no usage windows. Unless told to
-  // wait, its worker is refused with a 401 and exits non-zero.
+  // A `claude` on a `claude setup-token` credential, which reports no usage windows. Without a
+  // file at `mode`, its worker is refused with a 401 and exits non-zero. `synthetic` is the assistant
+  // message that `claude` writes itself where the model sent none.
+  const synthetic = '{"type":"assistant","message":{"model":"<synthetic>","content":[{"type":"text","text":"API Error"}]}}'
   writeFileSync(
     join(bin, 'claude'),
     `#!/bin/sh
 case "$*" in
   *stream-json*)
-    if [ -e '${waiting}' ]; then
+    if [ -e '${mode}' ]; then
       echo '{"type":"system","subtype":"init"}'
+      if grep -q offline '${mode}'; then
+        echo '${synthetic}'
+        echo '{"type":"result","is_error":true,"api_error_status":null,"terminal_reason":"api_error","result":"API Error: Connection refused","total_cost_usd":0,"modelUsage":{}}'
+        touch '${started}'
+        if grep -q lingering '${mode}'; then sleep 30; fi
+        exit 1
+      fi
+      if grep -q answered '${mode}'; then
+        echo '{"type":"assistant","message":{"model":"claude-opus-5-6","content":[{"type":"text","text":"hi"}]}}'
+      fi
       touch '${started}'
       while :; do
-        if grep -q repeat '${waiting}'; then echo '{"type":"system","subtype":"init"}'; fi
+        if grep -q repeat '${mode}'; then echo '{"type":"system","subtype":"init"}'; fi
         sleep 0.05
       done
     fi
+    echo '${synthetic}'
     echo '{"type":"result","is_error":true,"api_error_status":401,"result":"Invalid API key","total_cost_usd":0}'
     exit 1 ;;
   *'/usage'*) echo '{"result":"Total cost: $0.00"}' ;;
@@ -99,17 +118,26 @@ const config = {
 
 /**
  * Serves these issues in one cycle, wired as `igor serve` wires them, and returns the gate the next
- * issue would meet. With `stop`, a person stops the item once its worker is running.
+ * issue would meet. With `stop`, a person stops the item once its worker is running. With `down`, every
+ * read of the claim fails once the worker is running.
  */
-async function work(numbers: number[], options: { stop?: boolean; limits?: Partial<Limits> } = {}) {
+async function work(numbers: number[], options: { does?: Mode; stop?: boolean; down?: boolean; limits?: Partial<Limits> } = {}) {
+  // `issue` dates each issue one minute before now. A cycle skips issues dated before the previous
+  // cycle began, so the clock moves on by that minute first.
+  await clock.pass(60_000)
   rmSync(started, { force: true })
+  if (options.does === undefined) rmSync(mode, { force: true })
+  else writeFileSync(mode, options.does)
   const stopped = () => options.stop === true && existsSync(started)
   const tracker = {
     name: 'github', nativeHolderField: true, holderField: { holds: 'list', distinctFromAssignee: true },
     holder: 'igor:web', holderSetBy: async () => undefined, directed: async () => [],
     findLinking: async () => undefined, identity: async () => 'igor-bot', search: async () => numbers.map(issue),
     claim: async () => true, commentsSince: async () => [],
-    verifyClaim: async () => (stopped() ? { status: 'stopped', by: 'alice' } : { status: 'held' }),
+    verifyClaim: async () => {
+      if (options.down === true && existsSync(started)) throw new Error('fetch failed')
+      return stopped() ? { status: 'stopped', by: 'alice' } : { status: 'held' }
+    },
     report: async () => {}, release: async () => true, linkage: () => 'Closes #1',
   } as unknown as Tracker
   const codeHost = { name: 'github' } as unknown as CodeHost
@@ -160,7 +188,6 @@ async function probesAgain() {
   const [probe] = rows('probe')
   expect(rows(undefined).at(-1)!['probes']).toEqual([probe!['id']])
   expect(rows('judgement')).toEqual([])
-  rmSync(waiting)
   const next = await work([5])
   const bids = rows('probe')
   expect(bids.map((r) => r['item'])).toEqual(['github:o/r#4', 'github:o/r#5'])
@@ -178,26 +205,75 @@ it('stops the seat again when the probe item is refused', async () => {
 // @scenario stuck-conditions: A probe item a person stops settles nothing
 it('settles nothing where a person stopped the probe item', async () => {
   await seatDueForProbe()
-  writeFileSync(waiting, 'repeat')
-  const { outcomes, gate } = await work([4], { stop: true })
+  const { outcomes, gate } = await work([4], { does: 'repeat', stop: true })
   expect(outcomes).toEqual(['stopped'])
   expect(rows(undefined).at(-1)).toMatchObject({ item: 'github:o/r#4', stopped: true })
   expect(gate.probes).toEqual([KEY])
   await probesAgain()
 })
 
-describe('a probe worker killed before the model answers', () => {
-  // @scenario stuck-conditions: A probe worker killed before the model answers settles nothing
-  it.each([
-    ['the limit on silence', '', { modelMs: 400 }],
-    ['the limit on the whole run', 'repeat', { ceilingMs: 400 }],
-  ])('settles nothing under %s', async (_, prints, limits) => {
+describe('a run whose worker the model never answers', () => {
+  const killed: [string, { does: Mode; down?: boolean; limits?: Partial<Limits> }][] = [
+    ['is killed under the limit on silence', { does: 'silent', limits: { modelMs: 1000 } }],
+    ['is killed under the limit on the whole run', { does: 'repeat', limits: { ceilingMs: 1000 } }],
+  ]
+  const gaveUp: typeof killed = [
+    ['gives up by itself', { does: 'offline' }],
+    // The worker prints its final event, does not exit, and is killed. `claudeWorker` then returns that
+    // event instead of throwing. When the read of the claim throws next, `execute` has no result, and
+    // `standIn` in `src/loop.ts` builds the run's row.
+    ['gives up, and GitHub then fails too', { does: 'offline-lingering', down: true, limits: { modelMs: 1000 } }],
+  ]
+
+  const settlesNothing = async (options: (typeof killed)[number][1]) => {
     await seatDueForProbe()
-    writeFileSync(waiting, prints)
-    const { outcomes, gate } = await work([4], { limits })
+    const { outcomes, gate } = await work([4], options)
     expect(outcomes).toEqual(['handed-off'])
-    expect(rows(undefined).at(-1)).toMatchObject({ item: 'github:o/r#4', outcome: 'failed', usage: { assistantTurns: 0 } })
+    expect(rows(undefined).at(-1)).toMatchObject({ item: 'github:o/r#4', outcome: 'failed', unanswered: true })
     expect(gate.probes).toEqual([KEY])
     await probesAgain()
+  }
+  const keepsTheCount = async (options: (typeof killed)[number][1]) => {
+    await work([1, 2])
+    expect((await work([3], options)).gate.blocked).toBeUndefined()
+    expect(rows(undefined).at(-1)).toMatchObject({ item: 'github:o/r#3', outcome: 'failed', unanswered: true })
+    expect((await work([4])).gate.blocked).toBe('rejected')
+  }
+
+  // @scenario stuck-conditions: A probe worker killed before the model answers settles nothing
+  // The condition stays open, and the next item is another probe.
+  it.each(killed)('settles nothing as a probe, where it %s', (_, options) => settlesNothing(options))
+
+  // @scenario stuck-conditions: A worker that gives up before the model answers counts as nothing
+  // The scenario's second outcome, for a condition that has stopped the seat.
+  it.each(gaveUp)('settles nothing as a probe, where it %s', (_, options) => settlesNothing(options))
+
+  // @scenario stuck-conditions: A run the model never answered keeps the count of refusals
+  // Two refusals, then the unanswered run, then the third refusal, which stops the seat.
+  it.each(killed)('keeps the count of refusals, where it %s', (_, options) => keepsTheCount(options))
+
+  // @scenario stuck-conditions: A worker that gives up before the model answers counts as nothing
+  // The scenario's first outcome, for a condition still being counted.
+  it.each(gaveUp)('keeps the count of refusals, where it %s', (_, options) => keepsTheCount(options))
+})
+
+// @scenario stuck-conditions: A worker killed after the model answered can still clear a condition
+// The limit on silence kills it here. It heard from the provider, so its credential was accepted.
+describe('a run whose worker is killed after the model answers', () => {
+  const options = { does: 'answered', limits: { modelMs: 1000 } } as const
+
+  it('clears the condition as its probe', async () => {
+    await seatDueForProbe()
+    const { gate } = await work([4], options)
+    expect(rows(undefined).at(-1)).toMatchObject({ outcome: 'failed', usage: { assistantTurns: 1 } })
+    expect(rows(undefined).at(-1)).not.toHaveProperty('unanswered')
+    expect(rows('judgement')).toMatchObject([{ key: KEY, verdict: 'clear' }])
+    expect(gate.blocked).toBeUndefined()
+  })
+
+  it('starts the count of refusals again', async () => {
+    await work([1, 2])
+    await work([3], options)
+    expect((await work([4])).gate.blocked).toBeUndefined()
   })
 })

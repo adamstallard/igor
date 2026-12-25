@@ -166,7 +166,8 @@ clear without a probe makes the run no probe of its condition* says how all the 
 ### Requirement: A probe item that observes nothing settles nothing
 
 A probe run that observes nothing, and a probe item whose probe row was voided with no run row,
-SHALL neither meet the condition nor count as clearing. *A cooldown's verdict is clear, stop
+SHALL neither meet the condition nor count as clearing. The requirement *A run the model never
+answered counts as nothing* covers one such run. *A cooldown's verdict is clear, stop
 again or probe again* decides what happens to the condition next.
 
 #### Scenario: A probe run that observes nothing settles nothing
@@ -181,14 +182,47 @@ again or probe again* decides what happens to the condition next.
   is killed, for producing nothing for too long or for running too long, before the model has
   answered the worker once
 - **THEN** the run's row ends the item's probe row
-- **AND** the run observed nothing, so the condition neither clears nor stops the seat for a longer
-  cooldown, and the probe is due again at once
+- **AND** the condition neither clears nor stops the seat for a longer cooldown, and the probe is due
+  again at once
 
 #### Scenario: A voided probe item settles nothing
 
 - **WHEN** an Igor took a condition's probe item, ended it with no run row and voided its probe row
 - **THEN** the condition neither clears nor stops its scope again, and an Igor may take the probe
   with another item once it is due
+
+### Requirement: A run the model never answered counts as nothing
+
+A run whose worker ended before the model answered it once SHALL count as nothing toward a condition
+that did not recur in the run: it neither adds to the condition's count, nor sets the count back to
+zero, nor clears the condition. This SHALL hold whether or not the run was the condition's probe, and
+however its worker ended. Where the condition did recur in the run, as where the provider refused the
+worker's credential, the run SHALL still count as meeting it.
+
+#### Scenario: A run the model never answered keeps the count of refusals
+
+- **WHEN** three refusals of a seat's credential in a row would stop the seat, and the provider has
+  refused two runs, one after the other
+- **AND** the next run's worker is killed, for producing nothing for too long or for running too long,
+  before the model has answered it once
+- **AND** the provider refuses the run after that
+- **THEN** that is the third refusal in a row, so the seat stops
+
+#### Scenario: A worker that gives up before the model answers counts as nothing
+
+- **WHEN** a run's worker cannot reach the provider, as where the network is down, and gives up by
+  itself, reporting an error, before the model has answered it once
+- **THEN** a condition on the run's seat that has not recurred often enough to stop the seat keeps the
+  count it has
+- **AND** where the condition has stopped the seat and the run was its probe, the condition neither
+  clears nor stops the seat for a longer cooldown, and the probe is due again at once
+
+#### Scenario: A worker killed after the model answered can still clear a condition
+
+- **WHEN** a run's worker is killed, for producing nothing for too long or for running too long, after
+  the model has answered it at least once, and no refusal of the seat's credential is recorded
+- **THEN** the run counts as one in which the condition on that credential did not recur: it sets the
+  count of refusals back to zero, and as the condition's probe it counts as clearing
 
 ### Requirement: An occurrence row carries an identifier, and a cooldown has one occurrence row
 

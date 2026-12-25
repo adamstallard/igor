@@ -222,20 +222,14 @@ function observes(row: SpendRecord, key: string, scope: Scope): boolean {
 
 /**
  * Whether a run ended before it could exercise anything a condition is about. A run that started
- * no worker presented no credential and ran no command, and one whose credential the provider
- * refused ran no command either. Each is an occurrence of a condition it meets, such as
- * `seat:<id>:token` or `seat:<id>:credential`, and no evidence about any other: read as an
- * outcome of every condition on its role and seat, it would clear one it never tested.
+ * no worker presented no credential and ran no command. One whose worker the model never answered
+ * ran no command and heard nothing of its credential, and one whose credential the provider refused
+ * ran no command either. Each such run is an occurrence of a condition it meets, such as
+ * `seat:<id>:token` or `seat:<id>:credential`, and no evidence about any other. If it counted toward
+ * every condition on its role and seat, it would clear conditions it never tested.
  */
 const exercisedNothing = (row: SpendRecord): boolean =>
-  row.workerless === true || keysOf(row).some(carriesDiscriminator)
-
-/**
- * Whether a worker was killed, for its silence or for running too long, before the model answered
- * it once. As a probe, such a run found nothing out. A run that is no probe counts as any other, so
- * ask this only of a probe's.
- */
-const neverAnswered = (row: SpendRecord): boolean => row.usage?.assistantTurns === 0 && keysOf(row).length === 0
+  row.workerless === true || row.unanswered === true || keysOf(row).some(carriesDiscriminator)
 
 /**
  * Every key a run met: those in its `cures` and those its worker's denials name. Read from both,
@@ -479,7 +473,7 @@ function stopped(
 
   /** What a probe's run row shows of the condition, or nothing where it cannot say. */
   const outcomeOf = (row: SpendRecord): { verdict: Verdict; row: SpendRecord }[] => {
-    if (!observes(row, key, scope) || neverAnswered(row)) return []
+    if (!observes(row, key, scope)) return []
     if (!meets(row, key)) return [{ verdict: 'clear', row }]
     if (carriesDiscriminator(key) && discriminatorOf(row) === undefined) return []
     return Number.isFinite(Date.parse(row.at)) ? [{ verdict: 'stop', row }] : []

@@ -124,7 +124,7 @@ async function igor(numbers: number[], options: Options = {}) {
     stopped: w.stopped, take: w.take, tend: w.tend, store: w.store,
     worker: async () => {
       worked.push(working)
-      return { result: 'nothing to do', total_cost_usd: 0 }
+      return { result: 'nothing to do', total_cost_usd: 0.01 }
     },
     onEvent: (e) => {
       if (e.kind === 'working') working = Number(e.item.native)

@@ -181,6 +181,14 @@
   missed until the next run or probe.
   Evidence: in `ProbeClaimJudge.tla`, the run row of a probe item's run that a stop ended lands before or after a lapse row naming its probe row, after a void row naming it, and in any order against the other item's rows. Counting as nothing, it never settles and starts no cooldown, and the condition clears only by a run that ran to its end, in `ProbeClaimJudgeStopped.cfg`; counting as what the run observed, TLC finds, in a trace of two steps, that it settles, in `negative/NoStoppedCountsNothingJudge.cfg`. [tla-probe-claim.yml](../../../.github/workflows/tla-probe-claim.yml) runs both, and requires the negative one to fail
   Evidence: on `main` at 841e0e0b, a person's stop of the probe item clears the condition on a seat's refused credential and with it the count of refusals, so the next refused run is only the first of three and does not stop the seat again, shown by the failing test in https://github.com/adamstallard/igor/issues/282
+- **Rationale: A run the model never answered counts as nothing.**
+  Such a run shows only that the model did not answer: a refused credential, had there been one,
+  would be on its row. Counted as a run without the condition, it would set the count of refusals
+  back to zero each time the network failed, so a seat whose credential is refused might never stop.
+  As a probe, it would let a stopped seat take items again with the credential still refused. The cost
+  falls on a seat whose credential has been fixed: it stays stopped until the model answers a probe.
+  Evidence: on `main` at 841e0e0b, a run killed on a time limit before the model answers, or whose worker gives up on a network error, clears the condition as its probe, and between a second refusal and a third it sets the count back to zero, so the seat does not stop. The tests in [test/stopped-probe.test.ts](../../../test/stopped-probe.test.ts) cover each ending in both places
+  Evidence: `claude` 2.1.358, unable to reach the provider, reported a cost of 0, `terminal_reason: "api_error"` and an empty `modelUsage`, and printed an assistant message whose model is `<synthetic>`, so counting assistant messages alone would read that run as answered
 - **Rationale: A clear no row records lasts as long as its discriminator.**
   An Igor finds a clear by a new discriminator, such as a changed credential's hash, by comparing the
   scope's current one with the one in the log. Until a row carries the new one, no row records the

@@ -67,7 +67,10 @@ export interface Refusal {
  * reported 429. Only `cache_read_input_tokens` grows monotonically, so its peak is what is kept.
  */
 export interface WorkerUsage {
-  /** Assistant turns seen. Each is at least one billed call, so any count above zero is spend. */
+  /**
+   * Turns in which the model answered. Each is at least one billed call, so any count above zero is
+   * spend. A message `claude` wrote itself, as on a network error, is no turn.
+   */
   assistantTurns: number
   /** The largest cached prefix any one turn read — a lower bound on how far the run got. */
   cacheReadTokensPeak: number
@@ -129,6 +132,12 @@ export interface ExecutionResult {
    * run is an outcome only of a condition it meets, never evidence that one has cleared.
    */
   workerless?: true
+  /**
+   * Set where a worker was started and ended before the model answered it once: killed for its
+   * silence or for running too long, or giving up by itself. Like a `workerless` run, such a run is
+   * an outcome only of a condition it meets, never evidence that one has cleared.
+   */
+  unanswered?: true
   /** The probe rows by which the Igor took the item, each of which the run's row ends. */
   probes?: readonly string[]
   /** Only on a budget stop or a failure. */
@@ -684,6 +693,14 @@ function usageOf(event: WorkerEvent): Record<string, unknown> | undefined {
   if (typeof message !== 'object' || message === null) return undefined
   const usage = (message as { usage?: unknown }).usage
   return typeof usage === 'object' && usage !== null ? (usage as Record<string, unknown>) : undefined
+}
+
+/**
+ * Whether an event carries an answer from the model. Where `claude` cannot get one, it prints an
+ * assistant message of its own, which gives the error and names its model `<synthetic>`.
+ */
+function answers(event: WorkerEvent): boolean {
+  return event.type === 'assistant' && (event['message'] as { model?: unknown } | undefined)?.model !== '<synthetic>'
 }
 
 function blocksOf(event: WorkerEvent): Block[] {
@@ -1298,6 +1315,12 @@ export interface ExecuteOptions {
   checkpointMs?: number
   onPublish?: () => void
   /**
+   * Called as soon as the worker returns, where the model never answered it. The caller cannot tell
+   * from the worker's output, because the stream of events shows it too. If `execute` then throws, no
+   * result carries `unanswered`.
+   */
+  onUnanswered?: () => void
+  /**
    * Called with what the worker left in the tree as soon as it is read, before anything is
    * published. A publish that throws leaves `execute` with no result, so without this the
    * caller's record of the run would say it changed nothing.
@@ -1559,13 +1582,19 @@ export async function execute(
       // Read from every event, not only the terminal envelope: a worker killed mid-run never
       // sends that envelope, and its session log is the one somebody will most want to read.
       if (typeof event.session_id === 'string' && event.session_id !== '') session = event.session_id
-      if (event.type !== 'assistant') return
+      if (!answers(event)) return
       observed.assistantTurns++
       const read = usageOf(event)?.['cache_read_input_tokens']
       if (typeof read === 'number' && read > observed.cacheReadTokensPeak) {
         observed.cacheReadTokensPeak = read
       }
     }
+    /**
+     * Whether neither the stream nor the envelope shows an answer from the model: no turn in the one,
+     * and no model and no cost in the other.
+     */
+    const unanswered = (output: WorkerOutput): boolean =>
+      observed.assistantTurns === 0 && spendByModel(output.modelUsage).length === 0 && !(Number(output.total_cost_usd) > 0)
     /**
      * Where the envelope reports no cost, `costUsd` is undefined rather than zero, and the usage
      * counted from the stream stands in.
@@ -1581,6 +1610,7 @@ export async function execute(
           ? { costUsd: undefined, usage: { ...observed } }
           : { costUsd: cost }),
         ...(models.length === 0 ? {} : { models }),
+        ...(asked && unanswered(output) ? { unanswered: true as const } : {}),
         ...(output.stop_reason === undefined ? {} : { stopReason: output.stop_reason }),
       }
     }
@@ -1723,6 +1753,7 @@ export async function execute(
           onEvent,
           signal: stop.signal,
         })
+        if (unanswered(worker)) options.onUnanswered?.()
       }
     } catch (error) {
       // A worker killed by a stop, whether a person's or a condition's, has not failed.
@@ -2325,6 +2356,7 @@ export async function recordExecution(
       // refusals of the credential resolving now, so a replaced one stops counting at once.
       ...(result.tokenFingerprint === undefined ? {} : { tokenFingerprint: result.tokenFingerprint }),
       ...(result.workerless === true ? { workerless: true } : {}),
+      ...(result.unanswered === true ? { unanswered: true } : {}),
       ...(result.stopped === true ? { stopped: true } : {}),
       ...(result.probes === undefined || result.probes.length === 0 ? {} : { probes: result.probes }),
       ...(result.terminalReason === undefined ? {} : { terminalReason: result.terminalReason }),

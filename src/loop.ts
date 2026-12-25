@@ -357,6 +357,7 @@ function standIn(reached: Reached, role: Role, detail: string): ExecutionResult 
     // With no worker output, as after a clean merge, the run ran no command, so it is marked
     // `workerless` exactly as `execute` marks such a run: it observed no condition.
     ...(output === undefined ? { workerless: true as const } : {}),
+    ...(reached.unanswered === true ? { unanswered: true as const } : {}),
     reason: detail,
   }
 }
@@ -370,6 +371,8 @@ interface Reached {
   result?: ExecutionResult
   /** What the worker returned. Present means the worker was paid for. */
   output?: WorkerOutput
+  /** Whether the worker returned with the model never having answered it. */
+  unanswered?: boolean
   /** What the worker left in the tree, read before anything was published. */
   changed?: ChangedFile[]
   /** What the code host accepted, a pull request or a resolution onto one. */
@@ -448,6 +451,9 @@ async function runClaimedItem(
     onPublish: () => step('publishing'),
     onChanges: (changed) => {
       reached.changed = changed
+    },
+    onUnanswered: () => {
+      reached.unanswered = true
     },
     // The whole verdict is kept, not just its status, because a stop the handler meets after a
     // throw needs a receipt naming who stopped it.

@@ -231,13 +231,14 @@ describe('what a probe run settles', () => {
   })
 
   // @scenario stuck-conditions: A probe worker killed before the model answers settles nothing
-  it('is nothing where the worker was killed before the model answered it once', () => {
-    const killed = run('r', 100, { probes: ['p'], usage: { assistantTurns: 0 } })
-    expect(role([...taken, killed])).toMatchObject({ state: 'due', count: 3, probe: { unjudged: [], standing: [] } })
-    expect(role([...taken, { ...killed, usage: { assistantTurns: 1 } }])!.state).toBe('judging')
-    expect(role([...taken, { ...killed, cures: [ROLE] }])!.count).toBe(4)
-    // One that is no probe still ends a count, as any run without the condition does.
-    expect(role([opened[0]!, { ...killed, probes: [] }])).toBeUndefined()
+  // @scenario stuck-conditions: A run the model never answered keeps the count of refusals
+  it('is nothing where the model never answered the worker', () => {
+    const silent = run('r', 100, { probes: ['p'], unanswered: true })
+    expect(role([...taken, silent])).toMatchObject({ state: 'due', count: 3, probe: { unjudged: [], standing: [] } })
+    expect(role([...taken, { ...silent, cures: [ROLE] }])!.count).toBe(4)
+    // An unanswered run that is no probe leaves the count as it was. An answered one resets it to zero.
+    expect(role([opened[0]!, run('s', 290, { unanswered: true }), ...opened.slice(1)])!.count).toBe(3)
+    expect(role([opened[0]!, run('s', 290), ...opened.slice(1)])?.count).not.toBe(3)
   })
 
   // @scenario stuck-conditions: A voided probe item settles nothing

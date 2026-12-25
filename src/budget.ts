@@ -268,6 +268,8 @@ export interface SpendRecord {
   tokenFingerprint?: string
   /** On a run that started no worker: it observes only the conditions it meets. */
   workerless?: boolean
+  /** On a run whose worker ended before the model answered it: the run counts only toward the conditions it meets. */
+  unanswered?: boolean
   /** The item a run worked, or the item a probe row says is the probe. */
   item?: string
   /** On a condition row: the cure key it is about. */
@@ -291,8 +293,6 @@ export interface SpendRecord {
   verdict?: 'clear' | 'stop'
   /** On a run that a stop ended, a condition's or a person's. It observes no condition. */
   stopped?: boolean
-  /** On a run whose worker reported no cost, as a killed one never does: how often the model answered. */
-  usage?: { assistantTurns: number }
 }
 
 const LINE = /^Current (session|week)(?:\s*\(([^)]+)\))?:\s*(\d+(?:\.\d+)?)%\s*used(?:\s*·\s*resets\s+(.+?))?\s*$/gim

@@ -264,16 +264,20 @@
       wait `work-claiming` sets after a person's stop. Tests:
       *A probe item a person stops settles nothing* and *A run a person stops leaves a condition's
       count as it was*
-- [x] 2.22 In `conditionOf`, count a probe item's run as one that observed nothing where the limit
-      on a worker's silence, or the limit on its whole run, killed the worker before the model
-      answered it. Its run row ends its probe rows, and neither meets nor clears the conditions they
-      name. Tell such a run by two things its row shows: `usage.assistantTurns` is 0, and the row
-      carries no condition's key. The row on `main` already has that field. In `src/execute.ts`,
-      `observe` counts the model's messages, `spend` adds the count to the `ExecutionResult` where
-      the worker reported no cost, as a worker killed before its final event never has, and
-      `recordExecution` writes it to the row. Only the type lacks it: declare `usage` on
-      `SpendRecord` in `src/budget.ts`. A run that is no probe of a condition counts toward it as on
-      `main`. Test: *A probe worker killed before the model answers settles nothing*
+- [x] 2.22 Where the model never answered a run's worker, count the run as nothing toward each
+      condition that did not recur in it. This holds for a probe's run and any other, and however the
+      worker ended. In `src/execute.ts`, set `unanswered` on the `ExecutionResult` where a worker was
+      started and nothing shows an answer from the model: no assistant message in the stream, save
+      those `claude` writes itself, which name the model `<synthetic>`; and no model and no cost above
+      zero in the final event. Set it in `spend`, which every result of `execute` passes through. Set
+      it in `standIn` in `src/loop.ts` too, which builds the result where the model never answered the
+      worker, the worker returned, and `execute` then threw. A worker killed on a time limit leaves no
+      final event, and one that gives up on a network error leaves one with a cost of 0 and an empty
+      `modelUsage`. `recordExecution` writes the field to the row, `SpendRecord` in `src/budget.ts`
+      declares it, and `exercisedNothing` in `src/conditions.ts` reads it, as it reads `workerless`.
+      Tests: *A probe worker killed before the model answers settles nothing*, *A run the model never
+      answered keeps the count of refusals*, *A worker that gives up before the model answers counts as
+      nothing* and *A worker killed after the model answered can still clear a condition*
 
 ## 3. Tests
 
@@ -287,13 +291,15 @@
       one where a person stops the probe item fails on `main`. Adapt it to this change: a clock the test controls, since a bid
       now waits 5 minutes 30 seconds; rows that carry their identifiers; and a check of each
       result the scenario lists
-- [x] 3.4 Build the test of *A probe worker killed before the model answers settles nothing* from
-      #282's test too, with no person stopping anything. For the probe item, have the fake `claude`
-      print one `init` event and then, in one case, print nothing more, so that the limit on silence
-      kills it; in the other, repeat that event, so that the limit on the whole run does. Shorten
-      both limits for the test. For the next item, have it report the credential as refused, and
-      check that the seat stops again. On `main` both of these cases fail: the killed run clears the
-      condition, so the seat stays in use
+- [x] 3.4 Build the tests of task 2.22 from #282's test too, with no person stopping anything. Have
+      the fake `claude` print one `init` event and then do one of four things: print nothing more, so
+      that the limit on silence kills it; repeat that event, so that the limit on the whole run does;
+      print the `<synthetic>` message and the final event of a network error, and exit 1; or print an
+      answer from the model and then nothing more. Shorten both limits for the test. Use each
+      case in two tests. In one it is the probe item, and the credential of the item after it is
+      refused. In the other it is an ordinary run between a second refusal and a third. In the first
+      three cases the last refusal of each test stops the seat; on `main` it does not. In the fourth it
+      does not here either, since the model's answer shows that the credential works
 
 ## 4. Coordination and measurement
 

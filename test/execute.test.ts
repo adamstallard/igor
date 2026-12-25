@@ -21,7 +21,7 @@ import {
   ExecutionError, limitWindow, MODEL_SILENCE_MS, permits, prBody, PR_BODY_LIMIT, recordExecution, renderProgress, spendByModel, stripLinkage,
   TOOL_SILENCE_MS, usageLimit, watchWorker, workerEnv, workerPrompt, workerSystemPrompt,
   describeCommand, refusalPath, declarations, DECLARATION_FILE,
-  type ExecutionResult, type Progress, type WorkerEvent, type WorkerRunner,
+  type ExecutionResult, type Progress, type WorkerEvent, type WorkerOutput, type WorkerRunner,
 } from '../src/execute.js'
 import { CAPACITY_PATH } from '../src/capacity.js'
 import { credentialFingerprint } from '../src/budget.js'
@@ -723,6 +723,60 @@ describe('a run killed mid-flight is not recorded as free', () => {
     expect(result.outcome).toBe('failed')
     expect(result.costUsd).toBeUndefined()
     expect(result.usage).toEqual({ assistantTurns: 1, cacheReadTokensPeak: 1000 })
+  })
+})
+
+// @scenario stuck-conditions: A worker that gives up before the model answers counts as nothing
+// `src/conditions.ts` counts a run whose row says `unanswered` as nothing, so these tests check exactly
+// when `execute` sets that field.
+describe('a run whose worker the model never answered is marked so', () => {
+  beforeEach(() => {
+    ledger.records.length = 0
+    ledger.files.length = 0
+  })
+
+  const says = (message: object) => ({ type: 'assistant', message }) as unknown as WorkerEvent
+  const SYNTHETIC = says({ model: '<synthetic>', content: [{ type: 'text', text: 'API Error' }] })
+  const OFFLINE = { is_error: true, terminal_reason: 'api_error', result: 'API Error', total_cost_usd: 0, modelUsage: {} }
+  const recorded = async (event: WorkerEvent | undefined, envelope: WorkerOutput | undefined) => {
+    const { item, result } = await run({}, {
+      worker: async ({ onEvent }) => {
+        if (event !== undefined) onEvent?.(event)
+        throw new ExecutionError('worker exited 1', envelope)
+      },
+    })
+    await recordExecution('acme/lore', item, role(), result)
+    return ledger.records[0]!
+  }
+
+  it.each([
+    ['it printed nothing and left no final event', undefined, undefined],
+    ['its only message is one `claude` wrote itself', SYNTHETIC, undefined],
+    ['its final event reports no model and no cost', SYNTHETIC, OFFLINE],
+  ])('where %s', async (_, event, envelope) => {
+    expect(await recorded(event, envelope)).toMatchObject({ outcome: 'failed', unanswered: true })
+  })
+
+  it('counts no turn for a message `claude` wrote itself', async () => {
+    expect((await recorded(SYNTHETIC, undefined))['usage']).toEqual({ assistantTurns: 0, cacheReadTokensPeak: 0 })
+  })
+
+  it.each([
+    ['the model sent a message', says({ model: 'claude-opus-5-6' }), OFFLINE],
+    ['a message names no model', says({}), undefined],
+    ['the final event names a model', undefined, { ...OFFLINE, modelUsage: { 'claude-opus-5-6': {} } }],
+    ['the final event reports a cost', undefined, { ...OFFLINE, total_cost_usd: 0.01 }],
+  ])('but not where %s', async (_, event, envelope) => {
+    expect(await recorded(event, envelope)).not.toHaveProperty('unanswered')
+  })
+
+  it('tells the caller as soon as such a worker returns, and not of one the model answered', async () => {
+    let told = 0
+    const onUnanswered = () => void (told += 1)
+    await run({}, { worker: async () => OFFLINE, onUnanswered })
+    expect(told).toBe(1)
+    await run({}, { worker: async () => ({ result: 'Fixed it.', total_cost_usd: 0.02 }), onUnanswered })
+    expect(told).toBe(1)
   })
 })
 
@@ -3083,6 +3137,8 @@ describe('a run that asked no worker observed no condition', () => {
     const result = await execute(provider, t, host, item, role(), { seat: 'fleet', catchUp: artifact })
     await recordExecution('acme/lore', item, role(), result, 'fleet')
     const workerless = ledger.records.filter((_, i) => ledger.paths[i] === 'executions.ndjson')[0]!
+    expect(workerless).toMatchObject({ workerless: true })
+    expect(workerless).not.toHaveProperty('unanswered')
 
     const rows = [refusal(3), refusal(2), { at: at(1.5), ...workerless }, refusal(1)] as never
     expect(conditionOf(rows, 'seat:fleet:credential', CONDITION_DEFAULTS, Date.now(), A)?.count).toBe(3)
