@@ -217,6 +217,11 @@ questions under *Still open* need answers before phase two builds anything.
   four is chosen, a TLA+ model beside this spec checks it.
 - **How a role names the discussion it watches.** In `role-config`, a `sources` entry names a
   tracker and carries its query; a channel or a document is neither.
+- **What an OpenSpec change may hold when it is filed in another private repository.** A filed issue
+  holds only text the person confirmed. A filed OpenSpec change has that
+  limit only where it lands in a repository more visible than the discussion's home repository. In
+  another private repository it could quote the private discussion to readers
+  outside it.
 - **What the surfaces can do.** One part is documented: on Discord, a bot without the Message
   Content intent gets empty `content` in messages that neither mention it nor were sent to it
   directly, over HTTP as well as the gateway ([Discord's

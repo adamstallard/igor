@@ -33,9 +33,11 @@
 - [ ] 0.12 If Linear comes first, measure whether a document can be read incrementally, from
       the last position handled, and whether anything can be pinned
 - [ ] 0.13 Decide who builds an OpenSpec change the scribe files, or give that change an issue
-- [ ] 0.13a Decide whether the scribe's role may have a seat paid by API credits, the question the
-      proposal's *Still open* describes
-- [ ] 0.14 Record each answer in `proposal.md` under Decisions, and amend the spec to match
+- [ ] 0.13a Decide whether the scribe's role may have a seat paid by API credits, and what an
+      OpenSpec change may hold when it is filed in another private repository. The proposal's *Still
+      open* describes both
+- [ ] 0.14 Write each answer into the spec as a requirement, or, where no test can check the answer
+      and evidence supports it, into `openspec/specs/discussion-scribe/decisions.md`
 
 ## 1. A discussion surface
 
@@ -86,6 +88,12 @@
       into a more visible repository with a link to the discussion and only the confirmed text
 - [ ] 3.6b Leave out anything that looks like a password, key or access token, with "credential left
       out" in its place
+- [ ] 3.6c Call `redact()` (`src/redact.ts`, pull request #217) on the whole text of each post
+      before it is shortened, split or signed, and again in the function that posts to Discord, as
+      the GitHub adapter's posting functions do, to catch a secret registered in between. Call it
+      too on each file's contents before the scribe commits it, since `createBranchWithFiles` and
+      `commitOnBranch` send contents as given, and on a title before a file or branch is named from
+      it. Test each of these calls
 - [ ] 3.7 Accept `record`, `post`, `pin` and `propose-lore` in `allow`, and write records, post and
       pin only where the role lists the action for it
 - [ ] 3.7a Open a pull request for each MADR in the repository that holds it, change the MADR on

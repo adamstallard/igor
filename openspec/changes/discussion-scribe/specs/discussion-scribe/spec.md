@@ -118,7 +118,9 @@ questions, suggestions and notices other requirements here call for.
 ### Requirement: On Discord a message addresses the scribe by mention or reply
 
 On Discord, a message SHALL address the scribe only when it mentions the scribe's bot account or is
-made with Discord's reply feature to a message the scribe posted.
+made with Discord's reply feature to a message the scribe posted. Such a reply SHALL count as a
+mention under every rule but *Anyone in the discussion can stop the scribe*, which has a rule of its
+own for a reply.
 
 #### Scenario: The scribe's name with no mention
 
@@ -249,8 +251,9 @@ Where the surface allows pinning, the scribe SHALL pin a link to the index in th
 
 A discussion's index SHALL list:
 
-- each decision, in one line giving its MADR's status and linking that MADR, the file that records
-  it, wherever it lives;
+- each decision, in one line giving its MADR's status and linking that MADR, the file that
+  records the decision, wherever it lives. Until the MADR's pull request merges, the line links the
+  pull request instead;
 - each open question, with the person who owns it, or a note that nobody owns it yet;
 - each issue or OpenSpec change dispatched, with its link.
 
@@ -300,7 +303,7 @@ numbered file such as `docs/decisions/NNNN-title.md`. A MADR SHALL hold:
 
 The scribe SHALL write a MADR as `proposed`. It SHALL mark the MADR `accepted` only when a person
 with authority over the repository holding the MADR, under `directed-interaction`'s rule,
-approves it, and SHALL record who approved.
+approves it, and SHALL record everyone with that authority who approves it.
 
 #### Scenario: Approval accepts a decision
 
@@ -313,10 +316,18 @@ approves it, and SHALL record who approved.
 - **WHEN** a person without authority over that repository approves a `proposed` MADR
 - **THEN** its status stays `proposed`
 
+#### Scenario: A second person approves
+
+- **WHEN** a MADR is `accepted`, and a second person with authority names the approving option of
+  the scribe's question about it
+- **THEN** the MADR stays `accepted`, and names both people, the first approver first
+
 ### Requirement: An approval counts only for the MADR as it was when asked about
 
 An approval SHALL count only while the MADR is as it was when the scribe asked about it, so that a
-person approves the text they were shown. Where someone approves a `proposed` MADR that
+person approves the text they were shown. A change that only links filed work or adds an
+approver SHALL leave earlier approvals and the
+open question standing. Where someone approves a `proposed` MADR that
 has changed since, the scribe SHALL ask again about the changed text.
 
 #### Scenario: A MADR changed after its question
@@ -409,8 +420,8 @@ question is void, and ask it again under a new number.
 The scribe SHALL handle a reply on Discord to a question it posted there as `directed-interaction`
 has an Igor handle a reply to a question on its own artifact, under *An answer to a question the
 Igor asked may be acted on* and *An option a mention chose is acted on at most once*. Under the
-first of those, only a reply that mentions the Igor is acted on. For choosing an option, a reply
-made with Discord's reply feature to the scribe's message SHALL count as mentioning it.
+first of those, only a reply that mentions the Igor is acted on. *On Discord a message addresses
+the scribe by mention or reply* says which replies do.
 
 #### Scenario: Two people name the same option
 
@@ -476,7 +487,9 @@ confirmation takes.
 ### Requirement: Off Discord nothing is accepted or filed
 
 In a discussion on any surface but Discord, the scribe SHALL mark no MADR `accepted` and file no
-work, because only on Discord is it settled how a person approves.
+work, because only on Discord is it settled how a person approves or
+confirms. This narrows *A MADR
+is accepted only on approval*.
 
 #### Scenario: An approval in a Slack channel
 
@@ -517,7 +530,8 @@ new MADR SHALL link the earlier one.
 
 Where a new MADR reverses one held in another repository, the scribe SHALL mark the new one
 `accepted` only when the person approving it has authority over both repositories, because
-accepting it also changes the earlier one's status.
+accepting it also changes the earlier one's status. This narrows *A MADR is accepted only on
+approval*.
 
 #### Scenario: A reversal approved with authority over one repository only
 
@@ -740,12 +754,52 @@ reply or issue a tracker adapter posts notifies nobody* already sets that rule f
 
 The scribe SHALL copy nothing that looks like a password, key or access token from the discussion
 into anything it posts, records, files or proposes. Where it leaves one out, the text SHALL say
-"credential left out" in its place.
+"credential left out" in its place. Where the scribe misses one that *Credential
+redaction covers what the scribe sends* recognises, that requirement puts `[redacted]` in its place.
 
 #### Scenario: A password quoted in an argument
 
 - **WHEN** a message the scribe records as an argument contains what looks like a password
 - **THEN** the MADR holds the argument with "credential left out" where the password stood
+
+### Requirement: Credential redaction covers what the scribe sends
+
+`task-execution`'s credential redaction SHALL run over every text the scribe posts in a discussion,
+over the contents of every file it commits, and over each file or branch name it makes from the
+discussion's words, because a model writes these and could copy a credential into them. This is an
+exception to `task-execution`'s *File contents, names, chat posts and the process log are left as
+written*.
+
+#### Scenario: A token in a Discord post is not sent
+
+- **WHEN** a summary, question or answer the scribe is about to post on Discord holds a GitHub token
+  or a seat's token
+- **THEN** the message sent holds `[redacted]` where the token was
+
+#### Scenario: A token in a committed record is not pushed
+
+- **WHEN** an index, a MADR, a lore candidate or a file of an OpenSpec change holds a GitHub token
+  when the scribe is about to commit it
+- **THEN** the file as committed holds `[redacted]` where the token was
+
+#### Scenario: A token in a decision's title
+
+- **WHEN** a decision's title, from which the scribe names the MADR's file and branch, holds a
+  GitHub token
+- **THEN** neither name holds the token
+
+### Requirement: The scribe's text is redacted before it is split or signed
+
+Credential redaction SHALL run over the whole of a text the scribe posts or commits before the text
+is shortened, split into messages, or given the `prose` footer that a role listing that skill needs.
+Part of a secret is not recognised, and a change after signing would break the footer.
+
+#### Scenario: A token where a long question is split
+
+- **WHEN** a question is posted in parts, and a secret that credential
+  redaction recognises stands across the point where the
+  scribe splits it
+- **THEN** no part holds any piece of the secret
 
 ### Requirement: The scribe files work only after a person with authority confirms it
 
@@ -846,7 +900,8 @@ from the MADR of the decision that called for the work.
 
 Where an accepted decision changes what a system is required to do, the scribe SHALL suggest an
 OpenSpec change for it. The description of the pull request that opens the change SHALL link the
-MADR, and so SHALL each entry the change adds to `openspec/specs/<capability>/decisions.md`, unless
+MADR, and so SHALL each entry the change adds to a capability's
+`decisions.md`, or whatever file the repository keeps that record in, unless
 *Work filed in a more visible repository holds only confirmed text* forbids the link. Nothing in
 the change SHALL restate the MADR's reasoning.
 
@@ -855,7 +910,8 @@ the change SHALL restate the MADR's reasoning.
 - **WHEN** an accepted decision changes required behaviour, and a person with the
   authority that confirming it takes confirms the suggested change
 - **THEN** the scribe opens the OpenSpec change, linking the MADR in its pull request's description
-  and in each entry it adds to `decisions.md`
+  and in each entry the change adds to a capability's
+  `decisions.md`
 - **AND** the change does not restate the MADR's reasoning
 
 #### Scenario: A decision that changes no behaviour gets no change
@@ -896,6 +952,12 @@ treated as the person's own.
 
 - **WHEN** a post marked as a personal agent's output names the option that files a suggested issue
 - **THEN** nothing is filed
+
+#### Scenario: A bot's unmarked post cannot approve
+
+- **WHEN** a bot account replies with the option that approves a MADR, its post has no marking, and
+  no configuration maps the account to a GitHub login
+- **THEN** the MADR stays `proposed`, because an account with no mapping has no authority
 
 #### Scenario: An unmarked post counts as the person's
 
@@ -1013,7 +1075,8 @@ A stopped scribe SHALL resume after its role's cooldown, the setting in `role-co
 long a stop lasts, or earlier on a go-ahead from a person with authority. The go-ahead must mention
 the scribe or reply to one of its messages. No other go-ahead SHALL lift the stop. This is an
 exception to `work-claiming`'s *What follows a stop is read from the tracker, not from a second
-command*, under which anyone's go-ahead lifts one.
+command* and *A go-ahead lifts a stop only for the Igors it names*, where a bare go-ahead is
+enough.
 
 #### Scenario: A go-ahead from someone without authority
 
