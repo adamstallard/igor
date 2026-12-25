@@ -203,7 +203,3 @@
       refuses too, so they still pass. One needs checking: the test of a run that lost its
       claim and publishes a draft, which is task 3.8 of `rename-arrives-whole`, needs another
       changed file beside the unreadable one
-- [ ] 8.2 [#125](https://github.com/adamstallard/igor/pull/125)'s task 4.5 tests the artifact
-      of a run whose worker leaves a conflicted symbolic link alone. Under this change that run
-      publishes no artifact, so whichever of the two is built second makes the test expect a
-      handoff that names the link
