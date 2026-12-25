@@ -2,8 +2,8 @@
 
 ### Requirement: A phase-one artifact carries only its specification
 
-While an artifact is at phase one of the two-phase workflow, on its first run and on each
-revision, it SHALL carry only the changes `two-phase-workflow` has phase one publish. No rule
+While an artifact is at phase one of the two-phase workflow, it SHALL carry, from every run,
+only the changes that `two-phase-workflow` lets that run publish at phase one. No rule
 on what an artifact carries SHALL add to it, and no rule SHALL refuse a run over a path phase one
 does not carry. The one exception is the stops that
 `two-phase-workflow`'s *Phase one keeps worker-user's stops on a path it drops* lists: they still
@@ -19,8 +19,8 @@ stop the run as they stop any run.
 The Igor SHALL name each change a phase-one artifact does not carry. On a first run,
 `two-phase-workflow`'s *Phase one publishes a specification and nothing else* says where. On a revision that keeps its claim, the Igor SHALL name them
 in its own reply on the artifact, and on a revision that lost its claim, in its own message on
-the item instead. A catch-up names them as `two-phase-workflow`'s *A catch-up does no more than bring its artifact
-up to date* says.
+the item instead. For a catch-up or a run made only for a
+read, `two-phase-workflow`'s *An upkeep run archives nothing and reports in the body* says where.
 
 #### Scenario: Phase one's exception is named, not silent
 

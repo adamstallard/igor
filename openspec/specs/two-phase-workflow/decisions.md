@@ -97,11 +97,12 @@
   phase's transcript published; and recording the gap as a known limit, which leaves a flagged
   run's first transcript on the state branch.
   Evidence: [#216's design at commit 833203e8](https://github.com/adamstallard/igor/blob/833203e8c3672266becb68b59b0f484495bed4a6/openspec/changes/lore-search/design.md) lists, under its decisions for a person, that a two-phase run flagged in its fix round has already written its first worker's transcript, the left-out paths and the read's report, and opened its pull request with a body.
-- **Rationale: A catch-up that lost its claim pushes nothing.**
-  A merge that resolves a conflict ends the approval on the pull request, and a run that lost its claim asks
-  nobody for review. A push would therefore leave the approver believing that the specification is
-  approved while nothing starts phase two. Without the push the approval stands, and a later catch-up resolves
-  the conflict again, at the cost of one worker run.
+- **Rationale: An upkeep run that lost its claim pushes nothing.**
+  A merge that resolves a conflict ends the approval on the pull request, and so does the commit that records a
+  read. A run that lost its claim asks nobody for review. A push would therefore leave the approver believing that the specification is
+  approved while nothing starts phase two. Without the push the approval stands, and a later run resolves
+  the conflict or makes the read again, at the cost of one model run. The message of the run that lost its claim defers nothing: no work was left for a
+  person to look at, and a deferral would hold back that later run and phase two until somebody answered.
   A catch-up that keeps its claim but whose change holds an error does push. That ends the approval too, but the
   approver is not left waiting: a handoff on the item says that the merge is there and what is wrong with it.
   Rejected: pushing the resolution, as `main` does for any role, to help whoever took the item.
@@ -305,7 +306,8 @@
 - **Rationale: The review request is a record's last write.**
   A review request asks for a review of the head as it stands. So it comes after the link commit, and
   where a base merge or a person's commit moved the head it lapses, and the next run on the
-  artifact asks for the head it pushes. It lapses too where a review is there to act on, since the
+  artifact asks the same people for the head it pushes. A mention's run and a catch-up do so too, though neither asks the role's reviewers otherwise. If they did not, and no other kind of run followed, those people
+  would never be asked. It lapses too where a review is there to act on, since the
   run that acts on it asks again.
   Rejected: accepting a head whose commits since the record's are all merges of the base. A clean
   merge keeps a review already given current, but nobody was asked for one here, and the request
@@ -462,7 +464,9 @@
   keeps a cycle from closing the record of a run that has yet to open its pull request. A known limit: an
   `igor run` that lost its claim has none to show, so for the seconds between its record and its pull request a cycle beside it can
   close the record. The run still makes its writes. One is lost only where the run is
-  also killed before making it, or the code host refuses it.
+  also killed before making it, or the code host refuses it. The limit is accepted because three things have to fall within the same seconds: the lost
+  claim, a cycle that closes the record, and a kill or a refused write. It is accepted too because removing it would add more rules than it would remove: a cycle would have to know that a run has ended, from a row
+  each run logs at its end or from a time limit, and a late finish for a killed run would wait for that limit.
   Where a gate holds the late finish back, the claim is given back at once, since waiting for the gate
   would keep the item claimed for as long as nobody lifts the stop.
   Rejected: making a late finish hold a claim, whether a new one or the one the dead process left. A late finish starts

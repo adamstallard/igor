@@ -40,7 +40,7 @@ body.
   base into its branch with a worker resolving the conflict, and the base changed paths
   outside `openspec/changes/`
 - **THEN** the merge carries the base's changes
-- **AND** the confinement applies only to what that worker changed on top of the merge
+- **AND** the confinement applies only to what that worker changed besides resolving the paths in conflict
 
 #### Scenario: The confinement holds against the worker's instructions
 
@@ -138,8 +138,8 @@ other paths, and whether phase two implemented anything. No other path under
 
 ### Requirement: A mention on a phase-one artifact gets work that changes only the specification
 
-Where a mention by a person with write access starts a worker run on the Igor's own two-phase
-artifact at phase one, which #257 lets a mention do, the loop SHALL publish from that run
+Where a mention by a person with write access has the Igor do work on its own two-phase
+artifact at phase one, which #257 allows, the loop SHALL publish from that run
 only what phase one may publish, and SHALL NOT start phase two. A consistency read SHALL follow
 the run as one follows a revision. Once any read that is due is recorded, the Igor SHALL reply
 to the mention. The loop SHALL request no review from the role's reviewers for that run.
@@ -160,7 +160,7 @@ to the mention. The loop SHALL request no review from the role's reviewers for t
 
 ### Requirement: A mention on an artifact past phase one is handled as a revision of it
 
-Where a mention by a person with write access starts a worker run on the Igor's own two-phase
+Where a mention by a person with write access gets work on the Igor's own two-phase
 artifact past phase one, the loop SHALL treat the run as a revision of that artifact: the
 worker says whether every requirement is met and the loop records it, a consistency read
 follows where one is due, and the archive step follows as after any such revision. The Igor SHALL reply to the mention once any read
@@ -459,7 +459,7 @@ Where a revision of an artifact at phase one commits, the Igor SHALL replace the
 with one describing the specification as revised, unless the run lost its claim, when
 `task-execution` has the body stay. The new body SHALL meet what *A
 phase-one artifact says it is a specification and closes nothing* requires of a body, and SHALL
-name each path that phase one or any revision of the artifact dropped. The title SHALL stay as
+name each path that any run on the artifact dropped. The title SHALL stay as
 it is.
 
 #### Scenario: A revision's body names every run's dropped paths
@@ -579,9 +579,9 @@ commit on the existing branch. It is a worker run, and goes through the budget g
 
 ### Requirement: Phase two's worker says whether the change is ready to archive
 
-While the change is open, the loop SHALL ask phase two's worker, and each later worker past phase one
-except a catch-up's, not to archive the change but to end by saying whether each of its requirements is met;
-ticked tasks are not the test, and the loop SHALL NOT judge. Where the worker names a
+While the change is open, the loop SHALL ask phase two's worker, and each later worker past phase one,
+to end by saying whether each of the change's requirements is met, and not to archive it. It SHALL NOT ask an upkeep
+run's worker. Ticked tasks are not the test, and the loop SHALL NOT judge. Where the worker names a
 requirement as unmet, or says neither, the loop SHALL NOT have the change archived, and the body SHALL say that the change is open,
 with the worker's reason.
 
@@ -607,8 +607,7 @@ with the worker's reason.
 
 ### Requirement: A fix round answers again whether every requirement is met
 
-Where a fix round follows the worker of a phase two, or a later worker past phase one while the
-change is open, the loop SHALL ask the fix round's worker
+Where a fix round follows a worker that was asked whether every requirement of the change is met, the loop SHALL ask the fix round's worker
 too whether every requirement is met. An answer that
 says neither SHALL count as not met. To decide whether to start the archive step, the loop SHALL
 use the newest answer the run's own workers gave.
@@ -951,10 +950,10 @@ such a person.
 
 ### Requirement: Just before its push a run checks its pull request and logs its record
 
-Just before its push, after its last check of the claim, every two-phase run, one that
-lost its claim included, SHALL read whether the pull request it pushes onto, if any, is still open, log
+Just before its push, after its last check of the claim, every two-phase run SHALL read whether the pull request it pushes onto, if any, is still open, log
 its run record, and push. Where the pull request was merged or closed, or the read or
-the record's write fails, the run SHALL push nothing and end without publishing.
+the record's write fails, the run SHALL push nothing and end without publishing. A run that lost its claim does the
+same, except an upkeep run, which then pushes nothing.
 
 #### Scenario: A run whose record could not be written pushes nothing
 
@@ -1294,8 +1293,9 @@ make no write of a closed record, so a person's edit of the title or body after 
 
 The loop SHALL request review only once the record's other writes are made, and only
 while no read is due, no review is actionable, and the artifact's head is the record's commit or the
-link commit made on it. Otherwise, as where a base merge moved the head, the request SHALL lapse: the
-next run on the artifact asks for the head it pushes.
+link commit made on it. Otherwise, as where a base merge moved the head, the request SHALL lapse. The
+next run of any kind that holds its claim and pushes a change with no error in it SHALL then ask each person the lapsed request named,
+besides anyone that run asks for its own reasons.
 
 #### Scenario: A run killed after its push gets its review requested later
 
@@ -1308,7 +1308,8 @@ next run on the artifact asks for the head it pushes.
 - **WHEN** a run was killed after its push and before its review request, and a person then
   merged the base into the branch
 - **THEN** no later cycle requests review for the run's commit, and the record closes
-- **AND** the next run on the artifact requests review for the head it pushes
+- **AND** the next run on the artifact, even one a mention started, asks the people the lapsed request named
+  to review the head that run pushes
 
 #### Scenario: A change request given after the push replaces the review request
 
@@ -2132,35 +2133,67 @@ worker is no two-phase run.
 - **WHEN** a role is `one-phase`, and a catch-up's worker resolves a conflict on its pull request
 - **THEN** the catch-up makes no read and requests no review, as for any role without `workflow`
 
-### Requirement: A catch-up does no more than bring its artifact up to date
+### Requirement: A phase-one catch-up carries the resolution of each conflicting path
 
-A catch-up that is a two-phase run SHALL start no archive step. Where the catch-up made a read and spec-check's script then reports an error in the change, *Work whose read found an error in the change waits for a person, unreviewed*
-SHALL apply in place of the review request. At phase one the body SHALL name each path the catch-up
-dropped: no review or mention asked for a catch-up, so it has no reply to name them in.
+At phase one, a catch-up SHALL carry its worker's resolution of each path the merge left in conflict,
+whatever the path, because that resolution is part of the merge. This is an exception to *Phase one
+publishes a specification and nothing else*, which still drops every other change the worker made.
 
-#### Scenario: A catch-up whose change holds an error hands off
+#### Scenario: A conflict in a file a person pushed is resolved
 
-- **WHEN** a catch-up's worker resolves a conflict, and spec-check's script then reports an error in the
-  change
-- **THEN** the merge is pushed, nobody is asked for review, and the Igor hands the item off, naming the
-  error
+- **WHEN** a person changed `README.md` on a phase-one artifact's branch, the base changed the same lines,
+  and a catch-up's worker resolves the conflict and also edits a file under `src/`
+- **THEN** the push carries the resolved `README.md` and not the edit under `src/`
+
+### Requirement: An upkeep run archives nothing and reports in the body
+
+An upkeep run SHALL start no archive step, and neither its worker nor its fix round SHALL be asked
+whether every requirement is met. No review or mention asked for the run, so it posts no reply. In place of
+a reply, the pull request's body SHALL name each path the run dropped at phase one, and SHALL say, where
+the run edited a requirement after the archive, that no consistency read covers the edit.
 
 #### Scenario: A catch-up archives nothing
 
 - **WHEN** a catch-up's worker resolves a conflict on an artifact past phase one whose change is open
 - **THEN** no archive step follows, and the change stays open
 
+#### Scenario: A run made only for a read archives nothing
+
+- **WHEN** a base merge makes a read due past phase one while the change is open, and the read's fix round
+  amends the change
+- **THEN** that fix round is not asked whether every requirement is met, and no archive step follows
+
 #### Scenario: A phase-one catch-up names what it dropped
 
-- **WHEN** a phase-one catch-up's worker also changes a file under `src/`
+- **WHEN** a phase-one catch-up's worker also changes a file under `src/` that was not in conflict
 - **THEN** the push does not carry that change, and the body names the file as not carried
 
-### Requirement: A catch-up that lost its claim pushes nothing
+#### Scenario: The body says that a requirement edited by a catch-up went unread
 
-Where a catch-up that is a two-phase run loses its claim, it SHALL push nothing. A push would end the
-approval on the artifact, and a run without its claim may ask nobody for a new one. Its message is that of *A lost claim's message says
-when nothing was published*. This is an exception to `task-execution`'s *Work finished before a claim is
-lost is offered, not discarded*.
+- **WHEN** a catch-up's worker resolves a conflict in a requirement under `openspec/specs/` after the archive
+- **THEN** the body says that no consistency read covers that edit
+
+### Requirement: A catch-up whose change holds an error says so in its handoff
+
+Where spec-check's script reports an error in a catch-up's change, *Work whose read found an error in the
+change waits for a person, unreviewed* SHALL apply in place of the review request. The body then stays as
+it is, so the handoff SHALL also say that the merge was pushed, and name each person whose review the merge
+ended and each path the catch-up dropped.
+
+#### Scenario: A catch-up whose change holds an error hands off
+
+- **WHEN** a catch-up's worker resolves a conflict on an approved artifact, and spec-check's script then
+  reports an error in the change
+- **THEN** the merge is pushed, and nobody is asked for review
+- **AND** the Igor's handoff on the item names the error, and says that the merge ended the approver's review
+
+### Requirement: An upkeep run that lost its claim pushes nothing
+
+Where an upkeep run loses its claim, it SHALL log no run record and push nothing: a push could end a
+review, and a run without its claim may ask nobody for a new one. Its message SHALL say that nothing was
+published and SHALL NOT defer the item. These are exceptions to `task-execution`'s *Work finished before
+a claim is lost is offered, not discarded* and *The message a lost claim leaves on a two-phase item defers
+it*.
 
 #### Scenario: An approval outlives a catch-up's lost claim
 
@@ -2168,6 +2201,13 @@ lost is offered, not discarded*.
   run's claim is then found lost
 - **THEN** nothing is pushed, the message on the item says that nothing was published, and the approval
   still stands
+- **AND** once the item is free, a later cycle catches the artifact up again, though nobody has answered that
+  message
+
+#### Scenario: A read whose run lost its claim is made again
+
+- **WHEN** a run made only for a read finds its claim lost after the read
+- **THEN** nothing is pushed, and once the item is free a later cycle runs the read again
 
 ### Requirement: A review that a run's own commit ended is requested again
 
@@ -2645,8 +2685,8 @@ free seat, keeping the watermark below it.
 ### Requirement: What counts as a two-phase run
 
 A *two-phase run* is a run of a two-phase role that is a first run, a build, a revision or a phase
-two, a mention's run on a two-phase artifact, a run made only for a read, or a catch-up that *A
-catch-up that resolved a conflict asks again* names. A run on a pull request that is no two-phase artifact SHALL be no
+two, a mention's run that does work on a two-phase artifact, a run made only for a read, or a catch-up that *A
+catch-up that resolved a conflict asks again* names. The last two are *upkeep runs*. A run on a pull request that is no two-phase artifact SHALL be no
 two-phase run and SHALL log no run record, whatever its role's `workflow` is.
 
 #### Scenario: A mention on an old one-phase pull request logs no record
@@ -3116,7 +3156,7 @@ add no commit for one, and no read holds the review request back.
 ### Requirement: A read follows the archive wherever spec-check's script reports one due
 
 Once the archive step's commit is on the branch, the loop SHALL ask spec-check's script what is
-due a read, after that commit and after each later revision. It SHALL run a read of each thing
+due a read. It SHALL ask again after the commits of each later run on the artifact. It SHALL run a read of each thing
 the script names, and SHALL record each before it requests review. The loop SHALL list such a read's findings
 in the pull request's body and SHALL give them to no worker run, because a fix round's edits
 would need a further read, with no end.
@@ -3135,11 +3175,11 @@ would need a further read, with no end.
 
 ### Requirement: A revision after the archive says that no read covers it
 
-After the archive, the loop SHALL start no read of an edit that a revision makes to a requirement under
+After the archive, the loop SHALL start no read of an edit that a later run makes to a requirement under
 `openspec/specs/`, because spec-check's read is made of an open change or of a decision record
-and an edited capability's spec is neither. It SHALL answer
-such a revision's change request as it answers any, and its reply on the artifact SHALL say that no
-consistency read covers the edit.
+and an edited capability's spec is neither. A revision that makes such an edit SHALL
+still answer the change request that started it, and its reply on the artifact SHALL say that no consistency read
+covers the edit.
 
 #### Scenario: The reply to a change request says where an edit after the archive went unread
 
@@ -3691,10 +3731,9 @@ only for some.
 
 ### Requirement: Work whose read found an error in the change waits for a person, unreviewed
 
-Where, after the read, spec-check's script reports an error in the change, and so prints no
-`Spec-check:` value, the loop SHALL discard the fix round's edits,
-push the worker's commit alone and unread (an exception to *The worker's work is pushed after
-its read*), request no review and open no pull request.
+Where spec-check's script reports an error in the change, before a read or after one, the loop SHALL
+discard the fix round's edits, push the worker's commit alone, with no read recorded (an exception to *The worker's work is
+pushed after its read*), request no review and open no pull request.
 One already open keeps its title and body, but for the
 opening line a phase two replaces. It SHALL hand the item off (*The handoff about an error in the change names it and quotes no
 file*).

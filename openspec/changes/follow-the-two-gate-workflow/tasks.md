@@ -235,14 +235,14 @@ Code is cited by file and name; line numbers drift.
       the reply, and before the release, build a new body with `prBody` as 6.5 does and replace
       the pull request's body through the operation of 7.2. The excerpt is from the revising
       run's transcript. The dropped paths are those in the old body's list, parsed from its
-      code spans, followed by those the revising run dropped, each path once. Leave the title
+      code spans, which holds what every earlier run dropped, followed by those the revising run dropped, each path once. Leave the title
       alone. Skip all of this where the claim was lost before publishing (13.2). Tests for the
       three scenarios of that requirement
 
 ## 9. Phase two
 
-- [ ] 9.1 The claim message of every resumed run, a revision's (8.1) as well as phase two's,
-      names the artifact being resumed with the sentence of task 14.3 (`claimMessage`,
+- [ ] 9.1 The claim message of every resumed run, whether a revision (8.1), a phase two or a run made only for a
+      read (13.15), names the artifact being resumed with the sentence of task 14.3 (`claimMessage`,
       `src/claiming.ts`). Its existing sentence telling a person how to stop the Igor is
       unchanged
 - [ ] 9.2 The worker is asked to implement the tasks of the change on the branch. The approving
@@ -601,9 +601,9 @@ Code is cited by file and name; line numbers drift.
       resume of 13.15 ahead of `actionableReview` (5.1), so that no revision and no phase two
       starts on an artifact while a read is due on it, save the revision 13.31 lets a change
       request start to fix an error the script found
-- [ ] 13.18 *A revision after the archive says that no read covers it*: after a revision's
+- [ ] 13.18 *A revision after the archive says that no read covers it*: after a revision's or an upkeep run's
       commit, where the change is archived and the commit edits a file
-      `openspec/specs/*/spec.md`, the loop starts no read of that file, and the reply that answers the
+      `openspec/specs/*/spec.md`, the loop starts no read of that file. An upkeep run says so in the body (13.38). The reply that answers the
       change request (11.2) ends with a sentence saying that no consistency read covers the
       edit
 - [ ] 13.19 *A two-phase run that ends without publishing posts only its cause's handoff*
@@ -792,7 +792,7 @@ Code is cited by file and name; line numbers drift.
       for each scenario of the requirements of `two-phase-workflow` this task names. Task 13.5 tests each requirement this
       change adds to `work-claiming`
 - [ ] 13.28 *A read follows the archive wherever spec-check's script reports one due*: after
-      the archive step's commit, and after the commit of each later revision, where the script names anything as due (a decision record
+      the archive step's commit, and after the commit of each later run, a catch-up and a run made only for a read included, where the script names anything as due (a decision record
       the branch edits, or another open change it edits), the loop starts a read's run for it
       as 13.10 does (for a record, the section *A record read on its own* of the skill's
       `consistency-read.md`), goes through the budget gate as 13.15 has any read do, and
@@ -812,7 +812,7 @@ Code is cited by file and name; line numbers drift.
       scenarios of the requirements this task names
 - [ ] 13.32 *A fix round answers again whether every requirement is met*:
       the loop parses the answer line of task 14.5 from the worker's final message; the fix round's
-      prompt (13.14) at phase two asks for the same line. A message that ends with neither line of
+      prompt (13.14) asks for the same line only where the run's worker was asked for that line. A message that ends with neither line of
       14.5 answers not met. 9.3 decides on the newest answer the run's own worker or fix round gave.
       *A branch name already taken gets a number*: where `branchFor`'s name, or the `-build`
       name of 10.2, is already a ref in the repository, the loop tries the name with `-2`,
@@ -996,9 +996,11 @@ Code is cited by file and name; line numbers drift.
       start; this task's tests reach that path with a test step and a second start injected
       into `runItem`. The tests give the function a stand-in step.
       **A review the run's own push ended.** At its review request, every run adds each person
-      whose review counts (4.0 to 4.3) and who submitted a review on the artifact while the run
-      was under way, after the review it answers, which the run's push ended. A mention's run,
-      which makes no other request, requests review from those people alone, after its reply.
+      whose review counts (4.0 to 4.3) and whose review the run's push ended, where that review was submitted while the run
+      was under way and after the one the run answers. A mention's run requests review after its reply, from
+      those people and the ones the next sentence adds, and from nobody else. Every run that requests review, and a mention's run, also asks each person
+      whom a lapsed request named. To find them, take the item's closed records logged after the
+      newest record that has a row for its review request, and of those each one that lists a request; the people to ask are the ones it names.
       *A catch-up that resolved a conflict asks again*: on an own two-phase artifact, a catch-up whose worker
       resolved a conflict makes any read that is then due, and only then goes through 13.25 and pushes
       (13.16). Its record names as the people to ask each person whom 4.0 to 4.3 accept and whose approval
@@ -1008,10 +1010,16 @@ Code is cited by file and name; line numbers drift.
       lapse the review request. A catch-up that needed no worker, or
       one on a one-phase role's pull request, stays as on `main`: it makes no read, asks nobody and logs no
       run record; any other run on a pull request that is not a two-phase
-      artifact logs none either (*What counts as a two-phase run*). *A catch-up does no more than bring its artifact up to date*: a catch-up starts no archive step (9.3), and its worker is not asked
-      whether every requirement is met (14.5). Where the script reports an error, the run goes on as 13.11 has it and requests no
-      review. At phase one its body lists the dropped paths beneath the sentence 14.2 gives for them. *A catch-up that lost its claim pushes nothing*: in place of the push `main` makes, the run
-      posts its message (13.2). Tests for each scenario of the four requirements this paragraph names in italics.
+      artifact logs none either (*What counts as a two-phase run*). *A phase-one catch-up carries the resolution of each conflicting path*: 6.2's filter lets
+      through each path git listed as unmerged when the merge stopped, and no other path outside the specification.
+      *An upkeep run archives nothing and reports in the body*: a catch-up whose worker resolved a conflict and a run
+      made only for a read (13.15) start no archive step (9.3), and neither their worker nor their fix round is asked
+      whether every requirement is met (14.5, 13.32). At phase one the body gains the dropped paths beneath the
+      sentence 14.2 gives for them; after the archive, where the run edited a file `openspec/specs/*/spec.md`, it gains 13.18's sentence.
+      *A catch-up whose change holds an error says so in its handoff*: the run goes on as 13.11 has it, requests no
+      review, leaves the body alone and adds 14.27 to the handoff. *An upkeep run that lost its claim pushes nothing*:
+      in place of the push `main` makes, the run writes no record, posts its message (13.2) and records no deferral for
+      it. Tests for each scenario of the six requirements this paragraph names in italics.
       The body gets 14.9's line once for each such person. 14.9's lines come directly beneath
       the first text of 14.2 at phase one. Past phase one they come directly beneath 14.21's line
       where the body opens with it, and otherwise before every other line but HTML comments.
@@ -1249,9 +1257,9 @@ when phase two starts.
       ```
 
 - [ ] 14.3 The sentence a resumed run adds to its claim message (9.1). `<what>` is one of
-      `revising its specification, as a review asked`, `implementing its specification`, or
-      `revising its implementation, as a review asked`, in that order for a phase-one
-      revision, phase two, and a revision past phase one. Phase two on a fresh branch after a
+      `revising its specification, as a review asked`, `implementing its specification`,
+      `revising its implementation, as a review asked`, or `running a consistency read of its change`, in that order for a phase-one
+      revision, phase two, a revision past phase one, and a run made only for a read (13.15). Phase two on a fresh branch after a
       merged spec names the merged pull request:
 
       ```text
@@ -1394,6 +1402,14 @@ when phase two starts.
 
       ```text
       I pushed commit <commit> to pull request #<number>, but spec-check's script found an error in its OpenSpec change, so no consistency read is recorded and I have asked nobody to review it. My run ended before it could name the error here. To see it, run `spec_check.py check` on that commit. A review that requests changes starts a run that fixes it.
+      ```
+
+- [ ] 14.27 What the handoff about an error in the change adds after a catch-up (13.38). `<logins>` lists
+      the people whose review the merge ended, and `<paths>` the dropped paths, each as a code span. Each of the last two sentences is left out
+      where it would list nothing. It may be reworded so long as it says that the merge was pushed:
+
+      ```text
+      I resolved the conflict between pull request #<number> and its base branch, and pushed the merge. That ended the reviews of <logins>, and I have not asked for new ones. I changed these files too and did not publish them: <paths>.
       ```
 
 ## 15. What the loop's own checks run
