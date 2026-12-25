@@ -59,14 +59,15 @@
       answer marked `truncated` counts as unreadable, so the read fails whole, as `src/github.ts`
       already refuses a truncated tree. Test: *A log of more than 1,000 partitions is listed
       whole*
-- [ ] 1.3 A void row ends only the probe row it names, wherever it lands; a
-      probe's run row carries the identifier of each probe row of its bid, and ends only those.
-      Every row the run writes, at any of its steps, carries those identifiers. `conditionOf`
-      reads the first of the run's rows in storage order after a probe row as that probe row's
-      run row, and the run's other rows, any filed ahead of the probe row included, as run rows
-      that are not its end and count toward the condition as nothing, before or after a clear.
-      Tests: *A probe run's later meeting row starts no cooldown* and *A probe run's later row
-      filed after a clearing judgement counts as nothing*
+- [ ] 1.3 A void row ends only the probe row it names, wherever the void row lands; a probe item's
+      run row carries the identifier of each probe row by which the Igor running the item took it,
+      and can end no other probe row. Every row the run writes, at any of its steps, carries those
+      identifiers. For each probe row, `conditionOf` takes the first of the run's rows after it in
+      storage order as that probe row's run row; no other row of the run can end that probe row. The
+      run's other rows, any filed ahead of the probe row included, end nothing and count toward the
+      condition as nothing, whether or not the condition has cleared since. Tests: *A probe run's
+      later meeting row starts no cooldown* and *A probe run's later row filed after a clearing
+      judgement counts as nothing*
 - [ ] 1.3a In `conditionOf`, take a probe row's one end as the first in storage order of a run row filed after the
       probe row and a void row naming it, whichever Igor appended that void row. Keep
       no record of what an earlier read showed: another end that *What ends a probe row* lists

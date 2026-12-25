@@ -1,5 +1,20 @@
 ## ADDED Requirements
 
+### Requirement: The rows that record a probe
+
+A *condition*, a fault that has recurred often enough, stops its *scope*, a role or a seat, for a
+wait, its *cooldown*, which starts at the row recording the recurrence, the *occurrence row*. An
+Igor, an agent process working for a role, then runs one ordinary work item as a *probe*, to see
+whether the fault is gone. Where nothing goes wrong, the log SHALL then hold a *probe row*, by which
+the Igor asks to run the item; the item's *run row*; and a *judgement row*, the verdict.
+
+#### Scenario: A probe that finds the fault gone leaves its rows in order
+
+- **WHEN** a condition's cooldown has passed, only one Igor asks for the probe item, and the item's
+  run sees the scope without the fault
+- **THEN** the log holds, in this order, the cooldown's occurrence row, the Igor's probe row, the
+  run row, and a judgement row that clears the condition
+
 ### Requirement: Storage order is the order a read of the log returns rows in
 
 Storage order SHALL be the order in which a read of the whole log returns its rows: UTC-day
@@ -12,6 +27,34 @@ its writer's clock shows as it stamps the row, and it lands once the store accep
   another row was accepted into the next day's partition
 - **THEN** the first row comes before the second in storage order, though the store accepted it
   later and whatever stamps the two rows carry
+
+### Requirement: A bid for a probe is a probe row that asks for its item
+
+An Igor SHALL bid for a condition's probe by appending a probe row that asks to run the probe item.
+The bid wins, and its row is said to *decide*, where the row is the first in storage order of the
+condition's probe rows that have not ended, as *The first unended probe row in storage order decides
+who takes its item* says in full. An Igor whose bid does not win voids its row: it appends a void
+row naming it.
+
+#### Scenario: The first of two bids in the log wins
+
+- **WHEN** two Igors bid for one probe, both probe rows land, and no other probe row for that
+  condition is unended
+- **THEN** the row that is first in storage order decides, and the other Igor voids its own
+
+### Requirement: What becomes of a probe row
+
+A probe row SHALL stand until it *ends*: when the item's run row lands, when a void row naming the
+probe row lands, or otherwise as *What ends a probe row* says. While it stands, deciding or not, it
+*holds* its condition's scope: only the row's Igor may take a new item or bid for a probe there, and
+only for the row's item. That Igor appends *keepalive rows* to show it still runs. A probe row
+*lapses* where an Igor finds it stale, too long without a keepalive row, and ends it with a void
+row.
+
+#### Scenario: A probe row stands until the run row of its item
+
+- **WHEN** an Igor's probe row has decided, and the Igor is running the probe item
+- **THEN** the probe row holds the condition's scope, and it ends once the item's run row lands
 
 ### Requirement: An Igor's reread after its probe row lands is fresh, in storage order
 
@@ -78,12 +121,27 @@ probe row.
 - **THEN** that probe row counts in the earlier occurrence's cooldown and is judged with it, not in
   the cooldown that the late run row starts
 
+### Requirement: Which probe runs settle a condition
+
+Where a probe item's run row ends its probe row, and is not marked under *A run row marked as ended
+by a stop counts as nothing*, the run SHALL count as meeting its condition if the condition recurred
+in it, and as clearing if it observed the scope without the condition recurring. A run that counts
+as either *settles* the condition: it gives evidence for *A cooldown's verdict is clear, stop again
+or probe again*. A row of any run or check in which the condition recurred is a *meeting row*.
+
+#### Scenario: A probe run meets its condition or counts as clearing by what it observes
+
+- **WHEN** a probe item's run row is its probe row's end and is not marked as ended by a stop
+- **THEN** the run meets the condition if the condition recurred in it, and counts as clearing if it
+  observed the scope without the condition recurring
+
 ### Requirement: Every row of a probe item's run names its probe rows
 
-Every row a probe item's run writes SHALL name each probe row of its bid. For each probe row, the
-first of those rows after it in storage order SHALL be its run row; the rest, even one filed ahead
-of the probe row, SHALL count as nothing. Where a clear ended the probe row, *A clear another way
-makes the run no probe of its condition* says how all the run's rows count instead.
+Every row a probe item's run writes SHALL name each probe row by which its Igor took the item. The
+first of them to follow such a probe row in storage order SHALL be its run row. The rest SHALL count
+toward the condition as nothing, even one that storage order, which puts an earlier day's file
+first, places ahead of the probe row. Where a clear not made by a probe run ended the probe row, *A
+clear another way makes the run no probe of its condition* says how all the run's rows count.
 
 #### Scenario: A probe item's run row names each of its probe rows
 
@@ -104,19 +162,6 @@ makes the run no probe of its condition* says how all the run's rows count inste
   later step of the same run writes a row meeting the condition, filed after the judgement row
 - **THEN** that later row names the probe row and counts toward the condition as nothing, so the
   closed condition's count does not grow from it
-
-### Requirement: Which probe runs settle a condition
-
-A probe item's run whose run row ends its probe row, and is not marked as ended by a stop, SHALL
-meet its condition where the condition recurs in it, and SHALL count as clearing where it observes
-the scope without the condition recurring. *A cooldown's verdict is clear, stop again or probe
-again* says how such runs settle the condition.
-
-#### Scenario: A probe run meets its condition or counts as clearing by what it observes
-
-- **WHEN** a probe item's run row is its probe row's end and is not marked as ended by a stop
-- **THEN** the run meets the condition if the condition recurred in it, and counts as clearing if it
-  observed the scope without the condition recurring
 
 ### Requirement: A probe item that observes nothing settles nothing
 
@@ -334,8 +379,10 @@ row.
 
 #### Scenario: A probe row holds nothing once its condition clears another way
 
-- **WHEN** a condition with a discriminator has a probe item running, and its scope yields a new
-  discriminator, clearing the condition while the probe row is unended
+- **WHEN** a condition has a discriminator, a value that identifies what its fault was seen on, such
+  as a credential's hash
+- **AND** its scope yields a new discriminator, which clears the condition, while its probe item runs
+  and the probe row is unended
 - **THEN** for every Igor that reads the condition cleared, the probe row has ended and holds
   nothing, and this condition no longer stops the scope taking new items
 - **AND** where the item probes other keys too, whose conditions have not cleared, its run row still
@@ -757,8 +804,8 @@ row may clear a stopped condition at once* has it clear the condition.
 
 While a condition that clears by a probe item stops its scope, a row not marked as ended by a stop
 SHALL clear it at once where its discriminator differs from the one the condition was observed
-against, or where any other requirement names it as clearing the condition at once. Such a clear is
-one other than by a probe run, which these requirements call a clear another way.
+against, or where any other requirement names it as clearing the condition at once. A clear
+made in either way is a *clear another way*, that is, one not made by a probe run.
 
 #### Scenario: A token check inside a stop clears at once or counts as nothing
 
@@ -1124,10 +1171,11 @@ output, not to the execution log.
 ### Requirement: A condition is rebuilt from the execution log alone
 
 A condition SHALL be rebuilt from the execution log on the state branch, with no condition state
-stored apart from that log. It is rebuilt from the run rows carrying its cure key and the condition
-rows an Igor appends for what no run shows, such as a judgement or a bid for a probe. Every Igor
-appends to the one log, so Igors that hit one fault, under one cure key, share one condition. A row
-that is no run carries a kind naming what it is, so a reader counting runs skips it.
+stored apart from that log. It is rebuilt from the run rows carrying its cure key and from the rows
+an Igor appends about it for what no run shows, such as those of *The rows that record a probe*.
+Every Igor appends to the one log, so Igors that hit one fault, under one cure key, share one
+condition. Every row but a run row carries a kind naming what it is, so code that counts runs skips
+it.
 
 #### Scenario: One cure met by several Igors is one condition
 
