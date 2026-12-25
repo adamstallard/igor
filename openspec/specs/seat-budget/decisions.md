@@ -1,0 +1,55 @@
+# seat-budget: constraints, rejected alternatives and rationale
+
+## Rationale
+- **Rationale: A refusal met during triage is recorded as a full reading of the seat that refused.**
+  Triage makes the first model calls of a cycle, so a used-up window is likely to be met there
+  first. The observation comes from the call's envelope, because a triage call prints no stream and
+  so gets no `rate_limit_event`, the event in which a worker run's stream reports the seat's usage.
+  A refusal does not say which window was full, so Igor infers the session or the week from the
+  reset time, as it does for a refused run. The observation names no model, because the only limit
+  seen that covers a single model is on Fable, which Igor does not run.
+  Evidence: on `main`, a provider refusal met during triage is recorded nowhere as a reading of the seat, [#55](https://github.com/adamstallard/igor/issues/55)
+  Evidence: the JSON envelope of a `claude -p --output-format json` call that was not refused carried no `rate_limit_info` or other reading, measured on Claude Code 2.1.358 on 2026-12-25; a refused call's envelope has not been captured, [#143](https://github.com/adamstallard/igor/pull/143)
+  Evidence: a call with `--model fable` listed a limit of its own under `claimed` in its event, and a haiku call listed the same limit under `others`, captured on 2026-12-25, [#143](https://github.com/adamstallard/igor/pull/143)
+- **Rationale: A triage refusal is recognised from a provider-filled field.**
+  A call's result text is either the model's answer about an item or an error message, and nothing
+  marks which. So an item about rate limits can put the words of a refusal there. For a triage call,
+  the check for a limit in a provider-filled field is all that decides whether a row is written, so
+  a false match would record a seat as full when it was not.
+  Every 429 counts, although the provider's API also sends one for a short burst of requests, and
+  nobody has captured whether a subscription seat gets such a 429. Counting one wrongly costs idle
+  time on the seat. The row stops Igor starting work on the seat.
+  [#143](https://github.com/adamstallard/igor/pull/143) specifies that `igor serve` then makes a
+  small model call on the seat every hour, a *probe*, to read its usage, so the idle time is usually
+  about an hour. Without a probe it usually lasts until the reset. `igor run`, which a person starts
+  for a single cycle, makes no probe. `igor serve` makes none on a seat with no token to probe with,
+  or on a seat that is spending extra usage, which is paid usage past the plan's limits.
+  Evidence: the triage prompt holds the item's title and body, and asks the model for a one-sentence reason, which comes back in `result`, [src/triage.ts](https://github.com/adamstallard/igor/blob/841e0e0b8c18ae3df5c205c41c40a8198bde259c/src/triage.ts#L46-L84)
+  Evidence: a call with a bad token returned `is_error: true`, `api_error_status: 401`, `terminal_reason: "api_error"` and, as its `result`, Claude Code's own text, `Failed to authenticate. API Error: 401 Invalid bearer token`, [#57](https://github.com/adamstallard/igor/issues/57)
+  Evidence: the provider documents a 429 for "a sharp increase in usage", which can come "even while you're under" the rate limits, for organizations that use its API, read on 2026-12-25, [Rate limits](https://platform.claude.com/docs/en/api/rate-limits#ramp-limits)
+- **Rationale: One refusal is one observation, however many calls met it.**
+  A used-up window refuses every later call too. Without the stop, one refusal would become one row
+  for each remaining candidate, in a log from which nothing is removed, and each row would cost a
+  call that achieves nothing. Stopping also leaves the stage nothing to look up in the log before it
+  writes.
+  Evidence: on `main` at `841e0e0b`, `triageBatch` was given nine candidates and a stub that refuses every call with a 429, and it made nine calls and returned nine failures, run on 2026-12-25, [src/triage.ts](https://github.com/adamstallard/igor/blob/841e0e0b8c18ae3df5c205c41c40a8198bde259c/src/triage.ts#L240-L276)
+- **Rationale: A candidate whose triage call was refused is left untriaged.**
+  A source's watermark marks how far discovery has read, and a candidate it has passed is not seen
+  again unless the candidate changes. The refusal came from the seat, so nothing about the candidate
+  will change to bring it back. A candidate recorded as untriaged holds the mark, and one recorded
+  as a failure does not.
+  Evidence: on `main` at `841e0e0b`, `triageBatch` was given nine candidates and a stub that refuses every call with a 429, and it returned all nine as failures, run on 2026-12-25, [src/triage.ts](https://github.com/adamstallard/igor/blob/841e0e0b8c18ae3df5c205c41c40a8198bde259c/src/triage.ts#L240-L276)
+  Evidence: on `main`, a failed triage call goes into the cycle's `failures`, and the mark is held only for skipped, untaken and untriaged candidates, [src/loop.ts](https://github.com/adamstallard/igor/blob/841e0e0b8c18ae3df5c205c41c40a8198bde259c/src/loop.ts#L1156-L1217)
+- **Rationale: No message of a refused triage call is published.**
+  The state branch is a branch of the lore repository, where an organization keeps its Igor's
+  configuration, so it is public if that repository is. A message can quote the item, whether the
+  model or the provider wrote it. The model's answer is about the item, and the provider's error
+  messages can quote values from the request, which holds the item. No real refusal has been
+  captured, so nobody can say that its message never does. That is why a call that spent no tokens
+  is no exception. The cost is that a triage refusal cannot show how the provider words the reset
+  time. Only a refused worker run's file in `refusals/`, which holds the whole envelope, can show
+  that.
+  Evidence: the triage prompt holds the item's title and body, and asks the model for a one-sentence reason, which comes back in `result`, [src/triage.ts](https://github.com/adamstallard/igor/blob/841e0e0b8c18ae3df5c205c41c40a8198bde259c/src/triage.ts#L46-L84)
+  Evidence: a call with a bad token returned `is_error: true`, `api_error_status: 401`, `terminal_reason: "api_error"` and, as its `result`, Claude Code's own text, `Failed to authenticate. API Error: 401 Invalid bearer token`, [#57](https://github.com/adamstallard/igor/issues/57)
+  Evidence: the provider documents an error message that quotes a value from the request, `messages.N: output_config.effort 'low' differs from the 'high' in effect before it`, read on 2026-12-25, [Claude API errors](https://platform.claude.com/docs/en/api/errors)
+  Evidence: on `main`, the reason recorded for each untriaged candidate is written to the state branch, [src/loop.ts](https://github.com/adamstallard/igor/blob/841e0e0b8c18ae3df5c205c41c40a8198bde259c/src/loop.ts#L1681)

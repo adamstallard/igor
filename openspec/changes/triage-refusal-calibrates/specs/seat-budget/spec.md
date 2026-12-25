@@ -16,8 +16,9 @@ run only to show what it would do, SHALL record none.
 
 #### Scenario: The same reading as a refused run
 
-- **WHEN** a triage refusal and a run's refusal carry the same limit fields
+- **WHEN** a triage refusal and a run's refusal have the same envelope
 - **THEN** the same window is concluded and the same reset is recorded for each
+- **AND** neither observation names a model, since a refusal does not say that the limit is on one
 
 #### Scenario: A preview records no refusal
 
@@ -54,7 +55,6 @@ envelope whose `is_error` is `false`.
 
 - **WHEN** a triage call fails for a reason that is not a usage limit
 - **THEN** no observation is recorded
-- **AND** the stage goes on to the next candidate
 
 #### Scenario: An envelope that does not say whether it errored can still be a refusal
 
@@ -94,6 +94,11 @@ log first. After a call that fails for any other reason, the stage SHALL go on t
 - **WHEN** an organization declares no seats, and the provider refuses a triage call
 - **THEN** no further triage call is made in that stage
 
+#### Scenario: A failure that is no refusal does not stop the stage
+
+- **WHEN** a triage call fails for a reason that is not a usage limit, and candidates remain
+- **THEN** the stage makes the triage call about the next candidate
+
 #### Scenario: Exactly-once is not read-modify-write
 
 - **WHEN** an observation is recorded for a triage refusal
@@ -108,8 +113,8 @@ log first. After a call that fails for any other reason, the stage SHALL go on t
 
 ### Requirement: Verdicts reached before a triage refusal stand
 
-A refusal SHALL change no verdict its stage had already reached, and SHALL leave the cost of the
-stage's calls counted.
+A refusal SHALL change no verdict its stage had already reached, because the refusal says nothing
+against an answer an earlier call gave. It SHALL leave the cost of the stage's calls counted.
 
 #### Scenario: Earlier verdicts survive the refusal
 
@@ -134,6 +139,116 @@ recorded for the candidate SHALL name the refusal.
 
 - **WHEN** the provider refuses the triage call about a candidate
 - **THEN** the candidate is recorded as untriaged, naming the refusal as the reason
-- **AND** the refusal does not make it one of the candidates whose ids `work-discovery` keeps because
-  their triage call failed
-- **AND** it comes back in a later cycle as any candidate left untriaged does
+- **AND** `work-discovery`, which keeps the ids of candidates whose triage call failed, does not keep
+  this candidate's id because of the refusal
+- **AND** the candidate holds its source's watermark back, as any candidate left untriaged does, so a
+  later cycle sees it again
+
+### Requirement: A refused triage call leaves one triage refusal record
+
+Where a triage call counts as refused, Igor SHALL write one *triage refusal record*, a file under
+`refusals/` on the state branch, whether or not a seat was named for the call. The record SHALL give
+`triage` as its stage, and name the candidate by its id and the seat where one was named. A preview
+SHALL write none. A write that fails SHALL stop neither the observation nor the cycle.
+
+#### Scenario: A refusal with a seat
+
+- **WHEN** the provider refuses the triage call about `acme/web#7` on seat `s1`
+- **THEN** one file is written under `refusals/`, naming the stage `triage`, `acme/web#7` and `s1`
+
+#### Scenario: A refusal with no seat is still kept
+
+- **WHEN** an organization declares no seats, and the provider refuses a triage call
+- **THEN** a triage refusal record is written, and it names no seat
+
+#### Scenario: A preview leaves no triage refusal record
+
+- **WHEN** a preview of a cycle meets a triage refusal
+- **THEN** no triage refusal record is written
+
+#### Scenario: A triage refusal record cannot be written
+
+- **WHEN** writing a triage refusal record fails
+- **THEN** the observation of the refusal is still recorded, and the cycle goes on
+- **AND** the cycle's report says that the record was not written
+
+### Requirement: A triage refusal record keeps only listed fields
+
+A triage refusal record SHALL copy nothing from what the refused call returned except the exit code,
+five fields of the envelope (`is_error`, `subtype`, `api_error_status`, `terminal_reason` and
+`stop_reason`) and the part of `rate_limit_info` that *A triage refusal record keeps part of the
+limit's state* lists. A field that is absent SHALL be left out.
+
+#### Scenario: The evidence is kept and nothing else is
+
+- **WHEN** a triage call is refused, and its envelope holds `is_error: true`, a 429 status, a
+  `terminal_reason` of `api_error`, a `result` and a `session_id`
+- **THEN** its triage refusal record holds the exit code, `is_error`, the status and the
+  `terminal_reason`
+- **AND** it holds neither the `result` nor the `session_id`
+
+### Requirement: A triage refusal record keeps part of the limit's state
+
+From the envelope's `rate_limit_info`, a triage refusal record SHALL copy only these fields:
+
+- `status`, `rateLimitType` and `resetsAt`, at the top level of `rate_limit_info`
+- `status`, `utilization` and `resetsAt`, for each of the windows `five_hour` and `seven_day` in
+  `unifiedWindows`
+
+#### Scenario: A limit's state is kept in part
+
+- **WHEN** a refused triage call's `rate_limit_info` holds `status: "rejected"`, `resetsAt:
+  1780000000` and an `accountId`
+- **THEN** its triage refusal record holds that `status` and that `resetsAt`, and not the
+  `accountId`
+
+### Requirement: A triage refusal record keeps no value that could be prose
+
+A triage refusal record SHALL keep a listed field's value only where it is a number, `true`,
+`false`, null, a date and time such as `2026-12-25T10:00:00Z`, or one word of at most 64 ASCII
+letters, digits, `_` and `-`. Where a listed field holds any other value, the record SHALL leave the
+value out and name the field as left out.
+
+#### Scenario: A sentence in a provider's field is left out
+
+- **WHEN** a refused triage call's `terminal_reason` is a sentence
+- **THEN** its triage refusal record does not hold the sentence, and names `terminal_reason` as left
+  out
+
+### Requirement: A triage refusal record says what Igor concluded
+
+A triage refusal record SHALL say which of its kept fields showed a usage limit, the window and the
+reset Igor concluded, whether the call returned a result text or an error output, and how many
+fields at the top level of `rate_limit_info` it left out because they are not listed.
+
+#### Scenario: What Igor concluded is beside the evidence
+
+- **WHEN** a triage call is refused with a 429 status and a result text, and its envelope has no
+  `rate_limit_info` and names no reset
+- **THEN** its triage refusal record says that `api_error_status` showed the limit, that the call
+  returned a result text, and that no field of `rate_limit_info` was left out
+- **AND** it gives no reset, and gives the window as the session, as for a refused run that names no
+  reset
+
+### Requirement: No message of a refused triage call is published
+
+Igor SHALL NOT write the message of a refused triage call, meaning its result text or its error
+output, to the state branch, because that text can quote the item. This SHALL hold for the triage
+refusal record and for the reason recorded for the candidate. It SHALL hold also where the call
+spent no tokens, so that no model wrote the message, because an error message can quote the request.
+
+#### Scenario: A message that quotes the item is not kept
+
+- **WHEN** a triage call is refused, and its result text holds the item's title
+- **THEN** no file written to the state branch for the refusal holds the result text or any part of it
+
+#### Scenario: A message no model wrote is not kept either
+
+- **WHEN** a triage call is refused, and its envelope reports no tokens and holds a result text
+- **THEN** the triage refusal record says that the call returned a result text, and does not hold it
+
+#### Scenario: The candidate's reason does not quote the message
+
+- **WHEN** a triage call is refused, and its result text or its error output holds a message
+- **THEN** the reason recorded for the candidate says that the provider refused the call, and holds
+  none of that message

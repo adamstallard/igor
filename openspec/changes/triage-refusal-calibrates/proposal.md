@@ -69,7 +69,12 @@ change at all.
 - **The envelope boundary widens.** `TriageResponse` carries the fields `usageLimit` reads, so
   triage can call it.
 
-design.md's *Decisions* says why each is shaped this way and what was rejected.
+- **What Igor keeps of a refused triage call cannot quote the item.** Each refused triage call
+  leaves one file in `refusals/` on the state branch, its *triage refusal record*. Of what the call
+  returned, the record holds only the exit code and a fixed list of fields the provider fills, which
+  the spec gives, and never the message.
+
+The evidence for these rules is in `openspec/specs/seat-budget/decisions.md`.
 
 ## How this fits with #70
 
@@ -131,7 +136,9 @@ requirement about estimates, where nobody implementing triage would look.
 - A dedicated fleet seat gets a full reading from the call most likely to discover it is exhausted,
   rather than only from a run that got far enough to be refused, and without depending on the
   undocumented stream event.
-- One additional write to the state branch per cycle, and only in a cycle that met a refusal.
+- At most two additional writes to the state branch, and only in a cycle that met a triage refusal:
+  the observation, where a seat was named, and the file in `refusals/`, called the triage refusal
+  record.
 - `TriageResponse` gains the limit-bearing fields, typed to the same
   either-the-type-it-claims-or-absent discipline the boundary already applies. Nothing that reads
   `result`, `costUsd` or `isError` changes.

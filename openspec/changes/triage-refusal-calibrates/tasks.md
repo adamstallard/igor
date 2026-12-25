@@ -64,26 +64,43 @@
       it reads the row this change writes as a 100% reading until the window the row
       names resets or a newer reading shows room, and that #143's hourly probe is made of a seat
       held by the row
-- [ ] 4.7 Keep the refused call's raw envelope in `refusals/` on the state branch, as
-      `recordExecution` keeps a refused run's, naming the seat, the candidate and the triage stage,
-      with no transcript pointer, and leaving the seat out where none was named, as
-      `recordExecution` does. A preview keeps none. No real refusal has been captured (#57), and
-      triage is the likeliest place to meet the first. Test that a refused triage call writes one
-      file, and in a preview none
+- [ ] 4.7 Write the triage refusal record in `planCycle` (`src/loop.ts`), naming the file with
+      `refusalPath` and writing it with `writeState`. `recordExecution` (`src/execute.ts`) writes a
+      refused run's file that way. Build it from the fields that seat-budget's *A triage refusal
+      record keeps only listed fields* and *A triage refusal record keeps part of the limit's state*
+      list, never by copying the envelope and deleting from it, so that a field Claude Code adds
+      later is left out. `TriageResponse` gains `subtype`, and `TriageError` the exit code. The
+      existing `limitSignals` returns which fields showed the limit. Give the write its own `catch`,
+      as `recordExecution` does
+- [ ] 4.8 Build *A triage refusal record keeps no value that could be prose* in one function that
+  every value copied into the record passes through. It leaves out text that is not one word or a
+  date. `parseEnvelope` drops a value of the wrong type before that function sees it (task 1.2), so
+  have `parseEnvelope` also return the names of the fields it dropped, and name those in the record
+  too
+- [ ] 4.9 Make the reason recorded for the refused candidate a fixed text of Igor's own.
+      `recordDecisions` writes that reason to the state branch
+- [ ] 4.10 One test for each scenario of *No message of a refused triage call is published* and of
+      the five requirements about a triage refusal record. One of these tests puts a marker text in
+      the item's title, in the `result` and in stderr, and finds it in no file written for the
+      refusal
+- [ ] 4.11 `docs/deployment.md` describes every file in `refusals/` as a refused run's: the whole
+  envelope, with `outcome`, how the run ended, and `matched`, the fields that named the limit. Limit
+  that description to runs, and say what a refused triage call's file holds
 
-## 5. Left for a captured refusal
+## 5. Moved to #57
 
-- [ ] 5.3 Collect evidence on whether an `api_error_status` 429 can be a transient throttle rather
-      than an exhausted window (#57): a refused seat whose next probe reads room is one sign
-      of a throttle.
-      Record it in `seat-budget`'s decision record. The spec does not wait for it: design.md's
-      *Every 429 counts as an exhausted window* says what a wrong guess costs
+- [x] 5.3 Moved, which is why this is ticked: two facts can be learned only from a real refusal, so
+      finding them out is now part of [#57](https://github.com/adamstallard/igor/issues/57). One is
+      whether a refusal's envelope names the limit in any field the recogniser reads. Where no such
+      field names it, Igor treats the call as an ordinary failure, reports it as one, and goes on to
+      the next candidate. The other is whether a 429 can be a brief throttle rather than a used-up
+      window. Until that is known, every 429 counts as a used-up window
 
 ## 6. At archive
 
-- [ ] 6.1 Move design.md's *Decisions* into `openspec/specs/seat-budget/decisions.md`, as Rationale
-      entries for the requirements they explain.
-      [#143](https://github.com/adamstallard/igor/pull/143) creates that record, so the move waits
-      for it rather than creating a competing file. Archive this change after #143 and
-      [#99](https://github.com/adamstallard/igor/pull/99), because this change's requirements cite
-      requirements of both
+- [ ] 6.1 Archive this change after [#99](https://github.com/adamstallard/igor/pull/99), because
+  this change cites #99's requirement *A failed triage call leaves the candidate in the pool*. This
+  change, [#143](https://github.com/adamstallard/igor/pull/143) and
+  [#82](https://github.com/adamstallard/igor/pull/82) each create
+  `openspec/specs/seat-budget/decisions.md`. If #143 or #82 is on `main` first, keep its entries and
+  add this change's
