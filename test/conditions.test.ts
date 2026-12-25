@@ -106,6 +106,14 @@ describe('a recurring condition stops its scope', () => {
     ]
     expect(conditionOf(rows, 'app:web:credential', settings, NOW, 'k1')).toMatchObject({ state: 'open', count: 1 })
   })
+
+  it("counts a refused App credential among the role's own conditions", () => {
+    const rows: SpendRecord[] = [
+      { at: ago(1), kind: 'check', key: 'app:web:credential', role: 'web', met: true, discriminator: 'k1' },
+    ]
+    const c = conditionOf(rows, 'app:web:credential', settings, NOW, 'k1')!
+    expect(roleConditions([c], 'web')).toEqual([c])
+  })
 })
 
 describe('a condition carrying a discriminator counts per occurrence', () => {

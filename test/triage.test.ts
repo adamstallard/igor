@@ -205,9 +205,9 @@ describe('what a real child says it cost', () => {
   })
 
   it('counts a call that ran and was billed, even where its verdict was not JSON', async () => {
-    // `parseVerdict` tolerates prose around the object, so near-JSON reaches `JSON.parse` and
-    // raises a SyntaxError rather than a TriageError. The child still ran and was still
-    // billed — unaccounted, not free.
+    // `parseVerdict` takes whatever stands between the outer braces, so near-JSON reaches
+    // `JSON.parse` and fails there. The child still ran and was still billed. Its cost arrived as
+    // a string, which is no usable figure, so the call counts as one whose cost is unknown.
     const nearJson = JSON.stringify({
       result: 'Here is my answer: {in_lane: true, reason: "concrete defect"}',
       total_cost_usd: '0.0163',

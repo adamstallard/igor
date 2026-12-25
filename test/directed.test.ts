@@ -34,6 +34,13 @@ describe('items a person handed to this Igor', () => {
     expect(r.directed.map((d) => [d.candidate.native, d.directed, d.reason])).toEqual([['1', true, 'adam handed it to igor:frontend']])
   })
 
+  it('looks once at an item the tracker returns twice, and never at a closed one', async () => {
+    const closed = item(2, { state: 'closed', holders: ['igor:frontend', 'igor:backend'] })
+    const r = await findDirected(tracker([item(1), item(1), closed], () => person), role, ME, holding, { failures: [] })
+    expect(r.directed.map((d) => d.candidate.native)).toEqual(['1'])
+    expect(r.waiting).toEqual([])
+  })
+
   it('takes no label of its own for a hand-over', async () => {
     const r = await findDirected(tracker([item(1)], () => ({ ...person, self: true, by: ME })), role, ME, holding, { failures: [] })
     expect(r.directed).toEqual([])
@@ -125,6 +132,7 @@ describe('a stop on a handed-over item while nothing runs', () => {
     const r = await findDirected(tracker([item(1)], () => person, () => [stopBy('2026-10-10T10:05:00Z')]), role, ME, holding, { failures: [] })
     expect(r.directed).toEqual([])
     expect(r.stopped.map((s) => [s.candidate.native, s.stop?.by])).toEqual([['1', 'bob']])
+    expect(r.stopped[0]?.reason).toBe('stopped by bob while nothing was running')
   })
 
   it('is not answered twice: a receipt after the stop means a run met it', async () => {
@@ -132,6 +140,13 @@ describe('a stop on a handed-over item while nothing runs', () => {
     const r = await findDirected(tracker([item(1)], () => person, () => said), role, ME, holding, { failures: [] })
     expect(r.stopped).toEqual([])
     expect(r.directed).toEqual([])
+  })
+
+  it("is not answered twice where the stop was the label's removal: its receipt is its own answer", async () => {
+    const receipt = stopReceipt(role, { status: 'stopped', by: 'bob', fromHolder: true })
+    const said = [{ author: ME, at: '2026-10-10T10:06:00Z', body: receipt, accounts: {} }]
+    const r = await findDirected(tracker([item(1)], () => person, () => said), role, ME, holding, { failures: [] })
+    expect(r.stopped).toEqual([])
   })
 
   it('keeps the hand-over cancelled after the stop is lifted', async () => {
