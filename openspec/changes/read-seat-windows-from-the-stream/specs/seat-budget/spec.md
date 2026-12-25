@@ -121,9 +121,9 @@ as at least that full. A reading SHALL NOT describe a later instance of the wind
 
 A newer reading of the same instance of a window SHALL replace an older one even where it is lower,
 and even where the older one is at 100%, a refusal or not. A window that a reading at 100% shut
-therefore reopens on a newer reading below 100%, subject to its line. A reading that reports extra
-usage is not replaced: it shuts its window until the reset, under *A seat spending extra usage has
-no headroom*.
+therefore reopens on a newer reading below 100%, subject to its line (*A window's reserve line is 1
+− r × remaining*). A window shut for extra usage, under *A seat spending extra usage has no
+headroom*, stays shut until its reset.
 
 #### Scenario: A newer, lower reading governs
 
@@ -247,7 +247,7 @@ its window and its time, and SHALL NOT change whether work starts on the seat.
 - **WHEN** a seat's newest unreset reading is `allowed_warning` and below the line
 - **THEN** work may start on the seat, as for the same reading with status `allowed`
 
-### Requirement: A missing reading closes a reserved seat and changes nothing else
+### Requirement: A run with no readable event records no reading from its stream
 
 Where a worker run carries no `rate_limit_event`, or one that cannot be read, the Igor SHALL record
 no observation from the stream and SHALL record the run as it would otherwise. That alone SHALL NOT
@@ -361,9 +361,9 @@ cannot be read. Any other event SHALL change nothing about which windows the sea
 
 Where an event shows that a seat has no session window, every session observation of the seat taken
 before that event, a refusal included, SHALL count as one whose window has reset. A session
-observation taken after it SHALL bear on the seat as any observation does. A reading that reports
-extra usage SHALL NOT lapse, whenever it was taken: it shuts its window until the reset, under *A
-seat spending extra usage has no headroom*.
+observation taken after it SHALL bear on the seat as any observation does. Such an event SHALL NOT
+end a reading that shuts the session under *A seat spending extra usage has no headroom*, which
+holds until the session's reset.
 
 #### Scenario: An older session refusal no longer holds the seat
 
@@ -496,7 +496,8 @@ the seat's credential is a separate row, which carries no cost.
 #### Scenario: A probe's spend row counts toward no condition
 
 - **WHEN** a seat probe is recorded on a spend row
-- **THEN** that row neither opens nor clears any condition on the seat, nor counts toward one
+- **THEN** that row neither opens nor clears any condition on the seat, and leaves the count of each
+  as it was
 
 ### Requirement: The hourly limit and the five-hour back-off hold a seat probe off
 
@@ -648,8 +649,7 @@ By the answer a seat probe gets, it SHALL record:
 A probe answered with an authentication failure (a 401) SHALL be recorded in the execution log as a
 `check` row, which records a test of a condition. The row SHALL be of `seat:<id>:credential`, SHALL
 find the credential refused, and SHALL carry the credential's full hash, which tells a replaced
-credential from the refused one. While the seat's credential condition is open, a probe that gets a
-`rate_limit_event` SHALL be recorded as a check of that key finding the condition not holding.
+credential from the refused one.
 
 #### Scenario: A probe the provider refuses for its credential counts toward the condition
 
@@ -660,12 +660,30 @@ credential from the refused one. While the seat's credential condition is open, 
   credential condition
 - **AND** no observation is recorded
 
+### Requirement: A probe that gets an event is recorded as a check while any refusal counts
+
+While any refusal of the seat's credential counts toward its condition, open or not, a probe that
+gets a `rate_limit_event` SHALL be recorded as a `check` row of `seat:<id>:credential` finding the
+condition not holding. Where no refusal counts, no `check` row SHALL be written for it.
+
 #### Scenario: A probe that gets an event is recorded as a clearing check
 
 - **WHEN** a seat's credential condition is open and a probe of it gets a `rate_limit_event`
 - **THEN** it is recorded as a check of `seat:<id>:credential` that found the condition not
   holding
 - **AND** the probe's reading is recorded as usual
+
+#### Scenario: A probe that gets an event before the condition opens is recorded as a check
+
+- **WHEN** two refusals of a seat's credential count toward its condition, which has not opened, and
+  a probe of the seat gets a `rate_limit_event`
+- **THEN** it is recorded as a check of `seat:<id>:credential` that found the condition not holding
+
+#### Scenario: A probe of a seat with no refusal writes no check
+
+- **WHEN** no refusal of a seat's credential counts toward its condition, and a probe of the seat gets
+  a `rate_limit_event`
+- **THEN** its reading is recorded and no `check` row is
 
 ### Requirement: A seat probe runs where only the Igor can write
 
@@ -880,6 +898,12 @@ empty queue, naming each seat with its own reason where they differ.
   refused
 - **THEN** the decision record names the first as holding back and the second as refused
 
+#### Scenario: A seat nothing has read is named as unread
+
+- **WHEN** a cycle takes no work because one of the role's seats is at its line and nothing has read
+  the other, which has a reserve
+- **THEN** the decision record names the first as holding back and the second as unread
+
 ### Requirement: Budget reporting says when a seat holding back returns
 
 Budget reporting SHALL say that a seat whose reading is at or past its line and below 100% is
@@ -894,6 +918,13 @@ expires, one window length after it was taken.
   so its line is 91%
 - **THEN** reporting says the seat is holding back
 - **AND** it names the instant at which 20% of the week remains, when the line reaches 94%
+
+#### Scenario: Reporting names an instant for each role's line
+
+- **WHEN** a seat declares a reserve of 0.3, one of its two roles declares 0.6, its week reading is
+  94%, and 30% of the week remains
+- **THEN** reporting names, for the role that declares 0.6, the instant at which 10% of the week
+  remains, and for the other role the instant at which 20% remains
 
 #### Scenario: Reporting says when a reading with no resolved reset expires
 
@@ -1379,11 +1410,11 @@ SHALL record that model. The reset SHALL be recorded as an instant comparable wi
 
 ### Requirement: A seat with no reading is drawn on only where its line is the whole window
 
-A seat SHALL be drawn on only where it is known to be below its line in every window (*The reserve
-is untouchable*). Where it has no unreset reading of a window and the reserve its line uses is not
-0, it SHALL be passed over for that role, saying so; where that reserve is 0 it MAY be drawn on,
-stopped by the provider's refusal. A seat with no session window needs no reading of one, under *A
-seat with no session window is judged on its week alone*.
+Where a seat has an unreset reading of a window, *The reserve is untouchable* decides whether a role
+may draw on the seat. Where the seat has none and the reserve of its line for the role is not 0, the
+gate SHALL pass the seat over for that role and give that reason; where that reserve is 0 the role
+MAY draw on it, stopped by the provider's refusal. A seat with no session window needs no reading of
+one, under *A seat with no session window is judged on its week alone*.
 
 #### Scenario: A reserved seat is not spent from on a guess
 

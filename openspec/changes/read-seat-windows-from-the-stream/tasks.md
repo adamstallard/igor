@@ -224,7 +224,7 @@
 - [ ] 5.5 Tests that each of 5.1–5.4a appears where it should and nowhere else
 
 
-## 6. The seat probe, on the server (only if 1.1 found an event below threshold)
+## 6. The seat probe, on the server
 
 - [x] 6.0 Before building 6.1-6.3, measure that a probe in the specified configuration, `HOME`
       and working directory both empty, no tools and only the seat's token, still gets a
@@ -265,12 +265,13 @@
       `.claude` loads that home's skills. Where #174 is not built, pass `--setting-sources user` and
       `--strict-mcp-config` directly. Reuse 2.1–2.3's parsing
 - [ ] 6.3 Record its event through 3.2's path as `stream` rows, timed at arrival. Record every probe,
-      an error exit included, on a spend row that `loadSpend` returns: against the seat, marked
-      as a seat probe in place of a role, with its cost (0 where none was reported) and its answer:
-      a readable event, a usage-limit refusal, an authentication failure or none of these. 6.1's hourly limit and five-hour back-off read these rows. Make #101's
-      condition reader skip a row marked as a seat probe, and test
-      that such a row neither opens nor clears any condition. Its `check` row for the credential (6.7) is a
-      second row and carries no cost. Record no observation when no event arrived
+      an error exit included, on a spend row
+      of `executions.ndjson` with a `kind` of its own, `seat-probe`, against the seat, with its cost (0 where none was reported) and its answer:
+      a readable event, a usage-limit refusal, an authentication failure or none of these. 6.1's hourly limit and five-hour back-off read these rows. Code that
+      counts runs skips a row with a `kind` (`runsOf` in `src/budget.ts`), so have the code that totals
+      a seat's spend and derives its capacity take `seat-probe` rows as well. `observes` in `src/conditions.ts` needs no change: it
+      already ignores a row of any kind but `check`. Test that such a row neither opens nor
+      clears any condition, and changes no count. Where 6.7 has a probe write a `check` row too, that is a second row, with no cost. Record no observation when no event arrived
 - [ ] 6.4 Tests: a reserved seat with no reading is probed once; a probe
       that a limit held off is made as soon as no limit holds it off; the probe runs with an empty `HOME`, the
       cheapest model, the trivial prompt and no tools; a seat with both windows unexpired
@@ -297,15 +298,25 @@
       as one occurrence of the seat's credential condition, opening it at #101's recurrence
       threshold; while the condition stops the seat, the row counts as nothing, as #228's *In a
       stopped scope, only probe runs settle its condition* has it. A seat probe appends no probe
-      row (*A seat probe writes no probe row*). While the condition is open, a probe that gets a
-      `rate_limit_event` appends a check row of `seat:<id>:credential` that found the
-      condition not holding (`met: false`), which clears it. A 401 is not "no
+      row (*A seat probe writes no probe row*). Where a read of the log
+      made after the probe's answer shows any refusal counting toward the condition, open or not, a
+      probe that gets a `rate_limit_event` appends a check row of `seat:<id>:credential` that found
+      the condition not holding (`met: false`). Before the condition opens, that row sets the count
+      back to zero, as `conditionOf` already reads such a row. Once it is open, the row clears it:
+      `clearsAtOnce` in
+      `src/conditions.ts` (#228's task 2.15), which returns false for every row, is changed to return
+      true for a `check` row of a seat's credential with `met: false`. A probe with neither an event nor a
+      401 appends no check row, so it changes no count. A 401 is not "no
       event": the five-hour back-off does not follow it, nor does it follow any probe of a seat
       whose credential condition is open. A seat whose credential condition is open is selected by
       6.1 as a clearing check whatever its readings, still under the hourly limit and the overage
       exclusion. Tests: a 401 records one occurrence and no reading, and enough of them open the condition; a 401
       while the condition stops the seat is no occurrence and enters no judgement; no probe
-      appends a probe row; a success clears it and records its reading; a stopped seat is not re-probed within the hour; a stopped
+      appends a probe row; a probe that gets an event clears the open condition, and
+      its reading is recorded; a probe that gets an event between the second refusal and the third
+      keeps the condition from opening; one that gets neither an event nor a 401 there lets the third
+      refusal open it; a probe that gets an event on a seat with no refusal counting appends no check
+      row; a stopped seat is not re-probed within the hour; a stopped
       seat's probe that errors is followed by another after an hour, not five. A report of when
       the condition will next be tested names the end of its cooldown, or the seat's next hourly
       probe where that is sooner and the seat names a token. Tests: the three scenarios of
@@ -592,7 +603,8 @@ in `openspec/specs/stuck-conditions/spec.md`.
 
 - [x] 15.1 State a seat probe's credential rules in a `stuck-conditions` delta, as added
       requirements: *A seat probe counts toward its seat's credential condition, and clears it
-      when it gets an event*, *An open credential condition's next test may be a seat probe* and
+      when it gets an event*, *A seat probe that gets an event sets the count of refusals back to
+      zero*, *An open credential condition's next test may be a seat probe* and
       *A seat probe writes no probe row*. The delta modifies no requirement in force, so #171's
       block on *A seat's refused credential is a condition on that seat* need not carry these
       rules

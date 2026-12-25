@@ -27,6 +27,27 @@ credential condition at once, with no cooldown or item to test it.
 - **THEN** the condition clears, without waiting for a cooldown or letting an item through to test
   it
 
+### Requirement: A seat probe that gets an event sets the count of refusals back to zero
+
+While a seat's credential condition has not opened, a `check` row recording that a seat probe
+got a `rate_limit_event` SHALL set the condition's count of refusals back to zero, as a run in which
+the condition did not recur does. A seat probe that gets neither such an event nor an
+authentication failure SHALL leave the count as it was.
+
+#### Scenario: Refusals with a successful probe between them do not add up
+
+- **WHEN** three refusals of a seat's credential in a row would stop the seat, and two are recorded
+- **AND** a seat probe of the seat then gets a `rate_limit_event`, and the refusal after that is
+  recorded
+- **THEN** the condition does not open, and one refusal counts toward it
+
+#### Scenario: A probe that gets no event keeps the count
+
+- **WHEN** three refusals of a seat's credential in a row would stop the seat, and two are recorded
+- **AND** a seat probe of the seat then gets no `rate_limit_event` and no authentication failure, and
+  the refusal after that is recorded
+- **THEN** that is the third refusal in a row, so the condition opens
+
 ### Requirement: An open credential condition's next test may be a seat probe
 
 While a seat's credential condition is open, a report of when it is next tested SHALL name the end

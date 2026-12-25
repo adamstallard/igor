@@ -1466,7 +1466,9 @@ a probe can notice. A seat spending extra usage is not probed, because the probe
 `seat:<id>:credential`, is rebuilt from the execution log, and a run the provider refuses for its
 credential counts toward it too. A probe that gets a 401 counts as one occurrence, and the
 condition opens once occurrences reach the recurrence threshold of #101 (`condition-backoff`, the
-rules for stuck conditions), provisionally 3. A probe that succeeds clears it at once. Probes are
+rules for stuck conditions), provisionally 3. A probe that gets
+a `rate_limit_event` sets the count back to zero while the condition has not opened, and clears the
+condition at once when it has. Probes are
 made on seats with no unexpired reading, on seats that a reading holds, and on seats
 whose credential condition is open, so a revoked seat
 no run reaches is still reported out of rotation, and clearing it takes no work item, unlike the
