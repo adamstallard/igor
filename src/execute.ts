@@ -606,6 +606,102 @@ export function limitWindow(resetsAt: string | undefined, now: number = Date.now
   return at - now > WINDOW_LENGTH.session.total({ unit: 'millisecond' }) ? 'week' : 'session'
 }
 
+/** The provider's names for the two windows Igor judges a seat on. Any other name is not mapped. */
+const STREAM_WINDOWS: ReadonlyMap<string, Window> = new Map([['five_hour', 'session'], ['seven_day', 'week']])
+
+/** One window of a `rate_limit_event`. */
+export interface WindowReading {
+  percentUsed: number
+  /** ISO instant. Absent where the event gives no time that can be read. */
+  resetsAt?: string
+}
+
+/** What one `rate_limit_event` says about the seat whose token paid for the model session that sent it. */
+export interface SeatReading {
+  /** ISO instant the event arrived, which is when the reading was taken. */
+  at: string
+  /** Only the windows whose figure could be read. */
+  windows: { [W in Window]?: WindowReading }
+  /** The window `rateLimitType` names, where that is the session or the week. */
+  named?: Window
+  /** The reset the event's top level states. Where the event names a window, it is that window's. */
+  namedResetsAt?: string
+  status?: string
+  surpassedThreshold?: number
+  isUsingOverage?: boolean
+  /**
+   * Whether the event shows that the seat has no session window. True where `unifiedWindows` holds
+   * a week whose figure can be read, and neither `unifiedWindows` nor `rateLimitType` names
+   * `five_hour`. False where either names `five_hour`, even with no figure that can be read.
+   * Absent for any other event, which does not show whether the seat has one.
+   */
+  noSession?: boolean
+}
+
+/** A window's fullness in percent, or undefined where `utilization` is not a finite number of 0 or more. */
+function percentOf(utilization: unknown): number | undefined {
+  if (typeof utilization !== 'number' || !Number.isFinite(utilization) || utilization < 0) return undefined
+  // Rounded, so 0.07 is recorded as 7 and not as 7.000000000000001.
+  return Math.round(utilization * 1e6) / 1e4
+}
+
+/** As `asRecord`, but undefined for an array, which `asRecord` returns: a list is no event and no window. */
+function asMapping(value: unknown): Record<string, unknown> | undefined {
+  return Array.isArray(value) ? undefined : asRecord(value)
+}
+
+function windowReading(entry: Record<string, unknown> | undefined): WindowReading | undefined {
+  const percentUsed = percentOf(entry?.['utilization'])
+  if (percentUsed === undefined) return undefined
+  const raw = entry?.['resetsAt']
+  const resetsAt = typeof raw === 'number' ? fromEpoch(raw) : undefined
+  return { percentUsed, ...(resetsAt === undefined ? {} : { resetsAt }) }
+}
+
+/**
+ * Reads a `rate_limit_event` that arrived at `arrivedAt`. Never throws: a field that is missing or
+ * of the wrong type is left out, and an event with no `rate_limit_info` object gives undefined.
+ *
+ * Per-window figures come from `unifiedWindows`. Where the event has no `unifiedWindows` mapping,
+ * and only there, the top-level `utilization` and `resetsAt` stand in, for the window
+ * `rateLimitType` names. `usageScopes` is not read: seat-budget's spec says so, under *Limits Igor
+ * records but the loop does not enforce are still shown*.
+ */
+export function readingFrom(event: unknown, arrivedAt: string): SeatReading | undefined {
+  const info = asMapping(asMapping(event)?.['rate_limit_info'])
+  if (info === undefined) return undefined
+  const type = typeof info['rateLimitType'] === 'string' ? info['rateLimitType'] : undefined
+  const named = type === undefined ? undefined : STREAM_WINDOWS.get(type)
+  const topReset = typeof info['resetsAt'] === 'number' ? fromEpoch(info['resetsAt']) : undefined
+
+  const unified = asMapping(info['unifiedWindows'])
+  const windows: SeatReading['windows'] = {}
+  if (unified !== undefined) {
+    for (const [name, window] of STREAM_WINDOWS) {
+      const read = windowReading(asMapping(unified[name]))
+      if (read !== undefined) windows[window] = read
+    }
+  } else if (named !== undefined) {
+    const read = windowReading(info)
+    if (read !== undefined) windows[named] = read
+  }
+
+  const namesSession = type === 'five_hour' || (unified !== undefined && Object.hasOwn(unified, 'five_hour'))
+  const noSession = namesSession ? false : unified !== undefined && windows.week !== undefined ? true : undefined
+
+  const { status, surpassedThreshold, isUsingOverage } = info
+  return {
+    at: arrivedAt,
+    windows,
+    ...(named === undefined ? {} : { named }),
+    ...(topReset === undefined ? {} : { namedResetsAt: topReset }),
+    ...(typeof status === 'string' ? { status } : {}),
+    ...(typeof surpassedThreshold === 'number' && Number.isFinite(surpassedThreshold) ? { surpassedThreshold } : {}),
+    ...(typeof isUsingOverage === 'boolean' ? { isUsingOverage } : {}),
+    ...(noSession === undefined ? {} : { noSession }),
+  }
+}
+
 /**
  * One newline-delimited event from the worker's stream. Only the terminal `result` event's
  * fields are typed; other events, which carry usage and timing, are left as untyped fields.
@@ -927,6 +1023,11 @@ export interface WorkerInput {
   allowedTools?: readonly string[]
   /** Called as each event arrives, so the caller can act on a run while it is still running. */
   onEvent?: (event: WorkerEvent) => void
+  /**
+   * Called with each `rate_limit_event` and the ISO instant it arrived. The last event handed over
+   * in a run is the run's reading of its seat, whether the run then finishes, fails or is killed.
+   */
+  onRateLimit?: (event: WorkerEvent, arrivedAt: string) => void
   /** Aborting kills the worker; the run settles with whatever it had rather than failing. */
   signal?: AbortSignal
 }
@@ -999,7 +1100,7 @@ function forwardTermination(): void {
 
 /** The command is a parameter so a test can drive a real stream without the real CLI. */
 export function claudeWorker(command = 'claude'): WorkerRunner {
-  return ({ cwd, outbox, system, prompt, model, limits, env, allowedTools = [], onEvent, signal }) =>
+  return ({ cwd, outbox, system, prompt, model, limits, env, allowedTools = [], onEvent, onRateLimit, signal }) =>
     new Promise<WorkerOutput>((resolve, reject) => {
       if (signal?.aborted) return resolve({})
       const child = spawn(
@@ -1090,6 +1191,7 @@ export function claudeWorker(command = 'claude'): WorkerRunner {
         // Every event is progress, whatever its type, and says which window applies next.
         watch.progress(event)
         if (event.type === 'result') final = event
+        if (event.type === 'rate_limit_event') onRateLimit?.(event, new Date().toISOString())
         onEvent?.(event)
       }
 

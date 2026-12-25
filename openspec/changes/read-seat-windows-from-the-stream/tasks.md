@@ -31,9 +31,9 @@
       session got one, with `five_hour` at 0 and the week at 1%. If a never-used seat gets no
       event, a reserved one stays unread and is not drawn on, and `igor budget` says that nothing
       has read it
-- [ ] 1.2 Keep the captures of events in `captures/`, as test fixtures beside the 2026-09-27 one
-      from `docs/architecture.md` §6.3.3, so the parser is tested against what the provider sent
-      rather than what was guessed. Don't use `2026-12-25-nine-call-run-event-sequence.jsonl` as a
+- [x] 1.2 Test the parser against the events captured in `captures/`, and against the 2026-09-27
+      event that `docs/architecture.md` §6.3.3 quotes, so that it is tested against what the
+      provider sent rather than what was guessed. Don't use `2026-12-25-nine-call-run-event-sequence.jsonl` as a
       fixture: it holds summaries of events, not the events themselves
 - [ ] 1.4 Capture an event with `isUsingOverage: true`, and record what it means beside
       `overageStatus` and `overageDisabledReason` in seat-budget's decision record, under *A seat
@@ -101,24 +101,28 @@
 
 ## 2. Parsing, in `src/execute.ts`
 
-- [ ] 2.1 In `claudeWorker`'s `consume`, keep the last `event.type === 'rate_limit_event'` and the
-      instant it arrived, beside the terminal `result`; return both from the
-      runner without changing `final`, the terminal `result` the runner returns now
-- [ ] 2.2 `readingFrom(event, arrivedAt)` — pure, non-throwing, in the style of `asIso`: per window,
+- [x] 2.1 In `claudeWorker`'s `consume`, hand each `event.type === 'rate_limit_event'` to the
+      runner's caller with the instant it arrived, through `onRateLimit`. A caller that keeps the
+      last one (3.2) has the run's reading even where the run fails or is killed. The runner
+      returns the terminal `result` as it did before
+- [x] 2.2 `readingFrom(event, arrivedAt)` — pure and non-throwing, giving undefined for what it
+      cannot read as `asIso` in `src/execute.ts` does: per window,
       `utilization` × 100 and `resetsAt` from epoch seconds via `fromEpoch`; `five_hour` →
       `session`, `seven_day` → `week`, any other window
       name dropped; which window
       `rateLimitType` names; `status`,
       `surpassedThreshold`, `isUsingOverage` kept where they are the right type and dropped where
       not
-- [ ] 2.3 Prefer `unifiedWindows` for per-window figures; fall back to the top-level
-      `utilization`/`resetsAt` for the window `rateLimitType` names only when `unifiedWindows` is
-      absent
-- [ ] 2.3a Return with the reading `noSession`, what the event shows about the session window. It is true where `unifiedWindows` holds a readable `seven_day` and neither `unifiedWindows` nor
+- [x] 2.3 Take per-window figures from `unifiedWindows`. Where the event has no `unifiedWindows`
+      mapping, and only there, use the top-level `utilization`/`resetsAt` for the window
+      `rateLimitType` names. A `unifiedWindows` that lacks that window gives no fallback
+- [x] 2.3a Return `noSession` in the reading: whether the event shows that the seat has no session
+      window. It is true where `unifiedWindows` holds a `seven_day` whose `utilization` can be read and neither `unifiedWindows` nor
       `rateLimitType` names `five_hour`, false where either names `five_hour`, and absent otherwise
       (*An event shows no session window only where it names none*). Tests: true for the Ultra
       capture; false for the Pro one and for a `five_hour` entry that cannot be read; absent for an event that names no `five_hour` and has no `unifiedWindows` or no readable `seven_day`
-- [ ] 2.4 Tests: the §6.3.3 capture parses to both windows; several events keep the last; a
+- [x] 2.4 Tests: the event `docs/architecture.md` §6.3.3 quotes parses to both windows; the runner
+      hands over several events in order, so the last handed over is the run's last; a
       malformed or partial event yields no reading for what is missing and never throws; valid
       JSON that is not an object is still skipped; an unknown window name is not mapped;
       `usageScopes` is not read, so an event whose `usageScopes.others` holds an entry with
