@@ -27,7 +27,10 @@ const result = (over: { [K in keyof ExecutionResult]?: ExecutionResult[K] | unde
     transcript: 'did the thing',
     costUsd: 0.1,
     reason: 'opened #9',
-    artifact: { kind: 'pull-request', ref: '#9', url: 'https://example.test/9' },
+    artifact: {
+      kind: 'pull-request', ref: '#9', url: 'https://example.test/9',
+      opened: { draft: true, reviewRequested: true },
+    },
     ...over,
   }
   for (const [k, v] of Object.entries(merged)) if (v === undefined) delete merged[k]
